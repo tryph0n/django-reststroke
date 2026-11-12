@@ -1,0 +1,38 @@
+[project]
+name = "django-reststroke"
+version = "0.0.0"
+description = "Human approval for AI agent actions in Django: proposed by the agent, approved next to the record, executed with the requester's own permissions, fully audited."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    { name = "tryph0n" }
+]
+requires-python = ">=3.12"
+keywords = ["django", "ai-agents", "human-in-the-loop", "approval", "audit"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Django",
+    "Framework :: Django :: 6.1",
+]
+dependencies = [
+    "django>=6.1,<6.3",
+]
+
+[project.optional-dependencies]
+pydantic-ai = [
+    "pydantic-ai-slim>=2.68,<3",
+]
+
+[project.urls]
+Documentation = "https://github.com/tryph0n/django-reststroke/tree/main/doc"
+Source = "https://github.com/tryph0n/django-reststroke"
+Issues = "https://github.com/tryph0n/django-reststroke/issues"
+Changelog = "https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "reststroke"
