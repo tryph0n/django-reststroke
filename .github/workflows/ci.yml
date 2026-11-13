@@ -30,7 +30,7 @@ jobs:
       - name: Ruff format
         run: uv run --locked --only-group lint ruff format --check
       - name: Workflow hardening (zizmor)
-        run: uv run --locked --only-group lint zizmor .
+        run: uv run --locked --only-group lint zizmor --persona pedantic .
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Build
@@ -55,7 +55,8 @@ jobs:
             django: lowest
     services:
       postgres:
-        image: postgres:15
+        # Tag, not digest: Dependabot does not update workflow images; job has no secrets.
+        image: postgres:15 # zizmor: ignore[unpinned-images]
         env:
           POSTGRES_USER: reststroke
           POSTGRES_HOST_AUTH_METHOD: trust
