@@ -11,18 +11,7 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
-
-def env_bool(name: str) -> bool:
-    """Read a true/false environment variable. Absent or empty means false."""
-    value = os.environ.get(name, "").strip().lower()
-    if value in {"true", "1"}:
-        return True
-    if value in {"false", "0", ""}:
-        return False
-    raise ImproperlyConfigured(
-        f"{name} must be 'true', 'false', '1' or '0', not {value!r}."
-    )
-
+from config.utils.env import env_bool
 
 DEBUG = env_bool("DJANGO_DEBUG")
 
@@ -107,9 +96,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "fr-fr"
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "Europe/Paris"
 
 USE_I18N = True
 
