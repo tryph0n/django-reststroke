@@ -1,6 +1,7 @@
-"""Parsers for environment variables, used by the demo settings.
+"""Readers for environment variables, used by the demo settings.
 
-They only convert a value. ``config/settings.py`` stays the one place that
+Each helper reads one variable and converts it to a Python type. The caller
+passes the variable name: ``config/settings.py`` stays the one place that
 names the variables the demo reads, so ``.env.example`` can be checked
 against a single file.
 """
@@ -20,3 +21,14 @@ def env_bool(name: str) -> bool:
     raise ImproperlyConfigured(
         f"{name} must be 'true', 'false', '1' or '0', not {value!r}."
     )
+
+
+def env_list(name: str) -> list[str]:
+    """Read a comma-separated environment variable.
+
+    Items are stripped and empty items dropped, so stray spaces or commas are
+    harmless. Absent or empty means an empty list.
+    """
+    return [
+        item.strip() for item in os.environ.get(name, "").split(",") if item.strip()
+    ]

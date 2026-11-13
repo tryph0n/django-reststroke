@@ -11,7 +11,7 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
-from config.utils.env import env_bool
+from config.utils.env import env_bool, env_list
 
 DEBUG = env_bool("DJANGO_DEBUG")
 
@@ -26,11 +26,7 @@ if not SECRET_KEY.strip():
     # Fixed, not random: sessions survive reloads and all processes share it.
     SECRET_KEY = "django-insecure-debug-only"
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
-    if host.strip()
-]
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
