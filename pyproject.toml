@@ -46,6 +46,8 @@ dev = [
 ]
 lint = [
     "ruff>=0.17.5",
+    # Workflow check, run locally, not in the CI; GH_TOKEN enables the online audits:
+    # GH_TOKEN="$(gh auth token)" uv run --locked --only-group lint zizmor --persona pedantic .
     "zizmor>=1.32.0",
 ]
 release = [

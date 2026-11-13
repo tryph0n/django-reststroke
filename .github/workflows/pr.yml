@@ -22,7 +22,6 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           status=0
 
@@ -32,9 +31,9 @@ jobs:
             status=1
           fi
 
-          # Dependabot PRs and release PRs have no issue to cite.
+          # Release PRs have no issue to cite.
           release_re='^chore: release v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$'
-          if [[ $AUTHOR == 'dependabot[bot]' || $TITLE =~ $release_re ]]; then
+          if [[ $TITLE =~ $release_re ]]; then
             echo "No issue reference required."
           elif ! grep -Eq '^Closes #[0-9]+[[:space:]]*$' <<< "${BODY//$'\r'/}"; then
             echo "::error::The description must cite its issue on a line of its own: 'Closes #N'."
