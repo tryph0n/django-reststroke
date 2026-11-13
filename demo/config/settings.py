@@ -102,8 +102,14 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
+# The console backend is for development only (check --deploy, mail.E001). The
+# SMTP server settings come with the email notifications.
 MAILERS = {
     "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        "BACKEND": (
+            "django.core.mail.backends.console.EmailBackend"
+            if DEBUG
+            else "django.core.mail.backends.smtp.EmailBackend"
+        ),
     },
 }

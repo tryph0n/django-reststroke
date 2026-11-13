@@ -40,4 +40,35 @@ module-name = "reststroke"
 [dependency-groups]
 dev = [
     "psycopg[binary]>=3.3.9,<4",
+    "pytest>=9.2.0",
+    "pytest-django>=4.14.0",
+    { include-group = "lint" },
 ]
+lint = [
+    "ruff>=0.17.5",
+    "zizmor>=1.32.0",
+]
+release = [
+    "twine>=7.0.0",
+]
+
+[tool.ruff.lint]
+extend-select = ["I", "DJ", "TID251", "ANN", "D101", "D102", "D103"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"pydantic_ai".msg = "The core never imports pydantic_ai. Put this code in reststroke.contrib.pydantic_ai."
+
+[tool.ruff.lint.per-file-ignores]
+# Annotations and docstrings are required on the public API only, and the
+# pydantic_ai ban applies to the core only.
+"!src/reststroke/**" = ["ANN", "D", "TID251"]
+"src/reststroke/**/migrations/**" = ["ANN", "D"]
+"src/reststroke/contrib/pydantic_ai/**" = ["TID251"]
+
+[tool.pytest]
+DJANGO_SETTINGS_MODULE = "config.settings"
+django_find_project = false
+pythonpath = ["demo"]
+testpaths = ["tests"]
+strict = true
