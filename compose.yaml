@@ -1,0 +1,97 @@
+# The demo on this machine: PostgreSQL, the web app and the task worker.
+#   cp .env.example .env
+#   docker compose up -d --wait
+# The command returns when the database is ready, the migrations are applied
+# and the app answers on http://127.0.0.1:8000.
+#
+# Each port is published on 127.0.0.1 only, so no other machine can reach it:
+# the demo has debug mode on and users with known passwords. The firewall of
+# the machine does not protect a port published on all addresses, because
+# Docker routes its packets before the firewall rules. This needs Docker
+# Engine 28.0 or later: before, a machine of the same local network can reach
+# a port published on 127.0.0.1. Sources:
+# https://docs.docker.com/engine/network/port-publishing/
+# https://docs.docker.com/engine/network/packet-filtering-firewalls/
+#
+# Each service gets only the variables of .env that it needs. A variable with
+# no value here takes its value from the shell, else from .env; when neither
+# sets it, it stays absent, so the default of demo/config/settings.py applies.
+# The db service has no such default: without POSTGRES_DB, POSTGRES_USER or
+# POSTGRES_PASSWORD, docker compose stops with a message.
+
+# web builds the image, and worker runs the same image.
+x-demo-image: &demo-image
+  image: django-reststroke-demo
+  # Stops the Python process at once on docker compose stop or down.
+  init: true
+
+x-django-env: &django-env
+  DJANGO_DEBUG:
+  DJANGO_SECRET_KEY:
+  POSTGRES_HOST: db
+  POSTGRES_DB:
+  POSTGRES_USER:
+  POSTGRES_PASSWORD:
+
+services:
+  db:
+    # The demo may use any version that Django supports, and takes the newest.
+    # The CI tests the oldest one: postgres in .github/workflows/ci.yml.
+    image: postgres:18.7-trixie@sha256:9f4fd4aa918f52ae3d6f3b687f1de90d8f867cd4d520021545a9a50c120eae3b
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set it in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    # Reachable from this machine, for the code and the tests outside Docker.
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: on its first start, the image initializes the database with
+      # a temporary server that listens only on its socket.
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username \"$$POSTGRES_USER\""]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+  web:
+    <<: *demo-image
+    build:
+      context: .
+      dockerfile: docker/toolchain/Dockerfile
+      target: demo
+    # Built on each up, from the code of this folder, never pulled from a
+    # registry.
+    pull_policy: build
+    command: >-
+      sh -c "python manage.py migrate --no-input
+      && exec python manage.py runserver 0.0.0.0:8000"
+    environment:
+      <<: *django-env
+      DJANGO_ALLOWED_HOSTS:
+    ports:
+      - 127.0.0.1:8000:8000
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # The server listens only after the migrations.
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 1)"]
+      interval: 10s
+      start_period: 120s
+      start_interval: 1s
+
+  worker:
+    <<: *demo-image
+    # The image of web, never one from a registry.
+    pull_policy: never
+    command: python manage.py db_worker
+    environment: *django-env
+    # web is healthy only once the migrations are applied.
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  db-data:

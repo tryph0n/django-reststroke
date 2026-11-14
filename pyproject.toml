@@ -45,8 +45,16 @@ required-version = ">=0.13,<0.14"
 module-name = "reststroke"
 
 [dependency-groups]
-dev = [
+# What the demo project needs on top of reststroke; the demo image installs
+# reststroke and this group only. A group, not an extra, so that the package
+# does not depend on the task backend of the demo: reststroke uses only the
+# django.tasks API.
+demo = [
+    "django-tasks-db>=0.13.0",
     "psycopg[binary]>=3.3.9,<4",
+]
+dev = [
+    { include-group = "demo" },
     "pytest>=9.2.0",
     "pytest-django>=4.14.0",
     # Runs the checks before the commit (.pre-commit-config.yaml). In dev, so

@@ -1,0 +1,8 @@
+# The build context of the demo image (compose.yaml). The image copies only
+# the files that it needs; these never enter the context: secrets, personal
+# notes, the git history, and files built for the host.
+.env
+.doc
+.git
+.venv
+**/__pycache__
