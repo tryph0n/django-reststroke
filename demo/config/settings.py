@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django_tasks_db",
     "reststroke",
 ]
 
@@ -75,6 +76,14 @@ DATABASES = {
         "USER": os.environ.get("POSTGRES_USER", "reststroke"),
         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
     }
+}
+
+# The tasks wait in the database until `manage.py db_worker` runs them (the
+# worker service of compose.yaml). reststroke uses only the django.tasks API.
+TASKS = {
+    "default": {
+        "BACKEND": "django_tasks_db.DatabaseBackend",
+    },
 }
 
 AUTH_PASSWORD_VALIDATORS = [
