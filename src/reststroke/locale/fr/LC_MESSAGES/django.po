@@ -1,0 +1,18 @@
+# French texts of django-reststroke. To change them, see
+# scripts/translations.sh.
+# This file is distributed under the same license as the django-reststroke
+# package.
+msgid ""
+msgstr ""
+"Project-Id-Version: django-reststroke\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-14 20:56+0000\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % "
+"1000000 == 0 ? 1 : 2;\n"
+
+msgid "Agent action approvals"
+msgstr "Approbations des actions d’agents"

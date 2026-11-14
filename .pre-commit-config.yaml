@@ -5,7 +5,8 @@
 # Run every check on all the files: uv run --locked prek run --all-files
 #
 # Each check runs a tool through uv, so its version comes from uv.lock, with
-# the options of the CI when the CI runs it too. The CI stays the guarantee:
+# the options of the CI when the CI runs it too. The translations check also
+# gets GNU gettext from the toolchain image. The CI stays the guarantee:
 # `git commit --no-verify` skips these checks.
 #
 # zizmor runs its online audits only with a GitHub token: GH_TOKEN,
@@ -84,6 +85,21 @@ repos:
         language: system
         pass_filenames: false
         files: ^(src/|pyproject\.toml$|README\.md$|LICENSE$|uv\.lock$|\.pre-commit-config\.yaml$)
+
+      # Runs in the toolchain image, which pins GNU gettext, so it needs Docker.
+      # The image is configured by scripts/toolchain.sh, docker/toolchain/, the
+      # uv version in ci.yml and .python-version. The check also reads the
+      # untracked texts and catalog files under src/, which are not in the
+      # commit: the hook refuses them.
+      - id: translations
+        name: French catalog is complete, up to date and in the wheel
+        entry: >-
+          bash -c 'new="$(git ls-files --others -- "src/*.py" "src/*.html" "src/*.txt" "src/*.po" "src/*.mo")";
+          if [ -n "$new" ]; then printf "Files not in the commit (git add them, or move them away):\n%s\n" "$new" >&2; exit 1; fi;
+          exec scripts/toolchain.sh scripts/translations.sh check'
+        language: system
+        pass_filenames: false
+        files: ^(src/.*\.(py|html|txt|po|mo)$|scripts/(toolchain|translations)\.sh$|docker/toolchain/|\.github/workflows/ci\.yml$|\.python-version$|pyproject\.toml$|uv\.lock$|\.pre-commit-config\.yaml$)
 
       # Only zizmor reads ZIZMOR_GITHUB_TOKEN. The hook does not print the token.
       - id: zizmor
