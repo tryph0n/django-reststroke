@@ -1,18 +1,48 @@
-# Toolchain image: the system tools that uv.lock cannot pin, for the checks
-# that need them. scripts/toolchain.sh builds it with its build arguments and
-# runs a command in it. To change a digest:
+# Two images, so that each version is written once: both start from the base
+# stage (the Debian image and uv), and both install the Python of
+# .python-version.
+# - toolchain, the last stage, so the default target: the system tools that
+#   uv.lock cannot pin, for the checks that need them. scripts/toolchain.sh
+#   builds it with its build arguments and runs a command in it.
+# - demo: the image of the web and worker services; compose.yaml builds it
+#   from the repository root.
+# The toolchain build skips the demo stage, which needs the repository root as
+# its context: this needs BuildKit, the default builder since Docker Engine 23.0.
+# To change a digest:
 #   docker buildx imagetools inspect <image>:<tag>
-FROM debian:trixie-20261104-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+FROM debian:trixie-20261104-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS base
 
+# The uv image of UV_VERSION (.github/workflows/ci.yml). The toolchain build
+# fails when the digest gives another version.
+COPY --from=ghcr.io/astral-sh/uv@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /uvx /bin/
+ENV UV_PYTHON_INSTALL_DIR=/opt/python
+
+FROM base AS demo
+# The Debian image has the time zone data (tzdata) that the Paris time zone of
+# the demo needs.
+WORKDIR /app
+# The Python of .python-version, then exactly uv.lock: reststroke and the demo
+# group, with no development tool. The dependencies come before the code, so
+# that a change of the code reuses their layer.
+COPY .python-version pyproject.toml uv.lock ./
+RUN uv python install --no-bin --no-cache \
+    && uv sync --locked --no-dev --group demo --no-install-project --no-cache
+COPY README.md LICENSE ./
+COPY src src
+RUN uv sync --locked --no-dev --group demo --no-editable --compile-bytecode --no-cache
+COPY demo demo
+ENV PATH=/app/.venv/bin:$PATH \
+    PYTHONUNBUFFERED=1
+USER nobody
+WORKDIR /app/demo
+
+FROM base AS toolchain
 # Debian keeps one gettext version in each release: when this version no
 # longer installs, change it to the version of the release.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends gettext=0.23.1-2 \
     && rm -rf /var/lib/apt/lists/*
 
-# The uv image of UV_VERSION (.github/workflows/ci.yml). The build fails when
-# the digest gives another version.
-COPY --from=ghcr.io/astral-sh/uv@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /uvx /bin/
 ARG UV_VERSION
 RUN version="$(uv self version --short)" \
     && if [ "$version" != "$UV_VERSION" ]; then \
@@ -22,7 +52,6 @@ RUN version="$(uv self version --short)" \
 
 # The Python of .python-version, as on the machines and in the lint job.
 ARG PYTHON_VERSION
-ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN uv python install --no-bin --no-cache "$PYTHON_VERSION"
 
 # The commands run as the host user, with the repository mounted at /src:

@@ -83,6 +83,8 @@ jobs:
             django: lowest
     services:
       postgres:
+        # The oldest PostgreSQL version that Django supports. The demo uses
+        # the newest one: the db service in compose.yaml.
         # Tag, not digest: a throwaway test database; the job has no secrets.
         image: postgres:15 # zizmor: ignore[unpinned-images]
         env:
