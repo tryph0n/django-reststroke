@@ -34,6 +34,12 @@ Changelog = "https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md
 requires = ["uv_build>=0.13.7,<0.14.0"]
 build-backend = "uv_build"
 
+[tool.uv]
+# uv 0.13.x, as in the CI (setup-uv in .github/workflows/ci.yml): the checks
+# before the commit run uv lock and uv build, and another minor version of uv
+# can give another result.
+required-version = ">=0.13,<0.14"
+
 [tool.uv.build-backend]
 module-name = "reststroke"
 
@@ -42,7 +48,16 @@ dev = [
     "psycopg[binary]>=3.3.9,<4",
     "pytest>=9.2.0",
     "pytest-django>=4.14.0",
+    # Runs the checks before the commit (.pre-commit-config.yaml). In dev, so
+    # that `uv sync` keeps it: the installed git hooks call it.
+    "prek>=0.5.10",
     { include-group = "lint" },
+]
+# Workflow correctness check, run only before the commit, through
+# `uv run --only-group hooks`; not in dev, so the CI does not install it.
+hooks = [
+    "actionlint-py>=1.7.12.25",
+    "shellcheck-py>=0.11.0.1",
 ]
 lint = [
     "ruff>=0.17.5",
@@ -63,9 +78,11 @@ ignore = ["ANN401"]
 
 [tool.ruff.lint.per-file-ignores]
 # Annotations and docstrings are required on the public API only, and the
-# pydantic_ai ban applies to the core only.
+# pydantic_ai ban applies to the core only. Django generates the migrations
+# with mutable class attributes (RUF012): a generated migration must pass
+# ruff check with no change.
 "!src/reststroke/**" = ["ANN", "D", "TID251"]
-"src/reststroke/**/migrations/**" = ["ANN", "D"]
+"**/migrations/**" = ["ANN", "D", "RUF012"]
 "src/reststroke/contrib/pydantic_ai/**" = ["TID251"]
 
 [tool.pytest]
