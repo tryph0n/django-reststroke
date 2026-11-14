@@ -1,0 +1,111 @@
+# Checks before each commit, run by prek (pinned in uv.lock); pre-commit reads
+# this file too. git does not copy the hooks on a clone: install them once,
+#   uv sync --locked --all-extras
+#   uv run --locked prek install
+# Run every check on all the files: uv run --locked prek run --all-files
+#
+# Each check runs a tool through uv, so its version comes from uv.lock, with
+# the options of the CI when the CI runs it too. The CI stays the guarantee:
+# `git commit --no-verify` skips these checks.
+#
+# zizmor runs its online audits only with a GitHub token: GH_TOKEN,
+# GITHUB_TOKEN or ZIZMOR_GITHUB_TOKEN, else the token of gh when gh is logged
+# in. With no token, zizmor runs offline. With a token but no network, the
+# check fails: set ZIZMOR_OFFLINE=true.
+
+# pre-merge-commit: a merge commit that git makes with no conflict runs the
+# checks too.
+default_install_hook_types: [pre-commit, pre-merge-commit, commit-msg]
+default_stages: [pre-commit, pre-merge-commit]
+
+# Each check runs only when the commit changes a file that it checks or that
+# configures it. uv.lock (tool versions) and this file configure every check.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff lint
+        entry: uv run --locked --only-group lint ruff check
+        language: system
+        pass_filenames: false
+        files: \.(py|pyi|ipynb)$|(^|/)(pyproject|\.?ruff)\.toml$|^uv\.lock$|^\.pre-commit-config\.yaml$
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --locked --only-group lint ruff format --check
+        language: system
+        pass_filenames: false
+        files: \.(py|pyi|ipynb)$|(^|/)(pyproject|\.?ruff)\.toml$|^uv\.lock$|^\.pre-commit-config\.yaml$
+
+      - id: uv-lock
+        name: uv.lock is up to date
+        entry: uv lock --check
+        language: system
+        pass_filenames: false
+        files: ^(pyproject\.toml|uv\.lock|\.pre-commit-config\.yaml)$
+
+      # The Django checks use the dummy variables of the CI: .env.example turns
+      # debug mode on, and check --deploy then fails. They also set
+      # DJANGO_SETTINGS_MODULE, so a value in the shell has no effect.
+      # POSTGRES_HOST names no server, so makemigrations skips its database
+      # history check. makemigrations also reads the untracked migration files,
+      # which are not in the commit: the check refuses them.
+      - id: django-migrations
+        name: no missing migration
+        entry: >-
+          bash -c 'new="$(git ls-files --others -- "src/*/migrations/*.py" "demo/*/migrations/*.py")";
+          if [ -n "$new" ]; then printf "Migration files not in the commit (git add them, or move them away):\n%s\n" "$new" >&2; exit 1; fi;
+          exec env DJANGO_SETTINGS_MODULE=config.settings DJANGO_DEBUG=false
+          DJANGO_SECRET_KEY=ci-dummy-value-not-a-secret-0123456789-abcdefghijklmnop
+          DJANGO_ALLOWED_HOSTS=demo.example.com
+          POSTGRES_HOST=/nonexistent
+          uv run --locked --no-env-file demo/manage.py makemigrations --check --dry-run'
+        language: system
+        pass_filenames: false
+        files: ^(src/|demo/|uv\.lock$|\.pre-commit-config\.yaml$)
+
+      - id: django-check-deploy
+        name: django check --deploy
+        entry: >-
+          env DJANGO_SETTINGS_MODULE=config.settings DJANGO_DEBUG=false
+          DJANGO_SECRET_KEY=ci-dummy-value-not-a-secret-0123456789-abcdefghijklmnop
+          DJANGO_ALLOWED_HOSTS=demo.example.com
+          uv run --locked --no-env-file demo/manage.py check --deploy
+        language: system
+        pass_filenames: false
+        files: ^(src/|demo/|uv\.lock$|\.pre-commit-config\.yaml$)
+
+      - id: package
+        name: package builds and passes twine check
+        entry: >-
+          bash -c 'out="$(mktemp -d)"; trap "rm -rf -- \"$out\"" EXIT;
+          uv build --out-dir "$out" &&
+          uv run --locked --only-group release twine check --strict "$out"/*'
+        language: system
+        pass_filenames: false
+        files: ^(src/|pyproject\.toml$|README\.md$|LICENSE$|uv\.lock$|\.pre-commit-config\.yaml$)
+
+      # Only zizmor reads ZIZMOR_GITHUB_TOKEN. The hook does not print the token.
+      - id: zizmor
+        name: zizmor (workflow security)
+        entry: >-
+          bash -c 'if [ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}${ZIZMOR_GITHUB_TOKEN:-}" ] &&
+          command -v gh >/dev/null && token="$(gh auth token 2>/dev/null)" && [ -n "$token" ];
+          then export ZIZMOR_GITHUB_TOKEN="$token"; fi;
+          exec uv run --locked --only-group lint zizmor --persona pedantic .'
+        language: system
+        pass_filenames: false
+        files: ^\.github/|(^|/)action\.ya?ml$|(^|/)\.?zizmor\.ya?ml$|^uv\.lock$|^\.pre-commit-(config|hooks)\.yaml$
+
+      - id: actionlint
+        name: actionlint (workflow correctness)
+        entry: uv run --locked --only-group hooks actionlint
+        language: system
+        pass_filenames: false
+        files: ^\.github/(workflows/|actionlint\.ya?ml$)|^uv\.lock$|^\.pre-commit-config\.yaml$
+
+      - id: commit-message
+        name: commit message follows Conventional Commits
+        entry: bash scripts/check-commit-message.sh
+        language: system
+        stages: [commit-msg]
