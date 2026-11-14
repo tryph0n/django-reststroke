@@ -92,6 +92,8 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# The demo is for France and shows only French: its own texts are written in
+# French, and reststroke ships the French translation of its texts.
 LANGUAGE_CODE = "fr-fr"
 
 TIME_ZONE = "Europe/Paris"

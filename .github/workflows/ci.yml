@@ -51,6 +51,8 @@ jobs:
           echo "Toolchain image build: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
       - name: Run a command in the toolchain image
         run: scripts/toolchain.sh msgfmt --version
+      - name: French catalog is complete, up to date and in the wheel
+        run: scripts/toolchain.sh scripts/translations.sh check
       # GitHub bills each started minute. A warning, not a failure: the time
       # depends on the GitHub network, and a failure would block a correct PR.
       # It measures from the first step: the job set-up and the post steps
