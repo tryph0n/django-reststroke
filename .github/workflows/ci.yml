@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+      - name: Ruff lint
+        run: uv run --locked --only-group lint ruff check
+      - name: Ruff format
+        run: uv run --locked --only-group lint ruff format --check
+      - name: Build
+        run: uv build
+      - name: Check the distributions
+        run: uv run --locked --only-group release twine check --strict dist/*
+
+  test:
+    name: Test (Python ${{ matrix.python }}, Django ${{ matrix.django }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.15"]
+        django: ["6.1"]
+        include:
+          # Lower bounds of all the direct dependencies, Django included.
+          - python: "3.12"
+            django: lowest
+    services:
+      postgres:
+        # Tag, not digest: a throwaway test database; the job has no secrets.
+        image: postgres:15 # zizmor: ignore[unpinned-images]
+        env:
+          POSTGRES_USER: reststroke
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      UV_NO_EDITABLE: "1"
+      DJANGO_SECRET_KEY: ci-dummy-value-not-a-secret-0123456789-abcdefghijklmnop
+      DJANGO_ALLOWED_HOSTS: demo.example.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          python-version: ${{ matrix.python }}
+          cache-suffix: ${{ matrix.django }}
+      - name: Install uv.lock, then Django ${{ matrix.django }}
+        if: matrix.django != 'lowest'
+        run: |
+          uv sync --locked --all-extras
+          uv pip install "django~=${DJANGO_VERSION}.0"
+        env:
+          DJANGO_VERSION: ${{ matrix.django }}
+      - name: Install the lower bounds
+        if: matrix.django == 'lowest'
+        run: uv sync --resolution lowest-direct --all-extras
+      - name: Migrations are up to date
+        run: uv run --no-sync demo/manage.py makemigrations --check --dry-run
+      - name: Deployment checks
+        run: uv run --no-sync demo/manage.py check --deploy
+      - name: Tests
+        run: uv run --no-sync pytest

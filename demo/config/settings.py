@@ -102,8 +102,15 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
+# The console backend is for development only (check --deploy, mail.E001).
+# Outside debug, sending email fails (no SMTP host) until the SMTP server
+# settings come with the email notifications: no email content goes to logs.
 MAILERS = {
     "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        "BACKEND": (
+            "django.core.mail.backends.console.EmailBackend"
+            if DEBUG
+            else "django.core.mail.backends.smtp.EmailBackend"
+        ),
     },
 }
