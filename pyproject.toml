@@ -35,9 +35,10 @@ requires = ["uv_build>=0.13.7,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv]
-# uv 0.13.x, as in the CI (setup-uv in .github/workflows/ci.yml): the checks
-# before the commit run uv lock and uv build, and another minor version of uv
-# can give another result.
+# Any uv 0.13.x. The CI and the toolchain image use one exact version:
+# UV_VERSION in .github/workflows/ci.yml. The checks before the commit run
+# uv lock and uv build, and another minor version of uv can give another result.
+# The uv_build range of [build-system] follows the same minor version.
 required-version = ">=0.13,<0.14"
 
 [tool.uv.build-backend]

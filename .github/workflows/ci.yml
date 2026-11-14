@@ -7,6 +7,14 @@ on:
 
 permissions: {}
 
+env:
+  # The exact uv version of the CI and of the toolchain image, read by
+  # scripts/toolchain.sh. Exact, so that the CI changes uv only with a commit;
+  # on the machines, pyproject.toml (required-version) accepts any 0.13.x.
+  # The uv image digest in docker/toolchain/Dockerfile must give this version;
+  # the image build checks it.
+  UV_VERSION: "0.13.7"
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -19,12 +27,14 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Record the start time
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          version: "0.13.7"
+          version: ${{ env.UV_VERSION }}
       - name: Ruff lint
         run: uv run --locked --only-group lint ruff check
       - name: Ruff format
@@ -33,6 +43,26 @@ jobs:
         run: uv build
       - name: Check the distributions
         run: uv run --locked --only-group release twine check --strict dist/*
+      # Built in each run: no registry. The run summary shows the build time.
+      - name: Build the toolchain image
+        run: |
+          start="$(date +%s)"
+          scripts/toolchain.sh
+          echo "Toolchain image build: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run a command in the toolchain image
+        run: scripts/toolchain.sh msgfmt --version
+      # GitHub bills each started minute. A warning, not a failure: the time
+      # depends on the GitHub network, and a failure would block a correct PR.
+      # It measures from the first step: the job set-up and the post steps
+      # are not counted.
+      - name: Time guard
+        if: ${{ !cancelled() }}
+        run: |
+          elapsed="$(( $(date +%s) - JOB_START ))"
+          echo "Lint job, from its first step: ${elapsed} s" >> "$GITHUB_STEP_SUMMARY"
+          if (( elapsed > 60 )); then
+            echo "::warning title=Lint job over 60 s::The lint job took ${elapsed} s: GitHub bills each started minute."
+          fi
 
   test:
     name: Test (Python ${{ matrix.python }}, Django ${{ matrix.django }})
@@ -73,7 +103,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          version: "0.13.7"
+          version: ${{ env.UV_VERSION }}
           python-version: ${{ matrix.python }}
           cache-suffix: ${{ matrix.django }}
       - name: Install uv.lock, then Django ${{ matrix.django }}
