@@ -1,0 +1,91 @@
+"""The billing back office of the demo.
+
+The demo is for France, so its texts are written in French. The tests of
+reststroke use two kinds of target: ``Customer`` has an integer primary key,
+and ``Invoice`` has its number as primary key.
+"""
+
+from django.conf import settings
+from django.db import models
+
+
+class Customer(models.Model):
+    """A customer, and the support user in charge of it."""
+
+    name = models.CharField("nom", max_length=100, unique=True)
+    account_manager = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="customers",
+        verbose_name="chargé de clientèle",
+    )
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name = "client"
+        verbose_name_plural = "clients"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Invoice(models.Model):
+    """An invoice of a customer."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Ouverte"
+        PAID = "paid", "Payée"
+        CANCELLED = "cancelled", "Annulée"
+
+    number = models.CharField("numéro", max_length=20, primary_key=True)
+    customer = models.ForeignKey(
+        Customer,
+        on_delete=models.PROTECT,
+        related_name="invoices",
+        verbose_name="client",
+    )
+    amount = models.DecimalField("montant (€)", max_digits=10, decimal_places=2)
+    status = models.CharField(
+        "statut", max_length=10, choices=Status, default=Status.OPEN
+    )
+    due_date = models.DateField("échéance")
+    notes = models.TextField("notes", blank=True)
+    updated_at = models.DateTimeField("modifiée le", auto_now=True)
+
+    class Meta:
+        ordering = ("number",)
+        verbose_name = "facture"
+        verbose_name_plural = "factures"
+
+    def __str__(self) -> str:
+        return self.number
+
+
+class CreditNote(models.Model):
+    """A credit note on an invoice: money given back to the customer."""
+
+    invoice = models.ForeignKey(
+        Invoice,
+        on_delete=models.PROTECT,
+        related_name="credit_notes",
+        verbose_name="facture",
+    )
+    amount = models.DecimalField("montant (€)", max_digits=10, decimal_places=2)
+    reason = models.TextField("motif")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        verbose_name="créé par",
+    )
+    created_at = models.DateTimeField("créé le", auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        verbose_name = "avoir"
+        verbose_name_plural = "avoirs"
+        # Django adds billing.add_creditnote; the demo adds the right to
+        # approve.
+        permissions = (("approve_creditnote", "Peut approuver un avoir"),)
+
+    def __str__(self) -> str:
+        return f"Avoir n° {self.pk} sur la facture {self.invoice_id}"

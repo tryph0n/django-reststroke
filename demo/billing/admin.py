@@ -1,0 +1,33 @@
+from django.contrib import admin
+from django.http import HttpRequest
+
+from billing.models import CreditNote, Customer, Invoice
+
+
+@admin.register(Customer)
+class CustomerAdmin(admin.ModelAdmin):
+    list_display = ("name", "account_manager")
+    list_select_related = ("account_manager",)
+    search_fields = ("name",)
+
+
+@admin.register(Invoice)
+class InvoiceAdmin(admin.ModelAdmin):
+    list_display = ("number", "customer", "amount", "status", "due_date")
+    list_filter = ("status", "customer")
+    list_select_related = ("customer",)
+    search_fields = ("number", "customer__name")
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Invoice | None = None
+    ) -> tuple[str, ...]:
+        # The number is the primary key: a changed number would save a new
+        # invoice and keep the old one.
+        return ("updated_at",) if obj is None else ("number", "updated_at")
+
+
+@admin.register(CreditNote)
+class CreditNoteAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "invoice", "amount", "created_by", "created_at")
+    list_select_related = ("invoice", "created_by")
+    readonly_fields = ("created_at",)
