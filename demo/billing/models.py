@@ -6,7 +6,10 @@ and ``Invoice`` has its number as primary key.
 """
 
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser, AnonymousUser
 from django.db import models
+
+from billing.roles import BILLING_MANAGERS, SUPPORT, roles_of
 
 
 class Customer(models.Model):
@@ -27,6 +30,29 @@ class Customer(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class InvoiceQuerySet(models.QuerySet):
+    """The invoices, with the read filter of the demo."""
+
+    def visible_to(self, user: AbstractUser | AnonymousUser) -> "InvoiceQuerySet":
+        """Return the invoices that the user can see.
+
+        The read tools of the agent use this filter, so that the agent finds
+        only what the requester can see. A billing manager sees every invoice,
+        because they decide the credit notes. A support member
+        sees the invoices of the customers that they manage. The roles add
+        up. An inactive user sees none.
+        """
+        if not user.is_active:
+            return self.none()
+        roles = roles_of(user)
+        # Django gives every permission to an active superuser.
+        if user.is_superuser or BILLING_MANAGERS in roles:
+            return self.all()
+        if SUPPORT in roles:
+            return self.filter(customer__account_manager=user)
+        return self.none()
 
 
 class Invoice(models.Model):
@@ -51,6 +77,8 @@ class Invoice(models.Model):
     due_date = models.DateField("échéance")
     notes = models.TextField("notes", blank=True)
     updated_at = models.DateTimeField("modifiée le", auto_now=True)
+
+    objects = InvoiceQuerySet.as_manager()
 
     class Meta:
         ordering = ("number",)
