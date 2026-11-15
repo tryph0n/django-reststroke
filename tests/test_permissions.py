@@ -29,6 +29,7 @@ def invoice(number):
         ("alice", "F-2026-005", False),  # Client C, managed by Carol
         ("carol", "F-2026-005", True),
         ("bob", "F-2026-006", True),  # Client D; Bob has both roles
+        ("dave", "F-2026-006", False),  # billing manager, not support
     ],
 )
 def test_support_member_requests_a_credit_note_for_their_customers(
