@@ -92,6 +92,14 @@ TASKS = {
 # does not accept a change of this value.
 AUTH_USER_MODEL = "accounts.User"
 
+# ModelBackend logs the users in and gives the permissions with no object,
+# from the database. The demo backend gives the rights of each role on an
+# invoice: reststroke checks each right on its target.
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "billing.backends.InvoicePermissionBackend",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
