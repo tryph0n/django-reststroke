@@ -57,13 +57,16 @@ docker compose up -d --wait db
 
 The command returns when PostgreSQL is ready, with the line `Container django-reststroke-db-1 Healthy`. The database listens on `127.0.0.1:5432`: this machine reaches it, and no other machine does. Port 5432 must be free.
 
-### 6. Apply the migrations
+### 6. Apply the migrations and load the demo data
 
 ```sh
 uv run --env-file .env python demo/manage.py migrate
+uv run --env-file .env python demo/manage.py seed_demo
 ```
 
 Each migration prints `Applying <app>.<migration>... OK`. A second run prints `No migrations to apply.`
+
+`seed_demo` prints `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients et 6 factures.` It creates the demo users alice, bob, carol and dave, their groups, the customers A to D and their invoices. A second run creates no duplicate. It resets the password, the groups, the status (active, not staff, not superuser) and the permissions of each demo user, the permissions of the groups (none for now), the account managers and the invoices. In the web container of `compose.yaml`: `docker compose exec web python manage.py seed_demo`.
 
 ### 7. Run the demo
 
