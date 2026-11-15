@@ -37,6 +37,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django_tasks_db",
     "reststroke",
+    "accounts",
+    "billing",
 ]
 
 MIDDLEWARE = [
@@ -85,6 +87,10 @@ TASKS = {
         "BACKEND": "django_tasks_db.DatabaseBackend",
     },
 }
+
+# Set before the first migration: a database migrated with another user model
+# does not accept a change of this value.
+AUTH_USER_MODEL = "accounts.User"
 
 AUTH_PASSWORD_VALIDATORS = [
     {
