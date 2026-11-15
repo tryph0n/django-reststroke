@@ -10,21 +10,21 @@ from django.db import transaction
 from django.utils import timezone
 
 from billing.models import Customer, Invoice
+from billing.roles import BILLING_MANAGERS, SUPPORT
 
 # A known password, the same for each demo user: the demo runs only on this
 # machine (header of compose.yaml). It is not a secret.
 PASSWORD = "demo"
 
-# The groups of the demo. A group is a role of the demo. No group has a
-# permission yet.
-GROUPS = ("support", "billing_managers")
+# The groups of the demo: one group for each role (billing/roles.py).
+GROUPS = (SUPPORT, BILLING_MANAGERS)
 
 # The groups of each demo user.
 USERS = {
-    "alice": ("support",),
-    "bob": ("support", "billing_managers"),
-    "carol": ("support",),
-    "dave": ("billing_managers",),
+    "alice": (SUPPORT,),
+    "bob": (SUPPORT, BILLING_MANAGERS),
+    "carol": (SUPPORT,),
+    "dave": (BILLING_MANAGERS,),
 }
 
 # The account manager of each customer.
