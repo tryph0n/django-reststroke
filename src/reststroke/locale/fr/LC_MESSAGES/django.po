@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 20:56+0000\n"
+"POT-Creation-Date: 2026-11-19 23:54+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -16,3 +16,192 @@ msgstr ""
 
 msgid "Agent action approvals"
 msgstr "Approbations des actions d’agents"
+
+msgid "requester"
+msgstr "demandeur"
+
+msgid "adapter"
+msgstr "adaptateur"
+
+msgid "model used"
+msgstr "modèle utilisé"
+
+msgid "status"
+msgstr "statut"
+
+msgid "message from the requester"
+msgstr "message du demandeur"
+
+msgid "state of the agent"
+msgstr "état de l’agent"
+
+msgid "usage of each turn"
+msgstr "consommation de chaque tour"
+
+msgid "usage of the run"
+msgstr "consommation de la session d’agent"
+
+msgid "error trace"
+msgstr "trace d’erreur"
+
+msgid "turn"
+msgstr "tour"
+
+msgid "last enqueue of the turn"
+msgstr "dernière mise en file du tour"
+
+msgid "start of the turn"
+msgstr "début du tour"
+
+msgid "retries of the turn"
+msgstr "relances du tour"
+
+msgid "created at"
+msgstr "créée le"
+
+msgid "agent run"
+msgstr "session d’agent"
+
+msgid "agent runs"
+msgstr "sessions d’agents"
+
+msgid "Within the rights of the requester"
+msgstr "Dans les droits du demandeur"
+
+msgid "Above the rights of the requester"
+msgstr "Au-delà des droits du demandeur"
+
+msgid "stable identifier"
+msgstr "identifiant stable"
+
+msgid "run"
+msgstr "session d’agent"
+
+msgid "tool call ID"
+msgstr "ID de l’appel d’outil"
+
+msgid "action"
+msgstr "action"
+
+msgid "target model"
+msgstr "modèle de la cible"
+
+msgid "target key"
+msgstr "clé de la cible"
+
+msgid "parameters"
+msgstr "paramètres"
+
+msgid "snapshot of the target"
+msgstr "instantané de la cible"
+
+msgid "justification"
+msgstr "justification"
+
+msgid "evidence"
+msgstr "preuves"
+
+msgid "fingerprint"
+msgstr "empreinte"
+
+msgid "class of the request"
+msgstr "classe de la demande"
+
+msgid "deadline"
+msgstr "date limite"
+
+msgid "proposed at"
+msgstr "proposée le"
+
+msgid "last enqueue of the execution"
+msgstr "dernière mise en file de l’exécution de l’action"
+
+msgid "retries of the execution"
+msgstr "relances de l’exécution de l’action"
+
+msgid "result"
+msgstr "résultat"
+
+msgid "request"
+msgstr "demande"
+
+msgid "requests"
+msgstr "demandes"
+
+msgid "Approved"
+msgstr "Approuvée"
+
+msgid "Rejected"
+msgstr "Rejetée"
+
+msgid "approver"
+msgstr "approbateur"
+
+msgid "decision"
+msgstr "décision"
+
+msgid "reason"
+msgstr "motif"
+
+msgid "decided at"
+msgstr "décidée le"
+
+msgid "approved fingerprint"
+msgstr "empreinte approuvée"
+
+msgid "decisions"
+msgstr "décisions"
+
+msgid "time"
+msgstr "date et heure"
+
+msgid "actor"
+msgstr "acteur"
+
+msgid "rule"
+msgstr "règle"
+
+msgid "old status"
+msgstr "ancien statut"
+
+msgid "new status"
+msgstr "nouveau statut"
+
+msgid "reason code"
+msgstr "code du motif"
+
+msgid "audit entry"
+msgstr "entrée d’audit"
+
+msgid "audit entries"
+msgstr "entrées d’audit"
+
+msgid "Pending"
+msgstr "En attente"
+
+msgid "Executed"
+msgstr "Exécutée"
+
+msgid "Expired"
+msgstr "Expirée"
+
+msgid "Refused at proposal"
+msgstr "Refusée à la proposition"
+
+msgid "Refused at execution"
+msgstr "Refusée à l’exécution"
+
+msgid "Failed"
+msgstr "En échec"
+
+msgid "Queued"
+msgstr "En file d’attente"
+
+msgid "Running"
+msgstr "En cours"
+
+msgid "Waiting for approval"
+msgstr "En attente d’approbation"
+
+msgid "Finished"
+msgstr "Terminée"
