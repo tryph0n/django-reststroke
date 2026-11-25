@@ -40,18 +40,29 @@ class RuleRightAdmin(admin.ModelAdmin):
     list_filter = ("group", "tool")
 
 
+_IN_FORCE_FIELDS = ("effect", "argument", "value", "daily_budget")
+_PROPOSED_FIELDS = (
+    "proposed_effect",
+    "proposed_argument",
+    "proposed_value",
+    "proposed_daily_budget",
+)
+
+
 @admin.register(Rule)
 class RuleAdmin(admin.ModelAdmin):
     """Sets the rules on the tools.
 
     The model permissions are not enough: a person also needs a right to write
     rules on the tool of the rule. No bulk action, so each delete checks its tool.
+    The form writes only the waiting text of a rule; the text in force changes
+    by activation.
     """
 
     actions = None
-    fields = ("tool", "effect", "argument", "value", "daily_budget")
     list_display = (
         "tool",
+        "state",
         "effect",
         "argument",
         "value",
@@ -59,6 +70,36 @@ class RuleAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = ("effect", "tool")
+
+    def get_fields(self, request: HttpRequest, obj: Rule | None = None) -> list[str]:
+        """Show the waiting text; on a change, also the text in force."""
+        if obj is None:
+            return ["tool", *_PROPOSED_FIELDS]
+        return ["tool", *_IN_FORCE_FIELDS, *_PROPOSED_FIELDS, "proposed_by"]
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Rule | None = None
+    ) -> list[str]:
+        """Keep the tool and the text in force out of the change form."""
+        if obj is None:
+            return []
+        return ["tool", *_IN_FORCE_FIELDS, "proposed_by"]
+
+    def save_model(
+        self, request: HttpRequest, obj: Rule, form: ModelForm, change: bool
+    ) -> None:
+        """Save the waiting text and its author, never the text in force.
+
+        A change saves only the waiting fields, so an activation that commits
+        between the read and the save is not overwritten. A change that alters
+        no waiting field saves nothing and keeps the author.
+        """
+        if not change:
+            obj.proposed_by = request.user
+            super().save_model(request, obj, form, change)
+        elif any(name in form.changed_data for name in _PROPOSED_FIELDS):
+            obj.proposed_by = request.user
+            obj.save(update_fields=[*_PROPOSED_FIELDS, "proposed_by"])
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Allow an addition to a person with a right on at least one tool."""

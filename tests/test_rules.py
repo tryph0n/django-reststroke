@@ -589,3 +589,19 @@ def test_a_tool_without_budget_locks_nothing(gate, known, tool):
         assert arrive(gate)["answer"] == "yes"
 
     assert not any("FOR UPDATE" in query["sql"] for query in queries)
+
+
+@pytest.mark.parametrize("effect", [ACCEPT, REFUSE, ASK])
+def test_a_rule_never_activated_decides_nothing(gate, known, tool, effect):
+    Rule.objects.create(
+        tool=tool,
+        proposed_effect=effect,
+        proposed_argument="limit",
+        proposed_value="10",
+    )
+
+    assert arrive(gate)["answer"] == "pending"
+
+    entry = only_entry(Call.objects.get())
+    assert entry.rule == ""
+    assert entry.reason_code == ""

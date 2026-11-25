@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 15:04+0000\n"
+"POT-Creation-Date: 2026-11-25 15:31+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -194,6 +194,18 @@ msgctxt "rule"
 msgid "Ask a person"
 msgstr "Demander à une personne"
 
+msgid "effect in force"
+msgstr "effet en vigueur"
+
+msgid "argument name in force"
+msgstr "nom de l'argument en vigueur"
+
+msgid "argument value in force"
+msgstr "valeur de l'argument en vigueur"
+
+msgid "daily budget in force"
+msgstr "budget quotidien en vigueur"
+
 msgid "effect"
 msgstr "effet"
 
@@ -220,8 +232,20 @@ msgstr ""
 "cette règle depuis minuit (fuseau horaire de l'hôte), chaque appel attend "
 "une personne."
 
+msgid "author of the waiting text"
+msgstr "auteur du texte en attente"
+
 msgid "rules"
 msgstr "règles"
+
+msgid "Waits for activation"
+msgstr "Attend l'activation"
+
+msgid "Active, a change waits"
+msgstr "Active, une modification attend"
+
+msgid "Active"
+msgstr "Active"
 
 msgid "A value needs the name of an argument."
 msgstr "Une valeur demande le nom d'un argument."
