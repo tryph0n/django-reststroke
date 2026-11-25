@@ -470,6 +470,15 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "daily_budget",
+                    models.PositiveIntegerField(
+                        blank=True,
+                        help_text="Leave empty for no limit. Past this number of calls accepted by this rule since midnight (time zone of the host), each call waits for a person.",
+                        null=True,
+                        verbose_name="daily budget",
+                    ),
+                ),
+                (
                     "created_at",
                     models.DateTimeField(
                         default=django.utils.timezone.now, verbose_name="created at"

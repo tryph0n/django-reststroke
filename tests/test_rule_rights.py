@@ -59,8 +59,14 @@ def _url(action, *args):
     return reverse(f"admin:reststroke_rule_{action}", args=args)
 
 
-def _data(tool, effect="accept", argument="", value=""):
-    return {"tool": tool.pk, "effect": effect, "argument": argument, "value": value}
+def _data(tool, effect="accept", argument="", value="", daily_budget=""):
+    return {
+        "tool": tool.pk,
+        "effect": effect,
+        "argument": argument,
+        "value": value,
+        "daily_budget": daily_budget,
+    }
 
 
 def test_a_writer_adds_a_rule_on_their_tool_in_the_admin(client, writer, tool):
@@ -291,3 +297,61 @@ def test_a_refuse_or_ask_rule_on_a_marked_tool_is_saved(client, writer, tool, ef
     response = client.post(_url("add"), _data(tool, effect))
     assert response.status_code == 302
     assert Rule.objects.filter(tool=tool, effect=effect).count() == 1
+
+
+def test_a_writer_sets_the_budget_of_a_rule_on_their_tool(client, writer, tool):
+    client.force_login(writer)
+    response = client.post(_url("add"), _data(tool, daily_budget=20))
+    assert response.status_code == 302
+    rule = Rule.objects.get(tool=tool)
+    assert rule.daily_budget == 20
+    response = client.post(_url("change", rule.pk), _data(tool, daily_budget=5))
+    assert response.status_code == 302
+    rule.refresh_from_db()
+    assert rule.daily_budget == 5
+
+
+def test_without_the_right_the_budget_cannot_be_changed(client, other_writer, tool):
+    rule = Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT, daily_budget=20)
+    client.force_login(other_writer)
+    response = client.post(_url("change", rule.pk), _data(tool, daily_budget=1000))
+    assert response.status_code == 403
+    rule.refresh_from_db()
+    assert rule.daily_budget == 20
+    response = client.post(_url("add"), _data(tool, daily_budget=5))
+    assert response.status_code == 200
+    assert Rule.objects.count() == 1
+
+
+@pytest.mark.parametrize("effect", ["refuse", "ask"])
+def test_a_budget_needs_an_accept_rule(client, writer, tool, effect):
+    with pytest.raises(ValidationError) as error:
+        Rule(tool=tool, effect=effect, daily_budget=5).full_clean()
+    assert "daily_budget" in error.value.error_dict
+    client.force_login(writer)
+    response = client.post(_url("add"), _data(tool, effect, daily_budget=5))
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors["daily_budget"] == [
+        gettext('Only an "accept" rule has a daily budget.')
+    ]
+    assert not Rule.objects.exists()
+    rule = Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT, daily_budget=5)
+    response = client.post(_url("change", rule.pk), _data(tool, effect, daily_budget=5))
+    assert response.status_code == 200
+    rule.refresh_from_db()
+    assert rule.effect == Rule.Effect.ACCEPT
+
+
+def test_a_rule_has_no_budget_by_default(client, writer, tool):
+    assert Rule.objects.create(tool=tool, effect="ask").daily_budget is None
+    client.force_login(writer)
+    response = client.post(_url("add"), _data(tool))
+    assert response.status_code == 302
+    assert Rule.objects.get(effect="accept").daily_budget is None
+
+
+def test_a_budget_cannot_be_negative(client, writer, tool):
+    client.force_login(writer)
+    response = client.post(_url("add"), _data(tool, daily_budget=-1))
+    assert response.status_code == 200
+    assert not Rule.objects.exists()

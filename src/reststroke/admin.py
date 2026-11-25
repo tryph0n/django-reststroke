@@ -49,8 +49,15 @@ class RuleAdmin(admin.ModelAdmin):
     """
 
     actions = None
-    fields = ("tool", "effect", "argument", "value")
-    list_display = ("tool", "effect", "argument", "value", "created_at")
+    fields = ("tool", "effect", "argument", "value", "daily_budget")
+    list_display = (
+        "tool",
+        "effect",
+        "argument",
+        "value",
+        "daily_budget",
+        "created_at",
+    )
     list_filter = ("effect", "tool")
 
     def has_add_permission(self, request: HttpRequest) -> bool:
