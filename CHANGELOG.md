@@ -27,3 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answers "pending" before a decision, "yes" after a person accepts the call,
   and "no" with only the reason of the person after a refusal. An unknown
   identifier gets the JSON error `unknown_call` (ADR-004).
+- Admin of calls and of sessions, read-only: nobody, superusers included, can
+  change, add or delete a call or a session, because a change by hand would skip
+  the decision services. A call whose tool is removed stays readable.
