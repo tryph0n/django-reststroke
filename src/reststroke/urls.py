@@ -1,0 +1,11 @@
+"""The URLs of the interface that a gate calls (ADR-004). The host includes them."""
+
+from django.urls import path
+
+from reststroke import views
+
+app_name = "reststroke"
+
+urlpatterns = [
+    path("calls/", views.arrival, name="arrival"),
+]
