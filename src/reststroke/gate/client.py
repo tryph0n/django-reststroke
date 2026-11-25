@@ -1,0 +1,86 @@
+"""The client of the gate for the two routes of ADR-004."""
+
+import asyncio
+import json
+import logging
+from dataclasses import dataclass
+from urllib.parse import quote
+
+import httpx2
+
+from reststroke.gate.config import GateConfig
+
+logger = logging.getLogger(__name__)
+
+# The code of a refusal that comes from the gate, not from a person or a rule.
+NO_ANSWER = "no_answer"
+
+ANSWERS = ("yes", "no", "pending")
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What reststroke answered, or a refusal when it gave no usable answer."""
+
+    answer: str
+    call: str = ""
+    reason: str = ""
+    error: str = ""
+
+
+def _refusal(status: int | None, code: str) -> Answer:
+    logger.warning("reststroke gave no usable answer: status=%s error=%s", status, code)
+    return Answer("no", error=NO_ANSWER)
+
+
+def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
+    try:
+        body = response.json()
+    except ValueError:
+        return _refusal(response.status_code, "invalid_json")
+    if response.status_code != expected_status:
+        code = body.get("error") if isinstance(body, dict) else None
+        return _refusal(response.status_code, code if isinstance(code, str) else "")
+    if not isinstance(body, dict):
+        return _refusal(response.status_code, "not_an_object")
+    call = body.get("call")
+    answer = body.get("answer")
+    if not isinstance(call, str) or answer not in ANSWERS:
+        return _refusal(response.status_code, "bad_answer")
+    reason = ""
+    if answer == "no":
+        reason = body.get("reason", "")
+        if not isinstance(reason, str):
+            return _refusal(response.status_code, "bad_reason")
+    return Answer(answer, call=call, reason=reason)
+
+
+async def _exchange(
+    config: GateConfig, method: str, path: str, expected_status: int, **options: object
+) -> Answer:
+    url = config.reststroke_url.rstrip("/") + path
+    try:
+        async with asyncio.timeout(config.time_limit):
+            async with httpx2.AsyncClient(trust_env=False) as client:
+                response = await client.request(method, url, **options)
+            return _read_answer(response, expected_status)
+    # Any failure, a timeout or a closed port included, is a refusal.
+    except Exception as error:  # noqa: BLE001
+        return _refusal(None, type(error).__name__)
+
+
+async def send_call(config: GateConfig, body: dict[str, object]) -> Answer:
+    """Send the arrival of a call; return its answer, or a refusal."""
+    return await _exchange(
+        config,
+        "POST",
+        "/calls/",
+        201,
+        content=json.dumps(body),
+        headers={"Content-Type": "application/json"},
+    )
+
+
+async def ask_answer(config: GateConfig, call_id: str) -> Answer:
+    """Ask the later answer of a call; return it, or a refusal."""
+    return await _exchange(config, "GET", f"/calls/{quote(call_id, safe='')}/", 200)

@@ -23,6 +23,10 @@ dependencies = [
 pydantic-ai = [
     "pydantic-ai-slim>=2.68,<3",
 ]
+gate = [
+    "fastmcp>=4.2.6,<5",
+    "httpx2>=2.5.0,<3",
+]
 
 [project.urls]
 Documentation = "https://github.com/tryph0n/django-reststroke/tree/main/doc"
@@ -84,15 +88,18 @@ ignore = ["ANN401"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "pydantic_ai".msg = "The core never imports pydantic_ai. Put this code in reststroke.contrib.pydantic_ai."
+"fastmcp".msg = "Only reststroke.gate imports fastmcp. Put this code in reststroke.gate."
+"httpx2".msg = "Only reststroke.gate imports httpx2. Put this code in reststroke.gate."
 
 [tool.ruff.lint.per-file-ignores]
 # Annotations and docstrings are required on the public API only, and the
-# pydantic_ai ban applies to the core only. Django generates the migrations
-# with mutable class attributes (RUF012) and with its own order of the imports
+# pydantic_ai, fastmcp and httpx2 bans apply to the core only. Django
+# generates the migrations with mutable class attributes (RUF012) and with its own order of the imports
 # (I001): a generated migration must pass ruff check with no change.
 "!src/reststroke/**" = ["ANN", "D", "TID251"]
 "**/migrations/**" = ["ANN", "D", "I001", "RUF012"]
 "src/reststroke/contrib/pydantic_ai/**" = ["TID251"]
+"src/reststroke/gate/**" = ["TID251"]
 
 [tool.pytest]
 DJANGO_SETTINGS_MODULE = "config.settings"
