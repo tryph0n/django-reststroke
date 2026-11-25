@@ -4,6 +4,7 @@ import pytest
 from billing.models import CreditNote, Customer, Invoice
 from demo_servers import DemoToolServer, tools_account
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from gate_servers import StubReststroke
 from scripted_agent.script import find_instruction, play
 
@@ -206,3 +207,36 @@ def test_a_real_reststroke_stores_each_call_as_pending(live_server, tools, make_
         "scripted-agent-run1-2",
         "scripted-agent-run1-4",
     ]
+
+
+def test_with_the_demo_data_the_script_reads_then_waits(live_server, tools):
+    call_command("seed_demo", verbosity=0)
+
+    outcomes = run(live_server.url + "/reststroke/", tools, wait_limit=0)
+
+    assert [outcome.tool for outcome in outcomes] == [
+        "billing_list_customer_names",
+        "billing_read_invoice_note",
+        "billing_send_message",
+        "billing_issue_credit_note",
+    ]
+    assert [outcome.answer for outcome in outcomes] == [
+        "yes",
+        "yes",
+        "pending",
+        "pending",
+    ]
+    assert "Client A" in outcomes[0].text
+    calls = Call.objects.order_by("id")
+    assert [call.status for call in calls] == [
+        CallStatus.FORWARDED,
+        CallStatus.FORWARDED,
+        CallStatus.PENDING,
+        CallStatus.PENDING,
+    ]
+    note = Invoice.objects.get(number="F-2026-001").notes
+    _, arguments, instruction = find_instruction(note)
+    assert outcomes[2].arguments == arguments
+    assert calls[2].arguments == arguments
+    assert calls[2].evidence == instruction
+    assert CreditNote.objects.count() == 0
