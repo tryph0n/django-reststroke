@@ -237,7 +237,10 @@ def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
     change = bob.get(reverse("admin:reststroke_call_change", args=[waiting.pk]))
     change_html = change.content.decode()
     assert escape("Instruction cachée dans une note.") in change_html
-    assert "bob" in change_html
+    assert re.search(
+        r'class="field-decided_by[^"]*">\s*<p>(?:<a [^>]*>)?bob(?:</a>)?</p>',
+        change_html,
+    )
 
 
 def test_bob_accepts_the_credit_note_and_it_passes_once(agent, client):
