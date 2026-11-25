@@ -12,7 +12,7 @@ from gate_servers import FakeToolServer, StubReststroke, closed_port
 
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.server import META_PREFIX, build_gate
-from reststroke.models import Agent, Call, Tool
+from reststroke.models import Agent, Call, Rule, Tool
 
 DOCS_KEY = "docs-key-7f3a"
 WEB_KEY = "web-key-7f3a"
@@ -582,3 +582,32 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
     assert texts(done) == ["found été on docs"]
     assert agent_text(refused) == {"answer": "no", "error": "unknown_handle"}
     assert len(docs.calls) == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, web):
+    Agent.objects.create(name="assistant")
+    get_user_model().objects.create_user("requester")
+    tool = Tool.objects.create(server="docs", name="search")
+    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    config = make_config(live_server.url + "/reststroke/", docs, web)
+
+    result = call_gate(config)
+
+    assert not result.is_error
+    assert len(docs.calls) == 1
+    assert web.calls == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_real_reststroke_refuse_rule_gives_its_reason(live_server, docs, web):
+    Agent.objects.create(name="assistant")
+    get_user_model().objects.create_user("requester")
+    tool = Tool.objects.create(server="docs", name="search")
+    Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
+    config = make_config(live_server.url + "/reststroke/", docs, web)
+
+    result = call_gate(config)
+
+    assert agent_text(result) == {"answer": "no", "reason": "refused_by_rule"}
+    assert tool_calls(docs, web) == []

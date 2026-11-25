@@ -3,7 +3,16 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
 
-from reststroke.models import Agent, AgentSession, AuditEntry, Call, Tool
+from reststroke.models import (
+    Agent,
+    AgentSession,
+    AuditEntry,
+    Call,
+    Decision,
+    Rule,
+    Tool,
+)
+from reststroke.rules import REFUSED_BY_RULE, evaluate_rules
 from reststroke.statuses import CallStatus
 
 # No agent has this name.
@@ -35,11 +44,12 @@ def receive_call(
     justification: str = "",
     evidence: str = "",
 ) -> Call:
-    """Store a call as pending and return it.
+    """Store a call with the answer of its rules and return it.
 
-    The agent, the requester and the tool are looked up first. The session, the
-    call and its audit entry are in one transaction (#18). An ``ArrivalError``
-    stores nothing.
+    The agent, the requester and the tool are looked up first, then the rules of
+    the tool give the status (no rule waits for a person). The session, the
+    call, the decision of an accept or refuse rule and the audit entry are in
+    one transaction (#18). An ``ArrivalError`` stores nothing.
     """
     user_model = get_user_model()
     try:
@@ -54,6 +64,10 @@ def receive_call(
         found_tool = Tool.objects.get(server=server, name=tool)
     except Tool.DoesNotExist:
         raise ArrivalError(UNKNOWN_TOOL) from None
+    call_arguments = {} if arguments is None else arguments
+    outcome = evaluate_rules(
+        list(Rule.objects.filter(tool=found_tool).order_by("pk")), call_arguments
+    )
     with transaction.atomic():
         session, _ = AgentSession.objects.get_or_create(
             agent=found_agent, reference=session_reference
@@ -64,15 +78,37 @@ def receive_call(
             tool=found_tool,
             tool_name=found_tool.name,
             server_name=found_tool.server,
-            arguments={} if arguments is None else arguments,
+            arguments=call_arguments,
             requester_message=requester_message,
             justification=justification,
             evidence=evidence,
             session=session,
             origin_reference=origin_reference,
-            status=CallStatus.PENDING,
+            status=outcome.status,
         )
         call.fingerprint = call.compute_fingerprint()
         call.save()
-        AuditEntry.objects.create(call=call, old_status="", new_status=call.status)
+        cited = "" if outcome.rule is None else str(outcome.rule.pk)
+        if call.status == CallStatus.ACCEPTED:
+            Decision.objects.create(
+                call=call,
+                outcome=Decision.Outcome.ACCEPTED,
+                rule=cited,
+                fingerprint=call.fingerprint,
+            )
+        elif call.status == CallStatus.REFUSED:
+            Decision.objects.create(
+                call=call,
+                outcome=Decision.Outcome.REFUSED,
+                rule=cited,
+                reason=REFUSED_BY_RULE,
+            )
+        AuditEntry.objects.create(
+            call=call,
+            old_status="",
+            new_status=call.status,
+            rule=cited,
+            reason_code=outcome.reason_code,
+            fingerprint=call.fingerprint if call.status == CallStatus.ACCEPTED else "",
+        )
     return call

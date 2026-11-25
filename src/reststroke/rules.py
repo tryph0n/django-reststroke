@@ -1,0 +1,69 @@
+"""The answer of the rules of a tool to a call that arrives."""
+
+from collections.abc import Sequence
+from typing import NamedTuple
+
+from reststroke.models import Rule
+from reststroke.statuses import CallStatus
+
+# The reason that the gate gets when a rule refuses a call.
+REFUSED_BY_RULE = "refused_by_rule"
+# A rule could not compare its argument, so the call waits for a person.
+RULE_EVALUATION_FAILED = "rule_evaluation_failed"
+
+
+class RuleOutcome(NamedTuple):
+    """The status of a new call, the rule that gave it and the audit reason code."""
+
+    status: str
+    rule: Rule | None
+    reason_code: str
+
+
+class _Result:
+    MATCH = "match"
+    NO_MATCH = "no_match"
+    FAILURE = "failure"
+
+
+def _result(rule: Rule, arguments: dict[str, object]) -> str:
+    if not rule.argument:
+        return _Result.MATCH
+    if rule.argument not in arguments:
+        return _Result.NO_MATCH
+    value = arguments[rule.argument]
+    if not isinstance(value, str):
+        return _Result.FAILURE
+    return _Result.MATCH if value == rule.value else _Result.NO_MATCH
+
+
+def evaluate_rules(rules: Sequence[Rule], arguments: dict[str, object]) -> RuleOutcome:
+    """Return the outcome of the rules of a tool for the arguments of a call.
+
+    ``rules`` are in pk order. The strictest outcome wins: a matching "refuse",
+    then a failed rule of any effect (the call waits, so "accept" never passes
+    on a failure), then a matching "ask", then a matching "accept"; else the
+    call waits and no rule is cited. The cited rule is the first of its kind in
+    ``rules``. No database access.
+    """
+    results = [(rule, _result(rule, arguments)) for rule in rules]
+
+    def first(effect: str | None, result: str) -> Rule | None:
+        for rule, outcome in results:
+            if outcome == result and effect in (None, rule.effect):
+                return rule
+        return None
+
+    refuse = first(Rule.Effect.REFUSE, _Result.MATCH)
+    if refuse is not None:
+        return RuleOutcome(CallStatus.REFUSED, refuse, "")
+    failed = first(None, _Result.FAILURE)
+    if failed is not None:
+        return RuleOutcome(CallStatus.PENDING, failed, RULE_EVALUATION_FAILED)
+    ask = first(Rule.Effect.ASK, _Result.MATCH)
+    if ask is not None:
+        return RuleOutcome(CallStatus.PENDING, ask, "")
+    accept = first(Rule.Effect.ACCEPT, _Result.MATCH)
+    if accept is not None:
+        return RuleOutcome(CallStatus.ACCEPTED, accept, "")
+    return RuleOutcome(CallStatus.PENDING, None, "")
