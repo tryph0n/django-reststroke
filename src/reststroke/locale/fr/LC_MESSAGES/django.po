@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 09:47+0000\n"
+"POT-Creation-Date: 2026-11-25 13:54+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -159,6 +159,45 @@ msgstr "droit de décider"
 
 msgid "rights to decide"
 msgstr "droits de décider"
+
+msgid "right to write rules"
+msgstr "droit d'écrire des règles"
+
+msgid "rights to write rules"
+msgstr "droits d'écrire des règles"
+
+msgctxt "rule"
+msgid "Accept"
+msgstr "Accepter"
+
+msgctxt "rule"
+msgid "Refuse"
+msgstr "Refuser"
+
+msgctxt "rule"
+msgid "Ask a person"
+msgstr "Demander à une personne"
+
+msgid "effect"
+msgstr "effet"
+
+msgid "argument name"
+msgstr "nom de l'argument"
+
+msgid "Leave empty for a rule on every call to the tool."
+msgstr "Laisser vide pour une règle sur chaque appel de l'outil."
+
+msgid "argument value"
+msgstr "valeur de l'argument"
+
+msgid "The rule covers a call whose argument is this exact text."
+msgstr "La règle couvre un appel dont l'argument est exactement ce texte."
+
+msgid "rules"
+msgstr "règles"
+
+msgid "A value needs the name of an argument."
+msgstr "Une valeur demande le nom d'un argument."
 
 msgctxt "call status"
 msgid "Pending"

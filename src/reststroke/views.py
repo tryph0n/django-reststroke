@@ -84,8 +84,8 @@ def _arrival_arguments(body: dict[str, object]) -> dict[str, object]:
 def _answer_body(call: Call) -> dict[str, str]:
     """Return the answer of the call.
 
-    With "no", it holds the reason of the person who refused, and no other fact
-    of the decision (ADR-003).
+    With "no", it holds the reason of the person or the rule that refused, and
+    no other fact of the decision (ADR-003).
     """
     body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
     if call.status == CallStatus.REFUSED:
@@ -101,7 +101,7 @@ def _error(code: str, status: int, **extra: str) -> JsonResponse:
 @csrf_exempt
 @require_POST
 def arrival(request: HttpRequest) -> JsonResponse:
-    """Store the call of a gate as pending and answer at once (ADR-004)."""
+    """Store the call of a gate and answer at once (ADR-004)."""
     if request.content_type != "application/json":
         return _error(UNSUPPORTED_MEDIA_TYPE, 415)
     try:
