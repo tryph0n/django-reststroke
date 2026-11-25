@@ -50,9 +50,9 @@ class GateConfig:
 
 
 def read_key(path: Path) -> str:
-    """Return the key in a file, without the final newline."""
+    """Return the key in a file, without the final newline (LF or CRLF)."""
     try:
-        key = path.read_text(encoding="utf-8").removesuffix("\n")
+        key = path.read_bytes().decode("utf-8").removesuffix("\n").removesuffix("\r")
     except OSError as error:
         raise ConfigError(
             f"cannot read the key file {path}: {error.strerror}"

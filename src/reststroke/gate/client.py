@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import re
 from dataclasses import dataclass
 from urllib.parse import quote
 
@@ -17,6 +18,9 @@ NO_ANSWER = "no_answer"
 
 ANSWERS = ("yes", "no", "pending")
 
+SHORT_CODE = re.compile(r"[A-Za-z0-9_]{1,64}")
+UNSHOWN_CODE = "unshown"
+
 
 @dataclass(frozen=True)
 class Answer:
@@ -29,6 +33,8 @@ class Answer:
 
 
 def _refusal(status: int | None, code: str) -> Answer:
+    if code and not SHORT_CODE.fullmatch(code):
+        code = UNSHOWN_CODE
     logger.warning("reststroke gave no usable answer: status=%s error=%s", status, code)
     return Answer("no", error=NO_ANSWER)
 

@@ -94,8 +94,9 @@ ignore = ["ANN401"]
 [tool.ruff.lint.per-file-ignores]
 # Annotations and docstrings are required on the public API only, and the
 # pydantic_ai, fastmcp and httpx2 bans apply to the core only. Django
-# generates the migrations with mutable class attributes (RUF012) and with its own order of the imports
-# (I001): a generated migration must pass ruff check with no change.
+# generates the migrations with mutable class attributes (RUF012) and with
+# its own order of the imports (I001): a generated migration must pass
+# ruff check with no change.
 "!src/reststroke/**" = ["ANN", "D", "TID251"]
 "**/migrations/**" = ["ANN", "D", "I001", "RUF012"]
 "src/reststroke/contrib/pydantic_ai/**" = ["TID251"]

@@ -113,3 +113,22 @@ def test_the_gate_imports_no_django():
         [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "error",
+    ["marker-7f3a\nforged line", "x" * 65, "Marker 7f3a"],
+    ids=["multi-line", "long", "not-a-code"],
+)
+def test_the_error_text_of_reststroke_stays_out_of_the_log(stub, caplog, error):
+    stub.set_route("POST", "/calls/", 400, {"error": error})
+    assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
+    assert "status=400" in caplog.text
+    assert error not in caplog.text
+    assert "marker-7f3a" not in caplog.text
+
+
+def test_a_short_error_code_of_reststroke_is_logged(stub, caplog):
+    stub.set_route("POST", "/calls/", 400, {"error": "unknown_agent"})
+    assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
+    assert "error=unknown_agent" in caplog.text

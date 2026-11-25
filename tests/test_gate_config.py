@@ -36,3 +36,9 @@ def test_the_key_is_not_in_the_repr(tmp_path):
     config = load_config(write_config(tmp_path))
     assert "key-7f3a" not in repr(config)
     assert "key-7f3a" not in repr(config.servers[0])
+
+
+@pytest.mark.parametrize("ending", ["", "\n", "\r\n"], ids=["none", "lf", "crlf"])
+def test_the_key_has_no_final_line_ending(tmp_path, ending):
+    config = load_config(write_config(tmp_path, key_text="key-7f3a" + ending))
+    assert config.servers[0].key == "key-7f3a"
