@@ -178,15 +178,16 @@ class Call(_StatusModel):
         verbose_name=_("session"),
     )
     origin_reference = models.CharField(_("origin reference"), max_length=255)
-    # Empty for a call refused before it is classed (#28).
+    # Empty for a call refused before it is classed (#28). Until T2.1 (#28) classes
+    # the calls at arrival, empty for every call.
     rights_class = models.CharField(
         _("class of the call"), max_length=16, choices=RightsClass, blank=True
     )
     status = models.CharField(
         _("status"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
     )
-    # Empty when the call waits for no decision: refused at entry, or answered
-    # at once by a rule.
+    # Empty when the call waits for no decision: refused at entry, or answered at
+    # once by a rule. Until T2.7 (#39) sets it at arrival, empty for every call.
     deadline = models.DateTimeField(_("deadline"), null=True, blank=True)
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)

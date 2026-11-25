@@ -1,0 +1,148 @@
+# ADR-004: Interface between a gate and reststroke
+
+- **Status:** accepted
+- **Date:** 2026-11-25
+- **Issue:** #147 (T1.4.1, arrival of a call)
+
+## Context
+
+The gate holds the tool keys and asks reststroke about each call (#18, #128). It forwards the call only on "yes". This ADR sets the shape of that interface: the request, the answers, the errors, and how the gate learns the later answer. #148 (later answer), #129 (rules at arrival) and #128 (the gate) use this shape.
+
+## Decision
+
+### Transport and URLs
+
+- HTTP with JSON bodies, `Content-Type: application/json` both ways.
+- The package gives `reststroke.urls` with `app_name = "reststroke"`. The host includes it at a prefix that it chooses; the demo includes it at `reststroke/`. The paths below are relative to this prefix.
+- `POST calls/`, URL name `reststroke:arrival`: the arrival of a call. Built by #147.
+- `GET calls/<id>/`, URL name `reststroke:answer`: the later answer. Shape set here, built by #148.
+- No version segment in the path. A second version, if one comes, adds new paths.
+
+### The request of the arrival
+
+The body is one JSON object:
+
+| Key | JSON type | Required | Rule | Stored in |
+|---|---|---|---|---|
+| `agent` | string | yes | not empty; an `Agent.name` | `Call.agent`, `AgentSession.agent` |
+| `requester` | string | yes | not empty; the value of the `USERNAME_FIELD` of the host user model | `Call.requester` |
+| `server` | string | yes | not empty | `Call.server_name` |
+| `tool` | string | yes | not empty; with `server`, one `Tool` | `Call.tool`, `Call.tool_name` |
+| `arguments` | object | no; absent means `{}` | the exact arguments of the tool call | `Call.arguments` |
+| `requester_message` | string | no; absent means `""` | | `Call.requester_message` |
+| `justification` | string | no; absent means `""` | | `Call.justification` |
+| `evidence` | string | no; absent means `""` | | `Call.evidence` |
+| `session_reference` | string | yes | 1 to 255 characters | `AgentSession.reference` |
+| `origin_reference` | string | yes | 1 to 255 characters | `Call.origin_reference` |
+
+- These are the fields of #18: agent, requester, tool, exact arguments, requester message, the texts of the agent, session and origin reference. The names follow the model fields.
+- `arguments` is an object and may be absent.
+- reststroke ignores the keys that it does not know.
+- The numbers `NaN`, `Infinity`, `-Infinity`, and a number out of the range of a float, are invalid JSON. (Python `json.loads` accepts them; PostgreSQL `jsonb` and the fingerprint refuse them.)
+- Lookups: the agent by `Agent.name`; the requester with `get_user_model()._default_manager.get_by_natural_key(value)`; the tool by `(server, name)`. The session is found or created by `(agent, session_reference)`: the first call of a session creates it.
+
+### The answer
+
+- Arrival: HTTP `201 Created`, body `{"call": "<id>", "answer": "pending"}`. Each arrival creates a call row.
+- `call` is a JSON string. The gate keeps it and puts it in the URL of the later answer; it does not parse it. In #147 it is `str(call.pk)`.
+- `answer` is one of three words: `yes`, `no`, `pending`, the words of #18 and #129. The statuses of a call stay internal. In #147 the answer is always `pending`, because no rule exists before #129.
+- With `no`, the answer has one more key, `reason`: the reason of the person (#148), and no other fact of the decision. #148 builds it; #129 sets the reason of a rule refusal; #28 the reason of a refusal at entry.
+- A gate ignores the keys of an answer that it does not know, so a later ticket can add a key without breaking a gate.
+
+### The errors
+
+- Body `{"error": "<code>"}`, `Content-Type: application/json`. With `invalid_field`, one more key `"field": "<key of the request>"`. The error does not repeat the values of the request.
+- An error stores nothing: no call, no session, no audit entry (#147).
+
+| Code | HTTP status | When |
+|---|---|---|
+| `unsupported_media_type` | 415 | the `Content-Type` is not `application/json` |
+| `invalid_json` | 400 | the body is not JSON, not a JSON object, or holds `NaN`, `Infinity` or a number out of range |
+| `invalid_field` | 400 | a required key is absent, a key has the wrong JSON type, a required string is empty, or a reference is longer than 255 characters |
+| `unknown_agent` | 400 | no `Agent` has this name |
+| `unknown_requester` | 400 | no user has this user name |
+| `unknown_tool` | 400 | no `Tool` has this server and name |
+| `unknown_call` | 404 | (#148) no call has this identifier |
+
+- reststroke checks in this order and reports the first problem: the media type, the JSON, the keys in the order of the table of the request, then the agent, the requester, the tool.
+- Django gives the other errors, with no JSON body: 405 for a method other than `POST`, 400 for a body above `DATA_UPLOAD_MAX_MEMORY_SIZE`, 500 for a failure. A gate treats each answer that is not `201` (arrival) or `200` (later answer) with a known `answer` as a refusal (#128).
+- An error and a refusal are different. An error: the request cannot become a stored call. A refusal: the call is stored as refused and the answer is `no` (#28, #129).
+
+### The later answer: the gate polls
+
+- After `pending`, the call does not reach the tool and the agent is informed (#128). To learn the later answer, the gate asks `GET calls/<id>/` with the identifier of the arrival. When and how often it asks (while it holds the call, or when the agent comes back) is the choice of #128. The answer has the shape of "The answer", with HTTP 200.
+- The arrival needs no change for it (#148): the answer of the arrival already carries `call`.
+- No push from reststroke to the gate, no long wait inside the request, and no second `POST` of the same call to get the answer (see Reasons).
+
+### CSRF and the media type
+
+- The view is exempt from the CSRF check of Django (`django.views.decorators.csrf.csrf_exempt`). The tests use `Client(enforce_csrf_checks=True)` and one real HTTP request.
+- The view requires `Content-Type: application/json` (else 415).
+- The view does not read `request.user` and needs no login. The identity of the gate is #137.
+
+### The arrival transaction
+
+`receive_call()` resolves the agent, the requester and the tool first (an unknown one raises before any write). Then, in one `transaction.atomic()`:
+
+1. `AgentSession.objects.get_or_create(agent=..., reference=session_reference)`;
+2. a `Call` with `status=CallStatus.PENDING`, `tool_name=tool.name`, `server_name=tool.server`, `deadline=None` (#39), `rights_class=""` (#28), and `fingerprint = call.compute_fingerprint()` set before the first `save()` (#30);
+3. `AuditEntry.objects.create(call=call, old_status="", new_status=call.status)`: `actor` empty, `rule`, `reason_code` and `fingerprint` empty (#44).
+
+Any exception inside the block rolls back all three (#18). #129 adds its rule step between 2 and 3.
+
+## Reasons
+
+- **No version segment.** The host chooses the prefix, and before 0.1.0 the interface can still change (T5.2 #84: "after 0.1.0, the users of reststroke rely on its public API"). A second version, if one comes, adds new paths (hinge rule).
+- **Request fields.** `arguments` is an object and may be absent, as in MCP: `arguments?: { [key: string]: unknown };` (MCP schema 2025-11-25, `CallToolRequestParams`).
+- **Unknown keys.** Source, AuthZEN 1.0: "To ensure forward compatibility, receivers MUST ignore unknown fields present in request or response bodies".
+- **Numbers.** Source, RFC 8259 section 6: "Numeric values that cannot be represented in the grammar below (such as Infinity and NaN) are not permitted."
+- **Lookups.** `get_by_natural_key` "Retrieves a user instance using the contents of the field nominated by USERNAME_FIELD" (Django docs, `BaseUserManager.get_by_natural_key`). The tool is one `(server, name)` pair (ADR-003: "A tool is one `(server, name)` pair"). `AgentSession` is unique for the pair `(agent, reference)` (ADR-003).
+- **201 Created.** RFC 9110 section 15.3.2, 201 Created: "the request has been fulfilled and has resulted in one or more new resources being created".
+- **An opaque `call`.** An opaque string lets a later version change the identifier without a change of the type.
+- **Three answer words, not the statuses.** The statuses are five today and can grow, and a gate needs only to know when to forward (#128: *it forwards the call only on "yes"*).
+- **A known error code per reason.** One code per reason so that the gate can log it.
+- **Error and refusal.** AuthZEN makes the same split: its HTTP errors "are unrelated to the outcome of an authorization decision and are distinct from it" (AuthZEN 1.0, errors). A gate refuses when reststroke fails: "If reststroke does not answer, answers with an error or answers too late, the gate refuses the call" (#128).
+- **The gate polls.**
+  - No push from reststroke to the gate: the crossroads has no worker (#27, out of scope: "the crossroads has no worker"), and a push needs one, plus a URL and an identity for the gate.
+  - No long wait inside the request: a person decides in minutes or days (ADR-001), and MCP Tasks says of a blocked request: "Many clients and transport intermediaries impose timeouts that make this impractical beyond a few seconds." MCP Tasks gives a durable task identifier and polls: "Polling is the default."
+  - No second `POST` of the same call to get the answer: "Two identical calls are still two calls, each decided alone" (#147).
+- **Why not the AuthZEN shape.** The OpenID AuthZEN Authorization API 1.0 (Final, published 11 January 2026) is the nearest standard. reststroke does not take its shape:
+  - An AuthZEN evaluation answers `{"decision": true|false}`. It has no "pending". The answer "pending" comes in the AuthZEN Access Request and Approval Profile, which is a draft (Draft 1); a requestable denial there must carry `expires_at`, and M1 has no deadline (#39).
+  - An AuthZEN evaluation creates nothing. A call of reststroke is a stored row with its own identifier, decided alone (#147).
+  - agentgateway, the gate of #128 that speaks AuthZEN, sends the user, the tool name and the agent, and reads only the boolean decision (agentgateway, `examples/mcp-authzen`). It sends no arguments, no session and no origin reference, so it cannot send the fields of #18 without an adapter (#128 already says it lacks the arguments). The AuthZEN shape would not let it use reststroke as it is.
+  - The JSON of reststroke follows the AuthZEN rule on unknown keys. If a host needs an AuthZEN entry point later, it is a second view in front of `receive_call()` (hinge rule).
+- **CSRF exempt.** A gate is not a browser and has no CSRF token, so with `CsrfViewMiddleware` its `POST` gets 403. The test client hides this (pitfall of #147).
+- **JSON media type required.** A web page in a browser sends a cross-site `POST` with no preflight only with the content types `application/x-www-form-urlencoded`, `multipart/form-data` and `text/plain` (Fetch Standard, "CORS-safelisted request-header"). With `application/json`, the browser first sends a preflight, and reststroke sends no CORS header, so a web page cannot send a call through the browser of a user.
+- **Transaction.** The call is written with its fingerprint "computed when the call arrives" (ADR-003). The actor is empty because the field is "Empty when a rule or reststroke acts". Each status change writes its audit entry in the same transaction (#18).
+
+## Consequences
+
+- A `POST` is not idempotent. A gate that sends the same call again gets a second call, which waits for its own decision. On an error or a late answer, the gate refuses the call (#128); it does not send it again.
+- The interface becomes public with T5.2 (#84), which lists it in the "Public API" section of the guide.
+- A later key is additive: a later ticket can add a key to an answer without breaking a gate.
+- #129 adds its rule step in the transaction of `receive_call()`, and it adds "yes" and "no" to the answer of the arrival.
+- `rights_class` stays empty until #28 and `deadline` stays empty until #39.
+- ADR-003 says "No ticket sets the length of the deadline: T1.4 (#18) or T2.7 (#39) chooses it." This ADR answers: T2.7 chooses it.
+- Until #137, any client that reaches the port can send a call for any known agent and read any answer.
+- ADR-003 stays as it is. This ADR says what it adds.
+
+### Personal data
+
+The interface carries the fields of the table "Personal data" of ADR-003, from the gate; nothing new. The errors do not repeat the values. Limit until #137: `unknown_requester` tells any client that reaches the port whether a user name exists, and `GET calls/<id>/` (#148) shows any answer, the reason of a refusal included. The repo is private and the demo ports are local (#147 limit).
+
+## Evidence
+
+- Code: `src/reststroke/arrivals.py`, `src/reststroke/views.py`, `src/reststroke/urls.py`.
+- Tests: `tests/test_arrival.py`, `tests/test_decisions.py` (the audit test).
+- Issues: #18, #27, #28, #30, #39, #44, #84, #128, #129, #137, #147, #148.
+- Sources:
+  - AuthZEN Authorization API 1.0: https://openid.net/specs/authorization-api-1_0.html
+  - AuthZEN Access Request and Approval Profile, Draft 1: https://github.com/openid/authzen/blob/05dc553/profiles/authzen-access-request-approval/authzen-access-request-approval-profile-1_0.md
+  - agentgateway, MCP AuthZEN example: https://github.com/agentgateway/agentgateway/blob/18f83707118b/examples/mcp-authzen/README.md
+  - MCP Tasks: https://modelcontextprotocol.io/extensions/tasks/overview
+  - MCP schema 2025-11-25, `CallToolRequestParams`: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.ts
+  - RFC 8259, section 6: https://www.rfc-editor.org/rfc/rfc8259#section-6
+  - RFC 9110, section 15.3.2: https://www.rfc-editor.org/rfc/rfc9110#section-15.3.2
+  - Fetch Standard, CORS-safelisted request-header: https://fetch.spec.whatwg.org/#cors-safelisted-request-header
+  - Django, `csrf_exempt`: https://docs.djangoproject.com/en/6.1/ref/csrf/#django.views.decorators.csrf.csrf_exempt
+  - Django, `BaseUserManager.get_by_natural_key`: https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#django.contrib.auth.models.BaseUserManager.get_by_natural_key

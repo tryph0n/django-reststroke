@@ -18,3 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   person needs this right; a refused decision leaves the call unchanged and
   writes an audit entry with a reason code, and of two decisions at the same
   time on one call, only one counts: the other gets "already decided".
+- Arrival of a tool call from a gate: a JSON `POST` on `calls/` of
+  `reststroke.urls` stores the call as pending, with its fingerprint, its
+  session and its audit entry in one transaction, and answers "pending" at
+  once. A request that names an unknown agent, requester or tool, or that lacks
+  a field, gets a JSON error and stores nothing (ADR-004).

@@ -3,7 +3,7 @@ import threading
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.db import connection
+from django.db import DatabaseError, connection
 
 from reststroke import decisions
 from reststroke.decisions import (
@@ -139,6 +139,24 @@ def test_a_decider_decides_and_one_entry_is_written(call, decider, outcome, stat
     assert entry.new_status == status
     assert entry.reason_code == ""
     assert entry.fingerprint == ""
+
+
+@pytest.mark.parametrize("outcome", [outcome for outcome, _ in OUTCOMES])
+def test_an_audit_entry_that_cannot_be_written_cancels_the_decision(
+    call, decider, monkeypatch, outcome
+):
+    def failing(self, *args, **kwargs):
+        raise DatabaseError("audit entry refused")
+
+    before = stored(call)
+    monkeypatch.setattr(AuditEntry, "save", failing)
+
+    with pytest.raises(DatabaseError):
+        decide(call, decider, outcome)
+
+    assert stored(call) == before
+    assert not Decision.objects.exists()
+    assert not AuditEntry.objects.exists()
 
 
 def test_a_user_with_no_group_is_refused(call, requester):
