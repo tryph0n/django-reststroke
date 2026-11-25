@@ -268,7 +268,11 @@ def test_the_replay_fails_when_the_agent_run_fails(replay):
     assert result.returncode == 1
     assert "The agent run failed (with web)" in result.stderr
     assert "a stderr line" in result.stderr
-    assert "compose stop web" not in replay.calls()
+    assert "Replay FAILED" not in result.stderr
+    calls = replay.calls()
+    assert "exec -T agent" in calls[-1]
+    assert "compose stop web" not in calls
+    assert "compose start web" not in calls
 
 
 def polls_after(replay, marker):
