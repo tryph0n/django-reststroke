@@ -87,6 +87,8 @@ services:
     environment:
       <<: *django-env
       # web is the name that the gate uses to reach the app.
+      # The list stays closed to other names: the port is published on 127.0.0.1
+      # only (see the top of this file), so the localhost names are safe.
       DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-.localhost,127.0.0.1,[::1]},web"
       # web creates the database account of the tools, with this password.
       DEMO_TOOLS_DB_PASSWORD: ${DEMO_TOOLS_DB_PASSWORD:?set it in .env}
