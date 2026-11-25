@@ -6,13 +6,26 @@ import time
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.test import Client as DjangoClient
+from django.urls import reverse
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from gate_servers import FakeToolServer, StubReststroke, closed_port
 
+from reststroke.decisions import FINGERPRINT_MISMATCH, decide
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.server import META_PREFIX, build_gate
-from reststroke.models import Agent, Call, Rule, Tool
+from reststroke.models import (
+    Agent,
+    AuditEntry,
+    Call,
+    Decision,
+    DecisionRight,
+    Rule,
+    Tool,
+)
+from reststroke.statuses import CallStatus
 
 DOCS_KEY = "docs-key-7f3a"
 WEB_KEY = "web-key-7f3a"
@@ -86,6 +99,7 @@ def tool_calls(*servers):
 
 def test_yes_at_arrival_reaches_the_tool_once(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     arguments = {"query": "été", "limit": 10, "ratio": 1.5}
 
     result = call_gate(make_config(stub.url, docs, web), arguments=arguments)
@@ -95,7 +109,7 @@ def test_yes_at_arrival_reaches_the_tool_once(stub, docs, web):
     assert len(docs.calls) == 1
     assert docs.calls[0]["tool"] == "search"
     assert docs.calls[0]["arguments"] == arguments
-    assert len(stub.requests) == 1
+    assert len(stub.requests) == 2
 
 
 def test_no_at_arrival_gives_the_reason(stub, docs, web):
@@ -161,6 +175,7 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
         "tags": ["a", "b"],
     }
     stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
 
     result = call_gate(make_config(stub.url, docs, web), arguments=arguments)
 
@@ -177,6 +192,7 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
 
 def test_the_tool_gets_no_reststroke_meta(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     meta = {**META, "com.example/trace": "trace-7f3a"}
 
     result = call_gate(make_config(stub.url, docs, web), meta=meta)
@@ -190,6 +206,7 @@ def test_the_tool_gets_no_reststroke_meta(stub, docs, web):
 
 def test_no_tool_key_leaves_the_gate(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     config = make_config(stub.url, docs, web)
 
     async def run():
@@ -276,6 +293,7 @@ def test_reststroke_error_codes_stay_in_the_gate(stub, docs, web):
 
 def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
     stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     port = closed_port()
     (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
     (tmp_path / "web_key").write_text(WEB_KEY + "\n")
@@ -386,6 +404,7 @@ def test_after_an_acceptance_the_come_back_forwards_the_exact_call(stub, docs, w
     handle = pending_handle(session.arrive(arguments))
     assert tool_calls(docs, web) == []
     stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     result = session.come_back(handle)
 
     assert not result.is_error
@@ -424,6 +443,7 @@ def test_a_come_back_while_pending_keeps_the_handle(stub, docs, web):
     assert len(gets) == 2
     assert tool_calls(docs, web) == []
     stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     result = session.come_back(handle)
     assert not result.is_error
     assert len(docs.calls) == 1
@@ -435,6 +455,7 @@ def test_a_handle_works_once(stub, docs, web, answer):
     session = Session(make_config(stub.url, docs, web))
 
     handle = pending_handle(session.arrive())
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     stub.set_route(
         "GET", "/calls/42/", 200, {"call": "42", "answer": answer, "reason": "r"}
     )
@@ -461,6 +482,7 @@ def test_the_come_back_forward_has_no_reststroke_meta(stub, docs, web):
 
     handle = pending_handle(session.arrive())
     stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     meta = {**META, "com.example/trace": "trace-7f3a"}
     result = session.come_back(handle, meta)
 
@@ -495,6 +517,7 @@ def test_a_come_back_with_reststroke_stopped_or_late_refuses(stub, docs, web, ca
     assert time.monotonic() - started < 1.5
     assert agent_text(result) == REFUSAL
     stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     again = session.come_back(handle)
     assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
     assert tool_calls(docs, web) == []
@@ -516,6 +539,7 @@ def test_a_tool_error_after_a_come_back_reaches_the_agent(stub, docs, web):
 
     handle = pending_handle(session.arrive({}, tool="docs_fail"))
     stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     result = session.come_back(handle)
 
     assert result.is_error
@@ -525,6 +549,7 @@ def test_a_tool_error_after_a_come_back_reaches_the_agent(stub, docs, web):
 
 def test_a_tool_error_at_arrival_reaches_the_agent(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
 
     result = call_gate(make_config(stub.url, docs, web), "docs_fail", {})
 
@@ -538,6 +563,7 @@ def test_a_stopped_tool_after_a_come_back_gives_a_fixed_refusal(stub, docs, web)
 
     handle = pending_handle(session.arrive())
     stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     docs.stop()
     result = session.come_back(handle)
 
@@ -549,6 +575,7 @@ def test_a_stopped_tool_after_a_come_back_gives_a_fixed_refusal(stub, docs, web)
 
 def test_a_stopped_tool_at_arrival_gives_a_fixed_refusal(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
     stub.on_request = lambda method, path: docs.stop()
 
     result = call_gate(make_config(stub.url, docs, web))
@@ -562,6 +589,7 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
     session = Session(make_config(stub.url, docs, web))
     handle = pending_handle(session.arrive())
     stub.set_route("GET", "/calls/42/", 200, YES, delay=0.3)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
 
     async def run():
         async with Client(session.gate) as client:
@@ -611,3 +639,156 @@ def test_a_real_reststroke_refuse_rule_gives_its_reason(live_server, docs, web):
 
     assert agent_text(result) == {"answer": "no", "reason": "refused_by_rule"}
     assert tool_calls(docs, web) == []
+
+
+def forwards_to(stub):
+    return [r for r in stub.requests if r["path"].endswith("/forward/")]
+
+
+def test_yes_at_arrival_asks_the_forward_before_the_tool(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    order = []
+    stub.on_request = lambda method, path: order.append((method, path, len(docs.calls)))
+
+    result = call_gate(make_config(stub.url, docs, web))
+
+    assert not result.is_error
+    assert order == [
+        ("POST", "/reststroke/calls/", 0),
+        ("POST", "/reststroke/calls/42/forward/", 0),
+    ]
+    assert len(docs.calls) == 1
+    (forward,) = forwards_to(stub)
+    assert forward["headers"]["content-type"] == "application/json"
+    assert forward["body"] == {}
+
+
+def test_pending_on_forward_keeps_a_handle(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive())
+
+    assert tool_calls(docs, web) == []
+    stub.set_route("GET", "/calls/42/", 200, PENDING)
+    assert pending_handle(session.come_back(handle)) == handle
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    assert not session.come_back(handle).is_error
+    assert len(docs.calls) == 1
+
+
+def test_pending_on_forward_at_come_back_puts_the_handle_back(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive())
+    assert pending_handle(session.come_back(handle)) == handle
+
+    assert tool_calls(docs, web) == []
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    assert not session.come_back(handle).is_error
+    assert len(docs.calls) == 1
+
+
+@pytest.mark.parametrize("moment", ["arrival", "come_back"])
+def test_no_on_forward_gives_the_reason(stub, docs, web, moment):
+    refusal = {"call": "42", "answer": "no", "reason": "reason-7f3a"}
+    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, refusal)
+    session = Session(make_config(stub.url, docs, web))
+
+    result = session.arrive()
+    if moment == "come_back":
+        result = session.come_back(pending_handle(result))
+
+    assert agent_text(result) == {"answer": "no", "reason": "reason-7f3a"}
+    assert tool_calls(docs, web) == []
+
+
+@pytest.mark.parametrize("moment", ["arrival", "come_back"])
+def test_a_failed_forward_request_is_no_answer(stub, docs, web, moment):
+    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    session = Session(make_config(stub.url, docs, web))
+
+    result = session.arrive()
+    if moment == "come_back":
+        handle = pending_handle(result)
+        result = session.come_back(handle)
+
+    assert agent_text(result) == REFUSAL
+    assert tool_calls(docs, web) == []
+    if moment == "come_back":
+        stub.set_route("POST", "/calls/42/forward/", 200, YES)
+        again = session.come_back(handle)
+        assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
+        assert tool_calls(docs, web) == []
+
+
+def real_setup():
+    Agent.objects.create(name="assistant")
+    get_user_model().objects.create_user("requester")
+    tool = Tool.objects.create(server="docs", name="search")
+    group = Group.objects.create(name="deciders")
+    DecisionRight.objects.create(tool=tool, group=group)
+    decider = get_user_model().objects.create_user("decider")
+    decider.groups.add(group)
+    return decider
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_real_reststroke_forwards_an_accepted_call_once(live_server, docs, web):
+    decider = real_setup()
+    session = Session(make_config(live_server.url + "/reststroke/", docs, web))
+
+    handle = pending_handle(session.arrive())
+    call = Call.objects.get()
+    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    result = session.come_back(handle)
+
+    assert not result.is_error
+    assert texts(result) == ["found été on docs"]
+    assert len(docs.calls) == 1
+    call.refresh_from_db()
+    assert call.status == CallStatus.FORWARDED
+    direct = DjangoClient().post(
+        reverse("reststroke:forward", args=[call.pk]),
+        {},
+        content_type="application/json",
+    )
+    assert direct.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
+    read = DjangoClient().get(reverse("reststroke:answer", args=[call.pk]))
+    assert read.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
+    assert agent_text(session.come_back(handle)) == {
+        "answer": "no",
+        "error": "unknown_handle",
+    }
+    assert len(docs.calls) == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_call_changed_after_acceptance_is_not_forwarded_by_a_real_gate(
+    live_server, docs, web
+):
+    decider = real_setup()
+    session = Session(make_config(live_server.url + "/reststroke/", docs, web))
+
+    handle = pending_handle(session.arrive())
+    call = Call.objects.get()
+    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
+    result = session.come_back(handle)
+
+    assert pending_handle(result) == handle
+    assert tool_calls(docs, web) == []
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    entry = AuditEntry.objects.filter(call=call).last()
+    assert entry.reason_code == FINGERPRINT_MISMATCH
+    assert entry.new_status == CallStatus.PENDING

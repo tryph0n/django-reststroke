@@ -2,9 +2,10 @@
 
 The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
-the field name. The gate asks reststroke for the answer, and it forwards the
-call to the tool only on "yes". On "pending" the agent gets a handle, and it
-comes back with the tool ``reststroke-answer``.
+the field name. The gate asks reststroke for the answer. On "yes" it asks
+reststroke to forward the call, and it sends the call to the tool only on a
+"yes" to that request. On "pending" the agent gets a handle, and it comes back
+with the tool ``reststroke-answer``.
 """
 
 import json
@@ -19,7 +20,7 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyClient
 from fastmcp.tools.base import ToolResult
 
-from reststroke.gate.client import NO_ANSWER, ask_answer, send_call
+from reststroke.gate.client import NO_ANSWER, ask_answer, ask_forward, send_call
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.pending import KeptCall, PendingStore
 
@@ -91,6 +92,9 @@ class GateMiddleware(Middleware):
         arguments = context.message.arguments or {}
         body["arguments"] = arguments
         answer = await send_call(self.config, body)
+        call_id = answer.call
+        if answer.answer == "yes":
+            answer = await ask_forward(self.config, call_id)
         if answer.answer == "yes":
             for key in [key for key in meta if key.startswith(META_PREFIX)]:
                 del meta[key]
@@ -100,9 +104,7 @@ class GateMiddleware(Middleware):
                 _log_forward_failure(self.server_name, error)
                 raise _refuse(error=FORWARD_FAILED) from None
         if answer.answer == "pending":
-            kept = KeptCall(
-                self.server_name, context.message.name, arguments, answer.call
-            )
+            kept = KeptCall(self.server_name, context.message.name, arguments, call_id)
             raise ToolError(
                 json.dumps(
                     {
@@ -167,6 +169,8 @@ def build_gate(config: GateConfig) -> FastMCP:
         if kept is None:
             raise _refuse(error="unknown_handle")
         answer = await ask_answer(config, kept.call)
+        if answer.answer == "yes":
+            answer = await ask_forward(config, kept.call)
         if answer.error:
             raise _refuse(error=NO_ANSWER)
         if answer.answer == "pending":

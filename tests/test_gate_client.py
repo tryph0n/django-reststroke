@@ -6,7 +6,7 @@ import time
 import pytest
 from gate_servers import StubReststroke, closed_port
 
-from reststroke.gate.client import Answer, ask_answer, send_call
+from reststroke.gate.client import Answer, ask_answer, ask_forward, send_call
 from reststroke.gate.config import GateConfig
 
 BODY = {
@@ -46,10 +46,12 @@ def test_a_known_answer_is_kept(stub, answer, extra, reason):
     body = {"call": "42", "answer": answer, **extra}
     stub.set_route("POST", "/calls/", 201, body)
     stub.set_route("GET", "/calls/42/", 200, body)
+    stub.set_route("POST", "/calls/42/forward/", 200, body)
     config = make_config(stub.url)
     expected = Answer(answer, call="42", reason=reason)
     assert asyncio.run(send_call(config, BODY)) == expected
     assert asyncio.run(ask_answer(config, "42")) == expected
+    assert asyncio.run(ask_forward(config, "42")) == expected
 
 
 BAD_ANSWERS = {
@@ -57,6 +59,7 @@ BAD_ANSWERS = {
     "400-error": (400, {"error": "unknown_agent"}, "arrival"),
     "200-at-arrival": (200, {"call": "42", "answer": "yes"}, "arrival"),
     "201-on-answer": (201, {"call": "42", "answer": "yes"}, "answer"),
+    "201-on-forward": (201, {"call": "42", "answer": "yes"}, "forward"),
     "invalid-json": (201, b"{not json", "arrival"),
     "a-list": (201, ["yes"], "arrival"),
     "unknown-answer": (201, {"call": "42", "answer": "maybe"}, "arrival"),
@@ -71,9 +74,12 @@ def test_a_bad_answer_is_a_refusal(stub, case):
     if route == "arrival":
         stub.set_route("POST", "/calls/", status, body)
         assert asyncio.run(send_call(config, BODY)) == REFUSAL
-    else:
+    elif route == "answer":
         stub.set_route("GET", "/calls/42/", status, body)
         assert asyncio.run(ask_answer(config, "42")) == REFUSAL
+    else:
+        stub.set_route("POST", "/calls/42/forward/", status, body)
+        assert asyncio.run(ask_forward(config, "42")) == REFUSAL
 
 
 def test_a_late_answer_is_a_refusal(stub):
@@ -84,13 +90,25 @@ def test_a_late_answer_is_a_refusal(stub):
     assert time.monotonic() - start < 1.5
 
 
-@pytest.mark.parametrize("route", ["arrival", "answer"])
+@pytest.mark.parametrize("route", ["arrival", "answer", "forward"])
 def test_a_stopped_reststroke_is_a_refusal(route):
     config = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/")
     if route == "arrival":
         assert asyncio.run(send_call(config, BODY)) == REFUSAL
-    else:
+    elif route == "answer":
         assert asyncio.run(ask_answer(config, "42")) == REFUSAL
+    else:
+        assert asyncio.run(ask_forward(config, "42")) == REFUSAL
+
+
+def test_the_forward_request_names_the_call(stub):
+    stub.set_route("POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes"})
+    asyncio.run(ask_forward(make_config(stub.url), "42"))
+    (request,) = stub.requests
+    assert request["method"] == "POST"
+    assert request["path"] == "/reststroke/calls/42/forward/"
+    assert request["headers"]["content-type"] == "application/json"
+    assert request["body"] == {}
 
 
 def test_the_body_carries_every_field(stub):
