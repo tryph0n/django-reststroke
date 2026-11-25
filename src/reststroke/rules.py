@@ -1,6 +1,6 @@
 """The answer of the rules of a tool to a call that arrives."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import NamedTuple
 
 from reststroke.models import Rule
@@ -12,6 +12,8 @@ REFUSED_BY_RULE = "refused_by_rule"
 RULE_EVALUATION_FAILED = "rule_evaluation_failed"
 # An "accept" rule matched a tool marked "sends data out", so a person decides.
 SENDS_DATA_OUT = "sends_data_out"
+# An "accept" rule is past its daily budget, so a person decides.
+DAILY_BUDGET_USED_UP = "daily_budget_used_up"
 
 
 class RuleOutcome(NamedTuple):
@@ -40,7 +42,11 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
 
 
 def evaluate_rules(
-    rules: Sequence[Rule], arguments: dict[str, object], *, sends_data_out: bool
+    rules: Sequence[Rule],
+    arguments: dict[str, object],
+    used_up: Collection[int],
+    *,
+    sends_data_out: bool,
 ) -> RuleOutcome:
     """Return the outcome of the rules of a tool for the arguments of a call.
 
@@ -73,5 +79,12 @@ def evaluate_rules(
     if accept is not None:
         if sends_data_out:
             return RuleOutcome(CallStatus.PENDING, accept, SENDS_DATA_OUT)
+        for rule, outcome in results:
+            if (
+                outcome == _Result.MATCH
+                and rule.effect == Rule.Effect.ACCEPT
+                and rule.pk in used_up
+            ):
+                return RuleOutcome(CallStatus.PENDING, rule, DAILY_BUDGET_USED_UP)
         return RuleOutcome(CallStatus.ACCEPTED, accept, "")
     return RuleOutcome(CallStatus.PENDING, None, "")

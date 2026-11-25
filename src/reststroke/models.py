@@ -435,7 +435,9 @@ class Rule(models.Model):
 
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty ``argument`` covers every call to the tool. Else the rule
-    covers the calls whose argument has this name and exactly this text.
+    covers the calls whose argument has this name and exactly this text. An
+    "accept" rule may have a ``daily_budget``: past it, each call waits for a
+    person.
     """
 
     class Effect(models.TextChoices):
@@ -462,6 +464,16 @@ class Rule(models.Model):
         blank=True,
         help_text=_("The rule covers a call whose argument is this exact text."),
     )
+    daily_budget = models.PositiveIntegerField(
+        _("daily budget"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no limit. Past this number of calls accepted by this "
+            "rule since midnight (time zone of the host), each call waits for a "
+            "person."
+        ),
+    )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
     class Meta:
@@ -473,7 +485,10 @@ class Rule(models.Model):
         return f"{self.get_effect_display()}: {self.tool}"
 
     def clean(self) -> None:
-        """Refuse a value with no argument name, and "accept" on a marked tool."""
+        """Refuse a value with no argument name, "accept" on a marked tool.
+
+        Also refuse a daily budget on a rule that does not accept.
+        """
         errors = {}
         if self.value and not self.argument:
             errors["value"] = _("A value needs the name of an argument.")
@@ -485,5 +500,7 @@ class Rule(models.Model):
             errors["effect"] = _(
                 'A tool marked "sends data out" cannot have an "accept" rule.'
             )
+        if self.daily_budget is not None and self.effect != Rule.Effect.ACCEPT:
+            errors["daily_budget"] = _('Only an "accept" rule has a daily budget.')
         if errors:
             raise ValidationError(errors)
