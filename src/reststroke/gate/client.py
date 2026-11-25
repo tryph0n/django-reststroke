@@ -1,4 +1,4 @@
-"""The client of the gate for the two routes of ADR-004."""
+"""The client of the gate for the three routes of ADR-004."""
 
 import asyncio
 import json
@@ -90,3 +90,18 @@ async def send_call(config: GateConfig, body: dict[str, object]) -> Answer:
 async def ask_answer(config: GateConfig, call_id: str) -> Answer:
     """Ask the later answer of a call; return it, or a refusal."""
     return await _exchange(config, "GET", f"/calls/{quote(call_id, safe='')}/", 200)
+
+
+async def ask_forward(config: GateConfig, call_id: str) -> Answer:
+    """Ask to forward an accepted call; return the answer, or a refusal.
+
+    Only "yes" lets the call reach the tool; it is given once.
+    """
+    return await _exchange(
+        config,
+        "POST",
+        f"/calls/{quote(call_id, safe='')}/forward/",
+        200,
+        content="{}",
+        headers={"Content-Type": "application/json"},
+    )
