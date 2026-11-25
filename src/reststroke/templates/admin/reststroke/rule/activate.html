@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<p>{% blocktranslate with author=author %}This text was written by {{ author }}. It decides no call until you activate it.{% endblocktranslate %}</p>
+{% if alone %}
+<p>{% translate "You activate this rule alone; the audit records it." %}</p>
+{% endif %}
+<table>
+  <thead>
+    <tr><th></th><th>{% translate "In force" %}</th><th>{% translate "Waiting" %}</th></tr>
+  </thead>
+  <tbody>
+    <tr><th>{% translate "effect" %}</th><td>{{ rule.get_effect_display }}</td><td>{{ rule.get_proposed_effect_display }}</td></tr>
+    <tr><th>{% translate "argument name" %}</th><td>{{ rule.argument }}</td><td>{{ rule.proposed_argument }}</td></tr>
+    <tr><th>{% translate "argument value" %}</th><td>{{ rule.value }}</td><td>{{ rule.proposed_value }}</td></tr>
+    <tr><th>{% translate "daily budget" %}</th><td>{{ rule.daily_budget|default_if_none:"" }}</td><td>{{ rule.proposed_daily_budget|default_if_none:"" }}</td></tr>
+  </tbody>
+</table>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="effect" value="{{ rule.proposed_effect }}">
+  <input type="hidden" name="argument" value="{{ rule.proposed_argument }}">
+  <input type="hidden" name="value" value="{{ rule.proposed_value }}">
+  <input type="hidden" name="daily_budget" value="{{ rule.proposed_daily_budget|default_if_none:'' }}">
+  <input type="submit" class="default" value="{% translate 'Activate' %}">
+</form>
+{% endblock %}

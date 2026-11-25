@@ -134,6 +134,7 @@ Any exception inside the block rolls back all of it (#18). The rules are read be
 - The interface becomes public with T5.2 (#84), which lists it in the "Public API" section of the guide.
 - A later key is additive: a later ticket can add a key to an answer without breaking a gate.
 - The arrival can answer `yes` or `no` (#129): a rule decides the call with no person, the strictest rule wins (refuse, a failed rule, ask, the mark "sends data out", an "accept" rule past its daily budget (#131), accept), and the audit entry cites the lowest pk of that kind. A rule that cannot compare its argument gives `pending`, never `yes`. A call to a tool marked "sends data out" never gets `yes` from a rule: it waits for a person, and the entry cites the "accept" rule (#132).
+- Only the text in force of a rule counts at arrival. A new rule, or a change to a rule, decides no call until a second person activates it (#133).
 - `rights_class` stays empty until #28 and `deadline` stays empty until #39.
 - ADR-003 says "No ticket sets the length of the deadline: T1.4 (#18) or T2.7 (#39) chooses it." This ADR answers: T2.7 chooses it.
 - Until #137, any client that reaches the port can send a call for any known agent and read any answer. It can also mark an accepted call as forwarded, and the gate then gets `no` for it.

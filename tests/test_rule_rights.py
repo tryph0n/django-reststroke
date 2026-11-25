@@ -375,3 +375,30 @@ def test_a_budget_cannot_be_negative(client, writer, tool):
     response = client.post(_url("add"), _data(tool, daily_budget=-1))
     assert response.status_code == 200
     assert not Rule.objects.exists()
+
+
+@pytest.mark.parametrize("effect", [Rule.Effect.REFUSE, Rule.Effect.ASK])
+def test_only_a_superuser_deletes_an_active_refuse_or_ask_rule(
+    client, admin_client, writer, tool, effect
+):
+    rule = Rule.objects.create(tool=tool, effect=effect, proposed_effect=effect)
+    client.force_login(writer)
+    assert client.get(_url("delete", rule.pk)).status_code == 403
+    assert client.post(_url("delete", rule.pk), {"post": "yes"}).status_code == 403
+    assert Rule.objects.filter(pk=rule.pk).exists()
+
+    response = admin_client.post(_url("delete", rule.pk), {"post": "yes"})
+
+    assert response.status_code == 302
+    assert not Rule.objects.exists()
+
+
+def test_a_writer_deletes_a_rule_that_never_decided_or_an_active_accept_rule(
+    client, writer, tool, rule
+):
+    client.force_login(writer)
+    waiting = Rule.objects.create(tool=tool, proposed_effect=Rule.Effect.REFUSE)
+    for target in (waiting, rule):
+        response = client.post(_url("delete", target.pk), {"post": "yes"})
+        assert response.status_code == 302
+    assert not Rule.objects.exists()

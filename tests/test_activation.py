@@ -3,11 +3,13 @@ import threading
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.contrib.messages import get_messages
 from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from reststroke import activations
 from reststroke.activations import (
@@ -18,7 +20,7 @@ from reststroke.activations import (
     ActivationRefused,
     activate_rule,
 )
-from reststroke.admin import RuleAdmin
+from reststroke.admin import _ACTIVATION_MESSAGES, RuleAdmin
 from reststroke.models import Agent, Call, Rule, RuleActivation, RuleRight, Tool
 
 pytestmark = pytest.mark.django_db
@@ -424,3 +426,167 @@ def test_two_activations_at_the_same_time_count_once(tool, writer, monkeypatch):
     assert len(lost) == 1
     assert lost[0].reason_code == NOTHING_WAITS
     assert RuleActivation.objects.count() == 1
+
+
+def page_messages(response):
+    return [str(message) for message in get_messages(response.wsgi_request)]
+
+
+def hidden_fields(rule):
+    return {
+        "effect": rule.proposed_effect,
+        "argument": rule.proposed_argument,
+        "value": rule.proposed_value,
+        "daily_budget": rule.proposed_daily_budget or "",
+    }
+
+
+def test_a_new_rule_decides_after_a_second_person_activates_it(
+    gate, known, tool, writer, second_writer
+):
+    login(writer).post(admin_url("add"), rule_data(tool, "accept"))
+    rule = Rule.objects.get()
+    assert arrive(gate) == "pending"
+    client = login(second_writer)
+    page = client.get(admin_url("activate", rule.pk))
+    assert page.status_code == 200
+
+    response = client.post(admin_url("activate", rule.pk), hidden_fields(rule))
+
+    assert response.status_code == 302
+    assert arrive(gate, origin_reference="origin-2") == "yes"
+    entry = Call.objects.get(origin_reference="origin-2").audit_entries.get()
+    assert entry.rule == str(rule.pk)
+    assert RuleActivation.objects.get().actor == second_writer
+
+
+def test_a_changed_rule_decides_with_its_new_text_after_activation(
+    gate, known, tool, writer, second_writer
+):
+    rule = Rule.objects.create(tool=tool, effect=REFUSE, proposed_effect=REFUSE)
+    login(writer).post(admin_url("change", rule.pk), rule_data(tool, "accept"))
+    assert arrive(gate) == "no"
+    rule.refresh_from_db()
+
+    login(second_writer).post(admin_url("activate", rule.pk), hidden_fields(rule))
+
+    assert arrive(gate, origin_reference="origin-2") == "yes"
+
+
+def test_the_activation_page_refuses_a_person_without_the_right(tool, writer):
+    rule = waiting_rule(tool, writer)
+    elsewhere = make_staff("elsewhere", Tool.objects.create(server="web", name="f"))
+    viewer = get_user_model().objects.create_user("viewer", is_staff=True)
+    viewer.user_permissions.set(Permission.objects.filter(codename="view_rule"))
+    for user in (elsewhere, viewer):
+        client = login(user)
+        assert client.get(admin_url("activate", rule.pk)).status_code == 403
+        response = client.post(admin_url("activate", rule.pk), hidden_fields(rule))
+        assert response.status_code == 403
+    rule.refresh_from_db()
+    assert rule.proposed_by == writer
+    assert in_force(rule)[0] == ""
+    assert not RuleActivation.objects.exists()
+
+
+def test_the_activation_page_refuses_the_author(tool, writer):
+    rule = waiting_rule(tool, writer)
+    response = login(writer).post(admin_url("activate", rule.pk), hidden_fields(rule))
+    assert response.status_code == 302
+    assert page_messages(response) == [
+        str(_ACTIVATION_MESSAGES[AUTHOR_CANNOT_ACTIVATE])
+    ]
+    rule.refresh_from_db()
+    assert rule.proposed_by == writer
+    assert not RuleActivation.objects.exists()
+
+
+def test_the_activation_page_refuses_a_text_that_changed_after_it_opened(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer)
+    client = login(second_writer)
+    assert client.get(admin_url("activate", rule.pk)).status_code == 200
+    old = hidden_fields(rule)
+    login(writer).post(admin_url("change", rule.pk), rule_data(tool, "refuse"))
+
+    response = client.post(admin_url("activate", rule.pk), old)
+
+    assert response.status_code == 302
+    assert page_messages(response) == [str(_ACTIVATION_MESSAGES[TEXT_CHANGED])]
+    rule.refresh_from_db()
+    assert rule.proposed_effect == REFUSE
+    assert rule.proposed_by == writer
+    assert in_force(rule)[0] == ""
+    assert not RuleActivation.objects.exists()
+
+
+def test_the_activation_page_refuses_a_post_that_is_not_the_text(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer)
+    response = login(second_writer).post(
+        admin_url("activate", rule.pk), {"effect": "accept", "daily_budget": "x"}
+    )
+    assert page_messages(response) == [str(_ACTIVATION_MESSAGES[TEXT_CHANGED])]
+    assert not RuleActivation.objects.exists()
+
+
+def test_the_activation_page_needs_a_staff_login(client, tool, writer):
+    rule = waiting_rule(tool, writer)
+    response = client.get(admin_url("activate", rule.pk))
+    assert response.status_code == 302
+    assert reverse("admin:login") in response.url
+    response = client.post(admin_url("activate", rule.pk), hidden_fields(rule))
+    assert response.status_code == 302
+    assert reverse("admin:login") in response.url
+    assert not RuleActivation.objects.exists()
+
+
+def test_the_change_page_links_to_the_activation_of_a_waiting_text(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer)
+    link = admin_url("activate", rule.pk)
+    client = login(second_writer)
+    assert link in client.get(admin_url("change", rule.pk)).content.decode()
+    activate(rule, second_writer)
+    assert link not in client.get(admin_url("change", rule.pk)).content.decode()
+
+
+def test_a_superuser_activates_their_rule_in_the_admin(admin_client, tool, admin_user):
+    admin_client.post(admin_url("add"), rule_data(tool, "accept"))
+    rule = Rule.objects.get()
+    page = admin_client.get(admin_url("activate", rule.pk))
+    alone = gettext("You activate this rule alone; the audit records it.")
+    assert alone in page.content.decode()
+
+    response = admin_client.post(admin_url("activate", rule.pk), hidden_fields(rule))
+
+    assert response.status_code == 302
+    record = RuleActivation.objects.get()
+    assert record.actor == admin_user
+    assert record.by_superuser_alone is True
+    assert in_force(rule)[0] == ACCEPT
+
+
+def test_the_activation_page_of_a_deleted_rule_is_not_found(
+    tool, writer, second_writer, monkeypatch
+):
+    rule = waiting_rule(tool, writer)
+    client = login(second_writer)
+    fields = hidden_fields(rule)
+    pk = rule.pk
+    original = RuleAdmin.get_object
+
+    def read_then_delete(self, request, object_id, from_field=None):
+        found = original(self, request, object_id, from_field)
+        Rule.objects.filter(pk=pk).delete()
+        return found
+
+    monkeypatch.setattr(RuleAdmin, "get_object", read_then_delete)
+    assert client.post(admin_url("activate", pk), fields).status_code == 404
+    monkeypatch.undo()
+    assert client.get(admin_url("activate", pk)).status_code == 404
+    assert client.post(admin_url("activate", pk), fields).status_code == 404
+    assert not RuleActivation.objects.exists()
