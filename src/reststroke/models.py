@@ -23,6 +23,7 @@ from reststroke.statuses import (
     Transitions,
     check_transition,
 )
+from reststroke.utils.fingerprint import compute_fingerprint
 
 
 class _StatusModel(models.Model):
@@ -200,6 +201,19 @@ class Call(_StatusModel):
 
     def __str__(self) -> str:
         return f"{self.server_name}/{self.tool_name} #{self.pk}"
+
+    def compute_fingerprint(self) -> str:
+        """Return the fingerprint of the stored values that the person sees."""
+        return compute_fingerprint(
+            tool=self.tool_name,
+            server=self.server_name,
+            arguments=self.arguments,
+            requester=str(self.requester_id),
+            message=self.requester_message,
+            justification=self.justification,
+            evidence=self.evidence,
+            deadline=self.deadline,
+        )
 
 
 class Decision(models.Model):
