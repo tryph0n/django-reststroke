@@ -78,13 +78,25 @@ class Agent(models.Model):
 
 
 class Tool(models.Model):
-    """A tool that an agent can call, known by its server and its name."""
+    """A tool that an agent can call, known by its server and its name.
+
+    ``sends_data_out`` marks a tool that can send data out: no "accept" rule
+    applies to it (#132).
+    """
 
     server = models.CharField(_("server"), max_length=255)
     name = models.CharField(_("name"), max_length=255)
     # The shape of the declaration is chosen by T2.1 (#28).
     arguments = models.JSONField(
         _("declaration of the arguments"), default=dict, blank=True
+    )
+    sends_data_out = models.BooleanField(
+        _("sends data out"),
+        default=True,
+        help_text=_(
+            'A call to a marked tool never passes by an "accept" rule: a person '
+            'decides it, unless a "refuse" rule refuses it.'
+        ),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
@@ -101,6 +113,42 @@ class Tool(models.Model):
 
     def __str__(self) -> str:
         return f"{self.server}/{self.name}"
+
+
+class ToolMarkEntry(models.Model):
+    """An entry that records who set or removed the mark "sends data out" (#132).
+
+    Entries are only added, by contract: the model does not refuse a change or
+    a deletion. The entry copies the names of the tool, so it stays readable
+    when the tool is deleted. PROTECT keeps the entries when a user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="mark_entries",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_tool_mark_entries",
+        verbose_name=_("actor"),
+    )
+    # The new value: true when the mark is set, false when it is removed.
+    sends_data_out = models.BooleanField(_("sends data out"))
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool mark entry")
+        verbose_name_plural = _("tool mark entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
 
 
 class AgentSession(models.Model):
@@ -425,8 +473,17 @@ class Rule(models.Model):
         return f"{self.get_effect_display()}: {self.tool}"
 
     def clean(self) -> None:
-        """Refuse a value with no argument name."""
+        """Refuse a value with no argument name, and "accept" on a marked tool."""
+        errors = {}
         if self.value and not self.argument:
-            raise ValidationError(
-                {"value": _("A value needs the name of an argument.")}
+            errors["value"] = _("A value needs the name of an argument.")
+        if (
+            self.effect == Rule.Effect.ACCEPT
+            and self.tool_id is not None
+            and self.tool.sends_data_out
+        ):
+            errors["effect"] = _(
+                'A tool marked "sends data out" cannot have an "accept" rule.'
             )
+        if errors:
+            raise ValidationError(errors)

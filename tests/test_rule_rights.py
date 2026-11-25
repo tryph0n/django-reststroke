@@ -4,6 +4,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
+from django.utils.translation import gettext
 
 from reststroke.models import Rule, RuleRight, Tool
 from reststroke.rights import can_write_rules, rule_tools
@@ -11,12 +12,12 @@ from reststroke.rights import can_write_rules, rule_tools
 
 @pytest.fixture
 def tool(db):
-    return Tool.objects.create(server="docs", name="search")
+    return Tool.objects.create(server="docs", name="search", sends_data_out=False)
 
 
 @pytest.fixture
 def other_tool(db):
-    return Tool.objects.create(server="web", name="fetch")
+    return Tool.objects.create(server="web", name="fetch", sends_data_out=False)
 
 
 def _staff(name, tool=None):
@@ -250,3 +251,43 @@ def test_deleting_a_tool_deletes_its_rules_and_rights_to_write_rules(tool):
     tool.delete()
     assert not Rule.objects.exists()
     assert not RuleRight.objects.exists()
+
+
+def test_a_new_tool_is_marked_sends_data_out(db):
+    assert Tool.objects.create(server="mail", name="send").sends_data_out is True
+
+
+def test_an_accept_rule_on_a_marked_tool_is_not_saved(client, writer, tool):
+    tool.sends_data_out = True
+    tool.save()
+    with pytest.raises(ValidationError) as error:
+        Rule(tool=tool, effect="accept").full_clean()
+    assert "effect" in error.value.error_dict
+    client.force_login(writer)
+    response = client.post(_url("add"), _data(tool))
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors["effect"] == [
+        gettext('A tool marked "sends data out" cannot have an "accept" rule.')
+    ]
+    assert not Rule.objects.exists()
+
+
+def test_a_rule_cannot_become_accept_on_a_marked_tool(client, writer, tool):
+    tool.sends_data_out = True
+    tool.save()
+    rule = Rule.objects.create(tool=tool, effect=Rule.Effect.ASK)
+    client.force_login(writer)
+    response = client.post(_url("change", rule.pk), _data(tool, "accept"))
+    assert response.status_code == 200
+    rule.refresh_from_db()
+    assert rule.effect == Rule.Effect.ASK
+
+
+@pytest.mark.parametrize("effect", ["refuse", "ask"])
+def test_a_refuse_or_ask_rule_on_a_marked_tool_is_saved(client, writer, tool, effect):
+    tool.sends_data_out = True
+    tool.save()
+    client.force_login(writer)
+    response = client.post(_url("add"), _data(tool, effect))
+    assert response.status_code == 302
+    assert Rule.objects.filter(tool=tool, effect=effect).count() == 1

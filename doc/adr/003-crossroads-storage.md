@@ -12,7 +12,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 
 ## Decision
 
-- **Agents and tools are rows.** `Agent` has a unique `name`. A tool is one `(server, name)` pair (constraint `reststroke_one_tool_per_server_and_name`). `Tool.arguments` is a JSON declaration of the arguments; T2.1 chooses its shape (#28).
+- **Agents and tools are rows.** `Agent` has a unique `name`. A tool is one `(server, name)` pair (constraint `reststroke_one_tool_per_server_and_name`). `Tool.arguments` is a JSON declaration of the arguments; T2.1 chooses its shape (#28). `Tool.sends_data_out`, on by default, is the mark of #132: no "accept" rule applies to a marked tool.
 - **A session is a row.** `AgentSession` is unique for `(agent, reference)`. The reference is the one that the gate passes. The model is not called `Session`, which Django sessions use.
 - **A call copies the names of its tool.** `Call.tool_name` and `Call.server_name` are copied when the call arrives. `Call.tool` is a foreign key with `SET_NULL`: a call whose tool is removed stays readable (#25) and keeps the same fingerprint input (#30).
 - **A call has several decisions.** `Decision.call` is a foreign key, not a one-to-one field. After a change, an accepted call goes back to waiting and gets a new decision (#32).
@@ -28,11 +28,12 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 
   `save()` checks each change against the status stored in the database. The bulk operations (`QuerySet.update`, `bulk_create`, `bulk_update`) skip it. The check does not lock the row. The outcome that the gate reports is a field of T2.7 (#39), not a status.
 - **The audit cites by reference.** `AuditEntry` holds the call, the actor, the rule, the old and new status, a reason code and a fingerprint. It copies no content field and no free text. Its foreign keys use `PROTECT`, so the entries stay when a call or a user is deleted (#47, #14, #44).
+- **The mark has its own entries.** `ToolMarkEntry` (#132) is append-only by contract, like `AuditEntry`. It holds the time, the tool (`SET_NULL`, with the copied `server_name` and `tool_name`), the actor (`PROTECT`) and the new value of the mark. It is not an `AuditEntry`, because that model needs a call and a change of the mark cites none. The `LogEntry` of Django is not used: its user key cascades, which breaks #47.
 - **The content fields can be emptied.** `Call.arguments` (null), `requester_message`, `justification`, `evidence` and `Decision.reason` accept their empty value, so that T5.8 can empty them (#83). No status, constraint or audit entry depends on them.
 - **Deadline and fingerprint are on the call.** `Call.deadline` is empty when the call waits for no decision. `Call.fingerprint` is the SHA-256 hex computed when the call arrives, and it covers the deadline (#30). The accepted fingerprint is stored with the decision (#32). Each audit entry keeps a fingerprint. No ticket sets the length of the deadline: T1.4 (#18) or T2.7 (#39) chooses it.
 - **The class of the call is set at arrival.** `Call.rights_class` is `within_rights` or `above_rights`, and it does not change. It is empty for a call refused before it is classed (#28).
 - **The fingerprint uses a canonical form.** PostgreSQL `jsonb` does not keep the order of the keys or the spelling of the numbers (`1e16` comes back as an integer, `-0.0` as `0.0`). The fingerprint is computed from a canonical form: "sorted keys, decimals as strings, dates in ISO 8601 UTC" (#31).
-- **The brick-mode fields are left out.** No run, turn, target, snapshot, agent state, usage, result, error trace, enqueue time, retry count, action, adapter, uuid or tool call id (listed as out of scope in #14). The agent keys and the disabled flag (#137), the rules (#129), the rights (#29), the gate outcome (#39) and the "emptied" mark (#83) come with their own tickets.
+- **The brick-mode fields are left out.** No run, turn, target, snapshot, agent state, usage, result, error trace, enqueue time, retry count, action, adapter, uuid or tool call id (listed as out of scope in #14). The agent keys and the disabled flag (#137), the rules (#129), the mark "sends data out" (#132), the rights (#29), the gate outcome (#39) and the "emptied" mark (#83) come with their own tickets.
 - **A model change adds a migration.** Until 0.1.0, `0001_initial.py` is rewritten. After 0.1.0, each model change adds a migration (T5.2).
 
 ## Reasons
@@ -49,6 +50,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 - A call cannot be deleted while it has a decision or an audit entry, and a user cannot be deleted while a call, a decision or an entry cites them. Removing a person is a task for T2.9.3 (#47), not a cascade.
 - A decision that changes a status uses `save()` on a locked row, or a conditional update. A `QuerySet.update` of a status is not checked.
 - After 0.1.0, a schema change needs a new migration.
+- A change of the mark "sends data out" outside the admin (code, shell, seed) writes no `ToolMarkEntry`. The mark is read before the arrival transaction, like the rules (ADR-004), so a call that a rule accepted before the mark was set is still forwarded once (#132).
 - The code that computes the fingerprint (#31) and the code that writes the audit entries are not in this ticket. The tables only store them.
 
 ### Personal data
@@ -60,6 +62,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 | `Call.arguments`, `Call.justification`, `Call.evidence` | the agent; the arguments can name any person | persons who decide, admin users |
 | `Call.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation in the AI tool | admin users, audit readers |
 | `Decision.decided_by`, `AuditEntry.actor` | reststroke, at the decision or the change | admin users, audit readers |
+| `ToolMarkEntry.actor` | reststroke, at the change of the mark "sends data out" (#132) | admin users, audit readers |
 | `Decision.reason` | the person who refused; it goes back to the agent with "no" (#18) | persons who decide, admin users, the agent |
 
 The readers are the persons who decide (#24, #29), the users who may view the admin (#25) and the audit readers (#43). The agent gets only the refusal reason. `Agent` and `Tool` hold no personal data.
@@ -67,5 +70,5 @@ The readers are the persons who decide (#24, #29), the users who may view the ad
 ## Evidence
 
 - Schema and checks: `src/reststroke/models.py`, `src/reststroke/statuses.py`, `src/reststroke/migrations/0001_initial.py`.
-- Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint, the `SET_NULL` of a removed tool).
-- Issues: #14, #18, #24, #25, #28, #29, #30, #31, #32, #39, #43, #44, #47, #83.
+- Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint, the `SET_NULL` of a removed tool). `tests/test_tool_mark.py` (the mark in the admin and its entries, #132).
+- Issues: #14, #18, #24, #25, #28, #29, #30, #31, #32, #39, #43, #44, #47, #83, #132.

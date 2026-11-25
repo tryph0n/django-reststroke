@@ -98,7 +98,7 @@ The body is one JSON object:
 1. `AgentSession.objects.get_or_create(agent=..., reference=session_reference)`;
 2. a `Call` with the status of the outcome (`pending`, `accepted` or `refused`), `tool_name=tool.name`, `server_name=tool.server`, `deadline=None` (#39), `rights_class=""` (#28), and `fingerprint = call.compute_fingerprint()` set before the first `save()` (#30);
 3. for an accepted or refused outcome, a `Decision` with no person: `rule` is the pk of the rule that decided, an acceptance stores the fingerprint of the call, a refusal stores the reason `refused_by_rule`;
-4. `AuditEntry.objects.create(...)` with `old_status=""` and `new_status=call.status`: `actor` empty, `rule` the pk of the cited rule (empty when no rule applies), `reason_code` `rule_evaluation_failed` when a failed rule gives `pending` (else empty), and `fingerprint` the fingerprint of the call for an acceptance (else empty) (#44).
+4. `AuditEntry.objects.create(...)` with `old_status=""` and `new_status=call.status`: `actor` empty, `rule` the pk of the cited rule (empty when no rule applies), `reason_code` `rule_evaluation_failed` when a failed rule gives `pending`, or `sends_data_out` when an "accept" rule matches a call to a tool marked "sends data out" (#132) (else empty), and `fingerprint` the fingerprint of the call for an acceptance (else empty) (#44).
 
 Any exception inside the block rolls back all of it (#18). The rules are read before the block and no exception is caught there.
 
@@ -132,7 +132,7 @@ Any exception inside the block rolls back all of it (#18). The rules are read be
 - A `POST` is not idempotent. A gate that sends the same call again gets a second call, which waits for its own decision. On an error or a late answer, the gate refuses the call (#128); it does not send it again.
 - The interface becomes public with T5.2 (#84), which lists it in the "Public API" section of the guide.
 - A later key is additive: a later ticket can add a key to an answer without breaking a gate.
-- The arrival can answer `yes` or `no` (#129): a rule decides the call with no person, the strictest rule wins (refuse, a failed rule, ask, accept), and the audit entry cites the lowest pk of that kind. A rule that cannot compare its argument gives `pending`, never `yes`.
+- The arrival can answer `yes` or `no` (#129): a rule decides the call with no person, the strictest rule wins (refuse, a failed rule, ask, accept), and the audit entry cites the lowest pk of that kind. A rule that cannot compare its argument gives `pending`, never `yes`. A call to a tool marked "sends data out" never gets `yes` from a rule: it waits for a person, and the entry cites the "accept" rule (#132).
 - `rights_class` stays empty until #28 and `deadline` stays empty until #39.
 - ADR-003 says "No ticket sets the length of the deadline: T1.4 (#18) or T2.7 (#39) chooses it." This ADR answers: T2.7 chooses it.
 - Until #137, any client that reaches the port can send a call for any known agent and read any answer. It can also mark an accepted call as forwarded, and the gate then gets `no` for it.
