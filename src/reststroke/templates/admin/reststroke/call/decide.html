@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<table>
+  <tbody>
+    {% for label, text in rows %}
+    <tr><th>{{ label }}</th><td>{{ text }}</td></tr>
+    {% endfor %}
+    <tr><th>{% translate "arguments" %}</th><td><pre>{{ arguments }}</pre></td></tr>
+  </tbody>
+</table>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+  {% if not accepting %}
+  <p>
+    <label for="id_reason">{% translate "Reason (sent back to the agent with the refusal)" %}</label>
+    <textarea name="reason" id="id_reason" rows="4" cols="60"></textarea>
+  </p>
+  {% endif %}
+  <input type="submit" class="default" value="{{ submit_label }}">
+</form>
+{% endblock %}

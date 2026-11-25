@@ -1,3 +1,6 @@
+import json
+from typing import Any
+
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
@@ -20,6 +23,13 @@ from reststroke.activations import (
     ActivationRefused,
     activate_rule,
 )
+from reststroke.decisions import (
+    ALREADY_DECIDED,
+    FINGERPRINT_MISMATCH,
+    NO_RIGHT_TO_DECIDE,
+    DecisionRefused,
+    decide,
+)
 from reststroke.models import (
     AgentSession,
     Call,
@@ -30,7 +40,8 @@ from reststroke.models import (
     Tool,
     ToolMarkEntry,
 )
-from reststroke.rights import can_write_rules, rule_tools
+from reststroke.rights import can_decide, can_write_rules, rule_tools
+from reststroke.statuses import CallStatus
 
 
 @admin.register(DecisionRight)
@@ -332,6 +343,37 @@ class AgentSessionAdmin(_ReadOnlyAdmin):
     search_fields = ("reference",)
 
 
+_DECISION_MESSAGES = {
+    NO_RIGHT_TO_DECIDE: _("You cannot decide the calls to the tool of this call."),
+    ALREADY_DECIDED: _("This call does not wait for a decision any more."),
+    FINGERPRINT_MISMATCH: _(
+        "This call changed since it arrived: it cannot be accepted, only refused. "
+        "Read it again before you refuse it."
+    ),
+}
+_DECISION_DONE = {
+    Decision.Outcome.ACCEPTED: _("The call is accepted."),
+    Decision.Outcome.REFUSED: _("The call is refused."),
+}
+
+
+def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
+    """Return the label and the text of each field that the fingerprint covers.
+
+    The arguments are not in the rows: the page shows them as indented JSON.
+    """
+    values = (
+        ("server_name", call.server_name),
+        ("tool_name", call.tool_name),
+        ("requester", call.requester.get_username()),
+        ("requester_message", call.requester_message),
+        ("justification", call.justification),
+        ("evidence", call.evidence),
+        ("deadline", "" if call.deadline is None else str(call.deadline)),
+    )
+    return [(Call._meta.get_field(name).verbose_name, text) for name, text in values]
+
+
 class DecisionInline(admin.TabularInline):
     """Shows the decisions on the page of a call.
 
@@ -369,3 +411,116 @@ class CallAdmin(_ReadOnlyAdmin):
     )
     list_filter = ("status", "agent")
     search_fields = ("tool_name", "server_name")
+
+    def get_urls(self) -> list[URLPattern]:
+        """Put the decision pages before the patterns of Django.
+
+        The outcome comes from the URL, never from the form. Both pages go
+        through the access control of the admin.
+        """
+        custom = [
+            path(
+                "<path:object_id>/accept/",
+                self.admin_site.admin_view(self.decide_view),
+                {"outcome": Decision.Outcome.ACCEPTED},
+                name="reststroke_call_accept",
+            ),
+            path(
+                "<path:object_id>/refuse/",
+                self.admin_site.admin_view(self.decide_view),
+                {"outcome": Decision.Outcome.REFUSED},
+                name="reststroke_call_refuse",
+            ),
+        ]
+        return [*custom, *super().get_urls()]
+
+    def render_change_form(
+        self,
+        request: HttpRequest,
+        context: dict[str, Any],
+        add: bool = False,
+        change: bool = False,
+        form_url: str = "",
+        obj: Call | None = None,
+    ) -> HttpResponse:
+        """Give the page the two decision links of a call that waits.
+
+        A person who cannot decide the calls to the tool gets no link.
+        """
+        if (
+            obj is not None
+            and obj.status == CallStatus.PENDING
+            and can_decide(request.user, obj.tool)
+        ):
+            context["accept_url"] = reverse(
+                "admin:reststroke_call_accept", args=[obj.pk]
+            )
+            context["refuse_url"] = reverse(
+                "admin:reststroke_call_refuse", args=[obj.pk]
+            )
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def decide_view(
+        self, request: HttpRequest, object_id: str, outcome: str
+    ) -> HttpResponse:
+        """Show the call that waits, and decide it on a POST.
+
+        The decision concerns the call of the URL only. The POST carries the
+        fingerprint of what the page showed, and always goes through
+        ``decide()``, which checks the right, the status and the fingerprint
+        and audits a refusal. The view catches the refusal and redirects, so
+        that a request inside a transaction keeps the audit entry.
+        """
+        call = self.get_object(request, unquote(object_id))
+        if call is None:
+            raise Http404
+        if not self.has_view_permission(request, call):
+            raise PermissionDenied
+        change_url = reverse("admin:reststroke_call_change", args=[call.pk])
+        if request.method == "POST":
+            reason = ""
+            if outcome == Decision.Outcome.REFUSED:
+                reason = request.POST.get("reason", "")
+            try:
+                decide(
+                    call,
+                    request.user,
+                    outcome,
+                    reason,
+                    fingerprint=request.POST.get("fingerprint", ""),
+                )
+            except DecisionRefused as refused:
+                self.message_user(
+                    request,
+                    str(_DECISION_MESSAGES[refused.reason_code]),
+                    messages.ERROR,
+                )
+            else:
+                self.message_user(
+                    request, str(_DECISION_DONE[outcome]), messages.SUCCESS
+                )
+            return HttpResponseRedirect(change_url)
+        if not can_decide(request.user, call.tool):
+            raise PermissionDenied
+        if call.status != CallStatus.PENDING:
+            self.message_user(
+                request, str(_DECISION_MESSAGES[ALREADY_DECIDED]), messages.ERROR
+            )
+            return HttpResponseRedirect(change_url)
+        accepting = outcome == Decision.Outcome.ACCEPTED
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Accept a call") if accepting else _("Refuse a call"),
+            "submit_label": (
+                _("Accept this call") if accepting else _("Refuse this call")
+            ),
+            "opts": self.opts,
+            "original": call,
+            "accepting": accepting,
+            "rows": _fingerprint_rows(call),
+            "arguments": json.dumps(
+                call.arguments, ensure_ascii=False, indent=2, sort_keys=True
+            ),
+            "fingerprint": call.compute_fingerprint(),
+        }
+        return TemplateResponse(request, "admin/reststroke/call/decide.html", context)
