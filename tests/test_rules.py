@@ -42,12 +42,12 @@ def gate():
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(server="docs", name="search")
+    return Tool.objects.create(server="docs", name="search", sends_data_out=False)
 
 
 @pytest.fixture
 def other_tool():
-    return Tool.objects.create(server="web", name="fetch")
+    return Tool.objects.create(server="web", name="fetch", sends_data_out=False)
 
 
 @pytest.fixture

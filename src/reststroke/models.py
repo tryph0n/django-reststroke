@@ -78,13 +78,25 @@ class Agent(models.Model):
 
 
 class Tool(models.Model):
-    """A tool that an agent can call, known by its server and its name."""
+    """A tool that an agent can call, known by its server and its name.
+
+    ``sends_data_out`` marks a tool that can send data out: no "accept" rule
+    applies to it (#132).
+    """
 
     server = models.CharField(_("server"), max_length=255)
     name = models.CharField(_("name"), max_length=255)
     # The shape of the declaration is chosen by T2.1 (#28).
     arguments = models.JSONField(
         _("declaration of the arguments"), default=dict, blank=True
+    )
+    sends_data_out = models.BooleanField(
+        _("sends data out"),
+        default=True,
+        help_text=_(
+            'A call to a marked tool never passes by an "accept" rule: a person '
+            'decides it, unless a "refuse" rule refuses it.'
+        ),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
@@ -425,8 +437,17 @@ class Rule(models.Model):
         return f"{self.get_effect_display()}: {self.tool}"
 
     def clean(self) -> None:
-        """Refuse a value with no argument name."""
+        """Refuse a value with no argument name, and "accept" on a marked tool."""
+        errors = {}
         if self.value and not self.argument:
-            raise ValidationError(
-                {"value": _("A value needs the name of an argument.")}
+            errors["value"] = _("A value needs the name of an argument.")
+        if (
+            self.effect == Rule.Effect.ACCEPT
+            and self.tool_id is not None
+            and self.tool.sends_data_out
+        ):
+            errors["effect"] = _(
+                'A tool marked "sends data out" cannot have an "accept" rule.'
             )
+        if errors:
+            raise ValidationError(errors)

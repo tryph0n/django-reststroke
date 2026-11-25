@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 13:54+0000\n"
+"POT-Creation-Date: 2026-11-25 14:48+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -34,6 +34,16 @@ msgstr "serveur"
 
 msgid "declaration of the arguments"
 msgstr "déclaration des arguments"
+
+msgid "sends data out"
+msgstr "envoie des données à l’extérieur"
+
+msgid ""
+"A call to a marked tool never passes by an \"accept\" rule: a person decides "
+"it, unless a \"refuse\" rule refuses it."
+msgstr ""
+"Un appel à un outil marqué ne passe jamais par une règle « Accepter » : une "
+"personne le décide, sauf si une règle « Refuser » le refuse."
 
 msgid "tool"
 msgstr "outil"
@@ -198,6 +208,11 @@ msgstr "règles"
 
 msgid "A value needs the name of an argument."
 msgstr "Une valeur demande le nom d'un argument."
+
+msgid "A tool marked \"sends data out\" cannot have an \"accept\" rule."
+msgstr ""
+"Un outil marqué « envoie des données à l’extérieur » ne peut pas avoir de "
+"règle « Accepter »."
 
 msgctxt "call status"
 msgid "Pending"

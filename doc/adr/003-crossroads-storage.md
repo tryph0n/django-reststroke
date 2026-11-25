@@ -12,7 +12,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 
 ## Decision
 
-- **Agents and tools are rows.** `Agent` has a unique `name`. A tool is one `(server, name)` pair (constraint `reststroke_one_tool_per_server_and_name`). `Tool.arguments` is a JSON declaration of the arguments; T2.1 chooses its shape (#28).
+- **Agents and tools are rows.** `Agent` has a unique `name`. A tool is one `(server, name)` pair (constraint `reststroke_one_tool_per_server_and_name`). `Tool.arguments` is a JSON declaration of the arguments; T2.1 chooses its shape (#28). `Tool.sends_data_out`, on by default, is the mark of #132: no "accept" rule applies to a marked tool.
 - **A session is a row.** `AgentSession` is unique for `(agent, reference)`. The reference is the one that the gate passes. The model is not called `Session`, which Django sessions use.
 - **A call copies the names of its tool.** `Call.tool_name` and `Call.server_name` are copied when the call arrives. `Call.tool` is a foreign key with `SET_NULL`: a call whose tool is removed stays readable (#25) and keeps the same fingerprint input (#30).
 - **A call has several decisions.** `Decision.call` is a foreign key, not a one-to-one field. After a change, an accepted call goes back to waiting and gets a new decision (#32).
@@ -32,7 +32,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 - **Deadline and fingerprint are on the call.** `Call.deadline` is empty when the call waits for no decision. `Call.fingerprint` is the SHA-256 hex computed when the call arrives, and it covers the deadline (#30). The accepted fingerprint is stored with the decision (#32). Each audit entry keeps a fingerprint. No ticket sets the length of the deadline: T1.4 (#18) or T2.7 (#39) chooses it.
 - **The class of the call is set at arrival.** `Call.rights_class` is `within_rights` or `above_rights`, and it does not change. It is empty for a call refused before it is classed (#28).
 - **The fingerprint uses a canonical form.** PostgreSQL `jsonb` does not keep the order of the keys or the spelling of the numbers (`1e16` comes back as an integer, `-0.0` as `0.0`). The fingerprint is computed from a canonical form: "sorted keys, decimals as strings, dates in ISO 8601 UTC" (#31).
-- **The brick-mode fields are left out.** No run, turn, target, snapshot, agent state, usage, result, error trace, enqueue time, retry count, action, adapter, uuid or tool call id (listed as out of scope in #14). The agent keys and the disabled flag (#137), the rules (#129), the rights (#29), the gate outcome (#39) and the "emptied" mark (#83) come with their own tickets.
+- **The brick-mode fields are left out.** No run, turn, target, snapshot, agent state, usage, result, error trace, enqueue time, retry count, action, adapter, uuid or tool call id (listed as out of scope in #14). The agent keys and the disabled flag (#137), the rules (#129), the mark "sends data out" (#132), the rights (#29), the gate outcome (#39) and the "emptied" mark (#83) come with their own tickets.
 - **A model change adds a migration.** Until 0.1.0, `0001_initial.py` is rewritten. After 0.1.0, each model change adds a migration (T5.2).
 
 ## Reasons

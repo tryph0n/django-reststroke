@@ -616,7 +616,7 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
 def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, web):
     Agent.objects.create(name="assistant")
     get_user_model().objects.create_user("requester")
-    tool = Tool.objects.create(server="docs", name="search")
+    tool = Tool.objects.create(server="docs", name="search", sends_data_out=False)
     Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
     config = make_config(live_server.url + "/reststroke/", docs, web)
 
