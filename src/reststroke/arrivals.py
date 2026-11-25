@@ -2,6 +2,8 @@
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Count
+from django.utils import timezone
 
 from reststroke.models import (
     Agent,
@@ -14,6 +16,7 @@ from reststroke.models import (
 )
 from reststroke.rules import REFUSED_BY_RULE, evaluate_rules
 from reststroke.statuses import CallStatus
+from reststroke.utils.days import start_of_day
 
 # No agent has this name.
 UNKNOWN_AGENT = "unknown_agent"
@@ -21,6 +24,33 @@ UNKNOWN_AGENT = "unknown_agent"
 UNKNOWN_REQUESTER = "unknown_requester"
 # No tool has this server and name.
 UNKNOWN_TOOL = "unknown_tool"
+
+
+def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
+    pks = [
+        rule.pk
+        for rule in rules
+        if rule.effect == Rule.Effect.ACCEPT and rule.daily_budget is not None
+    ]
+    if not pks:
+        return frozenset()
+    budgets = {
+        rule.pk: rule.daily_budget
+        for rule in Rule.objects.select_for_update().filter(pk__in=pks).order_by("pk")
+    }
+    counts = {
+        row["rule"]: row["n"]
+        for row in Decision.objects.filter(
+            outcome=Decision.Outcome.ACCEPTED,
+            rule__in=[str(pk) for pk in budgets],
+            decided_at__gte=start_of_day(timezone.now()),
+        )
+        .values("rule")
+        .annotate(n=Count("pk"))
+    }
+    return frozenset(
+        pk for pk, budget in budgets.items() if counts.get(str(pk), 0) >= budget
+    )
 
 
 class ArrivalError(Exception):
@@ -49,7 +79,10 @@ def receive_call(
     The agent, the requester and the tool are looked up first, then the rules of
     the tool give the status (no rule waits for a person). The session, the
     call, the decision of an accept or refuse rule and the audit entry are in
-    one transaction (#18). An ``ArrivalError`` stores nothing.
+    one transaction (#18). In that transaction, the "accept" rules that have a
+    daily budget are locked first and their acceptances since midnight are
+    counted, so two calls at the same moment cannot both pass the last call of a
+    budget (#131). An ``ArrivalError`` stores nothing.
     """
     user_model = get_user_model()
     try:
@@ -65,12 +98,14 @@ def receive_call(
     except Tool.DoesNotExist:
         raise ArrivalError(UNKNOWN_TOOL) from None
     call_arguments = {} if arguments is None else arguments
-    outcome = evaluate_rules(
-        list(Rule.objects.filter(tool=found_tool).order_by("pk")),
-        call_arguments,
-        sends_data_out=found_tool.sends_data_out,
-    )
+    rules = list(Rule.objects.filter(tool=found_tool).order_by("pk"))
     with transaction.atomic():
+        outcome = evaluate_rules(
+            rules,
+            call_arguments,
+            _used_up_budgets(rules),
+            sends_data_out=found_tool.sends_data_out,
+        )
         session, _ = AgentSession.objects.get_or_create(
             agent=found_agent, reference=session_reference
         )

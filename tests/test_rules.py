@@ -1,10 +1,18 @@
+import threading
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.db import DatabaseError
+from django.db import DatabaseError, connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
+from reststroke import arrivals
+from reststroke.arrivals import receive_call
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
@@ -33,6 +41,7 @@ ACCEPT = Rule.Effect.ACCEPT
 REFUSE = Rule.Effect.REFUSE
 ASK = Rule.Effect.ASK
 FAILED = "rule_evaluation_failed"
+BUDGET = "daily_budget_used_up"
 
 
 @pytest.fixture
@@ -56,8 +65,14 @@ def known(tool):
     get_user_model().objects.create_user("requester")
 
 
-def make_rule(tool, effect, argument="", value=""):
-    return Rule.objects.create(tool=tool, effect=effect, argument=argument, value=value)
+def make_rule(tool, effect, argument="", value="", daily_budget=None):
+    return Rule.objects.create(
+        tool=tool,
+        effect=effect,
+        argument=argument,
+        value=value,
+        daily_budget=daily_budget,
+    )
 
 
 def arrive(gate, **changes):
@@ -341,3 +356,228 @@ def test_a_mark_set_in_the_admin_stops_an_existing_accept_rule(
     call = Call.objects.get()
     assert answer == {"call": str(call.pk), "answer": "pending"}
     assert only_entry(call).reason_code == "sends_data_out"
+
+
+def answers(gate, count, **changes):
+    return [
+        arrive(gate, origin_reference=f"origin-{index}-{changes}", **changes)["answer"]
+        for index in range(count)
+    ]
+
+
+def decider_of(tool):
+    group = Group.objects.create(name="deciders")
+    DecisionRight.objects.create(tool=tool, group=group)
+    person = get_user_model().objects.create_user("decider")
+    person.groups.add(group)
+    return person
+
+
+def test_the_call_past_the_budget_waits_with_the_budget_code(gate, known, tool):
+    rule = make_rule(tool, ACCEPT, daily_budget=20)
+
+    assert answers(gate, 20) == ["yes"] * 20
+
+    answer = arrive(gate, origin_reference="origin-last")
+    call = Call.objects.get(origin_reference="origin-last")
+    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert later(gate, call) == answer
+    assert not call.decisions.exists()
+    entry = only_entry(call)
+    assert entry.rule == str(rule.pk)
+    assert entry.reason_code == BUDGET
+    assert Decision.objects.filter(rule=str(rule.pk)).count() == 20
+
+
+def test_after_the_day_the_rule_accepts_again_up_to_the_budget(gate, known, tool):
+    make_rule(tool, ACCEPT, daily_budget=3)
+    assert answers(gate, 4) == ["yes", "yes", "yes", "pending"]
+    start = timezone.localtime(timezone.now(), timezone.get_default_timezone()).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    Decision.objects.update(decided_at=start - timedelta(seconds=1))
+
+    assert answers(gate, 4, arguments={"query": "bis"}) == [
+        "yes",
+        "yes",
+        "yes",
+        "pending",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("offset", "answer"),
+    [(timedelta(0), "pending"), (-timedelta(microseconds=1), "yes")],
+    ids=["at midnight", "just before midnight"],
+)
+def test_the_day_starts_at_midnight_in_the_host_time_zone(
+    gate, known, tool, offset, answer
+):
+    make_rule(tool, ACCEPT, daily_budget=1)
+    assert answers(gate, 1) == ["yes"]
+    paris = ZoneInfo("Europe/Paris")
+    midnight = datetime.combine(
+        timezone.now().astimezone(paris).date(), time.min, tzinfo=paris
+    )
+    Decision.objects.update(decided_at=midnight + offset)
+
+    assert answers(gate, 1, arguments={"query": "bis"}) == [answer]
+
+
+def test_a_call_accepted_by_a_person_does_not_count(gate, known, tool):
+    make_rule(tool, ACCEPT, "query", "été", daily_budget=1)
+    person = decider_of(tool)
+
+    assert answers(gate, 1, arguments={"query": "autre"}) == ["pending"]
+    call = Call.objects.get()
+    decide(call, person, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+
+    assert answers(gate, 2) == ["yes", "pending"]
+
+
+def test_a_refuse_rule_still_refuses_with_the_budget_used_up(gate, known, tool):
+    make_rule(tool, ACCEPT, daily_budget=1)
+    assert answers(gate, 1) == ["yes"]
+    refuse = make_rule(tool, REFUSE)
+
+    answer = arrive(gate, origin_reference="origin-next")
+
+    call = Call.objects.get(origin_reference="origin-next")
+    assert answer == {"call": str(call.pk), "answer": "no", "reason": "refused_by_rule"}
+    entry = only_entry(call)
+    assert entry.rule == str(refuse.pk)
+    assert entry.reason_code == ""
+
+
+def test_a_failed_rule_is_cited_before_the_budget(gate, known, tool):
+    make_rule(tool, ACCEPT, daily_budget=0)
+    failed = make_rule(tool, ACCEPT, "limit", "10")
+
+    assert arrive(gate)["answer"] == "pending"
+
+    entry = only_entry(Call.objects.get())
+    assert entry.rule == str(failed.pk)
+    assert entry.reason_code == FAILED
+
+
+def test_an_ask_rule_is_cited_before_the_budget(gate, known, tool):
+    make_rule(tool, ACCEPT, daily_budget=0)
+    ask = make_rule(tool, ASK)
+
+    assert arrive(gate)["answer"] == "pending"
+
+    entry = only_entry(Call.objects.get())
+    assert entry.rule == str(ask.pk)
+    assert entry.reason_code == ""
+
+
+def test_the_mark_is_cited_before_the_budget(gate, known, tool):
+    rule = make_rule(tool, ACCEPT, daily_budget=0)
+    mark(tool)
+
+    assert arrive(gate)["answer"] == "pending"
+
+    entry = only_entry(Call.objects.get())
+    assert entry.rule == str(rule.pk)
+    assert entry.reason_code == "sends_data_out"
+
+
+def test_a_used_up_rule_stops_a_wider_accept_rule(gate, known, tool):
+    wide = make_rule(tool, ACCEPT)
+    narrow = make_rule(tool, ACCEPT, "query", "été", daily_budget=0)
+
+    assert arrive(gate, origin_reference="origin-a")["answer"] == "pending"
+    entry = only_entry(Call.objects.get(origin_reference="origin-a"))
+    assert entry.rule == str(narrow.pk)
+    assert entry.reason_code == BUDGET
+
+    other = arrive(gate, origin_reference="origin-b", arguments={"query": "autre"})
+    assert other["answer"] == "yes"
+    assert only_entry(Call.objects.get(origin_reference="origin-b")).rule == str(
+        wide.pk
+    )
+
+
+def test_a_budget_of_zero_sends_each_call_to_a_person(gate, known, tool):
+    make_rule(tool, ACCEPT, daily_budget=0)
+
+    assert arrive(gate)["answer"] == "pending"
+
+    assert only_entry(Call.objects.get()).reason_code == BUDGET
+
+
+def test_a_rule_without_budget_has_no_limit(gate, known, tool):
+    make_rule(tool, ACCEPT)
+
+    assert answers(gate, 3) == ["yes"] * 3
+
+
+def test_the_budget_counts_only_the_calls_of_its_rule(gate, known, tool, other_tool):
+    make_rule(tool, ACCEPT, "query", "été", daily_budget=1)
+    make_rule(tool, ACCEPT, "query", "hiver")
+    make_rule(other_tool, ACCEPT)
+
+    assert answers(gate, 2, arguments={"query": "hiver"}) == ["yes", "yes"]
+    assert answers(gate, 1, server="web", tool="fetch") == ["yes"]
+    assert answers(gate, 2, arguments={"query": "été"}) == ["yes", "pending"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_arrivals_at_once_respect_the_budget(known, tool, monkeypatch):
+    rule = make_rule(tool, ACCEPT, daily_budget=1)
+    barrier = threading.Barrier(2, timeout=1)
+    original = arrivals.evaluate_rules
+
+    def evaluate_then_wait(*args, **kwargs):
+        try:
+            barrier.wait()
+        except threading.BrokenBarrierError:
+            pass
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(arrivals, "evaluate_rules", evaluate_then_wait)
+    calls = []
+
+    def run(reference):
+        try:
+            calls.append(
+                receive_call(
+                    agent="assistant",
+                    requester="requester",
+                    server="docs",
+                    tool="search",
+                    session_reference="session-1",
+                    origin_reference=reference,
+                )
+            )
+        except Exception as error:  # noqa: BLE001
+            calls.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=run, args=(f"origin-{n}",)) for n in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert not any(thread.is_alive() for thread in threads)
+
+    assert all(isinstance(call, Call) for call in calls)
+    assert sorted(call.status for call in calls) == [
+        CallStatus.ACCEPTED,
+        CallStatus.PENDING,
+    ]
+    waiting = next(call for call in calls if call.status == CallStatus.PENDING)
+    entry = only_entry(waiting)
+    assert (entry.rule, entry.reason_code) == (str(rule.pk), BUDGET)
+    assert Decision.objects.filter(rule=str(rule.pk)).count() == 1
+
+
+def test_a_tool_without_budget_locks_nothing(gate, known, tool):
+    make_rule(tool, ACCEPT)
+    make_rule(tool, ASK, "query", "autre")
+
+    with CaptureQueriesContext(connection) as queries:
+        assert arrive(gate)["answer"] == "yes"
+
+    assert not any("FOR UPDATE" in query["sql"] for query in queries)
