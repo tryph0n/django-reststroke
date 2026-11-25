@@ -222,7 +222,8 @@ class Decision(models.Model):
     """A decision on a call, by a rule or by a person.
 
     A call can have several decisions: after a change, an accepted call goes
-    back to waiting and gets a new decision (#32).
+    back to waiting and gets a new decision (#32). The fingerprint of an
+    acceptance is the one of the call as accepted; a refusal leaves it empty.
     """
 
     class Outcome(models.TextChoices):

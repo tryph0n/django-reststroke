@@ -134,7 +134,7 @@ def test_an_ask_rule_waits_for_a_person(gate, known, tool):
     entry = only_entry(call)
     assert entry.rule == str(rule.pk)
     assert entry.reason_code == ""
-    decide(call, person, Decision.Outcome.ACCEPTED)
+    decide(call, person, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     assert later(gate, call)["answer"] == "yes"
 
 
@@ -177,8 +177,8 @@ def test_no_rule_waits_for_a_person_who_has_the_right(gate, known, tool, other_t
     call = Call.objects.get()
     assert only_entry(call).rule == ""
     with pytest.raises(DecisionRefused):
-        decide(call, stranger, Decision.Outcome.ACCEPTED)
-    decide(call, allowed, Decision.Outcome.ACCEPTED)
+        decide(call, stranger, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    decide(call, allowed, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     assert later(gate, call)["answer"] == "yes"
 
 

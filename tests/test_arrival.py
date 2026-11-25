@@ -320,7 +320,13 @@ def test_a_person_accepts_and_the_gate_gets_yes(gate, url, known, decider):
     call = Call.objects.get()
     assert_stored_as_sent(call)
 
-    decide(call, decider, Decision.Outcome.ACCEPTED, reason="reason-7f3a")
+    decide(
+        call,
+        decider,
+        Decision.Outcome.ACCEPTED,
+        reason="reason-7f3a",
+        fingerprint=call.fingerprint,
+    )
     response = ask(gate, call.pk)
 
     assert response.status_code == 200
@@ -335,7 +341,13 @@ def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(
     send(gate, url, BODY)
     call = Call.objects.get()
 
-    decide(call, decider, Decision.Outcome.REFUSED, reason=reason)
+    decide(
+        call,
+        decider,
+        Decision.Outcome.REFUSED,
+        reason=reason,
+        fingerprint=call.fingerprint,
+    )
 
     assert ask(gate, call.pk).json() == {
         "call": str(call.pk),
@@ -366,7 +378,8 @@ def test_the_decision_on_one_call_leaves_the_identical_call_pending(
     first = send(gate, url, BODY).json()["call"]
     second = send(gate, url, BODY).json()["call"]
 
-    decide(Call.objects.get(pk=first), decider, Decision.Outcome.ACCEPTED)
+    chosen = Call.objects.get(pk=first)
+    decide(chosen, decider, Decision.Outcome.ACCEPTED, fingerprint=chosen.fingerprint)
 
     assert ask(gate, first).json()["answer"] == "yes"
     assert ask(gate, second).json()["answer"] == "pending"
@@ -375,7 +388,14 @@ def test_the_decision_on_one_call_leaves_the_identical_call_pending(
 
 def test_with_no_the_gate_gets_the_reason_and_no_other_fact(gate, url, known, decider):
     send(gate, url, BODY)
-    decide(Call.objects.get(), decider, Decision.Outcome.REFUSED, reason="reason-7f3a")
+    stored_call = Call.objects.get()
+    decide(
+        stored_call,
+        decider,
+        Decision.Outcome.REFUSED,
+        reason="reason-7f3a",
+        fingerprint=stored_call.fingerprint,
+    )
 
     response = ask(gate, Call.objects.get().pk)
 
@@ -412,7 +432,7 @@ def test_a_real_http_request_gets_the_answer(live_server, url, known, decider):
     call = Call.objects.get()
     assert status == 201
 
-    decide(call, decider, Decision.Outcome.ACCEPTED)
+    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     status, answer = http_json(live_server, f"{url}{call.pk}/")
 
     assert status == 200
