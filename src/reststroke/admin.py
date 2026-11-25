@@ -23,6 +23,7 @@ from reststroke.activations import (
 from reststroke.models import (
     AgentSession,
     Call,
+    Decision,
     DecisionRight,
     Rule,
     RuleRight,
@@ -331,6 +332,24 @@ class AgentSessionAdmin(_ReadOnlyAdmin):
     search_fields = ("reference",)
 
 
+class DecisionInline(admin.TabularInline):
+    """Shows the decisions on the page of a call.
+
+    The inline is read-only because the call admin has no change permission.
+    It follows the view permission of the call, so a person who reads a call
+    reads its decisions.
+    """
+
+    model = Decision
+    fields = ("outcome", "rule", "decided_by", "decided_at", "reason")
+
+    def has_view_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Allow the decisions to a person who may view the calls."""
+        return request.user.has_perm("reststroke.view_call")
+
+
 @admin.register(Call)
 class CallAdmin(_ReadOnlyAdmin):
     """Shows the calls.
@@ -338,6 +357,8 @@ class CallAdmin(_ReadOnlyAdmin):
     Only the decision buttons change a call. The names of the tool are copied
     on the call, so a call whose tool is removed stays readable.
     """
+
+    inlines = (DecisionInline,)
 
     list_display = (
         "__str__",

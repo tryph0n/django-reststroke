@@ -1,9 +1,11 @@
+import re
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 
-from reststroke.models import Agent, AgentSession, Call, Tool
+from reststroke.models import Agent, AgentSession, Call, Decision, Tool
 from reststroke.statuses import CallStatus
 
 
@@ -70,7 +72,9 @@ def test_a_superuser_cannot_change_a_session(admin_client, call):
     assert call.session.reference == "s-1"
 
 
-def test_the_page_of_a_call_has_no_field_to_edit_and_no_button(admin_client, call):
+def test_the_page_of_a_call_has_no_field_to_edit_and_no_save_or_delete_button(
+    admin_client, call
+):
     content = admin_client.get(_url("call", "change", call.pk)).content.decode()
     assert 'name="status"' not in content
     assert 'name="tool_name"' not in content
@@ -159,3 +163,58 @@ def test_the_search_of_calls_and_sessions_finds_the_right_row(admin_client, call
     assert list(found) == [call.session]
     found = admin_client.get(url, {"q": "nothing"}).context["cl"].result_list
     assert list(found) == []
+
+
+def test_the_page_of_a_call_shows_its_decisions_to_a_viewer(viewer_client, call):
+    person = get_user_model().objects.create_user("person")
+    Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        decided_by=person,
+        reason="Out of scope",
+    )
+    Decision.objects.create(call=call, outcome=Decision.Outcome.ACCEPTED, rule="48213")
+    content = viewer_client.get(_url("call", "change", call.pk)).content.decode()
+    for cell, text in (
+        ("field-outcome", "Refusée"),
+        ("field-outcome", "Acceptée"),
+        ("field-decided_by", "person"),
+        ("field-reason", "Out of scope"),
+        ("field-rule", "48213"),
+    ):
+        assert re.search(
+            rf'class="{cell}[^"]*">\s*<p>(?:<a [^>]*>)?{text}(?:</a>)?</p>', content
+        ), (
+            cell,
+            text,
+        )
+
+
+def test_the_decisions_of_a_call_cannot_be_edited(admin_client, call):
+    person = get_user_model().objects.create_user("person")
+    decision = Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        decided_by=person,
+        reason="Out of scope",
+    )
+    url = _url("call", "change", call.pk)
+    content = admin_client.get(url).content.decode()
+    assert 'name="decisions-0-reason"' not in content
+    assert 'name="decisions-0-DELETE"' not in content
+    assert 'id="decisions-empty"' not in content
+    response = admin_client.post(
+        url,
+        {
+            "decisions-TOTAL_FORMS": "1",
+            "decisions-INITIAL_FORMS": "1",
+            "decisions-MIN_NUM_FORMS": "0",
+            "decisions-MAX_NUM_FORMS": "1000",
+            "decisions-0-id": decision.pk,
+            "decisions-0-call": call.pk,
+            "decisions-0-reason": "changed",
+        },
+    )
+    assert response.status_code == 403
+    decision.refresh_from_db()
+    assert decision.reason == "Out of scope"
