@@ -10,7 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - French translation of the texts of reststroke that a person sees.
-- Models of the agent runs, their requests, the decisions and the audit
-  entries, with their first migration. Each `save()` of a request or a run
-  refuses a status change that the transitions in `reststroke.statuses` do not
-  allow.
+- Storage of the agents, tools, sessions, calls, decisions and audit entries,
+  with their first migration. Each `save()` of a call refuses a status change
+  that the transitions in `reststroke.statuses` do not allow.
