@@ -2,8 +2,11 @@
 # Replays the scripted agent on the running demo (compose.yaml) and checks the
 # answers of its log: with Django up (read by rule, then two calls that wait for
 # a person), then with web stopped (the gate refuses each call). web is started
-# again at the end, whatever the result. It runs seed_demo first, so the budget
-# of the rule that accepts names starts again.
+# again at the end, whatever the result, and waits until it is healthy (up to
+# WEB_WAIT_LIMIT seconds, 120 by default; the script then exits 1), so a second
+# run can follow at once. It also waits for web to be healthy before it starts.
+# It runs seed_demo first, so the budget of the rule that accepts names starts
+# again.
 # Start the demo first: docker compose up -d --wait
 # Usage: scripts/demo_replay.sh
 set -euo pipefail
@@ -22,6 +25,27 @@ expected_down="Étape 1, outil billing_list_customer_names : no
 
 gate_running() {
   [ -n "$(docker compose ps --status running -q gate)" ]
+}
+
+web_wait_limit="${WEB_WAIT_LIMIT:-120}"
+web_wait_step="${WEB_WAIT_STEP:-2}"
+
+wait_web_healthy() {
+  local status
+  SECONDS=0
+  until status="$(docker compose ps --format '{{.Status}}' web)" &&
+    [[ "$status" == *"(healthy)"* ]]; do
+    if [ "$SECONDS" -ge "$web_wait_limit" ]; then
+      echo "web is not healthy after ${web_wait_limit} s" >&2
+      return 1
+    fi
+    sleep "$web_wait_step"
+  done
+}
+
+restore_web() {
+  docker compose start web
+  wait_web_healthy || exit 1
 }
 
 # The agent always exits 0, so only the lines of its log decide.
@@ -51,12 +75,13 @@ if ! gate_running; then
   exit 1
 fi
 
+wait_web_healthy
 docker compose exec -T web python manage.py seed_demo --verbosity 0
 
 run="replay-$(date +%s)"
 replay "$run" "$expected_up" "with web"
 
-trap 'docker compose start web' EXIT
+trap restore_web EXIT
 docker compose stop web
 if ! gate_running; then
   echo "The gate stopped with web: the answers would not show that Django is down" >&2
@@ -64,4 +89,6 @@ if ! gate_running; then
 fi
 replay "${run}-down" "$expected_down" "with web stopped"
 
+trap - EXIT
+restore_web
 echo "Replay OK"

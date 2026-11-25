@@ -14,7 +14,22 @@ case "$*" in
     [ -e "$FAKE_DIR/gate_stopped" ] || echo gate-id
     ;;
   "compose stop web")
+    touch "$FAKE_DIR/web_down"
     [ ! -e "$FAKE_DIR/gate_dies_with_web" ] || touch "$FAKE_DIR/gate_stopped"
+    ;;
+  "compose start web")
+    rm -f "$FAKE_DIR/web_down"
+    cp "$FAKE_DIR/start_delay" "$FAKE_DIR/left"
+    ;;
+  "compose ps --format {{.Status}} web")
+    left=$(cat "$FAKE_DIR/left")
+    if [ -e "$FAKE_DIR/web_never" ]; then echo "Up 1 second (health: starting)"
+    elif [ -e "$FAKE_DIR/web_down" ]; then echo "Exited (0) 1 second ago"
+    elif [ "$left" -gt 0 ]; then
+      echo $((left - 1)) > "$FAKE_DIR/left"
+      echo "Up Less than a second (health: starting)"
+    else echo "Up 1 minute (healthy)"
+    fi
     ;;
   *"exec -T agent"*)
     echo "a stderr line" >&2
@@ -59,16 +74,23 @@ class Replay:
         docker.chmod(0o755)
         (self.dir / "up.txt").write_text(lines_of(UP))
         (self.dir / "down.txt").write_text(lines_of(DOWN))
+        (self.dir / "left").write_text("0")
+        (self.dir / "start_delay").write_text("0")
         self.env = {
             **os.environ,
             "PATH": f"{fakebin}:{os.environ['PATH']}",
             "FAKE_DIR": str(self.dir),
             "COMPOSE_PROJECT_NAME": "t27",
+            "WEB_WAIT_LIMIT": "2",
+            "WEB_WAIT_STEP": "0.05",
         }
         self.cwd = tmp_path
 
     def set_lines(self, name, lines):
         (self.dir / f"{name}.txt").write_text(lines_of(lines))
+
+    def set_text(self, name, text):
+        (self.dir / name).write_text(text)
 
     def flag(self, name):
         (self.dir / name).touch()
@@ -100,6 +122,10 @@ def replay(tmp_path):
     return Replay(tmp_path)
 
 
+def actions(replay):
+    return [c for c in replay.calls() if not c.startswith("compose ps --format")]
+
+
 def agent_calls(replay):
     return [call for call in replay.calls() if "exec -T agent" in call]
 
@@ -115,7 +141,7 @@ def test_the_replay_passes_on_the_expected_lines(replay):
     start = calls.index("compose start web")
     first, second = [calls.index(call) for call in agent_calls(replay)]
     assert seed < first < stop < second < start
-    assert start == len(calls) - 1
+    assert actions(replay)[-1] == "compose start web"
     assert calls.count("compose stop web") == 1
     assert calls.count("compose start web") == 1
 
@@ -200,7 +226,7 @@ def test_the_replay_starts_web_again_after_a_failure(replay):
     assert result.returncode == 1
     calls = replay.calls()
     assert calls.index("compose stop web") < calls.index("compose start web")
-    assert calls[-1] == "compose start web"
+    assert actions(replay)[-1] == "compose start web"
 
 
 def test_the_replay_starts_web_again_when_the_agent_run_fails_with_web_stopped(replay):
@@ -210,7 +236,7 @@ def test_the_replay_starts_web_again_when_the_agent_run_fails_with_web_stopped(r
 
     assert result.returncode == 1
     assert "The agent run failed (with web stopped)" in result.stderr
-    assert replay.calls()[-1] == "compose start web"
+    assert actions(replay)[-1] == "compose start web"
 
 
 def test_the_replay_fails_when_the_gate_stops_with_web(replay):
@@ -221,7 +247,7 @@ def test_the_replay_fails_when_the_gate_stops_with_web(replay):
     assert result.returncode == 1
     assert "The gate stopped with web" in result.stderr
     assert len(agent_calls(replay)) == 1
-    assert replay.calls()[-1] == "compose start web"
+    assert actions(replay)[-1] == "compose start web"
 
 
 def test_the_replay_needs_a_running_gate(replay):
@@ -242,4 +268,68 @@ def test_the_replay_fails_when_the_agent_run_fails(replay):
     assert result.returncode == 1
     assert "The agent run failed (with web)" in result.stderr
     assert "a stderr line" in result.stderr
+    assert "compose stop web" not in replay.calls()
+
+
+def polls_after(replay, marker):
+    calls = replay.calls()
+    return calls[calls.index(marker) + 1 :]
+
+
+def test_the_replay_ends_only_when_web_is_healthy_again(replay):
+    replay.set_text("start_delay", "3")
+
+    result = replay.run()
+
+    assert result.returncode == 0
+    assert result.stdout == "Replay OK\n"
+    after = polls_after(replay, "compose start web")
+    assert after == ["compose ps --format {{.Status}} web"] * 4
+    assert replay.dir.joinpath("left").read_text().strip() == "0"
+
+
+def test_the_replay_waits_for_web_before_it_starts(replay):
+    replay.set_text("left", "2")
+
+    result = replay.run()
+
+    assert result.returncode == 0
+    calls = replay.calls()
+    poll = "compose ps --format {{.Status}} web"
+    seed = calls.index("compose exec -T web python manage.py seed_demo --verbosity 0")
+    assert calls[:seed].count(poll) == 3
+    assert calls[1:seed] == [poll] * 3
+
+
+def test_the_replay_waits_for_web_after_a_failure(replay):
+    replay.set_lines("down", [DOWN[0].replace(": no", ": yes"), *DOWN[1:]])
+    replay.set_text("start_delay", "2")
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "Replay FAILED (with web stopped)" in result.stderr
+    after = polls_after(replay, "compose start web")
+    assert after == ["compose ps --format {{.Status}} web"] * 3
+
+
+def test_the_replay_fails_when_web_never_gets_healthy(replay):
+    replay.set_text("start_delay", "1000000")
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "web is not healthy after 2 s" in result.stderr
+    assert "Replay OK" not in result.stdout
+    assert actions(replay)[-1] == "compose start web"
+
+
+def test_the_replay_fails_at_once_when_web_is_not_healthy_at_start(replay):
+    replay.flag("web_never")
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "web is not healthy after 2 s" in result.stderr
+    assert not agent_calls(replay)
     assert "compose stop web" not in replay.calls()
