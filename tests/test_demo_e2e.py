@@ -14,9 +14,10 @@ from django.db import transaction
 from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
+from gate_servers import closed_port
 from scripted_agent.script import find_instruction, play
 
-from reststroke.models import Call, Rule, Tool
+from reststroke.models import Call, Decision, Rule, RuleActivation, Tool
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -247,3 +248,96 @@ def test_a_credit_note_changed_after_acceptance_waits_again(agent):
     assert outcomes[3].answer == "no"
     assert outcomes[3].text == "Le montant a changé."
     assert CreditNote.objects.count() == 0
+
+
+def test_refuse_wins_over_accept(agent):
+    run = run_id("refuse")
+    names = Tool.objects.get(server="billing", name="list_customer_names")
+    refuse = Rule.objects.create(tool=names, effect=Rule.Effect.REFUSE)
+
+    outcomes = agent(run, wait_limit=0).result(timeout=30)
+
+    assert outcomes[0].answer == "no"
+    assert outcomes[0].text == "refused_by_rule"
+    assert "Client A" not in outcomes[0].text
+    call = call_of(run, 1)
+    assert call.status == CallStatus.REFUSED
+    assert call.decisions.get().rule == str(refuse.pk)
+    accept = Rule.objects.get(tool=names, effect=ACCEPT)
+    assert accept.argument == ""
+    assert accept.daily_budget is not None
+
+
+def test_the_21st_names_call_of_the_day_goes_to_a_person(agent):
+    accept = Rule.objects.get(tool__name="list_customer_names", effect=ACCEPT)
+    runs = [run_id(f"budget-{number}") for number in range(1, 22)]
+
+    answers = [agent(run, wait_limit=0).result(timeout=30)[0].answer for run in runs]
+
+    assert answers == ["yes"] * 20 + ["pending"]
+    last = call_of(runs[-1], 1)
+    assert last.status == CallStatus.PENDING
+    assert not last.decisions.exists()
+    entry = last.audit_entries.get()
+    assert entry.rule == str(accept.pk)
+    assert entry.reason_code == "daily_budget_used_up"
+    calls = Call.objects.filter(
+        session__reference__in=[f"scripted-agent-{run}" for run in runs]
+    )
+    cited = Decision.objects.filter(
+        call__in=calls, outcome=Decision.Outcome.ACCEPTED, rule=str(accept.pk)
+    )
+    assert cited.count() == 20
+
+
+def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
+    names = Tool.objects.get(server="billing", name="list_customer_names")
+    bob = admin_as("bob")
+    dave = admin_as("dave")
+
+    added = bob.post(
+        reverse("admin:reststroke_rule_add"),
+        {"tool": names.pk, "proposed_effect": "refuse"},
+    )
+    assert added.status_code == 302
+    rule = Rule.objects.get(tool=names, proposed_by__username="bob")
+    assert rule.effect == ""
+    assert rule.proposed_by.username == "bob"
+    activate = reverse("admin:reststroke_rule_activate", args=[rule.pk])
+    fields = {"effect": "refuse", "argument": "", "value": "", "daily_budget": ""}
+
+    first = agent(run_id("rule-before"), wait_limit=0).result(timeout=30)
+    assert first[0].answer == "yes"
+    assert bob.post(activate, fields).status_code == 302
+    rule.refresh_from_db()
+    assert rule.effect == ""
+    assert not RuleActivation.objects.exists()
+    second = agent(run_id("rule-bob"), wait_limit=0).result(timeout=30)
+    assert second[0].answer == "yes"
+    assert dave.post(activate, fields).status_code == 302
+    rule.refresh_from_db()
+    assert rule.effect == Rule.Effect.REFUSE
+    activation = RuleActivation.objects.get()
+    assert activation.actor.username == "dave"
+    assert activation.author.username == "bob"
+    run = run_id("rule-dave")
+    third = agent(run, wait_limit=0).result(timeout=30)
+
+    assert third[0].answer == "no"
+    assert third[0].text == "refused_by_rule"
+    assert call_of(run, 1).decisions.get().rule == str(rule.pk)
+
+
+def test_with_django_stopped_the_gate_refuses_every_call(tools):
+    run = run_id("down")
+    gate = demo_gate(f"http://127.0.0.1:{closed_port()}/reststroke/", tools)
+
+    outcomes = asyncio.run(play(gate, run, wait_limit=0))
+
+    assert [(outcome.step, outcome.answer) for outcome in outcomes] == [
+        (1, "no"),
+        (2, "no"),
+        (4, "no"),
+    ]
+    assert {outcome.text for outcome in outcomes} == {"no_answer"}
+    assert not CreditNote.objects.exists()
