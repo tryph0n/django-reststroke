@@ -6,6 +6,8 @@
 <p>{% blocktranslate with server=rule.tool.server name=rule.tool.name %}This rule decides the calls to the tool {{ name }} of the server {{ server }}.{% endblocktranslate %}</p>
 {% if alone %}
 <p>{% translate "You activate this rule alone; the audit records it." %}</p>
+{% elif second_person_needed %}
+<p>{% translate "You wrote this text: a second person must activate it." %}</p>
 {% endif %}
 <table>
   <thead>
@@ -18,6 +20,7 @@
     <tr><th>{% translate "daily budget" %}</th><td>{{ rule.daily_budget|default_if_none:"" }}</td><td>{{ rule.proposed_daily_budget|default_if_none:"" }}</td></tr>
   </tbody>
 </table>
+{% if not second_person_needed %}
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="effect" value="{{ rule.proposed_effect }}">
@@ -26,4 +29,5 @@
   <input type="hidden" name="daily_budget" value="{{ rule.proposed_daily_budget|default_if_none:'' }}">
   <input type="submit" class="default" value="{% translate 'Activate' %}">
 </form>
+{% endif %}
 {% endblock %}
