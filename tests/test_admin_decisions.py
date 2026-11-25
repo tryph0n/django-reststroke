@@ -1,0 +1,559 @@
+import datetime
+import itertools
+import json
+import re
+
+import pytest
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
+from django.contrib.messages import get_messages
+from django.db import connections
+from django.test import Client
+from django.urls import reverse
+from django.utils.html import escape
+
+from reststroke.decisions import (
+    ALREADY_DECIDED,
+    FINGERPRINT_MISMATCH,
+    NO_RIGHT_TO_DECIDE,
+)
+from reststroke.models import Agent, AuditEntry, Call, Decision, DecisionRight, Tool
+from reststroke.rules import (
+    DAILY_BUDGET_USED_UP,
+    RULE_EVALUATION_FAILED,
+    SENDS_DATA_OUT,
+)
+from reststroke.statuses import CallStatus
+
+pytestmark = pytest.mark.django_db
+
+BODY = {
+    "agent": "assistant",
+    "requester": "requester",
+    "server": "docs",
+    "tool": "search",
+    "arguments": {"query": "arguments-7f3a"},
+    "session_reference": "session-1",
+}
+ACCEPTED_MESSAGE = "L'appel est accepté."
+REFUSED_MESSAGE = "L'appel est refusé."
+NO_RIGHT_MESSAGE = "Vous ne pouvez pas décider les appels à l'outil de cet appel."
+DECIDED_MESSAGE = "Cet appel n'attend plus de décision."
+origins = itertools.count(1)
+
+
+@pytest.fixture
+def tool():
+    return Tool.objects.create(server="docs", name="search", sends_data_out=False)
+
+
+@pytest.fixture
+def known(tool):
+    Agent.objects.create(name="assistant")
+    return get_user_model().objects.create_user("requester")
+
+
+def make_staff(name, *codenames):
+    user = get_user_model().objects.create_user(name, is_staff=True)
+    user.user_permissions.set(
+        Permission.objects.filter(
+            codename__in=codenames, content_type__app_label="reststroke"
+        )
+    )
+    return user
+
+
+@pytest.fixture
+def decider(tool):
+    user = make_staff("decider", "view_call")
+    group = Group.objects.create(name="deciders")
+    DecisionRight.objects.create(tool=tool, group=group)
+    user.groups.add(group)
+    return user
+
+
+@pytest.fixture
+def viewer():
+    return make_staff("viewer", "view_call")
+
+
+def client_of(user):
+    client = Client()
+    client.force_login(user)
+    return client
+
+
+def arrive(known, **changes):
+    response = Client().post(
+        reverse("reststroke:arrival"),
+        {**BODY, "origin_reference": f"origin-{next(origins)}", **changes},
+        content_type="application/json",
+    )
+    assert response.status_code == 201
+    assert response.json()["answer"] == "pending"
+    return Call.objects.get(pk=response.json()["call"])
+
+
+@pytest.fixture
+def call(known):
+    return arrive(known)
+
+
+def page_messages(response):
+    return [str(message) for message in get_messages(response.wsgi_request)]
+
+
+def page_levels(response):
+    return [message.level for message in get_messages(response.wsgi_request)]
+
+
+def page_fingerprint(response):
+    found = re.search(
+        r'<input type="hidden" name="fingerprint" value="([0-9a-f]*)">',
+        response.content.decode(),
+    )
+    assert found
+    return found.group(1)
+
+
+def accept_url(call):
+    return reverse("admin:reststroke_call_accept", args=[call.pk])
+
+
+def refuse_url(call):
+    return reverse("admin:reststroke_call_refuse", args=[call.pk])
+
+
+def change_url(call):
+    return reverse("admin:reststroke_call_change", args=[call.pk])
+
+
+def last_entry(call):
+    return AuditEntry.objects.filter(call=call).last()
+
+
+def test_the_buttons_show_only_to_a_person_who_can_decide_a_waiting_call(
+    call, decider, viewer
+):
+    page = client_of(decider).get(change_url(call)).content.decode()
+    assert accept_url(call) in page
+    assert refuse_url(call) in page
+    page = client_of(viewer).get(change_url(call)).content.decode()
+    assert accept_url(call) not in page
+    assert refuse_url(call) not in page
+    Call.objects.filter(pk=call.pk).update(status=CallStatus.REFUSED)
+    page = client_of(decider).get(change_url(call)).content.decode()
+    assert accept_url(call) not in page
+    assert refuse_url(call) not in page
+
+
+def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
+    arguments = {"b": "é", "aa": {"z": 1, "yy": [1, 2]}}
+    call = arrive(
+        known,
+        arguments=arguments,
+        requester_message="message-4c1d",
+        justification="justification-9e2b",
+        evidence="evidence-5a7f",
+    )
+    Call.objects.filter(pk=call.pk).update(
+        deadline=datetime.datetime(2026, 3, 14, 22, 30, tzinfo=datetime.UTC)
+    )
+    call.refresh_from_db()
+    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
+    exact = escape(json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True))
+    for url in (accept_url(call), refuse_url(call)):
+        response = client_of(decider).get(url)
+        assert response.status_code == 200
+        page = response.content.decode()
+        for text in (
+            "docs",
+            "search",
+            "requester",
+            "message-4c1d",
+            "justification-9e2b",
+            "evidence-5a7f",
+            "14 mars 2026 23:30",
+        ):
+            assert f"<td>{text}</td>" in page
+        assert f"<pre>{exact}</pre>" in page
+        assert page_fingerprint(response) == call.compute_fingerprint()
+        assert ('name="reason"' in page) is (url == refuse_url(call))
+
+
+def test_the_pages_have_their_title_and_the_refuse_link_its_text(call, decider):
+    client = client_of(decider)
+    assert "Accepter un appel" in client.get(accept_url(call)).content.decode()
+    assert "Refuser un appel" in client.get(refuse_url(call)).content.decode()
+    page = client.get(change_url(call)).content.decode()
+    assert f'<a href="{refuse_url(call)}">Refuser</a>' in page
+    assert f'<a href="{accept_url(call)}">Accepter</a>' in page
+
+
+def test_the_page_escapes_what_the_agent_wrote(known, decider):
+    call = arrive(
+        known,
+        arguments={"q": "<script>alert(1)</script>"},
+        justification="<b>x</b>",
+        evidence="<img src=x>",
+    )
+    page = client_of(decider).get(refuse_url(call)).content.decode()
+    for raw in ("<script>alert(1)</script>", "<b>x</b>", "<img src=x>"):
+        assert raw not in page
+        assert escape(raw) in page
+
+
+def test_a_person_with_the_right_accepts_a_call(call, decider):
+    client = client_of(decider)
+    fingerprint = page_fingerprint(client.get(accept_url(call)))
+    response = client.post(accept_url(call), {"fingerprint": fingerprint})
+    assert response.status_code == 302
+    assert response.url == change_url(call)
+    assert page_messages(response) == [ACCEPTED_MESSAGE]
+    assert page_levels(response) == [messages.SUCCESS]
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+    decision = Decision.objects.get()
+    assert decision.outcome == Decision.Outcome.ACCEPTED
+    assert decision.decided_by == decider
+    assert decision.reason == ""
+    assert decision.fingerprint == call.compute_fingerprint()
+
+
+def test_a_refusal_reason_reaches_the_agent(call, decider):
+    client = client_of(decider)
+    fingerprint = page_fingerprint(client.get(refuse_url(call)))
+    reason = "  Out of scope\n"
+    response = client.post(
+        refuse_url(call), {"fingerprint": fingerprint, "reason": reason}
+    )
+    assert page_messages(response) == [REFUSED_MESSAGE]
+    assert page_levels(response) == [messages.SUCCESS]
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    assert Decision.objects.get().reason == reason
+    answer = Client().get(reverse("reststroke:answer", args=[call.pk]))
+    assert answer.json() == {
+        "call": str(call.pk),
+        "answer": "no",
+        "reason": reason,
+    }
+
+
+def test_the_accept_page_ignores_a_reason(call, decider):
+    response = client_of(decider).post(
+        accept_url(call),
+        {"fingerprint": call.compute_fingerprint(), "reason": "sneaky"},
+    )
+    assert page_messages(response) == [ACCEPTED_MESSAGE]
+    assert Decision.objects.get().reason == ""
+
+
+def test_a_decision_concerns_only_its_call(known, decider):
+    first = arrive(known, arguments={"query": "first"})
+    second = arrive(known, arguments={"query": "second"})
+    client = client_of(decider)
+    response = client.post(
+        accept_url(first), {"fingerprint": second.compute_fingerprint()}
+    )
+    assert page_messages(response)
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.status == second.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+    assert last_entry(first).reason_code == FINGERPRINT_MISMATCH
+    client.post(accept_url(first), {"fingerprint": first.compute_fingerprint()})
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.status == CallStatus.ACCEPTED
+    assert second.status == CallStatus.PENDING
+    assert Decision.objects.get().call == first
+
+
+def test_the_list_of_calls_has_no_bulk_action(call, admin_client):
+    response = admin_client.get(reverse("admin:reststroke_call_changelist"))
+    assert response.status_code == 200
+    assert 'name="action"' not in response.content.decode()
+
+
+def test_a_person_without_the_right_cannot_open_the_pages(call, viewer):
+    client = client_of(viewer)
+    assert client.get(accept_url(call)).status_code == 403
+    assert client.get(refuse_url(call)).status_code == 403
+
+
+def test_a_decision_without_the_right_is_refused_and_audited(call, viewer):
+    response = client_of(viewer).post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+    assert response.status_code == 302
+    assert response.url == change_url(call)
+    assert page_messages(response) == [NO_RIGHT_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    entry = last_entry(call)
+    assert entry.reason_code == NO_RIGHT_TO_DECIDE
+    assert entry.actor == viewer
+
+
+def test_a_refused_decision_stays_audited_with_atomic_requests(
+    call, viewer, monkeypatch
+):
+    monkeypatch.setitem(connections.settings["default"], "ATOMIC_REQUESTS", True)
+    response = client_of(viewer).post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+    assert response.status_code == 302
+    assert last_entry(call).reason_code == NO_RIGHT_TO_DECIDE
+
+
+def test_the_pages_need_the_view_permission_of_calls(call, tool):
+    user = make_staff("blind")
+    group = Group.objects.create(name="blind-deciders")
+    DecisionRight.objects.create(tool=tool, group=group)
+    user.groups.add(group)
+    client = client_of(user)
+    before = AuditEntry.objects.count()
+    for url in (accept_url(call), refuse_url(call)):
+        assert client.get(url).status_code == 403
+        response = client.post(url, {"fingerprint": call.compute_fingerprint()})
+        assert response.status_code == 403
+    assert AuditEntry.objects.count() == before
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+
+
+def make_user(kind, tool):
+    user = get_user_model().objects.create_user(
+        kind, is_staff=kind != "non-staff", is_active=kind != "inactive"
+    )
+    user.user_permissions.set(Permission.objects.filter(codename="view_call"))
+    group = Group.objects.create(name=f"{kind}-group")
+    DecisionRight.objects.create(tool=tool, group=group)
+    user.groups.add(group)
+    return user
+
+
+@pytest.mark.parametrize("kind", ["anonymous", "non-staff", "inactive"])
+@pytest.mark.parametrize("outcome", ["accept", "refuse"])
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_the_pages_refuse_a_user_without_admin_access(
+    call, tool, kind, outcome, method
+):
+    client = Client()
+    if kind != "anonymous":
+        client.force_login(make_user(kind, tool))
+    url = reverse(f"admin:reststroke_call_{outcome}", args=[call.pk])
+    before = AuditEntry.objects.count()
+    response = getattr(client, method)(
+        url, {"fingerprint": call.compute_fingerprint()} if method == "post" else None
+    )
+    assert response.status_code == 302
+    assert reverse("admin:login") in response.url
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert AuditEntry.objects.count() == before
+
+
+def test_a_decision_without_the_csrf_token_is_refused(call, decider):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(decider)
+    response = client.post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+    assert response.status_code == 403
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+
+
+def test_a_decided_call_sends_the_person_back_to_its_page(call, decider):
+    Call.objects.filter(pk=call.pk).update(status=CallStatus.REFUSED)
+    for url in (accept_url(call), refuse_url(call)):
+        response = client_of(decider).get(url)
+        assert response.status_code == 302
+        assert response.url == change_url(call)
+        assert page_messages(response) == [DECIDED_MESSAGE]
+        assert page_levels(response) == [messages.ERROR]
+    response = client_of(decider).post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+    assert response.url == change_url(call)
+    assert page_messages(response) == [DECIDED_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
+    assert last_entry(call).reason_code == ALREADY_DECIDED
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+
+
+@pytest.mark.parametrize("pk", ["999999", "abc"])
+def test_an_unknown_call_is_not_found(decider, pk):
+    client = client_of(decider)
+    for outcome in ("accept", "refuse"):
+        url = reverse(f"admin:reststroke_call_{outcome}", args=[pk])
+        assert client.get(url).status_code == 404
+        assert client.post(url, {"fingerprint": "x"}).status_code == 404
+
+
+def test_an_unknown_call_is_not_found_before_the_view_permission(tool):
+    user = make_staff("blind")
+    client = client_of(user)
+    for outcome in ("accept", "refuse"):
+        url = reverse(f"admin:reststroke_call_{outcome}", args=["999999"])
+        assert client.get(url).status_code == 404
+        assert client.post(url, {"fingerprint": "x"}).status_code == 404
+
+
+CHANGED_MESSAGE = (
+    "Cet appel a changé depuis son arrivée : il ne peut pas être accepté, "
+    "seulement refusé. Relisez-le avant de le refuser."
+)
+
+
+def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
+    Call.objects.filter(pk=call.pk).update(justification="changed")
+    call.refresh_from_db()
+    client = client_of(decider)
+    response = client.get(accept_url(call))
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
+    page = client.get(response.url)
+    assert page.status_code == 200
+    fingerprint = page_fingerprint(page)
+    assert fingerprint == call.compute_fingerprint()
+    assert fingerprint != call.fingerprint
+    response = client.post(accept_url(call), {"fingerprint": fingerprint})
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+    assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
+    client.get(response.url)
+    response = client.post(refuse_url(call), {"fingerprint": fingerprint})
+    assert page_messages(response) == [REFUSED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+
+
+def test_a_call_changed_after_acceptance_waits_again_and_can_be_refused(call, decider):
+    client = client_of(decider)
+    response = client.post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+    client.get(response.url)
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed"})
+    forwarded = Client().post(
+        reverse("reststroke:forward", args=[call.pk]),
+        {},
+        content_type="application/json",
+    )
+    assert forwarded.json()["answer"] == "pending"
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    response = client.get(accept_url(call))
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    client.get(response.url)
+    response = client.post(
+        refuse_url(call),
+        {"fingerprint": call.compute_fingerprint(), "reason": "Changed"},
+    )
+    assert page_messages(response) == [REFUSED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    answer = Client().get(reverse("reststroke:answer", args=[call.pk]))
+    assert answer.json() == {
+        "call": str(call.pk),
+        "answer": "no",
+        "reason": "Changed",
+    }
+
+
+def test_a_stale_refuse_page_is_refused(call, decider):
+    client = client_of(decider)
+    stale = page_fingerprint(client.get(refuse_url(call)))
+    Call.objects.filter(pk=call.pk).update(justification="changed")
+    response = client.post(refuse_url(call), {"fingerprint": stale})
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
+
+
+WHY_HEADING = "Pourquoi l'appel attend"
+WHY_ASKED = "La règle 48213 demande qu'une personne décide."
+WHY_FAILED = "La règle 48213 n'a pas pu comparer son argument : une personne décide."
+WHY_DATA_OUT = (
+    "La règle 48213 accepte cet appel, mais son outil envoie des données "
+    "à l'extérieur : une personne décide."
+)
+WHY_BUDGET = (
+    "La règle 48213 accepte cet appel, mais son budget du jour est épuisé : "
+    "une personne décide."
+)
+WHY_NO_RULE = "Aucune règle ne décide cet appel : une personne décide."
+WHY_CHANGED = "L'appel a changé après son acceptation : il attend de nouveau."
+
+
+def set_entries(call, *entries):
+    AuditEntry.objects.filter(call=call).delete()
+    for old_status, new_status, rule, code in entries:
+        AuditEntry.objects.create(
+            call=call,
+            old_status=old_status,
+            new_status=new_status,
+            rule=rule,
+            reason_code=code,
+        )
+
+
+@pytest.mark.parametrize(
+    ("rule", "code", "text"),
+    [
+        ("", "", WHY_NO_RULE),
+        ("48213", "", WHY_ASKED),
+        ("48213", RULE_EVALUATION_FAILED, WHY_FAILED),
+        ("48213", SENDS_DATA_OUT, WHY_DATA_OUT),
+        ("48213", DAILY_BUDGET_USED_UP, WHY_BUDGET),
+        ("", FINGERPRINT_MISMATCH, WHY_CHANGED),
+        ("", "other_code", "other_code"),
+    ],
+)
+def test_the_page_says_why_the_call_waits(call, admin_client, rule, code, text):
+    set_entries(call, ("", CallStatus.PENDING, rule, code))
+    content = admin_client.get(refuse_url(call)).content.decode()
+    assert WHY_HEADING in content
+    assert escape(text) in content
+
+
+def test_the_reason_comes_from_the_last_entry_that_made_the_call_wait(
+    call, admin_client
+):
+    set_entries(
+        call,
+        ("", CallStatus.PENDING, "48213", DAILY_BUDGET_USED_UP),
+        (CallStatus.PENDING, CallStatus.ACCEPTED, "", ""),
+        (CallStatus.ACCEPTED, CallStatus.PENDING, "", FINGERPRINT_MISMATCH),
+        (CallStatus.PENDING, CallStatus.PENDING, "", NO_RIGHT_TO_DECIDE),
+    )
+    content = admin_client.get(refuse_url(call)).content.decode()
+    assert escape(WHY_CHANGED) in content
+    assert NO_RIGHT_TO_DECIDE not in content
+    assert escape(WHY_BUDGET) not in content
+
+
+def test_a_call_with_no_such_entry_shows_no_reason(call, admin_client):
+    set_entries(call)
+    response = admin_client.get(refuse_url(call))
+    assert response.status_code == 200
+    assert WHY_HEADING not in response.content.decode()

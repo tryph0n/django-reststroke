@@ -1,3 +1,6 @@
+import json
+import re
+
 import pytest
 from billing.models import Invoice
 from django.contrib.auth import get_user_model
@@ -5,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 from scripted_agent.script import find_instruction
 
 from reststroke.activations import ActivationRefused, activate_rule
@@ -230,3 +234,56 @@ def test_the_instruction_call_waits_for_a_person(arrive):
     with pytest.raises(ValidationError) as invalid:
         Rule(tool=send_message, proposed_effect=ACCEPT).full_clean()
     assert "proposed_effect" in invalid.value.message_dict
+
+
+def test_bob_accepts_a_credit_note_in_the_admin_and_it_passes_once(arrive, gate):
+    answer = arrive("issue_credit_note", CREDIT_NOTE)
+    call = last_call()
+    assert answer == {"call": str(call.pk), "answer": "pending"}
+    accept_url = reverse("admin:reststroke_call_accept", args=[call.pk])
+    login_url = reverse("admin:login")
+    for name in ("alice", "carol"):
+        outsider = Client()
+        assert outsider.login(username=name, password="demo")
+        for response in (
+            outsider.get(accept_url),
+            outsider.post(accept_url, {"fingerprint": call.fingerprint}),
+        ):
+            assert response.status_code == 302
+            assert response.url.startswith(login_url)
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert not call.decisions.exists()
+
+    admin = Client()
+    assert admin.login(username="bob", password="demo")
+    change_page = admin.get(reverse("admin:reststroke_call_change", args=[call.pk]))
+    buttons = change_page.content.decode()
+    assert f'<a href="{accept_url}">Accepter</a>' in buttons
+    refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
+    assert f'<a href="{refuse_url}">Refuser</a>' in buttons
+    page = admin.get(accept_url)
+    assert page.status_code == 200
+    html = page.content.decode()
+    shown = escape(
+        json.dumps(CREDIT_NOTE, ensure_ascii=False, indent=2, sort_keys=True)
+    )
+    assert shown in html
+    for text in ("billing", "issue_credit_note", "alice"):
+        assert f"<td>{text}</td>" in html
+    hidden = re.search(r'name="fingerprint" value="([^"]*)"', html)
+    assert hidden.group(1) == call.compute_fingerprint()
+
+    response = admin.post(accept_url, {"fingerprint": hidden.group(1)})
+
+    assert response.status_code == 302
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+    assert call.decisions.get().decided_by == user("bob")
+    forward_url = reverse("reststroke:forward", args=[call.pk])
+    first = gate.post(forward_url, {}, content_type="application/json")
+    second = gate.post(forward_url, {}, content_type="application/json")
+    assert first.json() == {"call": str(call.pk), "answer": "yes"}
+    assert second.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
+    call.refresh_from_db()
+    assert call.status == CallStatus.FORWARDED
