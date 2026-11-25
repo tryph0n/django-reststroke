@@ -2,7 +2,9 @@
 {% load i18n %}
 
 {% block content %}
+{% if not second_person_needed %}
 <p>{% blocktranslate with author=author %}This text was written by {{ author }}. It decides no call until you activate it.{% endblocktranslate %}</p>
+{% endif %}
 <p>{% blocktranslate with server=rule.tool.server name=rule.tool.name %}This rule decides the calls to the tool {{ name }} of the server {{ server }}.{% endblocktranslate %}</p>
 {% if alone %}
 <p>{% translate "You activate this rule alone; the audit records it." %}</p>

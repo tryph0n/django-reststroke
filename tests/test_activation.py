@@ -1,3 +1,4 @@
+import re
 import threading
 
 import pytest
@@ -630,6 +631,12 @@ def activation_page(user, rule):
     return login(user).get(admin_url("activate", rule.pk)).content.decode()
 
 
+def written_by_sentence(author):
+    return gettext(
+        "This text was written by %(author)s. It decides no call until you activate it."
+    ) % {"author": author}
+
+
 def test_the_author_who_is_not_a_superuser_sees_that_a_second_person_activates(
     tool, writer
 ):
@@ -639,6 +646,8 @@ def test_the_author_who_is_not_a_superuser_sees_that_a_second_person_activates(
 
     assert gettext("You wrote this text: a second person must activate it.") in page
     assert gettext("You activate this rule alone; the audit records it.") not in page
+    assert "tant que vous ne l" not in page
+    assert written_by_sentence(writer) not in page
     assert 'class="default"' not in page
 
 
@@ -648,6 +657,7 @@ def test_a_second_person_still_sees_the_activate_button(tool, writer, second_wri
     page = activation_page(second_writer, rule)
 
     assert 'class="default"' in page
+    assert written_by_sentence(writer) in page
     assert gettext("You wrote this text: a second person must activate it.") not in page
     assert gettext("You activate this rule alone; the audit records it.") not in page
 
@@ -660,6 +670,7 @@ def test_a_superuser_author_sees_that_they_activate_alone_with_the_button(
     page = admin_client.get(admin_url("activate", rule.pk)).content.decode()
 
     assert gettext("You activate this rule alone; the audit records it.") in page
+    assert written_by_sentence(admin_user) in page
     assert gettext("You wrote this text: a second person must activate it.") not in page
     assert 'class="default"' in page
 
@@ -671,9 +682,7 @@ def test_the_activation_page_shows_the_sentence_on_the_author_once_in_french(
 
     page = activation_page(second_writer, rule)
 
-    sentence = gettext(
-        "This text was written by %(author)s. It decides no call until you activate it."
-    ) % {"author": writer}
+    sentence = written_by_sentence(writer)
     assert sentence.startswith("Ce texte a été écrit par")
     assert page.count(sentence) == 1
 
@@ -683,5 +692,6 @@ def test_the_state_column_of_the_rule_list_has_a_french_label(tool, writer):
 
     page = login(writer).get(admin_url("changelist")).content.decode()
 
-    assert "État" in page
-    assert "State" not in page
+    header = re.search(r"<th[^>]*column-state[^>]*>.*?</th>", page, re.DOTALL)
+    assert header is not None
+    assert "État" in header.group(0)
