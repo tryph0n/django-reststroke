@@ -14,3 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with their first migration. Each `save()` of a call refuses a status change
   that the transitions in `reststroke.statuses` do not allow.
 - Fingerprint of a call, computed from a canonical form of what the person sees.
+- Right to decide on a tool, given to a group in the admin. A decision by a
+  person needs this right; a refused decision leaves the call unchanged and
+  writes an audit entry with a reason code, and of two decisions at the same
+  time on one call, only one counts: the other gets "already decided".
