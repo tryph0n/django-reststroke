@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 14:48+0000\n"
+"POT-Creation-Date: 2026-11-25 14:55+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -50,6 +50,18 @@ msgstr "outil"
 
 msgid "tools"
 msgstr "outils"
+
+msgid "time"
+msgstr "date et heure"
+
+msgid "actor"
+msgstr "acteur"
+
+msgid "tool mark entry"
+msgstr "entrée de marque d’outil"
+
+msgid "tool mark entries"
+msgstr "entrées de marque d’outil"
 
 msgid "session reference"
 msgstr "référence de la session"
@@ -139,12 +151,6 @@ msgstr "empreinte acceptée"
 
 msgid "decisions"
 msgstr "décisions"
-
-msgid "time"
-msgstr "date et heure"
-
-msgid "actor"
-msgstr "acteur"
 
 msgid "old status"
 msgstr "ancien statut"

@@ -1,10 +1,18 @@
 from django.contrib import admin
 from django.db import models
 from django.db.models.fields.related import ForeignKey
-from django.forms import ModelChoiceField
+from django.forms import ModelChoiceField, ModelForm
 from django.http import HttpRequest
 
-from reststroke.models import AgentSession, Call, DecisionRight, Rule, RuleRight
+from reststroke.models import (
+    AgentSession,
+    Call,
+    DecisionRight,
+    Rule,
+    RuleRight,
+    Tool,
+    ToolMarkEntry,
+)
 from reststroke.rights import can_write_rules, rule_tools
 
 
@@ -72,6 +80,55 @@ class RuleAdmin(admin.ModelAdmin):
         if db_field.name == "tool":
             kwargs["queryset"] = rule_tools(request.user)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+@admin.register(Tool)
+class ToolAdmin(admin.ModelAdmin):
+    """Sets and removes the mark "sends data out" on the tools.
+
+    The model permissions are not enough: a person also needs the right to
+    write rules on the tool, because removing the mark lets an "accept" rule
+    apply. Only the mark changes; no tool is added or deleted here, and each
+    change of the mark is recorded with its actor. No bulk action.
+    """
+
+    actions = None
+    fields = ("server", "name", "arguments", "sends_data_out", "created_at")
+    readonly_fields = ("server", "name", "arguments", "created_at")
+    list_display = ("server", "name", "sends_data_out", "created_at")
+    list_filter = ("sends_data_out", "server")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        """Refuse every addition: the tools come by another way."""
+        return False
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Tool | None = None
+    ) -> bool:
+        """Refuse every deletion: the tools go by another way."""
+        return False
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: Tool | None = None
+    ) -> bool:
+        """Allow a change to a person with the right on the tool."""
+        return super().has_change_permission(request, obj) and (
+            obj is None or can_write_rules(request.user, obj)
+        )
+
+    def save_model(
+        self, request: HttpRequest, obj: Tool, form: ModelForm, change: bool
+    ) -> None:
+        """Save the tool and record the actor when the mark changes."""
+        super().save_model(request, obj, form, change)
+        if "sends_data_out" in form.changed_data:
+            ToolMarkEntry.objects.create(
+                tool=obj,
+                server_name=obj.server,
+                tool_name=obj.name,
+                actor=request.user,
+                sends_data_out=obj.sends_data_out,
+            )
 
 
 class _ReadOnlyAdmin(admin.ModelAdmin):

@@ -115,6 +115,42 @@ class Tool(models.Model):
         return f"{self.server}/{self.name}"
 
 
+class ToolMarkEntry(models.Model):
+    """An entry that records who set or removed the mark "sends data out" (#132).
+
+    Entries are only added, by contract: the model does not refuse a change or
+    a deletion. The entry copies the names of the tool, so it stays readable
+    when the tool is deleted. PROTECT keeps the entries when a user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="mark_entries",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_tool_mark_entries",
+        verbose_name=_("actor"),
+    )
+    # The new value: true when the mark is set, false when it is removed.
+    sends_data_out = models.BooleanField(_("sends data out"))
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool mark entry")
+        verbose_name_plural = _("tool mark entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
 class AgentSession(models.Model):
     """A session of an agent, as the gate names it.
 

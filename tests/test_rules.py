@@ -324,3 +324,20 @@ def test_an_ask_rule_on_a_marked_tool_is_cited_without_the_code(gate, known, too
     entry = only_entry(call)
     assert entry.rule == str(ask.pk)
     assert entry.reason_code == ""
+
+
+def test_a_mark_set_in_the_admin_stops_an_existing_accept_rule(
+    admin_client, gate, known, tool
+):
+    make_rule(tool, ACCEPT)
+    response = admin_client.post(
+        reverse("admin:reststroke_tool_change", args=[tool.pk]),
+        {"server": "docs", "name": "search", "arguments": "{}", "sends_data_out": "on"},
+    )
+    assert response.status_code == 302
+
+    answer = arrive(gate)
+
+    call = Call.objects.get()
+    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert only_entry(call).reason_code == "sends_data_out"
