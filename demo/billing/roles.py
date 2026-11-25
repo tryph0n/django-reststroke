@@ -1,9 +1,9 @@
 """The roles of the demo.
 
 A role is a Django group, and a user can have several roles. ``seed_demo``
-creates the groups. The groups have no permission in the database: the rights
-of each role on an invoice are in ``billing/backends.py``, and the invoices
-that each role sees are in ``InvoiceQuerySet.visible_to()``.
+creates the groups and gives them the reststroke permissions of the demo admin.
+The rights of each role on an invoice stay in ``billing/backends.py``, and the
+invoices that each role sees are in ``InvoiceQuerySet.visible_to()``.
 """
 
 from django.contrib.auth.models import AbstractUser
