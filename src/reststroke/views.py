@@ -3,10 +3,12 @@
 from typing import NamedTuple
 
 from django.http import HttpRequest, JsonResponse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from reststroke.arrivals import ArrivalError, receive_call
+from reststroke.models import Call, Decision
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 
@@ -16,9 +18,16 @@ INVALID_JSON = "invalid_json"
 INVALID_FIELD = "invalid_field"
 # The content type is not application/json.
 UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
+# No call has this identifier.
+UNKNOWN_CALL = "unknown_call"
 
-# The statuses of a call that have an answer. #148 and #129 add the others.
-ANSWER_OF_STATUS = {CallStatus.PENDING: "pending"}
+# The answer of each status of a call (ADR-004). #32 gives the answer of a
+# forwarded call, #39 the answer of an expired call.
+ANSWER_OF_STATUS = {
+    CallStatus.PENDING: "pending",
+    CallStatus.ACCEPTED: "yes",
+    CallStatus.REFUSED: "no",
+}
 
 _MAX_REFERENCE = 255
 
@@ -72,6 +81,19 @@ def _arrival_arguments(body: dict[str, object]) -> dict[str, object]:
     return result
 
 
+def _answer_body(call: Call) -> dict[str, str]:
+    """Return the answer of the call.
+
+    With "no", it holds the reason of the person who refused, and no other fact
+    of the decision (ADR-003).
+    """
+    body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
+    if call.status == CallStatus.REFUSED:
+        refusal = call.decisions.filter(outcome=Decision.Outcome.REFUSED).last()
+        body["reason"] = refusal.reason
+    return body
+
+
 def _error(code: str, status: int, **extra: str) -> JsonResponse:
     return JsonResponse({"error": code, **extra}, status=status)
 
@@ -96,6 +118,15 @@ def arrival(request: HttpRequest) -> JsonResponse:
         call = receive_call(**arguments)
     except ArrivalError as refused:
         return _error(refused.code, 400)
-    return JsonResponse(
-        {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}, status=201
-    )
+    return JsonResponse(_answer_body(call), status=201)
+
+
+@never_cache
+@require_GET
+def answer(request: HttpRequest, call_id: str) -> JsonResponse:
+    """Give the gate the answer of a call (ADR-004)."""
+    try:
+        call = Call.objects.get(pk=call_id)
+    except (Call.DoesNotExist, ValueError):
+        return _error(UNKNOWN_CALL, 404)
+    return JsonResponse(_answer_body(call))
