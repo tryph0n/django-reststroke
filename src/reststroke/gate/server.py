@@ -3,12 +3,14 @@
 The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
 the field name. The gate asks reststroke for the answer, and it forwards the
-call to the tool only on "yes".
+call to the tool only on "yes". On "pending" the agent gets a handle, and it
+comes back with the tool ``reststroke-answer``.
 """
 
 import json
 
 from fastmcp import FastMCP
+from fastmcp.client import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import ToolError
 from fastmcp.server import create_proxy
@@ -16,13 +18,20 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyClient
 from fastmcp.tools.base import ToolResult
 
-from reststroke.gate.client import NO_ANSWER, send_call
+from reststroke.gate.client import NO_ANSWER, ask_answer, send_call
 from reststroke.gate.config import GateConfig, ToolServer
+from reststroke.gate.pending import KeptCall, PendingStore
 
 META_PREFIX = "io.github.tryph0n.reststroke/"
 
 REQUIRED_FIELDS = ("agent", "requester", "session_reference", "origin_reference")
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
+
+ANSWER_TOOL = "reststroke-answer"
+PENDING_NEXT = (
+    f"Call {ANSWER_TOOL} with this handle later, to learn if a person accepted "
+    "the call."
+)
 
 
 def tool_transport(server: ToolServer) -> StreamableHttpTransport:
@@ -39,9 +48,12 @@ def _refuse(**result: object) -> ToolError:
 class GateMiddleware(Middleware):
     """Ask reststroke before a call reaches the tool server ``server_name``."""
 
-    def __init__(self, server_name: str, config: GateConfig) -> None:
+    def __init__(
+        self, server_name: str, config: GateConfig, store: PendingStore
+    ) -> None:
         self.server_name = server_name
         self.config = config
+        self.store = store
 
     async def on_call_tool(
         self,
@@ -65,27 +77,83 @@ class GateMiddleware(Middleware):
                 body[field] = value
         body["server"] = self.server_name
         body["tool"] = context.message.name
-        body["arguments"] = context.message.arguments or {}
+        arguments = context.message.arguments or {}
+        body["arguments"] = arguments
         answer = await send_call(self.config, body)
         if answer.answer == "yes":
             for key in [key for key in meta if key.startswith(META_PREFIX)]:
                 del meta[key]
             return await call_next(context)
         if answer.answer == "pending":
-            raise ToolError(json.dumps({"answer": "pending"}))
+            kept = KeptCall(
+                self.server_name, context.message.name, arguments, answer.call
+            )
+            raise ToolError(
+                json.dumps(
+                    {
+                        "answer": "pending",
+                        "handle": self.store.keep(kept),
+                        "next": PENDING_NEXT,
+                    }
+                )
+            )
         if answer.error:
             raise _refuse(error=NO_ANSWER)
         raise _refuse(reason=answer.reason)
 
 
+async def _forward(server: ToolServer, kept: KeptCall) -> ToolResult:
+    """Send a kept call to its tool server, with no ``_meta`` of the agent."""
+    async with Client(tool_transport(server)) as client:
+        result = await client.call_tool_mcp(kept.tool, kept.arguments)
+    if result.is_error:
+        raise ToolError(
+            "".join(block.text for block in result.content if hasattr(block, "text"))
+        )
+    return ToolResult(
+        content=result.content, structured_content=result.structured_content
+    )
+
+
 def build_gate(config: GateConfig) -> FastMCP:
     """Return the gate: one proxy with its middleware for each tool server."""
     gate = FastMCP("reststroke-gate")
+    store = PendingStore()
+    servers = {server.name: server for server in config.servers}
     for server in config.servers:
         proxy = create_proxy(
             ProxyClient(tool_transport(server), forward_incoming_headers=False),
             name=server.name,
         )
-        proxy.add_middleware(GateMiddleware(server.name, config))
+        proxy.add_middleware(GateMiddleware(server.name, config, store))
         gate.mount(proxy, namespace=server.name)
+
+    @gate.tool(
+        name=ANSWER_TOOL,
+        description=(
+            "Ask if a person accepted a call that was pending. Pass the handle "
+            "from the pending result. On yes, the call is sent to its tool once "
+            "and this gives the tool result; on no, this gives the reason; on "
+            "pending, ask again later with the same handle. A handle works once "
+            "and is lost when the gate restarts."
+        ),
+    )
+    async def reststroke_answer(handle: str) -> ToolResult:
+        kept = store.take(handle)
+        if kept is None:
+            raise _refuse(error="unknown_handle")
+        answer = await ask_answer(config, kept.call)
+        if answer.error:
+            raise _refuse(error=NO_ANSWER)
+        if answer.answer == "pending":
+            store.put_back(handle, kept)
+            raise ToolError(
+                json.dumps(
+                    {"answer": "pending", "handle": handle, "next": PENDING_NEXT}
+                )
+            )
+        if answer.answer == "yes":
+            return await _forward(servers[kept.server], kept)
+        raise _refuse(reason=answer.reason)
+
     return gate

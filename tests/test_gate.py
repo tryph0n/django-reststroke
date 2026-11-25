@@ -344,3 +344,157 @@ def test_a_real_reststroke_stores_the_call_with_its_origin(live_server, docs, we
     assert call.tool_name == "search"
     assert call.arguments == arguments
     assert tool_calls(docs, web) == []
+
+
+PENDING = {"call": "42", "answer": "pending"}
+
+
+class Session:
+    """One gate that lives through several calls, as a real gate does."""
+
+    def __init__(self, config):
+        self.gate = build_gate(config)
+
+    def call(self, tool, arguments, meta=None):
+        async def run():
+            async with Client(self.gate) as client:
+                return await client.call_tool(
+                    tool, arguments, meta=meta, raise_on_error=False
+                )
+
+        return asyncio.run(run())
+
+    def arrive(self, arguments=ARGUMENTS):
+        return self.call("docs_search", arguments, META)
+
+    def come_back(self, handle, meta=None):
+        return self.call("reststroke-answer", {"handle": handle}, meta)
+
+
+def pending_handle(result):
+    body = agent_text(result)
+    assert body["answer"] == "pending"
+    assert body["next"]
+    return body["handle"]
+
+
+def test_after_an_acceptance_the_come_back_forwards_the_exact_call(stub, docs, web):
+    arguments = {"query": "éè中", "limit": 10, "ratio": 1.5, "filters": {"a": None}}
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive(arguments))
+    assert tool_calls(docs, web) == []
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    result = session.come_back(handle)
+
+    assert not result.is_error
+    assert texts(result) == ["found éè中 on docs"]
+    assert [call["arguments"] for call in docs.calls] == [arguments]
+    assert docs.calls[0]["tool"] == "search"
+    assert docs.calls[0]["headers"]["authorization"] == f"Bearer {DOCS_KEY}"
+    assert web.calls == []
+
+
+@pytest.mark.parametrize("reason", ["reason-7f3a", ""])
+def test_after_a_refusal_the_come_back_gives_the_reason(stub, docs, web, reason):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive())
+    stub.set_route(
+        "GET", "/calls/42/", 200, {"call": "42", "answer": "no", "reason": reason}
+    )
+    result = session.come_back(handle)
+
+    assert agent_text(result) == {"answer": "no", "reason": reason}
+    assert tool_calls(docs, web) == []
+
+
+def test_a_come_back_while_pending_keeps_the_handle(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    stub.set_route("GET", "/calls/42/", 200, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive())
+    assert pending_handle(session.come_back(handle)) == handle
+    assert pending_handle(session.come_back(handle)) == handle
+
+    gets = [request for request in stub.requests if request["method"] == "GET"]
+    assert len(gets) == 2
+    assert tool_calls(docs, web) == []
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    result = session.come_back(handle)
+    assert not result.is_error
+    assert len(docs.calls) == 1
+
+
+@pytest.mark.parametrize("answer", ["yes", "no"])
+def test_a_handle_works_once(stub, docs, web, answer):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive())
+    stub.set_route(
+        "GET", "/calls/42/", 200, {"call": "42", "answer": answer, "reason": "r"}
+    )
+    session.come_back(handle)
+    again = session.come_back(handle)
+
+    assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
+    assert len(docs.calls) == (1 if answer == "yes" else 0)
+    assert len([r for r in stub.requests if r["method"] == "GET"]) == 1
+
+
+def test_an_unknown_handle_is_refused(stub, docs, web):
+    session = Session(make_config(stub.url, docs, web))
+
+    result = session.come_back("not-a-handle")
+
+    assert agent_text(result) == {"answer": "no", "error": "unknown_handle"}
+    assert stub.requests == []
+
+
+def test_the_come_back_forward_has_no_reststroke_meta(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    meta = {**META, "com.example/trace": "trace-7f3a"}
+    result = session.come_back(handle, meta)
+
+    assert not result.is_error
+    recorded = docs.calls[0]
+    assert [key for key in recorded["meta"] if key.startswith(META_PREFIX)] == []
+    assert recorded["arguments"] == ARGUMENTS
+
+
+COME_BACK_FAILURES = {
+    "500": (500, b"<html>boom</html>", 0),
+    "late": (200, YES, 2),
+    "stopped": None,
+}
+
+
+@pytest.mark.parametrize("case", COME_BACK_FAILURES)
+def test_a_come_back_with_reststroke_stopped_or_late_refuses(stub, docs, web, case):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web, time_limit=0.5))
+
+    handle = pending_handle(session.arrive())
+    if COME_BACK_FAILURES[case] is None:
+        stub.server.shutdown()
+        stub.server.server_close()
+    else:
+        status, body, delay = COME_BACK_FAILURES[case]
+        stub.set_route("GET", "/calls/42/", status, body, delay=delay)
+    started = time.monotonic()
+    result = session.come_back(handle)
+
+    assert time.monotonic() - started < 1.5
+    assert agent_text(result) == REFUSAL
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    again = session.come_back(handle)
+    assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
+    assert tool_calls(docs, web) == []
