@@ -6,7 +6,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from reststroke.models import Rule, RuleRight, Tool
-from reststroke.rights import can_write_rules
+from reststroke.rights import can_write_rules, rule_tools
 
 
 @pytest.fixture
@@ -105,6 +105,35 @@ def test_without_the_right_a_rule_cannot_be_changed_or_deleted(
     assert client.post(_url("delete", rule.pk), {"post": "yes"}).status_code == 403
     rule.refresh_from_db()
     assert rule.effect == Rule.Effect.ACCEPT
+
+
+def test_the_right_to_write_rules_is_not_enough_without_the_model_permission(
+    client, tool, rule
+):
+    user = get_user_model().objects.create_user("no-permission", is_staff=True)
+    group = Group.objects.create(name="no-permission-group")
+    RuleRight.objects.create(tool=tool, group=group)
+    user.groups.add(group)
+    user.user_permissions.add(
+        Permission.objects.get(
+            codename="view_rule", content_type__app_label="reststroke"
+        )
+    )
+    client.force_login(user)
+    assert client.post(_url("add"), _data(tool)).status_code == 403
+    assert (
+        client.post(_url("change", rule.pk), _data(tool, "refuse")).status_code == 403
+    )
+    assert client.post(_url("delete", rule.pk), {"post": "yes"}).status_code == 403
+    rule.refresh_from_db()
+    assert rule.effect == Rule.Effect.ACCEPT
+
+
+def test_an_inactive_user_with_a_right_has_no_tool_to_write_rules_on(writer, tool):
+    assert list(rule_tools(writer)) == [tool]
+    writer.is_active = False
+    writer.save()
+    assert not rule_tools(writer).exists()
 
 
 def test_a_writer_changes_and_deletes_a_rule_on_their_tool(client, writer, rule):
