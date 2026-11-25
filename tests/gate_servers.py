@@ -21,6 +21,7 @@ class StubReststroke:
     def __init__(self):
         self.routes = {}
         self.requests = []
+        self.on_request = None
         stub = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -35,6 +36,8 @@ class StubReststroke:
                         "body": json.loads(raw) if raw else None,
                     }
                 )
+                if stub.on_request is not None:
+                    stub.on_request(self.command, self.path)
                 status, body, delay = stub.routes.get(
                     (self.command, self.path), (404, b"", 0)
                 )
@@ -81,7 +84,7 @@ def closed_port():
 
 
 class FakeToolServer:
-    """A tool server over HTTP on 127.0.0.1 in a thread, with one tool ``search``.
+    """A tool server over HTTP on 127.0.0.1 in a thread, with the tools ``search`` and ``fail`` (a tool error).
 
     A middleware records each call that reaches the tool: the tool name, the raw
     arguments, the keys of the request ``_meta`` and the request headers. A call
@@ -124,6 +127,10 @@ class FakeToolServer:
         ) -> str:
             return f"found {query} on {name}"
 
+        @mcp.tool
+        def fail() -> str:
+            raise ToolError("tool-error-7f3a")
+
         port = closed_port()
         self.url = f"http://127.0.0.1:{port}/mcp"
         config = uvicorn.Config(
@@ -141,6 +148,9 @@ class FakeToolServer:
             time.sleep(0.02)
         return self
 
-    def __exit__(self, *exc):
+    def stop(self):
         self.server.should_exit = True
         self.thread.join()
+
+    def __exit__(self, *exc):
+        self.stop()

@@ -35,5 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reststroke and forwards it to its tool server only on "yes". On "no" the agent
   gets the reason, and on "pending" a handle: the agent comes back with the
   gate tool `reststroke-answer`, and the call is forwarded once after "yes". A
-  missing or late answer, or an error, counts as "no". The tool keys stay in the
-  gate (ADR-004).
+  missing or late answer, or an error, counts as "no". A tool server that the
+  gate cannot reach gives a fixed refusal, with no error text. The tool keys
+  stay in the gate (ADR-004).

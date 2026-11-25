@@ -8,6 +8,7 @@ comes back with the tool ``reststroke-answer``.
 """
 
 import json
+import logging
 
 from fastmcp import FastMCP
 from fastmcp.client import Client
@@ -22,12 +23,16 @@ from reststroke.gate.client import NO_ANSWER, ask_answer, send_call
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.pending import KeptCall, PendingStore
 
+logger = logging.getLogger(__name__)
+
 META_PREFIX = "io.github.tryph0n.reststroke/"
 
 REQUIRED_FIELDS = ("agent", "requester", "session_reference", "origin_reference")
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
 
 ANSWER_TOOL = "reststroke-answer"
+TOOL_UNAVAILABLE = "tool_unavailable"
+TOOL_ERROR_TEXT = "The tool returned an error."
 PENDING_NEXT = (
     f"Call {ANSWER_TOOL} with this handle later, to learn if a person accepted "
     "the call."
@@ -43,6 +48,12 @@ def tool_transport(server: ToolServer) -> StreamableHttpTransport:
 
 def _refuse(**result: object) -> ToolError:
     return ToolError(json.dumps({"answer": "no", **result}))
+
+
+def _log_forward_failure(server_name: str, error: Exception) -> None:
+    logger.warning(
+        "forward to tool server %s failed: %s", server_name, type(error).__name__
+    )
 
 
 class GateMiddleware(Middleware):
@@ -83,7 +94,11 @@ class GateMiddleware(Middleware):
         if answer.answer == "yes":
             for key in [key for key in meta if key.startswith(META_PREFIX)]:
                 del meta[key]
-            return await call_next(context)
+            try:
+                return await call_next(context)
+            except Exception as error:  # noqa: BLE001
+                _log_forward_failure(self.server_name, error)
+                raise _refuse(error=TOOL_UNAVAILABLE) from None
         if answer.answer == "pending":
             kept = KeptCall(
                 self.server_name, context.message.name, arguments, answer.call
@@ -103,13 +118,21 @@ class GateMiddleware(Middleware):
 
 
 async def _forward(server: ToolServer, kept: KeptCall) -> ToolResult:
-    """Send a kept call to its tool server, with no ``_meta`` of the agent."""
-    async with Client(tool_transport(server)) as client:
-        result = await client.call_tool_mcp(kept.tool, kept.arguments)
+    """Send a call to its tool server, with no ``_meta`` of the agent.
+
+    A tool error reaches the agent with the text of the tool. A failure to
+    reach the tool gives a fixed refusal, with no error text: it may carry the
+    URL of the tool server.
+    """
+    try:
+        async with Client(tool_transport(server)) as client:
+            result = await client.call_tool_mcp(kept.tool, kept.arguments)
+    except Exception as error:  # noqa: BLE001
+        _log_forward_failure(server.name, error)
+        raise _refuse(error=TOOL_UNAVAILABLE) from None
     if result.is_error:
-        raise ToolError(
-            "".join(block.text for block in result.content if hasattr(block, "text"))
-        )
+        text = "".join(block.text for block in result.content if hasattr(block, "text"))
+        raise ToolError(text or TOOL_ERROR_TEXT)
     return ToolResult(
         content=result.content, structured_content=result.structured_content
     )

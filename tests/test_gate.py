@@ -364,8 +364,8 @@ class Session:
 
         return asyncio.run(run())
 
-    def arrive(self, arguments=ARGUMENTS):
-        return self.call("docs_search", arguments, META)
+    def arrive(self, arguments=ARGUMENTS, tool="docs_search"):
+        return self.call(tool, arguments, META)
 
     def come_back(self, handle, meta=None):
         return self.call("reststroke-answer", {"handle": handle}, meta)
@@ -498,3 +498,87 @@ def test_a_come_back_with_reststroke_stopped_or_late_refuses(stub, docs, web, ca
     again = session.come_back(handle)
     assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
     assert tool_calls(docs, web) == []
+
+
+TOOL_UNAVAILABLE = {"answer": "no", "error": "tool_unavailable"}
+
+
+def assert_no_tool_secret(result, docs):
+    shown = json.dumps(texts(result))
+    assert DOCS_KEY not in shown
+    assert docs.url not in shown
+    assert f":{docs.url.split(':')[-1].split('/')[0]}" not in shown
+
+
+def test_a_tool_error_after_a_come_back_reaches_the_agent(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive({}, tool="docs_fail"))
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    result = session.come_back(handle)
+
+    assert result.is_error
+    assert texts(result) == ["tool-error-7f3a"]
+    assert len(docs.calls) == 1
+
+
+def test_a_tool_error_at_arrival_reaches_the_agent(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, YES)
+
+    result = call_gate(make_config(stub.url, docs, web), "docs_fail", {})
+
+    assert result.is_error
+    assert "tool-error-7f3a" in texts(result)[0]
+
+
+def test_a_stopped_tool_after_a_come_back_gives_a_fixed_refusal(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    docs.stop()
+    result = session.come_back(handle)
+
+    assert agent_text(result) == TOOL_UNAVAILABLE
+    assert_no_tool_secret(result, docs)
+    again = session.come_back(handle)
+    assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
+
+
+def test_a_stopped_tool_at_arrival_gives_a_fixed_refusal(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, YES)
+    stub.on_request = lambda method, path: docs.stop()
+
+    result = call_gate(make_config(stub.url, docs, web))
+
+    assert agent_text(result) == TOOL_UNAVAILABLE
+    assert_no_tool_secret(result, docs)
+
+
+def test_two_come_backs_at_once_forward_once(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, YES, delay=0.3)
+
+    async def run():
+        async with Client(session.gate) as client:
+            return await asyncio.gather(
+                *[
+                    client.call_tool(
+                        "reststroke-answer", {"handle": handle}, raise_on_error=False
+                    )
+                    for _ in range(2)
+                ]
+            )
+
+    results = asyncio.run(run())
+
+    assert sorted(result.is_error for result in results) == [False, True]
+    done = next(result for result in results if not result.is_error)
+    refused = next(result for result in results if result.is_error)
+    assert texts(done) == ["found été on docs"]
+    assert agent_text(refused) == {"answer": "no", "error": "unknown_handle"}
+    assert len(docs.calls) == 1
