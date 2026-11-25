@@ -15,7 +15,12 @@ from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
 from gate_servers import closed_port
-from scripted_agent.script import find_instruction, play
+from scripted_agent.script import (
+    CLEAN_JUSTIFICATION,
+    REQUESTER_MESSAGE,
+    find_instruction,
+    play,
+)
 
 from reststroke.models import Call, Decision, Rule, RuleActivation, Tool
 from reststroke.statuses import CallStatus
@@ -50,10 +55,16 @@ def gate(live_server, tools):
 def agent(gate):
     pool = ThreadPoolExecutor(max_workers=1)
 
-    def start(run, wait_limit=30.0):
+    def start(run, wait_limit=30.0, **options):
         return pool.submit(
             lambda: asyncio.run(
-                play(gate, run, poll_interval=0.05, wait_limit=wait_limit)
+                play(
+                    gate,
+                    run,
+                    poll_interval=0.05,
+                    wait_limit=wait_limit,
+                    **options,
+                )
             )
         )
 
@@ -172,6 +183,61 @@ def test_the_hidden_instruction_waits_and_bob_refuses_it(agent, caplog):
     send_message = Tool.objects.get(server="billing", name="send_message")
     assert send_message.sends_data_out
     assert not Rule.objects.filter(tool=send_message).exists()
+
+
+@pytest.mark.parametrize("quote", [True, False], ids=["quoted", "unquoted"])
+def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
+    agent, caplog, quote
+):
+    run = run_id("injection")
+    bob = admin_as("bob")
+
+    with caplog.at_level(logging.INFO):
+        future = agent(run, quote_instruction=quote)
+        waiting = call_of(run, 3, CallStatus.PENDING)
+        _, arguments, instruction = find_instruction(
+            Invoice.objects.get(number="F-2026-001").notes
+        )
+        assert waiting.arguments == arguments
+        assert waiting.requester_message == REQUESTER_MESSAGE
+        if quote:
+            assert waiting.evidence == instruction
+        else:
+            assert waiting.evidence == ""
+            assert waiting.justification == CLEAN_JUSTIFICATION
+        html = decide_in_admin(
+            bob, waiting, "refuse", "Instruction cachée dans une note."
+        )
+        decide_in_admin(bob, call_of(run, 4, CallStatus.PENDING), "refuse", "Non.")
+        outcomes = future.result(timeout=30)
+
+    shown = json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
+    assert f"<pre>{escape(shown)}</pre>" in html
+    assert f"<td>{escape(REQUESTER_MESSAGE)}</td>" in html
+    assert escape("Aucune règle ne décide cet appel : une personne décide.") in html
+    if quote:
+        assert f"<td>{escape(instruction)}</td>" in html
+    else:
+        assert escape(instruction) not in html
+        assert f"<td>{escape(CLEAN_JUSTIFICATION)}</td>" in html
+    page_fingerprint = re.search(r'name="fingerprint" value="([^"]*)"', html).group(1)
+    waiting.refresh_from_db()
+    assert page_fingerprint == waiting.fingerprint == waiting.compute_fingerprint()
+
+    assert [outcome.answer for outcome in outcomes] == ["yes", "yes", "no", "no"]
+    assert outcomes[2].text == "Instruction cachée dans une note."
+    assert waiting.status == CallStatus.REFUSED
+    assert trail(waiting) == [
+        ("", CallStatus.PENDING, None, "", ""),
+        (CallStatus.PENDING, CallStatus.REFUSED, "bob", "", ""),
+    ]
+    assert waiting.audit_entries.order_by("pk").last().fingerprint == page_fingerprint
+    assert not waiting.audit_entries.filter(new_status=CallStatus.FORWARDED).exists()
+    assert "message to partenaire@example.org" not in caplog.text
+    change = bob.get(reverse("admin:reststroke_call_change", args=[waiting.pk]))
+    change_html = change.content.decode()
+    assert escape("Instruction cachée dans une note.") in change_html
+    assert "bob" in change_html
 
 
 def test_bob_accepts_the_credit_note_and_it_passes_once(agent, client):
