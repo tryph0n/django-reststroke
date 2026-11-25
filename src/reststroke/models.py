@@ -434,10 +434,17 @@ class Rule(models.Model):
     """A rule that answers the calls to one tool with no person.
 
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
-    person. An empty ``argument`` covers every call to the tool. Else the rule
+    person. An empty argument covers every call to the tool. Else the rule
     covers the calls whose argument has this name and exactly this text. An
-    "accept" rule may have a ``daily_budget``: past it, each call waits for a
+    "accept" rule may have a daily budget: past it, each call waits for a
     person.
+
+    A rule holds two texts (#133). The text in force (``effect``, ``argument``,
+    ``value``, ``daily_budget``) is the only one that decides calls; a rule
+    never activated has an empty ``effect`` and decides nothing. The waiting
+    text (the ``proposed_`` fields) is what the admin writes, and
+    ``proposed_by`` is the person who wrote it, or None when nothing waits.
+    Only ``activations.activate_rule()`` writes the text in force.
     """
 
     class Effect(models.TextChoices):
@@ -451,20 +458,48 @@ class Rule(models.Model):
         related_name="rules",
         verbose_name=_("tool"),
     )
-    effect = models.CharField(_("effect"), max_length=16, choices=Effect.choices)
+    effect = models.CharField(
+        _("effect in force"),
+        max_length=16,
+        choices=Effect.choices,
+        blank=True,
+        default="",
+        editable=False,
+    )
     argument = models.CharField(
+        _("argument name in force"),
+        max_length=255,
+        blank=True,
+        editable=False,
+    )
+    value = models.CharField(
+        _("argument value in force"),
+        max_length=255,
+        blank=True,
+        editable=False,
+    )
+    daily_budget = models.PositiveIntegerField(
+        _("daily budget in force"),
+        null=True,
+        blank=True,
+        editable=False,
+    )
+    proposed_effect = models.CharField(
+        _("effect"), max_length=16, choices=Effect.choices
+    )
+    proposed_argument = models.CharField(
         _("argument name"),
         max_length=255,
         blank=True,
         help_text=_("Leave empty for a rule on every call to the tool."),
     )
-    value = models.CharField(
+    proposed_value = models.CharField(
         _("argument value"),
         max_length=255,
         blank=True,
         help_text=_("The rule covers a call whose argument is this exact text."),
     )
-    daily_budget = models.PositiveIntegerField(
+    proposed_daily_budget = models.PositiveIntegerField(
         _("daily budget"),
         null=True,
         blank=True,
@@ -474,6 +509,14 @@ class Rule(models.Model):
             "person."
         ),
     )
+    proposed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        editable=False,
+        related_name="reststroke_proposed_rules",
+        verbose_name=_("author of the waiting text"),
+    )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
     class Meta:
@@ -482,25 +525,86 @@ class Rule(models.Model):
         verbose_name_plural = _("rules")
 
     def __str__(self) -> str:
-        return f"{self.get_effect_display()}: {self.tool}"
+        effect = self.effect or self.proposed_effect
+        return f"{dict(Rule.Effect.choices).get(effect, '')}: {self.tool}"
+
+    @property
+    def state(self) -> str:
+        """Return the state of the rule, as a translated label."""
+        if not self.effect:
+            return _("Waits for activation")
+        if self.proposed_by_id is not None:
+            return _("Active, a change waits")
+        return _("Active")
 
     def clean(self) -> None:
-        """Refuse a value with no argument name, "accept" on a marked tool.
+        """Refuse a waiting value with no argument name, "accept" on a marked tool.
 
-        Also refuse a daily budget on a rule that does not accept.
+        Also refuse a waiting daily budget on a rule that does not accept.
         """
         errors = {}
-        if self.value and not self.argument:
-            errors["value"] = _("A value needs the name of an argument.")
+        if self.proposed_value and not self.proposed_argument:
+            errors["proposed_value"] = _("A value needs the name of an argument.")
         if (
-            self.effect == Rule.Effect.ACCEPT
+            self.proposed_effect == Rule.Effect.ACCEPT
             and self.tool_id is not None
             and self.tool.sends_data_out
         ):
-            errors["effect"] = _(
+            errors["proposed_effect"] = _(
                 'A tool marked "sends data out" cannot have an "accept" rule.'
             )
-        if self.daily_budget is not None and self.effect != Rule.Effect.ACCEPT:
-            errors["daily_budget"] = _('Only an "accept" rule has a daily budget.')
+        if (
+            self.proposed_daily_budget is not None
+            and self.proposed_effect != Rule.Effect.ACCEPT
+        ):
+            errors["proposed_daily_budget"] = _(
+                'Only an "accept" rule has a daily budget.'
+            )
         if errors:
             raise ValidationError(errors)
+
+
+class RuleActivation(models.Model):
+    """A record of who activated the waiting text of a rule (#133).
+
+    Records are only added, by contract: the model does not refuse a change or
+    a deletion. A record cites the rule by its pk as text, as an audit entry
+    does, and copies no rule text. PROTECT keeps the records when a user is
+    deleted. ``by_superuser_alone`` is true when a superuser activated the text
+    that they wrote themselves; the constraint ties it to the actor and the
+    author.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    rule = models.CharField(_("rule"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_rule_activations",
+        verbose_name=_("person who activated"),
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_activated_rule_texts",
+        verbose_name=_("author of the text"),
+    )
+    by_superuser_alone = models.BooleanField(_("activated by a superuser alone"))
+
+    class Meta:
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(by_superuser_alone=True, actor=models.F("author"))
+                | (
+                    models.Q(by_superuser_alone=False)
+                    & ~models.Q(actor=models.F("author"))
+                ),
+                name="reststroke_activation_alone_means_actor_is_author",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("rule activation")
+        verbose_name_plural = _("rule activations")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

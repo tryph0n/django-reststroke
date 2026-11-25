@@ -6,13 +6,37 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 15:04+0000\n"
+"POT-Creation-Date: 2026-11-25 15:40+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % "
 "1000000 == 0 ? 1 : 2;\n"
+
+msgid "You cannot write the rules on the tool of this rule."
+msgstr "Vous ne pouvez pas écrire les règles sur l'outil de cette règle."
+
+msgid "No text waits for activation on this rule."
+msgstr "Aucun texte n'attend d'activation sur cette règle."
+
+msgid "You wrote this text: a second person must activate it."
+msgstr "Vous avez écrit ce texte : une seconde personne doit l'activer."
+
+msgid "The waiting text changed. Read it again before you activate it."
+msgstr "Le texte en attente a changé. Relisez-le avant de l'activer."
+
+msgid "activation"
+msgstr "activation"
+
+msgid "Activate the waiting text"
+msgstr "Activer le texte en attente"
+
+msgid "The rule is active."
+msgstr "La règle est active."
+
+msgid "Activate a rule"
+msgstr "Activer une règle"
 
 msgid "Agent action approvals"
 msgstr "Approbations des actions d’agents"
@@ -194,6 +218,18 @@ msgctxt "rule"
 msgid "Ask a person"
 msgstr "Demander à une personne"
 
+msgid "effect in force"
+msgstr "effet en vigueur"
+
+msgid "argument name in force"
+msgstr "nom de l'argument en vigueur"
+
+msgid "argument value in force"
+msgstr "valeur de l'argument en vigueur"
+
+msgid "daily budget in force"
+msgstr "budget quotidien en vigueur"
+
 msgid "effect"
 msgstr "effet"
 
@@ -220,8 +256,20 @@ msgstr ""
 "cette règle depuis minuit (fuseau horaire de l'hôte), chaque appel attend "
 "une personne."
 
+msgid "author of the waiting text"
+msgstr "auteur du texte en attente"
+
 msgid "rules"
 msgstr "règles"
+
+msgid "Waits for activation"
+msgstr "Attend l'activation"
+
+msgid "Active, a change waits"
+msgstr "Active, une modification attend"
+
+msgid "Active"
+msgstr "Active"
 
 msgid "A value needs the name of an argument."
 msgstr "Une valeur demande le nom d'un argument."
@@ -233,6 +281,21 @@ msgstr ""
 
 msgid "Only an \"accept\" rule has a daily budget."
 msgstr "Seule une règle « Accepter » a un budget quotidien."
+
+msgid "person who activated"
+msgstr "personne qui a activé"
+
+msgid "author of the text"
+msgstr "auteur du texte"
+
+msgid "activated by a superuser alone"
+msgstr "activée par un superutilisateur seul"
+
+msgid "rule activation"
+msgstr "activation de règle"
+
+msgid "rule activations"
+msgstr "activations de règle"
 
 msgctxt "call status"
 msgid "Pending"
@@ -253,3 +316,24 @@ msgstr "Refusé"
 msgctxt "call status"
 msgid "Expired"
 msgstr "Expiré"
+
+#, python-format
+msgid ""
+"This text was written by %(author)s. It decides no call until you activate "
+"it."
+msgstr ""
+"Ce texte a été écrit par %(author)s. Il ne décide aucun appel tant que vous "
+"ne l'avez pas activé.Ce texte a été écrit par %(author)s. Il ne décide aucun "
+"appel tant que vous ne l'avez pas activé."
+
+msgid "You activate this rule alone; the audit records it."
+msgstr "Vous activez cette règle seul ; l'audit le consigne."
+
+msgid "In force"
+msgstr "En vigueur"
+
+msgid "Waiting"
+msgstr "En attente"
+
+msgid "Activate"
+msgstr "Activer"

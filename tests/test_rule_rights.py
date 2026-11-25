@@ -52,7 +52,9 @@ def stranger(db):
 
 @pytest.fixture
 def rule(tool):
-    return Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    return Rule.objects.create(
+        tool=tool, effect=Rule.Effect.ACCEPT, proposed_effect=Rule.Effect.ACCEPT
+    )
 
 
 def _url(action, *args):
@@ -62,10 +64,10 @@ def _url(action, *args):
 def _data(tool, effect="accept", argument="", value="", daily_budget=""):
     return {
         "tool": tool.pk,
-        "effect": effect,
-        "argument": argument,
-        "value": value,
-        "daily_budget": daily_budget,
+        "proposed_effect": effect,
+        "proposed_argument": argument,
+        "proposed_value": value,
+        "proposed_daily_budget": daily_budget,
     }
 
 
@@ -73,7 +75,7 @@ def test_a_writer_adds_a_rule_on_their_tool_in_the_admin(client, writer, tool):
     client.force_login(writer)
     response = client.post(_url("add"), _data(tool))
     assert response.status_code == 302
-    assert Rule.objects.filter(tool=tool, effect="accept").count() == 1
+    assert Rule.objects.filter(tool=tool, proposed_effect="accept").count() == 1
 
 
 def test_a_staff_user_without_the_right_cannot_add_a_rule(client, stranger, tool):
@@ -148,18 +150,21 @@ def test_a_writer_changes_and_deletes_a_rule_on_their_tool(client, writer, rule)
     response = client.post(_url("change", rule.pk), _data(rule.tool, "refuse"))
     assert response.status_code == 302
     rule.refresh_from_db()
-    assert rule.effect == Rule.Effect.REFUSE
+    assert rule.proposed_effect == Rule.Effect.REFUSE
+    assert rule.effect == Rule.Effect.ACCEPT
     response = client.post(_url("delete", rule.pk), {"post": "yes"})
     assert response.status_code == 302
     assert not Rule.objects.exists()
 
 
-def test_a_rule_cannot_move_to_a_tool_without_the_right(
-    client, writer, rule, tool, other_tool
-):
-    client.force_login(writer)
-    response = client.post(_url("change", rule.pk), _data(other_tool))
-    assert response.status_code == 200
+def test_the_tool_of_a_rule_cannot_change(client, rule, tool, other_tool):
+    both = _staff("both", tool)
+    group = Group.objects.get(name="both-group")
+    RuleRight.objects.create(tool=other_tool, group=group)
+    client.force_login(both)
+    page = client.get(_url("change", rule.pk))
+    assert "tool" not in page.context["adminform"].form.fields
+    client.post(_url("change", rule.pk), _data(other_tool))
     rule.refresh_from_db()
     assert rule.tool == tool
 
@@ -217,7 +222,7 @@ def test_who_can_write_rules(db, tool, other_tool, kind, expected):
 
 def test_a_value_needs_an_argument_name(client, writer, tool):
     with pytest.raises(ValidationError):
-        Rule(tool=tool, effect="accept", value="x").full_clean()
+        Rule(tool=tool, proposed_effect="accept", proposed_value="x").full_clean()
     client.force_login(writer)
     response = client.post(_url("add"), _data(tool, value="x"))
     assert response.status_code == 200
@@ -267,12 +272,12 @@ def test_an_accept_rule_on_a_marked_tool_is_not_saved(client, writer, tool):
     tool.sends_data_out = True
     tool.save()
     with pytest.raises(ValidationError) as error:
-        Rule(tool=tool, effect="accept").full_clean()
-    assert "effect" in error.value.error_dict
+        Rule(tool=tool, proposed_effect="accept").full_clean()
+    assert "proposed_effect" in error.value.error_dict
     client.force_login(writer)
     response = client.post(_url("add"), _data(tool))
     assert response.status_code == 200
-    assert response.context["adminform"].form.errors["effect"] == [
+    assert response.context["adminform"].form.errors["proposed_effect"] == [
         gettext('A tool marked "sends data out" cannot have an "accept" rule.')
     ]
     assert not Rule.objects.exists()
@@ -281,12 +286,15 @@ def test_an_accept_rule_on_a_marked_tool_is_not_saved(client, writer, tool):
 def test_a_rule_cannot_become_accept_on_a_marked_tool(client, writer, tool):
     tool.sends_data_out = True
     tool.save()
-    rule = Rule.objects.create(tool=tool, effect=Rule.Effect.ASK)
+    rule = Rule.objects.create(
+        tool=tool, effect=Rule.Effect.ASK, proposed_effect=Rule.Effect.ASK
+    )
     client.force_login(writer)
     response = client.post(_url("change", rule.pk), _data(tool, "accept"))
     assert response.status_code == 200
     rule.refresh_from_db()
     assert rule.effect == Rule.Effect.ASK
+    assert rule.proposed_effect == Rule.Effect.ASK
 
 
 @pytest.mark.parametrize("effect", ["refuse", "ask"])
@@ -296,7 +304,7 @@ def test_a_refuse_or_ask_rule_on_a_marked_tool_is_saved(client, writer, tool, ef
     client.force_login(writer)
     response = client.post(_url("add"), _data(tool, effect))
     assert response.status_code == 302
-    assert Rule.objects.filter(tool=tool, effect=effect).count() == 1
+    assert Rule.objects.filter(tool=tool, proposed_effect=effect).count() == 1
 
 
 def test_a_writer_sets_the_budget_of_a_rule_on_their_tool(client, writer, tool):
@@ -304,20 +312,26 @@ def test_a_writer_sets_the_budget_of_a_rule_on_their_tool(client, writer, tool):
     response = client.post(_url("add"), _data(tool, daily_budget=20))
     assert response.status_code == 302
     rule = Rule.objects.get(tool=tool)
-    assert rule.daily_budget == 20
+    assert rule.proposed_daily_budget == 20
     response = client.post(_url("change", rule.pk), _data(tool, daily_budget=5))
     assert response.status_code == 302
     rule.refresh_from_db()
-    assert rule.daily_budget == 5
+    assert rule.proposed_daily_budget == 5
 
 
 def test_without_the_right_the_budget_cannot_be_changed(client, other_writer, tool):
-    rule = Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT, daily_budget=20)
+    rule = Rule.objects.create(
+        tool=tool,
+        effect=Rule.Effect.ACCEPT,
+        daily_budget=20,
+        proposed_effect=Rule.Effect.ACCEPT,
+        proposed_daily_budget=20,
+    )
     client.force_login(other_writer)
     response = client.post(_url("change", rule.pk), _data(tool, daily_budget=1000))
     assert response.status_code == 403
     rule.refresh_from_db()
-    assert rule.daily_budget == 20
+    assert rule.proposed_daily_budget == 20
     response = client.post(_url("add"), _data(tool, daily_budget=5))
     assert response.status_code == 200
     assert Rule.objects.count() == 1
@@ -326,20 +340,26 @@ def test_without_the_right_the_budget_cannot_be_changed(client, other_writer, to
 @pytest.mark.parametrize("effect", ["refuse", "ask"])
 def test_a_budget_needs_an_accept_rule(client, writer, tool, effect):
     with pytest.raises(ValidationError) as error:
-        Rule(tool=tool, effect=effect, daily_budget=5).full_clean()
-    assert "daily_budget" in error.value.error_dict
+        Rule(tool=tool, proposed_effect=effect, proposed_daily_budget=5).full_clean()
+    assert "proposed_daily_budget" in error.value.error_dict
     client.force_login(writer)
     response = client.post(_url("add"), _data(tool, effect, daily_budget=5))
     assert response.status_code == 200
-    assert response.context["adminform"].form.errors["daily_budget"] == [
+    assert response.context["adminform"].form.errors["proposed_daily_budget"] == [
         gettext('Only an "accept" rule has a daily budget.')
     ]
     assert not Rule.objects.exists()
-    rule = Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT, daily_budget=5)
+    rule = Rule.objects.create(
+        tool=tool,
+        effect=Rule.Effect.ACCEPT,
+        daily_budget=5,
+        proposed_effect=Rule.Effect.ACCEPT,
+        proposed_daily_budget=5,
+    )
     response = client.post(_url("change", rule.pk), _data(tool, effect, daily_budget=5))
     assert response.status_code == 200
     rule.refresh_from_db()
-    assert rule.effect == Rule.Effect.ACCEPT
+    assert rule.proposed_effect == Rule.Effect.ACCEPT
 
 
 def test_a_rule_has_no_budget_by_default(client, writer, tool):
@@ -347,11 +367,38 @@ def test_a_rule_has_no_budget_by_default(client, writer, tool):
     client.force_login(writer)
     response = client.post(_url("add"), _data(tool))
     assert response.status_code == 302
-    assert Rule.objects.get(effect="accept").daily_budget is None
+    assert Rule.objects.get(proposed_effect="accept").proposed_daily_budget is None
 
 
 def test_a_budget_cannot_be_negative(client, writer, tool):
     client.force_login(writer)
     response = client.post(_url("add"), _data(tool, daily_budget=-1))
     assert response.status_code == 200
+    assert not Rule.objects.exists()
+
+
+@pytest.mark.parametrize("effect", [Rule.Effect.REFUSE, Rule.Effect.ASK])
+def test_only_a_superuser_deletes_an_active_refuse_or_ask_rule(
+    client, admin_client, writer, tool, effect
+):
+    rule = Rule.objects.create(tool=tool, effect=effect, proposed_effect=effect)
+    client.force_login(writer)
+    assert client.get(_url("delete", rule.pk)).status_code == 403
+    assert client.post(_url("delete", rule.pk), {"post": "yes"}).status_code == 403
+    assert Rule.objects.filter(pk=rule.pk).exists()
+
+    response = admin_client.post(_url("delete", rule.pk), {"post": "yes"})
+
+    assert response.status_code == 302
+    assert not Rule.objects.exists()
+
+
+def test_a_writer_deletes_a_rule_that_never_decided_or_an_active_accept_rule(
+    client, writer, tool, rule
+):
+    client.force_login(writer)
+    waiting = Rule.objects.create(tool=tool, proposed_effect=Rule.Effect.REFUSE)
+    for target in (waiting, rule):
+        response = client.post(_url("delete", target.pk), {"post": "yes"})
+        assert response.status_code == 302
     assert not Rule.objects.exists()
