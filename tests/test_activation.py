@@ -601,3 +601,26 @@ def test_the_activation_page_of_a_deleted_rule_is_not_found(
     assert client.get(admin_url("activate", pk)).status_code == 404
     assert client.post(admin_url("activate", pk), fields).status_code == 404
     assert not RuleActivation.objects.exists()
+
+
+def test_the_activation_page_names_the_tool_with_its_server(
+    tool, writer, second_writer
+):
+    docs = tool
+    mail = Tool.objects.create(server="mail", name="search")
+    for user in (writer, second_writer):
+        RuleRight.objects.create(tool=mail, group=user.groups.get())
+    rule = waiting_rule(mail, writer)
+    other = waiting_rule(docs, writer)
+
+    page = login(second_writer).get(admin_url("activate", rule.pk)).content.decode()
+
+    sentence = gettext(
+        "This rule decides the calls to the tool %(name)s of the server %(server)s."
+    )
+    assert sentence % {"name": "search", "server": "mail"} in page
+    assert sentence % {"name": "search", "server": "docs"} not in page
+    other_page = (
+        login(second_writer).get(admin_url("activate", other.pk)).content.decode()
+    )
+    assert sentence % {"name": "search", "server": "docs"} in other_page
