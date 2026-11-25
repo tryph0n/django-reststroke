@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 23:35+0000\n"
+"POT-Creation-Date: 2026-11-25 23:43+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -25,6 +25,9 @@ msgstr "Vous avez écrit ce texte : une seconde personne doit l'activer."
 
 msgid "The waiting text changed. Read it again before you activate it."
 msgstr "Le texte en attente a changé. Relisez-le avant de l'activer."
+
+msgid "state"
+msgstr "état"
 
 msgid "activation"
 msgstr "activation"
@@ -399,8 +402,7 @@ msgid ""
 "it."
 msgstr ""
 "Ce texte a été écrit par %(author)s. Il ne décide aucun appel tant que vous "
-"ne l'avez pas activé.Ce texte a été écrit par %(author)s. Il ne décide aucun "
-"appel tant que vous ne l'avez pas activé."
+"ne l'avez pas activé."
 
 #, python-format
 msgid ""

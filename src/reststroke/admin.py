@@ -122,6 +122,11 @@ class RuleAdmin(admin.ModelAdmin):
     )
     list_filter = ("effect", "tool")
 
+    @admin.display(description=_("state"))
+    def state(self, obj: Rule) -> str:
+        """Show the state of the rule under a translated column label."""
+        return obj.state
+
     def get_fields(self, request: HttpRequest, obj: Rule | None = None) -> list[str]:
         """Show the waiting text; on a change, also the text in force."""
         if obj is None:
@@ -203,6 +208,7 @@ class RuleAdmin(admin.ModelAdmin):
                 request, str(_ACTIVATION_MESSAGES[NOTHING_WAITS]), messages.ERROR
             )
             return HttpResponseRedirect(change_url)
+        is_author = rule.proposed_by_id == request.user.pk
         context = {
             **self.admin_site.each_context(request),
             "title": _("Activate a rule"),
@@ -210,7 +216,8 @@ class RuleAdmin(admin.ModelAdmin):
             "original": rule,
             "rule": rule,
             "author": rule.proposed_by,
-            "alone": rule.proposed_by_id == request.user.pk,
+            "alone": is_author and request.user.is_superuser,
+            "second_person_needed": is_author and not request.user.is_superuser,
         }
         return TemplateResponse(request, "admin/reststroke/rule/activate.html", context)
 
