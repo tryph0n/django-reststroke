@@ -128,7 +128,7 @@ jobs:
         run: uv run --no-sync pytest
 
   demo:
-    name: Demo isolation
+    name: Demo isolation and replay
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -143,6 +143,8 @@ jobs:
           docker compose up -d --wait --wait-timeout 300
       - name: Check the isolation
         run: scripts/demo_check.sh
+      - name: Replay the demo points
+        run: scripts/demo_replay.sh
       - name: Logs
         if: failure()
         run: docker compose logs
