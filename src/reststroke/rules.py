@@ -10,6 +10,8 @@ from reststroke.statuses import CallStatus
 REFUSED_BY_RULE = "refused_by_rule"
 # A rule could not compare its argument, so the call waits for a person.
 RULE_EVALUATION_FAILED = "rule_evaluation_failed"
+# An "accept" rule matched a tool marked "sends data out", so a person decides.
+SENDS_DATA_OUT = "sends_data_out"
 
 
 class RuleOutcome(NamedTuple):
@@ -37,14 +39,18 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
     return _Result.MATCH if value == rule.value else _Result.NO_MATCH
 
 
-def evaluate_rules(rules: Sequence[Rule], arguments: dict[str, object]) -> RuleOutcome:
+def evaluate_rules(
+    rules: Sequence[Rule], arguments: dict[str, object], *, sends_data_out: bool
+) -> RuleOutcome:
     """Return the outcome of the rules of a tool for the arguments of a call.
 
     ``rules`` are in pk order. The strictest outcome wins: a matching "refuse",
     then a failed rule of any effect (the call waits, so "accept" never passes
     on a failure), then a matching "ask", then a matching "accept"; else the
-    call waits and no rule is cited. The cited rule is the first of its kind in
-    ``rules``. No database access.
+    call waits and no rule is cited. A matching "accept" on a tool marked
+    ``sends_data_out`` gives a call that waits, cites the rule and carries the
+    reason code ``sends_data_out``: no rule accepts a call to a marked tool. The
+    cited rule is the first of its kind in ``rules``. No database access.
     """
     results = [(rule, _result(rule, arguments)) for rule in rules]
 
@@ -65,5 +71,7 @@ def evaluate_rules(rules: Sequence[Rule], arguments: dict[str, object]) -> RuleO
         return RuleOutcome(CallStatus.PENDING, ask, "")
     accept = first(Rule.Effect.ACCEPT, _Result.MATCH)
     if accept is not None:
+        if sends_data_out:
+            return RuleOutcome(CallStatus.PENDING, accept, SENDS_DATA_OUT)
         return RuleOutcome(CallStatus.ACCEPTED, accept, "")
     return RuleOutcome(CallStatus.PENDING, None, "")

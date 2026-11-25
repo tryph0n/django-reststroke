@@ -267,3 +267,60 @@ def test_an_audit_failure_cancels_a_rule_decision(gate, known, tool, monkeypatch
     assert not Call.objects.exists()
     assert not Decision.objects.exists()
     assert not AgentSession.objects.exists()
+
+
+def mark(tool):
+    tool.sends_data_out = True
+    tool.save()
+
+
+@pytest.mark.parametrize(
+    ("argument", "value"), [("", ""), ("query", "été")], ids=["no condition", "match"]
+)
+def test_an_accept_rule_written_before_the_mark_does_not_accept(
+    gate, known, tool, argument, value
+):
+    rule = make_rule(tool, ACCEPT, argument, value)
+    mark(tool)
+    group = Group.objects.create(name="deciders")
+    DecisionRight.objects.create(tool=tool, group=group)
+    person = get_user_model().objects.create_user("decider")
+    person.groups.add(group)
+
+    answer = arrive(gate)
+
+    call = Call.objects.get()
+    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert call.status == CallStatus.PENDING
+    assert not call.decisions.exists()
+    entry = only_entry(call)
+    assert entry.rule == str(rule.pk)
+    assert entry.reason_code == "sends_data_out"
+    decide(call, person, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    assert later(gate, call)["answer"] == "yes"
+
+
+def test_a_refuse_rule_still_refuses_a_call_to_a_marked_tool(gate, known, tool):
+    make_rule(tool, ACCEPT)
+    refuse = make_rule(tool, REFUSE)
+    mark(tool)
+
+    answer = arrive(gate)
+
+    call = Call.objects.get()
+    assert answer == {"call": str(call.pk), "answer": "no", "reason": "refused_by_rule"}
+    assert only_entry(call).rule == str(refuse.pk)
+
+
+def test_an_ask_rule_on_a_marked_tool_is_cited_without_the_code(gate, known, tool):
+    ask = make_rule(tool, ASK)
+    make_rule(tool, ACCEPT)
+    mark(tool)
+
+    answer = arrive(gate)
+
+    call = Call.objects.get()
+    assert answer == {"call": str(call.pk), "answer": "pending"}
+    entry = only_entry(call)
+    assert entry.rule == str(ask.pk)
+    assert entry.reason_code == ""

@@ -66,7 +66,9 @@ def receive_call(
         raise ArrivalError(UNKNOWN_TOOL) from None
     call_arguments = {} if arguments is None else arguments
     outcome = evaluate_rules(
-        list(Rule.objects.filter(tool=found_tool).order_by("pk")), call_arguments
+        list(Rule.objects.filter(tool=found_tool).order_by("pk")),
+        call_arguments,
+        sends_data_out=found_tool.sends_data_out,
     )
     with transaction.atomic():
         session, _ = AgentSession.objects.get_or_create(
