@@ -1,0 +1,223 @@
+import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.urls import reverse
+
+from reststroke.models import Rule, RuleRight, Tool
+from reststroke.rights import can_write_rules
+
+
+@pytest.fixture
+def tool(db):
+    return Tool.objects.create(server="docs", name="search")
+
+
+@pytest.fixture
+def other_tool(db):
+    return Tool.objects.create(server="web", name="fetch")
+
+
+def _staff(name, tool=None):
+    user = get_user_model().objects.create_user(name, is_staff=True)
+    user.user_permissions.set(
+        Permission.objects.filter(
+            codename__in=["add_rule", "change_rule", "delete_rule", "view_rule"],
+            content_type__app_label="reststroke",
+        )
+    )
+    if tool is not None:
+        group = Group.objects.create(name=f"{name}-group")
+        RuleRight.objects.create(tool=tool, group=group)
+        user.groups.add(group)
+    return user
+
+
+@pytest.fixture
+def writer(tool):
+    return _staff("writer", tool)
+
+
+@pytest.fixture
+def other_writer(other_tool):
+    return _staff("other_writer", other_tool)
+
+
+@pytest.fixture
+def stranger(db):
+    return _staff("stranger")
+
+
+@pytest.fixture
+def rule(tool):
+    return Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+
+
+def _url(action, *args):
+    return reverse(f"admin:reststroke_rule_{action}", args=args)
+
+
+def _data(tool, effect="accept", argument="", value=""):
+    return {"tool": tool.pk, "effect": effect, "argument": argument, "value": value}
+
+
+def test_a_writer_adds_a_rule_on_their_tool_in_the_admin(client, writer, tool):
+    client.force_login(writer)
+    response = client.post(_url("add"), _data(tool))
+    assert response.status_code == 302
+    assert Rule.objects.filter(tool=tool, effect="accept").count() == 1
+
+
+def test_a_staff_user_without_the_right_cannot_add_a_rule(client, stranger, tool):
+    client.force_login(stranger)
+    assert client.get(_url("add")).status_code == 403
+    assert client.post(_url("add"), _data(tool)).status_code == 403
+    assert not Rule.objects.exists()
+
+
+def test_the_add_form_offers_only_the_tools_with_the_right(
+    client, writer, tool, other_tool
+):
+    client.force_login(writer)
+    response = client.get(_url("add"))
+    assert list(response.context["adminform"].form.fields["tool"].queryset) == [tool]
+
+
+def test_a_rule_on_a_tool_without_the_right_is_not_saved(
+    client, other_writer, tool, other_tool
+):
+    client.force_login(other_writer)
+    response = client.post(_url("add"), _data(tool))
+    assert response.status_code == 200
+    assert not Rule.objects.exists()
+
+
+def test_without_the_right_a_rule_cannot_be_changed_or_deleted(
+    client, other_writer, rule
+):
+    client.force_login(other_writer)
+    assert (
+        client.post(_url("change", rule.pk), _data(rule.tool, "refuse")).status_code
+        == 403
+    )
+    assert client.get(_url("delete", rule.pk)).status_code == 403
+    assert client.post(_url("delete", rule.pk), {"post": "yes"}).status_code == 403
+    rule.refresh_from_db()
+    assert rule.effect == Rule.Effect.ACCEPT
+
+
+def test_a_writer_changes_and_deletes_a_rule_on_their_tool(client, writer, rule):
+    client.force_login(writer)
+    response = client.post(_url("change", rule.pk), _data(rule.tool, "refuse"))
+    assert response.status_code == 302
+    rule.refresh_from_db()
+    assert rule.effect == Rule.Effect.REFUSE
+    response = client.post(_url("delete", rule.pk), {"post": "yes"})
+    assert response.status_code == 302
+    assert not Rule.objects.exists()
+
+
+def test_a_rule_cannot_move_to_a_tool_without_the_right(
+    client, writer, rule, tool, other_tool
+):
+    client.force_login(writer)
+    response = client.post(_url("change", rule.pk), _data(other_tool))
+    assert response.status_code == 200
+    rule.refresh_from_db()
+    assert rule.tool == tool
+
+
+def test_the_rules_have_no_bulk_action(client, writer, rule):
+    client.force_login(writer)
+    response = client.get(_url("changelist"))
+    assert response.status_code == 200
+    assert "delete_selected" not in response.content.decode()
+    client.post(
+        _url("changelist"),
+        {"action": "delete_selected", "_selected_action": [rule.pk], "post": "yes"},
+    )
+    assert Rule.objects.filter(pk=rule.pk).exists()
+
+
+def test_a_superuser_writes_a_rule_on_any_tool(admin_client, other_tool):
+    response = admin_client.post(_url("add"), _data(other_tool))
+    assert response.status_code == 302
+    assert Rule.objects.filter(tool=other_tool).count() == 1
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        ("inactive", False),
+        ("no tool", False),
+        ("superuser", True),
+        ("right on the tool", True),
+        ("right on another tool", False),
+        ("no group", False),
+    ],
+)
+def test_who_can_write_rules(db, tool, other_tool, kind, expected):
+    user = get_user_model().objects.create_user("u", is_staff=True)
+    target = tool
+    if kind == "inactive":
+        group = Group.objects.create(name="g")
+        RuleRight.objects.create(tool=tool, group=group)
+        user.groups.add(group)
+        user.is_active = False
+    elif kind == "no tool":
+        user.is_superuser = True
+        target = None
+    elif kind == "superuser":
+        user.is_superuser = True
+    elif kind in ("right on the tool", "right on another tool"):
+        group = Group.objects.create(name="g")
+        RuleRight.objects.create(
+            tool=tool if kind == "right on the tool" else other_tool, group=group
+        )
+        user.groups.add(group)
+    assert can_write_rules(user, target) is expected
+
+
+def test_a_value_needs_an_argument_name(client, writer, tool):
+    with pytest.raises(ValidationError):
+        Rule(tool=tool, effect="accept", value="x").full_clean()
+    client.force_login(writer)
+    response = client.post(_url("add"), _data(tool, value="x"))
+    assert response.status_code == 200
+    assert not Rule.objects.exists()
+
+
+def test_a_superuser_gives_a_right_to_write_rules_in_the_admin(admin_client, tool):
+    group = Group.objects.create(name="writers")
+    url = reverse("admin:reststroke_ruleright_add")
+    response = admin_client.post(url, {"tool": tool.pk, "group": group.pk})
+    assert response.status_code == 302
+    assert RuleRight.objects.filter(tool=tool, group=group).count() == 1
+
+
+def test_a_staff_user_without_permission_cannot_give_a_right_to_write_rules(
+    client, tool
+):
+    group = Group.objects.create(name="writers")
+    staff = get_user_model().objects.create_user("staff", is_staff=True)
+    client.force_login(staff)
+    url = reverse("admin:reststroke_ruleright_add")
+    assert client.post(url, {"tool": tool.pk, "group": group.pk}).status_code == 403
+    assert not RuleRight.objects.exists()
+
+
+def test_a_group_has_one_right_to_write_rules_per_tool(tool):
+    group = Group.objects.create(name="writers")
+    RuleRight.objects.create(tool=tool, group=group)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RuleRight.objects.create(tool=tool, group=group)
+
+
+def test_deleting_a_tool_deletes_its_rules_and_rights_to_write_rules(tool):
+    group = Group.objects.create(name="writers")
+    RuleRight.objects.create(tool=tool, group=group)
+    Rule.objects.create(tool=tool, effect=Rule.Effect.ASK)
+    tool.delete()
+    assert not Rule.objects.exists()
+    assert not RuleRight.objects.exists()

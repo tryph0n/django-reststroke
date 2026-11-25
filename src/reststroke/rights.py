@@ -1,8 +1,9 @@
-"""The rights of the people to decide the calls to a tool."""
+"""The rights of the people to decide the calls to a tool and to write its rules."""
 
 from django.contrib.auth.models import AbstractUser
+from django.db.models import QuerySet
 
-from reststroke.models import DecisionRight, Tool
+from reststroke.models import DecisionRight, RuleRight, Tool
 
 
 def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
@@ -22,3 +23,27 @@ def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
     if user.is_superuser:
         return True
     return DecisionRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
+
+
+def can_write_rules(user: AbstractUser, tool: Tool | None) -> bool:
+    """Return whether the user can write the rules on the tool.
+
+    Same order as ``can_decide()``, with ``RuleRight``. The database is read at
+    each call: no cache, so a lost right counts at once.
+    """
+    if not user.is_active:
+        return False
+    if tool is None:
+        return False
+    if user.is_superuser:
+        return True
+    return RuleRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
+
+
+def rule_tools(user: AbstractUser) -> QuerySet[Tool]:
+    """Return the tools on which the user can write rules."""
+    if not user.is_active:
+        return Tool.objects.none()
+    if user.is_superuser:
+        return Tool.objects.all()
+    return Tool.objects.filter(rule_rights__group__in=user.groups.all()).distinct()

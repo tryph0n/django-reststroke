@@ -12,6 +12,7 @@ surrogate: the code that saves text from the model or a tool handles them first.
 from typing import Any, ClassVar
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models, router
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -312,8 +313,8 @@ class DecisionRight(models.Model):
 
     One row per tool and group. The tool row gives the server, because a tool
     is one server and one name. More metadata of a right come later as new
-    fields on this row. The right to write rules (T1.11) and the right of an
-    agent to a tool (T2.1) use the same form.
+    fields on this row. ``RuleRight`` (the right to write rules) has the same
+    form, and the right of an agent to a tool (T2.1) will too.
     """
 
     tool = models.ForeignKey(
@@ -343,3 +344,88 @@ class DecisionRight(models.Model):
 
     def __str__(self) -> str:
         return f"{self.group.name}: {self.tool}"
+
+
+class RuleRight(models.Model):
+    """The right of the members of a group to write the rules on a tool.
+
+    It has the form of ``DecisionRight``: one row per tool and group.
+    """
+
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.CASCADE,
+        related_name="rule_rights",
+        verbose_name=_("tool"),
+    )
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.CASCADE,
+        related_name="reststroke_rule_rights",
+        verbose_name=_("group"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("tool", "group"),
+                name="reststroke_one_rule_right_per_tool_and_group",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("right to write rules")
+        verbose_name_plural = _("rights to write rules")
+
+    def __str__(self) -> str:
+        return f"{self.group.name}: {self.tool}"
+
+
+class Rule(models.Model):
+    """A rule that answers the calls to one tool with no person.
+
+    "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
+    person. An empty ``argument`` covers every call to the tool. Else the rule
+    covers the calls whose argument has this name and exactly this text.
+    """
+
+    class Effect(models.TextChoices):
+        ACCEPT = "accept", pgettext_lazy("rule", "Accept")
+        REFUSE = "refuse", pgettext_lazy("rule", "Refuse")
+        ASK = "ask", pgettext_lazy("rule", "Ask a person")
+
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.CASCADE,
+        related_name="rules",
+        verbose_name=_("tool"),
+    )
+    effect = models.CharField(_("effect"), max_length=16, choices=Effect.choices)
+    argument = models.CharField(
+        _("argument name"),
+        max_length=255,
+        blank=True,
+        help_text=_("Leave empty for a rule on every call to the tool."),
+    )
+    value = models.CharField(
+        _("argument value"),
+        max_length=255,
+        blank=True,
+        help_text=_("The rule covers a call whose argument is this exact text."),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("rule")
+        verbose_name_plural = _("rules")
+
+    def __str__(self) -> str:
+        return f"{self.get_effect_display()}: {self.tool}"
+
+    def clean(self) -> None:
+        """Refuse a value with no argument name."""
+        if self.value and not self.argument:
+            raise ValidationError(
+                {"value": _("A value needs the name of an argument.")}
+            )
