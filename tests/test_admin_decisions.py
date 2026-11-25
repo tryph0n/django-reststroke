@@ -375,6 +375,7 @@ def test_a_decided_call_sends_the_person_back_to_its_page(call, decider):
         assert response.status_code == 302
         assert response.url == change_url(call)
         assert page_messages(response) == [DECIDED_MESSAGE]
+        assert page_levels(response) == [messages.ERROR]
     response = client_of(decider).post(
         accept_url(call), {"fingerprint": call.compute_fingerprint()}
     )
