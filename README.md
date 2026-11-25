@@ -88,7 +88,26 @@ To run the gate, the process that holds the tool keys, write a config file and s
 uv run python -m reststroke.gate gate.toml
 ```
 
-Output: `gate starting on http://127.0.0.1:8100/mcp`. Config format: header of `src/reststroke/gate/config.py`. The demo tool servers come with #130.
+Output: `gate starting on http://127.0.0.1:8100/mcp`. Config format: header of `src/reststroke/gate/config.py`.
+
+#### Run the demo in Docker
+
+Docker Compose starts the database, the web app, the worker, the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`):
+
+```sh
+docker compose up -d --wait
+docker compose exec web python manage.py seed_demo
+docker compose logs -f agent
+```
+
+The agent plays its script once at start, and the log shows one line for each call. To replay the script, run `docker compose exec agent python -m scripted_agent` (add `--run-id <id>` for a new run id). To check the isolation, run `scripts/demo_check.sh`: the agent reaches only the gate, and neither the agent nor Django (web, worker) reaches a tool or reads its key.
+
+Notes:
+- An older `.env` needs the line `DEMO_TOOLS_DB_PASSWORD=...` (see `.env.example`).
+- The web service uses port 8000: stop the `runserver` of the host first.
+- The key of the tools is the file `docker/demo/billing.key`. It is committed and it is not a secret: the point is that only the gate and the tools mount it. The file must be readable by all (mode 644), because the gate and the tools run as `nobody`.
+- The tools and the gate publish no port. The tool that sends a message sends nothing: it writes a log line.
+- Until the demo data declare the agent `assistant-support` and its tools, reststroke answers "no" (`no_answer`) to each call, and the script ends with those answers.
 
 ### 8. Run the tests and checks
 

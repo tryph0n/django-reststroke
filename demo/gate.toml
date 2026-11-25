@@ -1,0 +1,10 @@
+# The gate of the demo in Docker (compose.yaml). The names are the Compose
+# service names; the key file is the Compose secret billing_key.
+reststroke_url = "http://web:8000/reststroke/"
+time_limit = 5.0
+host = "0.0.0.0"
+port = 8100
+
+[servers.billing]
+url = "http://tools:9001/mcp"
+key_file = "/run/secrets/billing_key"

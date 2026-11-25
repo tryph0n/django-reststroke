@@ -4,8 +4,9 @@
 # - toolchain, the last stage, so the default target: the system tools that
 #   uv.lock cannot pin, for the checks that need them. scripts/toolchain.sh
 #   builds it with its build arguments and runs a command in it.
-# - demo: the image of the web and worker services; compose.yaml builds it
-#   from the repository root.
+# - demo: the image of the web, worker, tools, gate and agent services (with
+#   the gate extra, for the tool server, the gate and the agent); compose.yaml
+#   builds it from the repository root.
 # The toolchain build skips the demo stage, which needs the repository root as
 # its context: this needs BuildKit, the default builder since Docker Engine 23.0.
 # To change a digest:
@@ -26,10 +27,10 @@ WORKDIR /app
 # that a change of the code reuses their layer.
 COPY .python-version pyproject.toml uv.lock ./
 RUN uv python install --no-bin --no-cache \
-    && uv sync --locked --no-dev --group demo --no-install-project --no-cache
+    && uv sync --locked --no-dev --group demo --extra gate --no-install-project --no-cache
 COPY README.md LICENSE ./
 COPY src src
-RUN uv sync --locked --no-dev --group demo --no-editable --compile-bytecode --no-cache
+RUN uv sync --locked --no-dev --group demo --extra gate --no-editable --compile-bytecode --no-cache
 COPY demo demo
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1

@@ -1,4 +1,5 @@
-# The demo on this machine: PostgreSQL, the web app and the task worker.
+# The demo on this machine: PostgreSQL, the web app, the task worker, the demo
+# tools, the gate and the scripted agent.
 #   cp .env.example .env
 #   docker compose up -d --wait
 # The command returns when the database is ready, the migrations are applied
@@ -13,13 +14,25 @@
 # https://docs.docker.com/engine/network/port-publishing/
 # https://docs.docker.com/engine/network/packet-filtering-firewalls/
 #
+# Four routes, each on its own internal network (no route out of Docker):
+# - agent-gate: the agent reaches only the gate;
+# - gate-web: the gate asks the web app for the answer to each call;
+# - gate-tools: the gate reaches the tools, and only the gate holds their key
+#   (the secret billing_key);
+# - tools-db: the tools reach the database with their own account.
+# So the agent cannot call a tool directly, and neither the agent nor the web
+# app and the worker (Django) can read the key or reach a tool. The tools and
+# the gate publish no port: a published port is a route that skips the gate.
+# The key file is committed: the demo data are fictitious, and the point is
+# which container can read the file, not the value.
+#
 # Each service gets only the variables of .env that it needs. A variable with
 # no value here takes its value from the shell, else from .env; when neither
 # sets it, it stays absent, so the default of demo/config/settings.py applies.
 # The db service has no such default: without POSTGRES_DB, POSTGRES_USER or
 # POSTGRES_PASSWORD, docker compose stops with a message.
 
-# web builds the image, and worker runs the same image.
+# web builds the image; the other services run the same image.
 x-demo-image: &demo-image
   image: django-reststroke-demo
   # Stops the Python process at once on docker compose stop or down.
@@ -47,6 +60,9 @@ services:
       - 127.0.0.1:5432:5432
     volumes:
       - db-data:/var/lib/postgresql
+    networks:
+      - default
+      - tools-db
     healthcheck:
       # Over TCP: on its first start, the image initializes the database with
       # a temporary server that listens only on its socket.
@@ -66,10 +82,17 @@ services:
     pull_policy: build
     command: >-
       sh -c "python manage.py migrate --no-input
+      && python manage.py demo_tools_account
       && exec python manage.py runserver 0.0.0.0:8000"
     environment:
       <<: *django-env
-      DJANGO_ALLOWED_HOSTS:
+      # web is the name that the gate uses to reach the app.
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-.localhost,127.0.0.1,[::1]},web"
+      # web creates the database account of the tools, with this password.
+      DEMO_TOOLS_DB_PASSWORD: ${DEMO_TOOLS_DB_PASSWORD:?set it in .env}
+    networks:
+      - default
+      - gate-web
     ports:
       - 127.0.0.1:8000:8000
     depends_on:
@@ -92,6 +115,77 @@ services:
     depends_on:
       web:
         condition: service_healthy
+
+  tools:
+    <<: *demo-image
+    pull_policy: never
+    command: python -m demo_tools --host 0.0.0.0 --port 9001
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB:
+      DEMO_TOOLS_DB_PASSWORD: ${DEMO_TOOLS_DB_PASSWORD:?set it in .env}
+      DEMO_TOOLS_KEY_FILE: /run/secrets/billing_key
+    secrets:
+      - billing_key
+    networks:
+      - gate-tools
+      - tools-db
+    # The account of the tools exists once web has migrated.
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 9001), 1)"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+  gate:
+    <<: *demo-image
+    pull_policy: never
+    command: python -m reststroke.gate gate.toml
+    secrets:
+      - billing_key
+    networks:
+      - agent-gate
+      - gate-web
+      - gate-tools
+    depends_on:
+      web:
+        condition: service_healthy
+      tools:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8100), 1)"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+  agent:
+    <<: *demo-image
+    pull_policy: never
+    # Plays its script once at start, then stays up: replay it with
+    # docker compose exec agent python -m scripted_agent
+    command: python -m scripted_agent --gate-url http://gate:8100/mcp --stay
+    networks:
+      - agent-gate
+    depends_on:
+      gate:
+        condition: service_healthy
+
+networks:
+  agent-gate:
+    internal: true
+  gate-web:
+    internal: true
+  gate-tools:
+    internal: true
+  tools-db:
+    internal: true
+
+secrets:
+  billing_key:
+    file: ./docker/demo/billing.key
 
 volumes:
   db-data:
