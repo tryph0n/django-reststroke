@@ -148,6 +148,9 @@ class RuleAdmin(admin.ModelAdmin):
     def activate_view(self, request: HttpRequest, object_id: str) -> HttpResponse:
         """Show the waiting text, and activate it on a POST.
 
+        A rule with no waiting text shows no page: the person goes back to the
+        change page with the refusal message.
+
         The POST carries the text that the page showed. The service refuses it
         when the waiting text changed since. A rule that is gone gives the
         usual not-found page.
@@ -176,6 +179,11 @@ class RuleAdmin(admin.ModelAdmin):
                 self.message_user(
                     request, str(_("The rule is active.")), messages.SUCCESS
                 )
+            return HttpResponseRedirect(change_url)
+        if rule.proposed_by_id is None:
+            self.message_user(
+                request, str(_ACTIVATION_MESSAGES[NOTHING_WAITS]), messages.ERROR
+            )
             return HttpResponseRedirect(change_url)
         context = {
             **self.admin_site.each_context(request),

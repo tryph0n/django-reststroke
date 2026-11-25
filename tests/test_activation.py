@@ -532,6 +532,17 @@ def test_the_activation_page_refuses_a_post_that_is_not_the_text(
     assert not RuleActivation.objects.exists()
 
 
+def test_the_activation_page_of_a_rule_with_no_waiting_text_shows_no_form(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer)
+    activate(rule, second_writer)
+    response = login(second_writer).get(admin_url("activate", rule.pk))
+    assert response.status_code == 302
+    assert response.url == admin_url("change", rule.pk)
+    assert page_messages(response) == [str(_ACTIVATION_MESSAGES[NOTHING_WAITS])]
+
+
 def test_the_activation_page_needs_a_staff_login(client, tool, writer):
     rule = waiting_rule(tool, writer)
     response = client.get(admin_url("activate", rule.pk))
