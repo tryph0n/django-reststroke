@@ -1,0 +1,156 @@
+import json
+import socket
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import uvicorn
+from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
+from fastmcp.server.dependencies import get_http_headers
+from fastmcp.server.middleware import Middleware
+
+
+class StubReststroke:
+    """A stand-in for the two routes of reststroke, on 127.0.0.1 in a thread.
+
+    ``set_route`` sets the status, the body and the delay of one route. Each
+    request is recorded with its method, path, headers and decoded body.
+    """
+
+    def __init__(self):
+        self.routes = {}
+        self.requests = []
+        self.on_request = None
+        stub = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def _handle(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length)
+                stub.requests.append(
+                    {
+                        "method": self.command,
+                        "path": self.path,
+                        "headers": {k.lower(): v for k, v in self.headers.items()},
+                        "body": json.loads(raw) if raw else None,
+                    }
+                )
+                if stub.on_request is not None:
+                    stub.on_request(self.command, self.path)
+                status, body, delay = stub.routes.get(
+                    (self.command, self.path), (404, b"", 0)
+                )
+                time.sleep(delay)
+                if not isinstance(body, bytes):
+                    body = json.dumps(body).encode()
+                try:
+                    self.send_response(status)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:
+                    pass
+
+            do_GET = do_POST = _handle
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_port}/reststroke/"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def set_route(self, method, path, status, body, delay=0):
+        self.routes[(method, f"/reststroke{path}")] = (status, body, delay)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+
+def closed_port():
+    """Return a local port that nothing listens on."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+class FakeToolServer:
+    """A tool server over HTTP on 127.0.0.1 in a thread, with the tools ``search`` and ``fail`` (a tool error).
+
+    A middleware records each call that reaches the tool: the tool name, the raw
+    arguments, the keys of the request ``_meta`` and the request headers. A call
+    without ``Authorization: Bearer <key>`` gets a tool error and is not recorded
+    as a call to the tool.
+    """
+
+    def __init__(self, name, key):
+        self.name = name
+        self.key = key
+        self.calls = []
+        fake = self
+        mcp = FastMCP(name)
+
+        class Record(Middleware):
+            async def on_call_tool(self, context, call_next):
+                headers = get_http_headers(include_all=True)
+                if headers.get("authorization") != f"Bearer {fake.key}":
+                    raise ToolError("not authorized")
+                meta = context.fastmcp_context.request_context.meta
+                fake.calls.append(
+                    {
+                        "tool": context.message.name,
+                        "arguments": context.message.arguments,
+                        "meta": dict(meta or {}),
+                        "headers": headers,
+                    }
+                )
+                return await call_next(context)
+
+        mcp.add_middleware(Record())
+
+        @mcp.tool
+        def search(
+            query: str,
+            limit: int = 1,
+            ratio: float = 0.0,
+            filters: dict | None = None,
+            tags: list[str] | None = None,
+        ) -> str:
+            return f"found {query} on {name}"
+
+        @mcp.tool
+        def fail() -> str:
+            raise ToolError("tool-error-7f3a")
+
+        port = closed_port()
+        self.url = f"http://127.0.0.1:{port}/mcp"
+        config = uvicorn.Config(
+            mcp.http_app(), host="127.0.0.1", port=port, log_level="error"
+        )
+        self.server = uvicorn.Server(config)
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        deadline = time.monotonic() + 15
+        while not self.server.started:
+            if time.monotonic() > deadline:
+                raise RuntimeError("the fake tool server did not start")
+            time.sleep(0.02)
+        return self
+
+    def stop(self):
+        self.server.should_exit = True
+        self.thread.join()
+
+    def __exit__(self, *exc):
+        self.stop()

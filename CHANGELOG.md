@@ -30,3 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin of calls and of sessions, read-only: nobody, superusers included, can
   change, add or delete a call or a session, because a change by hand would skip
   the decision services. A call whose tool is removed stays readable.
+- Gate of the extra `[gate]`, a process of its own that never imports Django
+  (`python -m reststroke.gate <config.toml>`). It sends each tool call to
+  reststroke and forwards it to its tool server only on "yes". On "no" the agent
+  gets the reason, and on "pending" a handle: the agent comes back with the
+  gate tool `reststroke-answer`, and the call is forwarded once after "yes". A
+  missing or late answer, or an error, counts as "no". A forward that gives
+  no result gives the fixed refusal `forward_failed`, with no error text: the
+  call may have run, and the gate never forwards it again. The tool keys
+  stay in the gate (ADR-004).
