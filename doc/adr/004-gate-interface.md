@@ -43,10 +43,10 @@ The body is one JSON object:
 
 ### The answer
 
-- Arrival: HTTP `201 Created`, body `{"call": "<id>", "answer": "pending"}`. Each arrival creates a call row.
+- Arrival: HTTP `201 Created`, body `{"call": "<id>", "answer": "<answer>"}`, with the answer of the rules (#129). Each arrival creates a call row.
 - `call` is a JSON string. The gate keeps it and puts it in the URL of the later answer; it does not parse it. In #147 it is `str(call.pk)`.
-- `answer` is one of three words: `yes`, `no`, `pending`, the words of #18 and #129. The statuses of a call stay internal. In #147 the answer is always `pending`, because no rule exists before #129.
-- With `no`, the answer has one more key, `reason`: the reason of the person (#148), and no other fact of the decision. #148 builds it; #129 sets the reason of a rule refusal; #28 the reason of a refusal at entry.
+- `answer` is one of three words: `yes`, `no`, `pending`, the words of #18 and #129. The statuses of a call stay internal. A rule can answer `yes` or `no` at arrival (#129).
+- With `no`, the answer has one more key, `reason`: the reason of the person (#148), and no other fact of the decision. #148 builds it; a rule refusal gives the reason `refused_by_rule` (#129); #28 sets the reason of a refusal at entry.
 - A gate ignores the keys of an answer that it does not know, so a later ticket can add a key without breaking a gate.
 
 ### The errors
@@ -82,13 +82,14 @@ The body is one JSON object:
 
 ### The arrival transaction
 
-`receive_call()` resolves the agent, the requester and the tool first (an unknown one raises before any write). Then, in one `transaction.atomic()`:
+`receive_call()` resolves the agent, the requester and the tool first (an unknown one raises before any write). Then the rules of the tool give the outcome, in plain Python and before the block (#129). Then, in one `transaction.atomic()`:
 
 1. `AgentSession.objects.get_or_create(agent=..., reference=session_reference)`;
-2. a `Call` with `status=CallStatus.PENDING`, `tool_name=tool.name`, `server_name=tool.server`, `deadline=None` (#39), `rights_class=""` (#28), and `fingerprint = call.compute_fingerprint()` set before the first `save()` (#30);
-3. `AuditEntry.objects.create(call=call, old_status="", new_status=call.status)`: `actor` empty, `rule`, `reason_code` and `fingerprint` empty (#44).
+2. a `Call` with the status of the outcome (`pending`, `accepted` or `refused`), `tool_name=tool.name`, `server_name=tool.server`, `deadline=None` (#39), `rights_class=""` (#28), and `fingerprint = call.compute_fingerprint()` set before the first `save()` (#30);
+3. for an accepted or refused outcome, a `Decision` with no person: `rule` is the pk of the rule that decided, an acceptance stores the fingerprint of the call, a refusal stores the reason `refused_by_rule`;
+4. `AuditEntry.objects.create(...)` with `old_status=""` and `new_status=call.status`: `actor` empty, `rule` the pk of the cited rule (empty when no rule applies), `reason_code` `rule_evaluation_failed` when a failed rule gives `pending` (else empty), and `fingerprint` the fingerprint of the call for an acceptance (else empty) (#44).
 
-Any exception inside the block rolls back all three (#18). #129 adds its rule step between 2 and 3.
+Any exception inside the block rolls back all of it (#18). The rules are read before the block and no exception is caught there.
 
 ## Reasons
 
@@ -120,7 +121,7 @@ Any exception inside the block rolls back all three (#18). #129 adds its rule st
 - A `POST` is not idempotent. A gate that sends the same call again gets a second call, which waits for its own decision. On an error or a late answer, the gate refuses the call (#128); it does not send it again.
 - The interface becomes public with T5.2 (#84), which lists it in the "Public API" section of the guide.
 - A later key is additive: a later ticket can add a key to an answer without breaking a gate.
-- #129 adds its rule step in the transaction of `receive_call()`, and it adds "yes" and "no" to the answer of the arrival.
+- The arrival can answer `yes` or `no` (#129): a rule decides the call with no person, the strictest rule wins (refuse, a failed rule, ask, accept), and the audit entry cites the lowest pk of that kind. A rule that cannot compare its argument gives `pending`, never `yes`.
 - `rights_class` stays empty until #28 and `deadline` stays empty until #39.
 - ADR-003 says "No ticket sets the length of the deadline: T1.4 (#18) or T2.7 (#39) chooses it." This ADR answers: T2.7 chooses it.
 - Until #137, any client that reaches the port can send a call for any known agent and read any answer.
@@ -132,8 +133,8 @@ The interface carries the fields of the table "Personal data" of ADR-003, from t
 
 ## Evidence
 
-- Code: `src/reststroke/arrivals.py`, `src/reststroke/views.py`, `src/reststroke/urls.py`.
-- Tests: `tests/test_arrival.py`, `tests/test_decisions.py` (the audit test).
+- Code: `src/reststroke/arrivals.py`, `src/reststroke/rules.py`, `src/reststroke/views.py`, `src/reststroke/urls.py`.
+- Tests: `tests/test_arrival.py`, `tests/test_rules.py`, `tests/test_decisions.py` (the audit test).
 - Issues: #18, #27, #28, #30, #39, #44, #84, #128, #129, #137, #147, #148.
 - Sources:
   - AuthZEN Authorization API 1.0: https://openid.net/specs/authorization-api-1_0.html
