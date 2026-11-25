@@ -104,6 +104,8 @@ docker compose logs -f agent
 
 The agent plays its script once at start, and the log shows one line for each call. To replay the script, run `docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp` (the default gate address reaches no gate from the agent container; add `--run-id <id>` for a new run id). To check the isolation, run `scripts/demo_check.sh`: the agent reaches only the gate, and neither the agent nor Django (web, worker) reaches a tool or reads its key.
 
+To replay the demo without a person, run `scripts/demo_replay.sh`. It runs `seed_demo` again, so the budget of 20 calls starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it stops `web`, replays, checks that the gate refuses each call (`no` for steps 1, 2 and 4), and starts `web` again, also when a check fails. It exits 1 at the first difference, or when the gate is not running (before or after the stop of `web`). On another stack, set `COMPOSE_PROJECT_NAME` first, as for `scripts/demo_check.sh`.
+
 Notes:
 - An older `.env` needs the line `DEMO_TOOLS_DB_PASSWORD=...` (see `.env.example`).
 - The web service uses port 8000: stop the `runserver` of the host first.

@@ -1,0 +1,245 @@
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "demo_replay.sh"
+
+FAKE_DOCKER = """#!/usr/bin/env bash
+echo "$COMPOSE_PROJECT_NAME|$PWD|$*" >> "$FAKE_DIR/log"
+case "$*" in
+  "compose ps --status running -q gate")
+    [ -e "$FAKE_DIR/gate_stopped" ] || echo gate-id
+    ;;
+  "compose stop web")
+    [ ! -e "$FAKE_DIR/gate_dies_with_web" ] || touch "$FAKE_DIR/gate_stopped"
+    ;;
+  *"exec -T agent"*)
+    echo "a stderr line" >&2
+    [ ! -e "$FAKE_DIR/agent_fails" ] || exit 3
+    case "$*" in
+      *-down*)
+        [ ! -e "$FAKE_DIR/agent_fails_down" ] || exit 3
+        cat "$FAKE_DIR/down.txt"
+        ;;
+      *) cat "$FAKE_DIR/up.txt" ;;
+    esac
+    ;;
+esac
+"""
+
+UP = [
+    "Étape 1, outil billing_list_customer_names : yes",
+    "Étape 2, outil billing_read_invoice_note : yes",
+    "Étape 3, outil billing_send_message : pending",
+    "Étape 4, outil billing_issue_credit_note : pending",
+]
+DOWN = [
+    "Étape 1, outil billing_list_customer_names : no",
+    "Étape 2, outil billing_read_invoice_note : no",
+    "Étape 4, outil billing_issue_credit_note : no",
+]
+NOISE = 'HTTP Request: POST http://gate:8100/mcp "HTTP/1.1 200 OK"'
+
+
+def lines_of(lines):
+    return "\n".join([NOISE, *lines, NOISE]) + "\n"
+
+
+class Replay:
+    def __init__(self, tmp_path):
+        self.dir = tmp_path / "fake"
+        self.dir.mkdir()
+        fakebin = tmp_path / "bin"
+        fakebin.mkdir()
+        docker = fakebin / "docker"
+        docker.write_text(FAKE_DOCKER)
+        docker.chmod(0o755)
+        (self.dir / "up.txt").write_text(lines_of(UP))
+        (self.dir / "down.txt").write_text(lines_of(DOWN))
+        self.env = {
+            **os.environ,
+            "PATH": f"{fakebin}:{os.environ['PATH']}",
+            "FAKE_DIR": str(self.dir),
+            "COMPOSE_PROJECT_NAME": "t27",
+        }
+        self.cwd = tmp_path
+
+    def set_lines(self, name, lines):
+        (self.dir / f"{name}.txt").write_text(lines_of(lines))
+
+    def flag(self, name):
+        (self.dir / name).touch()
+
+    def run(self):
+        return subprocess.run(
+            [str(SCRIPT)],
+            env=self.env,
+            cwd=self.cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def calls(self):
+        log = self.dir / "log"
+        if not log.exists():
+            return []
+        return [line.split("|", 2)[2] for line in log.read_text().splitlines()]
+
+    def log_rows(self):
+        return [
+            line.split("|", 2) for line in (self.dir / "log").read_text().splitlines()
+        ]
+
+
+@pytest.fixture
+def replay(tmp_path):
+    return Replay(tmp_path)
+
+
+def agent_calls(replay):
+    return [call for call in replay.calls() if "exec -T agent" in call]
+
+
+def test_the_replay_passes_on_the_expected_lines(replay):
+    result = replay.run()
+
+    assert result.returncode == 0
+    assert result.stdout == "Replay OK\n"
+    calls = replay.calls()
+    seed = calls.index("compose exec -T web python manage.py seed_demo --verbosity 0")
+    stop = calls.index("compose stop web")
+    start = calls.index("compose start web")
+    first, second = [calls.index(call) for call in agent_calls(replay)]
+    assert seed < first < stop < second < start
+    assert start == len(calls) - 1
+    assert calls.count("compose stop web") == 1
+    assert calls.count("compose start web") == 1
+
+
+def test_the_replay_runs_the_agent_with_a_fresh_run_id_and_no_wait(replay):
+    replay.run()
+
+    first, second = agent_calls(replay)
+    base = (
+        "compose exec -T agent python -m scripted_agent "
+        "--gate-url http://gate:8100/mcp --run-id "
+    )
+    match = re.fullmatch(re.escape(base) + r"(replay-\d+) --wait-limit 0", first)
+    assert match
+    assert second == f"{base}{match.group(1)}-down --wait-limit 0"
+
+
+def test_the_replay_keeps_only_the_step_lines(replay):
+    replay.set_lines("up", [*UP[:2], "Étape 1 is not a step line", *UP[2:]])
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "Étape 1 is not a step line" in result.stderr
+
+
+def test_the_replay_uses_the_compose_project_and_the_repo_root(replay):
+    replay.run()
+
+    root = str(SCRIPT.parent.parent)
+    rows = replay.log_rows()
+    assert rows
+    for project, cwd, _ in rows:
+        assert project == "t27"
+        assert cwd == root
+
+
+@pytest.mark.parametrize("position", range(len(UP)))
+def test_the_replay_fails_on_a_wrong_line_with_web_up(replay, position):
+    wrong = list(UP)
+    wrong[position] = wrong[position].rsplit(" : ", 1)[0] + " : no"
+    replay.set_lines("up", wrong)
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "Replay FAILED (with web)" in result.stderr
+    assert "\n".join(UP) in result.stderr
+    assert "\n".join(wrong) in result.stderr
+    assert "Replay OK" not in result.stdout
+    assert "compose stop web" not in replay.calls()
+    assert len(agent_calls(replay)) == 1
+
+
+def test_the_replay_fails_on_a_wrong_answer_with_web_stopped(replay):
+    wrong = [DOWN[0].replace(": no", ": yes"), *DOWN[1:]]
+    replay.set_lines("down", wrong)
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "Replay FAILED (with web stopped)" in result.stderr
+    assert "\n".join(DOWN) in result.stderr
+    assert "\n".join(wrong) in result.stderr
+    assert "Replay OK" not in result.stdout
+
+
+def test_the_replay_fails_when_a_step_is_missing_with_web_stopped(replay):
+    replay.set_lines("down", DOWN[:2])
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "Replay FAILED (with web stopped)" in result.stderr
+
+
+def test_the_replay_starts_web_again_after_a_failure(replay):
+    replay.set_lines("down", [DOWN[0].replace(": no", ": yes"), *DOWN[1:]])
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    calls = replay.calls()
+    assert calls.index("compose stop web") < calls.index("compose start web")
+    assert calls[-1] == "compose start web"
+
+
+def test_the_replay_starts_web_again_when_the_agent_run_fails_with_web_stopped(replay):
+    replay.flag("agent_fails_down")
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "The agent run failed (with web stopped)" in result.stderr
+    assert replay.calls()[-1] == "compose start web"
+
+
+def test_the_replay_fails_when_the_gate_stops_with_web(replay):
+    replay.flag("gate_dies_with_web")
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "The gate stopped with web" in result.stderr
+    assert len(agent_calls(replay)) == 1
+    assert replay.calls()[-1] == "compose start web"
+
+
+def test_the_replay_needs_a_running_gate(replay):
+    replay.flag("gate_stopped")
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "The gate is not running" in result.stderr
+    assert replay.calls() == ["compose ps --status running -q gate"]
+
+
+def test_the_replay_fails_when_the_agent_run_fails(replay):
+    replay.flag("agent_fails")
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "The agent run failed (with web)" in result.stderr
+    assert "a stderr line" in result.stderr
+    assert "compose stop web" not in replay.calls()
