@@ -103,6 +103,8 @@ class CreditNote(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         verbose_name="créé par",
     )
     created_at = models.DateTimeField("créé le", auto_now_add=True)

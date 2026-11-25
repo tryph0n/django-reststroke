@@ -1,0 +1,42 @@
+import os
+import re
+from typing import Any
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, transaction
+
+ROLE_PATTERN = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+class Command(BaseCommand):
+    help = (
+        "Crée le compte de base de données des outils de la démo, avec les "
+        "seuls droits dont ils ont besoin. Le mot de passe vient de la "
+        "variable d'environnement DEMO_TOOLS_DB_PASSWORD. Une nouvelle "
+        "exécution remet le mot de passe et les droits."
+    )
+
+    def add_arguments(self, parser: Any) -> None:
+        parser.add_argument("--role", default="demo_tools")
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        role = options["role"]
+        if not ROLE_PATTERN.match(role):
+            raise CommandError(f"Nom de compte invalide : {role}")
+        password = os.environ.get("DEMO_TOOLS_DB_PASSWORD", "")
+        if not password:
+            raise CommandError("DEMO_TOOLS_DB_PASSWORD est vide ou absente.")
+        name = connection.ops.quote_name(role)
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", [role])
+            if cursor.fetchone() is None:
+                cursor.execute(f"CREATE ROLE {name}")
+            cursor.execute(f"ALTER ROLE {name} LOGIN PASSWORD %s", [password])
+            cursor.execute(f"GRANT USAGE ON SCHEMA public TO {name}")
+            cursor.execute(f"GRANT SELECT (name) ON billing_customer TO {name}")
+            cursor.execute(f"GRANT SELECT (number, notes) ON billing_invoice TO {name}")
+            cursor.execute(
+                "GRANT INSERT (invoice_id, amount, reason, created_at), "
+                f"SELECT (id) ON billing_creditnote TO {name}"
+            )
+        self.stdout.write(f"Account {role} ready.")

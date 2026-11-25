@@ -6,3 +6,4 @@
 .git
 .venv
 **/__pycache__
+docker/demo
