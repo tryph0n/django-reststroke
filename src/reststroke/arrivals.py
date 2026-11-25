@@ -37,6 +37,7 @@ def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
     budgets = {
         rule.pk: rule.daily_budget
         for rule in Rule.objects.select_for_update().filter(pk__in=pks).order_by("pk")
+        if rule.daily_budget is not None
     }
     counts = {
         row["rule"]: row["n"]

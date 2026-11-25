@@ -512,6 +512,14 @@ def test_a_rule_without_budget_has_no_limit(gate, known, tool):
     assert answers(gate, 3) == ["yes"] * 3
 
 
+def test_a_rule_that_lost_its_budget_before_the_lock_is_never_used_up(tool):
+    rule = make_rule(tool, ACCEPT, daily_budget=1)
+    stale_rules = list(Rule.objects.filter(tool=tool))
+    Rule.objects.filter(pk=rule.pk).update(daily_budget=None)
+
+    assert arrivals._used_up_budgets(stale_rules) == frozenset()
+
+
 def test_the_budget_counts_only_the_calls_of_its_rule(gate, known, tool, other_tool):
     make_rule(tool, ACCEPT, "query", "été", daily_budget=1)
     make_rule(tool, ACCEPT, "query", "hiver")
