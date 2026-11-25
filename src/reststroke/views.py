@@ -8,6 +8,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from reststroke.arrivals import ArrivalError, receive_call
+from reststroke.forwards import forward_call
 from reststroke.models import Call, Decision
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
@@ -21,12 +22,13 @@ UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
 # No call has this identifier.
 UNKNOWN_CALL = "unknown_call"
 
-# The answer of each status of a call (ADR-004). #32 gives the answer of a
-# forwarded call, #39 the answer of an expired call.
+# The answer of each status of a call (ADR-004). A forwarded call already ran
+# once, so it answers "no". #39 gives the answer of an expired call.
 ANSWER_OF_STATUS = {
     CallStatus.PENDING: "pending",
     CallStatus.ACCEPTED: "yes",
     CallStatus.REFUSED: "no",
+    CallStatus.FORWARDED: "no",
 }
 
 _MAX_REFERENCE = 255
@@ -85,12 +87,15 @@ def _answer_body(call: Call) -> dict[str, str]:
     """Return the answer of the call.
 
     With "no", it holds the reason of the person or the rule that refused, and
-    no other fact of the decision (ADR-003).
+    no other fact of the decision (ADR-003). The reason of a forwarded call is
+    empty.
     """
     body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
     if call.status == CallStatus.REFUSED:
         refusal = call.decisions.filter(outcome=Decision.Outcome.REFUSED).last()
         body["reason"] = refusal.reason
+    elif call.status == CallStatus.FORWARDED:
+        body["reason"] = ""
     return body
 
 
@@ -129,4 +134,24 @@ def answer(request: HttpRequest, call_id: str) -> JsonResponse:
         call = Call.objects.get(pk=call_id)
     except (Call.DoesNotExist, ValueError):
         return _error(UNKNOWN_CALL, 404)
+    return JsonResponse(_answer_body(call))
+
+
+@csrf_exempt
+@never_cache
+@require_POST
+def forward(request: HttpRequest, call_id: str) -> JsonResponse:
+    """Forward an accepted call that did not change, and give the answer (ADR-004).
+
+    "yes" only for the request that forwards the call; a later request gets the
+    answer of the status.
+    """
+    if request.content_type != "application/json":
+        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+    try:
+        call, forwarded = forward_call(call_id)
+    except (Call.DoesNotExist, ValueError):
+        return _error(UNKNOWN_CALL, 404)
+    if forwarded:
+        return JsonResponse({"call": str(call.pk), "answer": "yes"})
     return JsonResponse(_answer_body(call))

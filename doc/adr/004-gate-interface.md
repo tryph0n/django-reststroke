@@ -16,6 +16,7 @@ The gate holds the tool keys and asks reststroke about each call (#18, #128). It
 - The package gives `reststroke.urls` with `app_name = "reststroke"`. The host includes it at a prefix that it chooses; the demo includes it at `reststroke/`. The paths below are relative to this prefix.
 - `POST calls/`, URL name `reststroke:arrival`: the arrival of a call. Built by #147.
 - `GET calls/<id>/`, URL name `reststroke:answer`: the later answer. Shape set here, built by #148.
+- `POST calls/<id>/forward/`, URL name `reststroke:forward`: the forward of an accepted call. Built by #32.
 - No version segment in the path. A second version, if one comes, adds new paths.
 
 ### The request of the arrival
@@ -65,7 +66,7 @@ The body is one JSON object:
 | `unknown_call` | 404 | (#148) no call has this identifier |
 
 - reststroke checks in this order and reports the first problem: the media type, the JSON, the keys in the order of the table of the request, then the agent, the requester, the tool.
-- Django gives the other errors, with no JSON body: 405 for a method other than `POST`, 400 for a body above `DATA_UPLOAD_MAX_MEMORY_SIZE`, 500 for a failure. A gate treats each answer that is not `201` (arrival) or `200` (later answer) with a known `answer` as a refusal (#128).
+- Django gives the other errors, with no JSON body: 405 for a method other than `POST`, 400 for a body above `DATA_UPLOAD_MAX_MEMORY_SIZE`, 500 for a failure. A gate treats each answer that is not `201` (arrival) or `200` (later answer, forward) with a known `answer` as a refusal (#128).
 - An error and a refusal are different. An error: the request cannot become a stored call. A refusal: the call is stored as refused and the answer is `no` (#28, #129).
 
 ### The later answer: the gate polls
@@ -73,6 +74,16 @@ The body is one JSON object:
 - After `pending`, the call does not reach the tool and the agent is informed (#128). To learn the later answer, the gate asks `GET calls/<id>/` with the identifier of the arrival. When and how often it asks (while it holds the call, or when the agent comes back) is the choice of #128. The answer has the shape of "The answer", with HTTP 200.
 - The arrival needs no change for it (#148): the answer of the arrival already carries `call`.
 - No push from reststroke to the gate, no long wait inside the request, and no second `POST` of the same call to get the answer (see Reasons).
+
+### The forward
+
+- The gate asks the forward when it holds an accepted call and is about to run it. It sends `POST calls/<id>/forward/` with `Content-Type: application/json` (else 415); reststroke does not read the body. The identifier is the `call` of the arrival.
+- In one transaction, with a row lock, reststroke computes the fingerprint of the stored call again and compares it with the fingerprint of the last accepted decision, whoever accepted (a person or a rule).
+  - `accepted` and equal: the call becomes `forwarded`, with one audit entry (actor empty, `accepted` to `forwarded`, the fingerprint). The answer is `yes`: the gate runs the tool.
+  - `accepted` and different: the call becomes `pending`, with one audit entry that has the reason code `fingerprint_mismatch` and the computed fingerprint. The answer is `pending`: the call waits for a new decision.
+  - Any other status: no change and no audit entry. The answer is the answer of the status; a `forwarded` call answers `no` with an empty `reason`, so an accepted call passes the gate once.
+- The answer has the shape of "The answer", HTTP 200. `GET calls/<id>/` on a `forwarded` call also gives `no` with an empty `reason`. An unknown identifier gives `unknown_call` (404).
+- The gate holds the call that it forwards, and reststroke holds the stored call. A person accepts only when the stored call still has the fingerprint of its arrival (a decision with another fingerprint is refused with `fingerprint_mismatch`), so the call that the gate runs is the call that the person saw.
 
 ### CSRF and the media type
 
@@ -124,18 +135,18 @@ Any exception inside the block rolls back all of it (#18). The rules are read be
 - The arrival can answer `yes` or `no` (#129): a rule decides the call with no person, the strictest rule wins (refuse, a failed rule, ask, accept), and the audit entry cites the lowest pk of that kind. A rule that cannot compare its argument gives `pending`, never `yes`.
 - `rights_class` stays empty until #28 and `deadline` stays empty until #39.
 - ADR-003 says "No ticket sets the length of the deadline: T1.4 (#18) or T2.7 (#39) chooses it." This ADR answers: T2.7 chooses it.
-- Until #137, any client that reaches the port can send a call for any known agent and read any answer.
+- Until #137, any client that reaches the port can send a call for any known agent and read any answer. It can also mark an accepted call as forwarded, and the gate then gets `no` for it.
 - ADR-003 stays as it is. This ADR says what it adds.
 
 ### Personal data
 
-The interface carries the fields of the table "Personal data" of ADR-003, from the gate; nothing new. The errors do not repeat the values. Limit until #137: `unknown_requester` tells any client that reaches the port whether a user name exists, and `GET calls/<id>/` (#148) shows any answer, the reason of a refusal included. The repo is private and the demo ports are local (#147 limit).
+The interface carries the fields of the table "Personal data" of ADR-003, from the gate; nothing new. The errors do not repeat the values. Limit until #137: `unknown_requester` tells any client that reaches the port whether a user name exists, and `GET calls/<id>/` (#148) shows any answer, the reason of a refusal included, and `POST calls/<id>/forward/` (#32) marks an accepted call as forwarded for any client. The repo is private and the demo ports are local (#147 limit).
 
 ## Evidence
 
-- Code: `src/reststroke/arrivals.py`, `src/reststroke/rules.py`, `src/reststroke/views.py`, `src/reststroke/urls.py`.
-- Tests: `tests/test_arrival.py`, `tests/test_rules.py`, `tests/test_decisions.py` (the audit test).
-- Issues: #18, #27, #28, #30, #39, #44, #84, #128, #129, #137, #147, #148.
+- Code: `src/reststroke/arrivals.py`, `src/reststroke/forwards.py`, `src/reststroke/rules.py`, `src/reststroke/views.py`, `src/reststroke/urls.py`.
+- Tests: `tests/test_arrival.py`, `tests/test_forward.py`, `tests/test_rules.py`, `tests/test_decisions.py` (the audit test).
+- Issues: #18, #27, #28, #30, #32, #39, #44, #84, #128, #129, #137, #147, #148.
 - Sources:
   - AuthZEN Authorization API 1.0: https://openid.net/specs/authorization-api-1_0.html
   - AuthZEN Access Request and Approval Profile, Draft 1: https://github.com/openid/authzen/blob/05dc553/profiles/authzen-access-request-approval/authzen-access-request-approval-profile-1_0.md
