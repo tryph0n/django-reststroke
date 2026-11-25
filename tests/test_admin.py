@@ -165,6 +165,25 @@ def test_the_search_of_calls_and_sessions_finds_the_right_row(admin_client, call
     assert list(found) == []
 
 
+def test_the_search_of_calls_finds_a_call_by_its_server_name(admin_client, call):
+    other = Call.objects.create(
+        agent=call.agent,
+        requester=call.requester,
+        tool=None,
+        tool_name="fetch",
+        server_name="web",
+        arguments={},
+        session=call.session,
+        origin_reference="o-2",
+        fingerprint="e" * 64,
+    )
+    url = _url("call", "changelist")
+    found = admin_client.get(url, {"q": "docs"}).context["cl"].result_list
+    assert list(found) == [call]
+    found = admin_client.get(url, {"q": "web"}).context["cl"].result_list
+    assert list(found) == [other]
+
+
 def test_the_page_of_a_call_shows_its_decisions_to_a_viewer(viewer_client, call):
     person = get_user_model().objects.create_user("person")
     Decision.objects.create(
