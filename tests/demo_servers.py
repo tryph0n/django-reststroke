@@ -9,6 +9,11 @@ from django.core.management import call_command
 from django.db import connection
 from gate_servers import closed_port
 
+from reststroke.gate.config import GateConfig, ToolServer
+from reststroke.gate.server import build_gate
+
+KEY = "demo-key-7f3a"
+
 
 class DemoToolServer:
     """The demo tool server over HTTP on 127.0.0.1 in a thread."""
@@ -62,3 +67,23 @@ def tools_account(monkeypatch):
             quoted = connection.ops.quote_name(role)
             cursor.execute(f"DROP OWNED BY {quoted}")
             cursor.execute(f"DROP ROLE {quoted}")
+
+
+@contextmanager
+def running_tools(monkeypatch):
+    """Run the demo tool server on its own database account and yield it."""
+    with tools_account(monkeypatch) as (_, conninfo):
+        server = DemoToolServer(KEY, conninfo)
+        server.conninfo = conninfo
+        with server:
+            yield server
+
+
+def demo_gate(reststroke_url, tools):
+    """Build a gate that reaches the demo tool server ``tools``."""
+    config = GateConfig(
+        reststroke_url=reststroke_url,
+        time_limit=5.0,
+        servers=(ToolServer("billing", tools.url, KEY),),
+    )
+    return build_gate(config)

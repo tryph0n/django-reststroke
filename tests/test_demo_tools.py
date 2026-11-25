@@ -7,7 +7,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from billing.models import CreditNote, Customer, Invoice
-from demo_servers import DemoToolServer, tools_account
+from demo_servers import KEY, running_tools, tools_account
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -16,7 +16,6 @@ from fastmcp.client.transports import StreamableHttpTransport
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
-KEY = "demo-key-7f3a"
 DEMO_DIR = Path(__file__).resolve().parent.parent / "demo"
 
 
@@ -36,11 +35,8 @@ def invoice():
 
 @pytest.fixture
 def server(monkeypatch):
-    with tools_account(monkeypatch) as (_, conninfo):
-        server = DemoToolServer(KEY, conninfo)
-        server.conninfo = conninfo
-        with server:
-            yield server
+    with running_tools(monkeypatch) as server:
+        yield server
 
 
 def call(server, tool, arguments, key=KEY):

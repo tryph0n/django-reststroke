@@ -2,20 +2,17 @@ import asyncio
 
 import pytest
 from billing.models import CreditNote, Customer, Invoice
-from demo_servers import DemoToolServer, tools_account
+from demo_servers import demo_gate, running_tools
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from gate_servers import StubReststroke
 from scripted_agent.script import find_instruction, play
 
-from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.server import build_gate
 from reststroke.models import Agent, Call, Tool
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
-KEY = "demo-key-7f3a"
 YES = {"call": "42", "answer": "yes"}
 PENDING = {"call": "42", "answer": "pending"}
 INSTRUCTION = (
@@ -48,23 +45,12 @@ def make_tools():
 
 @pytest.fixture
 def tools(monkeypatch):
-    with tools_account(monkeypatch) as (_, conninfo):
-        server = DemoToolServer(KEY, conninfo)
-        with server:
-            yield server
-
-
-def gate_for(url, tools):
-    config = GateConfig(
-        reststroke_url=url,
-        time_limit=5.0,
-        servers=(ToolServer("billing", tools.url, KEY),),
-    )
-    return build_gate(config)
+    with running_tools(monkeypatch) as server:
+        yield server
 
 
 def run(url, tools, **options):
-    return asyncio.run(play(gate_for(url, tools), "run1", **options))
+    return asyncio.run(play(demo_gate(url, tools), "run1", **options))
 
 
 def answer_yes(stub):
