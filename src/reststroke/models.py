@@ -1,27 +1,25 @@
-"""The runs of the agents, their requests, the decisions and the audit.
+"""The agents, their tools, sessions and calls, the decisions and the audit.
 
-The content of a run and of its requests (parameters, snapshot, texts of the
-agent, result, state of the agent, message of the requester, reason of a
-rejection, error traces) can be emptied once the run is in a final state. Each
-of these fields accepts its empty value, and no status, constraint or audit
-entry depends on it.
+The content fields of a call and of its decision (``Call.arguments``,
+``requester_message``, ``justification``, ``evidence``, ``Decision.reason``)
+accept their empty value, so that the removal of personal data (#83) can empty
+them. No status, constraint or audit entry depends on them.
 
 PostgreSQL refuses U+0000 in text and jsonb, and UTF-8 cannot encode a lone
 surrogate: the code that saves text from the model or a tool handles them first.
 """
 
 from typing import Any, ClassVar
-from uuid import uuid4
 
 from django.conf import settings
 from django.db import models, router
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from reststroke.statuses import (
-    REQUEST_TRANSITIONS,
-    RUN_TRANSITIONS,
-    RequestStatus,
-    RunStatus,
+    CALL_TRANSITIONS,
+    CallStatus,
     Transitions,
     check_transition,
 )
@@ -62,190 +60,213 @@ class _StatusModel(models.Model):
         return rows.values_list("status", flat=True).first()
 
 
-class AgentRun(_StatusModel):
-    """A run of an agent for its requester, turn after turn.
+class Agent(models.Model):
+    """An agent that calls tools."""
 
-    A turn is the deferred calls that the agent proposes, at its first run or
-    at a resume, before its pause. All the calls of a turn are proposed, and
-    the state of the agent is stored, in a single transaction, which closes
-    the turn: the run leaves "running". The fields of the turn describe the
-    current turn, and its retry count goes back to zero at each turn.
-    """
-
-    requester = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="reststroke_runs",
-        verbose_name=_("requester"),
-    )
-    # A name that the core maps to the adapter, never a code path.
-    adapter = models.CharField(_("adapter"), max_length=100)
-    model_name = models.CharField(_("model used"), max_length=255, blank=True)
-    status = models.CharField(
-        _("status"), max_length=32, choices=RunStatus, default=RunStatus.QUEUED
-    )
-    requester_message = models.TextField(_("message from the requester"), blank=True)
-    # The adapter writes it as JSON text: text accepts the escape \u0000 that
-    # JSON gives to U+0000, but jsonb refuses it (ADR 001).
-    state = models.TextField(_("state of the agent"), blank=True)
-    # The adapter writes them.
-    usage_by_turn = models.JSONField(_("usage of each turn"), default=list, blank=True)
-    usage_total = models.JSONField(_("usage of the run"), default=dict, blank=True)
-    error_trace = models.TextField(_("error trace"), blank=True)
-    turn = models.PositiveIntegerField(_("turn"), default=1)
-    enqueued_at = models.DateTimeField(
-        _("last enqueue of the turn"), null=True, blank=True
-    )
-    started_at = models.DateTimeField(_("start of the turn"), null=True, blank=True)
-    retry_count = models.PositiveSmallIntegerField(_("retries of the turn"), default=0)
-    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
-
-    transitions = RUN_TRANSITIONS
+    name = models.CharField(_("name"), max_length=255, unique=True)
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
     class Meta:
         ordering = ("created_at", "pk")
-        verbose_name = _("agent run")
-        verbose_name_plural = _("agent runs")
+        verbose_name = _("agent")
+        verbose_name_plural = _("agents")
 
     def __str__(self) -> str:
-        return f"{self.adapter} #{self.pk}"
+        return self.name
 
 
-class ProposedAction(_StatusModel):
-    """A request: an action that an agent proposes for its requester.
+class Tool(models.Model):
+    """A tool that an agent can call, known by its server and its name."""
 
-    The target is the label of its model and its primary key, as text, with
-    no foreign key: the request stays identifiable without the row of its
-    target and without the row of its content type.
+    server = models.CharField(_("server"), max_length=255)
+    name = models.CharField(_("name"), max_length=255)
+    # The shape of the declaration is chosen by T2.1 (#28).
+    arguments = models.JSONField(
+        _("declaration of the arguments"), default=dict, blank=True
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("server", "name"),
+                name="reststroke_one_tool_per_server_and_name",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool")
+        verbose_name_plural = _("tools")
+
+    def __str__(self) -> str:
+        return f"{self.server}/{self.name}"
+
+
+class AgentSession(models.Model):
+    """A session of an agent, as the gate names it.
+
+    The name ``Session`` is left to the sessions of Django.
+    """
+
+    agent = models.ForeignKey(
+        Agent,
+        on_delete=models.PROTECT,
+        related_name="sessions",
+        verbose_name=_("agent"),
+    )
+    # The session reference that the gate passes.
+    reference = models.CharField(_("session reference"), max_length=255)
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("agent", "reference"),
+                name="reststroke_one_session_per_agent_and_reference",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("session")
+        verbose_name_plural = _("sessions")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class Call(_StatusModel):
+    """A call that an agent makes to a tool for its requester.
+
+    ``tool_name`` and ``server_name`` are copies taken when the call arrives:
+    a call whose tool is removed stays readable, and its fingerprint keeps the
+    same input (#25).
     """
 
     class RightsClass(models.TextChoices):
         WITHIN = "within_rights", _("Within the rights of the requester")
         ABOVE = "above_rights", _("Above the rights of the requester")
 
-    # Created at the proposal, unique across databases, and never reused: the
-    # host passes it to the external services, so that they can refuse a
-    # duplicate.
-    uuid = models.UUIDField(
-        _("stable identifier"), default=uuid4, unique=True, editable=False
-    )
-    # No index of its own: the index of the unique constraint in Meta starts
-    # with the run, so it serves the queries by run.
-    run = models.ForeignKey(
-        AgentRun,
+    agent = models.ForeignKey(
+        Agent,
         on_delete=models.PROTECT,
-        db_index=False,
-        related_name="requests",
-        verbose_name=_("run"),
+        related_name="calls",
+        verbose_name=_("agent"),
     )
-    turn = models.PositiveIntegerField(_("turn"))
-    # It comes from the model. Some providers use an ID again in the next
-    # turn, so it is unique only within a turn of the run.
-    tool_call_id = models.CharField(_("tool call ID"), max_length=255)
-    action = models.CharField(_("action"), max_length=100)
-    # The label of the model of the target, as apps.get_model() reads it, and
-    # its primary key. Both are empty when the proposal is refused before the
-    # target is known.
-    target_model = models.CharField(_("target model"), max_length=255, blank=True)
-    target_id = models.TextField(_("target key"), blank=True)
-    parameters = models.JSONField(_("parameters"), null=True, blank=True)
-    snapshot = models.JSONField(_("snapshot of the target"), null=True, blank=True)
-    justification = models.TextField(_("justification"), blank=True)
-    evidence = models.TextField(_("evidence"), blank=True)
-    fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
-        related_name="reststroke_requests",
+        related_name="reststroke_calls",
         verbose_name=_("requester"),
     )
-    # Set at the proposal, then not changed: a request within the rights of
-    # the requester never passes to another person. Empty for a request
-    # refused at proposal.
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="calls",
+        verbose_name=_("tool"),
+    )
+    tool_name = models.CharField(_("tool name"), max_length=255)
+    server_name = models.CharField(_("server of the tool"), max_length=255)
+    arguments = models.JSONField(_("arguments"), null=True, blank=True)
+    requester_message = models.TextField(_("message from the requester"), blank=True)
+    justification = models.TextField(_("justification"), blank=True)
+    evidence = models.TextField(_("evidence"), blank=True)
+    session = models.ForeignKey(
+        AgentSession,
+        on_delete=models.PROTECT,
+        related_name="calls",
+        verbose_name=_("session"),
+    )
+    origin_reference = models.CharField(_("origin reference"), max_length=255)
+    # Empty for a call refused before it is classed (#28).
     rights_class = models.CharField(
-        _("class of the request"), max_length=16, choices=RightsClass, blank=True
+        _("class of the call"), max_length=16, choices=RightsClass, blank=True
     )
     status = models.CharField(
-        _("status"),
-        max_length=32,
-        choices=RequestStatus,
-        default=RequestStatus.PENDING,
+        _("status"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
     )
-    # Can be empty for a request refused at proposal, which waits for no
-    # decision.
+    # Empty when the call waits for no decision: refused at entry, or answered
+    # at once by a rule.
     deadline = models.DateTimeField(_("deadline"), null=True, blank=True)
-    created_at = models.DateTimeField(_("proposed at"), auto_now_add=True)
-    enqueued_at = models.DateTimeField(
-        _("last enqueue of the execution"), null=True, blank=True
-    )
-    retry_count = models.PositiveSmallIntegerField(
-        _("retries of the execution"), default=0
-    )
-    result = models.JSONField(_("result"), null=True, blank=True)
-    error_trace = models.TextField(_("error trace"), blank=True)
+    # The SHA-256 hex computed when the call arrives.
+    fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
+    created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
 
-    transitions = REQUEST_TRANSITIONS
+    transitions = CALL_TRANSITIONS
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("call")
+        verbose_name_plural = _("calls")
+
+    def __str__(self) -> str:
+        return f"{self.server_name}/{self.tool_name} #{self.pk}"
+
+
+class Decision(models.Model):
+    """A decision on a call, by a rule or by a person.
+
+    A call can have several decisions: after a change, an accepted call goes
+    back to waiting and gets a new decision (#32).
+    """
+
+    class Outcome(models.TextChoices):
+        ACCEPTED = "accepted", pgettext_lazy("decision", "Accepted")
+        REFUSED = "refused", pgettext_lazy("decision", "Refused")
+
+    call = models.ForeignKey(
+        Call,
+        on_delete=models.PROTECT,
+        related_name="decisions",
+        verbose_name=_("call"),
+    )
+    outcome = models.CharField(_("decision"), max_length=16, choices=Outcome)
+    rule = models.CharField(_("rule"), max_length=255, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reststroke_decisions",
+        verbose_name=_("person who decided"),
+    )
+    reason = models.TextField(_("reason"), blank=True)
+    decided_at = models.DateTimeField(_("decided at"), default=timezone.now)
+    fingerprint = models.CharField(_("accepted fingerprint"), max_length=64, blank=True)
 
     class Meta:
         constraints = (
-            models.UniqueConstraint(
-                fields=("run", "turn", "tool_call_id"),
-                name="reststroke_one_request_per_tool_call",
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(rule="") & models.Q(decided_by__isnull=False))
+                    | (~models.Q(rule="") & models.Q(decided_by__isnull=True))
+                ),
+                name="reststroke_decision_by_rule_or_person",
             ),
         )
-        ordering = ("created_at", "pk")
-        verbose_name = _("request")
-        verbose_name_plural = _("requests")
-
-    def __str__(self) -> str:
-        return f"{self.action} #{self.pk}"
-
-
-class Approval(models.Model):
-    """The decision on a request. A request has at most one decision."""
-
-    class Decision(models.TextChoices):
-        APPROVED = "approved", _("Approved")
-        REJECTED = "rejected", _("Rejected")
-
-    request = models.OneToOneField(
-        ProposedAction,
-        on_delete=models.PROTECT,
-        related_name="approval",
-        verbose_name=_("request"),
-    )
-    approver = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="reststroke_approvals",
-        verbose_name=_("approver"),
-    )
-    decision = models.CharField(_("decision"), max_length=10, choices=Decision)
-    reason = models.TextField(_("reason"), blank=True)
-    decided_at = models.DateTimeField(_("decided at"), auto_now_add=True)
-    fingerprint = models.CharField(_("approved fingerprint"), max_length=64, blank=True)
-
-    class Meta:
         ordering = ("decided_at", "pk")
         verbose_name = _("decision")
         verbose_name_plural = _("decisions")
 
     def __str__(self) -> str:
-        return f"{self.get_decision_display()} #{self.request_id}"
+        return f"{self.get_outcome_display()} #{self.call_id}"
 
 
 class AuditEntry(models.Model):
-    """An entry of the audit: the proof of a status change or of a refusal.
+    """An entry of the audit: the proof of a status change of a call.
 
     Entries are only added, by contract: the model does not refuse a change
-    or a deletion. An entry copies no content of the request and no name or
-    email of a user: it cites them by reference. ``old_status`` and
-    ``new_status`` hold the status of the request when the entry cites a
-    request, even if it also cites the run, else the status of the run.
+    or a deletion. An entry cites a call and a user by reference and copies no
+    content. PROTECT keeps the entries when a call or a user is deleted (#47).
     """
 
-    created_at = models.DateTimeField(_("time"), auto_now_add=True)
-    # Empty when reststroke acts by itself, for example at an expiry.
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    call = models.ForeignKey(
+        Call,
+        on_delete=models.PROTECT,
+        related_name="audit_entries",
+        verbose_name=_("call"),
+    )
+    # Empty when a rule or reststroke acts.
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -254,28 +275,12 @@ class AuditEntry(models.Model):
         related_name="reststroke_audit_entries",
         verbose_name=_("actor"),
     )
-    request = models.ForeignKey(
-        ProposedAction,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="audit_entries",
-        verbose_name=_("request"),
-    )
-    run = models.ForeignKey(
-        AgentRun,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="audit_entries",
-        verbose_name=_("run"),
-    )
     rule = models.CharField(_("rule"), max_length=255, blank=True)
-    # Both are empty for a refused decision, which changes no status.
+    # Empty for a new call.
     old_status = models.CharField(_("old status"), max_length=32, blank=True)
-    new_status = models.CharField(_("new status"), max_length=32, blank=True)
+    new_status = models.CharField(_("new status"), max_length=32)
     # A code, never a free text.
-    reason_code = models.CharField(_("reason code"), max_length=100, blank=True)
+    reason_code = models.CharField(_("reason code"), max_length=64, blank=True)
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
 
     class Meta:
