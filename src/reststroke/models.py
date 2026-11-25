@@ -562,3 +562,49 @@ class Rule(models.Model):
             )
         if errors:
             raise ValidationError(errors)
+
+
+class RuleActivation(models.Model):
+    """A record of who activated the waiting text of a rule (#133).
+
+    Records are only added, by contract: the model does not refuse a change or
+    a deletion. A record cites the rule by its pk as text, as an audit entry
+    does, and copies no rule text. PROTECT keeps the records when a user is
+    deleted. ``by_superuser_alone`` is true when a superuser activated the text
+    that they wrote themselves; the constraint ties it to the actor and the
+    author.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    rule = models.CharField(_("rule"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_rule_activations",
+        verbose_name=_("person who activated"),
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_activated_rule_texts",
+        verbose_name=_("author of the text"),
+    )
+    by_superuser_alone = models.BooleanField(_("activated by a superuser alone"))
+
+    class Meta:
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(by_superuser_alone=True, actor=models.F("author"))
+                | (
+                    models.Q(by_superuser_alone=False)
+                    & ~models.Q(actor=models.F("author"))
+                ),
+                name="reststroke_activation_alone_means_actor_is_author",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("rule activation")
+        verbose_name_plural = _("rule activations")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

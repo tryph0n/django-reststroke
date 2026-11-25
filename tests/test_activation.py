@@ -1,11 +1,25 @@
+import threading
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.db import IntegrityError, connection, transaction
+from django.db.models import ProtectedError
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
+from reststroke import activations
+from reststroke.activations import (
+    AUTHOR_CANNOT_ACTIVATE,
+    NO_RIGHT_TO_WRITE_RULES,
+    NOTHING_WAITS,
+    TEXT_CHANGED,
+    ActivationRefused,
+    activate_rule,
+)
 from reststroke.admin import RuleAdmin
-from reststroke.models import Agent, Call, Rule, RuleRight, Tool
+from reststroke.models import Agent, Call, Rule, RuleActivation, RuleRight, Tool
 
 pytestmark = pytest.mark.django_db
 
@@ -178,3 +192,235 @@ def test_a_save_with_no_change_keeps_the_author(tool, writer, second_writer):
     assert response.status_code == 302
     active.refresh_from_db()
     assert active.proposed_by is None
+
+
+def waiting_rule(tool, author, effect=ACCEPT, **fields):
+    return Rule.objects.create(
+        tool=tool, proposed_effect=effect, proposed_by=author, **fields
+    )
+
+
+def activate(rule, user):
+    return activate_rule(
+        rule,
+        user,
+        effect=rule.proposed_effect,
+        argument=rule.proposed_argument,
+        value=rule.proposed_value,
+        daily_budget=rule.proposed_daily_budget,
+    )
+
+
+def assert_refused(rule, user, code, **seen):
+    before = in_force(rule)
+    author = rule.proposed_by
+    with pytest.raises(ActivationRefused) as refused:
+        if seen:
+            activate_rule(
+                rule,
+                user,
+                **{
+                    "effect": rule.proposed_effect,
+                    "argument": rule.proposed_argument,
+                    "value": rule.proposed_value,
+                    "daily_budget": rule.proposed_daily_budget,
+                    **seen,
+                },
+            )
+        else:
+            activate(rule, user)
+    assert refused.value.reason_code == code
+    assert in_force(rule) == before
+    assert rule.proposed_by == author
+    assert not RuleActivation.objects.exists()
+
+
+def test_a_second_person_activates_a_rule_and_the_record_names_them(
+    gate, known, tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer, proposed_argument="query", proposed_value="été")
+    before = timezone.now()
+
+    record = activate(rule, second_writer)
+
+    after = timezone.now()
+    rule.refresh_from_db()
+    assert in_force(rule) == (ACCEPT, "query", "été", None)
+    assert rule.proposed_by is None
+    assert RuleActivation.objects.get() == record
+    assert record.rule == str(rule.pk)
+    assert record.actor == second_writer
+    assert record.author == writer
+    assert record.by_superuser_alone is False
+    assert before <= record.created_at <= after
+    assert arrive(gate) == "yes"
+    assert Call.objects.get().audit_entries.get().rule == str(rule.pk)
+
+
+def test_the_author_cannot_activate_their_rule(tool, writer):
+    rule = waiting_rule(tool, writer)
+    assert_refused(rule, writer, AUTHOR_CANNOT_ACTIVATE)
+
+
+@pytest.mark.parametrize("kind", ["other tool", "no group", "inactive"])
+def test_without_the_right_to_write_rules_on_its_tool_nobody_activates_a_rule(
+    tool, writer, kind
+):
+    rule = waiting_rule(tool, writer)
+    if kind == "other tool":
+        user = make_staff("elsewhere", Tool.objects.create(server="web", name="fetch"))
+    elif kind == "no group":
+        user = make_staff("nobody")
+    else:
+        user = make_staff("inactive", tool)
+        user.is_active = False
+        user.save()
+    assert_refused(rule, user, NO_RIGHT_TO_WRITE_RULES)
+
+
+def test_an_activation_with_nothing_waiting_is_refused(tool, writer, second_writer):
+    rule = Rule.objects.create(tool=tool, effect=ACCEPT, proposed_effect=ACCEPT)
+    assert_refused(rule, second_writer, NOTHING_WAITS)
+
+    waiting = waiting_rule(tool, writer)
+    activate(waiting, second_writer)
+    waiting.refresh_from_db()
+    count = RuleActivation.objects.count()
+    with pytest.raises(ActivationRefused) as refused:
+        activate(waiting, second_writer)
+    assert refused.value.reason_code == NOTHING_WAITS
+    assert RuleActivation.objects.count() == count
+
+
+@pytest.mark.parametrize(
+    ("field", "seen"),
+    [
+        ("effect", REFUSE),
+        ("argument", "other"),
+        ("value", "other"),
+        ("daily_budget", 9),
+    ],
+)
+def test_an_activation_of_a_text_that_changed_is_refused(
+    tool, writer, second_writer, field, seen
+):
+    rule = waiting_rule(
+        tool,
+        writer,
+        proposed_argument="query",
+        proposed_value="été",
+        proposed_daily_budget=5,
+    )
+    assert_refused(rule, second_writer, TEXT_CHANGED, **{field: seen})
+
+
+def test_a_superuser_activates_their_own_rule_alone(tool, admin_user):
+    rule = waiting_rule(tool, admin_user)
+
+    record = activate(rule, admin_user)
+
+    assert RuleActivation.objects.get() == record
+    assert record.actor == record.author == admin_user
+    assert record.by_superuser_alone is True
+    assert in_force(rule)[0] == ACCEPT
+
+
+def test_a_superuser_who_activates_the_rule_of_another_person_is_not_alone(
+    tool, writer, admin_user
+):
+    rule = waiting_rule(tool, writer)
+
+    record = activate(rule, admin_user)
+
+    assert record.actor == admin_user
+    assert record.author == writer
+    assert record.by_superuser_alone is False
+
+
+def test_the_database_refuses_a_lone_activation_without_its_mark(writer, admin_user):
+    for actor, author, alone in [(writer, writer, False), (admin_user, writer, True)]:
+        with pytest.raises(IntegrityError), transaction.atomic():
+            RuleActivation.objects.create(
+                rule="1", actor=actor, author=author, by_superuser_alone=alone
+            )
+    assert not RuleActivation.objects.exists()
+
+
+def test_a_budget_change_waits_for_activation(tool, writer, second_writer):
+    rule = Rule.objects.create(
+        tool=tool,
+        effect=ACCEPT,
+        daily_budget=5,
+        proposed_effect=ACCEPT,
+        proposed_daily_budget=5,
+    )
+    response = login(writer).post(
+        admin_url("change", rule.pk), rule_data(tool, "accept", daily_budget=1)
+    )
+    assert response.status_code == 302
+    assert in_force(rule)[3] == 5
+
+    activate(rule, second_writer)
+
+    assert in_force(rule)[3] == 1
+
+
+def test_an_activation_record_stays_when_its_rule_is_deleted(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer)
+    activate(rule, second_writer)
+    pk = rule.pk
+    rule.delete()
+    assert RuleActivation.objects.get().rule == str(pk)
+
+
+@pytest.mark.parametrize("who", ["actor", "author"])
+def test_a_person_named_by_an_activation_record_cannot_be_deleted(
+    tool, writer, second_writer, who
+):
+    activate(waiting_rule(tool, writer), second_writer)
+    with pytest.raises(ProtectedError):
+        (second_writer if who == "actor" else writer).delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_activations_at_the_same_time_count_once(tool, writer, monkeypatch):
+    first = make_staff("first", tool)
+    second = make_staff("second", tool)
+    rule = waiting_rule(tool, writer)
+    barrier = threading.Barrier(2, timeout=1)
+    original = activations.can_write_rules
+
+    def check_then_wait(user, target):
+        result = original(user, target)
+        try:
+            barrier.wait()
+        except threading.BrokenBarrierError:
+            pass
+        return result
+
+    monkeypatch.setattr(activations, "can_write_rules", check_then_wait)
+    results = []
+
+    def run(user):
+        try:
+            results.append(activate(rule, user))
+        except Exception as error:  # noqa: BLE001
+            results.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=run, args=(user,)) for user in (first, second)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert not any(thread.is_alive() for thread in threads)
+
+    won = [item for item in results if isinstance(item, RuleActivation)]
+    lost = [item for item in results if isinstance(item, ActivationRefused)]
+    assert len(won) == 1
+    assert len(lost) == 1
+    assert lost[0].reason_code == NOTHING_WAITS
+    assert RuleActivation.objects.count() == 1

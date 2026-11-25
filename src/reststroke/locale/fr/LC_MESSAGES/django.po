@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 15:31+0000\n"
+"POT-Creation-Date: 2026-11-25 15:35+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -257,6 +257,21 @@ msgstr ""
 
 msgid "Only an \"accept\" rule has a daily budget."
 msgstr "Seule une règle « Accepter » a un budget quotidien."
+
+msgid "person who activated"
+msgstr "personne qui a activé"
+
+msgid "author of the text"
+msgstr "auteur du texte"
+
+msgid "activated by a superuser alone"
+msgstr "activée par un superutilisateur seul"
+
+msgid "rule activation"
+msgstr "activation de règle"
+
+msgid "rule activations"
+msgstr "activations de règle"
 
 msgctxt "call status"
 msgid "Pending"
