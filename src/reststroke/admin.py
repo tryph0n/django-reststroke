@@ -41,6 +41,11 @@ from reststroke.models import (
     ToolMarkEntry,
 )
 from reststroke.rights import can_decide, can_write_rules, rule_tools
+from reststroke.rules import (
+    DAILY_BUDGET_USED_UP,
+    RULE_EVALUATION_FAILED,
+    SENDS_DATA_OUT,
+)
 from reststroke.statuses import CallStatus
 
 
@@ -357,6 +362,48 @@ _DECISION_DONE = {
 }
 
 
+_NO_RULE_TEXT = _("No rule decides this call, so a person decides.")
+_ASKED_TEXT = _("Rule %(rule)s asks a person to decide.")
+_WAIT_TEXTS = {
+    RULE_EVALUATION_FAILED: _(
+        "Rule %(rule)s could not compare its argument, so a person decides."
+    ),
+    SENDS_DATA_OUT: _(
+        "Rule %(rule)s accepts this call, but its tool sends data out, "
+        "so a person decides."
+    ),
+    DAILY_BUDGET_USED_UP: _(
+        "Rule %(rule)s accepts this call, but its daily budget is used up, "
+        "so a person decides."
+    ),
+    FINGERPRINT_MISMATCH: _(
+        "The call changed after it was accepted, so it waits again."
+    ),
+}
+
+
+def _why_it_waits(call: Call) -> str:
+    """Return the plain text that says why the call waits, or "" if no entry says it.
+
+    The entry is the last one that made the call wait: its arrival, or a
+    forward that sent it back to pending. A code with no text shows the code.
+    """
+    entry = (
+        call.audit_entries.filter(new_status=CallStatus.PENDING)
+        .exclude(old_status=CallStatus.PENDING)
+        .last()
+    )
+    if entry is None:
+        return ""
+    if not entry.reason_code:
+        text = _ASKED_TEXT if entry.rule else _NO_RULE_TEXT
+    elif entry.reason_code in _WAIT_TEXTS:
+        text = _WAIT_TEXTS[entry.reason_code]
+    else:
+        return entry.reason_code
+    return str(text) % {"rule": entry.rule}
+
+
 def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     """Return the label and the text of each field that the fingerprint covers.
 
@@ -531,5 +578,6 @@ class CallAdmin(_ReadOnlyAdmin):
                 call.arguments, ensure_ascii=False, indent=2, sort_keys=True
             ),
             "fingerprint": fingerprint,
+            "why_it_waits": _why_it_waits(call),
         }
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)

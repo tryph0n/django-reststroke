@@ -2,6 +2,10 @@
 {% load i18n %}
 
 {% block content %}
+{% if why_it_waits %}
+<h2>{% translate "Why the call waits" %}</h2>
+<p>{{ why_it_waits }}</p>
+{% endif %}
 <table>
   <tbody>
     {% for label, text in rows %}

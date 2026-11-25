@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 18:27+0000\n"
+"POT-Creation-Date: 2026-11-25 18:38+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -56,6 +56,37 @@ msgstr "L'appel est accepté."
 
 msgid "The call is refused."
 msgstr "L'appel est refusé."
+
+msgid "No rule decides this call, so a person decides."
+msgstr "Aucune règle ne décide cet appel : une personne décide."
+
+#, python-format
+msgid "Rule %(rule)s asks a person to decide."
+msgstr "La règle %(rule)s demande qu'une personne décide."
+
+#, python-format
+msgid "Rule %(rule)s could not compare its argument, so a person decides."
+msgstr ""
+"La règle %(rule)s n'a pas pu comparer son argument : une personne décide."
+
+#, python-format
+msgid ""
+"Rule %(rule)s accepts this call, but its tool sends data out, so a person "
+"decides."
+msgstr ""
+"La règle %(rule)s accepte cet appel, mais son outil envoie des données à "
+"l'extérieur : une personne décide."
+
+#, python-format
+msgid ""
+"Rule %(rule)s accepts this call, but its daily budget is used up, so a "
+"person decides."
+msgstr ""
+"La règle %(rule)s accepte cet appel, mais son budget du jour est épuisé : "
+"une personne décide."
+
+msgid "The call changed after it was accepted, so it waits again."
+msgstr "L'appel a changé après son acceptation : il attend de nouveau."
 
 msgid "Accept a call"
 msgstr "Accepter un appel"
@@ -355,6 +386,9 @@ msgstr "Accepter"
 msgctxt "decision"
 msgid "Refuse"
 msgstr "Refuser"
+
+msgid "Why the call waits"
+msgstr "Pourquoi l'appel attend"
 
 msgid "Reason (sent back to the agent with the refusal)"
 msgstr "Motif (renvoyé à l'agent avec le refus)"
