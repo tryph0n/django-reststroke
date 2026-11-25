@@ -3,7 +3,9 @@ from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth import get_user_model
 
+from reststroke.models import Agent, AgentSession, Call
 from reststroke.utils.fingerprint import compute_fingerprint
 
 DEADLINE = datetime(2026, 1, 2, 4, 4, 5, 6, tzinfo=timezone(timedelta(hours=1)))
@@ -124,3 +126,27 @@ def test_bool_is_not_an_int():
 
 def test_lone_surrogate_gives_a_result():
     assert re.fullmatch(r"[0-9a-f]{64}", fingerprint(message="\ud800"))
+
+
+def test_fingerprint_survives_a_database_round_trip(db):
+    requester = get_user_model().objects.create_user("requester")
+    agent = Agent.objects.create(name="agent")
+    session = AgentSession.objects.create(agent=agent, reference="session-1")
+    call = Call.objects.create(
+        agent=agent,
+        requester=requester,
+        tool_name="search",
+        server_name="docs",
+        arguments={"z": {"b": 1e16, "a": [-0.0, 2.0]}, "a": "café été"},
+        requester_message="mé",
+        justification="j",
+        evidence="e",
+        session=session,
+        origin_reference="origin-1",
+        deadline=DEADLINE,
+    )
+    call.fingerprint = call.compute_fingerprint()
+    call.save()
+    stored = call.fingerprint
+    call.refresh_from_db()
+    assert call.compute_fingerprint() == stored
