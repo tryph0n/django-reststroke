@@ -500,7 +500,7 @@ def test_a_come_back_with_reststroke_stopped_or_late_refuses(stub, docs, web, ca
     assert tool_calls(docs, web) == []
 
 
-TOOL_UNAVAILABLE = {"answer": "no", "error": "tool_unavailable"}
+FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
 
 
 def assert_no_tool_secret(result, docs):
@@ -541,7 +541,7 @@ def test_a_stopped_tool_after_a_come_back_gives_a_fixed_refusal(stub, docs, web)
     docs.stop()
     result = session.come_back(handle)
 
-    assert agent_text(result) == TOOL_UNAVAILABLE
+    assert agent_text(result) == FORWARD_FAILED
     assert_no_tool_secret(result, docs)
     again = session.come_back(handle)
     assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
@@ -553,7 +553,7 @@ def test_a_stopped_tool_at_arrival_gives_a_fixed_refusal(stub, docs, web):
 
     result = call_gate(make_config(stub.url, docs, web))
 
-    assert agent_text(result) == TOOL_UNAVAILABLE
+    assert agent_text(result) == FORWARD_FAILED
     assert_no_tool_secret(result, docs)
 
 

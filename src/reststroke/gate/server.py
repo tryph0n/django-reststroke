@@ -31,7 +31,7 @@ REQUIRED_FIELDS = ("agent", "requester", "session_reference", "origin_reference"
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
 
 ANSWER_TOOL = "reststroke-answer"
-TOOL_UNAVAILABLE = "tool_unavailable"
+FORWARD_FAILED = "forward_failed"
 TOOL_ERROR_TEXT = "The tool returned an error."
 PENDING_NEXT = (
     f"Call {ANSWER_TOOL} with this handle later, to learn if a person accepted "
@@ -98,7 +98,7 @@ class GateMiddleware(Middleware):
                 return await call_next(context)
             except Exception as error:  # noqa: BLE001
                 _log_forward_failure(self.server_name, error)
-                raise _refuse(error=TOOL_UNAVAILABLE) from None
+                raise _refuse(error=FORWARD_FAILED) from None
         if answer.answer == "pending":
             kept = KeptCall(
                 self.server_name, context.message.name, arguments, answer.call
@@ -120,16 +120,17 @@ class GateMiddleware(Middleware):
 async def _forward(server: ToolServer, kept: KeptCall) -> ToolResult:
     """Send a call to its tool server, with no ``_meta`` of the agent.
 
-    A tool error reaches the agent with the text of the tool. A failure to
-    reach the tool gives a fixed refusal, with no error text: it may carry the
-    URL of the tool server.
+    A tool error reaches the agent with the text of the tool. A forward
+    that gives no result gives a fixed refusal, with no error text: it may carry
+    the URL of the tool server. The call may have run, so it is never forwarded
+    again.
     """
     try:
         async with Client(tool_transport(server)) as client:
             result = await client.call_tool_mcp(kept.tool, kept.arguments)
     except Exception as error:  # noqa: BLE001
         _log_forward_failure(server.name, error)
-        raise _refuse(error=TOOL_UNAVAILABLE) from None
+        raise _refuse(error=FORWARD_FAILED) from None
     if result.is_error:
         text = "".join(block.text for block in result.content if hasattr(block, "text"))
         raise ToolError(text or TOOL_ERROR_TEXT)
