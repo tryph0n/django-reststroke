@@ -23,3 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session and its audit entry in one transaction, and answers "pending" at
   once. A request that names an unknown agent, requester or tool, or that lacks
   a field, gets a JSON error and stores nothing (ADR-004).
+- Later answer for a gate: a JSON `GET` on `calls/<id>/` of `reststroke.urls`
+  answers "pending" before a decision, "yes" after a person accepts the call,
+  and "no" with only the reason of the person after a refusal. An unknown
+  identifier gets the JSON error `unknown_call` (ADR-004).

@@ -8,4 +8,5 @@ app_name = "reststroke"
 
 urlpatterns = [
     path("calls/", views.arrival, name="arrival"),
+    path("calls/<str:call_id>/", views.answer, name="answer"),
 ]

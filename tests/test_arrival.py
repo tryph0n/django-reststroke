@@ -3,11 +3,21 @@ import urllib.request
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.db import DatabaseError
 from django.test import Client
 from django.urls import reverse
 
-from reststroke.models import Agent, AgentSession, AuditEntry, Call, Tool
+from reststroke.decisions import decide
+from reststroke.models import (
+    Agent,
+    AgentSession,
+    AuditEntry,
+    Call,
+    Decision,
+    DecisionRight,
+    Tool,
+)
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -74,6 +84,15 @@ def tool():
 
 
 @pytest.fixture
+def decider(tool):
+    group = Group.objects.create(name="deciders")
+    DecisionRight.objects.create(tool=tool, group=group)
+    user = get_user_model().objects.create_user("decider")
+    user.groups.add(group)
+    return user
+
+
+@pytest.fixture
 def known(agent, other_agent, requester, tool):
     return agent
 
@@ -86,19 +105,23 @@ def without(key):
     return {name: value for name, value in BODY.items() if name != key}
 
 
-def assert_nothing_stored():
-    assert not Call.objects.exists()
-    assert not AgentSession.objects.exists()
-    assert not AuditEntry.objects.exists()
+def ask(gate, call_id):
+    return gate.get(reverse("reststroke:answer", args=[call_id]))
 
 
-def test_a_call_arrives_as_pending_with_all_its_fields(gate, url, known):
-    response = send(gate, url, BODY)
+def http_json(live_server, path, body=None):
+    request = urllib.request.Request(
+        live_server.url + path,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={} if body is None else {"Content-Type": "application/json"},
+        method="GET" if body is None else "POST",
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=10) as response:
+        return response.status, json.loads(response.read())
 
-    call = Call.objects.get()
-    assert response.status_code == 201
-    assert response["Content-Type"] == "application/json"
-    assert response.json() == {"call": str(call.pk), "answer": "pending"}
+
+def assert_stored_as_sent(call):
     assert call.agent.name == "assistant"
     assert call.requester.get_username() == "requester"
     assert call.tool == Tool.objects.get(server="docs", name="search")
@@ -116,6 +139,22 @@ def test_a_call_arrives_as_pending_with_all_its_fields(gate, url, known):
     assert call.rights_class == ""
     assert len(call.fingerprint) == 64
     assert call.fingerprint == call.compute_fingerprint()
+
+
+def assert_nothing_stored():
+    assert not Call.objects.exists()
+    assert not AgentSession.objects.exists()
+    assert not AuditEntry.objects.exists()
+
+
+def test_a_call_arrives_as_pending_with_all_its_fields(gate, url, known):
+    response = send(gate, url, BODY)
+
+    call = Call.objects.get()
+    assert response.status_code == 201
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == {"call": str(call.pk), "answer": "pending"}
+    assert_stored_as_sent(call)
     entry = AuditEntry.objects.get()
     assert entry.call == call
     assert entry.actor is None
@@ -268,19 +307,113 @@ def test_an_audit_entry_that_cannot_be_written_cancels_the_arrival(
 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_http_request_stores_the_call(live_server, url, known):
-    request = urllib.request.Request(
-        live_server.url + url,
-        data=json.dumps(BODY).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-
-    with opener.open(request, timeout=10) as response:
-        status = response.status
-        answer = json.loads(response.read())
+    status, answer = http_json(live_server, url, BODY)
 
     call = Call.objects.get()
     assert status == 201
     assert answer == {"call": str(call.pk), "answer": "pending"}
     assert call.status == CallStatus.PENDING
+
+
+def test_a_person_accepts_and_the_gate_gets_yes(gate, url, known, decider):
+    assert send(gate, url, BODY).json()["answer"] == "pending"
+    call = Call.objects.get()
+    assert_stored_as_sent(call)
+
+    decide(call, decider, Decision.Outcome.ACCEPTED, reason="reason-7f3a")
+    response = ask(gate, call.pk)
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == {"call": str(call.pk), "answer": "yes"}
+
+
+@pytest.mark.parametrize("reason", ["reason-7f3a", ""])
+def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(
+    gate, url, known, decider, reason
+):
+    send(gate, url, BODY)
+    call = Call.objects.get()
+
+    decide(call, decider, Decision.Outcome.REFUSED, reason=reason)
+
+    assert ask(gate, call.pk).json() == {
+        "call": str(call.pk),
+        "answer": "no",
+        "reason": reason,
+    }
+
+
+def test_before_any_decision_the_answer_is_pending(gate, url, known):
+    send(gate, url, BODY)
+    call = Call.objects.get()
+
+    for _ in range(2):
+        response = ask(gate, call.pk)
+        assert response.status_code == 200
+        assert response.json() == {"call": str(call.pk), "answer": "pending"}
+        assert "no-store" in response["Cache-Control"]
+
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert AuditEntry.objects.count() == 1
+    assert not Decision.objects.exists()
+
+
+def test_the_decision_on_one_call_leaves_the_identical_call_pending(
+    gate, url, known, decider
+):
+    first = send(gate, url, BODY).json()["call"]
+    second = send(gate, url, BODY).json()["call"]
+
+    decide(Call.objects.get(pk=first), decider, Decision.Outcome.ACCEPTED)
+
+    assert ask(gate, first).json()["answer"] == "yes"
+    assert ask(gate, second).json()["answer"] == "pending"
+    assert Call.objects.get(pk=second).status == CallStatus.PENDING
+
+
+def test_with_no_the_gate_gets_the_reason_and_no_other_fact(gate, url, known, decider):
+    send(gate, url, BODY)
+    decide(Call.objects.get(), decider, Decision.Outcome.REFUSED, reason="reason-7f3a")
+
+    response = ask(gate, Call.objects.get().pk)
+
+    assert response.json().keys() == {"call", "answer", "reason"}
+    assert "decider" not in response.content.decode()
+
+
+@pytest.mark.parametrize("identifier", ["next", "abc", "9" * 30])
+def test_an_unknown_call_gets_unknown_call(gate, url, known, identifier):
+    send(gate, url, BODY)
+    if identifier == "next":
+        identifier = str(Call.objects.get().pk + 1)
+
+    response = ask(gate, identifier)
+
+    assert response.status_code == 404
+    assert response.json() == {"error": "unknown_call"}
+
+
+def test_a_post_on_the_answer_is_not_allowed(gate, url, known):
+    send(gate, url, BODY)
+    call = Call.objects.get()
+
+    response = Client().post(reverse("reststroke:answer", args=[call.pk]))
+
+    assert response.status_code == 405
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_real_http_request_gets_the_answer(live_server, url, known, decider):
+    status, _ = http_json(live_server, url, BODY)
+    call = Call.objects.get()
+    assert status == 201
+
+    decide(call, decider, Decision.Outcome.ACCEPTED)
+    status, answer = http_json(live_server, f"{url}{call.pk}/")
+
+    assert status == 200
+    assert answer == {"call": str(call.pk), "answer": "yes"}
