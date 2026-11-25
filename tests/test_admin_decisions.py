@@ -362,3 +362,87 @@ def test_an_unknown_call_is_not_found(decider, pk):
         url = reverse(f"admin:reststroke_call_{outcome}", args=[pk])
         assert client.get(url).status_code == 404
         assert client.post(url, {"fingerprint": "x"}).status_code == 404
+
+
+CHANGED_MESSAGE = (
+    "Cet appel a changé depuis son arrivée : il ne peut pas être accepté, "
+    "seulement refusé. Relisez-le avant de le refuser."
+)
+
+
+def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
+    Call.objects.filter(pk=call.pk).update(justification="changed")
+    call.refresh_from_db()
+    client = client_of(decider)
+    response = client.get(accept_url(call))
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    page = client.get(response.url)
+    assert page.status_code == 200
+    fingerprint = page_fingerprint(page)
+    assert fingerprint == call.compute_fingerprint()
+    assert fingerprint != call.fingerprint
+    response = client.post(accept_url(call), {"fingerprint": fingerprint})
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+    assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
+    client.get(response.url)
+    response = client.post(refuse_url(call), {"fingerprint": fingerprint})
+    assert page_messages(response) == [REFUSED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+
+
+def test_a_call_changed_after_acceptance_waits_again_and_can_be_refused(call, decider):
+    client = client_of(decider)
+    response = client.post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+    client.get(response.url)
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed"})
+    forwarded = Client().post(
+        reverse("reststroke:forward", args=[call.pk]),
+        {},
+        content_type="application/json",
+    )
+    assert forwarded.json()["answer"] == "pending"
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    response = client.get(accept_url(call))
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    client.get(response.url)
+    response = client.post(
+        refuse_url(call),
+        {"fingerprint": call.compute_fingerprint(), "reason": "Changed"},
+    )
+    assert page_messages(response) == [REFUSED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    answer = Client().get(reverse("reststroke:answer", args=[call.pk]))
+    assert answer.json() == {
+        "call": str(call.pk),
+        "answer": "no",
+        "reason": "Changed",
+    }
+
+
+def test_a_stale_refuse_page_is_refused(call, decider):
+    client = client_of(decider)
+    stale = page_fingerprint(client.get(refuse_url(call)))
+    Call.objects.filter(pk=call.pk).update(justification="changed")
+    response = client.post(refuse_url(call), {"fingerprint": stale})
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert last_entry(call).reason_code == FINGERPRINT_MISMATCH

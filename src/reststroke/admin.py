@@ -477,6 +477,7 @@ class CallAdmin(_ReadOnlyAdmin):
         if not self.has_view_permission(request, call):
             raise PermissionDenied
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
+        refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
         if request.method == "POST":
             reason = ""
             if outcome == Decision.Outcome.REFUSED:
@@ -495,6 +496,8 @@ class CallAdmin(_ReadOnlyAdmin):
                     str(_DECISION_MESSAGES[refused.reason_code]),
                     messages.ERROR,
                 )
+                if refused.reason_code == FINGERPRINT_MISMATCH:
+                    return HttpResponseRedirect(refuse_url)
             else:
                 self.message_user(
                     request, str(_DECISION_DONE[outcome]), messages.SUCCESS
@@ -508,6 +511,12 @@ class CallAdmin(_ReadOnlyAdmin):
             )
             return HttpResponseRedirect(change_url)
         accepting = outcome == Decision.Outcome.ACCEPTED
+        fingerprint = call.compute_fingerprint()
+        if accepting and call.fingerprint != fingerprint:
+            self.message_user(
+                request, str(_DECISION_MESSAGES[FINGERPRINT_MISMATCH]), messages.ERROR
+            )
+            return HttpResponseRedirect(refuse_url)
         context = {
             **self.admin_site.each_context(request),
             "title": _("Accept a call") if accepting else _("Refuse a call"),
@@ -521,6 +530,6 @@ class CallAdmin(_ReadOnlyAdmin):
             "arguments": json.dumps(
                 call.arguments, ensure_ascii=False, indent=2, sort_keys=True
             ),
-            "fingerprint": call.compute_fingerprint(),
+            "fingerprint": fingerprint,
         }
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)
