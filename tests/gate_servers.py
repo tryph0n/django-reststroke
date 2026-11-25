@@ -4,6 +4,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import uvicorn
+from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
+from fastmcp.server.dependencies import get_http_headers
+from fastmcp.server.middleware import Middleware
+
 
 class StubReststroke:
     """A stand-in for the two routes of reststroke, on 127.0.0.1 in a thread.
@@ -72,3 +78,69 @@ def closed_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
+
+
+class FakeToolServer:
+    """A tool server over HTTP on 127.0.0.1 in a thread, with one tool ``search``.
+
+    A middleware records each call that reaches the tool: the tool name, the raw
+    arguments, the keys of the request ``_meta`` and the request headers. A call
+    without ``Authorization: Bearer <key>`` gets a tool error and is not recorded
+    as a call to the tool.
+    """
+
+    def __init__(self, name, key):
+        self.name = name
+        self.key = key
+        self.calls = []
+        fake = self
+        mcp = FastMCP(name)
+
+        class Record(Middleware):
+            async def on_call_tool(self, context, call_next):
+                headers = get_http_headers(include_all=True)
+                if headers.get("authorization") != f"Bearer {fake.key}":
+                    raise ToolError("not authorized")
+                meta = context.fastmcp_context.request_context.meta
+                fake.calls.append(
+                    {
+                        "tool": context.message.name,
+                        "arguments": context.message.arguments,
+                        "meta": dict(meta or {}),
+                        "headers": headers,
+                    }
+                )
+                return await call_next(context)
+
+        mcp.add_middleware(Record())
+
+        @mcp.tool
+        def search(
+            query: str,
+            limit: int = 1,
+            ratio: float = 0.0,
+            filters: dict | None = None,
+            tags: list[str] | None = None,
+        ) -> str:
+            return f"found {query} on {name}"
+
+        port = closed_port()
+        self.url = f"http://127.0.0.1:{port}/mcp"
+        config = uvicorn.Config(
+            mcp.http_app(), host="127.0.0.1", port=port, log_level="error"
+        )
+        self.server = uvicorn.Server(config)
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        deadline = time.monotonic() + 15
+        while not self.server.started:
+            if time.monotonic() > deadline:
+                raise RuntimeError("the fake tool server did not start")
+            time.sleep(0.02)
+        return self
+
+    def __exit__(self, *exc):
+        self.server.should_exit = True
+        self.thread.join()

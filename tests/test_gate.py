@@ -1,0 +1,310 @@
+import asyncio
+import json
+import subprocess
+import sys
+import time
+
+import pytest
+from django.contrib.auth import get_user_model
+from fastmcp import Client
+from fastmcp.client.transports import StreamableHttpTransport
+from gate_servers import FakeToolServer, StubReststroke, closed_port
+
+from reststroke.gate.config import GateConfig, ToolServer
+from reststroke.gate.server import META_PREFIX, build_gate
+from reststroke.models import Agent, Call, Tool
+
+DOCS_KEY = "docs-key-7f3a"
+WEB_KEY = "web-key-7f3a"
+REFUSAL = {"answer": "no", "error": "no_answer"}
+FIELDS = {
+    "agent": "assistant",
+    "requester": "requester",
+    "session_reference": "session-7f3a",
+    "origin_reference": "origin-7f3a",
+    "requester_message": "text-message-7f3a",
+    "justification": "text-justification-7f3a",
+    "evidence": "text-evidence-7f3a",
+}
+META = {META_PREFIX + name: value for name, value in FIELDS.items()}
+ARGUMENTS = {"query": "été", "limit": 10}
+YES = {"call": "42", "answer": "yes"}
+
+
+@pytest.fixture
+def stub():
+    with StubReststroke() as stub:
+        yield stub
+
+
+@pytest.fixture
+def docs():
+    with FakeToolServer("docs", DOCS_KEY) as server:
+        yield server
+
+
+@pytest.fixture
+def web():
+    with FakeToolServer("web", WEB_KEY) as server:
+        yield server
+
+
+def make_config(url, docs, web, time_limit=5.0, **options):
+    return GateConfig(
+        reststroke_url=url,
+        time_limit=time_limit,
+        servers=(
+            ToolServer("docs", docs.url, DOCS_KEY),
+            ToolServer("web", web.url, WEB_KEY),
+        ),
+        **options,
+    )
+
+
+def call_gate(config, tool="docs_search", arguments=ARGUMENTS, meta=META):
+    async def run():
+        async with Client(build_gate(config)) as client:
+            return await client.call_tool(
+                tool, arguments, meta=meta, raise_on_error=False
+            )
+
+    return asyncio.run(run())
+
+
+def texts(result):
+    return [block.text for block in result.content]
+
+
+def agent_text(result):
+    assert result.is_error
+    return json.loads(texts(result)[0])
+
+
+def tool_calls(*servers):
+    return [call for server in servers for call in server.calls]
+
+
+def test_yes_at_arrival_reaches_the_tool_once(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, YES)
+    arguments = {"query": "été", "limit": 10, "ratio": 1.5}
+
+    result = call_gate(make_config(stub.url, docs, web), arguments=arguments)
+
+    assert not result.is_error
+    assert texts(result) == ["found été on docs"]
+    assert len(docs.calls) == 1
+    assert docs.calls[0]["tool"] == "search"
+    assert docs.calls[0]["arguments"] == arguments
+    assert len(stub.requests) == 1
+
+
+def test_no_at_arrival_gives_the_reason(stub, docs, web):
+    body = {"call": "42", "answer": "no", "reason": "reason-7f3a"}
+    stub.set_route("POST", "/calls/", 201, body)
+
+    result = call_gate(make_config(stub.url, docs, web))
+
+    assert agent_text(result) == {"answer": "no", "reason": "reason-7f3a"}
+    assert tool_calls(docs, web) == []
+
+
+def test_pending_at_arrival_does_not_reach_the_tool(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, {"call": "42", "answer": "pending"})
+
+    result = call_gate(make_config(stub.url, docs, web))
+
+    assert agent_text(result)["answer"] == "pending"
+    assert tool_calls(docs, web) == []
+
+
+BAD_ARRIVALS = {
+    "500-no-json": (500, b"<html>boom</html>", 0),
+    "400-error": (400, {"error": "unknown_agent"}, 0),
+    "200-at-arrival": (200, YES, 0),
+    "invalid-json": (201, b"{not json", 0),
+    "a-list": (201, ["yes"], 0),
+    "unknown-answer": (201, {"call": "42", "answer": "maybe"}, 0),
+    "no-call": (201, {"answer": "yes"}, 0),
+    "late": (201, YES, 2),
+}
+
+
+@pytest.mark.parametrize("case", BAD_ARRIVALS)
+def test_a_bad_or_late_answer_refuses(stub, docs, web, case):
+    status, body, delay = BAD_ARRIVALS[case]
+    stub.set_route("POST", "/calls/", status, body, delay=delay)
+    config = make_config(stub.url, docs, web, time_limit=0.5)
+
+    started = time.monotonic()
+    result = call_gate(config)
+
+    assert time.monotonic() - started < 1.5
+    assert agent_text(result) == REFUSAL
+    assert tool_calls(docs, web) == []
+
+
+def test_a_stopped_reststroke_refuses_every_call(docs, web):
+    config = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/", docs, web)
+
+    results = [call_gate(config, tool=f"{name}_search") for name in ("docs", "web")]
+
+    assert [agent_text(result) for result in results] == [REFUSAL, REFUSAL]
+    assert tool_calls(docs, web) == []
+
+
+def test_the_tool_gets_the_exact_call(stub, docs, web):
+    arguments = {
+        "query": "éè中",
+        "limit": 10,
+        "ratio": 1.5,
+        "filters": {"tags": ["a", "b"], "after": None, "deep": {"x": [1, 2.5]}},
+        "tags": ["a", "b"],
+    }
+    stub.set_route("POST", "/calls/", 201, YES)
+
+    result = call_gate(make_config(stub.url, docs, web), arguments=arguments)
+
+    assert not result.is_error
+    assert stub.requests[0]["body"] == {
+        **FIELDS,
+        "server": "docs",
+        "tool": "search",
+        "arguments": arguments,
+    }
+    assert [call["arguments"] for call in docs.calls] == [arguments]
+    assert web.calls == []
+
+
+def test_the_tool_gets_no_reststroke_meta(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, YES)
+    meta = {**META, "com.example/trace": "trace-7f3a"}
+
+    result = call_gate(make_config(stub.url, docs, web), meta=meta)
+
+    assert not result.is_error
+    recorded = docs.calls[0]
+    assert [key for key in recorded["meta"] if key.startswith(META_PREFIX)] == []
+    assert recorded["meta"]["com.example/trace"] == "trace-7f3a"
+    assert recorded["arguments"] == ARGUMENTS
+
+
+def test_no_tool_key_leaves_the_gate(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, YES)
+    config = make_config(stub.url, docs, web)
+
+    async def run():
+        async with Client(build_gate(config)) as client:
+            tools = await client.list_tools()
+            result = await client.call_tool(
+                "docs_search", ARGUMENTS, meta=META, raise_on_error=False
+            )
+            return tools, result
+
+    tools, result = asyncio.run(run())
+
+    assert docs.calls[0]["headers"]["authorization"] == f"Bearer {DOCS_KEY}"
+    seen_by_the_agent = json.dumps([tool.model_dump(mode="json") for tool in tools])
+    seen_by_the_agent += json.dumps(result.content[0].model_dump(mode="json"))
+    seen_by_reststroke = json.dumps(stub.requests)
+    for key in (DOCS_KEY, WEB_KEY):
+        assert key not in seen_by_the_agent
+        assert key not in seen_by_reststroke
+
+
+@pytest.mark.parametrize(
+    "field", ["agent", "requester", "session_reference", "origin_reference"]
+)
+def test_a_missing_field_is_refused_before_reststroke(stub, docs, web, field):
+    stub.set_route("POST", "/calls/", 201, YES)
+    meta = {key: value for key, value in META.items() if key != META_PREFIX + field}
+
+    result = call_gate(make_config(stub.url, docs, web), meta=meta)
+
+    assert agent_text(result) == {
+        "answer": "no",
+        "error": "missing_field",
+        "field": field,
+    }
+    assert stub.requests == []
+    assert tool_calls(docs, web) == []
+
+
+def test_reststroke_error_codes_stay_in_the_gate(stub, docs, web):
+    stub.set_route("POST", "/calls/", 400, {"error": "unknown_requester"})
+
+    result = call_gate(make_config(stub.url, docs, web))
+
+    assert agent_text(result) == REFUSAL
+    assert "unknown_requester" not in "".join(texts(result))
+
+
+def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
+    stub.set_route("POST", "/calls/", 201, YES)
+    port = closed_port()
+    (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
+    (tmp_path / "web_key").write_text(WEB_KEY + "\n")
+    (tmp_path / "gate.toml").write_text(
+        f'reststroke_url = "{stub.url}"\n'
+        f"port = {port}\n"
+        f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
+        f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'
+    )
+    log = (tmp_path / "gate.log").open("w")
+    process = subprocess.Popen(
+        [sys.executable, "-m", "reststroke.gate", str(tmp_path / "gate.toml")],
+        stdout=log,
+        stderr=subprocess.STDOUT,
+    )
+
+    async def run():
+        transport = StreamableHttpTransport(
+            f"http://127.0.0.1:{port}/mcp", headers={"X-Probe": "agent"}
+        )
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                async with Client(transport) as client:
+                    return await client.call_tool(
+                        "docs_search", ARGUMENTS, meta=META, raise_on_error=False
+                    )
+            except Exception:
+                if time.monotonic() > deadline or process.poll() is not None:
+                    raise
+                await asyncio.sleep(0.2)
+
+    try:
+        result = asyncio.run(run())
+    finally:
+        process.terminate()
+        process.wait(timeout=15)
+        log.close()
+
+    assert not result.is_error
+    headers = docs.calls[0]["headers"]
+    assert headers["authorization"] == f"Bearer {DOCS_KEY}"
+    assert "x-probe" not in headers
+    assert (
+        f"gate listening on http://127.0.0.1:{port}/mcp"
+        in (tmp_path / "gate.log").read_text()
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_real_reststroke_stores_the_call_with_its_origin(live_server, docs, web):
+    Agent.objects.create(name="assistant")
+    get_user_model().objects.create_user("requester")
+    Tool.objects.create(server="docs", name="search")
+    arguments = {"query": "été", "ratio": 1.5, "filters": {"after": None}}
+    config = make_config(live_server.url + "/reststroke/", docs, web)
+
+    result = call_gate(config, arguments=arguments)
+
+    call = Call.objects.get()
+    assert agent_text(result)["answer"] == "pending"
+    assert call.origin_reference == "origin-7f3a"
+    assert call.requester.get_username() == "requester"
+    assert call.session.reference == "session-7f3a"
+    assert call.server_name == "docs"
+    assert call.tool_name == "search"
+    assert call.arguments == arguments
+    assert tool_calls(docs, web) == []
