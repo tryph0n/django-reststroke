@@ -11,6 +11,7 @@ from django.forms import ModelChoiceField, ModelForm
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
+from django.utils import formats, timezone
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
@@ -404,6 +405,13 @@ def _why_it_waits(call: Call) -> str:
     return str(text) % {"rule": entry.rule}
 
 
+def _deadline_text(call: Call) -> str:
+    """Return the deadline in the current time zone and the active language."""
+    if call.deadline is None:
+        return ""
+    return formats.date_format(timezone.localtime(call.deadline), "DATETIME_FORMAT")
+
+
 def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     """Return the label and the text of each field that the fingerprint covers.
 
@@ -416,7 +424,7 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
         ("requester_message", call.requester_message),
         ("justification", call.justification),
         ("evidence", call.evidence),
-        ("deadline", "" if call.deadline is None else str(call.deadline)),
+        ("deadline", _deadline_text(call)),
     )
     return [(Call._meta.get_field(name).verbose_name, text) for name, text in values]
 

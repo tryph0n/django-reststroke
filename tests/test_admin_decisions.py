@@ -1,8 +1,10 @@
+import datetime
 import itertools
 import json
 import re
 
 import pytest
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.contrib.messages import get_messages
@@ -102,6 +104,10 @@ def page_messages(response):
     return [str(message) for message in get_messages(response.wsgi_request)]
 
 
+def page_levels(response):
+    return [message.level for message in get_messages(response.wsgi_request)]
+
+
 def page_fingerprint(response):
     found = re.search(
         r'<input type="hidden" name="fingerprint" value="([0-9a-f]*)">',
@@ -151,6 +157,11 @@ def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
         justification="justification-9e2b",
         evidence="evidence-5a7f",
     )
+    Call.objects.filter(pk=call.pk).update(
+        deadline=datetime.datetime(2026, 3, 14, 22, 30, tzinfo=datetime.UTC)
+    )
+    call.refresh_from_db()
+    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
     exact = escape(json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True))
     for url in (accept_url(call), refuse_url(call)):
         response = client_of(decider).get(url)
@@ -163,11 +174,21 @@ def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
             "message-4c1d",
             "justification-9e2b",
             "evidence-5a7f",
+            "14 mars 2026 23:30",
         ):
-            assert text in page
+            assert f"<td>{text}</td>" in page
         assert f"<pre>{exact}</pre>" in page
         assert page_fingerprint(response) == call.compute_fingerprint()
         assert ('name="reason"' in page) is (url == refuse_url(call))
+
+
+def test_the_pages_have_their_title_and_the_refuse_link_its_text(call, decider):
+    client = client_of(decider)
+    assert "Accepter un appel" in client.get(accept_url(call)).content.decode()
+    assert "Refuser un appel" in client.get(refuse_url(call)).content.decode()
+    page = client.get(change_url(call)).content.decode()
+    assert f'<a href="{refuse_url(call)}">Refuser</a>' in page
+    assert f'<a href="{accept_url(call)}">Accepter</a>' in page
 
 
 def test_the_page_escapes_what_the_agent_wrote(known, decider):
@@ -190,6 +211,7 @@ def test_a_person_with_the_right_accepts_a_call(call, decider):
     assert response.status_code == 302
     assert response.url == change_url(call)
     assert page_messages(response) == [ACCEPTED_MESSAGE]
+    assert page_levels(response) == [messages.SUCCESS]
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
     decision = Decision.objects.get()
@@ -202,18 +224,20 @@ def test_a_person_with_the_right_accepts_a_call(call, decider):
 def test_a_refusal_reason_reaches_the_agent(call, decider):
     client = client_of(decider)
     fingerprint = page_fingerprint(client.get(refuse_url(call)))
+    reason = "  Out of scope\n"
     response = client.post(
-        refuse_url(call), {"fingerprint": fingerprint, "reason": "Out of scope"}
+        refuse_url(call), {"fingerprint": fingerprint, "reason": reason}
     )
     assert page_messages(response) == [REFUSED_MESSAGE]
+    assert page_levels(response) == [messages.SUCCESS]
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
-    assert Decision.objects.get().reason == "Out of scope"
+    assert Decision.objects.get().reason == reason
     answer = Client().get(reverse("reststroke:answer", args=[call.pk]))
     assert answer.json() == {
         "call": str(call.pk),
         "answer": "no",
-        "reason": "Out of scope",
+        "reason": reason,
     }
 
 
@@ -266,6 +290,7 @@ def test_a_decision_without_the_right_is_refused_and_audited(call, viewer):
     assert response.status_code == 302
     assert response.url == change_url(call)
     assert page_messages(response) == [NO_RIGHT_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     entry = last_entry(call)
@@ -355,6 +380,7 @@ def test_a_decided_call_sends_the_person_back_to_its_page(call, decider):
     )
     assert response.url == change_url(call)
     assert page_messages(response) == [DECIDED_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
     assert last_entry(call).reason_code == ALREADY_DECIDED
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
@@ -365,6 +391,15 @@ def test_an_unknown_call_is_not_found(decider, pk):
     client = client_of(decider)
     for outcome in ("accept", "refuse"):
         url = reverse(f"admin:reststroke_call_{outcome}", args=[pk])
+        assert client.get(url).status_code == 404
+        assert client.post(url, {"fingerprint": "x"}).status_code == 404
+
+
+def test_an_unknown_call_is_not_found_before_the_view_permission(tool):
+    user = make_staff("blind")
+    client = client_of(user)
+    for outcome in ("accept", "refuse"):
+        url = reverse(f"admin:reststroke_call_{outcome}", args=["999999"])
         assert client.get(url).status_code == 404
         assert client.post(url, {"fingerprint": "x"}).status_code == 404
 
@@ -383,6 +418,7 @@ def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
     assert response.status_code == 302
     assert response.url == refuse_url(call)
     assert page_messages(response) == [CHANGED_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
     page = client.get(response.url)
     assert page.status_code == 200
     fingerprint = page_fingerprint(page)
