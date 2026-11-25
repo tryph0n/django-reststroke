@@ -64,7 +64,9 @@ uv run --env-file .env python demo/manage.py migrate
 uv run --env-file .env python demo/manage.py seed_demo
 ```
 
-Output: `Applying <app>.<migration>... OK` (`No migrations to apply.` on a second run), then `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients et 6 factures.` Run `seed_demo` again to reset the demo data (users alice, bob, carol, dave).
+Output: `Applying <app>.<migration>... OK` (`No migrations to apply.` on a second run), then `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, l'agent assistant-support, 4 outils et 4 règles.`
+
+Run `seed_demo` again to reset the demo data: the users alice, bob, carol and dave, the customers, the invoices, the agent `assistant-support`, its four tools, their rights and their rules. The calls and the credit notes stay. The "accept" rule of `list_customer_names` is created again, so its budget of 20 calls a day starts again.
 
 ### 7. Run the demo
 
@@ -72,7 +74,7 @@ Output: `Applying <app>.<migration>... OK` (`No migrations to apply.` on a secon
 uv run --env-file .env python demo/manage.py runserver
 ```
 
-Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: http://127.0.0.1:8000/admin/. To log in, first run `uv run --env-file .env python demo/manage.py createsuperuser`.
+Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: http://127.0.0.1:8000/admin/. Log in as `bob` or `dave` (password `demo`): they decide the calls and write the rules of the demo tools. A rule written by one waits until the other activates it (bob wrote the rule that waits). alice and carol have no access to the admin. To log in as a superuser, first run `uv run --env-file .env python demo/manage.py createsuperuser`.
 
 In a second terminal, start the task worker:
 
@@ -100,14 +102,14 @@ docker compose exec web python manage.py seed_demo
 docker compose logs -f agent
 ```
 
-The agent plays its script once at start, and the log shows one line for each call. To replay the script, run `docker compose exec agent python -m scripted_agent` (add `--run-id <id>` for a new run id). To check the isolation, run `scripts/demo_check.sh`: the agent reaches only the gate, and neither the agent nor Django (web, worker) reaches a tool or reads its key.
+The agent plays its script once at start, and the log shows one line for each call. To replay the script, run `docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp` (the default gate address reaches no gate from the agent container; add `--run-id <id>` for a new run id). To check the isolation, run `scripts/demo_check.sh`: the agent reaches only the gate, and neither the agent nor Django (web, worker) reaches a tool or reads its key.
 
 Notes:
 - An older `.env` needs the line `DEMO_TOOLS_DB_PASSWORD=...` (see `.env.example`).
 - The web service uses port 8000: stop the `runserver` of the host first.
 - The key of the tools is the file `docker/demo/billing.key`. It is committed and it is not a secret: the point is that only the gate and the tools mount it. The file must be readable by all (mode 644), because the gate and the tools run as `nobody`.
 - The tools and the gate publish no port. The tool that sends a message sends nothing: it writes a log line.
-- Until the demo data declare the agent `assistant-support` and its tools, reststroke answers "no" (`no_answer`) to each call, and the script ends with those answers.
+- The agent plays its script once at start. On a new database the demo data do not exist yet: reststroke does not know the agent and stores no call, so the gate gets no answer to its calls. The log shows `no` for steps 1, 2 and 4. Step 3 does not run, because the agent reads the note only when step 2 gets `yes`. After `seed_demo`, a replay logs `yes` for steps 1 and 2 (rules accept the reads), then `pending` for step 3 (the hidden instruction asks for `send_message`, a tool marked "sends data out") and for step 4 (the credit note). No page decides a call yet, so the agent waits up to `--wait-limit` seconds (600 by default) for each pending call. Add `--wait-limit 10` for a short run.
 
 ### 8. Run the tests and checks
 

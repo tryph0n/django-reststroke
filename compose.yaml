@@ -167,7 +167,7 @@ services:
     <<: *demo-image
     pull_policy: never
     # Plays its script once at start, then stays up: replay it with
-    # docker compose exec agent python -m scripted_agent
+    # docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
     command: python -m scripted_agent --gate-url http://gate:8100/mcp --stay
     networks:
       - agent-gate
