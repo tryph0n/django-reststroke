@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 09:13+0000\n"
+"POT-Creation-Date: 2026-11-25 09:47+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -150,6 +150,15 @@ msgstr "entrée d’audit"
 
 msgid "audit entries"
 msgstr "entrées d’audit"
+
+msgid "group"
+msgstr "groupe"
+
+msgid "right to decide"
+msgstr "droit de décider"
+
+msgid "rights to decide"
+msgstr "droits de décider"
 
 msgctxt "call status"
 msgid "Pending"

@@ -1,4 +1,4 @@
-"""The agents, their tools, sessions and calls, the decisions and the audit.
+"""The agents, their tools, sessions and calls, the decisions, the rights to decide and the audit.
 
 The content fields of a call and of its decision (``Call.arguments``,
 ``requester_message``, ``justification``, ``evidence``, ``Decision.reason``)
@@ -266,7 +266,7 @@ class Decision(models.Model):
 
 
 class AuditEntry(models.Model):
-    """An entry of the audit: the proof of a status change of a call.
+    """An entry of the audit: the proof of a status change of a call, or of a refused decision.
 
     Entries are only added, by contract: the model does not refuse a change
     or a deletion. An entry cites a call and a user by reference and copies no
@@ -304,3 +304,41 @@ class AuditEntry(models.Model):
 
     def __str__(self) -> str:
         return f"#{self.pk}"
+
+
+class DecisionRight(models.Model):
+    """The right of the members of a group to decide the calls to a tool.
+
+    One row per tool and group. The tool row gives the server, because a tool
+    is one server and one name. More metadata of a right come later as new
+    fields on this row. The right to write rules (T1.11) and the right of an
+    agent to a tool (T2.1) use the same form.
+    """
+
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.CASCADE,
+        related_name="decision_rights",
+        verbose_name=_("tool"),
+    )
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.CASCADE,
+        related_name="reststroke_decision_rights",
+        verbose_name=_("group"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("tool", "group"),
+                name="reststroke_one_decision_right_per_tool_and_group",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("right to decide")
+        verbose_name_plural = _("rights to decide")
+
+    def __str__(self) -> str:
+        return f"{self.group.name}: {self.tool}"
