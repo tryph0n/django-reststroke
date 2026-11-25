@@ -230,6 +230,17 @@ def test_a_failed_refuse_rule_stops_an_accept_rule(gate, known, tool):
     assert entry.rule == str(refuse.pk)
 
 
+def test_a_failed_rule_is_cited_before_an_ask_rule(gate, known, tool):
+    make_rule(tool, ASK)
+    failing = make_rule(tool, ACCEPT, "limit", "10")
+
+    assert arrive(gate)["answer"] == "pending"
+
+    entry = only_entry(Call.objects.get())
+    assert entry.reason_code == FAILED
+    assert entry.rule == str(failing.pk)
+
+
 def test_the_first_of_equal_rules_is_cited(gate, known, tool):
     first = make_rule(tool, REFUSE)
     make_rule(tool, REFUSE)
