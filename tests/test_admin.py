@@ -96,7 +96,7 @@ def test_the_bulk_delete_action_is_missing_and_refused(admin_client, call):
             url,
             {"action": "delete_selected", "_selected_action": [obj.pk], "post": "yes"},
         )
-        assert response.status_code in (200, 302)
+        assert response.status_code == 200
     assert Call.objects.filter(pk=call.pk).exists()
     assert AgentSession.objects.filter(pk=call.session.pk).exists()
 
@@ -131,3 +131,31 @@ def test_a_user_with_only_the_view_permission_reads_but_cannot_change(
     assert response.status_code == 403
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
+
+
+def test_the_search_of_calls_and_sessions_finds_the_right_row(admin_client, call):
+    other = Call.objects.create(
+        agent=call.agent,
+        requester=call.requester,
+        tool=None,
+        tool_name="fetch",
+        server_name="web",
+        arguments={},
+        session=call.session,
+        origin_reference="o-2",
+        fingerprint="e" * 64,
+    )
+    url = _url("call", "changelist")
+    found = admin_client.get(url, {"q": "search"}).context["cl"].result_list
+    assert list(found) == [call]
+    found = admin_client.get(url, {"q": "fetch"}).context["cl"].result_list
+    assert list(found) == [other]
+    call.tool.delete()
+    found = admin_client.get(url, {"q": "search"}).context["cl"].result_list
+    assert list(found) == [call]
+
+    url = _url("agentsession", "changelist")
+    found = admin_client.get(url, {"q": "s-1"}).context["cl"].result_list
+    assert list(found) == [call.session]
+    found = admin_client.get(url, {"q": "nothing"}).context["cl"].result_list
+    assert list(found) == []
