@@ -16,7 +16,7 @@ def main() -> None:
         config = load_config(sys.argv[1])
     except ConfigError as error:
         sys.exit(f"gate not started: {error}")
-    logger.info("gate listening on http://%s:%s/mcp", config.host, config.port)
+    logger.info("gate starting on http://%s:%s/mcp", config.host, config.port)
     build_gate(config).run(
         transport="http", show_banner=False, host=config.host, port=config.port
     )

@@ -88,7 +88,7 @@ To run the gate, the process that holds the tool keys, write a config file and s
 uv run python -m reststroke.gate gate.toml
 ```
 
-Output: `gate listening on http://127.0.0.1:8100/mcp`. Config format: header of `src/reststroke/gate/config.py`. The demo tool servers come with #130.
+Output: `gate starting on http://127.0.0.1:8100/mcp`. Config format: header of `src/reststroke/gate/config.py`. The demo tool servers come with #130.
 
 ### 8. Run the tests and checks
 

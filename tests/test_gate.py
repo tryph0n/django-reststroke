@@ -210,6 +210,24 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
         assert key not in seen_by_the_agent
         assert key not in seen_by_reststroke
 
+    other_answers = [
+        {"call": "42", "answer": "no", "reason": "reason-7f3a"},
+        {"call": "42", "answer": "pending"},
+        {"call": "42", "answer": "maybe"},
+    ]
+    for body in other_answers:
+        stub.set_route("POST", "/calls/", 201, body)
+        result = call_gate(config)
+        assert result.is_error
+        for key in (DOCS_KEY, WEB_KEY):
+            assert key not in json.dumps(texts(result))
+    stopped = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/", docs, web)
+    result = call_gate(stopped)
+    assert result.is_error
+    for key in (DOCS_KEY, WEB_KEY):
+        assert key not in json.dumps(texts(result))
+    assert len(docs.calls) == 1
+
 
 @pytest.mark.parametrize(
     "field", ["agent", "requester", "session_reference", "origin_reference"]
@@ -217,6 +235,24 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
 def test_a_missing_field_is_refused_before_reststroke(stub, docs, web, field):
     stub.set_route("POST", "/calls/", 201, YES)
     meta = {key: value for key, value in META.items() if key != META_PREFIX + field}
+
+    result = call_gate(make_config(stub.url, docs, web), meta=meta)
+
+    assert agent_text(result) == {
+        "answer": "no",
+        "error": "missing_field",
+        "field": field,
+    }
+    assert stub.requests == []
+    assert tool_calls(docs, web) == []
+
+
+@pytest.mark.parametrize(
+    "field", ["agent", "requester", "session_reference", "origin_reference"]
+)
+def test_an_empty_field_is_refused_before_reststroke(stub, docs, web, field):
+    stub.set_route("POST", "/calls/", 201, YES)
+    meta = {**META, META_PREFIX + field: ""}
 
     result = call_gate(make_config(stub.url, docs, web), meta=meta)
 
@@ -284,7 +320,7 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
     assert headers["authorization"] == f"Bearer {DOCS_KEY}"
     assert "x-probe" not in headers
     assert (
-        f"gate listening on http://127.0.0.1:{port}/mcp"
+        f"gate starting on http://127.0.0.1:{port}/mcp"
         in (tmp_path / "gate.log").read_text()
     )
 
