@@ -4,13 +4,18 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
 from reststroke.models import AuditEntry, Call, Decision
-from reststroke.rights import can_decide, can_decide_own_call
+from reststroke.rights import NO_RIGHT_TO_DECIDE, OWN_CALL_RESERVED, decision_refusal
 from reststroke.statuses import CallStatus
 
-# The user has no right to decide the calls to the tool of the call.
-NO_RIGHT_TO_DECIDE = "no_right_to_decide"
-# The tool reserves the decision of one's own call to a right that the user lacks.
-OWN_CALL_RESERVED = "own_call_reserved"
+__all__ = [
+    "ALREADY_DECIDED",
+    "FINGERPRINT_MISMATCH",
+    "NO_RIGHT_TO_DECIDE",
+    "OWN_CALL_RESERVED",
+    "DecisionRefused",
+    "decide",
+]
+
 # The call does not wait for a decision any more.
 ALREADY_DECIDED = "already_decided"
 # The fingerprint sent differs from the stored call, or the stored call differs
@@ -62,12 +67,9 @@ def decide(
     with transaction.atomic():
         locked = Call.objects.select_for_update().get(pk=call.pk)
         computed = locked.compute_fingerprint()
-        if not can_decide(user, locked.tool):
-            code = NO_RIGHT_TO_DECIDE
-        elif locked.requester_id == user.pk and not can_decide_own_call(
-            user, locked.tool
-        ):
-            code = OWN_CALL_RESERVED
+        refusal = decision_refusal(user, locked)
+        if refusal is not None:
+            code = refusal
         elif locked.status != CallStatus.PENDING:
             code = ALREADY_DECIDED
         elif fingerprint != computed or (

@@ -3,7 +3,19 @@
 from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
 
-from reststroke.models import CallRight, DecisionRight, OwnCallRight, RuleRight, Tool
+from reststroke.models import (
+    Call,
+    CallRight,
+    DecisionRight,
+    OwnCallRight,
+    RuleRight,
+    Tool,
+)
+
+# The user has no right to decide the calls to the tool of the call.
+NO_RIGHT_TO_DECIDE = "no_right_to_decide"
+# The tool reserves the decision of one's own call to a right that the user lacks.
+OWN_CALL_RESERVED = "own_call_reserved"
 
 
 def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
@@ -52,6 +64,22 @@ def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:
     if not rows.exists():
         return True
     return rows.filter(group__in=user.groups.all()).exists()
+
+
+def decision_refusal(user: AbstractUser, call: Call) -> str | None:
+    """Return the reason code that bars the user from deciding the call, or None.
+
+    ``NO_RIGHT_TO_DECIDE`` when the user cannot decide the calls to the tool of
+    the call; else ``OWN_CALL_RESERVED`` when the user is the requester and the
+    tool reserves the decision of one's own call to a right that they lack. The
+    status and the fingerprint of the call are not checked here. ``decide()``
+    and the admin both use this, so the links shown are the decisions allowed.
+    """
+    if not can_decide(user, call.tool):
+        return NO_RIGHT_TO_DECIDE
+    if call.requester_id == user.pk and not can_decide_own_call(user, call.tool):
+        return OWN_CALL_RESERVED
+    return None
 
 
 def can_write_rules(user: AbstractUser, tool: Tool | None) -> bool:

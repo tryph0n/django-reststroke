@@ -5,7 +5,6 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin import AdminSite
 from django.contrib.admin.utils import unquote
-from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models.fields.related import ForeignKey
@@ -50,9 +49,8 @@ from reststroke.models import (
     ToolMarkEntry,
 )
 from reststroke.rights import (
-    can_decide,
-    can_decide_own_call,
     can_write_rules,
+    decision_refusal,
     rule_tools,
 )
 from reststroke.rules import (
@@ -440,13 +438,6 @@ _WAIT_TEXTS = {
 }
 
 
-def _may_decide(user: AbstractUser, call: Call) -> bool:
-    """Return whether the user may decide the call, as ``decide()`` would allow."""
-    return can_decide(user, call.tool) and (
-        call.requester_id != user.pk or can_decide_own_call(user, call.tool)
-    )
-
-
 def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str:
     """Return the URL of the rule that a decision or an entry cites, or "".
 
@@ -633,7 +624,7 @@ class CallAdmin(_ReadOnlyAdmin):
         if (
             obj is not None
             and obj.status == CallStatus.PENDING
-            and _may_decide(request.user, obj)
+            and decision_refusal(request.user, obj) is None
         ):
             context["accept_url"] = reverse(
                 "admin:reststroke_call_accept", args=[obj.pk]
@@ -695,7 +686,7 @@ class CallAdmin(_ReadOnlyAdmin):
                     request, str(_DECISION_DONE[outcome]), messages.SUCCESS
                 )
             return HttpResponseRedirect(change_url)
-        if not _may_decide(request.user, call):
+        if decision_refusal(request.user, call) is not None:
             raise PermissionDenied
         if call.status != CallStatus.PENDING:
             self.message_user(
