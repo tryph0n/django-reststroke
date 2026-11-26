@@ -549,7 +549,8 @@ WHY_CHANGED = "L'appel a changé après son acceptation : il attend de nouveau."
 
 
 def set_entries(call, *entries):
-    AuditEntry.objects.filter(call=call).delete()
+    # The protected manager refuses the delete: clear the arrival entry through the base manager.
+    AuditEntry._base_manager.filter(call=call).delete()
     for old_status, new_status, rule, code in entries:
         AuditEntry.objects.create(
             call=call,

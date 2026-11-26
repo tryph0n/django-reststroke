@@ -62,6 +62,61 @@ class _StatusModel(models.Model):
         return rows.values_list("status", flat=True).first()
 
 
+class AppendOnlyError(Exception):
+    """Raised when code tries to change or delete an audit row."""
+
+
+class _AppendOnlyQuerySet(models.QuerySet):
+    """A queryset that adds rows and refuses every change and deletion."""
+
+    def update(self, **kwargs: Any) -> int:
+        """Refuse the change."""
+        raise AppendOnlyError(f"{self.model.__name__} rows cannot be changed.")
+
+    def delete(self) -> tuple[int, dict[str, int]]:
+        """Refuse the deletion."""
+        raise AppendOnlyError(f"{self.model.__name__} rows cannot be deleted.")
+
+    def bulk_update(self, *args: Any, **kwargs: Any) -> int:
+        """Refuse the change."""
+        raise AppendOnlyError(f"{self.model.__name__} rows cannot be changed.")
+
+    def bulk_create(self, *args: Any, **kwargs: Any) -> list[Any]:
+        """Add the rows, but refuse an insert that updates a row on conflict."""
+        if kwargs.get("update_conflicts"):
+            raise AppendOnlyError(f"{self.model.__name__} rows cannot be changed.")
+        return super().bulk_create(*args, **kwargs)
+
+
+class _AppendOnlyModel(models.Model):
+    """A row of the audit: added once, never changed or deleted.
+
+    ``save()`` only inserts and ``delete()`` is refused, and the manager
+    refuses ``update``, ``delete``, ``bulk_update`` and ``bulk_create`` with
+    ``update_conflicts``. The admin "delete" action calls none of these, so the
+    admins of these models give no change or delete permission. Raw SQL is not
+    covered. The ``SET_NULL`` of a deleted tool bypasses the manager: it stays
+    allowed.
+    """
+
+    objects = _AppendOnlyQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, **kwargs: Any) -> None:
+        """Insert the row, or raise ``AppendOnlyError`` for a row that exists."""
+        if not self._state.adding:
+            raise AppendOnlyError(f"{type(self).__name__} rows cannot be changed.")
+        # A new instance with the pk of a row would otherwise update that row.
+        kwargs["force_insert"] = True
+        super().save(**kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        """Refuse the deletion."""
+        raise AppendOnlyError(f"{type(self).__name__} rows cannot be deleted.")
+
+
 class Agent(models.Model):
     """An agent that calls tools."""
 
@@ -115,12 +170,13 @@ class Tool(models.Model):
         return f"{self.server}/{self.name}"
 
 
-class ToolMarkEntry(models.Model):
+class ToolMarkEntry(_AppendOnlyModel):
     """An entry that records who set or removed the mark "sends data out" (#132).
 
-    Entries are only added, by contract: the model does not refuse a change or
-    a deletion. The entry copies the names of the tool, so it stays readable
-    when the tool is deleted. PROTECT keeps the entries when a user is deleted.
+    Entries are only added: the model refuses a change and a deletion.
+    The entry copies the names of the tool, so it stays readable
+    when the tool is deleted (the tool link empties). PROTECT keeps the
+    entries when a user is deleted.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
@@ -316,12 +372,12 @@ class Decision(models.Model):
         return f"{self.get_outcome_display()} #{self.call_id}"
 
 
-class AuditEntry(models.Model):
+class AuditEntry(_AppendOnlyModel):
     """An entry of the audit: the proof of a status change of a call, or of a refused decision.
 
-    Entries are only added, by contract: the model does not refuse a change
-    or a deletion. An entry cites a call and a user by reference and copies no
-    content. PROTECT keeps the entries when a call or a user is deleted (#47).
+    Entries are only added: the model refuses a change and a deletion.
+    An entry cites a call and a user by reference and copies no
+    content. PROTECT keeps the entries when a call or a user is deleted.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
@@ -564,11 +620,11 @@ class Rule(models.Model):
             raise ValidationError(errors)
 
 
-class RuleActivation(models.Model):
+class RuleActivation(_AppendOnlyModel):
     """A record of who activated the waiting text of a rule (#133).
 
-    Records are only added, by contract: the model does not refuse a change or
-    a deletion. A record cites the rule by its pk as text, as an audit entry
+    Records are only added: the model refuses a change and a deletion. A
+    record cites the rule by its pk as text, as an audit entry
     does, and copies no rule text. PROTECT keeps the records when a user is
     deleted. ``by_superuser_alone`` is true when a superuser activated the text
     that they wrote themselves; the constraint ties it to the actor and the
