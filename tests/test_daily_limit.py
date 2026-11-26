@@ -205,7 +205,7 @@ def test_the_day_starts_at_midnight_and_a_call_refused_by_a_rule_counts(
     midnight = datetime.combine(
         timezone.now().astimezone(paris).date(), time.min, tzinfo=paris
     )
-    Call.objects.update(created_at=midnight + offset)
+    Call.objects.filter(pk=first.pk).update(created_at=midnight + offset)
 
     assert arrive("alice", "origin-third").status == status
 
