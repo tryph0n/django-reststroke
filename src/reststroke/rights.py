@@ -92,14 +92,14 @@ def target_refusal(
     when the user can see the record, False when the record exists and the user
     cannot see it, and None when it does not exist. It must take the same path
     and the same time for the last two, because the timing must not show that a
-    record exists. It must not raise: an error would give an HTTP 500 for one
-    case and a refusal for the other, and so show which case it is. The codes are ``TARGET_NOT_VISIBLE``, ``TARGET_NOT_FOUND``
-    and, for a call that names a record to a tool with no function (a missing
-    setting never shows that a record exists), ``TARGET_NOT_DECLARED``; each
-    gives the gate ``TARGET_NOT_VISIBLE`` (``public_reason()``). A call that
-    names no record gives None. The call must already match the declaration of
-    the tool (``check_arguments()``). The database is read at each call: no
-    cache.
+    record exists. It must not raise: an error would give an HTTP 500 for one case and a
+    refusal for the other, and so show which case it is. The codes are
+    ``TARGET_NOT_VISIBLE``, ``TARGET_NOT_FOUND`` and, for a call that names a record to
+    a tool with no function (a missing setting never shows that a record exists),
+    ``TARGET_NOT_DECLARED``; each gives the gate ``TARGET_NOT_VISIBLE``
+    (``public_reason()``). A call that names no record gives None. The call must already
+    match the declaration of the tool (``check_arguments()``). The database is read at
+    each call: no cache.
     """
     targets = target_values(tool.arguments, arguments)
     if not targets:
