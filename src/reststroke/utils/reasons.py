@@ -16,6 +16,7 @@ from reststroke.arrivals import (
     ABOVE_RIGHTS,
     AGENT_WITHOUT_RIGHT,
     INACTIVE_REQUESTER,
+    TARGET_NOT_VISIBLE,
 )
 from reststroke.decisions import ALREADY_DECIDED, FINGERPRINT_MISMATCH
 from reststroke.rights import NO_RIGHT_TO_DECIDE, OWN_CALL_RESERVED
@@ -52,6 +53,7 @@ REASON_LABELS = {
         "The call has U+0000 or a surrogate code point, which cannot be stored"
     ),
     INACTIVE_REQUESTER: _("The requester is an inactive user"),
+    TARGET_NOT_VISIBLE: _("The target does not exist or the requester cannot see it"),
     ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
     NO_RIGHT_TO_DECIDE: _("No right to decide the calls to the tool"),

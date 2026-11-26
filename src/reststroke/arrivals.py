@@ -14,7 +14,7 @@ from reststroke.models import (
     Rule,
     Tool,
 )
-from reststroke.rights import agent_has_right, can_make_call
+from reststroke.rights import agent_has_right, can_make_call, can_see_target
 from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
@@ -33,6 +33,10 @@ UNKNOWN_REQUESTER = "unknown_requester"
 UNKNOWN_TOOL = "unknown_tool"
 # The requester is an inactive user: an inactive user has no rights.
 INACTIVE_REQUESTER = "inactive_requester"
+# The call names a record that the requester cannot see, that does not exist, or
+# that the host did not say who can see. One code for the three, so that the
+# refusal never shows that a record exists.
+TARGET_NOT_VISIBLE = "target_not_visible"
 # The requester has no right to make calls to the tool, so a person with the
 # right to decide must accept the call, even when an "accept" rule matches.
 ABOVE_RIGHTS = "above_rights"
@@ -95,7 +99,8 @@ def receive_call(
     the tool give the status (no rule waits for a person). A call that does not
     match the arguments that the tool declares, or whose requester is inactive,
     is refused first, with no rule and no decision: its audit entry holds the
-    code of the reason (#177, #179). Each other call is classed, within the
+    code of the reason (#177, #179). So is a call that names a record that the
+    requester cannot see (code ``target_not_visible``, #181). Each other call is classed, within the
     rights of the requester or above them; an "accept" rule never passes a call
     above them, which waits for a person (#179). A call that an "accept" rule
     passes from an agent with no right to the tool keeps that status, and its
@@ -135,6 +140,10 @@ def receive_call(
             call_arguments = visible(call_arguments)
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER
+        if refusal is None and not can_see_target(
+            found_requester, found_tool, call_arguments
+        ):
+            refusal = TARGET_NOT_VISIBLE
         rights_class = ""
         if refusal is None:
             outcome = evaluate_rules(

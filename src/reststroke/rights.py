@@ -1,7 +1,11 @@
 """The rights of the people to decide the calls to a tool and to write its rules."""
 
+from collections.abc import Mapping
+
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
+from django.utils.module_loading import import_string
 
 from reststroke.models import (
     Agent,
@@ -13,6 +17,7 @@ from reststroke.models import (
     RuleRight,
     Tool,
 )
+from reststroke.utils.declaration import target_values
 
 # The user has no right to decide the calls to the tool of the call.
 NO_RIGHT_TO_DECIDE = "no_right_to_decide"
@@ -56,6 +61,32 @@ def can_make_call(user: AbstractUser, tool: Tool) -> bool:
 def agent_has_right(agent: Agent, tool: Tool) -> bool:
     """Return whether the agent has the right to call the tool."""
     return AgentToolRight.objects.filter(agent=agent, tool=tool).exists()
+
+
+def can_see_target(
+    user: AbstractUser, tool: Tool, arguments: Mapping[str, object]
+) -> bool:
+    """Return whether the user can see each record that the call names.
+
+    The host gives, for each tool, the function that tells who sees a record:
+    ``RESTSTROKE_TARGET_VISIBILITY`` maps ``"<server>/<name>"`` to the dotted
+    path of ``function(user, target) -> bool``, and ``target`` is the value of
+    an argument that the declaration marks ``target``. The function must give
+    the same answer for a record that does not exist and for one that the user
+    cannot see, and take the same path for both. A call that names a record to
+    a tool with no function gives False: a missing setting never shows that a
+    record exists. A call that names no record gives True. The call must
+    already match the declaration of the tool (``check_arguments()``). The
+    database is read at each call: no cache.
+    """
+    targets = target_values(tool.arguments, arguments)
+    if not targets:
+        return True
+    path = getattr(settings, "RESTSTROKE_TARGET_VISIBILITY", {}).get(str(tool))
+    if path is None:
+        return False
+    can_see = import_string(path)
+    return all(can_see(user, target) for target in targets)
 
 
 def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 14:19+0000\n"
+"POT-Creation-Date: 2026-11-26 14:41+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -513,6 +513,9 @@ msgstr ""
 
 msgid "The requester is an inactive user"
 msgstr "Le demandeur est un utilisateur inactif"
+
+msgid "The target does not exist or the requester cannot see it"
+msgstr "La cible n'existe pas ou le demandeur ne peut pas la voir"
 
 msgid "The requester has no right to make calls to the tool"
 msgstr "Le demandeur n'a pas le droit de faire des appels à l'outil"

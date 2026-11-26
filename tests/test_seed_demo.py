@@ -105,10 +105,13 @@ EXPECTED = {
             {"include": {"type": "string", "required": False}},
             False,
         ),
-        ("billing", "read_invoice_note"): ({"invoice": {"type": "string"}}, False),
+        ("billing", "read_invoice_note"): (
+            {"invoice": {"type": "string", "target": True}},
+            False,
+        ),
         ("billing", "issue_credit_note"): (
             {
-                "invoice": {"type": "string"},
+                "invoice": {"type": "string", "target": True},
                 "amount": {"type": "string"},
                 "reason": {"type": "string"},
             },
