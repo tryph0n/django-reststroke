@@ -14,9 +14,10 @@ from reststroke.models import (
     Rule,
     Tool,
 )
-from reststroke.rules import REFUSED_BY_RULE, evaluate_rules
+from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
+from reststroke.utils.declaration import check_arguments
 
 # No agent has this name.
 UNKNOWN_AGENT = "unknown_agent"
@@ -78,7 +79,9 @@ def receive_call(
     """Store a call with the answer of its rules and return it.
 
     The agent, the requester and the tool are looked up first, then the rules of
-    the tool give the status (no rule waits for a person). The session, the
+    the tool give the status (no rule waits for a person). A call that does not
+    match the arguments that the tool declares is refused first, with no rule
+    and no decision: its audit entry holds the code of the mismatch (#177). The session, the
     call, the decision of an accept or refuse rule and the audit entry are in
     one transaction (#18). In that transaction, the "accept" rules that have a
     daily budget are locked first and their acceptances since midnight are
@@ -101,12 +104,16 @@ def receive_call(
     call_arguments = {} if arguments is None else arguments
     rules = list(Rule.objects.filter(tool=found_tool).order_by("pk"))
     with transaction.atomic():
-        outcome = evaluate_rules(
-            rules,
-            call_arguments,
-            _used_up_budgets(rules),
-            sends_data_out=found_tool.sends_data_out,
-        )
+        malformed = check_arguments(found_tool.arguments, call_arguments)
+        if malformed is None:
+            outcome = evaluate_rules(
+                rules,
+                call_arguments,
+                _used_up_budgets(rules),
+                sends_data_out=found_tool.sends_data_out,
+            )
+        else:
+            outcome = RuleOutcome(CallStatus.REFUSED, None, malformed)
         session, _ = AgentSession.objects.get_or_create(
             agent=found_agent, reference=session_reference
         )
@@ -134,7 +141,7 @@ def receive_call(
                 rule=cited,
                 fingerprint=call.fingerprint,
             )
-        elif call.status == CallStatus.REFUSED:
+        elif call.status == CallStatus.REFUSED and malformed is None:
             Decision.objects.create(
                 call=call,
                 outcome=Decision.Outcome.REFUSED,

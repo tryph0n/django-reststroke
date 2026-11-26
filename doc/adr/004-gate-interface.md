@@ -47,7 +47,7 @@ The body is one JSON object:
 - Arrival: HTTP `201 Created`, body `{"call": "<id>", "answer": "<answer>"}`, with the answer of the rules (#129). Each arrival creates a call row.
 - `call` is a JSON string. The gate keeps it and puts it in the URL of the later answer; it does not parse it. In #147 it is `str(call.pk)`.
 - `answer` is one of three words: `yes`, `no`, `pending`, the words of #18 and #129. The statuses of a call stay internal. A rule can answer `yes` or `no` at arrival (#129).
-- With `no`, the answer has one more key, `reason`: the reason of the person (#148), and no other fact of the decision. #148 builds it; a rule refusal gives the reason `refused_by_rule` (#129); #28 sets the reason of a refusal at entry.
+- With `no`, the answer has one more key, `reason`: the reason of the person (#148), and no other fact of the decision. #148 builds it; a rule refusal gives the reason `refused_by_rule` (#129); a call refused at entry has no decision, so its reason is the `reason_code` of its first audit entry (`missing_argument`, `unexpected_argument`, `wrong_type` or `unknown_type`, #177), at arrival and when the gate asks later.
 - A gate ignores the keys of an answer that it does not know, so a later ticket can add a key without breaking a gate.
 
 ### The errors

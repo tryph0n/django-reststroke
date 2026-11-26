@@ -87,13 +87,18 @@ def _answer_body(call: Call) -> dict[str, str]:
     """Return the answer of the call.
 
     With "no", it holds the reason of the person or the rule that refused, and
-    no other fact of the decision (ADR-003). The reason of a forwarded call is
-    empty.
+    no other fact of the decision (ADR-003). A call refused at entry has no
+    decision: its reason is the code of its first audit entry. The reason of a
+    forwarded call is empty.
     """
     body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
     if call.status == CallStatus.REFUSED:
         refusal = call.decisions.filter(outcome=Decision.Outcome.REFUSED).last()
-        body["reason"] = refusal.reason
+        if refusal is not None:
+            body["reason"] = refusal.reason
+        else:
+            entry = call.audit_entries.order_by("pk").first()
+            body["reason"] = entry.reason_code
     elif call.status == CallStatus.FORWARDED:
         body["reason"] = ""
     return body

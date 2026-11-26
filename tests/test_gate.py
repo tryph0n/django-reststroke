@@ -5,6 +5,7 @@ import sys
 import time
 
 import pytest
+from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import Client as DjangoClient
@@ -347,7 +348,7 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
 def test_a_real_reststroke_stores_the_call_with_its_origin(live_server, docs, web):
     Agent.objects.create(name="assistant")
     get_user_model().objects.create_user("requester")
-    Tool.objects.create(server="docs", name="search")
+    Tool.objects.create(server="docs", name="search", arguments=OPEN)
     arguments = {"query": "été", "ratio": 1.5, "filters": {"after": None}}
     config = make_config(live_server.url + "/reststroke/", docs, web)
 
@@ -616,7 +617,9 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
 def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, web):
     Agent.objects.create(name="assistant")
     get_user_model().objects.create_user("requester")
-    tool = Tool.objects.create(server="docs", name="search", sends_data_out=False)
+    tool = Tool.objects.create(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
     Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
     config = make_config(live_server.url + "/reststroke/", docs, web)
 
@@ -631,7 +634,7 @@ def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, 
 def test_a_real_reststroke_refuse_rule_gives_its_reason(live_server, docs, web):
     Agent.objects.create(name="assistant")
     get_user_model().objects.create_user("requester")
-    tool = Tool.objects.create(server="docs", name="search")
+    tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
     config = make_config(live_server.url + "/reststroke/", docs, web)
 
@@ -734,7 +737,7 @@ def test_a_failed_forward_request_is_no_answer(stub, docs, web, moment):
 def real_setup():
     Agent.objects.create(name="assistant")
     get_user_model().objects.create_user("requester")
-    tool = Tool.objects.create(server="docs", name="search")
+    tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     group = Group.objects.create(name="deciders")
     DecisionRight.objects.create(tool=tool, group=group)
     decider = get_user_model().objects.create_user("decider")

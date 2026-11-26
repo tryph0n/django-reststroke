@@ -3,6 +3,7 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, connection
@@ -51,12 +52,16 @@ def gate():
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(server="docs", name="search", sends_data_out=False)
+    return Tool.objects.create(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
 
 
 @pytest.fixture
 def other_tool():
-    return Tool.objects.create(server="web", name="fetch", sends_data_out=False)
+    return Tool.objects.create(
+        server="web", name="fetch", sends_data_out=False, arguments=OPEN
+    )
 
 
 @pytest.fixture

@@ -95,13 +95,23 @@ AGENT = "assistant-support"
 # The server of the demo tools, as named in demo/gate.toml.
 SERVER = "billing"
 
-# Each demo tool and its mark "sends data out". Only send_message has it: no
-# "accept" rule applies to a marked tool.
+
+def _texts(*names: str, optional: tuple[str, ...] = ()) -> dict[str, dict[str, Any]]:
+    return {
+        **{name: {"type": "string"} for name in names},
+        **{name: {"type": "string", "required": False} for name in optional},
+    }
+
+
+# Each demo tool, its mark "sends data out" and the arguments that it declares.
+# Only send_message has the mark: no "accept" rule applies to a marked tool.
+# list_customer_names declares "include" because its "refuse" rule reads it: a
+# call that sends it reaches the rule instead of being refused as malformed.
 TOOLS = {
-    "list_customer_names": False,
-    "read_invoice_note": False,
-    "issue_credit_note": False,
-    "send_message": True,
+    "list_customer_names": (False, _texts(optional=("include",))),
+    "read_invoice_note": (False, _texts("invoice")),
+    "issue_credit_note": (False, _texts("invoice", "amount", "reason")),
+    "send_message": (True, _texts("to", "subject", "body")),
 }
 
 # The group that decides the calls and writes the rules on each demo tool.
@@ -142,7 +152,7 @@ class Command(BaseCommand):
         "initial le mot de passe, les groupes, le statut et les permissions de "
         "chaque utilisateur, les permissions des groupes, les chargés de "
         "clientèle, les factures, les outils (avec leur marque « envoie des "
-        "données à l'extérieur »), leurs droits et leurs règles. Elle garde les "
+        "données à l'extérieur » et leurs arguments déclarés), leurs droits et leurs règles. Elle garde les "
         "appels, les décisions, l'historique et les avoirs. La règle « accepter » "
         "avec un budget est créée de nouveau : son budget repart de zéro."
     )
@@ -205,11 +215,11 @@ class Command(BaseCommand):
         # refused. A mark set here writes no ToolMarkEntry: it is data loading,
         # not a decision of a person.
         tools = {}
-        for name, sends_data_out in TOOLS.items():
+        for name, (sends_data_out, arguments) in TOOLS.items():
             tools[name], _ = Tool.objects.update_or_create(
                 server=SERVER,
                 name=name,
-                defaults={"arguments": {}, "sends_data_out": sends_data_out},
+                defaults={"arguments": arguments, "sends_data_out": sends_data_out},
             )
 
         for right in (DecisionRight, RuleRight):

@@ -3,6 +3,7 @@ import sys
 
 import pytest
 from billing.models import CreditNote, Customer, Invoice
+from declarations import OPEN
 from demo_servers import demo_gate, running_tools
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -189,7 +190,7 @@ def test_a_real_reststroke_stores_each_call_as_pending(live_server, tools, make_
         "read_invoice_note",
         "issue_credit_note",
     ):
-        Tool.objects.create(server="billing", name=name)
+        Tool.objects.create(server="billing", name=name, arguments=OPEN)
 
     outcomes = run(live_server.url + "/reststroke/", tools, wait_limit=0)
 

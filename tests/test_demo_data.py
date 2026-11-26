@@ -169,6 +169,19 @@ def test_a_call_that_the_refuse_rule_matches_is_refused(arrive):
     assert call.decisions.get().rule == str(accept.pk)
 
 
+@pytest.mark.parametrize(
+    ("arguments", "code"),
+    [({}, "missing_argument"), ({"invoice": 4}, "wrong_type")],
+)
+def test_a_malformed_call_to_a_demo_tool_is_refused_at_entry(arrive, arguments, code):
+    answer = arrive("read_invoice_note", arguments)
+
+    call = last_call()
+    assert answer == {"call": str(call.pk), "answer": "no", "reason": code}
+    assert call.status == CallStatus.REFUSED
+    assert call.decisions.count() == 0
+
+
 def test_a_call_that_issues_a_credit_note_waits_for_a_person(arrive):
     assert not Rule.objects.filter(tool__name="issue_credit_note").exists()
 

@@ -2,6 +2,7 @@ import json
 import urllib.request
 
 import pytest
+from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError
@@ -80,7 +81,7 @@ def requester():
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(server="docs", name="search")
+    return Tool.objects.create(server="docs", name="search", arguments=OPEN)
 
 
 @pytest.fixture
@@ -437,3 +438,71 @@ def test_a_real_http_request_gets_the_answer(live_server, url, known, decider):
 
     assert status == 200
     assert answer == {"call": str(call.pk), "answer": "yes"}
+
+
+TYPED = {
+    "query": {"type": "string"},
+    "limit": {"type": "integer", "required": False},
+}
+
+
+@pytest.mark.parametrize(
+    ("arguments", "code"),
+    [
+        ({"limit": 3}, "missing_argument"),
+        ({"query": "x", "limit": "abc"}, "wrong_type"),
+        ({"query": "x", "limit": True}, "wrong_type"),
+        ({"query": "x", "other": 1}, "unexpected_argument"),
+    ],
+)
+def test_a_malformed_call_is_refused_at_entry(gate, url, known, tool, arguments, code):
+    Tool.objects.filter(pk=tool.pk).update(arguments=TYPED)
+
+    response = send(gate, url, {**BODY, "arguments": arguments})
+
+    call = Call.objects.get()
+    expected = {"call": str(call.pk), "answer": "no", "reason": code}
+    assert response.status_code == 201
+    assert response.json() == expected
+    assert ask(gate, call.pk).json() == expected
+    assert call.status == CallStatus.REFUSED
+    assert call.decisions.count() == 0
+    entry = call.audit_entries.get()
+    assert (entry.new_status, entry.reason_code, entry.rule) == (
+        CallStatus.REFUSED,
+        code,
+        "",
+    )
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        ["query"],
+        "query",
+        {"query": "string"},
+        {"query": {"type": ["string"]}},
+        {"query": {"type": "date"}},
+    ],
+)
+def test_a_broken_declaration_refuses_the_call(gate, url, known, tool, declaration):
+    Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
+
+    response = send(gate, url, {**BODY, "arguments": {"query": "x"}})
+
+    call = Call.objects.get()
+    expected = {"call": str(call.pk), "answer": "no", "reason": "unknown_type"}
+    assert response.status_code == 201
+    assert response.json() == expected
+    assert call.status == CallStatus.REFUSED
+    assert call.decisions.count() == 0
+    assert call.audit_entries.get().reason_code == "unknown_type"
+
+
+def test_a_call_that_matches_the_declaration_goes_on(gate, url, known, tool):
+    Tool.objects.filter(pk=tool.pk).update(arguments=TYPED)
+
+    response = send(gate, url, {**BODY, "arguments": {"query": "x"}})
+
+    assert response.json()["answer"] == "pending"
+    assert Call.objects.get().status == CallStatus.PENDING

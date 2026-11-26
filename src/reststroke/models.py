@@ -141,7 +141,8 @@ class Tool(models.Model):
 
     server = models.CharField(_("server"), max_length=255)
     name = models.CharField(_("name"), max_length=255)
-    # The shape of the declaration is chosen by T2.1 (#28).
+    # The declared arguments, in the shape that utils/declaration.py describes
+    # (#177). An empty declaration is a tool with no argument.
     arguments = models.JSONField(
         _("declaration of the arguments"), default=dict, blank=True
     )
