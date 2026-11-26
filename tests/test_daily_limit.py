@@ -200,7 +200,12 @@ def test_two_arrivals_at_once_cannot_both_pass_the_last_call(tool, monkeypatch):
     ]
 
 
-def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(tool):
+@pytest.mark.parametrize(
+    "outcome", [Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED]
+)
+def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(
+    tool, outcome
+):
     alice = make_user("alice")
     call = arrive("alice")
     assert call.rights_class == Call.RightsClass.ABOVE
@@ -209,7 +214,7 @@ def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(t
     alice.groups.add(group)
 
     with pytest.raises(DecisionRefused) as refused:
-        decide(call, alice, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+        decide(call, alice, outcome, fingerprint=call.fingerprint)
 
     assert refused.value.reason_code == OWN_CALL_ABOVE_RIGHTS
     call.refresh_from_db()
