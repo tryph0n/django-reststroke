@@ -291,8 +291,8 @@ class Call(_StatusModel):
     status = models.CharField(
         _("status"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
     )
-    # Empty when the call waits for no decision: refused at entry, or answered at
-    # once by a rule. Until T2.7 (#39) sets it at arrival, empty for every call.
+    # Set at arrival for a call that waits for a person (#183). Empty when the
+    # call waits for no decision: refused at entry, or answered at once by a rule.
     deadline = models.DateTimeField(_("deadline"), null=True, blank=True)
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
@@ -320,6 +320,10 @@ class Call(_StatusModel):
             evidence=self.evidence,
             deadline=self.deadline,
         )
+
+    def deadline_passed(self) -> bool:
+        """Return whether the call has a deadline and it is now or in the past."""
+        return self.deadline is not None and self.deadline <= timezone.now()
 
 
 class Decision(models.Model):

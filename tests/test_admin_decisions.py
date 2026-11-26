@@ -14,7 +14,11 @@ from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
 
-from reststroke.decisions import ALREADY_DECIDED, FINGERPRINT_MISMATCH
+from reststroke.decisions import (
+    ALREADY_DECIDED,
+    DEADLINE_PASSED,
+    FINGERPRINT_MISMATCH,
+)
 from reststroke.models import (
     Agent,
     AuditEntry,
@@ -58,6 +62,10 @@ OWN_CALL_RESERVED_MESSAGE = (
 OWN_CALL_ABOVE_RIGHTS_MESSAGE = (
     "Cet appel est arrivé au-delà des droits de son demandeur : "
     "une autre personne doit le décider."
+)
+DEADLINE_MESSAGE = (
+    "La date limite de cet appel est passée : il ne peut pas être accepté, "
+    "seulement refusé."
 )
 origins = itertools.count(1)
 
@@ -179,7 +187,7 @@ def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
         evidence="evidence-5a7f",
     )
     Call.objects.filter(pk=call.pk).update(
-        deadline=datetime.datetime(2026, 3, 14, 22, 30, tzinfo=datetime.UTC)
+        deadline=datetime.datetime(2036, 3, 14, 22, 30, tzinfo=datetime.UTC)
     )
     call.refresh_from_db()
     Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
@@ -195,7 +203,7 @@ def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
             "message-4c1d",
             "justification-9e2b",
             "evidence-5a7f",
-            "14 mars 2026 23:30",
+            "14 mars 2036 23:30",
         ):
             assert f"<td>{text}</td>" in page
         assert f"<pre>{exact}</pre>" in page
@@ -260,6 +268,29 @@ def test_a_refusal_reason_reaches_the_agent(call, decider):
         "answer": "no",
         "reason": reason,
     }
+
+
+def test_a_call_past_its_deadline_has_only_the_refuse_link(known, decider, settings):
+    settings.RESTSTROKE_DEADLINE_SECONDS = 0
+    call = arrive(known)
+    client = client_of(decider)
+
+    page = client.get(change_url(call)).content.decode()
+    assert accept_url(call) not in page
+    assert refuse_url(call) in page
+    response = client.get(accept_url(call))
+    assert response.url == change_url(call)
+    assert page_messages(response) == [DEADLINE_MESSAGE]
+
+    response = client_of(decider).post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+
+    assert response.url == change_url(call)
+    assert page_messages(response) == [DEADLINE_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert last_entry(call).reason_code == DEADLINE_PASSED
 
 
 def test_the_accept_page_ignores_a_reason(call, decider):

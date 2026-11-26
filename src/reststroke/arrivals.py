@@ -1,5 +1,7 @@
 """The arrival of a tool call from a gate."""
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
@@ -43,6 +45,21 @@ AGENT_WITHOUT_RIGHT = "agent_without_right"
 # The requester made as many calls above their rights today as the host allows.
 DAILY_LIMIT_REACHED = "daily_limit_reached"
 DEFAULT_DAILY_LIMIT = 1000
+# How long a call waits for a person when RESTSTROKE_DEADLINE_SECONDS is unset.
+DEFAULT_DEADLINE_SECONDS = 24 * 60 * 60
+
+
+def _deadline_length() -> timedelta:
+    """Return how long a call waits for a person, from its arrival.
+
+    The length is ``RESTSTROKE_DEADLINE_SECONDS``, a number of seconds (one
+    day when unset).
+    """
+    return timedelta(
+        seconds=getattr(
+            settings, "RESTSTROKE_DEADLINE_SECONDS", DEFAULT_DEADLINE_SECONDS
+        )
+    )
 
 
 def _daily_limit_reached(requester: AbstractUser) -> bool:
@@ -146,7 +163,10 @@ def receive_call(
     reference with U+0000 or a surrogate code point (#178). The same characters
     in an argument refuse the call, which is stored with a visible mark in
     place of each; in the message, the justification and the evidence they are
-    replaced by a mark before the fingerprint and the save.
+    replaced by a mark before the fingerprint and the save. A call that waits
+    for a person gets its deadline, its arrival time plus
+    ``RESTSTROKE_DEADLINE_SECONDS``, before the fingerprint, which covers it
+    (#183); the other calls have no deadline.
     """
     names = (agent, requester, server, tool, session_reference, origin_reference)
     if any(has_unstorable(name) for name in names):
@@ -221,6 +241,8 @@ def receive_call(
             rights_class=rights_class,
             status=outcome.status,
         )
+        if call.status == CallStatus.PENDING:
+            call.deadline = call.created_at + _deadline_length()
         call.fingerprint = call.compute_fingerprint()
         call.save()
         cited = "" if outcome.rule is None else str(outcome.rule.pk)

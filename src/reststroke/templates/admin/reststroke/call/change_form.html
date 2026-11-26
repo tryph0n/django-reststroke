@@ -5,6 +5,8 @@
 {{ block.super }}
 {% if accept_url %}
 <li><a href="{{ accept_url }}">{% translate "Accept" context "decision" %}</a></li>
+{% endif %}
+{% if refuse_url %}
 <li><a href="{{ refuse_url }}">{% translate "Refuse" context "decision" %}</a></li>
 {% endif %}
 {% endblock %}

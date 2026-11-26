@@ -4,10 +4,12 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, connection
+from django.utils import timezone
 
 from reststroke import rights
 from reststroke.decisions import (
     ALREADY_DECIDED,
+    DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
     decide,
@@ -366,6 +368,22 @@ def test_a_person_can_refuse_the_changed_call_they_see(call, decider):
     )
 
     assert decision.fingerprint == ""
+    assert Call.objects.get(pk=call.pk).status == CallStatus.REFUSED
+
+
+def test_a_call_past_its_deadline_can_be_refused_but_not_accepted(call, decider):
+    Call.objects.filter(pk=call.pk).update(deadline=timezone.now())
+    call.refresh_from_db()
+    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
+    call.refresh_from_db()
+    before = stored(call)
+
+    with pytest.raises(DecisionRefused) as refused:
+        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+
+    assert refused.value.reason_code == DEADLINE_PASSED
+    assert_refused_without_change(call, decider, DEADLINE_PASSED, before)
+    decide(call, decider, Decision.Outcome.REFUSED, fingerprint=call.fingerprint)
     assert Call.objects.get(pk=call.pk).status == CallStatus.REFUSED
 
 

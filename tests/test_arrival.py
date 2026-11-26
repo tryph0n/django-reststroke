@@ -1,5 +1,6 @@
 import json
 import urllib.request
+from datetime import timedelta
 
 import pytest
 from declarations import OPEN
@@ -10,6 +11,7 @@ from django.test import Client
 from django.urls import reverse
 from requesters import make_requester
 
+from reststroke.arrivals import DEFAULT_DEADLINE_SECONDS
 from reststroke.decisions import decide
 from reststroke.models import (
     Agent,
@@ -137,7 +139,9 @@ def assert_stored_as_sent(call):
     assert call.session.agent == call.agent
     assert call.origin_reference == "origin-1"
     assert call.status == CallStatus.PENDING
-    assert call.deadline is None
+    assert call.deadline == call.created_at + timedelta(
+        seconds=DEFAULT_DEADLINE_SECONDS
+    )
     assert call.rights_class == Call.RightsClass.WITHIN
     assert len(call.fingerprint) == 64
     assert call.fingerprint == call.compute_fingerprint()
@@ -207,7 +211,6 @@ def test_two_identical_calls_are_two_calls(gate, url, known):
     assert first != second
     calls = Call.objects.all()
     assert [call.status for call in calls] == [CallStatus.PENDING] * 2
-    assert len({call.fingerprint for call in calls}) == 1
     assert AuditEntry.objects.count() == 2
 
 

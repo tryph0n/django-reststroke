@@ -12,6 +12,9 @@ ALREADY_DECIDED = "already_decided"
 # The fingerprint sent differs from the stored call, or the stored call differs
 # from the call that arrived and an acceptance is asked.
 FINGERPRINT_MISMATCH = "fingerprint_mismatch"
+# The deadline of the call has passed: it cannot be accepted any more, and its
+# expiry gives this code to the gate (#183).
+DEADLINE_PASSED = "deadline_passed"
 
 _STATUS_OF_OUTCOME = {
     Decision.Outcome.ACCEPTED: CallStatus.ACCEPTED,
@@ -39,11 +42,13 @@ def decide(
 
     The call is read again under a row lock, so of two decisions at the same
     time only one counts. The right is checked before the status, the status
-    before the fingerprint. The requester of the call decides it like any
-    other person, unless the call arrived above their rights (#124) or the tool
-    reserves the decision of one's own call to a right that they lack (#179);
-    ``decision_refusal()`` gives the code. The status change, the decision and
-    its audit entry are in one transaction (#18).
+    before the fingerprint, the fingerprint before the deadline: a call whose
+    deadline has passed can still be refused, but not accepted (#183), even
+    before the expiry moves it to "expired". The requester of the call decides
+    it like any other person, unless the call arrived above their rights (#124)
+    or the tool reserves the decision of one's own call to a right that they
+    lack (#179); ``decision_refusal()`` gives the code. The status change, the
+    decision and its audit entry are in one transaction (#18).
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal
     the fingerprint computed again from the locked call; an acceptance also
@@ -68,6 +73,8 @@ def decide(
             outcome == Decision.Outcome.ACCEPTED and locked.fingerprint != computed
         ):
             code = FINGERPRINT_MISMATCH
+        elif outcome == Decision.Outcome.ACCEPTED and locked.deadline_passed():
+            code = DEADLINE_PASSED
         else:
             old_status = locked.status
             locked.status = new_status

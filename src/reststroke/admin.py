@@ -28,6 +28,7 @@ from reststroke.activations import (
 from reststroke.arrivals import ABOVE_RIGHTS
 from reststroke.decisions import (
     ALREADY_DECIDED,
+    DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
     decide,
@@ -435,6 +436,9 @@ _DECISION_MESSAGES = {
         "This call changed since it arrived: it cannot be accepted, only refused. "
         "Read it again before you refuse it."
     ),
+    DEADLINE_PASSED: _(
+        "The deadline of this call has passed: it cannot be accepted, only refused."
+    ),
 }
 _NO_FINGERPRINT_MESSAGE = _(
     "The decision came without the fingerprint of the call. Open the call "
@@ -710,16 +714,18 @@ class CallAdmin(_ReadOnlyAdmin):
     ) -> HttpResponse:
         """Give the page the two decision links of a call that waits.
 
-        A person who cannot decide the calls to the tool gets no link.
+        A person who cannot decide the calls to the tool gets no link. A call
+        whose deadline has passed gets only the refusal link (#183).
         """
         if (
             obj is not None
             and obj.status == CallStatus.PENDING
             and decision_refusal(request.user, obj) is None
         ):
-            context["accept_url"] = reverse(
-                "admin:reststroke_call_accept", args=[obj.pk]
-            )
+            if not obj.deadline_passed():
+                context["accept_url"] = reverse(
+                    "admin:reststroke_call_accept", args=[obj.pk]
+                )
             context["refuse_url"] = reverse(
                 "admin:reststroke_call_refuse", args=[obj.pk]
             )
@@ -791,6 +797,11 @@ class CallAdmin(_ReadOnlyAdmin):
                 request, str(_DECISION_MESSAGES[FINGERPRINT_MISMATCH]), messages.ERROR
             )
             return HttpResponseRedirect(refuse_url)
+        if accepting and call.deadline_passed():
+            self.message_user(
+                request, str(_DECISION_MESSAGES[DEADLINE_PASSED]), messages.ERROR
+            )
+            return HttpResponseRedirect(change_url)
         entry = _waiting_entry(call)
         context = {
             **self.admin_site.each_context(request),

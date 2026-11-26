@@ -110,6 +110,7 @@ def test_an_accept_rule_gives_yes(gate, known, tool):
     assert answer == {"call": str(call.pk), "answer": "yes"}
     assert later(gate, call) == answer
     assert call.status == CallStatus.ACCEPTED
+    assert call.deadline is None
     decision = call.decisions.get()
     assert decision.outcome == Decision.Outcome.ACCEPTED
     assert decision.rule == str(rule.pk)
