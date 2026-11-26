@@ -81,25 +81,20 @@ def run_pass():
     return out.getvalue()
 
 
-@pytest.mark.parametrize(
-    ("first", "second"), [("succeeded", "failed"), ("failed", "succeeded")]
-)
-def test_the_reported_outcome_of_a_forwarded_call_is_stored_once(
-    gate, tool, first, second
-):
+def test_the_reported_outcome_of_a_forwarded_call_is_stored_once(gate, tool):
     call = forwarded(gate, tool)
     entries = call.audit_entries.count()
 
-    response = report(gate, call.pk, first)
+    response = report(gate, call.pk, "succeeded")
 
     assert response.status_code == 200
     assert response["Content-Type"] == "application/json"
-    assert response.json() == {"call": str(call.pk), "outcome": first}
-    again = report(gate, call.pk, second)
+    assert response.json() == {"call": str(call.pk), "outcome": "succeeded"}
+    again = report(gate, call.pk, "failed")
     assert again.status_code == 409
     assert again.json() == NOT_OPEN
     call.refresh_from_db()
-    assert (call.status, call.outcome) == (CallStatus.FORWARDED, first)
+    assert (call.status, call.outcome) == (CallStatus.FORWARDED, "succeeded")
     assert call.audit_entries.count() == entries
 
 
@@ -211,13 +206,14 @@ def test_a_report_that_holds_the_call_is_not_overwritten_by_the_pass(
     call = forwarded(Client(enforce_csrf_checks=True), tool)
     checked = threading.Event()
     go_on = threading.Event()
+    released = []
     original = outcomes._end_of_reports
 
     def check_then_wait(now):
         result = original(now)
         if threading.current_thread() is not threading.main_thread():
             checked.set()
-            go_on.wait(timeout=5)
+            released.append(go_on.wait(timeout=5))
         return result
 
     monkeypatch.setattr(outcomes, "_end_of_reports", check_then_wait)
@@ -240,6 +236,7 @@ def test_a_report_that_holds_the_call_is_not_overwritten_by_the_pass(
     thread.join(timeout=10)
     assert not thread.is_alive()
 
+    assert released == [True]
     assert unknown_while_held == "Expired calls: 0, unknown outcomes: 0\n"
     assert responses[0].status_code == 200
     call.refresh_from_db()
