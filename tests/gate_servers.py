@@ -92,12 +92,22 @@ class FakeToolServer:
     as a call to the tool.
     """
 
-    def __init__(self, name, key):
+    def __init__(self, name, key, setup=None):
         self.name = name
         self.key = key
         self.calls = []
+        self.methods = []
         fake = self
         mcp = FastMCP(name)
+        if setup is not None:
+            setup(mcp)
+
+        class RecordMethods(Middleware):
+            async def on_message(self, context, call_next):
+                fake.methods.append(context.method)
+                return await call_next(context)
+
+        mcp.add_middleware(RecordMethods())
 
         class Record(Middleware):
             async def on_call_tool(self, context, call_next):
