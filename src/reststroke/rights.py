@@ -39,15 +39,13 @@ def can_make_call(user: AbstractUser, tool: Tool) -> bool:
     return CallRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
 
 
-def can_decide_own_call(user: AbstractUser, tool: Tool | None) -> bool:
+def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:
     """Return whether the user may decide their own call to the tool.
 
     A superuser may. A tool with no ``OwnCallRight`` row reserves nothing: the
-    answer is True. Else the user needs a group with such a row. This does not check the right
-    to decide the calls to the tool: ``decide()`` checks it first.
+    answer is True. Else the user needs a group with such a row. This does not
+    check the right to decide the calls to the tool: the callers check it first.
     """
-    if tool is None:
-        return False
     if user.is_superuser:
         return True
     rows = OwnCallRight.objects.filter(tool=tool)

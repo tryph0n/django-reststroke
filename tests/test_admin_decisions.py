@@ -18,6 +18,7 @@ from reststroke.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     NO_RIGHT_TO_DECIDE,
+    OWN_CALL_RESERVED,
 )
 from reststroke.models import (
     Agent,
@@ -25,6 +26,7 @@ from reststroke.models import (
     Call,
     Decision,
     DecisionRight,
+    OwnCallRight,
     Rule,
     Tool,
 )
@@ -49,6 +51,10 @@ ACCEPTED_MESSAGE = "L'appel est accepté."
 REFUSED_MESSAGE = "L'appel est refusé."
 NO_RIGHT_MESSAGE = "Vous ne pouvez pas décider les appels à l'outil de cet appel."
 DECIDED_MESSAGE = "Cet appel n'attend plus de décision."
+OWN_CALL_RESERVED_MESSAGE = (
+    "L'outil de cet appel réserve la décision de son propre appel : "
+    "une autre personne doit la prendre."
+)
 origins = itertools.count(1)
 
 
@@ -286,6 +292,34 @@ def test_the_list_of_calls_has_no_bulk_action(call, admin_client):
     response = admin_client.get(reverse("admin:reststroke_call_changelist"))
     assert response.status_code == 200
     assert 'name="action"' not in response.content.decode()
+
+
+def test_a_reserved_own_call_has_no_link_and_its_post_shows_the_message(
+    known, tool, decider
+):
+    requester = known
+    requester.is_staff = True
+    requester.save()
+    requester.user_permissions.set(Permission.objects.filter(codename="view_call"))
+    requester.groups.set(decider.groups.all())
+    OwnCallRight.objects.create(tool=tool, group=Group.objects.create(name="reserved"))
+    call = arrive(requester)
+    client = client_of(requester)
+
+    page = client.get(change_url(call)).content.decode()
+    assert accept_url(call) not in page
+    assert refuse_url(call) not in page
+    assert client.get(accept_url(call)).status_code == 403
+
+    response = client.post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+
+    assert response.status_code == 302
+    assert page_messages(response) == [OWN_CALL_RESERVED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert last_entry(call).reason_code == OWN_CALL_RESERVED
 
 
 def test_a_person_without_the_right_cannot_open_the_pages(call, viewer):

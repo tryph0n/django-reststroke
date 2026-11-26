@@ -5,6 +5,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin import AdminSite
 from django.contrib.admin.utils import unquote
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models.fields.related import ForeignKey
@@ -25,10 +26,12 @@ from reststroke.activations import (
     ActivationRefused,
     activate_rule,
 )
+from reststroke.arrivals import ABOVE_RIGHTS
 from reststroke.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     NO_RIGHT_TO_DECIDE,
+    OWN_CALL_RESERVED,
     DecisionRefused,
     decide,
 )
@@ -46,7 +49,12 @@ from reststroke.models import (
     Tool,
     ToolMarkEntry,
 )
-from reststroke.rights import can_decide, can_write_rules, rule_tools
+from reststroke.rights import (
+    can_decide,
+    can_decide_own_call,
+    can_write_rules,
+    rule_tools,
+)
 from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
@@ -388,6 +396,10 @@ class AgentSessionAdmin(_ReadOnlyAdmin):
 
 _DECISION_MESSAGES = {
     NO_RIGHT_TO_DECIDE: _("You cannot decide the calls to the tool of this call."),
+    OWN_CALL_RESERVED: _(
+        "The tool of this call reserves the decision of one's own call: "
+        "another person must decide it."
+    ),
     ALREADY_DECIDED: _("This call does not wait for a decision any more."),
     FINGERPRINT_MISMATCH: _(
         "This call changed since it arrived: it cannot be accepted, only refused. "
@@ -421,7 +433,18 @@ _WAIT_TEXTS = {
     FINGERPRINT_MISMATCH: _(
         "The call changed after it was accepted, so it waits again."
     ),
+    ABOVE_RIGHTS: _(
+        "Rule %(rule)s accepts this call, but the requester has no right to "
+        "make calls to this tool, so a person decides."
+    ),
 }
+
+
+def _may_decide(user: AbstractUser, call: Call) -> bool:
+    """Return whether the user may decide the call, as ``decide()`` would allow."""
+    return can_decide(user, call.tool) and (
+        call.requester_id != user.pk or can_decide_own_call(user, call.tool)
+    )
 
 
 def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str:
@@ -610,7 +633,7 @@ class CallAdmin(_ReadOnlyAdmin):
         if (
             obj is not None
             and obj.status == CallStatus.PENDING
-            and can_decide(request.user, obj.tool)
+            and _may_decide(request.user, obj)
         ):
             context["accept_url"] = reverse(
                 "admin:reststroke_call_accept", args=[obj.pk]
@@ -672,7 +695,7 @@ class CallAdmin(_ReadOnlyAdmin):
                     request, str(_DECISION_DONE[outcome]), messages.SUCCESS
                 )
             return HttpResponseRedirect(change_url)
-        if not can_decide(request.user, call.tool):
+        if not _may_decide(request.user, call):
             raise PermissionDenied
         if call.status != CallStatus.PENDING:
             self.message_user(
