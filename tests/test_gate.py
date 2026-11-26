@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 import subprocess
 import sys
 import time
@@ -12,12 +13,18 @@ from django.test import Client as DjangoClient
 from django.urls import reverse
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
+from fastmcp.exceptions import McpError
 from gate_servers import FakeToolServer, StubReststroke, closed_port
 from requesters import make_requester
 
 from reststroke.decisions import FINGERPRINT_MISMATCH, decide
 from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.server import META_PREFIX, REQUESTER_KEY, build_gate
+from reststroke.gate.server import (
+    META_PREFIX,
+    REQUEST_REFUSED_TEXT,
+    REQUESTER_KEY,
+    build_gate,
+)
 from reststroke.models import (
     Agent,
     AuditEntry,
@@ -823,3 +830,82 @@ def test_a_call_changed_after_acceptance_is_not_forwarded_by_a_real_gate(
     entry = AuditEntry.objects.filter(call=call).last()
     assert entry.reason_code == FINGERPRINT_MISMATCH
     assert entry.new_status == CallStatus.PENDING
+
+
+def offer_more_than_tools(mcp):
+    @mcp.resource("memo://one")
+    def memo() -> str:
+        return "resource-text-7f3a"
+
+    @mcp.resource("record://{identifier}")
+    def record(identifier: str) -> str:
+        return f"record-text-7f3a {identifier}"
+
+    @mcp.prompt
+    def greet(name: str) -> str:
+        return "prompt-text-7f3a"
+
+
+@pytest.fixture
+def rich_docs():
+    with FakeToolServer("docs", DOCS_KEY, setup=offer_more_than_tools) as server:
+        yield server
+
+
+REFUSED_REQUESTS = {
+    "resources/list": lambda client: client.list_resources(),
+    "resources/templates/list": lambda client: client.list_resource_templates(),
+    "resources/read": lambda client: client.read_resource("memo://docs/one"),
+    "resources/read on a template": lambda client: client.read_resource(
+        "record://docs/42"
+    ),
+    "prompts/list": lambda client: client.list_prompts(),
+    "prompts/get": lambda client: client.get_prompt("docs_greet", {"name": "x"}),
+    "completion/complete": lambda client: client.complete(
+        {"type": "ref/prompt", "name": "docs_greet"}, {"name": "name", "value": "x"}
+    ),
+}
+
+
+@pytest.mark.parametrize("case", REFUSED_REQUESTS)
+def test_a_request_other_than_the_list_and_the_calls_is_refused(
+    stub, rich_docs, web, case
+):
+    config = make_config(stub.url, rich_docs, web)
+
+    async def run():
+        async with Client(build_gate(config)) as client:
+            return await REFUSED_REQUESTS[case](client)
+
+    with pytest.raises(McpError, match=re.escape(REQUEST_REFUSED_TEXT)):
+        asyncio.run(run())
+
+    assert not {
+        "resources/list",
+        "resources/templates/list",
+        "resources/read",
+        "prompts/list",
+        "prompts/get",
+        "completion/complete",
+    } & set(rich_docs.methods)
+    assert stub.requests == []
+
+
+def test_a_session_of_protocol_2025_11_25_starts_pings_and_lists_the_tools(
+    stub, docs, web
+):
+    config = make_config(stub.url, docs, web)
+
+    async def run():
+        async with Client(build_gate(config), mode="legacy") as client:
+            return (
+                client.protocol_version,
+                await client.ping(),
+                await client.list_tools(),
+            )
+
+    version, pinged, tools = asyncio.run(run())
+
+    assert version == "2025-11-25"
+    assert pinged is True
+    assert {"docs_search", "docs_fail", "web_search"} <= {tool.name for tool in tools}

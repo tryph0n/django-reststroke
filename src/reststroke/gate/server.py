@@ -16,7 +16,7 @@ import logging
 from fastmcp import FastMCP
 from fastmcp.client import Client
 from fastmcp.client.transports import StreamableHttpTransport
-from fastmcp.exceptions import ToolError
+from fastmcp.exceptions import McpError, ToolError
 from fastmcp.server import create_proxy
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyClient
@@ -34,6 +34,12 @@ REQUESTER_KEY = META_PREFIX + "requester"
 
 REQUIRED_FIELDS = ("agent", "requester", "session_reference", "origin_reference")
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
+
+PASSED_REQUESTS = frozenset(
+    {"initialize", "server/discover", "ping", "tools/list", "tools/call"}
+)
+REQUEST_REFUSED_TEXT = "The gate does not pass this request."
+METHOD_NOT_FOUND = -32601  # The JSON-RPC 2.0 error code.
 
 ANSWER_TOOL = "reststroke-answer"
 FORWARD_FAILED = "forward_failed"
@@ -59,6 +65,24 @@ def _log_forward_failure(server_name: str, error: Exception) -> None:
     logger.warning(
         "forward to tool server %s failed: %s", server_name, type(error).__name__
     )
+
+
+class RequestListMiddleware(Middleware):
+    """Refuse each request of the agent that is not in ``PASSED_REQUESTS``.
+
+    The list is closed: a method that the gate does not name, such as a method
+    of a later MCP version, is refused too. The notifications pass.
+    """
+
+    async def on_message(
+        self,
+        context: MiddlewareContext,
+        call_next: CallNext,
+    ) -> object:
+        """Raise an MCP error for a request outside the list."""
+        if context.type == "request" and context.method not in PASSED_REQUESTS:
+            raise McpError(code=METHOD_NOT_FOUND, message=REQUEST_REFUSED_TEXT)
+        return await call_next(context)
 
 
 class GateMiddleware(Middleware):
@@ -157,6 +181,7 @@ async def _forward(server: ToolServer, kept: KeptCall, requester: str) -> ToolRe
 def build_gate(config: GateConfig) -> FastMCP:
     """Return the gate: one proxy with its middleware for each tool server."""
     gate = FastMCP("reststroke-gate")
+    gate.add_middleware(RequestListMiddleware())
     store = PendingStore()
     servers = {server.name: server for server in config.servers}
     for server in config.servers:

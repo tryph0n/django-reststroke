@@ -86,18 +86,33 @@ def closed_port():
 class FakeToolServer:
     """A tool server over HTTP on 127.0.0.1 in a thread, with the tools ``search`` and ``fail`` (a tool error).
 
-    A middleware records each call that reaches the tool: the tool name, the raw
+    ``setup``, if given, is called with the FastMCP server before the tools are
+    added, to give the server more than tools (resources, prompts).
+
+    A middleware records in ``methods`` the method of each request and
+    notification that reaches the server, in order. Another middleware records
+    in ``calls`` each call that reaches the tool: the tool name, the raw
     arguments, the keys of the request ``_meta`` and the request headers. A call
     without ``Authorization: Bearer <key>`` gets a tool error and is not recorded
     as a call to the tool.
     """
 
-    def __init__(self, name, key):
+    def __init__(self, name, key, setup=None):
         self.name = name
         self.key = key
         self.calls = []
+        self.methods = []
         fake = self
         mcp = FastMCP(name)
+        if setup is not None:
+            setup(mcp)
+
+        class RecordMethods(Middleware):
+            async def on_message(self, context, call_next):
+                fake.methods.append(context.method)
+                return await call_next(context)
+
+        mcp.add_middleware(RecordMethods())
 
         class Record(Middleware):
             async def on_call_tool(self, context, call_next):
