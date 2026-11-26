@@ -1,6 +1,8 @@
 """The arrival of a tool call from a gate."""
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
@@ -38,6 +40,31 @@ INACTIVE_REQUESTER = "inactive_requester"
 ABOVE_RIGHTS = "above_rights"
 # An "accept" rule passed a call from an agent that has no right to the tool.
 AGENT_WITHOUT_RIGHT = "agent_without_right"
+# The requester made as many calls above their rights today as the host allows.
+DAILY_LIMIT_REACHED = "daily_limit_reached"
+DEFAULT_DAILY_LIMIT = 1000
+
+
+def _daily_limit_reached(requester: AbstractUser) -> bool:
+    """Return whether the requester used up the calls above their rights today.
+
+    The limit is ``RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`` (default 1000). The day
+    starts at midnight in the default time zone. The count holds the calls
+    classed above the rights: a call refused at entry has no class, so it does
+    not count, and neither does a call within the rights. The row of the
+    requester is locked until the end of the transaction, so two calls of this
+    requester at the same moment cannot both pass the last call of the limit.
+    """
+    limit = getattr(
+        settings, "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", DEFAULT_DAILY_LIMIT
+    )
+    type(requester)._default_manager.select_for_update().get(pk=requester.pk)
+    used = Call.objects.filter(
+        requester=requester,
+        rights_class=Call.RightsClass.ABOVE,
+        created_at__gte=start_of_day(timezone.now()),
+    ).count()
+    return used >= limit
 
 
 def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
@@ -103,7 +130,10 @@ def receive_call(
     above them, which waits for a person (#179). A call that an "accept" rule
     passes from an agent with no right to the tool keeps that status, and its
     audit entry holds the code ``agent_without_right``: a "refuse" rule still
-    refuses it and no rule leaves it waiting (#180). The session, the
+    refuses it and no rule leaves it waiting (#180). A call above the rights of
+    a requester who already made the daily limit of such calls is refused with
+    the code ``daily_limit_reached``, after the check of the target and before
+    the rules, and it has no class (#124). The session, the
     call, the decision of an accept or refuse rule and the audit entry are in
     one transaction (#18). In that transaction, the "accept" rules that have a
     daily budget are locked first and their acceptances since midnight are
@@ -141,6 +171,11 @@ def receive_call(
         if refusal is None:
             refusal = target_refusal(found_requester, found_tool, call_arguments)
         rights_class = ""
+        above_rights = False
+        if refusal is None:
+            above_rights = not can_make_call(found_requester, found_tool)
+            if above_rights and _daily_limit_reached(found_requester):
+                refusal = DAILY_LIMIT_REACHED
         if refusal is None:
             outcome = evaluate_rules(
                 rules,
@@ -148,7 +183,7 @@ def receive_call(
                 _used_up_budgets(rules),
                 sends_data_out=found_tool.sends_data_out,
             )
-            if can_make_call(found_requester, found_tool):
+            if not above_rights:
                 rights_class = Call.RightsClass.WITHIN
             else:
                 rights_class = Call.RightsClass.ABOVE

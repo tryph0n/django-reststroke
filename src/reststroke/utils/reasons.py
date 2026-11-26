@@ -15,11 +15,13 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.arrivals import (
     ABOVE_RIGHTS,
     AGENT_WITHOUT_RIGHT,
+    DAILY_LIMIT_REACHED,
     INACTIVE_REQUESTER,
 )
 from reststroke.decisions import ALREADY_DECIDED, FINGERPRINT_MISMATCH
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
+    OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
     TARGET_NOT_DECLARED,
     TARGET_NOT_FOUND,
@@ -63,8 +65,12 @@ REASON_LABELS = {
     TARGET_NOT_DECLARED: _("The host did not say who can see the target of the tool"),
     ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
+    DAILY_LIMIT_REACHED: _(
+        "The requester reached the daily limit of calls above their rights"
+    ),
     NO_RIGHT_TO_DECIDE: _("No right to decide the calls to the tool"),
     OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
+    OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
     ALREADY_DECIDED: _("The call was already decided"),
     FINGERPRINT_MISMATCH: _("The call changed since it was read or accepted"),
 }

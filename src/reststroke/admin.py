@@ -49,6 +49,7 @@ from reststroke.models import (
 )
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
+    OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
     can_write_rules,
     decision_refusal,
@@ -423,6 +424,10 @@ _DECISION_MESSAGES = {
     NO_RIGHT_TO_DECIDE: _("You cannot decide the calls to the tool of this call."),
     OWN_CALL_RESERVED: _(
         "The tool of this call reserves the decision of one's own call: "
+        "another person must decide it."
+    ),
+    OWN_CALL_ABOVE_RIGHTS: _(
+        "This call arrived above the rights of its requester: "
         "another person must decide it."
     ),
     ALREADY_DECIDED: _("This call does not wait for a decision any more."),
