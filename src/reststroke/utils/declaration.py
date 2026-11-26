@@ -36,7 +36,8 @@ UNEXPECTED_ARGUMENT = "unexpected_argument"
 WRONG_TYPE = "wrong_type"
 # The declaration is broken: not a mapping, an entry that is not a mapping, a
 # type that is not one of the types above, a ``max_length`` that is not a
-# non-negative integer, or an ``allow_*`` flag that is not a boolean.
+# non-negative integer, an ``allow_*`` flag that is not a boolean, or a ``target``
+# flag that is not a boolean or is set on an argument that is not a string.
 UNKNOWN_TYPE = "unknown_type"
 # A text of the call holds U+0000 or a surrogate code point, which PostgreSQL
 # cannot store: an argument name, or a text inside an argument, whatever its type.
@@ -141,15 +142,15 @@ def check_arguments(
     for name, declared in declaration.items():
         if not isinstance(declared, Mapping):
             return UNKNOWN_TYPE
+        if name not in arguments:
+            if declared.get("required", True):
+                return MISSING_ARGUMENT
+            continue
         target = declared.get("target", False)
         if not isinstance(target, bool) or (
             target and declared.get("type") != "string"
         ):
             return UNKNOWN_TYPE
-        if name not in arguments:
-            if declared.get("required", True):
-                return MISSING_ARGUMENT
-            continue
         declared_type = declared.get("type")
         check = _CHECKS.get(declared_type) if isinstance(declared_type, str) else None
         if check is None:

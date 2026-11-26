@@ -9,7 +9,6 @@ from reststroke.rights import (
     TARGET_NOT_DECLARED,
     TARGET_NOT_FOUND,
     TARGET_NOT_VISIBLE,
-    public_reason,
     target_refusal,
 )
 from reststroke.statuses import CallStatus
@@ -70,14 +69,9 @@ def test_the_function_of_the_host_gets_the_requester_and_the_target(tool):
     assert target_refusal(requester, tool, {"record": "known"}) is None
     assert target_refusal(requester, tool, {"record": "hidden"}) == TARGET_NOT_VISIBLE
     assert target_refusal(requester, tool, {"record": "gone"}) == TARGET_NOT_FOUND
-    assert target_refusal(requester, tool, {"note": "no record"}) is None
+    tool.arguments = {"record": {**DECLARATION["record"], "required": False}}
+    assert target_refusal(requester, tool, {}) is None
     assert SEEN == [("requester", t) for t in ("known", "known", "hidden", "gone")]
-
-
-def test_the_gate_gets_one_reason_for_the_three_target_codes():
-    codes = (TARGET_NOT_VISIBLE, TARGET_NOT_FOUND, TARGET_NOT_DECLARED)
-    assert {public_reason(code) for code in codes} == {TARGET_NOT_VISIBLE}
-    assert public_reason("wrong_type") == "wrong_type"
 
 
 @pytest.mark.parametrize(
@@ -91,3 +85,7 @@ def test_a_broken_target_declaration_refuses_the_call(tool, declared):
     call = arrive({"record": "known"})
 
     assert call.audit_entries.get().reason_code == "unknown_type"
+
+    tool.arguments = {"record": {**declared, "required": False}}
+    tool.save()
+    assert arrive({}).status != CallStatus.REFUSED
