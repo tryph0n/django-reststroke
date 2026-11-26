@@ -15,6 +15,9 @@
 {% if why_it_waits %}
 <h2>{% translate "Why the call waits" %}</h2>
 <p>{{ why_it_waits }}</p>
+{% if rule_url %}
+<p><a href="{{ rule_url }}">{% blocktranslate with rule=rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a></p>
+{% endif %}
 {% endif %}
 <table>
   <tbody>

@@ -3,6 +3,7 @@ from typing import Any
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin import AdminSite
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied
 from django.db import models
@@ -33,6 +34,7 @@ from reststroke.decisions import (
 )
 from reststroke.models import (
     AgentSession,
+    AuditEntry,
     Call,
     Decision,
     DecisionRight,
@@ -390,17 +392,43 @@ _WAIT_TEXTS = {
 }
 
 
-def _why_it_waits(call: Call) -> str:
-    """Return the plain text that says why the call waits, or "" if no entry says it.
+def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str:
+    """Return the URL of the rule that a decision or an entry cites, or "".
 
-    The entry is the last one that made the call wait: its arrival, or a
-    forward that sent it back to pending. A code with no text shows the code.
+    The citation is the pk of the rule as text. There is no URL when the rule
+    is gone (a writer deleted it) or when the person may not view it: the page
+    never links to a page that the person cannot open.
     """
-    entry = (
+    if not (citation.isascii() and citation.isdecimal()):
+        return ""
+    try:
+        rule = Rule.objects.filter(pk=int(citation)).first()
+    except OverflowError:
+        return ""
+    if rule is None or not admin_site._registry[Rule].has_view_permission(
+        request, rule
+    ):
+        return ""
+    return reverse("admin:reststroke_rule_change", args=[rule.pk])
+
+
+def _waiting_entry(call: Call) -> AuditEntry | None:
+    """Return the last entry that made the call wait, or None.
+
+    It is its arrival, or a forward that sent it back to pending.
+    """
+    return (
         call.audit_entries.filter(new_status=CallStatus.PENDING)
         .exclude(old_status=CallStatus.PENDING)
         .last()
     )
+
+
+def _why_it_waits(entry: AuditEntry | None) -> str:
+    """Return the plain text that says why the call waits, or "" if no entry says it.
+
+    A code with no text shows the code.
+    """
     if entry is None:
         return ""
     if not entry.reason_code:
@@ -459,6 +487,34 @@ class DecisionInline(admin.TabularInline):
 
     model = Decision
     fields = ("outcome", "rule", "decided_by", "decided_at", "reason")
+
+    def _cited_rule(self, request: HttpRequest) -> Any:
+        """Return the read-only column that links the cited rule, once per request."""
+
+        def cited_rule(decision: Decision) -> SafeString | str:
+            url = _rule_url(request, self.admin_site, decision.rule)
+            if url:
+                return format_html('<a href="{}">{}</a>', url, decision.rule)
+            return decision.rule
+
+        if not hasattr(request, "_reststroke_cited_rule"):
+            label = Decision._meta.get_field("rule").verbose_name
+            cited_rule.short_description = label  # type: ignore[attr-defined]
+            request._reststroke_cited_rule = cited_rule  # type: ignore[attr-defined]
+        return request._reststroke_cited_rule  # type: ignore[attr-defined]
+
+    def get_fields(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> list[Any]:
+        """Put the link of the cited rule where the text of the rule was."""
+        column = self._cited_rule(request)
+        return [column if name == "rule" else name for name in self.fields]
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> list[Any]:
+        """Declare the link of the cited rule as read-only."""
+        return [*super().get_readonly_fields(request, obj), self._cited_rule(request)]
 
     def has_view_permission(
         self, request: HttpRequest, obj: models.Model | None = None
@@ -592,6 +648,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 request, str(_DECISION_MESSAGES[FINGERPRINT_MISMATCH]), messages.ERROR
             )
             return HttpResponseRedirect(refuse_url)
+        entry = _waiting_entry(call)
         context = {
             **self.admin_site.each_context(request),
             "title": _("Accept a call") if accepting else _("Refuse a call"),
@@ -608,6 +665,10 @@ class CallAdmin(_ReadOnlyAdmin):
                 call.arguments, ensure_ascii=False, indent=2, sort_keys=True
             ),
             "fingerprint": fingerprint,
-            "why_it_waits": _why_it_waits(call),
+            "why_it_waits": _why_it_waits(entry),
+            "rule_url": _rule_url(
+                request, self.admin_site, entry.rule if entry else ""
+            ),
+            "rule_citation": entry.rule if entry else "",
         }
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)
