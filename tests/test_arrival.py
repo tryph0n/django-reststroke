@@ -475,6 +475,30 @@ def test_a_malformed_call_is_refused_at_entry(gate, url, known, tool, arguments,
     )
 
 
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        ["query"],
+        "query",
+        {"query": "string"},
+        {"query": {"type": ["string"]}},
+        {"query": {"type": "date"}},
+    ],
+)
+def test_a_broken_declaration_refuses_the_call(gate, url, known, tool, declaration):
+    Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
+
+    response = send(gate, url, {**BODY, "arguments": {"query": "x"}})
+
+    call = Call.objects.get()
+    expected = {"call": str(call.pk), "answer": "no", "reason": "unknown_type"}
+    assert response.status_code == 201
+    assert response.json() == expected
+    assert call.status == CallStatus.REFUSED
+    assert call.decisions.count() == 0
+    assert call.audit_entries.get().reason_code == "unknown_type"
+
+
 def test_a_call_that_matches_the_declaration_goes_on(gate, url, known, tool):
     Tool.objects.filter(pk=tool.pk).update(arguments=TYPED)
 

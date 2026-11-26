@@ -15,7 +15,8 @@ MISSING_ARGUMENT = "missing_argument"
 UNEXPECTED_ARGUMENT = "unexpected_argument"
 # The value of an argument is not of its declared type.
 WRONG_TYPE = "wrong_type"
-# The declaration of the argument is not one of the types above.
+# The declaration is broken: not a mapping, an entry that is not a mapping, or
+# a type that is not one of the types above.
 UNKNOWN_TYPE = "unknown_type"
 
 
@@ -43,6 +44,8 @@ def check_arguments(
     argument, then the type of each value. A declared type that is unknown
     never matches, so a wrong declaration refuses the call.
     """
+    if not isinstance(declaration, Mapping):
+        return UNKNOWN_TYPE
     for name in arguments:
         if name not in declaration:
             return UNEXPECTED_ARGUMENT
@@ -53,7 +56,8 @@ def check_arguments(
             if declared.get("required", True):
                 return MISSING_ARGUMENT
             continue
-        check = _CHECKS.get(declared.get("type"))
+        declared_type = declared.get("type")
+        check = _CHECKS.get(declared_type) if isinstance(declared_type, str) else None
         if check is None:
             return UNKNOWN_TYPE
         if not check(arguments[name]):
