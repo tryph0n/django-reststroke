@@ -3,7 +3,19 @@
 from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
 
-from reststroke.models import DecisionRight, RuleRight, Tool
+from reststroke.models import (
+    Call,
+    CallRight,
+    DecisionRight,
+    OwnCallRight,
+    RuleRight,
+    Tool,
+)
+
+# The user has no right to decide the calls to the tool of the call.
+NO_RIGHT_TO_DECIDE = "no_right_to_decide"
+# The tool reserves the decision of one's own call to a right that the user lacks.
+OWN_CALL_RESERVED = "own_call_reserved"
 
 
 def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
@@ -23,6 +35,51 @@ def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
     if user.is_superuser:
         return True
     return DecisionRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
+
+
+def can_make_call(user: AbstractUser, tool: Tool) -> bool:
+    """Return whether the user has the right to make calls to the tool.
+
+    Same order as ``can_decide()``. A member of a group with a ``CallRight`` on
+    the tool can, and so can anyone who can decide the calls to the tool: the
+    right to decide includes the right to make the call.
+    """
+    if not user.is_active:
+        return False
+    if can_decide(user, tool):
+        return True
+    return CallRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
+
+
+def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:
+    """Return whether the user may decide their own call to the tool.
+
+    A superuser may. A tool with no ``OwnCallRight`` row reserves nothing: the
+    answer is True. Else the user needs a group with such a row. This does not
+    check the right to decide the calls to the tool: the callers check it first.
+    """
+    if user.is_superuser:
+        return True
+    rows = OwnCallRight.objects.filter(tool=tool)
+    if not rows.exists():
+        return True
+    return rows.filter(group__in=user.groups.all()).exists()
+
+
+def decision_refusal(user: AbstractUser, call: Call) -> str | None:
+    """Return the reason code that bars the user from deciding the call, or None.
+
+    ``NO_RIGHT_TO_DECIDE`` when the user cannot decide the calls to the tool of
+    the call; else ``OWN_CALL_RESERVED`` when the user is the requester and the
+    tool reserves the decision of one's own call to a right that they lack. The
+    status and the fingerprint of the call are not checked here. ``decide()``
+    and the admin both use this, so the links shown are the decisions allowed.
+    """
+    if not can_decide(user, call.tool):
+        return NO_RIGHT_TO_DECIDE
+    if call.requester_id == user.pk and not can_decide_own_call(user, call.tool):
+        return OWN_CALL_RESERVED
+    return None
 
 
 def can_write_rules(user: AbstractUser, tool: Tool | None) -> bool:

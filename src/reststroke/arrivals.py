@@ -14,6 +14,7 @@ from reststroke.models import (
     Rule,
     Tool,
 )
+from reststroke.rights import can_make_call
 from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
@@ -25,6 +26,11 @@ UNKNOWN_AGENT = "unknown_agent"
 UNKNOWN_REQUESTER = "unknown_requester"
 # No tool has this server and name.
 UNKNOWN_TOOL = "unknown_tool"
+# The requester is an inactive user: an inactive user has no rights.
+INACTIVE_REQUESTER = "inactive_requester"
+# The requester has no right to make calls to the tool, so a person with the
+# right to decide must accept the call, even when an "accept" rule matches.
+ABOVE_RIGHTS = "above_rights"
 
 
 def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
@@ -80,8 +86,11 @@ def receive_call(
 
     The agent, the requester and the tool are looked up first, then the rules of
     the tool give the status (no rule waits for a person). A call that does not
-    match the arguments that the tool declares is refused first, with no rule
-    and no decision: its audit entry holds the code of the mismatch (#177). The session, the
+    match the arguments that the tool declares, or whose requester is inactive,
+    is refused first, with no rule and no decision: its audit entry holds the
+    code of the reason (#177, #179). Each other call is classed, within the
+    rights of the requester or above them; an "accept" rule never passes a call
+    above them, which waits for a person (#179). The session, the
     call, the decision of an accept or refuse rule and the audit entry are in
     one transaction (#18). In that transaction, the "accept" rules that have a
     daily budget are locked first and their acceptances since midnight are
@@ -104,16 +113,27 @@ def receive_call(
     call_arguments = {} if arguments is None else arguments
     rules = list(Rule.objects.filter(tool=found_tool).order_by("pk"))
     with transaction.atomic():
-        malformed = check_arguments(found_tool.arguments, call_arguments)
-        if malformed is None:
+        refusal = check_arguments(found_tool.arguments, call_arguments)
+        if refusal is None and not found_requester.is_active:
+            refusal = INACTIVE_REQUESTER
+        rights_class = ""
+        if refusal is None:
             outcome = evaluate_rules(
                 rules,
                 call_arguments,
                 _used_up_budgets(rules),
                 sends_data_out=found_tool.sends_data_out,
             )
+            if can_make_call(found_requester, found_tool):
+                rights_class = Call.RightsClass.WITHIN
+            else:
+                rights_class = Call.RightsClass.ABOVE
+                if outcome.status == CallStatus.ACCEPTED:
+                    outcome = RuleOutcome(
+                        CallStatus.PENDING, outcome.rule, ABOVE_RIGHTS
+                    )
         else:
-            outcome = RuleOutcome(CallStatus.REFUSED, None, malformed)
+            outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)
         session, _ = AgentSession.objects.get_or_create(
             agent=found_agent, reference=session_reference
         )
@@ -129,6 +149,7 @@ def receive_call(
             evidence=evidence,
             session=session,
             origin_reference=origin_reference,
+            rights_class=rights_class,
             status=outcome.status,
         )
         call.fingerprint = call.compute_fingerprint()
@@ -141,7 +162,7 @@ def receive_call(
                 rule=cited,
                 fingerprint=call.fingerprint,
             )
-        elif call.status == CallStatus.REFUSED and malformed is None:
+        elif call.status == CallStatus.REFUSED and refusal is None:
             Decision.objects.create(
                 call=call,
                 outcome=Decision.Outcome.REFUSED,

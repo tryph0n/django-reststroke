@@ -5,11 +5,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, connection
 
-from reststroke import decisions
+from reststroke import rights
 from reststroke.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
-    NO_RIGHT_TO_DECIDE,
     DecisionRefused,
     decide,
 )
@@ -22,6 +21,7 @@ from reststroke.models import (
     DecisionRight,
     Tool,
 )
+from reststroke.rights import NO_RIGHT_TO_DECIDE
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -271,7 +271,7 @@ def test_two_decisions_at_the_same_time_count_once(
     call, decider, second_decider, monkeypatch, outcome
 ):
     barrier = threading.Barrier(2, timeout=1)
-    original = decisions.can_decide
+    original = rights.can_decide
 
     def can_decide_then_wait(user, tool):
         result = original(user, tool)
@@ -281,7 +281,7 @@ def test_two_decisions_at_the_same_time_count_once(
             pass
         return result
 
-    monkeypatch.setattr(decisions, "can_decide", can_decide_then_wait)
+    monkeypatch.setattr(rights, "can_decide", can_decide_then_wait)
     results = []
 
     def run(user, user_outcome):

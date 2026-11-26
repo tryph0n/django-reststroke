@@ -1,0 +1,171 @@
+import pytest
+from declarations import OPEN
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.management import call_command
+from django.test import Client
+from django.urls import reverse
+
+from reststroke.arrivals import INACTIVE_REQUESTER, receive_call
+from reststroke.decisions import DecisionRefused, decide
+from reststroke.models import (
+    Agent,
+    Call,
+    Decision,
+    DecisionRight,
+    OwnCallRight,
+    Rule,
+    Tool,
+)
+from reststroke.rights import OWN_CALL_RESERVED
+from reststroke.statuses import CallStatus
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def tool():
+    Agent.objects.create(name="assistant")
+    return Tool.objects.create(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
+
+
+def make_user(name, tool=None, **fields):
+    user = get_user_model().objects.create_user(name, **fields)
+    if tool is not None:
+        group = Group.objects.create(name=f"deciders-{name}")
+        DecisionRight.objects.create(tool=tool, group=group)
+        user.groups.add(group)
+    return user
+
+
+def arrive(requester, server="docs", tool="search", arguments=None, agent="assistant"):
+    return receive_call(
+        agent=agent,
+        requester=requester,
+        server=server,
+        tool=tool,
+        session_reference="session-1",
+        origin_reference="origin-1",
+        arguments=arguments or {},
+    )
+
+
+def test_the_call_of_an_inactive_requester_is_refused_at_entry(tool):
+    make_user("gone", tool, is_active=False)
+
+    call = arrive("gone")
+
+    assert call.status == CallStatus.REFUSED
+    assert call.rights_class == ""
+    assert not Decision.objects.exists()
+    assert call.audit_entries.get().reason_code == INACTIVE_REQUESTER
+    body = Client().get(reverse("reststroke:answer", args=[call.pk])).json()
+    assert body == {"call": str(call.pk), "answer": "no", "reason": INACTIVE_REQUESTER}
+
+
+def test_a_requester_who_only_decides_the_tool_calls_within_their_rights(tool):
+    make_user("decider", tool)
+
+    call = arrive("decider")
+
+    assert call.rights_class == Call.RightsClass.WITHIN
+    assert call.status == CallStatus.PENDING
+
+
+def test_a_call_above_the_rights_waits_even_when_an_accept_rule_matches(tool):
+    make_user("nobody")
+    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+
+    call = arrive("nobody")
+
+    assert call.rights_class == Call.RightsClass.ABOVE
+    assert call.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+
+
+def decided_by(user, call):
+    return decide(call, user, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+
+
+def test_a_requester_decides_their_own_call_when_the_tool_reserves_nothing(tool):
+    requester = make_user("requester", tool)
+    call = arrive("requester")
+
+    decided_by(requester, call)
+
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+
+
+def test_a_reserved_own_call_needs_the_reserved_right_or_another_person(tool):
+    requester = make_user("requester", tool)
+    other = make_user("other", tool)
+    reserved = Group.objects.create(name="reserved")
+    OwnCallRight.objects.create(tool=tool, group=reserved)
+    call = arrive("requester")
+
+    with pytest.raises(DecisionRefused) as refused:
+        decided_by(requester, call)
+    assert refused.value.reason_code == OWN_CALL_RESERVED
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+
+    decided_by(other, call)
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+
+
+def test_a_requester_with_the_reserved_right_decides_their_own_call(tool):
+    requester = make_user("requester", tool)
+    reserved = Group.objects.create(name="reserved")
+    OwnCallRight.objects.create(tool=tool, group=reserved)
+    requester.groups.add(reserved)
+    call = arrive("requester")
+
+    decided_by(requester, call)
+
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+
+
+@pytest.fixture
+def demo():
+    call_command("seed_demo", verbosity=0)
+
+
+def test_in_the_demo_a_user_with_no_right_on_a_write_tool_waits_above_their_rights(
+    demo,
+):
+    make_user("erin")
+
+    call = arrive(
+        "erin",
+        server="billing",
+        tool="issue_credit_note",
+        agent="assistant-support",
+        arguments={"invoice": "F-2026-001", "amount": "10", "reason": "x"},
+    )
+
+    assert call.status == CallStatus.PENDING
+    assert call.rights_class == Call.RightsClass.ABOVE
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [("list_customer_names", {}), ("read_invoice_note", {"invoice": "F-2026-001"})],
+)
+def test_in_the_demo_the_reads_of_the_demo_requester_still_pass_by_rule(
+    demo, tool, arguments
+):
+    call = arrive(
+        "alice",
+        server="billing",
+        tool=tool,
+        agent="assistant-support",
+        arguments=arguments,
+    )
+
+    assert call.status == CallStatus.ACCEPTED
+    assert call.rights_class == Call.RightsClass.WITHIN

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 08:24+0000\n"
+"POT-Creation-Date: 2026-11-26 12:45+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -43,6 +43,13 @@ msgstr "Activer une règle"
 
 msgid "You cannot decide the calls to the tool of this call."
 msgstr "Vous ne pouvez pas décider les appels à l'outil de cet appel."
+
+msgid ""
+"The tool of this call reserves the decision of one's own call: another "
+"person must decide it."
+msgstr ""
+"L'outil de cet appel réserve la décision de son propre appel : une autre "
+"personne doit la prendre."
 
 msgid "This call does not wait for a decision any more."
 msgstr "Cet appel n'attend plus de décision."
@@ -97,6 +104,14 @@ msgstr ""
 
 msgid "The call changed after it was accepted, so it waits again."
 msgstr "L'appel a changé après son acceptation : il attend de nouveau."
+
+#, python-format
+msgid ""
+"Rule %(rule)s accepts this call, but the requester has no right to make "
+"calls to this tool, so a person decides."
+msgstr ""
+"La règle %(rule)s accepte cet appel, mais le demandeur n'a pas le droit de "
+"faire des appels à cet outil : une personne décide."
 
 msgid "number"
 msgstr "numéro"
@@ -280,6 +295,18 @@ msgstr "droit d'écrire des règles"
 
 msgid "rights to write rules"
 msgstr "droits d'écrire des règles"
+
+msgid "right to make calls"
+msgstr "droit de faire des appels"
+
+msgid "rights to make calls"
+msgstr "droits de faire des appels"
+
+msgid "right to decide one's own calls"
+msgstr "droit de décider ses propres appels"
+
+msgid "rights to decide one's own calls"
+msgstr "droits de décider ses propres appels"
 
 msgctxt "rule"
 msgid "Accept"

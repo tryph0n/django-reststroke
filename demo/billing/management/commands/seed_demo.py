@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
-from reststroke.models import Agent, DecisionRight, Rule, RuleRight, Tool
+from reststroke.models import Agent, CallRight, DecisionRight, Rule, RuleRight, Tool
 
 # A known password, the same for each demo user: the demo runs only on this
 # machine (header of compose.yaml). It is not a secret.
@@ -116,6 +116,10 @@ TOOLS = {
 
 # The group that decides the calls and writes the rules on each demo tool.
 RIGHTS_GROUP = BILLING_MANAGERS
+
+# The group that has the right to make calls to each demo tool. A user with no
+# right on a tool makes a call above their rights: it waits for a person.
+CALLERS_GROUP = SUPPORT
 
 # Tool, effect, argument, value, daily budget, active, author of the waiting
 # text. An active rule has no waiting text left, as after an activation. A rule
@@ -228,6 +232,12 @@ class Command(BaseCommand):
             ).delete()
             for tool in tools.values():
                 right.objects.get_or_create(tool=tool, group=groups[RIGHTS_GROUP])
+
+        CallRight.objects.filter(tool__in=tools.values()).exclude(
+            group=groups[CALLERS_GROUP]
+        ).delete()
+        for tool in tools.values():
+            CallRight.objects.get_or_create(tool=tool, group=groups[CALLERS_GROUP])
 
         Rule.objects.filter(tool__in=tools.values()).delete()
         for tool, effect, argument, value, budget, active, author in RULES:

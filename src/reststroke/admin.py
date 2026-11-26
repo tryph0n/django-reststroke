@@ -25,10 +25,10 @@ from reststroke.activations import (
     ActivationRefused,
     activate_rule,
 )
+from reststroke.arrivals import ABOVE_RIGHTS
 from reststroke.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
-    NO_RIGHT_TO_DECIDE,
     DecisionRefused,
     decide,
 )
@@ -36,15 +36,23 @@ from reststroke.models import (
     AgentSession,
     AuditEntry,
     Call,
+    CallRight,
     Decision,
     DecisionRight,
+    OwnCallRight,
     Rule,
     RuleActivation,
     RuleRight,
     Tool,
     ToolMarkEntry,
 )
-from reststroke.rights import can_decide, can_write_rules, rule_tools
+from reststroke.rights import (
+    NO_RIGHT_TO_DECIDE,
+    OWN_CALL_RESERVED,
+    can_write_rules,
+    decision_refusal,
+    rule_tools,
+)
 from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
@@ -58,6 +66,31 @@ class DecisionRightAdmin(admin.ModelAdmin):
     """Sets which groups decide the calls to which tools.
 
     The standard model permissions control who sets the rights.
+    """
+
+    fields = ("tool", "group")
+    list_display = ("tool", "group", "created_at")
+    list_filter = ("group", "tool")
+
+
+@admin.register(CallRight)
+class CallRightAdmin(admin.ModelAdmin):
+    """Sets which groups make calls to which tools.
+
+    The standard model permissions control who sets the rights.
+    """
+
+    fields = ("tool", "group")
+    list_display = ("tool", "group", "created_at")
+    list_filter = ("group", "tool")
+
+
+@admin.register(OwnCallRight)
+class OwnCallRightAdmin(admin.ModelAdmin):
+    """Sets which groups decide their own calls, and so reserves them on a tool.
+
+    A tool with at least one row reserves the decision of one's own call to
+    these groups. The standard model permissions control who sets the rights.
     """
 
     fields = ("tool", "group")
@@ -361,6 +394,10 @@ class AgentSessionAdmin(_ReadOnlyAdmin):
 
 _DECISION_MESSAGES = {
     NO_RIGHT_TO_DECIDE: _("You cannot decide the calls to the tool of this call."),
+    OWN_CALL_RESERVED: _(
+        "The tool of this call reserves the decision of one's own call: "
+        "another person must decide it."
+    ),
     ALREADY_DECIDED: _("This call does not wait for a decision any more."),
     FINGERPRINT_MISMATCH: _(
         "This call changed since it arrived: it cannot be accepted, only refused. "
@@ -393,6 +430,10 @@ _WAIT_TEXTS = {
     ),
     FINGERPRINT_MISMATCH: _(
         "The call changed after it was accepted, so it waits again."
+    ),
+    ABOVE_RIGHTS: _(
+        "Rule %(rule)s accepts this call, but the requester has no right to "
+        "make calls to this tool, so a person decides."
     ),
 }
 
@@ -583,7 +624,7 @@ class CallAdmin(_ReadOnlyAdmin):
         if (
             obj is not None
             and obj.status == CallStatus.PENDING
-            and can_decide(request.user, obj.tool)
+            and decision_refusal(request.user, obj) is None
         ):
             context["accept_url"] = reverse(
                 "admin:reststroke_call_accept", args=[obj.pk]
@@ -645,7 +686,7 @@ class CallAdmin(_ReadOnlyAdmin):
                     request, str(_DECISION_DONE[outcome]), messages.SUCCESS
                 )
             return HttpResponseRedirect(change_url)
-        if not can_decide(request.user, call.tool):
+        if decision_refusal(request.user, call) is not None:
             raise PermissionDenied
         if call.status != CallStatus.PENDING:
             self.message_user(

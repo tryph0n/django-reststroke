@@ -13,6 +13,7 @@ from django.urls import reverse
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from gate_servers import FakeToolServer, StubReststroke, closed_port
+from requesters import make_requester
 
 from reststroke.decisions import FINGERPRINT_MISMATCH, decide
 from reststroke.gate.config import GateConfig, ToolServer
@@ -616,10 +617,10 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, web):
     Agent.objects.create(name="assistant")
-    get_user_model().objects.create_user("requester")
     tool = Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
+    make_requester(tool)
     Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
     config = make_config(live_server.url + "/reststroke/", docs, web)
 
