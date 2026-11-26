@@ -623,8 +623,10 @@ class CallAdmin(_ReadOnlyAdmin):
                     fingerprint=request.POST.get("fingerprint", ""),
                 )
             except DecisionRefused as refused:
-                if refused.reason_code == FINGERPRINT_MISMATCH and not request.POST.get(
-                    "fingerprint"
+                if (
+                    refused.reason_code == FINGERPRINT_MISMATCH
+                    and not request.POST.get("fingerprint")
+                    and call.fingerprint == call.compute_fingerprint()
                 ):
                     self.message_user(
                         request, str(_NO_FINGERPRINT_MESSAGE), messages.ERROR

@@ -507,6 +507,19 @@ def test_a_decision_without_fingerprint_on_an_unchanged_call_is_refused(
     assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
 
 
+def test_an_accept_without_fingerprint_on_a_changed_call_keeps_the_changed_message(
+    call, decider
+):
+    Call.objects.filter(pk=call.pk).update(justification="changed")
+    response = client_of(decider).post(accept_url(call), {})
+    assert response.status_code == 302
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [CHANGED_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+
+
 def test_a_stale_refuse_page_is_refused(call, decider):
     client = client_of(decider)
     stale = page_fingerprint(client.get(refuse_url(call)))
