@@ -1,0 +1,52 @@
+"""Readable labels for the reason codes that the admin shows.
+
+A reason code is the stable value that is stored in an audit entry and that a
+gate reads (ADR-004). The label is only for the person who reads the admin: it
+follows the active language and never replaces the stored code. A code that has
+no label shows as itself, so a code that a host or a later change stores never
+fails a page.
+
+A change that adds a stored reason code adds its label here, with its French
+text in the catalog.
+"""
+
+from django.utils.translation import gettext_lazy as _
+
+from reststroke.arrivals import ABOVE_RIGHTS, INACTIVE_REQUESTER
+from reststroke.decisions import ALREADY_DECIDED, FINGERPRINT_MISMATCH
+from reststroke.rights import NO_RIGHT_TO_DECIDE, OWN_CALL_RESERVED
+from reststroke.rules import (
+    DAILY_BUDGET_USED_UP,
+    REFUSED_BY_RULE,
+    RULE_EVALUATION_FAILED,
+    SENDS_DATA_OUT,
+)
+from reststroke.utils.declaration import (
+    MISSING_ARGUMENT,
+    UNEXPECTED_ARGUMENT,
+    UNKNOWN_TYPE,
+    WRONG_TYPE,
+)
+
+REASON_LABELS = {
+    REFUSED_BY_RULE: _("Refused by a rule"),
+    RULE_EVALUATION_FAILED: _("A rule could not compare its argument"),
+    SENDS_DATA_OUT: _("The tool sends data out"),
+    DAILY_BUDGET_USED_UP: _("The daily budget of a rule is used up"),
+    MISSING_ARGUMENT: _("A required argument is missing"),
+    UNEXPECTED_ARGUMENT: _("An argument is not declared by the tool"),
+    WRONG_TYPE: _("An argument is not of its declared type"),
+    UNKNOWN_TYPE: _("The declaration of the arguments of the tool is broken"),
+    INACTIVE_REQUESTER: _("The requester is an inactive user"),
+    ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
+    NO_RIGHT_TO_DECIDE: _("No right to decide the calls to the tool"),
+    OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
+    ALREADY_DECIDED: _("The call was already decided"),
+    FINGERPRINT_MISMATCH: _("The call changed since it was read or accepted"),
+}
+
+
+def reason_label(code: str) -> str:
+    """Return the label of the code in the active language, or the code itself."""
+    label = REASON_LABELS.get(code)
+    return code if label is None else str(label)

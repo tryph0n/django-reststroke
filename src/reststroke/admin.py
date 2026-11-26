@@ -55,10 +55,24 @@ from reststroke.rights import (
 )
 from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
+    REFUSED_BY_RULE,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
 )
 from reststroke.statuses import CallStatus
+from reststroke.utils.reasons import reason_label
+
+
+def _coded_label(code: str) -> SafeString | str:
+    """Return the label of a stored code, with the code as its tooltip.
+
+    The tooltip lets a developer find the code that the log and the gate show.
+    A code with no label shows as itself, with no tooltip.
+    """
+    label = reason_label(code)
+    if label == code:
+        return code
+    return format_html('<span title="{}">{}</span>', code, label)
 
 
 @admin.register(DecisionRight)
@@ -529,7 +543,18 @@ class DecisionInline(admin.TabularInline):
     """
 
     model = Decision
-    fields = ("outcome", "rule", "decided_by", "decided_at", "reason")
+    fields = ("outcome", "rule", "decided_by", "decided_at", "shown_reason")
+    readonly_fields = ("shown_reason",)
+
+    @admin.display(description=Decision._meta.get_field("reason").verbose_name)
+    def shown_reason(self, decision: Decision) -> SafeString | str:
+        """Return the label of the stored code of a refusal by a rule.
+
+        The text that a person typed shows as written: it is their own words.
+        """
+        if decision.reason == REFUSED_BY_RULE:
+            return _coded_label(decision.reason)
+        return decision.reason
 
     def _cited_rule(self, request: HttpRequest) -> Any:
         """Return the read-only column that links the cited rule, once per request."""
@@ -566,6 +591,54 @@ class DecisionInline(admin.TabularInline):
         return request.user.has_perm("reststroke.view_call")
 
 
+class AuditEntryInline(admin.TabularInline):
+    """Shows the audit entries on the page of a call, with their reasons readable.
+
+    Nobody adds, changes or deletes an entry. A person who may view the audit
+    entries reads them here.
+    """
+
+    model = AuditEntry
+    fields = (
+        "created_at",
+        "actor",
+        "rule",
+        "old_status",
+        "new_status",
+        "shown_reason_code",
+    )
+    readonly_fields = fields
+
+    @admin.display(description=AuditEntry._meta.get_field("reason_code").verbose_name)
+    def shown_reason_code(self, entry: AuditEntry) -> SafeString | str:
+        """Return the label of the stored code of the entry."""
+        return _coded_label(entry.reason_code)
+
+    def has_add_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Refuse the addition: the services of reststroke write the entries."""
+        return False
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Refuse the change: an entry is never changed."""
+        return False
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Refuse the deletion: an entry is never deleted."""
+        return False
+
+    def has_view_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Show the entries to a person who may view the audit entries."""
+        return request.user.has_perm("reststroke.view_auditentry")
+
+
 @admin.register(Call)
 class CallAdmin(_ReadOnlyAdmin):
     """Shows the calls.
@@ -574,7 +647,7 @@ class CallAdmin(_ReadOnlyAdmin):
     on the call, so a call whose tool is removed stays readable.
     """
 
-    inlines = (DecisionInline,)
+    inlines = (DecisionInline, AuditEntryInline)
 
     list_display = (
         "__str__",
@@ -726,6 +799,35 @@ class CallAdmin(_ReadOnlyAdmin):
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)
 
 
+class ReasonCodeFilter(admin.SimpleListFilter):
+    """Filters the audit entries on the stored reason code, shown by its label."""
+
+    title = AuditEntry._meta.get_field("reason_code").verbose_name
+    parameter_name = "reason_code"
+
+    def lookups(
+        self, request: HttpRequest, model_admin: admin.ModelAdmin
+    ) -> list[tuple[str, str]]:
+        """List the codes that the entries hold, ordered by label."""
+        codes = (
+            AuditEntry.objects.exclude(reason_code="")
+            .order_by()
+            .values_list("reason_code", flat=True)
+            .distinct()
+        )
+        return sorted(
+            ((code, reason_label(code)) for code in codes), key=lambda x: x[1]
+        )
+
+    def queryset(
+        self, request: HttpRequest, queryset: models.QuerySet
+    ) -> models.QuerySet:
+        """Keep the entries that store the chosen code."""
+        if self.value() is None:
+            return queryset
+        return queryset.filter(reason_code=self.value())
+
+
 @admin.register(AuditEntry)
 class AuditEntryAdmin(_ReadOnlyAdmin):
     """Shows the audit entries, with filters. Nobody changes or deletes one."""
@@ -739,10 +841,18 @@ class AuditEntryAdmin(_ReadOnlyAdmin):
         "rule",
         "old_status",
         "new_status",
-        "reason_code",
+        "shown_reason_code",
     )
-    list_filter = ("new_status", "reason_code", "created_at")
+    list_filter = ("new_status", ReasonCodeFilter, "created_at")
     list_select_related = ("call", "actor")
+
+    @admin.display(
+        description=AuditEntry._meta.get_field("reason_code").verbose_name,
+        ordering="reason_code",
+    )
+    def shown_reason_code(self, entry: AuditEntry) -> SafeString | str:
+        """Return the label of the stored code of the entry."""
+        return _coded_label(entry.reason_code)
 
 
 @admin.register(ToolMarkEntry)

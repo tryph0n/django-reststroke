@@ -1,0 +1,166 @@
+import pytest
+from declarations import OPEN
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.urls import reverse
+from django.utils import translation
+from django.utils.html import escape
+
+from reststroke import arrivals, decisions, rights, rules
+from reststroke.arrivals import receive_call
+from reststroke.models import (
+    Agent,
+    AgentSession,
+    AuditEntry,
+    Call,
+    Decision,
+    Tool,
+)
+from reststroke.statuses import CallStatus
+from reststroke.utils import declaration
+from reststroke.utils.reasons import REASON_LABELS, reason_label
+
+pytestmark = pytest.mark.django_db
+
+ANSWERS_TO_THE_GATE_ONLY = {"UNKNOWN_AGENT", "UNKNOWN_REQUESTER", "UNKNOWN_TOOL"}
+LIST = "admin:reststroke_auditentry_changelist"
+PAGE = "admin:reststroke_call_change"
+
+
+@pytest.fixture
+def call():
+    agent = Agent.objects.create(name="helper")
+    tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
+    requester = get_user_model().objects.create_user("requester")
+    return Call.objects.create(
+        agent=agent,
+        requester=requester,
+        tool=tool,
+        tool_name="search",
+        server_name="docs",
+        session=AgentSession.objects.create(agent=agent, reference="s-1"),
+        origin_reference="o-1",
+        fingerprint="f" * 64,
+    )
+
+
+def stored_codes():
+    modules = (arrivals, decisions, rights, rules, declaration)
+    return {
+        value
+        for module in modules
+        for name, value in vars(module).items()
+        if name.isupper()
+        and isinstance(value, str)
+        and name not in ANSWERS_TO_THE_GATE_ONLY
+    }
+
+
+def entries(call):
+    for code in (*REASON_LABELS, "a_code_of_a_host"):
+        AuditEntry.objects.create(
+            call=call, new_status=CallStatus.REFUSED, reason_code=code
+        )
+
+
+def page(client, name, *args, language="fr", **query):
+    with translation.override(language):
+        response = client.get(reverse(name, args=args), query)
+    assert response.status_code == 200
+    return response
+
+
+def test_each_code_of_the_project_has_a_label_and_a_french_text():
+    assert stored_codes() == set(REASON_LABELS)
+    for code, label in REASON_LABELS.items():
+        with translation.override("en"):
+            english = str(label)
+        with translation.override("fr"):
+            assert str(label) != english, code
+
+
+def test_a_code_with_no_label_shows_as_itself():
+    assert reason_label("a_code_of_a_host") == "a_code_of_a_host"
+
+
+@pytest.mark.parametrize("language", ["fr", "en"])
+def test_the_list_of_audit_entries_shows_each_label_in_the_active_language(
+    admin_client, call, language
+):
+    entries(call)
+
+    content = page(admin_client, LIST, language=language).content.decode()
+
+    with translation.override(language):
+        for code, label in REASON_LABELS.items():
+            assert f'<span title="{code}">{escape(label)}</span>' in content
+    assert '<td class="field-shown_reason_code">a_code_of_a_host</td>' in content
+
+
+def test_the_filter_shows_labels_and_filters_on_the_stored_code(admin_client, call):
+    entries(call)
+
+    unfiltered = page(admin_client, LIST).content.decode()
+    chosen = page(admin_client, LIST, reason_code="missing_argument")
+
+    assert "?reason_code=missing_argument" in unfiltered
+    assert "Un argument obligatoire est manquant" in unfiltered
+    assert [e.reason_code for e in chosen.context["cl"].result_list] == [
+        "missing_argument"
+    ]
+
+
+def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule(admin_client, call):
+    Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        rule="1",
+        reason=rules.REFUSED_BY_RULE,
+    )
+    Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        decided_by=call.requester,
+        reason="Out of scope",
+    )
+
+    content = page(admin_client, PAGE, call.pk).content.decode()
+
+    assert '<span title="refused_by_rule">Refusé par une règle</span>' in content
+    assert "<p>Out of scope</p>" in content
+
+
+def test_the_page_of_a_call_shows_the_label_of_a_refusal_at_entry(admin_client, call):
+    Tool.objects.filter(pk=call.tool.pk).update(arguments={})
+    Agent.objects.create(name="assistant")
+    refused = receive_call(
+        agent="assistant",
+        requester=call.requester,
+        server="docs",
+        tool="search",
+        session_reference="s",
+        origin_reference="o",
+        arguments={"extra": 1},
+    )
+
+    content = page(admin_client, PAGE, refused.pk).content.decode()
+
+    assert '<span title="unexpected_argument">Un argument n' in content
+
+
+def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(
+    client, call
+):
+    AuditEntry.objects.create(
+        call=call, new_status=CallStatus.REFUSED, reason_code="wrong_type"
+    )
+    viewer = get_user_model().objects.create_user("viewer", is_staff=True)
+    viewer.user_permissions.add(Permission.objects.get(codename="view_call"))
+    client.force_login(viewer)
+
+    without = page(client, PAGE, call.pk).content
+    viewer.user_permissions.add(Permission.objects.get(codename="view_auditentry"))
+    with_permission = page(client, PAGE, call.pk).content
+
+    assert b"wrong_type" not in without
+    assert b'title="wrong_type"' in with_permission
