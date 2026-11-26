@@ -436,6 +436,19 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     return [(Call._meta.get_field(name).verbose_name, text) for name, text in values]
 
 
+def _identity_rows(call: Call) -> list[tuple[str, str]]:
+    """Return the label and the text that name the call on a decision page.
+
+    The fingerprint does not cover them: they tell two calls apart.
+    """
+    return [
+        (_("number"), str(call.pk)),
+        (Call._meta.get_field("agent").verbose_name, call.agent.name),
+        (Call._meta.get_field("session").verbose_name, call.session.reference),
+        (Call._meta.get_field("origin_reference").verbose_name, call.origin_reference),
+    ]
+
+
 class DecisionInline(admin.TabularInline):
     """Shows the decisions on the page of a call.
 
@@ -588,7 +601,9 @@ class CallAdmin(_ReadOnlyAdmin):
             "opts": self.opts,
             "original": call,
             "accepting": accepting,
+            "identity_rows": _identity_rows(call),
             "rows": _fingerprint_rows(call),
+            "change_url": change_url,
             "arguments": json.dumps(
                 call.arguments, ensure_ascii=False, indent=2, sort_keys=True
             ),
