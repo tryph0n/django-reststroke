@@ -39,6 +39,7 @@ from reststroke.models import (
     Decision,
     DecisionRight,
     Rule,
+    RuleActivation,
     RuleRight,
     Tool,
     ToolMarkEntry,
@@ -682,3 +683,56 @@ class CallAdmin(_ReadOnlyAdmin):
             "rule_citation": entry.rule if entry else "",
         }
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)
+
+
+@admin.register(AuditEntry)
+class AuditEntryAdmin(_ReadOnlyAdmin):
+    """Shows the audit entries, with filters. Nobody changes or deletes one."""
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "call",
+        "actor",
+        "rule",
+        "old_status",
+        "new_status",
+        "reason_code",
+    )
+    list_filter = ("new_status", "reason_code", "created_at")
+    list_select_related = ("call", "actor")
+
+
+@admin.register(ToolMarkEntry)
+class ToolMarkEntryAdmin(_ReadOnlyAdmin):
+    """Shows who set or removed the mark "sends data out", with filters."""
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "server_name",
+        "tool_name",
+        "actor",
+        "sends_data_out",
+    )
+    list_filter = ("sends_data_out", "server_name", "created_at")
+    list_select_related = ("actor",)
+
+
+@admin.register(RuleActivation)
+class RuleActivationAdmin(_ReadOnlyAdmin):
+    """Shows who activated each rule text, with filters."""
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "rule",
+        "actor",
+        "author",
+        "by_superuser_alone",
+    )
+    list_filter = ("by_superuser_alone", "created_at")
+    list_select_related = ("actor", "author")
