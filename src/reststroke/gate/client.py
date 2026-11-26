@@ -1,4 +1,4 @@
-"""The client of the gate for the three routes of ADR-004."""
+"""The client of the gate for the four routes of ADR-004."""
 
 import asyncio
 import json
@@ -17,6 +17,11 @@ logger = logging.getLogger(__name__)
 NO_ANSWER = "no_answer"
 
 ANSWERS = ("yes", "no", "pending")
+
+# The outcomes that the gate reports after the tool answers (#185). A tool
+# error is "failed".
+SUCCEEDED = "succeeded"
+FAILED = "failed"
 
 SHORT_CODE = re.compile(r"[A-Za-z0-9_]{1,64}")
 UNSHOWN_CODE = "unshown"
@@ -65,15 +70,21 @@ def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
     return Answer(answer, call=call, reason=reason, requester=requester)
 
 
+async def _send(
+    config: GateConfig, method: str, path: str, **options: object
+) -> httpx2.Response:
+    url = config.reststroke_url.rstrip("/") + path
+    async with asyncio.timeout(config.time_limit):
+        async with httpx2.AsyncClient(trust_env=False) as client:
+            return await client.request(method, url, **options)
+
+
 async def _exchange(
     config: GateConfig, method: str, path: str, expected_status: int, **options: object
 ) -> Answer:
-    url = config.reststroke_url.rstrip("/") + path
     try:
-        async with asyncio.timeout(config.time_limit):
-            async with httpx2.AsyncClient(trust_env=False) as client:
-                response = await client.request(method, url, **options)
-            return _read_answer(response, expected_status)
+        response = await _send(config, method, path, **options)
+        return _read_answer(response, expected_status)
     # Any failure, a timeout or a closed port included, is a refusal.
     except Exception as error:  # noqa: BLE001
         return _refusal(None, type(error).__name__)
@@ -109,3 +120,30 @@ async def ask_forward(config: GateConfig, call_id: str) -> Answer:
         content="{}",
         headers={"Content-Type": "application/json"},
     )
+
+
+async def report_outcome(config: GateConfig, call_id: str, outcome: str) -> None:
+    """Report the outcome of a forwarded call: ``SUCCEEDED`` or ``FAILED``.
+
+    The agent already has the result of the tool, so a report that fails is
+    only logged, and it is not sent again: the call gets the outcome "unknown"
+    after the delay.
+    """
+    try:
+        response = await _send(
+            config,
+            "POST",
+            f"/calls/{quote(call_id, safe='')}/outcome/",
+            content=json.dumps({"outcome": outcome}),
+            headers={"Content-Type": "application/json"},
+        )
+    # Any failure, a timeout or a closed port included, is only logged.
+    except Exception as error:  # noqa: BLE001
+        logger.warning(
+            "reststroke did not store the outcome: error=%s", type(error).__name__
+        )
+        return
+    if response.status_code != 200:
+        logger.warning(
+            "reststroke did not store the outcome: status=%s", response.status_code
+        )

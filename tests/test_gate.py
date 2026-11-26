@@ -119,7 +119,7 @@ def test_yes_at_arrival_reaches_the_tool_once(stub, docs, web):
     assert len(docs.calls) == 1
     assert docs.calls[0]["tool"] == "search"
     assert docs.calls[0]["arguments"] == arguments
-    assert len(stub.requests) == 2
+    assert len(stub.requests) == 3
 
 
 def test_no_at_arrival_gives_the_reason(stub, docs, web):
@@ -605,6 +605,7 @@ def test_a_stopped_tool_after_a_come_back_gives_a_fixed_refusal(stub, docs, web)
 
     assert agent_text(result) == FORWARD_FAILED
     assert_no_tool_secret(result, docs)
+    assert reports_to(stub) == []
     again = session.come_back(handle)
     assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
 
@@ -618,6 +619,7 @@ def test_a_stopped_tool_at_arrival_gives_a_fixed_refusal(stub, docs, web):
 
     assert agent_text(result) == FORWARD_FAILED
     assert_no_tool_secret(result, docs)
+    assert reports_to(stub) == []
 
 
 def test_two_come_backs_at_once_forward_once(stub, docs, web):
@@ -663,6 +665,7 @@ def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, 
     assert not result.is_error
     assert len(docs.calls) == 1
     assert web.calls == []
+    assert Call.objects.get().outcome == Call.Outcome.SUCCEEDED
 
 
 @pytest.mark.django_db(transaction=True)
@@ -683,6 +686,10 @@ def forwards_to(stub):
     return [r for r in stub.requests if r["path"].endswith("/forward/")]
 
 
+def reports_to(stub):
+    return [r for r in stub.requests if r["path"].endswith("/outcome/")]
+
+
 def test_yes_at_arrival_asks_the_forward_before_the_tool(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
@@ -695,11 +702,60 @@ def test_yes_at_arrival_asks_the_forward_before_the_tool(stub, docs, web):
     assert order == [
         ("POST", "/reststroke/calls/", 0),
         ("POST", "/reststroke/calls/42/forward/", 0),
+        ("POST", "/reststroke/calls/42/outcome/", 1),
     ]
     assert len(docs.calls) == 1
     (forward,) = forwards_to(stub)
     assert forward["headers"]["content-type"] == "application/json"
     assert forward["body"] == {}
+
+
+@pytest.mark.parametrize("moment", ["arrival", "come_back"])
+@pytest.mark.parametrize(
+    ("tool", "outcome"), [("docs_search", "succeeded"), ("docs_fail", "failed")]
+)
+def test_the_gate_reports_the_outcome_when_the_tool_answers(
+    stub, docs, web, moment, tool, outcome
+):
+    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    stub.set_route(
+        "POST", "/calls/42/outcome/", 200, {"call": "42", "outcome": outcome}
+    )
+    session = Session(make_config(stub.url, docs, web))
+
+    result = session.arrive({} if tool == "docs_fail" else ARGUMENTS, tool=tool)
+    if moment == "come_back":
+        result = session.come_back(pending_handle(result))
+
+    assert result.is_error == (outcome == "failed")
+    assert len(docs.calls) == 1
+    (report,) = reports_to(stub)
+    assert report["method"] == "POST"
+    assert report["path"] == "/reststroke/calls/42/outcome/"
+    assert report["headers"]["content-type"] == "application/json"
+    assert report["body"] == {"outcome": outcome}
+
+
+@pytest.mark.parametrize("case", ["refused", "late"])
+def test_a_failed_report_leaves_the_result_of_the_tool(stub, docs, web, case, caplog):
+    stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    if case == "refused":
+        stub.set_route("POST", "/calls/42/outcome/", 409, {"error": "outcome_not_open"})
+    else:
+        stub.set_route("POST", "/calls/42/outcome/", 200, {}, delay=2)
+    config = make_config(stub.url, docs, web, time_limit=0.5)
+
+    started = time.monotonic()
+    result = call_gate(config)
+
+    assert time.monotonic() - started < 2
+    assert not result.is_error
+    assert texts(result) == ["found été on docs"]
+    assert len(reports_to(stub)) == 1
+    assert "reststroke did not store the outcome" in caplog.text
 
 
 def test_pending_on_forward_keeps_a_handle(stub, docs, web):
@@ -795,6 +851,7 @@ def test_a_real_reststroke_forwards_an_accepted_call_once(live_server, docs, web
     assert len(docs.calls) == 1
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
+    assert call.outcome == Call.Outcome.SUCCEEDED
     direct = DjangoClient().post(
         reverse("reststroke:forward", args=[call.pk]),
         {},

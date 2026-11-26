@@ -1,0 +1,244 @@
+import threading
+from datetime import timedelta
+from io import StringIO
+from types import SimpleNamespace
+
+import pytest
+from declarations import OPEN
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.management import call_command
+from django.db import connection
+from django.test import Client
+from django.urls import reverse
+from requesters import make_requester
+
+from reststroke import outcomes
+from reststroke.decisions import decide
+from reststroke.models import Agent, Call, Decision, DecisionRight, Rule, Tool
+from reststroke.statuses import CallStatus
+
+pytestmark = pytest.mark.django_db
+
+BODY = {
+    "agent": "assistant",
+    "requester": "requester",
+    "server": "docs",
+    "tool": "search",
+    "arguments": {"query": "arguments-7f3a"},
+    "session_reference": "session-1",
+    "origin_reference": "origin-1",
+}
+NOT_OPEN = {"error": "outcome_not_open"}
+
+
+@pytest.fixture
+def gate():
+    return Client(enforce_csrf_checks=True)
+
+
+@pytest.fixture
+def tool():
+    tool = Tool.objects.create(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
+    Agent.objects.create(name="assistant")
+    make_requester(tool)
+    return tool
+
+
+def arrive(gate):
+    response = gate.post(
+        reverse("reststroke:arrival"), BODY, content_type="application/json"
+    )
+    assert response.status_code == 201
+    return Call.objects.get(pk=response.json()["call"])
+
+
+def forwarded(gate, tool):
+    Rule.objects.get_or_create(tool=tool, effect=Rule.Effect.ACCEPT)
+    call = arrive(gate)
+    response = gate.post(
+        reverse("reststroke:forward", args=[call.pk]),
+        {},
+        content_type="application/json",
+    )
+    assert response.json()["answer"] == "yes"
+    return Call.objects.get(pk=call.pk)
+
+
+def report(gate, call_id, outcome):
+    return gate.post(
+        reverse("reststroke:outcome", args=[call_id]),
+        {"outcome": outcome},
+        content_type="application/json",
+    )
+
+
+def run_pass():
+    out = StringIO()
+    call_command("expire_calls", stdout=out)
+    return out.getvalue()
+
+
+def test_the_reported_outcome_of_a_forwarded_call_is_stored_once(gate, tool):
+    call = forwarded(gate, tool)
+    entries = call.audit_entries.count()
+
+    response = report(gate, call.pk, "succeeded")
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == {"call": str(call.pk), "outcome": "succeeded"}
+    again = report(gate, call.pk, "failed")
+    assert again.status_code == 409
+    assert again.json() == NOT_OPEN
+    call.refresh_from_db()
+    assert (call.status, call.outcome) == (CallStatus.FORWARDED, "succeeded")
+    assert call.audit_entries.count() == entries
+
+
+@pytest.mark.parametrize(
+    "decision", [None, Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED]
+)
+def test_a_call_that_is_not_forwarded_takes_no_outcome(gate, tool, decision):
+    group = Group.objects.create(name="deciders")
+    DecisionRight.objects.create(tool=tool, group=group)
+    decider = get_user_model().objects.create_user("decider")
+    decider.groups.add(group)
+    call = arrive(gate)
+    if decision is not None:
+        decide(call, decider, decision, fingerprint=call.fingerprint)
+    call.refresh_from_db()
+    status = call.status
+
+    response = report(gate, call.pk, "succeeded")
+
+    assert response.status_code == 409
+    assert response.json() == NOT_OPEN
+    call.refresh_from_db()
+    assert (call.status, call.outcome) == (status, "")
+
+
+def later(monkeypatch, when):
+    monkeypatch.setattr(outcomes, "timezone", SimpleNamespace(now=lambda: when))
+
+
+@pytest.mark.parametrize("seconds", [None, 60])
+def test_a_forwarded_call_with_no_report_within_the_delay_gets_unknown(
+    gate, tool, settings, monkeypatch, seconds
+):
+    if seconds is not None:
+        settings.RESTSTROKE_OUTCOME_SECONDS = seconds
+    delay = timedelta(seconds=seconds or 60 * 60)
+    late = forwarded(gate, tool)
+    on_time = forwarded(gate, tool)
+    forwarded_at = late.audit_entries.get(new_status=CallStatus.FORWARDED).created_at
+    later(monkeypatch, forwarded_at + delay)
+
+    assert report(gate, late.pk, "succeeded").json() == NOT_OPEN
+    assert run_pass() == "Expired calls: 0, unknown outcomes: 1\n"
+
+    late.refresh_from_db()
+    on_time.refresh_from_db()
+    assert (late.status, late.outcome) == (CallStatus.FORWARDED, "unknown")
+    assert on_time.outcome == ""
+    assert report(gate, late.pk, "failed").json() == NOT_OPEN
+    assert report(gate, on_time.pk, "failed").status_code == 200
+    assert run_pass() == "Expired calls: 0, unknown outcomes: 0\n"
+    late.refresh_from_db()
+    on_time.refresh_from_db()
+    assert (late.outcome, on_time.outcome) == ("unknown", "failed")
+
+
+REFUSED_REPORTS = {
+    "text-plain": ("text/plain", "succeeded", 415, {"error": "unsupported_media_type"}),
+    "not-json": ("application/json", "{not json", 400, {"error": "invalid_json"}),
+    "a-list": ("application/json", "[]", 400, {"error": "invalid_json"}),
+    "no-outcome": (
+        "application/json",
+        "{}",
+        400,
+        {"error": "invalid_field", "field": "outcome"},
+    ),
+    "unknown-from-the-gate": (
+        "application/json",
+        '{"outcome": "unknown"}',
+        400,
+        {"error": "invalid_field", "field": "outcome"},
+    ),
+}
+
+
+@pytest.mark.parametrize("case", REFUSED_REPORTS)
+def test_a_bad_report_is_refused_and_stores_nothing(gate, tool, case):
+    content_type, body, status, error = REFUSED_REPORTS[case]
+    call = forwarded(gate, tool)
+
+    response = gate.post(
+        reverse("reststroke:outcome", args=[call.pk]), body, content_type=content_type
+    )
+
+    assert response.status_code == status
+    assert response.json() == error
+    call.refresh_from_db()
+    assert call.outcome == ""
+
+
+@pytest.mark.parametrize("identifier", ["next", "abc", "9" * 30])
+def test_a_report_on_an_unknown_call_is_refused(gate, tool, identifier):
+    call = forwarded(gate, tool)
+    if identifier == "next":
+        identifier = str(call.pk + 1)
+
+    response = report(gate, identifier, "succeeded")
+
+    assert response.status_code == 404
+    assert response.json() == {"error": "unknown_call"}
+    call.refresh_from_db()
+    assert call.outcome == ""
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_report_that_holds_the_call_is_not_overwritten_by_the_pass(
+    tool, settings, monkeypatch
+):
+    call = forwarded(Client(enforce_csrf_checks=True), tool)
+    checked = threading.Event()
+    go_on = threading.Event()
+    released = []
+    original = outcomes._end_of_reports
+
+    def check_then_wait(now):
+        result = original(now)
+        if threading.current_thread() is not threading.main_thread():
+            checked.set()
+            released.append(go_on.wait(timeout=5))
+        return result
+
+    monkeypatch.setattr(outcomes, "_end_of_reports", check_then_wait)
+    responses = []
+
+    def run():
+        try:
+            responses.append(
+                report(Client(enforce_csrf_checks=True), call.pk, "failed")
+            )
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    assert checked.wait(timeout=5)
+    settings.RESTSTROKE_OUTCOME_SECONDS = 0
+    unknown_while_held = run_pass()
+    go_on.set()
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+
+    assert released == [True]
+    assert unknown_while_held == "Expired calls: 0, unknown outcomes: 0\n"
+    assert responses[0].status_code == 200
+    call.refresh_from_db()
+    assert call.outcome == "failed"
+    assert run_pass() == "Expired calls: 0, unknown outcomes: 0\n"

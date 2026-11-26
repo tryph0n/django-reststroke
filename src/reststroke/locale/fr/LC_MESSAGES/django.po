@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 20:02+0000\n"
+"POT-Creation-Date: 2026-11-26 20:49+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -205,6 +205,18 @@ msgstr "Dans les droits du demandeur"
 msgid "Above the rights of the requester"
 msgstr "Au-delà des droits du demandeur"
 
+msgctxt "call outcome"
+msgid "Succeeded"
+msgstr "Réussi"
+
+msgctxt "call outcome"
+msgid "Failed"
+msgstr "Échoué"
+
+msgctxt "call outcome"
+msgid "Unknown"
+msgstr "Inconnu"
+
 msgid "requester"
 msgstr "demandeur"
 
@@ -234,6 +246,9 @@ msgstr "classe de l’appel"
 
 msgid "status"
 msgstr "statut"
+
+msgid "outcome"
+msgstr "résultat"
 
 msgid "deadline"
 msgstr "date limite"

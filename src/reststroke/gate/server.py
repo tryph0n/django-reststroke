@@ -6,8 +6,9 @@ the field name. The gate asks reststroke for the answer. On "yes" it asks
 reststroke to forward the call, and it sends the call to the tool only on a
 "yes" to that request. That "yes" carries the requester that reststroke
 recorded, and the gate gives it to the tool in the ``_meta`` key
-``REQUESTER_KEY``. On "pending" the agent gets a handle, and it comes back
-with the tool ``reststroke-answer``.
+``REQUESTER_KEY``. When the tool answers, the gate reports the outcome to
+reststroke: "failed" for a tool error, else "succeeded" (#185). On "pending"
+the agent gets a handle, and it comes back with the tool ``reststroke-answer``.
 """
 
 import json
@@ -22,7 +23,15 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyClient
 from fastmcp.tools.base import ToolResult
 
-from reststroke.gate.client import NO_ANSWER, ask_answer, ask_forward, send_call
+from reststroke.gate.client import (
+    FAILED,
+    NO_ANSWER,
+    SUCCEEDED,
+    ask_answer,
+    ask_forward,
+    report_outcome,
+    send_call,
+)
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.pending import KeptCall, PendingStore
 
@@ -130,10 +139,14 @@ class GateMiddleware(Middleware):
                 del meta[key]
             meta[REQUESTER_KEY] = answer.requester
             try:
-                return await call_next(context)
+                result = await call_next(context)
             except Exception as error:  # noqa: BLE001
                 _log_forward_failure(self.server_name, error)
                 raise _refuse(error=FORWARD_FAILED) from None
+            await report_outcome(
+                self.config, call_id, FAILED if result.is_error else SUCCEEDED
+            )
+            return result
         if answer.answer == "pending":
             kept = KeptCall(self.server_name, context.message.name, arguments, call_id)
             raise ToolError(
@@ -150,17 +163,20 @@ class GateMiddleware(Middleware):
         raise _refuse(reason=answer.reason)
 
 
-async def _forward(server: ToolServer, kept: KeptCall, requester: str) -> ToolResult:
+async def _forward(
+    config: GateConfig, server: ToolServer, kept: KeptCall, requester: str
+) -> ToolResult:
     """Send a call to its tool server, with no ``_meta`` of the agent.
 
     The only reststroke key in ``_meta`` is ``REQUESTER_KEY``: the requester
     that reststroke recorded, never a value from the agent. No ``_meta`` of
     the agent passes.
 
-    A tool error reaches the agent with the text of the tool. A forward
-    that gives no result gives a fixed refusal, with no error text: it may carry
-    the URL of the tool server. The call may have run, so it is never forwarded
-    again.
+    When the tool answers, the outcome goes to reststroke. A tool error reaches
+    the agent with the text of the tool. A forward that gives no result gives a
+    fixed refusal, with no error text: it may carry the URL of the tool server.
+    It reports no outcome, because the call may have run or not. The call is
+    never forwarded again.
     """
     try:
         async with Client(tool_transport(server)) as client:
@@ -170,6 +186,7 @@ async def _forward(server: ToolServer, kept: KeptCall, requester: str) -> ToolRe
     except Exception as error:  # noqa: BLE001
         _log_forward_failure(server.name, error)
         raise _refuse(error=FORWARD_FAILED) from None
+    await report_outcome(config, kept.call, FAILED if result.is_error else SUCCEEDED)
     if result.is_error:
         text = "".join(block.text for block in result.content if hasattr(block, "text"))
         raise ToolError(text or TOOL_ERROR_TEXT)
@@ -221,7 +238,7 @@ def build_gate(config: GateConfig) -> FastMCP:
         if answer.answer == "yes":
             if not answer.requester:
                 raise _refuse(error=NO_ANSWER)
-            return await _forward(servers[kept.server], kept, answer.requester)
+            return await _forward(config, servers[kept.server], kept, answer.requester)
         raise _refuse(reason=answer.reason)
 
     return gate
