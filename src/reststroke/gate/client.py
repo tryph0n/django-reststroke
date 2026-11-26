@@ -53,11 +53,11 @@ def _read_deadline(value: object) -> datetime | None:
         return None
     try:
         deadline = datetime.fromisoformat(value)
-    except ValueError:
+        if deadline.utcoffset() is None:
+            return None
+        return deadline.astimezone(UTC)
+    except (ValueError, OverflowError):
         return None
-    if deadline.utcoffset() is None:
-        return None
-    return deadline.astimezone(UTC)
 
 
 def _refusal(status: int | None, code: str) -> Answer:

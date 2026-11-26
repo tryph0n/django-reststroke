@@ -77,6 +77,16 @@ BAD_ANSWERS = {
         {"call": "42", "answer": "pending", "deadline": "2100-01-01T00:00:00"},
         "arrival",
     ),
+    "pending-number-deadline": (
+        201,
+        {"call": "42", "answer": "pending", "deadline": 4102444800},
+        "arrival",
+    ),
+    "pending-out-of-range-deadline": (
+        201,
+        {"call": "42", "answer": "pending", "deadline": "9999-12-31T23:59:59-23:59"},
+        "arrival",
+    ),
 }
 
 
@@ -93,6 +103,13 @@ def test_a_bad_answer_is_a_refusal(stub, case):
     else:
         stub.set_route("POST", "/calls/42/forward/", status, body)
         assert asyncio.run(ask_forward(config, "42")) == REFUSAL
+
+
+def test_an_out_of_range_deadline_is_logged_as_a_bad_deadline(stub, caplog):
+    body = BAD_ANSWERS["pending-out-of-range-deadline"][1]
+    stub.set_route("POST", "/calls/", 201, body)
+    assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
+    assert "error=bad_deadline" in caplog.text
 
 
 def test_a_late_answer_is_a_refusal(stub):

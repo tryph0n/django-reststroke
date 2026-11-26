@@ -484,7 +484,9 @@ def test_a_come_back_while_pending_keeps_the_handle(stub, docs, web):
 
     handle = pending_handle(session.arrive())
     assert pending_handle(session.come_back(handle)) == handle
-    assert pending_handle(session.come_back(handle)) == handle
+    again = session.come_back(handle)
+    assert pending_handle(again) == handle
+    assert agent_text(again)["deadline"] == DEADLINE
 
     gets = [request for request in stub.requests if request["method"] == "GET"]
     assert len(gets) == 2
