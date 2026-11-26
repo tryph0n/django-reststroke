@@ -666,6 +666,25 @@ def test_the_page_of_a_call_opens_when_the_cited_rule_was_deleted(
     assert response.status_code == 200
     content = response.content.decode()
     assert "/rule/" not in content.split('<div id="content"')[1]
-    assert str(pk) in content
-    if page != "change":
+    if page == "change":
+        assert f"<p>{pk}</p>" in content
+    else:
         assert f"La règle {pk} accepte" in content
+
+
+@pytest.mark.parametrize("citation", ["abc", "１２", "-1", "1.5", "9" * 40])
+@pytest.mark.parametrize("page", ["change", "accept", "refuse"])
+def test_a_citation_that_is_not_a_rule_number_gets_no_link(
+    call, tool, admin_client, page, citation
+):
+    make_rule(tool)
+    cite_rule(call, citation, SENDS_DATA_OUT)
+    url = {"change": change_url, "accept": accept_url, "refuse": refuse_url}[page](call)
+    response = admin_client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "/rule/" not in content.split('<div id="content"')[1]
+    if page == "change":
+        assert f"<p>{citation}</p>" in content
+    else:
+        assert f"La règle {citation} accepte" in content
