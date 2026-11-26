@@ -2,6 +2,7 @@
 
 from django.db import transaction
 
+from reststroke.arrivals import waiting_deadline
 from reststroke.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.statuses import CallStatus
@@ -16,7 +17,11 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
     one passes. An accepted call whose fingerprint, computed again, is the
     fingerprint of its last accepted decision becomes FORWARDED. An accepted
     call that differs waits again (PENDING) with an audit entry that has a
-    reason code. A call in another status is not changed and gets no entry.
+    reason code and the fingerprint that the forward compared. If it has no
+    deadline, because a rule accepted it at arrival, it gets one in the same
+    step, from its arrival time as at arrival (#211). The stored fingerprint
+    stays the fingerprint of the arrival, so a person can refuse the call but
+    not accept it. A call in another status is not changed and gets no entry.
 
     ``Call.DoesNotExist`` or ``ValueError`` tells that no call has this
     identifier.
@@ -41,5 +46,7 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
             fingerprint=computed,
         )
         locked.status = new_status
-        locked.save(update_fields=["status"])
+        if new_status == CallStatus.PENDING and locked.deadline is None:
+            locked.deadline = waiting_deadline(locked)
+        locked.save(update_fields=["status", "deadline"])
         return locked, new_status == CallStatus.FORWARDED
