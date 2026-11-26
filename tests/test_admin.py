@@ -199,7 +199,7 @@ def test_the_page_of_a_call_shows_its_decisions_to_a_viewer(viewer_client, call)
         ("field-outcome", "Acceptée"),
         ("field-decided_by", "person"),
         ("field-reason", "Out of scope"),
-        ("field-rule", "48213"),
+        ("field-cited_rule", "48213"),
     ):
         assert re.search(
             rf'class="{cell}[^"]*">\s*<p>(?:<a [^>]*>)?{text}(?:</a>)?</p>', content
