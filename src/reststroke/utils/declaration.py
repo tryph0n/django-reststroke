@@ -16,6 +16,11 @@ refused unless ``allow_bidi`` is true; a text with another format character
 (``Cf``, such as U+200D) is refused unless ``allow_format`` is true. U+0000 and
 surrogate code points are refused in every text of a call, whatever the
 declaration says.
+
+A ``string`` argument can also declare ``target`` (a boolean, false by default):
+its value names a record, and the requester must be able to see that record
+(``rights.target_refusal()``). ``target`` on another type, or a value that is
+not a boolean, breaks the declaration.
 """
 
 import unicodedata
@@ -31,7 +36,8 @@ UNEXPECTED_ARGUMENT = "unexpected_argument"
 WRONG_TYPE = "wrong_type"
 # The declaration is broken: not a mapping, an entry that is not a mapping, a
 # type that is not one of the types above, a ``max_length`` that is not a
-# non-negative integer, or an ``allow_*`` flag that is not a boolean.
+# non-negative integer, an ``allow_*`` flag that is not a boolean, or a ``target``
+# flag that is not a boolean or is set on an argument that is not a string.
 UNKNOWN_TYPE = "unknown_type"
 # A text of the call holds U+0000 or a surrogate code point, which PostgreSQL
 # cannot store: an argument name, or a text inside an argument, whatever its type.
@@ -100,6 +106,21 @@ def _check_text(declared: Mapping[str, object], text: str) -> str | None:
     return None
 
 
+def target_values(
+    declaration: Mapping[str, Mapping[str, object]], arguments: Mapping[str, object]
+) -> list[object]:
+    """Return the values of the target arguments that the call sends.
+
+    The call must already match the declaration (``check_arguments()``), so
+    each value is a string.
+    """
+    return [
+        arguments[name]
+        for name, declared in declaration.items()
+        if declared.get("target") is True and name in arguments
+    ]
+
+
 def check_arguments(
     declaration: Mapping[str, Mapping[str, object]], arguments: Mapping[str, object]
 ) -> str | None:
@@ -125,6 +146,11 @@ def check_arguments(
             if declared.get("required", True):
                 return MISSING_ARGUMENT
             continue
+        target = declared.get("target", False)
+        if not isinstance(target, bool) or (
+            target and declared.get("type") != "string"
+        ):
+            return UNKNOWN_TYPE
         declared_type = declared.get("type")
         check = _CHECKS.get(declared_type) if isinstance(declared_type, str) else None
         if check is None:

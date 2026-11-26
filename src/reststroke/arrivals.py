@@ -14,7 +14,7 @@ from reststroke.models import (
     Rule,
     Tool,
 )
-from reststroke.rights import agent_has_right, can_make_call
+from reststroke.rights import agent_has_right, can_make_call, target_refusal
 from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
@@ -95,7 +95,10 @@ def receive_call(
     the tool give the status (no rule waits for a person). A call that does not
     match the arguments that the tool declares, or whose requester is inactive,
     is refused first, with no rule and no decision: its audit entry holds the
-    code of the reason (#177, #179). Each other call is classed, within the
+    code of the reason (#177, #179). So is a call that names a record that the
+    requester cannot see (audit code ``target_not_visible``,
+    ``target_not_found`` or ``target_not_declared``, #181; the gate gets
+    ``target_not_visible`` for the three). Each other call is classed, within the
     rights of the requester or above them; an "accept" rule never passes a call
     above them, which waits for a person (#179). A call that an "accept" rule
     passes from an agent with no right to the tool keeps that status, and its
@@ -135,6 +138,8 @@ def receive_call(
             call_arguments = visible(call_arguments)
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER
+        if refusal is None:
+            refusal = target_refusal(found_requester, found_tool, call_arguments)
         rights_class = ""
         if refusal is None:
             outcome = evaluate_rules(

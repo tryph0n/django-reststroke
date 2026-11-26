@@ -10,6 +10,7 @@ from django.views.decorators.http import require_GET, require_POST
 from reststroke.arrivals import ArrivalError, receive_call
 from reststroke.forwards import forward_call
 from reststroke.models import Call, Decision
+from reststroke.rights import public_reason
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 
@@ -88,7 +89,8 @@ def _answer_body(call: Call) -> dict[str, str]:
 
     With "no", it holds the reason of the person or the rule that refused, and
     no other fact of the decision (ADR-003). A call refused at entry has no
-    decision: its reason is the code of its first audit entry. The reason of a
+    decision: its reason is the code of its first audit entry, with the three
+    target codes shown as one (``public_reason()``). The reason of a
     forwarded call is empty.
     """
     body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
@@ -98,7 +100,7 @@ def _answer_body(call: Call) -> dict[str, str]:
             body["reason"] = refusal.reason
         else:
             entry = call.audit_entries.order_by("pk").first()
-            body["reason"] = entry.reason_code
+            body["reason"] = public_reason(entry.reason_code)
     elif call.status == CallStatus.FORWARDED:
         body["reason"] = ""
     return body

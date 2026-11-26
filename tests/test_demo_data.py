@@ -182,6 +182,26 @@ def test_a_malformed_call_to_a_demo_tool_is_refused_at_entry(arrive, arguments, 
     assert call.decisions.count() == 0
 
 
+@pytest.mark.parametrize("tool", ["read_invoice_note", "issue_credit_note"])
+def test_a_missing_invoice_and_an_invoice_that_alice_cannot_see_are_refused_alike(
+    arrive, tool
+):
+    extra = {"amount": "10.00", "reason": "Test"} if tool == "issue_credit_note" else {}
+    answers = []
+    stored = []
+    for number in ("F-2026-006", "F-9999-999"):
+        answers.append(arrive(tool, {"invoice": number, **extra}))
+        call = last_call()
+        entry = call.audit_entries.get()
+        stored.append((call.status, call.rights_class, entry.reason_code))
+        assert call.decisions.count() == 0
+    bodies = [{k: v for k, v in a.items() if k != "call"} for a in answers]
+    assert bodies == [{"answer": "no", "reason": "target_not_visible"}] * 2
+    assert [s[:2] for s in stored] == [(CallStatus.REFUSED, "")] * 2
+    assert [s[2] for s in stored] == ["target_not_visible", "target_not_found"]
+    assert arrive(tool, {"invoice": "F-2026-003", **extra})["answer"] != "no"
+
+
 def test_a_call_that_issues_a_credit_note_waits_for_a_person(arrive):
     assert not Rule.objects.filter(tool__name="issue_credit_note").exists()
 

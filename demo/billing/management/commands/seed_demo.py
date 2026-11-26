@@ -104,21 +104,31 @@ AGENT = "assistant-support"
 SERVER = "billing"
 
 
-def _texts(*names: str, optional: tuple[str, ...] = ()) -> dict[str, dict[str, Any]]:
+def _texts(
+    *names: str, optional: tuple[str, ...] = (), targets: tuple[str, ...] = ()
+) -> dict[str, dict[str, Any]]:
     return {
-        **{name: {"type": "string"} for name in names},
+        **{
+            name: {"type": "string", **({"target": True} if name in targets else {})}
+            for name in names
+        },
         **{name: {"type": "string", "required": False} for name in optional},
     }
 
 
 # Each demo tool, its mark "sends data out" and the arguments that it declares.
 # Only send_message has the mark: no "accept" rule applies to a marked tool.
+# "invoice" is a target: the requester must see that invoice
+# (billing/visibility.py).
 # list_customer_names declares "include" because its "refuse" rule reads it: a
 # call that sends it reaches the rule instead of being refused as malformed.
 TOOLS = {
     "list_customer_names": (False, _texts(optional=("include",))),
-    "read_invoice_note": (False, _texts("invoice")),
-    "issue_credit_note": (False, _texts("invoice", "amount", "reason")),
+    "read_invoice_note": (False, _texts("invoice", targets=("invoice",))),
+    "issue_credit_note": (
+        False,
+        _texts("invoice", "amount", "reason", targets=("invoice",)),
+    ),
     "send_message": (
         True,
         {

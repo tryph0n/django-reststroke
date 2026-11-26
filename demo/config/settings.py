@@ -100,6 +100,13 @@ AUTHENTICATION_BACKENDS = [
     "billing.backends.InvoicePermissionBackend",
 ]
 
+# Who can see the target of each tool that names a record: a call on an invoice
+# that the requester cannot see is refused at entry.
+RESTSTROKE_TARGET_VISIBILITY = {
+    "billing/read_invoice_note": "billing.visibility.can_see_invoice",
+    "billing/issue_credit_note": "billing.visibility.can_see_invoice",
+}
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",

@@ -1,7 +1,11 @@
 """The rights of the people to decide the calls to a tool and to write its rules."""
 
+from collections.abc import Mapping
+
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
+from django.utils.module_loading import import_string
 
 from reststroke.models import (
     Agent,
@@ -13,7 +17,14 @@ from reststroke.models import (
     RuleRight,
     Tool,
 )
+from reststroke.utils.declaration import target_values
 
+# A call names a record that exists and that the requester cannot see.
+TARGET_NOT_VISIBLE = "target_not_visible"
+# A call names a record that does not exist, as the host function says.
+TARGET_NOT_FOUND = "target_not_found"
+# A call names a record to a tool for which the host gave no function.
+TARGET_NOT_DECLARED = "target_not_declared"
 # The user has no right to decide the calls to the tool of the call.
 NO_RIGHT_TO_DECIDE = "no_right_to_decide"
 # The tool reserves the decision of one's own call to a right that the user lacks.
@@ -56,6 +67,54 @@ def can_make_call(user: AbstractUser, tool: Tool) -> bool:
 def agent_has_right(agent: Agent, tool: Tool) -> bool:
     """Return whether the agent has the right to call the tool."""
     return AgentToolRight.objects.filter(agent=agent, tool=tool).exists()
+
+
+def public_reason(code: str) -> str:
+    """Return the reason that the gate gets for a stored reason code.
+
+    The three target codes give ``TARGET_NOT_VISIBLE``, so the gate cannot tell
+    a missing record from an invisible one. Any other code is returned as is.
+    """
+    if code in (TARGET_NOT_FOUND, TARGET_NOT_DECLARED):
+        return TARGET_NOT_VISIBLE
+    return code
+
+
+def target_refusal(
+    user: AbstractUser, tool: Tool, arguments: Mapping[str, object]
+) -> str | None:
+    """Return the code of the first record that the user cannot see, or None.
+
+    The host gives, for each tool, the function that tells who sees a record:
+    ``RESTSTROKE_TARGET_VISIBILITY`` maps ``"<server>/<name>"`` to the dotted
+    path of ``function(user, target)``, and ``target`` is the value of an
+    argument that the declaration marks ``target``. The function returns True
+    when the user can see the record, False when the record exists and the user
+    cannot see it, and None when it does not exist. It must take the same path
+    and the same time for the last two, because the timing must not show that a
+    record exists. It must not raise: an error would give an HTTP 500 for one case and a
+    refusal for the other, and so show which case it is. The codes are
+    ``TARGET_NOT_VISIBLE``, ``TARGET_NOT_FOUND`` and, for a call that names a record to
+    a tool with no function (a missing setting never shows that a record exists),
+    ``TARGET_NOT_DECLARED``; each gives the gate ``TARGET_NOT_VISIBLE``
+    (``public_reason()``). A call that names no record gives None. The call must already
+    match the declaration of the tool (``check_arguments()``). The database is read at
+    each call: no cache.
+    """
+    targets = target_values(tool.arguments, arguments)
+    if not targets:
+        return None
+    path = getattr(settings, "RESTSTROKE_TARGET_VISIBILITY", {}).get(str(tool))
+    if path is None:
+        return TARGET_NOT_DECLARED
+    can_see = import_string(path)
+    for target in targets:
+        seen = can_see(user, target)
+        if seen is None:
+            return TARGET_NOT_FOUND
+        if seen is not True:
+            return TARGET_NOT_VISIBLE
+    return None
 
 
 def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:

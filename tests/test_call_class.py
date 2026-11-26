@@ -3,7 +3,7 @@ from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 
 from reststroke.arrivals import INACTIVE_REQUESTER, receive_call
@@ -136,6 +136,15 @@ def demo():
     call_command("seed_demo", verbosity=0)
 
 
+def sees_every_invoice(user, target):
+    return True
+
+
+@override_settings(
+    RESTSTROKE_TARGET_VISIBILITY={
+        "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
+    }
+)
 def test_in_the_demo_a_user_with_no_right_on_a_write_tool_waits_above_their_rights(
     demo,
 ):
