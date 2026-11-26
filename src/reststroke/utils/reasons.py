@@ -16,10 +16,15 @@ from reststroke.arrivals import (
     ABOVE_RIGHTS,
     AGENT_WITHOUT_RIGHT,
     INACTIVE_REQUESTER,
-    TARGET_NOT_VISIBLE,
 )
 from reststroke.decisions import ALREADY_DECIDED, FINGERPRINT_MISMATCH
-from reststroke.rights import NO_RIGHT_TO_DECIDE, OWN_CALL_RESERVED
+from reststroke.rights import (
+    NO_RIGHT_TO_DECIDE,
+    OWN_CALL_RESERVED,
+    TARGET_NOT_DECLARED,
+    TARGET_NOT_FOUND,
+    TARGET_NOT_VISIBLE,
+)
 from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
     REFUSED_BY_RULE,
@@ -53,7 +58,9 @@ REASON_LABELS = {
         "The call has U+0000 or a surrogate code point, which cannot be stored"
     ),
     INACTIVE_REQUESTER: _("The requester is an inactive user"),
-    TARGET_NOT_VISIBLE: _("The target does not exist or the requester cannot see it"),
+    TARGET_NOT_VISIBLE: _("The target exists and the requester cannot see it"),
+    TARGET_NOT_FOUND: _("The target does not exist"),
+    TARGET_NOT_DECLARED: _("The host did not say who can see the target of the tool"),
     ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
     NO_RIGHT_TO_DECIDE: _("No right to decide the calls to the tool"),

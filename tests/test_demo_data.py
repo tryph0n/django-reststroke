@@ -195,10 +195,10 @@ def test_a_missing_invoice_and_an_invoice_that_alice_cannot_see_are_refused_alik
         entry = call.audit_entries.get()
         stored.append((call.status, call.rights_class, entry.reason_code))
         assert call.decisions.count() == 0
-    assert [(a["answer"], a["reason"]) for a in answers] == [
-        ("no", "target_not_visible")
-    ] * 2
-    assert stored[0] == stored[1] == (CallStatus.REFUSED, "", "target_not_visible")
+    bodies = [{k: v for k, v in a.items() if k != "call"} for a in answers]
+    assert bodies == [{"answer": "no", "reason": "target_not_visible"}] * 2
+    assert [s[:2] for s in stored] == [(CallStatus.REFUSED, "")] * 2
+    assert [s[2] for s in stored] == ["target_not_visible", "target_not_found"]
     assert arrive(tool, {"invoice": "F-2026-003", **extra})["answer"] != "no"
 
 

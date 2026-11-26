@@ -19,7 +19,7 @@ declaration says.
 
 A ``string`` argument can also declare ``target`` (a boolean, false by default):
 its value names a record, and the requester must be able to see that record
-(``rights.can_see_target()``). ``target`` on another type, or a value that is
+(``rights.target_refusal()``). ``target`` on another type, or a value that is
 not a boolean, breaks the declaration.
 """
 

@@ -1,10 +1,17 @@
 import pytest
-from django.test import override_settings
+from django.test import Client, override_settings
+from django.urls import reverse
 from requesters import make_requester
 
-from reststroke.arrivals import TARGET_NOT_VISIBLE, receive_call
+from reststroke.arrivals import receive_call
 from reststroke.models import Agent, Tool
-from reststroke.rights import can_see_target
+from reststroke.rights import (
+    TARGET_NOT_DECLARED,
+    TARGET_NOT_FOUND,
+    TARGET_NOT_VISIBLE,
+    public_reason,
+    target_refusal,
+)
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -18,7 +25,7 @@ SEEN = []
 
 def sees_only_known(user, target):
     SEEN.append((user.username, target))
-    return target == "known"
+    return {"known": True, "hidden": False}.get(target)
 
 
 @pytest.fixture
@@ -47,7 +54,9 @@ def test_a_tool_with_no_function_refuses_a_call_that_names_a_record(tool):
     call = arrive({"record": "known"})
 
     assert call.status == CallStatus.REFUSED
-    assert call.audit_entries.get().reason_code == TARGET_NOT_VISIBLE
+    assert call.audit_entries.get().reason_code == TARGET_NOT_DECLARED
+    body = Client().get(reverse("reststroke:answer", args=[call.pk])).json()
+    assert body == {"call": str(call.pk), "answer": "no", "reason": TARGET_NOT_VISIBLE}
 
 
 @override_settings(
@@ -58,10 +67,17 @@ def test_the_function_of_the_host_gets_the_requester_and_the_target(tool):
     SEEN.clear()
 
     assert arrive({"record": "known"}).status != CallStatus.REFUSED
-    assert can_see_target(requester, tool, {"record": "known"})
-    assert not can_see_target(requester, tool, {"record": "other"})
-    assert can_see_target(requester, tool, {"note": "no record"})
-    assert SEEN == [("requester", "known")] * 2 + [("requester", "other")]
+    assert target_refusal(requester, tool, {"record": "known"}) is None
+    assert target_refusal(requester, tool, {"record": "hidden"}) == TARGET_NOT_VISIBLE
+    assert target_refusal(requester, tool, {"record": "gone"}) == TARGET_NOT_FOUND
+    assert target_refusal(requester, tool, {"note": "no record"}) is None
+    assert SEEN == [("requester", t) for t in ("known", "known", "hidden", "gone")]
+
+
+def test_the_gate_gets_one_reason_for_the_three_target_codes():
+    codes = (TARGET_NOT_VISIBLE, TARGET_NOT_FOUND, TARGET_NOT_DECLARED)
+    assert {public_reason(code) for code in codes} == {TARGET_NOT_VISIBLE}
+    assert public_reason("wrong_type") == "wrong_type"
 
 
 @pytest.mark.parametrize(
