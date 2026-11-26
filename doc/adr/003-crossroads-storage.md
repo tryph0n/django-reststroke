@@ -58,7 +58,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 
 | Field | Origin | Who reads it |
 |---|---|---|
-| `Call.requester` | the gate, from the AI tool (#18) | persons who decide, admin users, audit readers |
+| `Call.requester` | the gate, from the AI tool (#18) | persons who decide, admin users, audit readers, and each tool of the host that the gate calls (read and write tools), which gets it from the gate with the forward (#182) |
 | `Call.requester_message` | the requester | persons who decide, admin users |
 | `Call.arguments`, `Call.justification`, `Call.evidence` | the agent; the arguments can name any person | persons who decide, admin users |
 | `Call.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation in the AI tool | admin users, audit readers |
@@ -68,7 +68,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 | `ToolMarkEntry.actor` | reststroke, at the change of the mark "sends data out" (#132) | admin users, audit readers |
 | `Decision.reason` | the person who refused; it goes back to the agent with "no" (#18) | persons who decide, admin users, the agent |
 
-The readers are the persons who decide (#24, #29), the users who may view the admin (#25) and the audit readers (#43). The agent gets only the refusal reason. `Agent` and `Tool` hold no personal data.
+The readers are the persons who decide (#24, #29), the users who may view the admin (#25) and the audit readers (#43). The agent gets only the refusal reason. Each tool of the host that the gate calls (read and write tools, #182) learns `Call.requester` only; a read tool uses it to return what this requester can see. `Agent` and `Tool` hold no personal data.
 
 ## Evidence
 

@@ -17,7 +17,7 @@ from requesters import make_requester
 
 from reststroke.decisions import FINGERPRINT_MISMATCH, decide
 from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.server import META_PREFIX, build_gate
+from reststroke.gate.server import META_PREFIX, REQUESTER_KEY, build_gate
 from reststroke.models import (
     Agent,
     AuditEntry,
@@ -43,7 +43,8 @@ FIELDS = {
 }
 META = {META_PREFIX + name: value for name, value in FIELDS.items()}
 ARGUMENTS = {"query": "été", "limit": 10}
-YES = {"call": "42", "answer": "yes"}
+RECORDED = "recorded-7f3a"
+YES = {"call": "42", "answer": "yes", "requester": RECORDED}
 
 
 @pytest.fixture
@@ -192,18 +193,41 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
     assert web.calls == []
 
 
-def test_the_tool_gets_no_reststroke_meta(stub, docs, web):
+def test_the_tool_gets_only_the_recorded_requester_in_the_meta(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    meta = {**META, "com.example/trace": "trace-7f3a"}
+    arguments = {"query": "other-person-7f3a", "filters": {"requester": "other"}}
+    meta = {
+        **META,
+        REQUESTER_KEY: "other-person-7f3a",
+        "com.example/trace": "trace-7f3a",
+    }
 
-    result = call_gate(make_config(stub.url, docs, web), meta=meta)
+    result = call_gate(make_config(stub.url, docs, web), arguments=arguments, meta=meta)
 
     assert not result.is_error
     recorded = docs.calls[0]
-    assert [key for key in recorded["meta"] if key.startswith(META_PREFIX)] == []
+    assert [key for key in recorded["meta"] if key.startswith(META_PREFIX)] == [
+        REQUESTER_KEY
+    ]
+    assert recorded["meta"][REQUESTER_KEY] == RECORDED
     assert recorded["meta"]["com.example/trace"] == "trace-7f3a"
-    assert recorded["arguments"] == ARGUMENTS
+    assert recorded["arguments"] == arguments
+
+
+@pytest.mark.parametrize("moment", ["arrival", "come_back"])
+def test_a_yes_on_the_forward_without_a_requester_is_refused(stub, docs, web, moment):
+    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes"})
+    session = Session(make_config(stub.url, docs, web))
+
+    result = session.arrive()
+    if moment == "come_back":
+        result = session.come_back(pending_handle(result))
+
+    assert agent_text(result) == REFUSAL
+    assert tool_calls(docs, web) == []
 
 
 def test_no_tool_key_leaves_the_gate(stub, docs, web):
@@ -478,7 +502,7 @@ def test_an_unknown_handle_is_refused(stub, docs, web):
     assert stub.requests == []
 
 
-def test_the_come_back_forward_has_no_reststroke_meta(stub, docs, web):
+def test_the_come_back_forward_gets_only_the_recorded_requester(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, PENDING)
     session = Session(make_config(stub.url, docs, web))
 
@@ -490,7 +514,10 @@ def test_the_come_back_forward_has_no_reststroke_meta(stub, docs, web):
 
     assert not result.is_error
     recorded = docs.calls[0]
-    assert [key for key in recorded["meta"] if key.startswith(META_PREFIX)] == []
+    assert [key for key in recorded["meta"] if key.startswith(META_PREFIX)] == [
+        REQUESTER_KEY
+    ]
+    assert recorded["meta"][REQUESTER_KEY] == RECORDED
     assert recorded["arguments"] == ARGUMENTS
 
 

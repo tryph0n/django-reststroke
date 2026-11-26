@@ -151,7 +151,8 @@ def forward(request: HttpRequest, call_id: str) -> JsonResponse:
     """Forward an accepted call that did not change, and give the answer (ADR-004).
 
     "yes" only for the request that forwards the call; a later request gets the
-    answer of the status.
+    answer of the status. This "yes" also gives the requester that reststroke
+    recorded, for the read tool that the gate calls.
     """
     if request.content_type != "application/json":
         return _error(UNSUPPORTED_MEDIA_TYPE, 415)
@@ -160,5 +161,11 @@ def forward(request: HttpRequest, call_id: str) -> JsonResponse:
     except (Call.DoesNotExist, ValueError):
         return _error(UNKNOWN_CALL, 404)
     if forwarded:
-        return JsonResponse({"call": str(call.pk), "answer": "yes"})
+        return JsonResponse(
+            {
+                "call": str(call.pk),
+                "answer": "yes",
+                "requester": call.requester.get_username(),
+            }
+        )
     return JsonResponse(_answer_body(call))
