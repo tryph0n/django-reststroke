@@ -4,6 +4,7 @@ import json
 import re
 
 import pytest
+from declarations import OPEN
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
@@ -53,7 +54,9 @@ origins = itertools.count(1)
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(server="docs", name="search", sends_data_out=False)
+    return Tool.objects.create(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
 
 
 @pytest.fixture

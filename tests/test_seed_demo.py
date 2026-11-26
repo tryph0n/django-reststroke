@@ -99,10 +99,27 @@ EXPECTED = {
     },
     "agents": ["assistant-support"],
     "tools": {
-        ("billing", "list_customer_names"): ({}, False),
-        ("billing", "read_invoice_note"): ({}, False),
-        ("billing", "issue_credit_note"): ({}, False),
-        ("billing", "send_message"): ({}, True),
+        ("billing", "list_customer_names"): (
+            {"include": {"type": "string", "required": False}},
+            False,
+        ),
+        ("billing", "read_invoice_note"): ({"invoice": {"type": "string"}}, False),
+        ("billing", "issue_credit_note"): (
+            {
+                "invoice": {"type": "string"},
+                "amount": {"type": "string"},
+                "reason": {"type": "string"},
+            },
+            False,
+        ),
+        ("billing", "send_message"): (
+            {
+                "to": {"type": "string"},
+                "subject": {"type": "string"},
+                "body": {"type": "string"},
+            },
+            True,
+        ),
     },
     "decision_rights": [
         ("billing", name, "billing_managers") for name in sorted(DEMO_TOOLS)
