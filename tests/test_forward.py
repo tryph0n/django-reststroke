@@ -277,6 +277,15 @@ def test_a_removed_tool_or_a_changed_declaration_refuses_the_forward(
         CallStatus.REFUSED,
     )
     assert entry.reason_code == code
+    assert entry.actor is None
+    assert entry.fingerprint == call.compute_fingerprint()
+    assert (
+        AuditEntry.objects.filter(
+            call=call, old_status=CallStatus.ACCEPTED, new_status=CallStatus.REFUSED
+        ).count()
+        == 1
+    )
+    assert call.decisions.count() == 1
 
 
 @pytest.mark.parametrize("outcome", [None, Decision.Outcome.REFUSED])
