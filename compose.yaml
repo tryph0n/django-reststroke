@@ -1,5 +1,6 @@
-# The demo on this machine: PostgreSQL, the web app, the task worker, the demo
-# tools, the gate and the scripted agent.
+# The demo on this machine: PostgreSQL, the web app, the task worker, the
+# scheduler that expires the calls past their deadline, the demo tools, the
+# gate and the scripted agent.
 #   cp .env.example .env
 #   docker compose up -d --wait
 # The command returns when the database is ready, the migrations are applied
@@ -21,8 +22,9 @@
 #   (the secret billing_key);
 # - tools-db: the tools reach the database with their own account.
 # So the agent cannot call a tool directly, and neither the agent nor the web
-# app and the worker (Django) can read the key or reach a tool. The tools and
-# the gate publish no port: a published port is a route that skips the gate.
+# app, the worker and the scheduler (Django) can read the key or reach a tool.
+# The tools and the gate publish no port: a published port is a route that
+# skips the gate.
 # The key file is committed: the demo data are fictitious, and the point is
 # which container can read the file, not the value.
 #
@@ -114,6 +116,17 @@ services:
     command: python manage.py db_worker
     environment: *django-env
     # web is healthy only once the migrations are applied.
+    depends_on:
+      web:
+        condition: service_healthy
+
+  scheduler:
+    <<: *demo-image
+    pull_policy: never
+    # Every minute, the calls past their deadline expire, as the cron line of
+    # the developer guide of the README does on a host.
+    command: sh -c "while true; do python manage.py expire_calls; sleep 60; done"
+    environment: *django-env
     depends_on:
       web:
         condition: service_healthy

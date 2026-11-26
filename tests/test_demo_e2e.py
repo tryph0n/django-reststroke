@@ -5,6 +5,7 @@ import re
 import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor
+from io import StringIO
 
 import pytest
 from billing.models import CreditNote, Invoice
@@ -241,6 +242,28 @@ def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
         r'class="field-decided_by[^"]*">\s*<p>(?:<a [^>]*>)?bob(?:</a>)?</p>',
         change_html,
     )
+
+
+def test_nobody_decides_before_the_deadline_and_the_agent_gets_no(agent, settings):
+    settings.RESTSTROKE_DEADLINE_SECONDS = 0
+    run = run_id("expired")
+
+    future = agent(run)
+    waiting = call_of(run, 3, CallStatus.PENDING)
+    call_command("expire_calls", stdout=StringIO())
+    call_of(run, 4, CallStatus.PENDING)
+    call_command("expire_calls", stdout=StringIO())
+    outcomes = future.result(timeout=30)
+
+    assert [outcome.answer for outcome in outcomes] == ["yes", "yes", "no", "no"]
+    assert outcomes[2].text == "deadline_passed"
+    waiting.refresh_from_db()
+    assert waiting.status == CallStatus.EXPIRED
+    assert not waiting.decisions.exists()
+    assert trail(waiting) == [
+        ("", CallStatus.PENDING, None, "", ""),
+        (CallStatus.PENDING, CallStatus.EXPIRED, None, "", "deadline_passed"),
+    ]
 
 
 def test_bob_accepts_the_credit_note_and_it_passes_once(agent, client):

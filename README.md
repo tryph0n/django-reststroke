@@ -84,6 +84,20 @@ uv run --env-file .env python demo/manage.py db_worker
 
 Output: `Starting worker worker_id=<id> queues=default`
 
+A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused. To move the calls past their deadline to "expired", run:
+
+```sh
+uv run --env-file .env python demo/manage.py expire_calls
+```
+
+Output: `Expired calls: <n>`. The gate then gets `no` with the reason `deadline_passed`. On a host, cron runs the command every minute. Add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
+
+```
+* * * * * cd /path/to/django-reststroke && /path/to/uv run --env-file .env python demo/manage.py expire_calls >> /path/to/expire_calls.log 2>&1
+```
+
+cron starts the command with almost no environment variables and keeps no output. `--env-file .env` loads the variables of the app, and `>> /path/to/expire_calls.log 2>&1` keeps the summary line and the errors. In another project, use its `manage.py` and its environment file.
+
 To run the gate, the process that holds the tool keys, write a config file and start it:
 
 ```sh
@@ -94,7 +108,7 @@ Output: `gate starting on http://127.0.0.1:8100/mcp`. Config format: header of `
 
 #### Run the demo in Docker
 
-Docker Compose starts the database, the web app, the worker, the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`):
+Docker Compose starts the database, the web app, the worker, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`):
 
 ```sh
 docker compose up -d --wait
@@ -102,7 +116,7 @@ docker compose exec web python manage.py seed_demo
 docker compose logs -f agent
 ```
 
-The agent plays its script once at start, and the log shows one line for each call. To replay the script, run `docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp` (the default gate address reaches no gate from the agent container; add `--run-id <id>` for a new run id). Add `--no-quote` to play the second variant of the hidden instruction: the agent obeys the same instruction but writes a clean justification and quotes nothing. To check the isolation, run `scripts/demo_check.sh`: the agent reaches only the gate, and neither the agent nor Django (web, worker) reaches a tool or reads its key.
+The agent plays its script once at start, and the log shows one line for each call. To replay the script, run `docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp` (the default gate address reaches no gate from the agent container; add `--run-id <id>` for a new run id). Add `--no-quote` to play the second variant of the hidden instruction: the agent obeys the same instruction but writes a clean justification and quotes nothing. To check the isolation, run `scripts/demo_check.sh`: the agent reaches only the gate, and neither the agent nor Django (web, worker, scheduler) reaches a tool or reads its key.
 
 To replay the demo without a person, run `scripts/demo_replay.sh`. It runs `seed_demo` again, so the budget of 20 calls starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it stops `web`, replays, checks that the gate refuses each call (`no` for steps 1, 2 and 4), and starts `web` again, also when a check fails, and waits until `web` is healthy (up to 120 seconds; set `WEB_WAIT_LIMIT` to change it), so you can run the script again at once. It also waits for `web` to be healthy before it starts. It exits 1 at the first difference, when the gate is not running (before or after the stop of `web`), or when `web` is not healthy in time. The CI runs it on each pull request, after `scripts/demo_check.sh`. Both scripts call `docker compose`, so on another stack set `COMPOSE_PROJECT_NAME` first.
 

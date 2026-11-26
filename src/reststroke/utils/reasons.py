@@ -18,7 +18,11 @@ from reststroke.arrivals import (
     DAILY_LIMIT_REACHED,
     INACTIVE_REQUESTER,
 )
-from reststroke.decisions import ALREADY_DECIDED, FINGERPRINT_MISMATCH
+from reststroke.decisions import (
+    ALREADY_DECIDED,
+    DEADLINE_PASSED,
+    FINGERPRINT_MISMATCH,
+)
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
@@ -73,6 +77,7 @@ REASON_LABELS = {
     OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
     ALREADY_DECIDED: _("The call was already decided"),
     FINGERPRINT_MISMATCH: _("The call changed since it was read or accepted"),
+    DEADLINE_PASSED: _("The deadline of the call has passed"),
 }
 
 

@@ -24,12 +24,14 @@ UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
 UNKNOWN_CALL = "unknown_call"
 
 # The answer of each status of a call (ADR-004). A forwarded call already ran
-# once, so it answers "no". #39 gives the answer of an expired call.
+# once, so it answers "no". An expired call will not pass, so it answers "no"
+# (#183).
 ANSWER_OF_STATUS = {
     CallStatus.PENDING: "pending",
     CallStatus.ACCEPTED: "yes",
     CallStatus.REFUSED: "no",
     CallStatus.FORWARDED: "no",
+    CallStatus.EXPIRED: "no",
 }
 
 _MAX_REFERENCE = 255
@@ -90,8 +92,9 @@ def _answer_body(call: Call) -> dict[str, str]:
     With "no", it holds the reason of the person or the rule that refused, and
     no other fact of the decision (ADR-003). A call refused at entry has no
     decision: its reason is the code of its first audit entry, with the three
-    target codes shown as one (``public_reason()``). The reason of a
-    forwarded call is empty.
+    target codes shown as one (``public_reason()``). An expired call has no
+    decision either: its reason is the code of the audit entry of its expiry
+    (#183). The reason of a forwarded call is empty.
     """
     body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
     if call.status == CallStatus.REFUSED:
@@ -101,6 +104,11 @@ def _answer_body(call: Call) -> dict[str, str]:
         else:
             entry = call.audit_entries.order_by("pk").first()
             body["reason"] = public_reason(entry.reason_code)
+    elif call.status == CallStatus.EXPIRED:
+        entry = call.audit_entries.filter(
+            old_status=CallStatus.PENDING, new_status=CallStatus.EXPIRED
+        ).first()
+        body["reason"] = public_reason(entry.reason_code)
     elif call.status == CallStatus.FORWARDED:
         body["reason"] = ""
     return body
