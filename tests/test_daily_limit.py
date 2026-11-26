@@ -1,5 +1,6 @@
 import threading
 from datetime import datetime, time, timedelta
+from time import sleep
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -40,6 +41,10 @@ def tool():
     )
 
 
+def sees_only_known(user, target):
+    return {"known": True, "hidden": False}.get(target)
+
+
 def make_user(name, group=None):
     user = get_user_model().objects.create_user(name)
     if group is not None:
@@ -47,14 +52,15 @@ def make_user(name, group=None):
     return user
 
 
-def arrive(requester, reference="origin-1"):
+def arrive(requester, reference="origin-1", tool="search", arguments=None):
     return receive_call(
         agent="assistant",
         requester=requester,
         server="docs",
-        tool="search",
+        tool=tool,
         session_reference="session-1",
         origin_reference=reference,
+        arguments=arguments,
     )
 
 
@@ -117,18 +123,60 @@ def test_the_default_limit_is_1000_calls_a_day(tool):
 
 
 @override_settings(**{LIMIT: 1})
-def test_calls_within_the_rights_and_calls_of_another_requester_do_not_count(tool):
+def test_calls_within_the_rights_and_calls_refused_at_entry_do_not_count(tool):
+    lookup = Tool.objects.create(
+        server="docs",
+        name="lookup",
+        sends_data_out=False,
+        arguments={"q": {"type": "string", "max_length": 3}},
+    )
     group = Group.objects.create(name="callers")
-    CallRight.objects.create(tool=tool, group=group)
-    make_user("carol", group)
-    make_user("alice")
+    CallRight.objects.create(tool=lookup, group=group)
+    make_user("alice", group)
     make_user("bob")
 
-    assert statuses("carol", 3) == [CallStatus.PENDING] * 3
-    assert Call.objects.filter(rights_class=Call.RightsClass.WITHIN).count() == 3
-    assert statuses("alice", 2) == [CallStatus.PENDING, CallStatus.REFUSED]
-    assert statuses("bob", 1) == [CallStatus.PENDING]
-    assert statuses("carol", 1) == [CallStatus.PENDING]
+    within = [arrive("alice", f"within-{n}", "lookup", {"q": "ok"}) for n in range(3)]
+    at_entry = arrive("alice", "too-long", "lookup", {"q": "too long"})
+    assert [call.rights_class for call in within] == [Call.RightsClass.WITHIN] * 3
+    assert at_entry.status == CallStatus.REFUSED
+    assert at_entry.rights_class == ""
+
+    assert arrive("alice", "above-1").status == CallStatus.PENDING
+    assert arrive("alice", "above-2").status == CallStatus.REFUSED
+    assert arrive("bob", "bob-1").status == CallStatus.PENDING
+
+
+@override_settings(
+    **{LIMIT: 1},
+    RESTSTROKE_TARGET_VISIBILITY={"docs/read": f"{__name__}.sees_only_known"},
+)
+@pytest.mark.parametrize(
+    ("record", "reason"),
+    [
+        ("too long a value", "text_too_long"),
+        ("hidden", "target_not_visible"),
+        ("known", DAILY_LIMIT_REACHED),
+    ],
+    ids=["argument", "target", "rule"],
+)
+def test_at_the_limit_the_checks_keep_their_order(record, reason):
+    Agent.objects.create(name="assistant")
+    read = Tool.objects.create(
+        server="docs",
+        name="read",
+        sends_data_out=False,
+        arguments={"record": {"type": "string", "target": True, "max_length": 8}},
+    )
+    Rule.objects.create(tool=read, effect=Rule.Effect.REFUSE, argument="", value="")
+    make_user("alice")
+    first = arrive("alice", "origin-first", "read", {"record": "known"})
+    assert first.decisions.get().reason == "refused_by_rule"
+
+    call = arrive("alice", "origin-second", "read", {"record": record})
+
+    assert call.status == CallStatus.REFUSED
+    assert call.audit_entries.get().reason_code == reason
+    assert not call.decisions.exists()
 
 
 @pytest.mark.parametrize(
@@ -198,6 +246,56 @@ def test_two_arrivals_at_once_cannot_both_pass_the_last_call(tool, monkeypatch):
         CallStatus.PENDING,
         CallStatus.REFUSED,
     ]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_arrival_within_the_rights_does_not_deadlock_with_one_above_them(
+    tool, monkeypatch
+):
+    lookup = Tool.objects.create(
+        server="docs", name="lookup", sends_data_out=False, arguments=OPEN
+    )
+    group = Group.objects.create(name="callers")
+    CallRight.objects.create(tool=lookup, group=group)
+    make_user("alice", group)
+    locked = threading.Event()
+    original = arrivals._daily_limit_reached
+
+    def hold_the_lock(requester):
+        result = original(requester)
+        locked.set()
+        sleep(1.5)
+        return result
+
+    monkeypatch.setattr(arrivals, "_daily_limit_reached", hold_the_lock)
+    calls = {}
+
+    def run(name, tool_name):
+        try:
+            if name == "within":
+                assert locked.wait(timeout=10)
+            calls[name] = arrive("alice", name, tool_name)
+        except Exception as error:  # noqa: BLE001
+            calls[name] = error
+        finally:
+            connection.close()
+
+    threads = [
+        threading.Thread(target=run, args=("above", "search")),
+        threading.Thread(target=run, args=("within", "lookup")),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=20)
+    assert not any(thread.is_alive() for thread in threads)
+
+    assert {name: type(call) for name, call in calls.items()} == {
+        "above": Call,
+        "within": Call,
+    }
+    assert calls["above"].rights_class == Call.RightsClass.ABOVE
+    assert calls["within"].rights_class == Call.RightsClass.WITHIN
 
 
 @pytest.mark.parametrize(

@@ -54,11 +54,15 @@ def _daily_limit_reached(requester: AbstractUser) -> bool:
     not count, and neither does a call within the rights. The row of the
     requester is locked until the end of the transaction, so two calls of this
     requester at the same moment cannot both pass the last call of the limit.
+    The lock does not cover the key of the row (``FOR NO KEY UPDATE``): the
+    deferred foreign key checks of a concurrent arrival of the same requester
+    take ``FOR KEY SHARE`` on the row at commit, and a stronger lock would
+    deadlock with them.
     """
     limit = getattr(
         settings, "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", DEFAULT_DAILY_LIMIT
     )
-    type(requester)._default_manager.select_for_update().get(pk=requester.pk)
+    type(requester)._default_manager.select_for_update(no_key=True).get(pk=requester.pk)
     used = Call.objects.filter(
         requester=requester,
         rights_class=Call.RightsClass.ABOVE,

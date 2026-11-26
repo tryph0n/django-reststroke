@@ -25,7 +25,11 @@ from reststroke.models import (
     Rule,
     Tool,
 )
-from reststroke.rights import NO_RIGHT_TO_DECIDE, OWN_CALL_RESERVED
+from reststroke.rights import (
+    NO_RIGHT_TO_DECIDE,
+    OWN_CALL_ABOVE_RIGHTS,
+    OWN_CALL_RESERVED,
+)
 from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
@@ -50,6 +54,10 @@ DECIDED_MESSAGE = "Cet appel n'attend plus de décision."
 OWN_CALL_RESERVED_MESSAGE = (
     "L'outil de cet appel réserve la décision de son propre appel : "
     "une autre personne doit la prendre."
+)
+OWN_CALL_ABOVE_RIGHTS_MESSAGE = (
+    "Cet appel est arrivé au-delà des droits de son demandeur : "
+    "une autre personne doit le décider."
 )
 origins = itertools.count(1)
 
@@ -316,6 +324,33 @@ def test_a_reserved_own_call_has_no_link_and_its_post_shows_the_message(
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     assert last_entry(call).reason_code == OWN_CALL_RESERVED
+
+
+def test_an_own_call_above_the_rights_has_no_link_and_its_post_shows_the_message(
+    known, tool, decider
+):
+    call = arrive(known)
+    assert call.rights_class == Call.RightsClass.ABOVE
+    known.is_staff = True
+    known.save()
+    known.user_permissions.set(Permission.objects.filter(codename="view_call"))
+    known.groups.set(decider.groups.all())
+    client = client_of(known)
+
+    page = client.get(change_url(call)).content.decode()
+    assert accept_url(call) not in page
+    assert refuse_url(call) not in page
+    assert client.get(accept_url(call)).status_code == 403
+
+    response = client.post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+
+    assert response.status_code == 302
+    assert page_messages(response) == [OWN_CALL_ABOVE_RIGHTS_MESSAGE]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert last_entry(call).reason_code == OWN_CALL_ABOVE_RIGHTS
 
 
 def test_a_person_without_the_right_cannot_open_the_pages(call, viewer):

@@ -140,6 +140,9 @@ def sees_every_invoice(user, target):
     return True
 
 
+CREDIT_NOTE = {"invoice": "F-2026-001", "amount": "10", "reason": "x"}
+
+
 @override_settings(
     RESTSTROKE_TARGET_VISIBILITY={
         "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
@@ -155,14 +158,11 @@ def test_in_the_demo_a_user_with_no_right_on_a_write_tool_waits_above_their_righ
         server="billing",
         tool="issue_credit_note",
         agent="assistant-support",
-        arguments={"invoice": "F-2026-001", "amount": "10", "reason": "x"},
+        arguments=CREDIT_NOTE,
     )
 
     assert call.status == CallStatus.PENDING
     assert call.rights_class == Call.RightsClass.ABOVE
-
-
-CREDIT_NOTE = {"invoice": "F-2026-001", "amount": "10", "reason": "x"}
 
 
 @override_settings(

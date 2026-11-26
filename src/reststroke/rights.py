@@ -142,9 +142,9 @@ def decision_refusal(user: AbstractUser, call: Call) -> str | None:
     a call that arrived above their rights (a right to decide that they got
     after the arrival does not change the class, #124), or ``OWN_CALL_RESERVED``
     when the tool reserves the decision of one's own call to a right that they
-    lack. The
-    status and the fingerprint of the call are not checked here. ``decide()``
-    and the admin both use this, so the links shown are the decisions allowed.
+    lack. The status and the fingerprint of the call are not checked here.
+    ``decide()`` and the admin both use this, so the links shown are the
+    decisions allowed.
     """
     if not can_decide(user, call.tool):
         return NO_RIGHT_TO_DECIDE
