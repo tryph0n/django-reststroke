@@ -47,7 +47,7 @@ The body is one JSON object:
 - Arrival: HTTP `201 Created`, body `{"call": "<id>", "answer": "<answer>"}`, with the answer of the rules (#129). Each arrival creates a call row.
 - `call` is a JSON string. The gate keeps it and puts it in the URL of the later answer; it does not parse it. In #147 it is `str(call.pk)`.
 - `answer` is one of three words: `yes`, `no`, `pending`, the words of #18 and #129. The statuses of a call stay internal. A rule can answer `yes` or `no` at arrival (#129).
-- With `no`, the answer has one more key, `reason`: the reason of the person (#148), and no other fact of the decision. #148 builds it; a rule refusal gives the reason `refused_by_rule` (#129); a call refused at entry has no decision, so its reason is the `reason_code` of its first audit entry (`missing_argument`, `unexpected_argument`, `wrong_type` or `unknown_type`, #177, or `inactive_requester`, #179), at arrival and when the gate asks later.
+- With `no`, the answer has one more key, `reason`: the reason of the person (#148), and no other fact of the decision. #148 builds it; a rule refusal gives the reason `refused_by_rule` (#129); a call refused at entry has no decision, so its reason is the `reason_code` of its first audit entry (`missing_argument`, `unexpected_argument`, `wrong_type` or `unknown_type`, #177, `text_too_long`, `character_not_allowed` or `unstorable_character`, #178, or `inactive_requester`, #179), at arrival and when the gate asks later.
 - A gate ignores the keys of an answer that it does not know, so a later ticket can add a key without breaking a gate.
 
 ### The errors
@@ -60,12 +60,13 @@ The body is one JSON object:
 | `unsupported_media_type` | 415 | the `Content-Type` is not `application/json` |
 | `invalid_json` | 400 | the body is not JSON, not a JSON object, or holds `NaN`, `Infinity` or a number out of range |
 | `invalid_field` | 400 | a required key is absent, a key has the wrong JSON type, a required string is empty, or a reference is longer than 255 characters |
+| `invalid_character` | 400 | (#178) the agent, requester, server, tool, session reference or origin reference holds U+0000 or a surrogate code point (U+D800 to U+DFFF) |
 | `unknown_agent` | 400 | no `Agent` has this name |
 | `unknown_requester` | 400 | no user has this user name |
 | `unknown_tool` | 400 | no `Tool` has this server and name |
 | `unknown_call` | 404 | (#148) no call has this identifier |
 
-- reststroke checks in this order and reports the first problem: the media type, the JSON, the keys in the order of the table of the request, then the agent, the requester, the tool.
+- reststroke checks in this order and reports the first problem: the media type, the JSON, the keys in the order of the table of the request, then the characters of the names and references (`invalid_character`), then the agent, the requester, the tool.
 - Django gives the other errors, with no JSON body: 405 for a method other than `POST`, 400 for a body above `DATA_UPLOAD_MAX_MEMORY_SIZE`, 500 for a failure. A gate treats each answer that is not `201` (arrival) or `200` (later answer, forward) with a known `answer` as a refusal (#128).
 - An error and a refusal are different. An error: the request cannot become a stored call. A refusal: the call is stored as refused and the answer is `no` (#28, #129).
 

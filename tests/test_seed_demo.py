@@ -117,7 +117,7 @@ EXPECTED = {
             {
                 "to": {"type": "string"},
                 "subject": {"type": "string"},
-                "body": {"type": "string"},
+                "body": {"type": "string", "allow_control": True},
             },
             True,
         ),

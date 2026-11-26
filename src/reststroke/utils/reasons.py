@@ -22,9 +22,12 @@ from reststroke.rules import (
     SENDS_DATA_OUT,
 )
 from reststroke.utils.declaration import (
+    CHARACTER_NOT_ALLOWED,
     MISSING_ARGUMENT,
+    TEXT_TOO_LONG,
     UNEXPECTED_ARGUMENT,
     UNKNOWN_TYPE,
+    UNSTORABLE_CHARACTER,
     WRONG_TYPE,
 )
 
@@ -37,6 +40,13 @@ REASON_LABELS = {
     UNEXPECTED_ARGUMENT: _("An argument is not declared by the tool"),
     WRONG_TYPE: _("An argument is not of its declared type"),
     UNKNOWN_TYPE: _("The declaration of the arguments of the tool is broken"),
+    TEXT_TOO_LONG: _("A text argument is longer than the tool allows"),
+    CHARACTER_NOT_ALLOWED: _(
+        "A text argument has a control or format character that the tool does not allow"
+    ),
+    UNSTORABLE_CHARACTER: _(
+        "The call has U+0000 or a surrogate code point, which cannot be stored"
+    ),
     INACTIVE_REQUESTER: _("The requester is an inactive user"),
     ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
     NO_RIGHT_TO_DECIDE: _("No right to decide the calls to the tool"),

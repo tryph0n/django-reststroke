@@ -18,8 +18,13 @@ from reststroke.rights import can_make_call
 from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
-from reststroke.utils.declaration import check_arguments
+from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
+from reststroke.utils.text import has_unstorable, visible, visible_text
 
+# The agent, requester, server, tool, session reference or origin reference holds
+# U+0000 or a surrogate code point. No stored name has one, and a visible mark
+# would change a reference, so the request is an error.
+INVALID_CHARACTER = "invalid_character"
 # No agent has this name.
 UNKNOWN_AGENT = "unknown_agent"
 # No user has this user name.
@@ -95,8 +100,15 @@ def receive_call(
     one transaction (#18). In that transaction, the "accept" rules that have a
     daily budget are locked first and their acceptances since midnight are
     counted, so two calls at the same moment cannot both pass the last call of a
-    budget (#131). An ``ArrivalError`` stores nothing.
+    budget (#131). An ``ArrivalError`` stores nothing: it is also the answer to
+    a name or a reference with U+0000 or a surrogate code point (#178). The
+    same characters in an argument refuse the call, which is stored with a
+    visible mark in place of each; in the message, the justification and the
+    evidence they are replaced by a mark before the fingerprint and the save.
     """
+    names = (agent, requester, server, tool, session_reference, origin_reference)
+    if any(has_unstorable(name) for name in names):
+        raise ArrivalError(INVALID_CHARACTER)
     user_model = get_user_model()
     try:
         found_agent = Agent.objects.get(name=agent)
@@ -114,6 +126,8 @@ def receive_call(
     rules = list(Rule.objects.filter(tool=found_tool).order_by("pk"))
     with transaction.atomic():
         refusal = check_arguments(found_tool.arguments, call_arguments)
+        if refusal == UNSTORABLE_CHARACTER:
+            call_arguments = visible(call_arguments)
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER
         rights_class = ""
@@ -144,9 +158,9 @@ def receive_call(
             tool_name=found_tool.name,
             server_name=found_tool.server,
             arguments=call_arguments,
-            requester_message=requester_message,
-            justification=justification,
-            evidence=evidence,
+            requester_message=visible_text(requester_message),
+            justification=visible_text(justification),
+            evidence=visible_text(evidence),
             session=session,
             origin_reference=origin_reference,
             rights_class=rights_class,
