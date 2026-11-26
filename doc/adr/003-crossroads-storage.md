@@ -23,7 +23,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
   |---|---|---|
   | new call | pending, accepted, refused | a rule answers at once (#18); refused at entry (#28) |
   | pending | accepted, refused, expired | a person decides (#18); expiry (#39) |
-  | accepted | forwarded, pending, refused | passes the gate once, or waits again after a change (#32); a right is gone before the gate forwards (#39) |
+  | accepted | forwarded, pending, refused | passes the gate once, or waits again after a change (#32); a right is gone, the tool was removed or its declaration changed before the gate forwards (#39, #184) |
   | forwarded, refused, expired | none | final states (#83) |
 
   `save()` checks each change against the status stored in the database. The bulk operations (`QuerySet.update`, `bulk_create`, `bulk_update`) skip it. The check does not lock the row. The outcome that the gate reports is a field of T2.7 (#39), not a status.
@@ -74,4 +74,4 @@ The readers are the persons who decide (#24, #29), the users who may view the ad
 
 - Schema and checks: `src/reststroke/models.py`, `src/reststroke/statuses.py`, `src/reststroke/migrations/0001_initial.py`.
 - Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint, the `SET_NULL` of a removed tool). `tests/test_tool_mark.py` (the mark in the admin and its entries, #132).
-- Issues: #14, #18, #24, #25, #28, #29, #30, #31, #32, #39, #43, #44, #47, #83, #132, #133.
+- Issues: #14, #18, #24, #25, #28, #29, #30, #31, #32, #39, #43, #44, #47, #83, #132, #133, #184.

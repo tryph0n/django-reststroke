@@ -27,6 +27,7 @@ from reststroke.models import (
     Rule,
     Tool,
 )
+from reststroke.rights import DECLARATION_CHANGED, TARGET_NOT_VISIBLE, TOOL_REMOVED
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -244,6 +245,47 @@ def test_the_forward_compares_with_the_fingerprint_of_the_acceptance(
 
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "reason"),
+    [
+        (lambda tool: tool.delete(), TOOL_REMOVED, TOOL_REMOVED),
+        (
+            lambda tool: Tool.objects.filter(pk=tool.pk).update(arguments={}),
+            DECLARATION_CHANGED,
+            TARGET_NOT_VISIBLE,
+        ),
+    ],
+    ids=["tool-removed", "declaration-changed"],
+)
+def test_a_removed_tool_or_a_changed_declaration_refuses_the_forward(
+    gate, known, decider, tool, change, code, reason
+):
+    call = accepted_call(gate, decider)
+    change(tool)
+
+    response = forward(gate, call.pk)
+
+    assert response.status_code == 200
+    assert response.json() == answer(call, "no", reason)
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    entry = AuditEntry.objects.filter(call=call).last()
+    assert (entry.old_status, entry.new_status) == (
+        CallStatus.ACCEPTED,
+        CallStatus.REFUSED,
+    )
+    assert entry.reason_code == code
+    assert entry.actor is None
+    assert entry.fingerprint == call.compute_fingerprint()
+    assert (
+        AuditEntry.objects.filter(
+            call=call, old_status=CallStatus.ACCEPTED, new_status=CallStatus.REFUSED
+        ).count()
+        == 1
+    )
+    assert call.decisions.count() == 1
 
 
 @pytest.mark.parametrize("outcome", [None, Decision.Outcome.REFUSED])

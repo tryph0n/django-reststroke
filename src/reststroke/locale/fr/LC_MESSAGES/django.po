@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 18:57+0000\n"
+"POT-Creation-Date: 2026-11-26 20:02+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -563,3 +563,13 @@ msgstr "L'appel a changé depuis sa lecture ou son acceptation"
 
 msgid "The deadline of the call has passed"
 msgstr "La date limite de l'appel est passée"
+
+msgid "The tool of the call was removed"
+msgstr "L'outil de l'appel a été supprimé"
+
+msgid "The arguments of the call no longer match the declaration of the tool"
+msgstr ""
+"Les arguments de l'appel ne correspondent plus à la déclaration de l'outil"
+
+msgid "The requester lost the right to make calls to the tool"
+msgstr "Le demandeur a perdu le droit de faire des appels à l'outil"

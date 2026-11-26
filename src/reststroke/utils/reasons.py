@@ -24,12 +24,15 @@ from reststroke.decisions import (
     FINGERPRINT_MISMATCH,
 )
 from reststroke.rights import (
+    DECLARATION_CHANGED,
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
+    REQUESTER_RIGHT_LOST,
     TARGET_NOT_DECLARED,
     TARGET_NOT_FOUND,
     TARGET_NOT_VISIBLE,
+    TOOL_REMOVED,
 )
 from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
@@ -78,6 +81,11 @@ REASON_LABELS = {
     ALREADY_DECIDED: _("The call was already decided"),
     FINGERPRINT_MISMATCH: _("The call changed since it was read or accepted"),
     DEADLINE_PASSED: _("The deadline of the call has passed"),
+    TOOL_REMOVED: _("The tool of the call was removed"),
+    DECLARATION_CHANGED: _(
+        "The arguments of the call no longer match the declaration of the tool"
+    ),
+    REQUESTER_RIGHT_LOST: _("The requester lost the right to make calls to the tool"),
 }
 
 
