@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 12:45+0000\n"
+"POT-Creation-Date: 2026-11-26 13:17+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -465,3 +465,45 @@ msgstr "En attente"
 
 msgid "Activate"
 msgstr "Activer"
+
+msgid "Refused by a rule"
+msgstr "Refusé par une règle"
+
+msgid "A rule could not compare its argument"
+msgstr "Une règle n'a pas pu comparer son argument"
+
+msgid "The tool sends data out"
+msgstr "L'outil envoie des données à l'extérieur"
+
+msgid "The daily budget of a rule is used up"
+msgstr "Le budget quotidien d'une règle est épuisé"
+
+msgid "A required argument is missing"
+msgstr "Un argument obligatoire est manquant"
+
+msgid "An argument is not declared by the tool"
+msgstr "Un argument n'est pas déclaré par l'outil"
+
+msgid "An argument is not of its declared type"
+msgstr "Un argument n'est pas du type déclaré"
+
+msgid "The declaration of the arguments of the tool is broken"
+msgstr "La déclaration des arguments de l'outil est erronée"
+
+msgid "The requester is an inactive user"
+msgstr "Le demandeur est un utilisateur inactif"
+
+msgid "The requester has no right to make calls to the tool"
+msgstr "Le demandeur n'a pas le droit de faire des appels à l'outil"
+
+msgid "No right to decide the calls to the tool"
+msgstr "Pas de droit de décider les appels à l'outil"
+
+msgid "The decision of one's own call is reserved"
+msgstr "La décision sur son propre appel est réservée"
+
+msgid "The call was already decided"
+msgstr "L'appel a déjà été décidé"
+
+msgid "The call changed since it was read or accepted"
+msgstr "L'appel a changé depuis sa lecture ou son acceptation"
