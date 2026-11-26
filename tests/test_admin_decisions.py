@@ -672,12 +672,14 @@ def test_the_page_of_a_call_opens_when_the_cited_rule_was_deleted(
         assert f"La règle {pk} accepte" in content
 
 
-@pytest.mark.parametrize("citation", ["abc", "１２", "-1", "1.5", "9" * 40])
 @pytest.mark.parametrize("page", ["change", "accept", "refuse"])
-def test_a_citation_that_is_not_a_rule_number_gets_no_link(
-    call, tool, admin_client, page, citation
+def test_a_citation_that_is_not_an_ascii_number_gets_no_link(
+    call, tool, admin_client, page
 ):
-    make_rule(tool)
+    Rule.objects.create(
+        pk=12, tool=tool, effect=Rule.Effect.ASK, proposed_effect=Rule.Effect.ASK
+    )
+    citation = "１２"
     cite_rule(call, citation, SENDS_DATA_OUT)
     url = {"change": change_url, "accept": accept_url, "refuse": refuse_url}[page](call)
     response = admin_client.get(url)

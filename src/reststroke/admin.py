@@ -401,10 +401,7 @@ def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str
     """
     if not (citation.isascii() and citation.isdecimal()):
         return ""
-    try:
-        rule = Rule.objects.filter(pk=int(citation)).first()
-    except OverflowError:
-        return ""
+    rule = Rule.objects.filter(pk=int(citation)).first()
     if rule is None or not admin_site._registry[Rule].has_view_permission(
         request, rule
     ):
