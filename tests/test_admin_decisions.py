@@ -557,3 +557,43 @@ def test_a_call_with_no_such_entry_shows_no_reason(call, admin_client):
     response = admin_client.get(refuse_url(call))
     assert response.status_code == 200
     assert WHY_HEADING not in response.content.decode()
+
+
+def test_two_calls_with_the_same_tool_and_arguments_are_told_apart(known, decider):
+    Agent.objects.create(name="second-agent")
+    first = arrive(known, session_reference="session-a", origin_reference="origin-a")
+    second = arrive(
+        known,
+        agent="second-agent",
+        session_reference="session-b",
+        origin_reference="origin-b",
+    )
+    assert first.arguments == second.arguments
+    for call, agent, session, origin in (
+        (first, "assistant", "session-a", "origin-a"),
+        (second, "second-agent", "session-b", "origin-b"),
+    ):
+        for url in (accept_url(call), refuse_url(call)):
+            page = client_of(decider).get(url).content.decode()
+            for label, text in (
+                ("numéro", str(call.pk)),
+                ("agent", agent),
+                ("session", session),
+                ("référence d’origine", origin),
+            ):
+                assert f"<tr><th>{label}</th><td>{text}</td></tr>" in page
+
+
+def test_the_page_escapes_the_references_that_name_the_call(known, decider):
+    call = arrive(known, session_reference="<b>s</b>", origin_reference="<i>o</i>")
+    page = client_of(decider).get(refuse_url(call)).content.decode()
+    for raw in ("<b>s</b>", "<i>o</i>"):
+        assert f"<td>{raw}</td>" not in page
+        assert f"<td>{escape(raw)}</td>" in page
+
+
+def test_the_breadcrumb_links_to_the_page_of_the_call(known, decider):
+    for call in (arrive(known), arrive(known)):
+        for url in (accept_url(call), refuse_url(call)):
+            page = client_of(decider).get(url).content.decode()
+            assert f'<li><a href="{change_url(call)}">{call}</a></li>' in page
