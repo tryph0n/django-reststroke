@@ -16,13 +16,11 @@ import logging
 from fastmcp import FastMCP
 from fastmcp.client import Client
 from fastmcp.client.transports import StreamableHttpTransport
-from fastmcp.exceptions import ToolError
+from fastmcp.exceptions import McpError, ToolError
 from fastmcp.server import create_proxy
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyClient
 from fastmcp.tools.base import ToolResult
-from mcp.shared.exceptions import MCPError
-from mcp.types import METHOD_NOT_FOUND
 
 from reststroke.gate.client import NO_ANSWER, ask_answer, ask_forward, send_call
 from reststroke.gate.config import GateConfig, ToolServer
@@ -41,6 +39,7 @@ PASSED_REQUESTS = frozenset(
     {"initialize", "server/discover", "ping", "tools/list", "tools/call"}
 )
 REQUEST_REFUSED_TEXT = "The gate does not pass this request."
+METHOD_NOT_FOUND = -32601  # The JSON-RPC 2.0 error code.
 
 ANSWER_TOOL = "reststroke-answer"
 FORWARD_FAILED = "forward_failed"
@@ -82,7 +81,7 @@ class RequestListMiddleware(Middleware):
     ) -> object:
         """Raise an MCP error for a request outside the list."""
         if context.type == "request" and context.method not in PASSED_REQUESTS:
-            raise MCPError(code=METHOD_NOT_FOUND, message=REQUEST_REFUSED_TEXT)
+            raise McpError(code=METHOD_NOT_FOUND, message=REQUEST_REFUSED_TEXT)
         return await call_next(context)
 
 
