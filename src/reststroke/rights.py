@@ -4,6 +4,8 @@ from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
 
 from reststroke.models import (
+    Agent,
+    AgentToolRight,
     Call,
     CallRight,
     DecisionRight,
@@ -49,6 +51,11 @@ def can_make_call(user: AbstractUser, tool: Tool) -> bool:
     if can_decide(user, tool):
         return True
     return CallRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
+
+
+def agent_has_right(agent: Agent, tool: Tool) -> bool:
+    """Return whether the agent has the right to call the tool."""
+    return AgentToolRight.objects.filter(agent=agent, tool=tool).exists()
 
 
 def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:

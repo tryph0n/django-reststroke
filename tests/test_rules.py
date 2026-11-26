@@ -19,6 +19,7 @@ from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
     AgentSession,
+    AgentToolRight,
     AuditEntry,
     Call,
     CallRight,
@@ -68,7 +69,8 @@ def other_tool():
 
 @pytest.fixture
 def known(tool):
-    Agent.objects.create(name="assistant")
+    agent = Agent.objects.create(name="assistant")
+    AgentToolRight.objects.create(agent=agent, tool=tool)
     make_requester(tool)
 
 

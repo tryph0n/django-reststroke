@@ -14,7 +14,7 @@ from reststroke.models import (
     Rule,
     Tool,
 )
-from reststroke.rights import can_make_call
+from reststroke.rights import agent_has_right, can_make_call
 from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
@@ -36,6 +36,8 @@ INACTIVE_REQUESTER = "inactive_requester"
 # The requester has no right to make calls to the tool, so a person with the
 # right to decide must accept the call, even when an "accept" rule matches.
 ABOVE_RIGHTS = "above_rights"
+# An "accept" rule passed a call from an agent that has no right to the tool.
+AGENT_WITHOUT_RIGHT = "agent_without_right"
 
 
 def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
@@ -95,7 +97,10 @@ def receive_call(
     is refused first, with no rule and no decision: its audit entry holds the
     code of the reason (#177, #179). Each other call is classed, within the
     rights of the requester or above them; an "accept" rule never passes a call
-    above them, which waits for a person (#179). The session, the
+    above them, which waits for a person (#179). A call that an "accept" rule
+    passes from an agent with no right to the tool keeps that status, and its
+    audit entry holds the code ``agent_without_right``: a "refuse" rule still
+    refuses it and no rule leaves it waiting (#180). The session, the
     call, the decision of an accept or refuse rule and the audit entry are in
     one transaction (#18). In that transaction, the "accept" rules that have a
     daily budget are locked first and their acceptances since midnight are
@@ -146,6 +151,12 @@ def receive_call(
                     outcome = RuleOutcome(
                         CallStatus.PENDING, outcome.rule, ABOVE_RIGHTS
                     )
+            if outcome.status == CallStatus.ACCEPTED and not agent_has_right(
+                found_agent, found_tool
+            ):
+                outcome = RuleOutcome(
+                    CallStatus.ACCEPTED, outcome.rule, AGENT_WITHOUT_RIGHT
+                )
         else:
             outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)
         session, _ = AgentSession.objects.get_or_create(
