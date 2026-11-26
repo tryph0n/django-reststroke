@@ -1,6 +1,5 @@
 import threading
 from datetime import datetime, time, timedelta
-from time import sleep
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -151,15 +150,16 @@ def test_calls_within_the_rights_and_calls_refused_at_entry_do_not_count(tool):
     RESTSTROKE_TARGET_VISIBILITY={"docs/read": f"{__name__}.sees_only_known"},
 )
 @pytest.mark.parametrize(
-    ("record", "reason"),
+    ("record", "active", "reason"),
     [
-        ("too long a value", "text_too_long"),
-        ("hidden", "target_not_visible"),
-        ("known", DAILY_LIMIT_REACHED),
+        ("too long a value", True, "text_too_long"),
+        ("known", False, "inactive_requester"),
+        ("hidden", True, "target_not_visible"),
+        ("known", True, DAILY_LIMIT_REACHED),
     ],
-    ids=["argument", "target", "rule"],
+    ids=["argument", "requester", "target", "rule"],
 )
-def test_at_the_limit_the_checks_keep_their_order(record, reason):
+def test_at_the_limit_the_checks_keep_their_order(record, active, reason):
     Agent.objects.create(name="assistant")
     read = Tool.objects.create(
         server="docs",
@@ -168,9 +168,11 @@ def test_at_the_limit_the_checks_keep_their_order(record, reason):
         arguments={"record": {"type": "string", "target": True, "max_length": 8}},
     )
     Rule.objects.create(tool=read, effect=Rule.Effect.REFUSE, argument="", value="")
-    make_user("alice")
+    alice = make_user("alice")
     first = arrive("alice", "origin-first", "read", {"record": "known"})
     assert first.decisions.get().reason == "refused_by_rule"
+    alice.is_active = active
+    alice.save()
 
     call = arrive("alice", "origin-second", "read", {"record": record})
 
@@ -259,15 +261,23 @@ def test_an_arrival_within_the_rights_does_not_deadlock_with_one_above_them(
     CallRight.objects.create(tool=lookup, group=group)
     make_user("alice", group)
     locked = threading.Event()
+    inserted = threading.Event()
     original = arrivals._daily_limit_reached
+    fingerprint = Call.compute_fingerprint
 
     def hold_the_lock(requester):
         result = original(requester)
         locked.set()
-        sleep(1.5)
+        assert inserted.wait(timeout=10)
         return result
 
+    # The arrival computes the fingerprint after it inserts the session.
+    def mark_inserted(call):
+        inserted.set()
+        return fingerprint(call)
+
     monkeypatch.setattr(arrivals, "_daily_limit_reached", hold_the_lock)
+    monkeypatch.setattr(Call, "compute_fingerprint", mark_inserted)
     calls = {}
 
     def run(name, tool_name):
@@ -298,6 +308,7 @@ def test_an_arrival_within_the_rights_does_not_deadlock_with_one_above_them(
     assert calls["within"].rights_class == Call.RightsClass.WITHIN
 
 
+@override_settings(**{LIMIT: 1})
 @pytest.mark.parametrize(
     "outcome", [Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED]
 )
@@ -321,3 +332,8 @@ def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(
     decide(call, other, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
+    # A person who can decide the calls to the tool can make them, so the next
+    # call is above the rights only without that right.
+    alice.groups.remove(group)
+    after = arrive("alice", "origin-2")
+    assert after.audit_entries.get().reason_code == DAILY_LIMIT_REACHED

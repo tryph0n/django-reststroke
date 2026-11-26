@@ -137,16 +137,16 @@ def receive_call(
     refuses it and no rule leaves it waiting (#180). A call above the rights of
     a requester who already made the daily limit of such calls is refused with
     the code ``daily_limit_reached``, after the check of the target and before
-    the rules, and it has no class (#124). The session, the
-    call, the decision of an accept or refuse rule and the audit entry are in
-    one transaction (#18). In that transaction, the "accept" rules that have a
-    daily budget are locked first and their acceptances since midnight are
-    counted, so two calls at the same moment cannot both pass the last call of a
-    budget (#131). An ``ArrivalError`` stores nothing: it is also the answer to
-    a name or a reference with U+0000 or a surrogate code point (#178). The
-    same characters in an argument refuse the call, which is stored with a
-    visible mark in place of each; in the message, the justification and the
-    evidence they are replaced by a mark before the fingerprint and the save.
+    the rules, and it has no class (#124). The session, the call, the decision
+    of an accept or refuse rule and the audit entry are in one transaction
+    (#18). In that transaction, the "accept" rules that have a daily budget are
+    locked first and their acceptances since midnight are counted, so two calls
+    at the same moment cannot both pass the last call of a budget (#131). An
+    ``ArrivalError`` stores nothing: it is also the answer to a name or a
+    reference with U+0000 or a surrogate code point (#178). The same characters
+    in an argument refuse the call, which is stored with a visible mark in
+    place of each; in the message, the justification and the evidence they are
+    replaced by a mark before the fingerprint and the save.
     """
     names = (agent, requester, server, tool, session_reference, origin_reference)
     if any(has_unstorable(name) for name in names):
