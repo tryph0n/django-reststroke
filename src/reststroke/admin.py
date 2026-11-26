@@ -366,6 +366,10 @@ _DECISION_MESSAGES = {
         "Read it again before you refuse it."
     ),
 }
+_NO_FINGERPRINT_MESSAGE = _(
+    "The decision came without the fingerprint of the call. Open the call "
+    "again, then accept it or refuse it."
+)
 _DECISION_DONE = {
     Decision.Outcome.ACCEPTED: _("The call is accepted."),
     Decision.Outcome.REFUSED: _("The call is refused."),
@@ -619,6 +623,13 @@ class CallAdmin(_ReadOnlyAdmin):
                     fingerprint=request.POST.get("fingerprint", ""),
                 )
             except DecisionRefused as refused:
+                if refused.reason_code == FINGERPRINT_MISMATCH and not request.POST.get(
+                    "fingerprint"
+                ):
+                    self.message_user(
+                        request, str(_NO_FINGERPRINT_MESSAGE), messages.ERROR
+                    )
+                    return HttpResponseRedirect(change_url)
                 self.message_user(
                     request,
                     str(_DECISION_MESSAGES[refused.reason_code]),

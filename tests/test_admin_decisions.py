@@ -485,6 +485,28 @@ def test_a_call_changed_after_acceptance_waits_again_and_can_be_refused(call, de
     }
 
 
+NO_FINGERPRINT_MESSAGE = (
+    "La décision est arrivée sans l'empreinte de l'appel. Ouvrez l'appel de "
+    "nouveau, puis acceptez-le ou refusez-le."
+)
+
+
+@pytest.mark.parametrize("url_of", [accept_url, refuse_url])
+@pytest.mark.parametrize("data", [{}, {"fingerprint": ""}])
+def test_a_decision_without_fingerprint_on_an_unchanged_call_is_refused(
+    call, decider, url_of, data
+):
+    response = client_of(decider).post(url_of(call), data)
+    assert response.status_code == 302
+    assert response.url == change_url(call)
+    assert page_messages(response) == [NO_FINGERPRINT_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+    assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
+
+
 def test_a_stale_refuse_page_is_refused(call, decider):
     client = client_of(decider)
     stale = page_fingerprint(client.get(refuse_url(call)))
