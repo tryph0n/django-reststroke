@@ -36,8 +36,10 @@ from reststroke.models import (
     AgentSession,
     AuditEntry,
     Call,
+    CallRight,
     Decision,
     DecisionRight,
+    OwnCallRight,
     Rule,
     RuleActivation,
     RuleRight,
@@ -58,6 +60,31 @@ class DecisionRightAdmin(admin.ModelAdmin):
     """Sets which groups decide the calls to which tools.
 
     The standard model permissions control who sets the rights.
+    """
+
+    fields = ("tool", "group")
+    list_display = ("tool", "group", "created_at")
+    list_filter = ("group", "tool")
+
+
+@admin.register(CallRight)
+class CallRightAdmin(admin.ModelAdmin):
+    """Sets which groups make calls to which tools.
+
+    The standard model permissions control who sets the rights.
+    """
+
+    fields = ("tool", "group")
+    list_display = ("tool", "group", "created_at")
+    list_filter = ("group", "tool")
+
+
+@admin.register(OwnCallRight)
+class OwnCallRightAdmin(admin.ModelAdmin):
+    """Sets which groups decide their own calls, and so reserves them on a tool.
+
+    A tool with at least one row reserves the decision of one's own call to
+    these groups. The standard model permissions control who sets the rights.
     """
 
     fields = ("tool", "group")

@@ -12,6 +12,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
+from requesters import make_requester
 
 from reststroke import activations
 from reststroke.activations import (
@@ -56,7 +57,7 @@ def tool():
 @pytest.fixture
 def known(tool):
     Agent.objects.create(name="assistant")
-    get_user_model().objects.create_user("requester")
+    make_requester(tool)
 
 
 def make_staff(name, tool=None):

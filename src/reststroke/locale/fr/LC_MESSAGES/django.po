@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 08:24+0000\n"
+"POT-Creation-Date: 2026-11-26 12:28+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -280,6 +280,18 @@ msgstr "droit d'écrire des règles"
 
 msgid "rights to write rules"
 msgstr "droits d'écrire des règles"
+
+msgid "right to make calls"
+msgstr "droit de faire des appels"
+
+msgid "rights to make calls"
+msgstr "droits de faire des appels"
+
+msgid "right to decide one's own calls"
+msgstr "droit de décider ses propres appels"
+
+msgid "rights to decide one's own calls"
+msgstr "droits de décider ses propres appels"
 
 msgctxt "rule"
 msgid "Accept"

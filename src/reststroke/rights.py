@@ -3,7 +3,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
 
-from reststroke.models import DecisionRight, RuleRight, Tool
+from reststroke.models import CallRight, DecisionRight, OwnCallRight, RuleRight, Tool
 
 
 def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
@@ -23,6 +23,37 @@ def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
     if user.is_superuser:
         return True
     return DecisionRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
+
+
+def can_make_call(user: AbstractUser, tool: Tool) -> bool:
+    """Return whether the user has the right to make calls to the tool.
+
+    Same order as ``can_decide()``. A member of a group with a ``CallRight`` on
+    the tool can, and so can anyone who can decide the calls to the tool: the
+    right to decide includes the right to make the call.
+    """
+    if not user.is_active:
+        return False
+    if can_decide(user, tool):
+        return True
+    return CallRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
+
+
+def can_decide_own_call(user: AbstractUser, tool: Tool | None) -> bool:
+    """Return whether the user may decide their own call to the tool.
+
+    A superuser may. A tool with no ``OwnCallRight`` row reserves nothing: the
+    answer is True. Else the user needs a group with such a row. This does not check the right
+    to decide the calls to the tool: ``decide()`` checks it first.
+    """
+    if tool is None:
+        return False
+    if user.is_superuser:
+        return True
+    rows = OwnCallRight.objects.filter(tool=tool)
+    if not rows.exists():
+        return True
+    return rows.filter(group__in=user.groups.all()).exists()
 
 
 def can_write_rules(user: AbstractUser, tool: Tool | None) -> bool:

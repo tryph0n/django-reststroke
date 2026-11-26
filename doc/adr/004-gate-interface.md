@@ -97,7 +97,7 @@ The body is one JSON object:
 
 1. the "accept" rules of the tool that have a daily budget are locked (`select_for_update()`, in pk order), and their acceptances since midnight in the default time zone are counted; then the rules give the outcome, in plain Python (#129, #131). With no such rule, nothing is locked;
 2. `AgentSession.objects.get_or_create(agent=..., reference=session_reference)`;
-3. a `Call` with the status of the outcome (`pending`, `accepted` or `refused`), `tool_name=tool.name`, `server_name=tool.server`, `deadline=None` (#39), `rights_class=""` (#28), and `fingerprint = call.compute_fingerprint()` set before the first `save()` (#30);
+3. a `Call` with the status of the outcome (`pending`, `accepted` or `refused`), `tool_name=tool.name`, `server_name=tool.server`, `deadline=None` (#39), `rights_class` (`within_rights` or `above_rights`; empty for a call refused at entry) (#179), and `fingerprint = call.compute_fingerprint()` set before the first `save()` (#30);
 4. for an accepted or refused outcome, a `Decision` with no person: `rule` is the pk of the rule that decided, an acceptance stores the fingerprint of the call, a refusal stores the reason `refused_by_rule`;
 5. `AuditEntry.objects.create(...)` with `old_status=""` and `new_status=call.status`: `actor` empty, `rule` the pk of the cited rule (empty when no rule applies), `reason_code` `rule_evaluation_failed` when a failed rule gives `pending`, `sends_data_out` when an "accept" rule matches a call to a tool marked "sends data out" (#132), or `daily_budget_used_up` when an "accept" rule past its daily budget gives `pending` (#131) (else empty), and `fingerprint` the fingerprint of the call for an acceptance (else empty) (#44).
 
@@ -135,7 +135,7 @@ Any exception inside the block rolls back all of it (#18). The rules are read be
 - A later key is additive: a later ticket can add a key to an answer without breaking a gate.
 - The arrival can answer `yes` or `no` (#129): a rule decides the call with no person, the strictest rule wins (refuse, a failed rule, ask, the mark "sends data out", an "accept" rule past its daily budget (#131), accept), and the audit entry cites the lowest pk of that kind. A rule that cannot compare its argument gives `pending`, never `yes`. A call to a tool marked "sends data out" never gets `yes` from a rule: it waits for a person, and the entry cites the "accept" rule (#132).
 - Only the text in force of a rule counts at arrival. A new rule, or a change to a rule, decides no call until a second person activates it (#133).
-- `rights_class` stays empty until #28 and `deadline` stays empty until #39.
+- A call of an inactive requester is refused at entry with the code `inactive_requester`. A call above the rights of the requester (no right to make calls to the tool, and no right to decide them) is never accepted by an "accept" rule: it waits, with the code `above_rights` (#179). `deadline` stays empty until #39.
 - ADR-003 says "No ticket sets the length of the deadline: T1.4 (#18) or T2.7 (#39) chooses it." This ADR answers: T2.7 chooses it.
 - Until #137, any client that reaches the port can send a call for any known agent and read any answer. It can also mark an accepted call as forwarded, and the gate then gets `no` for it.
 - ADR-003 stays as it is. This ADR says what it adds.

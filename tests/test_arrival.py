@@ -8,6 +8,7 @@ from django.contrib.auth.models import Group
 from django.db import DatabaseError
 from django.test import Client
 from django.urls import reverse
+from requesters import make_requester
 
 from reststroke.decisions import decide
 from reststroke.models import (
@@ -75,8 +76,8 @@ def other_agent():
 
 
 @pytest.fixture
-def requester():
-    return get_user_model().objects.create_user("requester")
+def requester(tool):
+    return make_requester(tool)
 
 
 @pytest.fixture
@@ -137,7 +138,7 @@ def assert_stored_as_sent(call):
     assert call.origin_reference == "origin-1"
     assert call.status == CallStatus.PENDING
     assert call.deadline is None
-    assert call.rights_class == ""
+    assert call.rights_class == Call.RightsClass.WITHIN
     assert len(call.fingerprint) == 64
     assert call.fingerprint == call.compute_fingerprint()
 

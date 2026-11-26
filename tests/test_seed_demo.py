@@ -21,6 +21,7 @@ from reststroke.models import (
     AgentSession,
     AuditEntry,
     Call,
+    CallRight,
     Decision,
     DecisionRight,
     Rule,
@@ -127,6 +128,7 @@ EXPECTED = {
     "rule_rights": [
         ("billing", name, "billing_managers") for name in sorted(DEMO_TOOLS)
     ],
+    "call_rights": [("billing", name, "support") for name in sorted(DEMO_TOOLS)],
     "rules": {
         "list_customer_names": [
             ("accept", "", "", 20, "accept", "", "", 20, None),
@@ -224,6 +226,10 @@ def demo_state():
         "rule_rights": sorted(
             (right.tool.server, right.tool.name, right.group.name)
             for right in RuleRight.objects.select_related("tool", "group")
+        ),
+        "call_rights": sorted(
+            (right.tool.server, right.tool.name, right.group.name)
+            for right in CallRight.objects.select_related("tool", "group")
         ),
         "rules": rules,
     }
@@ -365,6 +371,8 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     Tool.objects.filter(pk=names.pk).update(sends_data_out=True, arguments={"x": 1})
     Tool.objects.filter(pk=send.pk).update(sends_data_out=False, arguments={"x": 1})
     DecisionRight.objects.filter(tool=credit).delete()
+    CallRight.objects.filter(tool=credit).delete()
+    CallRight.objects.create(tool=send, group=managers)
     RuleRight.objects.create(tool=send, group=support)
     rule_1 = rule_of("list_customer_names", 0)
     Rule.objects.filter(pk=rule_1.pk).update(

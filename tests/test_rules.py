@@ -11,6 +11,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from requesters import make_requester
 
 from reststroke import arrivals
 from reststroke.arrivals import receive_call
@@ -20,6 +21,7 @@ from reststroke.models import (
     AgentSession,
     AuditEntry,
     Call,
+    CallRight,
     Decision,
     DecisionRight,
     Rule,
@@ -67,7 +69,7 @@ def other_tool():
 @pytest.fixture
 def known(tool):
     Agent.objects.create(name="assistant")
-    get_user_model().objects.create_user("requester")
+    make_requester(tool)
 
 
 def make_rule(tool, effect, argument="", value="", daily_budget=None):
@@ -529,6 +531,7 @@ def test_the_budget_counts_only_the_calls_of_its_rule(gate, known, tool, other_t
     make_rule(tool, ACCEPT, "query", "été", daily_budget=1)
     make_rule(tool, ACCEPT, "query", "hiver")
     make_rule(other_tool, ACCEPT)
+    CallRight.objects.create(tool=other_tool, group=Group.objects.get(name="callers"))
 
     assert answers(gate, 2, arguments={"query": "hiver"}) == ["yes", "yes"]
     assert answers(gate, 1, server="web", tool="fetch") == ["yes"]

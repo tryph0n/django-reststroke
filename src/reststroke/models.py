@@ -284,8 +284,7 @@ class Call(_StatusModel):
         verbose_name=_("session"),
     )
     origin_reference = models.CharField(_("origin reference"), max_length=255)
-    # Empty for a call refused before it is classed (#28). Until T2.1 (#28) classes
-    # the calls at arrival, empty for every call.
+    # Set once at arrival (#179). Empty for a call refused before it is classed.
     rights_class = models.CharField(
         _("class of the call"), max_length=16, choices=RightsClass, blank=True
     )
@@ -420,7 +419,7 @@ class DecisionRight(models.Model):
     One row per tool and group. The tool row gives the server, because a tool
     is one server and one name. More metadata of a right come later as new
     fields on this row. ``RuleRight`` (the right to write rules) has the same
-    form, and the right of an agent to a tool (T2.1) will too.
+    form, and so do ``CallRight`` and the right of an agent to a tool (T2.1).
     """
 
     tool = models.ForeignKey(
@@ -482,6 +481,80 @@ class RuleRight(models.Model):
         ordering = ("created_at", "pk")
         verbose_name = _("right to write rules")
         verbose_name_plural = _("rights to write rules")
+
+    def __str__(self) -> str:
+        return f"{self.group.name}: {self.tool}"
+
+
+class CallRight(models.Model):
+    """The right of the members of a group to make calls to a tool (#179).
+
+    It has the form of ``DecisionRight``: one row per tool and group. The right
+    to decide the calls to a tool includes this right, so a group that decides a
+    tool needs no row here.
+    """
+
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.CASCADE,
+        related_name="call_rights",
+        verbose_name=_("tool"),
+    )
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.CASCADE,
+        related_name="reststroke_call_rights",
+        verbose_name=_("group"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("tool", "group"),
+                name="reststroke_one_call_right_per_tool_and_group",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("right to make calls")
+        verbose_name_plural = _("rights to make calls")
+
+    def __str__(self) -> str:
+        return f"{self.group.name}: {self.tool}"
+
+
+class OwnCallRight(models.Model):
+    """The right of the members of a group to decide their own calls to a tool (#179).
+
+    A tool with no row here reserves nothing: a requester who may decide the
+    calls to the tool decides their own. A tool with at least one row reserves
+    the decision of one's own call to the groups of these rows.
+    """
+
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.CASCADE,
+        related_name="own_call_rights",
+        verbose_name=_("tool"),
+    )
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.CASCADE,
+        related_name="reststroke_own_call_rights",
+        verbose_name=_("group"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("tool", "group"),
+                name="reststroke_one_own_call_right_per_tool_and_group",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("right to decide one's own calls")
+        verbose_name_plural = _("rights to decide one's own calls")
 
     def __str__(self) -> str:
         return f"{self.group.name}: {self.tool}"

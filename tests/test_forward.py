@@ -7,6 +7,7 @@ from django.contrib.auth.models import Group
 from django.db import connection
 from django.test import Client
 from django.urls import reverse
+from requesters import make_requester
 
 from reststroke import forwards
 from reststroke.decisions import FINGERPRINT_MISMATCH, decide
@@ -49,7 +50,7 @@ def tool():
 @pytest.fixture
 def known(tool):
     Agent.objects.create(name="assistant")
-    get_user_model().objects.create_user("requester")
+    make_requester(tool)
 
 
 @pytest.fixture

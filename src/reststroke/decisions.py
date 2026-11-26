@@ -4,11 +4,13 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
 from reststroke.models import AuditEntry, Call, Decision
-from reststroke.rights import can_decide
+from reststroke.rights import can_decide, can_decide_own_call
 from reststroke.statuses import CallStatus
 
 # The user has no right to decide the calls to the tool of the call.
 NO_RIGHT_TO_DECIDE = "no_right_to_decide"
+# The tool reserves the decision of one's own call to a right that the user lacks.
+OWN_CALL_RESERVED = "own_call_reserved"
 # The call does not wait for a decision any more.
 ALREADY_DECIDED = "already_decided"
 # The fingerprint sent differs from the stored call, or the stored call differs
@@ -41,7 +43,9 @@ def decide(
 
     The call is read again under a row lock, so of two decisions at the same
     time only one counts. The right is checked before the status, the status
-    before the fingerprint. The status change, the decision and its audit entry
+    before the fingerprint. The requester of the call decides it like any
+    other person, unless the tool reserves the decision of one's own call to a
+    right that they lack (#179). The status change, the decision and its audit entry
     are in one transaction (#18).
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal
@@ -60,6 +64,10 @@ def decide(
         computed = locked.compute_fingerprint()
         if not can_decide(user, locked.tool):
             code = NO_RIGHT_TO_DECIDE
+        elif locked.requester_id == user.pk and not can_decide_own_call(
+            user, locked.tool
+        ):
+            code = OWN_CALL_RESERVED
         elif locked.status != CallStatus.PENDING:
             code = ALREADY_DECIDED
         elif fingerprint != computed or (
