@@ -484,6 +484,12 @@ def test_a_malformed_call_is_refused_at_entry(gate, url, known, tool, arguments,
         {"query": "string"},
         {"query": {"type": ["string"]}},
         {"query": {"type": "date"}},
+        {"query": {"type": "string", "max_length": "5"}},
+        {"query": {"type": "string", "max_length": -1}},
+        {"query": {"type": "string", "max_length": True}},
+        {"query": {"type": "string", "allow_control": "false"}},
+        {"query": {"type": "string", "allow_format": 1}},
+        {"query": {"type": "string", "allow_bidi": "no"}},
     ],
 )
 def test_a_broken_declaration_refuses_the_call(gate, url, known, tool, declaration):
@@ -510,21 +516,37 @@ def test_a_call_that_matches_the_declaration_goes_on(gate, url, known, tool):
 
 
 RLO = chr(0x202E)
+ZWJ = chr(0x200D)
+LINE_SEPARATOR = chr(0x2028)
+PARAGRAPH_SEPARATOR = chr(0x2029)
 TEXTS = {"query": {"type": "string", "max_length": 5}}
 
 
 @pytest.mark.parametrize(
-    ("text", "code"),
+    ("declaration", "text", "code"),
     [
-        ("123456", "text_too_long"),
-        (f"a{RLO}b", "character_not_allowed"),
-        ("a\nb", "character_not_allowed"),
+        (TEXTS, "123456", "text_too_long"),
+        (TEXTS, f"a{RLO}b", "character_not_allowed"),
+        (TEXTS, "a\nb", "character_not_allowed"),
+        (TEXTS, f"a{LINE_SEPARATOR}b", "character_not_allowed"),
+        (TEXTS, f"a{PARAGRAPH_SEPARATOR}b", "character_not_allowed"),
+        (TEXTS, f"a{ZWJ}b", "character_not_allowed"),
+        (
+            {"query": {"type": "string", "allow_control": True, "allow_format": True}},
+            f"a{RLO}b",
+            "character_not_allowed",
+        ),
+        (
+            {"query": {"type": "string", "allow_bidi": True}},
+            f"a{ZWJ}b",
+            "character_not_allowed",
+        ),
     ],
 )
 def test_a_text_that_breaks_its_declaration_is_refused(
-    gate, url, known, tool, text, code
+    gate, url, known, tool, declaration, text, code
 ):
-    Tool.objects.filter(pk=tool.pk).update(arguments=TEXTS)
+    Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
 
     response = send(gate, url, {**BODY, "arguments": {"query": text}})
 
@@ -536,15 +558,25 @@ def test_a_text_that_breaks_its_declaration_is_refused(
 
 def test_a_text_that_the_declaration_allows_goes_on(gate, url, known, tool):
     declaration = {
-        "query": {"type": "string", "allow_control": True, "allow_format": True}
+        "query": {
+            "type": "string",
+            "allow_control": True,
+            "allow_format": True,
+            "allow_bidi": True,
+        }
     }
     Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
+    text = f"a\nb{LINE_SEPARATOR}{ZWJ}{RLO}c" + "x" * 1000
 
-    response = send(
-        gate, url, {**BODY, "arguments": {"query": f"a\nb{RLO}c" + "x" * 1000}}
-    )
+    response = send(gate, url, {**BODY, "arguments": {"query": text}})
 
     assert response.json()["answer"] == "pending"
+
+
+def nested(leaf, depth):
+    for _ in range(depth):
+        leaf = [leaf]
+    return leaf
 
 
 @pytest.mark.parametrize(
@@ -553,13 +585,21 @@ def test_a_text_that_the_declaration_allows_goes_on(gate, url, known, tool):
         ({"query": "a\x00b"}, {"query": "a␀b"}),
         ({"query": "a\ud800b"}, {"query": "a�b"}),
         ({"q\x00": 1}, {"q␀": 1}),
-        ({"query": {"deep": ["x", {"k\udfff": "\x00"}]}}, None),
+        (
+            {"query": {"deep": ["x", {"k\udfff": "\x00"}]}},
+            {"query": {"deep": ["x", {"k�": "␀"}]}},
+        ),
+        (
+            {"query": {"a\x00": "hidden", "a␀": "shown", "a␀ (2)": "other"}},
+            {"query": {"a␀ (3)": "hidden", "a␀": "shown", "a␀ (2)": "other"}},
+        ),
+        ({"query": nested("\x00", 900)}, {"query": nested("␀", 900)}),
     ],
 )
 def test_a_call_with_an_unstorable_character_is_refused_and_marked(
     gate, url, known, tool, arguments, marked
 ):
-    declaration = {"query": {"type": "any", "allow_control": True}}
+    declaration = {"query": {"type": "string", "allow_control": True}}
     Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
 
     response = send(gate, url, {**BODY, "arguments": arguments})
@@ -569,10 +609,7 @@ def test_a_call_with_an_unstorable_character_is_refused_and_marked(
     assert response.json() == expected
     assert ask(gate, call.pk).json() == expected
     assert call.audit_entries.get().reason_code == "unstorable_character"
-    if marked is not None:
-        assert call.arguments == marked
-    else:
-        assert call.arguments == {"query": {"deep": ["x", {"k�": "␀"}]}}
+    assert call.arguments == marked
 
 
 def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, url, known):
