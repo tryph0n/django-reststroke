@@ -101,6 +101,13 @@ def test_a_stopped_reststroke_is_a_refusal(route):
         assert asyncio.run(ask_forward(config, "42")) == REFUSAL
 
 
+def test_the_requester_of_a_forward_is_kept(stub):
+    body = {"call": "42", "answer": "yes", "requester": "requester-7f3a"}
+    stub.set_route("POST", "/calls/42/forward/", 200, body)
+    answer = asyncio.run(ask_forward(make_config(stub.url), "42"))
+    assert answer.requester == "requester-7f3a"
+
+
 def test_the_forward_request_names_the_call(stub):
     stub.set_route("POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes"})
     asyncio.run(ask_forward(make_config(stub.url), "42"))

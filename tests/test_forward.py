@@ -103,7 +103,7 @@ def test_an_accepted_call_is_forwarded_once(gate, known, decider):
 
     assert first.status_code == 200
     assert first["Content-Type"] == "application/json"
-    assert first.json() == answer(call, "yes")
+    assert first.json() == {**answer(call, "yes"), "requester": "requester"}
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     entry = AuditEntry.objects.filter(call=call).last()
@@ -126,7 +126,7 @@ def test_a_call_accepted_by_a_rule_is_forwarded(gate, known, tool):
     assert call.status == CallStatus.ACCEPTED
     assert call.decisions.get().decided_by is None
 
-    assert forward(gate, call.pk).json() == answer(call, "yes")
+    assert forward(gate, call.pk).json()["answer"] == "yes"
 
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED

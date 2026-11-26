@@ -30,6 +30,7 @@ class Answer:
     call: str = ""
     reason: str = ""
     error: str = ""
+    requester: str = ""
 
 
 def _refusal(status: int | None, code: str) -> Answer:
@@ -58,7 +59,10 @@ def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
         reason = body.get("reason", "")
         if not isinstance(reason, str):
             return _refusal(response.status_code, "bad_reason")
-    return Answer(answer, call=call, reason=reason)
+    requester = body.get("requester", "")
+    if not isinstance(requester, str):
+        return _refusal(response.status_code, "bad_requester")
+    return Answer(answer, call=call, reason=reason, requester=requester)
 
 
 async def _exchange(

@@ -4,7 +4,9 @@ The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
 the field name. The gate asks reststroke for the answer. On "yes" it asks
 reststroke to forward the call, and it sends the call to the tool only on a
-"yes" to that request. On "pending" the agent gets a handle, and it comes back
+"yes" to that request. That "yes" carries the requester that reststroke
+recorded, and the gate gives it to the tool in the ``_meta`` key
+``REQUESTER_KEY``. On "pending" the agent gets a handle, and it comes back
 with the tool ``reststroke-answer``.
 """
 
@@ -27,6 +29,8 @@ from reststroke.gate.pending import KeptCall, PendingStore
 logger = logging.getLogger(__name__)
 
 META_PREFIX = "io.github.tryph0n.reststroke/"
+
+REQUESTER_KEY = META_PREFIX + "requester"
 
 REQUIRED_FIELDS = ("agent", "requester", "session_reference", "origin_reference")
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
@@ -96,8 +100,11 @@ class GateMiddleware(Middleware):
         if answer.answer == "yes":
             answer = await ask_forward(self.config, call_id)
         if answer.answer == "yes":
+            if not answer.requester:
+                raise _refuse(error=NO_ANSWER)
             for key in [key for key in meta if key.startswith(META_PREFIX)]:
                 del meta[key]
+            meta[REQUESTER_KEY] = answer.requester
             try:
                 return await call_next(context)
             except Exception as error:  # noqa: BLE001
@@ -119,8 +126,11 @@ class GateMiddleware(Middleware):
         raise _refuse(reason=answer.reason)
 
 
-async def _forward(server: ToolServer, kept: KeptCall) -> ToolResult:
+async def _forward(server: ToolServer, kept: KeptCall, requester: str) -> ToolResult:
     """Send a call to its tool server, with no ``_meta`` of the agent.
+
+    The only ``_meta`` is ``REQUESTER_KEY``: the requester that reststroke
+    recorded, never a value from the agent.
 
     A tool error reaches the agent with the text of the tool. A forward
     that gives no result gives a fixed refusal, with no error text: it may carry
@@ -129,7 +139,9 @@ async def _forward(server: ToolServer, kept: KeptCall) -> ToolResult:
     """
     try:
         async with Client(tool_transport(server)) as client:
-            result = await client.call_tool_mcp(kept.tool, kept.arguments)
+            result = await client.call_tool_mcp(
+                kept.tool, kept.arguments, meta={REQUESTER_KEY: requester}
+            )
     except Exception as error:  # noqa: BLE001
         _log_forward_failure(server.name, error)
         raise _refuse(error=FORWARD_FAILED) from None
@@ -181,7 +193,9 @@ def build_gate(config: GateConfig) -> FastMCP:
                 )
             )
         if answer.answer == "yes":
-            return await _forward(servers[kept.server], kept)
+            if not answer.requester:
+                raise _refuse(error=NO_ANSWER)
+            return await _forward(servers[kept.server], kept, answer.requester)
         raise _refuse(reason=answer.reason)
 
     return gate

@@ -316,7 +316,11 @@ def test_bob_accepts_a_credit_note_in_the_admin_and_it_passes_once(arrive, gate)
     forward_url = reverse("reststroke:forward", args=[call.pk])
     first = gate.post(forward_url, {}, content_type="application/json")
     second = gate.post(forward_url, {}, content_type="application/json")
-    assert first.json() == {"call": str(call.pk), "answer": "yes"}
+    assert first.json() == {
+        "call": str(call.pk),
+        "answer": "yes",
+        "requester": call.requester.get_username(),
+    }
     assert second.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
