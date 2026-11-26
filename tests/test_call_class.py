@@ -83,6 +83,7 @@ def test_a_call_above_the_rights_waits_even_when_an_accept_rule_matches(tool):
     assert call.rights_class == Call.RightsClass.ABOVE
     assert call.status == CallStatus.PENDING
     assert not Decision.objects.exists()
+    assert call.audit_entries.get().reason_code == "above_rights"
 
 
 def decided_by(user, call):

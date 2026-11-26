@@ -34,7 +34,12 @@ def test_an_agent_without_the_right_is_refused_by_a_refuse_rule(demo):
     call = arrive("list_customer_names", arguments={"include": "contacts"})
 
     assert call.status == CallStatus.REFUSED
-    assert call.decisions.get().outcome == Decision.Outcome.REFUSED
+    refusal = call.decisions.get()
+    assert (refusal.outcome, refusal.reason) == (
+        Decision.Outcome.REFUSED,
+        "refused_by_rule",
+    )
+    assert call.audit_entries.get().reason_code == ""
 
 
 def test_an_agent_without_the_right_waits_when_no_rule_applies(demo):
