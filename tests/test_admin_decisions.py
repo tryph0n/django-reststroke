@@ -14,12 +14,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
 
-from reststroke.decisions import (
-    ALREADY_DECIDED,
-    FINGERPRINT_MISMATCH,
-    NO_RIGHT_TO_DECIDE,
-    OWN_CALL_RESERVED,
-)
+from reststroke.decisions import ALREADY_DECIDED, FINGERPRINT_MISMATCH
 from reststroke.models import (
     Agent,
     AuditEntry,
@@ -30,6 +25,7 @@ from reststroke.models import (
     Rule,
     Tool,
 )
+from reststroke.rights import NO_RIGHT_TO_DECIDE, OWN_CALL_RESERVED
 from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,

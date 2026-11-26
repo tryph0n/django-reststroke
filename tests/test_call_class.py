@@ -7,7 +7,7 @@ from django.test import Client
 from django.urls import reverse
 
 from reststroke.arrivals import INACTIVE_REQUESTER, receive_call
-from reststroke.decisions import OWN_CALL_RESERVED, DecisionRefused, decide
+from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
     Call,
@@ -17,6 +17,7 @@ from reststroke.models import (
     Rule,
     Tool,
 )
+from reststroke.rights import OWN_CALL_RESERVED
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db

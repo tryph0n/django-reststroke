@@ -29,8 +29,6 @@ from reststroke.arrivals import ABOVE_RIGHTS
 from reststroke.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
-    NO_RIGHT_TO_DECIDE,
-    OWN_CALL_RESERVED,
     DecisionRefused,
     decide,
 )
@@ -49,6 +47,8 @@ from reststroke.models import (
     ToolMarkEntry,
 )
 from reststroke.rights import (
+    NO_RIGHT_TO_DECIDE,
+    OWN_CALL_RESERVED,
     can_write_rules,
     decision_refusal,
     rule_tools,

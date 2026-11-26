@@ -9,7 +9,6 @@ from reststroke import rights
 from reststroke.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
-    NO_RIGHT_TO_DECIDE,
     DecisionRefused,
     decide,
 )
@@ -22,6 +21,7 @@ from reststroke.models import (
     DecisionRight,
     Tool,
 )
+from reststroke.rights import NO_RIGHT_TO_DECIDE
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db

@@ -4,17 +4,8 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
 from reststroke.models import AuditEntry, Call, Decision
-from reststroke.rights import NO_RIGHT_TO_DECIDE, OWN_CALL_RESERVED, decision_refusal
+from reststroke.rights import decision_refusal
 from reststroke.statuses import CallStatus
-
-__all__ = [
-    "ALREADY_DECIDED",
-    "FINGERPRINT_MISMATCH",
-    "NO_RIGHT_TO_DECIDE",
-    "OWN_CALL_RESERVED",
-    "DecisionRefused",
-    "decide",
-]
 
 # The call does not wait for a decision any more.
 ALREADY_DECIDED = "already_decided"
