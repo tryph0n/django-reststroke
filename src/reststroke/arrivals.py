@@ -1,6 +1,6 @@
 """The arrival of a tool call from a gate."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -49,13 +49,15 @@ DEFAULT_DAILY_LIMIT = 1000
 DEFAULT_DEADLINE_SECONDS = 24 * 60 * 60
 
 
-def _deadline_length() -> timedelta:
-    """Return how long a call waits for a person, from its arrival.
+def waiting_deadline(call: Call) -> datetime:
+    """Return the deadline of a call that waits for a person.
 
-    The length is ``RESTSTROKE_DEADLINE_SECONDS``, a number of seconds (one
-    day when unset).
+    The deadline is the arrival time of the call plus
+    ``RESTSTROKE_DEADLINE_SECONDS``, a number of seconds (one day when unset).
+    The arrival and the forward of a call that waits again both use it (#183,
+    #211).
     """
-    return timedelta(
+    return call.created_at + timedelta(
         seconds=getattr(
             settings, "RESTSTROKE_DEADLINE_SECONDS", DEFAULT_DEADLINE_SECONDS
         )
@@ -242,7 +244,7 @@ def receive_call(
             status=outcome.status,
         )
         if call.status == CallStatus.PENDING:
-            call.deadline = call.created_at + _deadline_length()
+            call.deadline = waiting_deadline(call)
         call.fingerprint = call.compute_fingerprint()
         call.save()
         cited = "" if outcome.rule is None else str(outcome.rule.pk)

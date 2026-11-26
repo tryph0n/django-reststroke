@@ -291,8 +291,10 @@ class Call(_StatusModel):
     status = models.CharField(
         _("status"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
     )
-    # Set at arrival for a call that waits for a person (#183). Empty when the
-    # call waits for no decision: refused at entry, or answered at once by a rule.
+    # Set at arrival for a call that waits for a person (#183), or by the forward
+    # for a call that a rule accepted and that waits again after a change (#211).
+    # Empty when the call waits for no decision: refused at entry, or answered
+    # at once by a rule.
     deadline = models.DateTimeField(_("deadline"), null=True, blank=True)
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)

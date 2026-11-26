@@ -1,4 +1,5 @@
 import threading
+from datetime import timedelta
 
 import pytest
 from declarations import OPEN
@@ -10,7 +11,13 @@ from django.urls import reverse
 from requesters import make_requester
 
 from reststroke import forwards
-from reststroke.decisions import FINGERPRINT_MISMATCH, decide
+from reststroke.decisions import (
+    DEADLINE_PASSED,
+    FINGERPRINT_MISMATCH,
+    DecisionRefused,
+    decide,
+)
+from reststroke.expiries import expire_calls
 from reststroke.models import (
     Agent,
     AuditEntry,
@@ -146,8 +153,12 @@ def test_a_forwarded_call_answers_no(gate, known, decider):
     assert response.json() == answer(call, "no", "")
 
 
-def test_a_call_changed_after_acceptance_goes_back_to_waiting(gate, known, decider):
+def test_a_call_changed_after_acceptance_goes_back_to_waiting(
+    gate, known, decider, settings
+):
     call = accepted_call(gate, decider)
+    deadline = call.deadline
+    settings.RESTSTROKE_DEADLINE_SECONDS = 60
     change_arguments(call)
 
     response = forward(gate, call.pk)
@@ -156,6 +167,7 @@ def test_a_call_changed_after_acceptance_goes_back_to_waiting(gate, known, decid
     assert response.json() == answer(call, "pending")
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
+    assert call.deadline == deadline
     entry = AuditEntry.objects.filter(call=call).last()
     assert entry.actor is None
     assert entry.old_status == CallStatus.ACCEPTED
@@ -165,6 +177,61 @@ def test_a_call_changed_after_acceptance_goes_back_to_waiting(gate, known, decid
     assert entry.fingerprint != call.fingerprint
     later = gate.get(reverse("reststroke:answer", args=[call.pk]))
     assert later.json() == answer(call, "pending")
+
+
+def rule_accepted_then_changed(gate, tool):
+    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    call = arrive(gate)
+    assert (call.status, call.deadline) == (CallStatus.ACCEPTED, None)
+    change_arguments(call)
+    return call
+
+
+def test_a_call_accepted_by_a_rule_gets_a_deadline_when_it_waits_again(
+    gate, known, tool, settings
+):
+    settings.RESTSTROKE_DEADLINE_SECONDS = 3600
+    call = rule_accepted_then_changed(gate, tool)
+    found = Call.objects.get(pk=call.pk).compute_fingerprint()
+
+    assert forward(gate, call.pk).json() == answer(call, "pending")
+
+    waiting = Call.objects.get(pk=call.pk)
+    assert waiting.status == CallStatus.PENDING
+    assert waiting.deadline == call.created_at + timedelta(seconds=3600)
+    assert waiting.fingerprint == call.fingerprint
+    entry = waiting.audit_entries.order_by("pk").last()
+    assert (entry.reason_code, entry.fingerprint) == (FINGERPRINT_MISMATCH, found)
+
+
+def test_a_call_that_waits_again_expires_after_its_deadline(
+    gate, known, tool, settings
+):
+    settings.RESTSTROKE_DEADLINE_SECONDS = 0
+    call = rule_accepted_then_changed(gate, tool)
+    forward(gate, call.pk)
+
+    assert expire_calls() == 1
+
+    assert Call.objects.get(pk=call.pk).status == CallStatus.EXPIRED
+    later = gate.get(reverse("reststroke:answer", args=[call.pk]))
+    assert later.json() == answer(call, "no", DEADLINE_PASSED)
+
+
+def test_a_call_that_waits_again_can_be_refused_but_not_accepted(
+    gate, known, tool, decider
+):
+    call = rule_accepted_then_changed(gate, tool)
+    forward(gate, call.pk)
+    waiting = Call.objects.get(pk=call.pk)
+    seen = waiting.compute_fingerprint()
+
+    with pytest.raises(DecisionRefused) as refused:
+        decide(waiting, decider, Decision.Outcome.ACCEPTED, fingerprint=seen)
+    assert refused.value.reason_code == FINGERPRINT_MISMATCH
+
+    decide(waiting, decider, Decision.Outcome.REFUSED, fingerprint=seen)
+    assert Call.objects.get(pk=call.pk).status == CallStatus.REFUSED
 
 
 def test_the_forward_compares_with_the_fingerprint_of_the_acceptance(
