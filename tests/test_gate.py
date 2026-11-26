@@ -196,9 +196,14 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
 def test_the_tool_gets_only_the_recorded_requester_in_the_meta(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    meta = {**META, "com.example/trace": "trace-7f3a"}
+    arguments = {"query": "other-person-7f3a", "filters": {"requester": "other"}}
+    meta = {
+        **META,
+        REQUESTER_KEY: "other-person-7f3a",
+        "com.example/trace": "trace-7f3a",
+    }
 
-    result = call_gate(make_config(stub.url, docs, web), meta=meta)
+    result = call_gate(make_config(stub.url, docs, web), arguments=arguments, meta=meta)
 
     assert not result.is_error
     recorded = docs.calls[0]
@@ -207,29 +212,19 @@ def test_the_tool_gets_only_the_recorded_requester_in_the_meta(stub, docs, web):
     ]
     assert recorded["meta"][REQUESTER_KEY] == RECORDED
     assert recorded["meta"]["com.example/trace"] == "trace-7f3a"
-    assert recorded["arguments"] == ARGUMENTS
+    assert recorded["arguments"] == arguments
 
 
-def test_arguments_that_name_another_person_do_not_change_the_requester(
-    stub, docs, web
-):
-    stub.set_route("POST", "/calls/", 201, YES)
-    stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    arguments = {"query": "other-person-7f3a", "filters": {"requester": "other"}}
-    meta = {**META, REQUESTER_KEY: "other-person-7f3a"}
-
-    result = call_gate(make_config(stub.url, docs, web), arguments=arguments, meta=meta)
-
-    assert not result.is_error
-    assert docs.calls[0]["arguments"] == arguments
-    assert docs.calls[0]["meta"][REQUESTER_KEY] == RECORDED
-
-
-def test_a_yes_on_the_forward_without_a_requester_is_refused(stub, docs, web):
-    stub.set_route("POST", "/calls/", 201, YES)
+@pytest.mark.parametrize("moment", ["arrival", "come_back"])
+def test_a_yes_on_the_forward_without_a_requester_is_refused(stub, docs, web, moment):
+    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes"})
+    session = Session(make_config(stub.url, docs, web))
 
-    result = call_gate(make_config(stub.url, docs, web))
+    result = session.arrive()
+    if moment == "come_back":
+        result = session.come_back(pending_handle(result))
 
     assert agent_text(result) == REFUSAL
     assert tool_calls(docs, web) == []

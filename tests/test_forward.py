@@ -126,7 +126,10 @@ def test_a_call_accepted_by_a_rule_is_forwarded(gate, known, tool):
     assert call.status == CallStatus.ACCEPTED
     assert call.decisions.get().decided_by is None
 
-    assert forward(gate, call.pk).json()["answer"] == "yes"
+    assert forward(gate, call.pk).json() == {
+        **answer(call, "yes"),
+        "requester": "requester",
+    }
 
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED

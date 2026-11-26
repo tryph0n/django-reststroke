@@ -129,8 +129,9 @@ class GateMiddleware(Middleware):
 async def _forward(server: ToolServer, kept: KeptCall, requester: str) -> ToolResult:
     """Send a call to its tool server, with no ``_meta`` of the agent.
 
-    The only ``_meta`` is ``REQUESTER_KEY``: the requester that reststroke
-    recorded, never a value from the agent.
+    The only reststroke key in ``_meta`` is ``REQUESTER_KEY``: the requester
+    that reststroke recorded, never a value from the agent. No ``_meta`` of
+    the agent passes.
 
     A tool error reaches the agent with the text of the tool. A forward
     that gives no result gives a fixed refusal, with no error text: it may carry
