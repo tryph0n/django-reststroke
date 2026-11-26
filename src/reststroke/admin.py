@@ -34,6 +34,7 @@ from reststroke.decisions import (
 )
 from reststroke.models import (
     AgentSession,
+    AgentToolRight,
     AuditEntry,
     Call,
     CallRight,
@@ -97,6 +98,18 @@ class CallRightAdmin(admin.ModelAdmin):
     fields = ("tool", "group")
     list_display = ("tool", "group", "created_at")
     list_filter = ("group", "tool")
+
+
+@admin.register(AgentToolRight)
+class AgentToolRightAdmin(admin.ModelAdmin):
+    """Sets which agents have the right to call which tools.
+
+    The standard model permissions control who sets the rights.
+    """
+
+    fields = ("agent", "tool")
+    list_display = ("agent", "tool", "created_at")
+    list_filter = ("agent", "tool")
 
 
 @admin.register(OwnCallRight)

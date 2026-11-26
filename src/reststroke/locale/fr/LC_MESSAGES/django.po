@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 13:42+0000\n"
+"POT-Creation-Date: 2026-11-26 14:19+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -302,6 +302,12 @@ msgstr "droit de faire des appels"
 msgid "rights to make calls"
 msgstr "droits de faire des appels"
 
+msgid "right of an agent to a tool"
+msgstr "droit d'un agent à un outil"
+
+msgid "rights of the agents to the tools"
+msgstr "droits des agents aux outils"
+
 msgid "right to decide one's own calls"
 msgstr "droit de décider ses propres appels"
 
@@ -510,6 +516,9 @@ msgstr "Le demandeur est un utilisateur inactif"
 
 msgid "The requester has no right to make calls to the tool"
 msgstr "Le demandeur n'a pas le droit de faire des appels à l'outil"
+
+msgid "The agent has no right to the tool"
+msgstr "L'agent n'a pas le droit d'utiliser l'outil"
 
 msgid "No right to decide the calls to the tool"
 msgstr "Pas de droit de décider les appels à l'outil"

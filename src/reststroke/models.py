@@ -523,6 +523,43 @@ class CallRight(models.Model):
         return f"{self.group.name}: {self.tool}"
 
 
+class AgentToolRight(models.Model):
+    """The right of an agent to call a tool (#180).
+
+    One row per agent and tool. A call from an agent with no row for the tool
+    that it names can still pass by an "accept" rule, and then its audit entry
+    says that the agent had no right to the tool.
+    """
+
+    agent = models.ForeignKey(
+        Agent,
+        on_delete=models.CASCADE,
+        related_name="tool_rights",
+        verbose_name=_("agent"),
+    )
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.CASCADE,
+        related_name="agent_rights",
+        verbose_name=_("tool"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("agent", "tool"),
+                name="reststroke_one_agent_right_per_agent_and_tool",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("right of an agent to a tool")
+        verbose_name_plural = _("rights of the agents to the tools")
+
+    def __str__(self) -> str:
+        return f"{self.agent.name}: {self.tool}"
+
+
 class OwnCallRight(models.Model):
     """The right of the members of a group to decide their own calls to a tool (#179).
 

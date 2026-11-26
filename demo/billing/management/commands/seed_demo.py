@@ -11,7 +11,15 @@ from django.utils import timezone
 
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
-from reststroke.models import Agent, CallRight, DecisionRight, Rule, RuleRight, Tool
+from reststroke.models import (
+    Agent,
+    AgentToolRight,
+    CallRight,
+    DecisionRight,
+    Rule,
+    RuleRight,
+    Tool,
+)
 
 # A known password, the same for each demo user: the demo runs only on this
 # machine (header of compose.yaml). It is not a secret.
@@ -219,7 +227,7 @@ class Command(BaseCommand):
                 },
             )
 
-        Agent.objects.get_or_create(name=AGENT)
+        agent, _ = Agent.objects.get_or_create(name=AGENT)
 
         # The marks come before the rules: a rule "accept" on a marked tool is
         # refused. A mark set here writes no ToolMarkEntry: it is data loading,
@@ -244,6 +252,12 @@ class Command(BaseCommand):
         ).delete()
         for tool in tools.values():
             CallRight.objects.get_or_create(tool=tool, group=groups[CALLERS_GROUP])
+
+        AgentToolRight.objects.filter(tool__in=tools.values()).exclude(
+            agent=agent
+        ).delete()
+        for tool in tools.values():
+            AgentToolRight.objects.get_or_create(agent=agent, tool=tool)
 
         Rule.objects.filter(tool__in=tools.values()).delete()
         for tool, effect, argument, value, budget, active, author in RULES:

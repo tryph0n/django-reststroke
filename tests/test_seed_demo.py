@@ -19,6 +19,7 @@ from reststroke.arrivals import receive_call
 from reststroke.models import (
     Agent,
     AgentSession,
+    AgentToolRight,
     AuditEntry,
     Call,
     CallRight,
@@ -129,6 +130,9 @@ EXPECTED = {
         ("billing", name, "billing_managers") for name in sorted(DEMO_TOOLS)
     ],
     "call_rights": [("billing", name, "support") for name in sorted(DEMO_TOOLS)],
+    "agent_rights": [
+        ("assistant-support", "billing", name) for name in sorted(DEMO_TOOLS)
+    ],
     "rules": {
         "list_customer_names": [
             ("accept", "", "", 20, "accept", "", "", 20, None),
@@ -230,6 +234,10 @@ def demo_state():
         "call_rights": sorted(
             (right.tool.server, right.tool.name, right.group.name)
             for right in CallRight.objects.select_related("tool", "group")
+        ),
+        "agent_rights": sorted(
+            (right.agent.name, right.tool.server, right.tool.name)
+            for right in AgentToolRight.objects.select_related("agent", "tool")
         ),
         "rules": rules,
     }
@@ -373,6 +381,7 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     DecisionRight.objects.filter(tool=credit).delete()
     CallRight.objects.filter(tool=credit).delete()
     CallRight.objects.create(tool=send, group=managers)
+    AgentToolRight.objects.filter(tool=credit).delete()
     RuleRight.objects.create(tool=send, group=support)
     rule_1 = rule_of("list_customer_names", 0)
     Rule.objects.filter(pk=rule_1.pk).update(
