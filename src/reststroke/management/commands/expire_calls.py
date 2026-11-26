@@ -1,18 +1,28 @@
-"""The scheduled command that expires the calls past their deadline (#183).
+"""The scheduled command that ends the calls whose time is over (#183, #185).
 
-A host runs it every minute from cron: see the developer guide of the README.
+It expires the pending calls past their deadline, and gives the outcome
+"unknown" to the forwarded calls that got no report from the gate within the
+delay. A host runs it every minute from cron: see the developer guide of the
+README.
 """
 
 from django.core.management.base import BaseCommand
 
 from reststroke.expiries import expire_calls
+from reststroke.outcomes import give_unknown_outcomes
 
 
 class Command(BaseCommand):
-    """Expire the pending calls past their deadline, then print how many."""
+    """Expire the calls past their deadline, close the late outcomes, print counts."""
 
-    help = "Move the pending calls past their deadline to the status expired."
+    help = (
+        "Move the pending calls past their deadline to the status expired, and "
+        'give the outcome "unknown" to the forwarded calls with no report within '
+        "the delay."
+    )
 
     def handle(self, *args: object, **options: object) -> None:
-        """Expire the calls, then write one summary line with numbers only."""
-        self.stdout.write(f"Expired calls: {expire_calls()}")
+        """Do both passes, then write one summary line with numbers only."""
+        expired = expire_calls()
+        unknown = give_unknown_outcomes()
+        self.stdout.write(f"Expired calls: {expired}, unknown outcomes: {unknown}")

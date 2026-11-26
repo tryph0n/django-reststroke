@@ -84,13 +84,13 @@ uv run --env-file .env python demo/manage.py db_worker
 
 Output: `Starting worker worker_id=<id> queues=default`
 
-A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused. To move the calls past their deadline to "expired", run:
+A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused. The gate reports the outcome of each call that it forwards; a forwarded call with no report one hour after its forward gets the outcome "unknown" (`RESTSTROKE_OUTCOME_SECONDS`, a number of seconds, changes the delay). To move the calls past their deadline to "expired" and give the late outcomes "unknown", run:
 
 ```sh
 uv run --env-file .env python demo/manage.py expire_calls
 ```
 
-Output: `Expired calls: <n>`. The gate then gets `no` with the reason `deadline_passed`. On a host, cron runs the command every minute. Add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
+Output: `Expired calls: <n>, unknown outcomes: <m>`. The gate then gets `no` with the reason `deadline_passed`. On a host, cron runs the command every minute. Add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
 
 ```
 * * * * * cd /path/to/django-reststroke && /path/to/uv run --env-file .env python demo/manage.py expire_calls >> /path/to/expire_calls.log 2>&1

@@ -251,6 +251,11 @@ class Call(_StatusModel):
         WITHIN = "within_rights", _("Within the rights of the requester")
         ABOVE = "above_rights", _("Above the rights of the requester")
 
+    class Outcome(models.TextChoices):
+        SUCCEEDED = "succeeded", pgettext_lazy("call outcome", "Succeeded")
+        FAILED = "failed", pgettext_lazy("call outcome", "Failed")
+        UNKNOWN = "unknown", pgettext_lazy("call outcome", "Unknown")
+
     agent = models.ForeignKey(
         Agent,
         on_delete=models.PROTECT,
@@ -291,6 +296,10 @@ class Call(_StatusModel):
     status = models.CharField(
         _("status"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
     )
+    # Empty until a forwarded call gets its outcome, once (#185): "succeeded" or
+    # "failed" (a tool error) as the gate reports it, or "unknown" when no
+    # report comes within the delay (``reststroke.outcomes``).
+    outcome = models.CharField(_("outcome"), max_length=16, choices=Outcome, blank=True)
     # Set at arrival for a call that waits for a person (#183), or by the forward
     # for a call that a rule accepted and that waits again after a change (#211).
     # Empty when the call waits for no decision: refused at entry, or answered

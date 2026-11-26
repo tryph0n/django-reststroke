@@ -80,7 +80,7 @@ def test_a_pass_expires_only_the_waiting_calls_past_their_deadline(
     settings.RESTSTROKE_DEADLINE_SECONDS = 0
     late = arrive()
 
-    assert expire() == "Expired calls: 1\n"
+    assert expire() == "Expired calls: 1, unknown outcomes: 0\n"
 
     assert Call.objects.get(pk=waiting.pk).status == CallStatus.PENDING
     assert Call.objects.get(pk=accepted.pk).status == CallStatus.ACCEPTED
@@ -158,5 +158,5 @@ def test_the_cron_line_loads_the_app_and_keeps_the_output(known, settings, tmp_p
 
     output = log.read_text()
     assert (result.returncode, result.stdout, result.stderr) == (0, "", ""), output
-    assert output.endswith("Expired calls: 1\n")
+    assert output.endswith("Expired calls: 1, unknown outcomes: 0\n")
     assert Call.objects.get(pk=late.pk).status == CallStatus.EXPIRED

@@ -10,6 +10,7 @@ from django.views.decorators.http import require_GET, require_POST
 from reststroke.arrivals import ArrivalError, receive_call
 from reststroke.forwards import forward_call
 from reststroke.models import Call, Decision
+from reststroke.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.rights import public_reason
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
@@ -22,6 +23,9 @@ INVALID_FIELD = "invalid_field"
 UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
 # No call has this identifier.
 UNKNOWN_CALL = "unknown_call"
+# The call takes no report: it is not forwarded, it has an outcome, or the
+# delay after its forward has passed. One code for the three (#185).
+OUTCOME_NOT_OPEN = "outcome_not_open"
 
 # The answer of each status of a call (ADR-004). A forwarded call already ran
 # once, so it answers "no". An expired call will not pass, so it answers "no"
@@ -182,3 +186,33 @@ def forward(request: HttpRequest, call_id: str) -> JsonResponse:
             }
         )
     return JsonResponse(_answer_body(call))
+
+
+@csrf_exempt
+@never_cache
+@require_POST
+def outcome(request: HttpRequest, call_id: str) -> JsonResponse:
+    """Store the outcome that the gate reports for a call that it forwarded (ADR-004).
+
+    The answer gives back only the identifier and the reported outcome, and a
+    refused report gets one code whatever the cause, so the route tells no
+    other fact of the call.
+    """
+    if request.content_type != "application/json":
+        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+    try:
+        body = strict_json.loads(request.body)
+    except ValueError:
+        return _error(INVALID_JSON, 400)
+    if not isinstance(body, dict):
+        return _error(INVALID_JSON, 400)
+    reported = body.get("outcome")
+    if not isinstance(reported, str) or reported not in REPORTED_OUTCOMES:
+        return _error(INVALID_FIELD, 400, field="outcome")
+    try:
+        call, stored = report_outcome(call_id, reported)
+    except (Call.DoesNotExist, ValueError):
+        return _error(UNKNOWN_CALL, 404)
+    if not stored:
+        return _error(OUTCOME_NOT_OPEN, 409)
+    return JsonResponse({"call": str(call.pk), "outcome": reported})
