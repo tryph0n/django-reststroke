@@ -96,6 +96,14 @@ def test_the_list_of_audit_entries_shows_each_label_in_the_active_language(
             assert f'<span title="{code}">{escape(label)}</span>' in content
     assert '<td class="field-shown_reason_code">a_code_of_a_host</td>' in content
 
+    entry = AuditEntry.objects.get(reason_code="above_rights")
+    detail = page(
+        admin_client, "admin:reststroke_auditentry_change", entry.pk, language=language
+    ).content.decode()
+    with translation.override(language):
+        label = escape(str(REASON_LABELS["above_rights"]))
+    assert f'<span title="above_rights">{label}</span>' in detail
+
 
 def test_the_filter_shows_labels_and_filters_on_the_stored_code(admin_client, call):
     entries(call)
@@ -123,10 +131,17 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule(admin_client,
         decided_by=call.requester,
         reason="Out of scope",
     )
+    Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        decided_by=call.requester,
+        reason=rules.REFUSED_BY_RULE,
+    )
 
     content = page(admin_client, PAGE, call.pk).content.decode()
 
-    assert '<span title="refused_by_rule">Refusé par une règle</span>' in content
+    shown = '<span title="refused_by_rule">Refusé par une règle</span>'
+    assert content.count(shown) == 2
     assert "<p>Out of scope</p>" in content
 
 
@@ -145,7 +160,8 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_at_entry(admin_client, 
 
     content = page(admin_client, PAGE, refused.pk).content.decode()
 
-    assert '<span title="unexpected_argument">Un argument n' in content
+    label = escape("Un argument n'est pas déclaré par l'outil")
+    assert f'<span title="unexpected_argument">{label}</span>' in content
 
 
 def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(

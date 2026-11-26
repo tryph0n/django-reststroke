@@ -845,6 +845,8 @@ class AuditEntryAdmin(_ReadOnlyAdmin):
     )
     list_filter = ("new_status", ReasonCodeFilter, "created_at")
     list_select_related = ("call", "actor")
+    exclude = ("reason_code",)
+    readonly_fields = ("shown_reason_code",)
 
     @admin.display(
         description=AuditEntry._meta.get_field("reason_code").verbose_name,
