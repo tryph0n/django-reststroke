@@ -90,11 +90,12 @@ def _answer_body(call: Call) -> dict[str, str]:
     """Return the answer of the call.
 
     With "no", it holds the reason of the person or the rule that refused, and
-    no other fact of the decision (ADR-003). A call refused at entry has no
-    decision: its reason is the code of its first audit entry, with the three
-    target codes shown as one (``public_reason()``). An expired call has no
-    decision either: its reason is the code of the audit entry of its expiry
-    (#183). The reason of a forwarded call is empty.
+    no other fact of the decision (ADR-003). A call refused at entry or before
+    the gate forwards it (#184) has no refused decision: its reason is the code
+    of the audit entry that made it refused, with the target codes shown as one
+    (``public_reason()``). An expired call has no decision either: its reason is
+    the code of the audit entry of its expiry (#183). The reason of a forwarded
+    call is empty.
     """
     body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
     if call.status == CallStatus.REFUSED:
@@ -102,7 +103,11 @@ def _answer_body(call: Call) -> dict[str, str]:
         if refusal is not None:
             body["reason"] = refusal.reason
         else:
-            entry = call.audit_entries.order_by("pk").first()
+            entry = (
+                call.audit_entries.filter(new_status=CallStatus.REFUSED)
+                .exclude(old_status=CallStatus.REFUSED)
+                .first()
+            )
             body["reason"] = public_reason(entry.reason_code)
     elif call.status == CallStatus.EXPIRED:
         entry = call.audit_entries.filter(

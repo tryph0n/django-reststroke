@@ -2,8 +2,10 @@ import json
 import re
 
 import pytest
-from billing.models import Invoice
+from billing.models import Customer, Invoice
+from billing.roles import BILLING_MANAGERS, SUPPORT
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import Client
@@ -12,8 +14,15 @@ from django.utils.html import escape
 from scripted_agent.script import find_instruction
 
 from reststroke.activations import ActivationRefused, activate_rule
+from reststroke.arrivals import INACTIVE_REQUESTER
 from reststroke.decisions import DecisionRefused, decide
-from reststroke.models import AuditEntry, Call, Decision, Rule, Tool
+from reststroke.models import AuditEntry, Call, CallRight, Decision, Rule, Tool
+from reststroke.rights import (
+    NO_RIGHT_TO_DECIDE,
+    REQUESTER_RIGHT_LOST,
+    TARGET_NOT_VISIBLE,
+    can_make_call,
+)
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -324,3 +333,82 @@ def test_bob_accepts_a_credit_note_in_the_admin_and_it_passes_once(arrive, gate)
     assert second.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
+
+
+def accepted_credit_notes(arrive):
+    """Return two calls of alice that issue a credit note, both accepted by bob."""
+    calls = []
+    for _ in range(2):
+        arrive("issue_credit_note", CREDIT_NOTE)
+        call = last_call()
+        decide(call, user("bob"), ACCEPTED, fingerprint=call.fingerprint)
+        calls.append(call)
+    return calls
+
+
+def forward(gate, call):
+    url = reverse("reststroke:forward", args=[call.pk])
+    return gate.post(url, {}, content_type="application/json").json()
+
+
+def set_right(name, right, held):
+    """Give back or take away the group ``right``, or the active flag."""
+    if right == "active":
+        get_user_model().objects.filter(username=name).update(is_active=held)
+    elif held:
+        user(name).groups.add(Group.objects.get(name=right))
+    else:
+        user(name).groups.remove(Group.objects.get(name=right))
+
+
+@pytest.mark.parametrize(
+    ("name", "right", "code"),
+    [
+        ("alice", SUPPORT, REQUESTER_RIGHT_LOST),
+        ("alice", "active", INACTIVE_REQUESTER),
+        ("bob", BILLING_MANAGERS, NO_RIGHT_TO_DECIDE),
+        ("bob", "active", NO_RIGHT_TO_DECIDE),
+    ],
+)
+def test_the_forward_checks_the_current_rights_after_the_acceptance(
+    arrive, gate, name, right, code
+):
+    first, second = accepted_credit_notes(arrive)
+    set_right(name, right, held=False)
+    if name == "alice":
+        # Bob, who accepted, can make the call: the call is refused all the same.
+        assert can_make_call(user("bob"), first.tool)
+
+    refused = forward(gate, first)
+    set_right(name, right, held=True)
+    passed = forward(gate, second)
+
+    assert refused == {"call": str(first.pk), "answer": "no", "reason": code}
+    assert Call.objects.get(pk=first.pk).status == CallStatus.REFUSED
+    entry = first.audit_entries.order_by("pk").last()
+    assert (entry.old_status, entry.new_status, entry.reason_code) == (
+        CallStatus.ACCEPTED,
+        CallStatus.REFUSED,
+        code,
+    )
+    assert passed["answer"] == "yes"
+
+
+def test_an_above_call_passes_until_the_requester_cannot_see_the_target(arrive, gate):
+    CallRight.objects.filter(tool__name="issue_credit_note").delete()
+    first, second = accepted_credit_notes(arrive)
+    assert first.rights_class == Call.RightsClass.ABOVE
+
+    passed = forward(gate, first)
+    Customer.objects.filter(name="Client A").update(account_manager=user("carol"))
+    refused = forward(gate, second)
+
+    assert passed["answer"] == "yes"
+    assert refused == {
+        "call": str(second.pk),
+        "answer": "no",
+        "reason": TARGET_NOT_VISIBLE,
+    }
+    assert Call.objects.get(pk=second.pk).status == CallStatus.REFUSED
+    entry = second.audit_entries.order_by("pk").last()
+    assert entry.reason_code == TARGET_NOT_VISIBLE

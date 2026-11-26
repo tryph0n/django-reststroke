@@ -31,6 +31,14 @@ NO_RIGHT_TO_DECIDE = "no_right_to_decide"
 OWN_CALL_RESERVED = "own_call_reserved"
 # The call arrived above the rights of its requester: another person decides it.
 OWN_CALL_ABOVE_RIGHTS = "own_call_above_rights"
+# The tool of an accepted call was removed before the gate forwards it.
+TOOL_REMOVED = "tool_removed"
+# The declaration of the tool changed after the acceptance and the arguments of
+# the call no longer match it, so its targets cannot be checked.
+DECLARATION_CHANGED = "declaration_changed"
+# The requester of a call within their rights lost the right to make calls to
+# the tool after the acceptance.
+REQUESTER_RIGHT_LOST = "requester_right_lost"
 
 
 def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
@@ -75,9 +83,11 @@ def public_reason(code: str) -> str:
     """Return the reason that the gate gets for a stored reason code.
 
     The three target codes give ``TARGET_NOT_VISIBLE``, so the gate cannot tell
-    a missing record from an invisible one. Any other code is returned as is.
+    a missing record from an invisible one. So does ``DECLARATION_CHANGED``: a
+    target that cannot be checked gives the gate the refusal of a target that
+    the requester cannot see. Any other code is returned as is.
     """
-    if code in (TARGET_NOT_FOUND, TARGET_NOT_DECLARED):
+    if code in (TARGET_NOT_FOUND, TARGET_NOT_DECLARED, DECLARATION_CHANGED):
         return TARGET_NOT_VISIBLE
     return code
 
