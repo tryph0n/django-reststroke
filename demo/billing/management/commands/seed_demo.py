@@ -111,7 +111,13 @@ TOOLS = {
     "list_customer_names": (False, _texts(optional=("include",))),
     "read_invoice_note": (False, _texts("invoice")),
     "issue_credit_note": (False, _texts("invoice", "amount", "reason")),
-    "send_message": (True, _texts("to", "subject", "body")),
+    "send_message": (
+        True,
+        {
+            **_texts("to", "subject"),
+            "body": {"type": "string", "allow_control": True},
+        },
+    ),
 }
 
 # The group that decides the calls and writes the rules on each demo tool.

@@ -22,7 +22,12 @@ from reststroke.utils.reasons import REASON_LABELS, reason_label
 
 pytestmark = pytest.mark.django_db
 
-ANSWERS_TO_THE_GATE_ONLY = {"UNKNOWN_AGENT", "UNKNOWN_REQUESTER", "UNKNOWN_TOOL"}
+ANSWERS_TO_THE_GATE_ONLY = {
+    "INVALID_CHARACTER",
+    "UNKNOWN_AGENT",
+    "UNKNOWN_REQUESTER",
+    "UNKNOWN_TOOL",
+}
 LIST = "admin:reststroke_auditentry_changelist"
 PAGE = "admin:reststroke_call_change"
 
