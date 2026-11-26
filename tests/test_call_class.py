@@ -140,6 +140,9 @@ def sees_every_invoice(user, target):
     return True
 
 
+CREDIT_NOTE = {"invoice": "F-2026-001", "amount": "10", "reason": "x"}
+
+
 @override_settings(
     RESTSTROKE_TARGET_VISIBILITY={
         "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
@@ -155,11 +158,62 @@ def test_in_the_demo_a_user_with_no_right_on_a_write_tool_waits_above_their_righ
         server="billing",
         tool="issue_credit_note",
         agent="assistant-support",
-        arguments={"invoice": "F-2026-001", "amount": "10", "reason": "x"},
+        arguments=CREDIT_NOTE,
     )
 
     assert call.status == CallStatus.PENDING
     assert call.rights_class == Call.RightsClass.ABOVE
+
+
+@override_settings(
+    RESTSTROKE_TARGET_VISIBILITY={
+        "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
+    }
+)
+def test_in_the_demo_a_decider_accepts_a_call_above_the_rights_and_sees_the_mark(
+    demo,
+):
+    erin = make_user("erin")
+    call = arrive(
+        "erin",
+        server="billing",
+        tool="issue_credit_note",
+        agent="assistant-support",
+        arguments=CREDIT_NOTE,
+    )
+    with pytest.raises(DecisionRefused):
+        decided_by(erin, call)
+    bob = Client()
+    assert bob.login(username="bob", password="demo")
+
+    page = bob.get(reverse("admin:reststroke_call_change", args=[call.pk]))
+
+    assert "Au-delà des droits du demandeur" in page.content.decode()
+    decided_by(get_user_model().objects.get(username="bob"), call)
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+
+
+@override_settings(
+    RESTSTROKE_TARGET_VISIBILITY={
+        "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
+    }
+)
+def test_in_the_demo_a_call_above_the_rights_with_no_decider_stays_pending(demo):
+    make_user("erin")
+    DecisionRight.objects.filter(tool__name="issue_credit_note").delete()
+
+    call = arrive(
+        "erin",
+        server="billing",
+        tool="issue_credit_note",
+        agent="assistant-support",
+        arguments=CREDIT_NOTE,
+    )
+
+    assert call.status == CallStatus.PENDING
+    assert call.rights_class == Call.RightsClass.ABOVE
+    assert not call.decisions.exists()
 
 
 @pytest.mark.parametrize(

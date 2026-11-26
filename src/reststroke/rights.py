@@ -29,6 +29,8 @@ TARGET_NOT_DECLARED = "target_not_declared"
 NO_RIGHT_TO_DECIDE = "no_right_to_decide"
 # The tool reserves the decision of one's own call to a right that the user lacks.
 OWN_CALL_RESERVED = "own_call_reserved"
+# The call arrived above the rights of its requester: another person decides it.
+OWN_CALL_ABOVE_RIGHTS = "own_call_above_rights"
 
 
 def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
@@ -136,15 +138,21 @@ def decision_refusal(user: AbstractUser, call: Call) -> str | None:
     """Return the reason code that bars the user from deciding the call, or None.
 
     ``NO_RIGHT_TO_DECIDE`` when the user cannot decide the calls to the tool of
-    the call; else ``OWN_CALL_RESERVED`` when the user is the requester and the
-    tool reserves the decision of one's own call to a right that they lack. The
-    status and the fingerprint of the call are not checked here. ``decide()``
-    and the admin both use this, so the links shown are the decisions allowed.
+    the call; else, when the user is the requester, ``OWN_CALL_ABOVE_RIGHTS`` for
+    a call that arrived above their rights (a right to decide that they got
+    after the arrival does not change the class, #124), or ``OWN_CALL_RESERVED``
+    when the tool reserves the decision of one's own call to a right that they
+    lack. The status and the fingerprint of the call are not checked here.
+    ``decide()`` and the admin both use this, so the links shown are the
+    decisions allowed.
     """
     if not can_decide(user, call.tool):
         return NO_RIGHT_TO_DECIDE
-    if call.requester_id == user.pk and not can_decide_own_call(user, call.tool):
-        return OWN_CALL_RESERVED
+    if call.requester_id == user.pk:
+        if call.rights_class == Call.RightsClass.ABOVE:
+            return OWN_CALL_ABOVE_RIGHTS
+        if not can_decide_own_call(user, call.tool):
+            return OWN_CALL_RESERVED
     return None
 
 
