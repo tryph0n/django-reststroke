@@ -154,7 +154,11 @@ def test_an_ask_rule_waits_for_a_person(gate, known, tool):
     answer = arrive(gate)
 
     call = Call.objects.get()
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     assert not call.decisions.exists()
     entry = only_entry(call)
     assert entry.rule == str(rule.pk)
@@ -315,7 +319,11 @@ def test_an_accept_rule_written_before_the_mark_does_not_accept(
     answer = arrive(gate)
 
     call = Call.objects.get()
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     assert call.status == CallStatus.PENDING
     assert not call.decisions.exists()
     entry = only_entry(call)
@@ -345,7 +353,11 @@ def test_an_ask_rule_on_a_marked_tool_is_cited_without_the_code(gate, known, too
     answer = arrive(gate)
 
     call = Call.objects.get()
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     entry = only_entry(call)
     assert entry.rule == str(ask.pk)
     assert entry.reason_code == ""
@@ -364,7 +376,11 @@ def test_a_mark_set_in_the_admin_stops_an_existing_accept_rule(
     answer = arrive(gate)
 
     call = Call.objects.get()
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     assert only_entry(call).reason_code == "sends_data_out"
 
 
@@ -390,7 +406,11 @@ def test_the_call_past_the_budget_waits_with_the_budget_code(gate, known, tool):
 
     answer = arrive(gate, origin_reference="origin-last")
     call = Call.objects.get(origin_reference="origin-last")
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     assert later(gate, call) == answer
     assert not call.decisions.exists()
     entry = only_entry(call)

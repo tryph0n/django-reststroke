@@ -88,6 +88,8 @@ def forward(gate, call_id):
 
 def answer(call, word, reason=None):
     body = {"call": str(call.pk), "answer": word}
+    if word == "pending":
+        body["deadline"] = Call.objects.get(pk=call.pk).deadline.isoformat()
     if reason is not None:
         body["reason"] = reason
     return body
