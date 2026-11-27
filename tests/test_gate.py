@@ -1136,3 +1136,60 @@ def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
     assert agent_text(result) == {"answer": "no", "error": "forward_failed"}
     assert [call["tool"] for call in docs.calls] == [tool.removeprefix("docs_")]
     assert not reports_to(stub)
+
+
+@pytest.mark.filterwarnings("ignore:The .* capability is deprecated:Warning")
+def test_a_tool_server_gets_no_sampling_elicitation_or_roots(stub, docs, web):
+    docs.probe_on_list = True
+    handled = []
+
+    async def sample(messages, params, context):
+        handled.append("sampling")
+        return "text"
+
+    async def elicit(message, response_type, params, context):
+        handled.append("elicitation")
+        return ElicitResult(action="decline")
+
+    async def roots(context):
+        handled.append("roots")
+        return []
+
+    stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    stub.set_route("POST", "/calls/42/outcome/", 200, {})
+    handlers = {
+        "mode": "legacy",
+        "sampling_handler": sample,
+        "elicitation_handler": elicit,
+        "roots": roots,
+    }
+    results = {}
+
+    async def run():
+        async with Client(
+            build_gate(make_config(stub.url, docs, web)), **handlers
+        ) as client:
+            await client.list_tools()
+            results["arrival"] = await client.call_tool(
+                "docs_ask_client", meta=META, raise_on_error=False
+            )
+            stub.set_route("POST", "/calls/", 201, PENDING)
+            kept = await client.call_tool(
+                "docs_ask_client", meta=META, raise_on_error=False
+            )
+            results["come_back"] = await client.call_tool(
+                "reststroke-answer",
+                {"handle": pending_handle(kept)},
+                raise_on_error=False,
+            )
+
+    asyncio.run(run())
+
+    refused = dict.fromkeys(("sampling", "elicitation", "roots"), "error")
+    assert docs.list_probes
+    assert all(probe == refused for probe in docs.list_probes)
+    for path in ("arrival", "come_back"):
+        assert json.loads(texts(results[path])[0]) == refused
+    assert handled == []
