@@ -13,6 +13,7 @@ from django.contrib.auth.models import Group
 from django.test import Client as DjangoClient
 from django.urls import reverse
 from fastmcp import Client
+from fastmcp.client.elicitation import ElicitResult
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError
 from gate_servers import FakeToolServer, StubReststroke, closed_port
@@ -1066,3 +1067,72 @@ def test_a_session_of_protocol_2025_11_25_starts_pings_and_lists_the_tools(
     assert version == "2025-11-25"
     assert pinged is True
     assert {"docs_search", "docs_fail", "web_search"} <= {tool.name for tool in tools}
+
+
+async def decline_input(message, response_type, params, context):
+    return ElicitResult(action="decline")
+
+
+AGENTS = {
+    "2025-11-25": {"mode": "legacy"},
+    "2026-07-28": {"mode": "auto", "elicitation_handler": decline_input},
+}
+
+
+def run_agent(config, agent, steps):
+    """Run ``steps`` with a client of the given agent revision on the gate."""
+
+    async def run():
+        async with Client(build_gate(config), **AGENTS[agent]) as client:
+            return await steps(client)
+
+    return asyncio.run(run())
+
+
+def reach_tool(stub, config, agent, path, tool, arguments):
+    """List the tools, then call ``tool`` on the arrival path or the come-back path."""
+    stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    async def steps(client):
+        await client.list_tools()
+        result = await client.call_tool(
+            tool, arguments, meta=META, raise_on_error=False
+        )
+        if path == "come_back":
+            handle = pending_handle(result)
+            result = await client.call_tool(
+                "reststroke-answer", {"handle": handle}, raise_on_error=False
+            )
+        return result
+
+    return run_agent(config, agent, steps)
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_the_tool_server_gets_protocol_2025_11_25_whatever_the_agent(
+    stub, docs, web, agent, path
+):
+    result = reach_tool(
+        stub, make_config(stub.url, docs, web), agent, path, "docs_search", ARGUMENTS
+    )
+
+    assert texts(result) == ["found été on docs"]
+    assert "server/discover" not in docs.methods
+    assert {"initialize", "tools/list", "tools/call"} <= set(docs.methods)
+    assert set(docs.versions) == {"2025-11-25"}
+
+
+@pytest.mark.parametrize("tool", ["docs_ask_input", "docs_ask_state"])
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
+    stub, docs, web, agent, path, tool
+):
+    result = reach_tool(stub, make_config(stub.url, docs, web), agent, path, tool, {})
+
+    assert agent_text(result) == {"answer": "no", "error": "forward_failed"}
+    assert [call["tool"] for call in docs.calls] == [tool.removeprefix("docs_")]
+    assert not reports_to(stub)
