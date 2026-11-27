@@ -6,16 +6,20 @@ and ``array``, or ``any`` for a value of free shape. ``required`` (true by
 default) refuses a call that leaves the argument out. A call must name only
 declared arguments, so an empty declaration is a tool with no argument.
 
-A ``string`` argument can also declare ``max_length`` (a number of characters;
-no limit when absent), ``allow_control``, ``allow_format`` and ``allow_bidi``
-(all false by default; each must be a boolean). A text with a control character
-(Unicode category ``Cc``, the line break included, and U+2028 and U+2029) is
-refused unless ``allow_control`` is true; a text with a bidirectional control
-(U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069, such as U+202E) is
-refused unless ``allow_bidi`` is true; a text with another format character
-(``Cf``, such as U+200D) is refused unless ``allow_format`` is true. U+0000 and
-surrogate code points are refused in every text of a call, whatever the
-declaration says.
+A ``string``, ``object``, ``array`` or ``any`` argument can also declare
+``max_length`` (a number of characters; no limit when absent), ``allow_control``,
+``allow_format`` and ``allow_bidi`` (all false by default; each must be a
+boolean). The keys apply to each text of the argument: the value of a ``string``,
+or every string inside an ``object``, ``array`` or ``any`` value, keys included,
+at any depth. ``max_length`` limits each text, not the whole argument. A text
+with a control character (Unicode category ``Cc``, the line break included, and
+U+2028 and U+2029) is refused unless ``allow_control`` is true; a text with a
+bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to
+U+2069, such as U+202E) is refused unless ``allow_bidi`` is true; a text with
+another format character (``Cf``, or a ``Default_Ignorable_Code_Point`` such as
+U+200D, U+3164 or U+FE0F; see ``characters``) is refused unless ``allow_format``
+is true. U+0000 and surrogate code points are refused in every text of a call,
+whatever the declaration says.
 
 A ``string`` argument can also declare ``target`` (a boolean, false by default):
 its value names a record, and the requester must be able to see that record
@@ -23,9 +27,9 @@ its value names a record, and the requester must be able to see that record
 not a boolean, breaks the declaration.
 """
 
-import unicodedata
 from collections.abc import Mapping
 
+from reststroke.utils import characters
 from reststroke.utils.text import has_unstorable
 
 # A required argument is absent from the call.
@@ -42,20 +46,15 @@ UNKNOWN_TYPE = "unknown_type"
 # A text of the call holds U+0000 or a surrogate code point, which PostgreSQL
 # cannot store: an argument name, or a text inside an argument, whatever its type.
 UNSTORABLE_CHARACTER = "unstorable_character"
-# A string argument is longer than the declared ``max_length``.
+# A text of an argument is longer than the declared ``max_length``.
 TEXT_TOO_LONG = "text_too_long"
-# A string argument holds a control, format or bidirectional character that the
-# tool does not allow.
+# A text of an argument holds a control, format or bidirectional character that
+# the tool does not allow.
 CHARACTER_NOT_ALLOWED = "character_not_allowed"
 
-_KINDS = ("control", "format", "bidi")
-# The Unicode Bidi_Control set: they can make a reader see another order of text.
-_BIDI = frozenset(
-    chr(code)
-    for code in (0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))
-)
-# Line separator and paragraph separator (category Zl and Zp): they show as line breaks.
-_LINE_SEPARATORS = frozenset(chr(code) for code in (0x2028, 0x2029))
+_KINDS = (characters.CONTROL, characters.FORMAT, characters.BIDI)
+# The types whose texts get the check of length and characters.
+_TEXT_TYPES = frozenset({"string", "object", "array", "any"})
 
 
 def _is_number(value: object) -> bool:
@@ -73,36 +72,42 @@ _CHECKS = {
 }
 
 
-def _kind_of(character: str) -> str | None:
-    if character in _BIDI:
-        return "bidi"
-    if character in _LINE_SEPARATORS:
-        return "control"
-    category = unicodedata.category(character)
-    if category == "Cc":
-        return "control"
-    if category == "Cf":
-        return "format"
-    return None
-
-
-def _check_text(declared: Mapping[str, object], text: str) -> str | None:
+def _text_rules(declared: Mapping[str, object]) -> tuple[int | None, dict] | None:
+    """Return the max length and the allow flags of a declaration, or None if broken."""
     max_length = declared.get("max_length")
     if max_length is not None and (
         not isinstance(max_length, int)
         or isinstance(max_length, bool)
         or max_length < 0
     ):
-        return UNKNOWN_TYPE
+        return None
     flags = {kind: declared.get(f"allow_{kind}", False) for kind in _KINDS}
     if not all(isinstance(flag, bool) for flag in flags.values()):
-        return UNKNOWN_TYPE
-    if max_length is not None and len(text) > max_length:
-        return TEXT_TOO_LONG
-    for character in text:
-        kind = _kind_of(character)
-        if kind is not None and not flags[kind]:
-            return CHARACTER_NOT_ALLOWED
+        return None
+    return max_length, flags
+
+
+def _check_texts(rules: tuple[int | None, dict], value: object) -> str | None:
+    """Check each text of a value: the value itself, or each string and key inside it.
+
+    The walk uses a stack, so a deep nesting cannot exhaust the recursion limit.
+    """
+    max_length, flags = rules
+    stack = [value]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, str):
+            if max_length is not None and len(current) > max_length:
+                return TEXT_TOO_LONG
+            for character in current:
+                kind = characters.kind_of(character)
+                if kind is not None and not flags[kind]:
+                    return CHARACTER_NOT_ALLOWED
+        elif isinstance(current, dict):
+            for key, item in current.items():
+                stack.extend((key, item))
+        elif isinstance(current, list | tuple):
+            stack.extend(current)
     return None
 
 
@@ -128,8 +133,9 @@ def check_arguments(
 
     The checks run in this order: a character that cannot be stored anywhere in
     the arguments, an undeclared argument, a missing required argument, then,
-    for each value, its type, and for a string its declaration (a broken one
-    first), its length and its characters. A declared type that is unknown never
+    for each value, its type, and for a text type (``string``, ``object``,
+    ``array``, ``any``) its declaration (a broken one first), then the length and
+    the characters of each text inside it. A declared type that is unknown never
     matches, so a wrong declaration refuses the call.
     """
     if has_unstorable(arguments):
@@ -157,8 +163,11 @@ def check_arguments(
             return UNKNOWN_TYPE
         if not check(arguments[name]):
             return WRONG_TYPE
-        if declared_type == "string":
-            text_refusal = _check_text(declared, arguments[name])
+        if declared_type in _TEXT_TYPES:
+            rules = _text_rules(declared)
+            if rules is None:
+                return UNKNOWN_TYPE
+            text_refusal = _check_texts(rules, arguments[name])
             if text_refusal is not None:
                 return text_refusal
     return None
