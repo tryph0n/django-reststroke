@@ -256,10 +256,17 @@ def test_the_forward_compares_with_the_fingerprint_of_the_acceptance(
         (
             lambda tool: Tool.objects.filter(pk=tool.pk).update(arguments={}),
             DECLARATION_CHANGED,
+            DECLARATION_CHANGED,
+        ),
+        (
+            lambda tool: Tool.objects.filter(pk=tool.pk).update(
+                arguments={"query": {"type": "string", "target": True, "max_length": 4}}
+            ),
+            DECLARATION_CHANGED,
             TARGET_NOT_VISIBLE,
         ),
     ],
-    ids=["tool-removed", "declaration-changed"],
+    ids=["tool-removed", "declaration-changed", "declaration-changed-with-target"],
 )
 def test_a_removed_tool_or_a_changed_declaration_refuses_the_forward(
     gate, known, decider, tool, change, code, reason

@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from reststroke import arrivals
-from reststroke.arrivals import DAILY_LIMIT_REACHED, receive_call
+from reststroke.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
@@ -89,7 +89,7 @@ def test_the_third_call_above_the_rights_is_refused_with_the_code_of_the_limit(t
     ]
 
     assert [answer["answer"] for answer in answers] == ["pending", "pending", "no"]
-    assert answers[2]["reason"] == DAILY_LIMIT_REACHED
+    assert answers[2]["reason"] == NOT_ALLOWED
     refused = Call.objects.get(pk=answers[2]["call"])
     assert refused.status == CallStatus.REFUSED
     assert refused.rights_class == ""

@@ -79,19 +79,6 @@ def agent_has_right(agent: Agent, tool: Tool) -> bool:
     return AgentToolRight.objects.filter(agent=agent, tool=tool).exists()
 
 
-def public_reason(code: str) -> str:
-    """Return the reason that the gate gets for a stored reason code.
-
-    The three target codes give ``TARGET_NOT_VISIBLE``, so the gate cannot tell
-    a missing record from an invisible one. So does ``DECLARATION_CHANGED``: a
-    target that cannot be checked gives the gate the refusal of a target that
-    the requester cannot see. Any other code is returned as is.
-    """
-    if code in (TARGET_NOT_FOUND, TARGET_NOT_DECLARED, DECLARATION_CHANGED):
-        return TARGET_NOT_VISIBLE
-    return code
-
-
 def target_refusal(
     user: AbstractUser, tool: Tool, arguments: Mapping[str, object]
 ) -> str | None:

@@ -6,7 +6,7 @@ from django.core.management import call_command
 from django.test import Client, override_settings
 from django.urls import reverse
 
-from reststroke.arrivals import INACTIVE_REQUESTER, receive_call
+from reststroke.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED, receive_call
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
@@ -62,7 +62,7 @@ def test_the_call_of_an_inactive_requester_is_refused_at_entry(tool):
     assert not Decision.objects.exists()
     assert call.audit_entries.get().reason_code == INACTIVE_REQUESTER
     body = Client().get(reverse("reststroke:answer", args=[call.pk])).json()
-    assert body == {"call": str(call.pk), "answer": "no", "reason": INACTIVE_REQUESTER}
+    assert body == {"call": str(call.pk), "answer": "no", "reason": NOT_ALLOWED}
 
 
 def test_a_requester_who_only_decides_the_tool_calls_within_their_rights(tool):

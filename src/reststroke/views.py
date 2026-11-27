@@ -8,11 +8,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from reststroke.arrivals import ArrivalError, receive_call
+from reststroke.arrivals import ArrivalError, public_reason, receive_call
 from reststroke.forwards import forward_call
 from reststroke.models import Call, Decision
 from reststroke.outcomes import REPORTED_OUTCOMES, report_outcome
-from reststroke.rights import public_reason
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 
@@ -98,9 +97,9 @@ def _answer_body(call: Call) -> dict[str, str]:
     no other fact of the decision (ADR-003). A call refused at entry or before
     the gate forwards it (#184) has no refused decision: its reason is the code
     of the audit entry that made it refused, with the target codes shown as one
-    (``public_reason()``). An expired call has no decision either: its reason is
-    the code of the audit entry of its expiry (#183). The reason of a forwarded
-    call is empty.
+    (``public_reason()``), and the codes about a named person shown as one. An
+    expired call has no decision either: its reason is the code of the audit
+    entry of its expiry (#183). The reason of a forwarded call is empty.
 
     With "pending", it holds the deadline of the call, in ISO 8601 UTC, so that
     the gate drops its handle at the deadline (#186).
@@ -118,12 +117,12 @@ def _answer_body(call: Call) -> dict[str, str]:
                 .exclude(old_status=CallStatus.REFUSED)
                 .first()
             )
-            body["reason"] = public_reason(entry.reason_code)
+            body["reason"] = public_reason(entry.reason_code, call.tool)
     elif call.status == CallStatus.EXPIRED:
         entry = call.audit_entries.filter(
             old_status=CallStatus.PENDING, new_status=CallStatus.EXPIRED
         ).first()
-        body["reason"] = public_reason(entry.reason_code)
+        body["reason"] = public_reason(entry.reason_code, call.tool)
     elif call.status == CallStatus.FORWARDED:
         body["reason"] = ""
     return body
