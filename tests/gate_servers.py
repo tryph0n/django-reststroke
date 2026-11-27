@@ -42,6 +42,7 @@ async def ask_the_client(ctx):
     for feature, ask in asks.items():
         try:
             await ask()
+        # Any error means that the client refused the request.
         except Exception:  # noqa: BLE001
             outcomes[feature] = "error"
         else:
@@ -122,7 +123,12 @@ def closed_port():
 
 
 class FakeToolServer:
-    """A tool server over HTTP on 127.0.0.1 in a thread, with the tools ``search``, ``fail`` (a tool error), ``ask_input``, ``ask_state`` and ``ask_client`` (sends sampling, elicitation and roots requests, gives back an outcome for each) (an ``input_required`` result, with input requests or with only a request state).
+    """A tool server over HTTP on 127.0.0.1 in a thread.
+
+    Its tools are ``search``, ``fail`` (a tool error), ``ask_input`` and
+    ``ask_state`` (an ``input_required`` result, with input requests or with
+    only a request state), and ``ask_client`` (it sends sampling, elicitation
+    and roots requests to the client and gives back an outcome for each).
 
     ``setup``, if given, is called with the FastMCP server before the tools are
     added, to give the server more than tools (resources, prompts).
@@ -133,9 +139,9 @@ class FakeToolServer:
     arguments, the keys of the request ``_meta`` and the request headers. Each
     request that has a session records its MCP revision in ``versions``. When
     ``probe_on_list`` is true, the tool list also sends the three requests and
-    records their outcomes in ``list_probes``. A call
-    without ``Authorization: Bearer <key>`` gets a tool error and is not recorded
-    as a call to the tool.
+    records their outcomes in ``list_probes``. A call without
+    ``Authorization: Bearer <key>`` gets a tool error and is not recorded as a
+    call to the tool.
     """
 
     def __init__(self, name, key, setup=None):
