@@ -2,6 +2,7 @@ import asyncio
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
 
 import pytest
 from gate_servers import StubReststroke, closed_port
@@ -22,6 +23,7 @@ BODY = {
     "origin_reference": "origin-7f3a",
 }
 REFUSAL = Answer("no", error="no_answer")
+DEADLINE = "2100-01-01T00:00:00+00:00"
 
 
 @pytest.fixture
@@ -35,20 +37,20 @@ def make_config(url, time_limit=5.0):
 
 
 @pytest.mark.parametrize(
-    ("answer", "extra", "reason"),
+    ("answer", "extra", "reason", "deadline"),
     [
-        ("pending", {}, ""),
-        ("yes", {}, ""),
-        ("no", {"reason": "reason-7f3a"}, "reason-7f3a"),
+        ("pending", {"deadline": DEADLINE}, "", datetime(2100, 1, 1, tzinfo=UTC)),
+        ("yes", {}, "", None),
+        ("no", {"reason": "reason-7f3a"}, "reason-7f3a", None),
     ],
 )
-def test_a_known_answer_is_kept(stub, answer, extra, reason):
+def test_a_known_answer_is_kept(stub, answer, extra, reason, deadline):
     body = {"call": "42", "answer": answer, **extra}
     stub.set_route("POST", "/calls/", 201, body)
     stub.set_route("GET", "/calls/42/", 200, body)
     stub.set_route("POST", "/calls/42/forward/", 200, body)
     config = make_config(stub.url)
-    expected = Answer(answer, call="42", reason=reason)
+    expected = Answer(answer, call="42", reason=reason, deadline=deadline)
     assert asyncio.run(send_call(config, BODY)) == expected
     assert asyncio.run(ask_answer(config, "42")) == expected
     assert asyncio.run(ask_forward(config, "42")) == expected
@@ -64,6 +66,27 @@ BAD_ANSWERS = {
     "a-list": (201, ["yes"], "arrival"),
     "unknown-answer": (201, {"call": "42", "answer": "maybe"}, "arrival"),
     "no-call": (201, {"answer": "yes"}, "arrival"),
+    "pending-no-deadline": (200, {"call": "42", "answer": "pending"}, "forward"),
+    "pending-bad-deadline": (
+        200,
+        {"call": "42", "answer": "pending", "deadline": "tomorrow"},
+        "answer",
+    ),
+    "pending-naive-deadline": (
+        201,
+        {"call": "42", "answer": "pending", "deadline": "2100-01-01T00:00:00"},
+        "arrival",
+    ),
+    "pending-number-deadline": (
+        201,
+        {"call": "42", "answer": "pending", "deadline": 4102444800},
+        "arrival",
+    ),
+    "pending-out-of-range-deadline": (
+        201,
+        {"call": "42", "answer": "pending", "deadline": "9999-12-31T23:59:59-23:59"},
+        "arrival",
+    ),
 }
 
 
@@ -80,6 +103,13 @@ def test_a_bad_answer_is_a_refusal(stub, case):
     else:
         stub.set_route("POST", "/calls/42/forward/", status, body)
         assert asyncio.run(ask_forward(config, "42")) == REFUSAL
+
+
+def test_an_out_of_range_deadline_is_logged_as_a_bad_deadline(stub, caplog):
+    body = BAD_ANSWERS["pending-out-of-range-deadline"][1]
+    stub.set_route("POST", "/calls/", 201, body)
+    assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
+    assert "error=bad_deadline" in caplog.text
 
 
 def test_a_late_answer_is_a_refusal(stub):
@@ -112,7 +142,12 @@ def test_the_forward_request_names_the_call(stub):
 
 
 def test_the_body_carries_every_field(stub):
-    stub.set_route("POST", "/calls/", 201, {"call": "42", "answer": "pending"})
+    stub.set_route(
+        "POST",
+        "/calls/",
+        201,
+        {"call": "42", "answer": "pending", "deadline": DEADLINE},
+    )
     asyncio.run(send_call(make_config(stub.url), BODY))
     (request,) = stub.requests
     assert request["method"] == "POST"

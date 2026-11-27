@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
 
 import pytest
 from declarations import OPEN
@@ -18,9 +19,12 @@ from gate_servers import FakeToolServer, StubReststroke, closed_port
 from requesters import make_requester
 
 from reststroke.decisions import FINGERPRINT_MISMATCH, decide
+from reststroke.gate import pending
 from reststroke.gate.config import GateConfig, ToolServer
+from reststroke.gate.pending import KeptCall, PendingStore
 from reststroke.gate.server import (
     META_PREFIX,
+    PENDING_NEXT,
     REQUEST_REFUSED_TEXT,
     REQUESTER_KEY,
     build_gate,
@@ -52,6 +56,12 @@ META = {META_PREFIX + name: value for name, value in FIELDS.items()}
 ARGUMENTS = {"query": "été", "limit": 10}
 RECORDED = "recorded-7f3a"
 YES = {"call": "42", "answer": "yes", "requester": RECORDED}
+DEADLINE = "2100-01-01T00:00:00+00:00"
+PENDING = {"call": "42", "answer": "pending", "deadline": DEADLINE}
+# The time of the gate at the deadline: now or past counts as past, as in
+# reststroke.
+AT_DEADLINE = datetime(2100, 1, 1, tzinfo=UTC)
+EXPIRED = {"answer": "no", "error": "call_expired"}
 
 
 @pytest.fixture
@@ -133,11 +143,18 @@ def test_no_at_arrival_gives_the_reason(stub, docs, web):
 
 
 def test_pending_at_arrival_does_not_reach_the_tool(stub, docs, web):
-    stub.set_route("POST", "/calls/", 201, {"call": "42", "answer": "pending"})
+    paris = {**PENDING, "deadline": "2100-01-01T01:00:00+01:00"}
+    stub.set_route("POST", "/calls/", 201, paris)
 
     result = call_gate(make_config(stub.url, docs, web))
 
-    assert agent_text(result)["answer"] == "pending"
+    body = agent_text(result)
+    assert body == {
+        "answer": "pending",
+        "handle": body["handle"],
+        "deadline": DEADLINE,
+        "next": PENDING_NEXT,
+    }
     assert tool_calls(docs, web) == []
 
 
@@ -262,7 +279,7 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
 
     other_answers = [
         {"call": "42", "answer": "no", "reason": "reason-7f3a"},
-        {"call": "42", "answer": "pending"},
+        PENDING,
         {"call": "42", "answer": "maybe"},
     ]
     for body in other_answers:
@@ -397,9 +414,6 @@ def test_a_real_reststroke_stores_the_call_with_its_origin(live_server, docs, we
     assert tool_calls(docs, web) == []
 
 
-PENDING = {"call": "42", "answer": "pending"}
-
-
 class Session:
     """One gate that lives through several calls, as a real gate does."""
 
@@ -470,7 +484,9 @@ def test_a_come_back_while_pending_keeps_the_handle(stub, docs, web):
 
     handle = pending_handle(session.arrive())
     assert pending_handle(session.come_back(handle)) == handle
-    assert pending_handle(session.come_back(handle)) == handle
+    again = session.come_back(handle)
+    assert pending_handle(again) == handle
+    assert agent_text(again)["deadline"] == DEADLINE
 
     gets = [request for request in stub.requests if request["method"] == "GET"]
     assert len(gets) == 2
@@ -507,6 +523,90 @@ def test_an_unknown_handle_is_refused(stub, docs, web):
 
     assert agent_text(result) == {"answer": "no", "error": "unknown_handle"}
     assert stub.requests == []
+
+
+@pytest.mark.parametrize("moment", ["arrival", "forward"])
+def test_a_come_back_after_the_deadline_says_the_call_expired(
+    stub, docs, web, monkeypatch, moment
+):
+    stub.set_route("POST", "/calls/", 201, PENDING if moment == "arrival" else YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    asked = len(stub.requests)
+
+    monkeypatch.setattr(pending, "now", lambda: AT_DEADLINE)
+    result = session.come_back(handle)
+
+    assert agent_text(result) == EXPIRED
+    assert len(stub.requests) == asked
+    assert tool_calls(docs, web) == []
+
+
+@pytest.mark.parametrize("moment", ["arrival", "forward"])
+def test_a_pending_answer_past_its_deadline_gives_no_handle(
+    stub, docs, web, monkeypatch, moment
+):
+    stub.set_route("POST", "/calls/", 201, PENDING if moment == "arrival" else YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, PENDING)
+    monkeypatch.setattr(pending, "now", lambda: AT_DEADLINE)
+
+    result = call_gate(make_config(stub.url, docs, web))
+
+    assert agent_text(result) == EXPIRED
+    assert tool_calls(docs, web) == []
+
+
+@pytest.mark.parametrize("later", ["yes", "pending"])
+def test_a_deadline_that_passes_during_the_come_back_stops_the_call(
+    stub, docs, web, monkeypatch, later
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES if later == "yes" else PENDING)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+
+    def pass_the_deadline(method, path):
+        if method == "GET":
+            monkeypatch.setattr(pending, "now", lambda: AT_DEADLINE)
+
+    stub.on_request = pass_the_deadline
+    result = session.come_back(handle)
+
+    assert agent_text(result) == EXPIRED
+    assert forwards_to(stub) == []
+    assert tool_calls(docs, web) == []
+    assert agent_text(session.come_back(handle)) == EXPIRED
+    assert len([r for r in stub.requests if r["method"] == "GET"]) == 1
+
+
+def test_a_handle_past_its_deadline_leaves_the_memory(monkeypatch):
+    store = PendingStore()
+    sooner = datetime(2099, 1, 1, tzinfo=UTC)
+    first = store.keep(KeptCall("docs", "search", {}, "41", sooner))
+    monkeypatch.setattr(pending, "now", lambda: sooner)
+
+    second = store.keep(KeptCall("docs", "search", {}, "42", AT_DEADLINE))
+
+    assert list(store._kept) == [second]
+    assert store.take(first) is None
+    assert pending.handle_expired(first)
+    assert not pending.handle_expired(second)
+
+
+def test_the_come_back_tool_states_how_long_a_handle_lives(stub, docs, web):
+    config = make_config(stub.url, docs, web)
+
+    async def run():
+        async with Client(build_gate(config)) as client:
+            return await client.list_tools()
+
+    (tool,) = [tool for tool in asyncio.run(run()) if tool.name == "reststroke-answer"]
+
+    assert "A handle lives until the deadline of its call" in tool.description
+    assert "call_expired" in tool.description
 
 
 def test_the_come_back_forward_gets_only_the_recorded_requester(stub, docs, web):

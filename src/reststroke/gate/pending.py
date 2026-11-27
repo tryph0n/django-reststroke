@@ -1,35 +1,80 @@
-"""The calls that wait for a person, kept in memory under a random handle."""
+"""The calls that wait for a person, kept in memory under a random handle.
 
+A handle lives until the deadline of its call, which reststroke gives in each
+"pending" answer (ADR-004). The store drops each handle past its deadline when
+it keeps or takes a call, so the memory of a dropped handle is freed even if
+the agent never comes back. A handle ends with its deadline in whole seconds
+since the epoch: after the drop, a come back can still say that the call
+expired, and the store keeps nothing for the dropped handle.
+"""
+
+import re
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
+
+_HANDLE = re.compile(r"[0-9a-f]{32}-([0-9]{1,12})")
+
+
+def now() -> datetime:
+    """Return the time of the gate, aware, in UTC."""
+    return datetime.now(UTC)
+
+
+def is_past(deadline: datetime) -> bool:
+    """Return whether the deadline is now or in the past, as reststroke counts it."""
+    return deadline <= now()
+
+
+def handle_expired(handle: str) -> bool:
+    """Return whether ``handle`` has the form of a handle with a past deadline."""
+    match = _HANDLE.fullmatch(handle)
+    return match is not None and int(match[1]) <= now().timestamp()
 
 
 @dataclass(frozen=True)
 class KeptCall:
-    """The exact call that the agent made: tool server, tool, arguments, call id."""
+    """The exact call that the agent made, with the deadline of reststroke.
+
+    The fields are the tool server, the tool, the arguments, the call id and
+    the deadline, an aware datetime in UTC.
+    """
 
     server: str
     tool: str
     arguments: dict[str, object]
     call: str
+    deadline: datetime
 
 
 class PendingStore:
-    """Keep calls by handle. A restart of the gate loses them."""
+    """Keep calls by handle until their deadline. A restart of the gate loses them."""
 
     def __init__(self) -> None:
         self._kept: dict[str, KeptCall] = {}
 
-    def keep(self, kept: KeptCall) -> str:
-        """Keep a call; return its new handle."""
-        handle = uuid.uuid4().hex
+    def _drop_past(self) -> None:
+        past = [handle for handle, kept in self._kept.items() if is_past(kept.deadline)]
+        for handle in past:
+            del self._kept[handle]
+
+    def keep(self, kept: KeptCall) -> str | None:
+        """Keep a call; return its new handle, or None if its deadline has passed."""
+        self._drop_past()
+        if is_past(kept.deadline):
+            return None
+        handle = f"{uuid.uuid4().hex}-{int(kept.deadline.timestamp())}"
         self._kept[handle] = kept
         return handle
 
     def take(self, handle: str) -> KeptCall | None:
-        """Remove the handle and return its call, or None if it is unknown."""
+        """Remove the handle and return its call, or None if it is not kept."""
+        self._drop_past()
         return self._kept.pop(handle, None)
 
-    def put_back(self, handle: str, kept: KeptCall) -> None:
-        """Keep a taken call again under the same handle."""
+    def put_back(self, handle: str, kept: KeptCall) -> str | None:
+        """Keep a taken call again under the same handle; None past its deadline."""
+        if is_past(kept.deadline):
+            return None
         self._kept[handle] = kept
+        return handle

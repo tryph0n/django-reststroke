@@ -84,7 +84,7 @@ uv run --env-file .env python demo/manage.py db_worker
 
 Output: `Starting worker worker_id=<id> queues=default`
 
-A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused. The gate reports the outcome of each call that it forwards; a forwarded call with no report one hour after its forward gets the outcome "unknown" (`RESTSTROKE_OUTCOME_SECONDS`, a number of seconds, changes the delay). To move the calls past their deadline to "expired" and give the late outcomes "unknown", run:
+A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused, and the gate drops the handle of the call: an agent that comes back with it gets the error `call_expired`. The gate reports the outcome of each call that it forwards; a forwarded call with no report one hour after its forward gets the outcome "unknown" (`RESTSTROKE_OUTCOME_SECONDS`, a number of seconds, changes the delay). To move the calls past their deadline to "expired" and give the late outcomes "unknown", run:
 
 ```sh
 uv run --env-file .env python demo/manage.py expire_calls

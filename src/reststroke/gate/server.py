@@ -8,7 +8,8 @@ reststroke to forward the call, and it sends the call to the tool only on a
 recorded, and the gate gives it to the tool in the ``_meta`` key
 ``REQUESTER_KEY``. When the tool answers, the gate reports the outcome to
 reststroke: "failed" for a tool error, else "succeeded" (#185). On "pending"
-the agent gets a handle, and it comes back with the tool ``reststroke-answer``.
+the agent gets a handle and the deadline of the call, and it comes back with
+the tool ``reststroke-answer``. A handle lives until that deadline (#186).
 """
 
 import json
@@ -33,7 +34,7 @@ from reststroke.gate.client import (
     send_call,
 )
 from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.pending import KeptCall, PendingStore
+from reststroke.gate.pending import KeptCall, PendingStore, handle_expired, is_past
 
 logger = logging.getLogger(__name__)
 
@@ -52,10 +53,13 @@ METHOD_NOT_FOUND = -32601  # The JSON-RPC 2.0 error code.
 
 ANSWER_TOOL = "reststroke-answer"
 FORWARD_FAILED = "forward_failed"
+# The deadline of the call has passed: the gate dropped its handle (#186).
+CALL_EXPIRED = "call_expired"
+UNKNOWN_HANDLE = "unknown_handle"
 TOOL_ERROR_TEXT = "The tool returned an error."
 PENDING_NEXT = (
-    f"Call {ANSWER_TOOL} with this handle later, to learn if a person accepted "
-    "the call."
+    f"Call {ANSWER_TOOL} with this handle later, before the deadline, to learn "
+    "if a person accepted the call."
 )
 
 
@@ -68,6 +72,22 @@ def tool_transport(server: ToolServer) -> StreamableHttpTransport:
 
 def _refuse(**result: object) -> ToolError:
     return ToolError(json.dumps({"answer": "no", **result}))
+
+
+def _pending(handle: str | None, kept: KeptCall) -> ToolError:
+    """Return the pending result, or ``CALL_EXPIRED`` when no handle was kept."""
+    if handle is None:
+        return _refuse(error=CALL_EXPIRED)
+    return ToolError(
+        json.dumps(
+            {
+                "answer": "pending",
+                "handle": handle,
+                "deadline": kept.deadline.isoformat(),
+                "next": PENDING_NEXT,
+            }
+        )
+    )
 
 
 def _log_forward_failure(server_name: str, error: Exception) -> None:
@@ -148,16 +168,14 @@ class GateMiddleware(Middleware):
             )
             return result
         if answer.answer == "pending":
-            kept = KeptCall(self.server_name, context.message.name, arguments, call_id)
-            raise ToolError(
-                json.dumps(
-                    {
-                        "answer": "pending",
-                        "handle": self.store.keep(kept),
-                        "next": PENDING_NEXT,
-                    }
-                )
+            kept = KeptCall(
+                self.server_name,
+                context.message.name,
+                arguments,
+                call_id,
+                answer.deadline,
             )
+            raise _pending(self.store.keep(kept), kept)
         if answer.error:
             raise _refuse(error=NO_ANSWER)
         raise _refuse(reason=answer.reason)
@@ -215,26 +233,28 @@ def build_gate(config: GateConfig) -> FastMCP:
             "Ask if a person accepted a call that was pending. Pass the handle "
             "from the pending result. On yes, the call is sent to its tool once "
             "and this gives the tool result; on no, this gives the reason; on "
-            "pending, ask again later with the same handle. A handle works once "
-            "and is lost when the gate restarts."
+            "pending, ask again later with the same handle. A handle lives until "
+            "the deadline of its call, given as deadline in the pending result "
+            f"(ISO 8601, UTC); after it, this gives the error {CALL_EXPIRED}. A "
+            "handle works once and is lost when the gate restarts."
         ),
     )
     async def reststroke_answer(handle: str) -> ToolResult:
         kept = store.take(handle)
         if kept is None:
-            raise _refuse(error="unknown_handle")
+            expired = handle_expired(handle)
+            raise _refuse(error=CALL_EXPIRED if expired else UNKNOWN_HANDLE)
         answer = await ask_answer(config, kept.call)
         if answer.answer == "yes":
+            # The deadline can pass while reststroke answers: a handle past its
+            # deadline never leads to a forward.
+            if is_past(kept.deadline):
+                raise _refuse(error=CALL_EXPIRED)
             answer = await ask_forward(config, kept.call)
         if answer.error:
             raise _refuse(error=NO_ANSWER)
         if answer.answer == "pending":
-            store.put_back(handle, kept)
-            raise ToolError(
-                json.dumps(
-                    {"answer": "pending", "handle": handle, "next": PENDING_NEXT}
-                )
-            )
+            raise _pending(store.put_back(handle, kept), kept)
         if answer.answer == "yes":
             if not answer.requester:
                 raise _refuse(error=NO_ANSWER)

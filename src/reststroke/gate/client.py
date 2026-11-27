@@ -5,6 +5,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from urllib.parse import quote
 
 import httpx2
@@ -29,13 +30,34 @@ UNSHOWN_CODE = "unshown"
 
 @dataclass(frozen=True)
 class Answer:
-    """What reststroke answered, or a refusal when it gave no usable answer."""
+    """What reststroke answered, or a refusal when it gave no usable answer.
+
+    A "pending" answer always has its ``deadline``, an aware datetime in UTC.
+    """
 
     answer: str
     call: str = ""
     reason: str = ""
     error: str = ""
     requester: str = ""
+    deadline: datetime | None = None
+
+
+def _read_deadline(value: object) -> datetime | None:
+    """Return the deadline of a "pending" answer in UTC, or None if it is not usable.
+
+    The value must be an ISO 8601 string with a UTC offset: a naive time does
+    not say which instant it is.
+    """
+    if not isinstance(value, str):
+        return None
+    try:
+        deadline = datetime.fromisoformat(value)
+        if deadline.utcoffset() is None:
+            return None
+        return deadline.astimezone(UTC)
+    except (ValueError, OverflowError):
+        return None
 
 
 def _refusal(status: int | None, code: str) -> Answer:
@@ -67,7 +89,14 @@ def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
     requester = body.get("requester", "")
     if not isinstance(requester, str):
         return _refusal(response.status_code, "bad_requester")
-    return Answer(answer, call=call, reason=reason, requester=requester)
+    deadline = None
+    if answer == "pending":
+        deadline = _read_deadline(body.get("deadline"))
+        if deadline is None:
+            return _refusal(response.status_code, "bad_deadline")
+    return Answer(
+        answer, call=call, reason=reason, requester=requester, deadline=deadline
+    )
 
 
 async def _send(

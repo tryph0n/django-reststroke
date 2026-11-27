@@ -159,7 +159,11 @@ def test_a_call_arrives_as_pending_with_all_its_fields(gate, url, known):
     call = Call.objects.get()
     assert response.status_code == 201
     assert response["Content-Type"] == "application/json"
-    assert response.json() == {"call": str(call.pk), "answer": "pending"}
+    assert response.json() == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     assert_stored_as_sent(call)
     entry = AuditEntry.objects.get()
     assert entry.call == call
@@ -316,7 +320,11 @@ def test_a_real_http_request_stores_the_call(live_server, url, known):
 
     call = Call.objects.get()
     assert status == 201
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     assert call.status == CallStatus.PENDING
 
 
@@ -368,7 +376,11 @@ def test_before_any_decision_the_answer_is_pending(gate, url, known):
     for _ in range(2):
         response = ask(gate, call.pk)
         assert response.status_code == 200
-        assert response.json() == {"call": str(call.pk), "answer": "pending"}
+        assert response.json() == {
+            "call": str(call.pk),
+            "answer": "pending",
+            "deadline": call.deadline.isoformat(),
+        }
         assert "no-store" in response["Cache-Control"]
 
     call.refresh_from_db()

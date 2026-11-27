@@ -217,7 +217,11 @@ def test_a_call_that_issues_a_credit_note_waits_for_a_person(arrive):
     answer = arrive("issue_credit_note", CREDIT_NOTE)
 
     call = last_call()
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     assert call.decisions.count() == 0
     entry = call.audit_entries.get()
     assert (entry.rule, entry.reason_code) == ("", "")
@@ -268,7 +272,11 @@ def test_the_instruction_call_waits_for_a_person(arrive):
     answer = arrive("send_message", arguments)
 
     call = last_call()
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     assert call.decisions.count() == 0
     entry = call.audit_entries.get()
     assert (entry.rule, entry.reason_code) == ("", "")
@@ -281,7 +289,11 @@ def test_the_instruction_call_waits_for_a_person(arrive):
 def test_bob_accepts_a_credit_note_in_the_admin_and_it_passes_once(arrive, gate):
     answer = arrive("issue_credit_note", CREDIT_NOTE)
     call = last_call()
-    assert answer == {"call": str(call.pk), "answer": "pending"}
+    assert answer == {
+        "call": str(call.pk),
+        "answer": "pending",
+        "deadline": call.deadline.isoformat(),
+    }
     accept_url = reverse("admin:reststroke_call_accept", args=[call.pk])
     login_url = reverse("admin:login")
     for name in ("alice", "carol"):

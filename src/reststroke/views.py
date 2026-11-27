@@ -1,5 +1,6 @@
 """The HTTP interface that a gate calls (ADR-004)."""
 
+from datetime import UTC
 from typing import NamedTuple
 
 from django.http import HttpRequest, JsonResponse
@@ -100,9 +101,14 @@ def _answer_body(call: Call) -> dict[str, str]:
     (``public_reason()``). An expired call has no decision either: its reason is
     the code of the audit entry of its expiry (#183). The reason of a forwarded
     call is empty.
+
+    With "pending", it holds the deadline of the call, in ISO 8601 UTC, so that
+    the gate drops its handle at the deadline (#186).
     """
     body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
-    if call.status == CallStatus.REFUSED:
+    if call.status == CallStatus.PENDING:
+        body["deadline"] = call.deadline.astimezone(UTC).isoformat()
+    elif call.status == CallStatus.REFUSED:
         refusal = call.decisions.filter(outcome=Decision.Outcome.REFUSED).last()
         if refusal is not None:
             body["reason"] = refusal.reason
