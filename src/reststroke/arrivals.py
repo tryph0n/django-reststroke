@@ -35,12 +35,17 @@ from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
+from reststroke.utils.depth import is_too_deep
 from reststroke.utils.text import has_unstorable, visible, visible_text
 
 # The agent, requester, server, tool, session reference or origin reference holds
 # U+0000 or a surrogate code point. No stored name has one, and a visible mark
 # would change a reference, so the request is an error.
 INVALID_CHARACTER = "invalid_character"
+# The arguments nest mappings and lists deeper than ``MAX_DEPTH``. The call is
+# stored with no arguments, because the fingerprint and the admin page read them
+# with recursion.
+ARGUMENTS_TOO_DEEP = "arguments_too_deep"
 # No agent has this name.
 UNKNOWN_AGENT = "unknown_agent"
 # No user has this user name.
@@ -169,12 +174,14 @@ def receive_call(
 
     The agent, the requester and the tool are looked up first, then the rules of
     the tool give the status (no rule waits for a person). A call that does not
-    match the arguments that the tool declares, or whose requester is inactive,
-    is refused first, with no rule and no decision: its audit entry holds the
-    code of the reason (#177, #179). So is a call that names a record that the
-    requester cannot see (audit code ``target_not_visible``,
-    ``target_not_found`` or ``target_not_declared``, #181; the gate gets
-    ``target_not_visible`` for the three). Each other call is classed, within the
+    match the arguments that the tool declares, whose arguments nest deeper than
+    ``MAX_DEPTH`` (code ``arguments_too_deep``, stored with no arguments), or
+    whose requester is inactive, is refused first, with no rule and no decision:
+    its audit entry holds the code of the reason (#177, #179). So is a call that
+    names a record that the requester cannot see (audit code
+    ``target_not_visible``, ``target_not_found`` or ``target_not_declared``, #181;
+    the gate gets ``target_not_visible`` for the three). Each other call is
+    classed, within the
     rights of the requester or above them; an "accept" rule never passes a call
     above them, which waits for a person (#179). A call that an "accept" rule
     passes from an agent with no right to the tool keeps that status, and its
@@ -215,7 +222,11 @@ def receive_call(
     call_arguments = {} if arguments is None else arguments
     rules = list(Rule.objects.filter(tool=found_tool).order_by("pk"))
     with transaction.atomic():
-        refusal = check_arguments(found_tool.arguments, call_arguments)
+        if is_too_deep(call_arguments):
+            call_arguments = {}
+            refusal = ARGUMENTS_TOO_DEEP
+        else:
+            refusal = check_arguments(found_tool.arguments, call_arguments)
         if refusal == UNSTORABLE_CHARACTER:
             call_arguments = visible(call_arguments)
         if refusal is None and not found_requester.is_active:

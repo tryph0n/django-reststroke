@@ -40,6 +40,7 @@ from reststroke.rules import (
     SENDS_DATA_OUT,
 )
 from reststroke.statuses import CallStatus
+from reststroke.utils.depth import MAX_DEPTH
 
 pytestmark = pytest.mark.django_db
 
@@ -160,6 +161,18 @@ def change_url(call):
 
 def last_entry(call):
     return AuditEntry.objects.filter(call=call).last()
+
+
+def test_a_call_at_the_deepest_allowed_nesting_shows_its_arguments(known, decider):
+    deepest = "x"
+    for _ in range(MAX_DEPTH - 1):
+        deepest = [deepest]
+    call = arrive(known, arguments={"query": deepest})
+
+    response = client_of(decider).get(accept_url(call))
+
+    assert response.status_code == 200
+    assert response.content.decode().count("[") >= MAX_DEPTH - 1
 
 
 def test_the_buttons_show_only_to_a_person_who_can_decide_a_waiting_call(
