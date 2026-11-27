@@ -1,5 +1,8 @@
 """The MCP server of the gate: one proxy for each tool server.
 
+The gate speaks MCP 2025-11-25 to each tool server, on both paths and for the
+tool list, whatever the revision of the agent (``TOOL_SERVER_MODE``).
+
 The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
 the field name. The gate asks reststroke for the answer. On "yes" it asks
@@ -37,6 +40,8 @@ from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.pending import KeptCall, PendingStore, handle_expired, is_past
 
 logger = logging.getLogger(__name__)
+
+TOOL_SERVER_MODE = "legacy"  # FastMCP name of the handshake era: MCP 2025-11-25.
 
 META_PREFIX = "io.github.tryph0n.reststroke/"
 
@@ -197,7 +202,7 @@ async def _forward(
     never forwarded again.
     """
     try:
-        async with Client(tool_transport(server)) as client:
+        async with Client(tool_transport(server), mode=TOOL_SERVER_MODE) as client:
             result = await client.call_tool_mcp(
                 kept.tool, kept.arguments, meta={REQUESTER_KEY: requester}
             )
@@ -221,7 +226,11 @@ def build_gate(config: GateConfig) -> FastMCP:
     servers = {server.name: server for server in config.servers}
     for server in config.servers:
         proxy = create_proxy(
-            ProxyClient(tool_transport(server), forward_incoming_headers=False),
+            ProxyClient(
+                tool_transport(server),
+                forward_incoming_headers=False,
+                mode=TOOL_SERVER_MODE,
+            ),
             name=server.name,
         )
         proxy.add_middleware(GateMiddleware(server.name, config, store))

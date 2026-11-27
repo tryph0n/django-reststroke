@@ -5,10 +5,15 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import uvicorn
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.middleware import Middleware
+from mcp.types import (
+    ElicitRequest,
+    ElicitRequestFormParams,
+    InputRequiredResult,
+)
 
 
 class StubReststroke:
@@ -84,7 +89,7 @@ def closed_port():
 
 
 class FakeToolServer:
-    """A tool server over HTTP on 127.0.0.1 in a thread, with the tools ``search`` and ``fail`` (a tool error).
+    """A tool server over HTTP on 127.0.0.1 in a thread, with the tools ``search``, ``fail`` (a tool error), ``ask_input`` and ``ask_state`` (an ``input_required`` result, with input requests or with only a request state).
 
     ``setup``, if given, is called with the FastMCP server before the tools are
     added, to give the server more than tools (resources, prompts).
@@ -92,7 +97,8 @@ class FakeToolServer:
     A middleware records in ``methods`` the method of each request and
     notification that reaches the server, in order. Another middleware records
     in ``calls`` each call that reaches the tool: the tool name, the raw
-    arguments, the keys of the request ``_meta`` and the request headers. A call
+    arguments, the keys of the request ``_meta`` and the request headers. Each
+    request that has a session records its MCP revision in ``versions``. A call
     without ``Authorization: Bearer <key>`` gets a tool error and is not recorded
     as a call to the tool.
     """
@@ -102,6 +108,7 @@ class FakeToolServer:
         self.key = key
         self.calls = []
         self.methods = []
+        self.versions = []
         fake = self
         mcp = FastMCP(name)
         if setup is not None:
@@ -110,6 +117,9 @@ class FakeToolServer:
         class RecordMethods(Middleware):
             async def on_message(self, context, call_next):
                 fake.methods.append(context.method)
+                request_context = context.fastmcp_context.request_context
+                if request_context is not None:
+                    fake.versions.append(request_context.protocol_version)
                 return await call_next(context)
 
         mcp.add_middleware(RecordMethods())
@@ -145,6 +155,29 @@ class FakeToolServer:
         @mcp.tool
         def fail() -> str:
             raise ToolError("tool-error-7f3a")
+
+        @mcp.tool
+        def ask_input(ctx: Context) -> str | InputRequiredResult:
+            params = ElicitRequestFormParams(
+                message="question-7f3a",
+                requested_schema={
+                    "type": "object",
+                    "properties": {"answer": {"type": "string"}},
+                    "required": ["answer"],
+                },
+            )
+            return InputRequiredResult(
+                result_type="input_required",
+                input_requests={
+                    "answer": ElicitRequest(method="elicitation/create", params=params)
+                },
+            )
+
+        @mcp.tool
+        def ask_state(ctx: Context) -> str | InputRequiredResult:
+            return InputRequiredResult(
+                result_type="input_required", request_state="state-7f3a"
+            )
 
         port = closed_port()
         self.url = f"http://127.0.0.1:{port}/mcp"
