@@ -42,7 +42,7 @@ async def ask_the_client(ctx):
     for feature, ask in asks.items():
         try:
             await ask()
-        # Any error means that the client refused the request.
+        # Any failure of the request counts as an error, whatever its cause.
         except Exception:  # noqa: BLE001
             outcomes[feature] = "error"
         else:
