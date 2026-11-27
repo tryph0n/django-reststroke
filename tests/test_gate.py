@@ -1,9 +1,13 @@
 import asyncio
 import json
 import re
+import socket
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
+from collections import deque
 from datetime import UTC, datetime
 
 import pytest
@@ -29,6 +33,12 @@ from reststroke.decisions import FINGERPRINT_MISMATCH, decide
 from reststroke.gate import pending
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.pending import KeptCall, PendingStore
+from reststroke.gate.revisions import (
+    BODY_LIMIT,
+    MODERN_REVISION,
+    SESSION_REVISION,
+    RevisionMiddleware,
+)
 from reststroke.gate.server import (
     META_PREFIX,
     PENDING_NEXT,
@@ -1284,3 +1294,261 @@ def test_no_notification_of_the_agent_reaches_the_tool_server(stub, docs, web, a
     assert not {"notifications/roots/list_changed", "notifications/progress"} & set(
         docs.methods
     )
+
+
+JSON_HEADERS = {
+    "Content-Type": "application/json",
+    "Accept": "application/json, text/event-stream",
+}
+MODERN_META = {
+    "io.modelcontextprotocol/clientInfo": {"name": "probe", "version": "1"},
+    "io.modelcontextprotocol/clientCapabilities": {},
+}
+
+
+@pytest.fixture
+def gate_url(stub, docs, web, tmp_path):
+    port = closed_port()
+    (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
+    (tmp_path / "web_key").write_text(WEB_KEY + "\n")
+    (tmp_path / "gate.toml").write_text(
+        f'reststroke_url = "{stub.url}"\n'
+        f"port = {port}\n"
+        f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
+        f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'
+    )
+    with (tmp_path / "gate.log").open("w") as log:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "reststroke.gate", str(tmp_path / "gate.toml")],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
+        try:
+            deadline = time.monotonic() + 30
+            while process.poll() is None and time.monotonic() < deadline:
+                with socket.socket() as sock:
+                    if sock.connect_ex(("127.0.0.1", port)) == 0:
+                        break
+                time.sleep(0.1)
+            yield f"http://127.0.0.1:{port}/mcp"
+        finally:
+            process.terminate()
+            process.wait(timeout=15)
+
+
+def post(url, message, headers=None):
+    """POST a JSON-RPC message; return the status, the headers and the JSON body."""
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(message).encode(),
+        headers={**JSON_HEADERS, **(headers or {})},
+        method="POST",
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        response = opener.open(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        text = response.read().decode()
+        data = [line[5:] for line in text.splitlines() if line.startswith("data:")]
+        return response.status, response.headers, json.loads(data[0] if data else text)
+
+
+def initialize_message(revision):
+    return {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": revision,
+            "capabilities": {},
+            "clientInfo": {"name": "probe", "version": "1"},
+        },
+    }
+
+
+def initialize(url, revision):
+    return post(url, initialize_message(revision))
+
+
+def tools_list(url, headers, params=None):
+    message = {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": params}
+    return post(url, message, headers)
+
+
+def tool_names(body):
+    return {tool["name"] for tool in body["result"]["tools"]}
+
+
+def modern_list(url, revision):
+    meta = {"io.modelcontextprotocol/protocolVersion": revision, **MODERN_META}
+    headers = {"Mcp-Method": "tools/list", "MCP-Protocol-Version": revision}
+    return tools_list(url, headers, {"_meta": meta})
+
+
+@pytest.mark.parametrize(
+    "offered",
+    ["2024-11-05", "2025-03-26", "2025-06-18", "2099-01-01", SESSION_REVISION],
+)
+def test_initialize_gets_the_accepted_revision(gate_url, offered):
+    status, headers, body = initialize(gate_url, offered)
+
+    assert status == 200
+    assert body["result"]["protocolVersion"] == SESSION_REVISION
+    session = {"Mcp-Session-Id": headers["Mcp-Session-Id"]}
+    _, _, listed = tools_list(gate_url, session)
+    assert "docs_search" in tool_names(listed)
+
+
+def test_a_session_request_with_an_older_revision_header_reaches_no_tool_server(
+    gate_url, docs, web
+):
+    _, headers, _ = initialize(gate_url, SESSION_REVISION)
+    session = {"Mcp-Session-Id": headers["Mcp-Session-Id"]}
+    seen = len(docs.methods) + len(web.methods)
+
+    status, _, body = tools_list(
+        gate_url, {**session, "MCP-Protocol-Version": "2024-11-05"}
+    )
+
+    assert status == 400
+    assert body["error"]["code"] == -32022
+    assert len(docs.methods) + len(web.methods) == seen
+    for extra in ({"MCP-Protocol-Version": SESSION_REVISION}, {}):
+        status, _, body = tools_list(gate_url, {**session, **extra})
+        assert status == 200
+        assert "docs_search" in tool_names(body)
+
+
+def test_a_request_of_2026_07_28_with_an_unknown_revision_gets_the_error(
+    gate_url, docs, web
+):
+    seen = len(docs.methods) + len(web.methods)
+
+    status, _, body = modern_list(gate_url, "2099-01-01")
+
+    assert status == 400
+    assert body["error"]["code"] == -32022
+    assert body["error"]["data"]["supported"] == [MODERN_REVISION]
+    assert len(docs.methods) + len(web.methods) == seen
+    status, _, body = modern_list(gate_url, MODERN_REVISION)
+    assert status == 200
+    assert "docs_search" in tool_names(body)
+
+
+def through_middleware(headers, messages):
+    """Run RevisionMiddleware on a POST, with no library behind it.
+
+    Return what the app behind it got (empty if it was not called) and what the
+    middleware sent.
+    """
+    incoming = deque(messages)
+    seen = {}
+    sent = []
+
+    async def receive():
+        return incoming.popleft() if incoming else {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    async def app(scope, receive, send):
+        read = len(messages) - len(incoming)
+        seen.update(read=read, headers=scope["headers"], messages=[])
+        more = True
+        while more:
+            message = await receive()
+            seen["messages"].append(message)
+            more = message.get("more_body", False)
+
+    scope = {"type": "http", "method": "POST", "headers": headers}
+    asyncio.run(RevisionMiddleware(app)(scope, receive, send))
+    return seen, sent
+
+
+def body_part(body, more=False):
+    return {"type": "http.request", "body": body, "more_body": more}
+
+
+MEBIBYTE = 1024 * 1024
+
+
+@pytest.mark.parametrize(
+    ("headers", "messages", "read"),
+    [
+        # A declared length over the limit, with one byte sent: nothing read.
+        ([(b"content-length", b"50000000")], [body_part(b"{", more=True)], 0),
+        # A body in parts with no length: read up to the part that passes it.
+        (
+            [],
+            [body_part(b" " * MEBIBYTE, more=True)] * 6 + [body_part(b"")],
+            BODY_LIMIT // MEBIBYTE + 1,
+        ),
+    ],
+    ids=["declared", "in-parts"],
+)
+def test_a_body_over_the_limit_passes_unchanged(headers, messages, read):
+    seen, sent = through_middleware(headers, messages)
+
+    assert seen["read"] == read
+    assert seen["headers"] == headers
+    assert seen["messages"][: len(messages)] == messages
+    assert sent == []
+
+
+DEEP = (
+    b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":'
+    + b"[" * 200_000
+    + b"]" * 200_000
+    + b"}"
+)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        json.dumps(initialize_message([])).encode(),
+        json.dumps(initialize_message({})).encode(),
+        DEEP,
+    ],
+    ids=["list", "object", "deep"],
+)
+def test_a_body_that_the_gate_cannot_use_passes_unchanged(body):
+    seen, _ = through_middleware([], [body_part(body)])
+
+    assert seen["headers"] == []
+    assert seen["messages"] == [body_part(body)]
+
+
+def test_initialize_offers_the_session_revision_with_no_mcp_list():
+    # A revision that mcp does not know, and no library behind the middleware.
+    body = json.dumps(initialize_message("2099-01-01")).encode()
+
+    seen, _ = through_middleware(
+        [(b"content-length", str(len(body)).encode())], [body_part(body)]
+    )
+
+    (message,) = seen["messages"]
+    assert json.loads(message["body"])["params"]["protocolVersion"] == SESSION_REVISION
+    assert seen["headers"] == [(b"content-length", str(len(message["body"])).encode())]
+
+
+def test_a_revision_header_outside_the_gate_list_reaches_no_app():
+    # A revision that mcp does not know, and no library behind the middleware.
+    seen, sent = through_middleware(
+        [(b"mcp-protocol-version", b"2099-01-01")], [body_part(b"{}")]
+    )
+
+    assert seen == {}
+    start, body = sent
+    assert start["status"] == 400
+    assert json.loads(body["body"]) == {
+        "jsonrpc": "2.0",
+        "id": None,
+        "error": {
+            "code": -32022,
+            "message": "Unsupported protocol version",
+            "data": {"supported": [MODERN_REVISION], "requested": "2099-01-01"},
+        },
+    }
