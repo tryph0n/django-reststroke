@@ -13,7 +13,40 @@ from mcp.types import (
     ElicitRequest,
     ElicitRequestFormParams,
     InputRequiredResult,
+    SamplingMessage,
+    TextContent,
 )
+
+
+async def ask_the_client(ctx):
+    """Send sampling, elicitation and roots requests; return each outcome.
+
+    The outcome is ``"answered"`` when the client answered, else ``"error"``.
+    """
+    asks = {
+        "sampling": lambda: ctx.session.create_message(
+            messages=[
+                SamplingMessage(
+                    role="user", content=TextContent(type="text", text="hello")
+                )
+            ],
+            max_tokens=5,
+        ),
+        "elicitation": lambda: ctx.session.elicit_form(
+            "question-7f3a",
+            {"type": "object", "properties": {"x": {"type": "string"}}},
+        ),
+        "roots": lambda: ctx.session.list_roots(),
+    }
+    outcomes = {}
+    for feature, ask in asks.items():
+        try:
+            await ask()
+        except Exception:  # noqa: BLE001
+            outcomes[feature] = "error"
+        else:
+            outcomes[feature] = "answered"
+    return outcomes
 
 
 class StubReststroke:
@@ -89,7 +122,7 @@ def closed_port():
 
 
 class FakeToolServer:
-    """A tool server over HTTP on 127.0.0.1 in a thread, with the tools ``search``, ``fail`` (a tool error), ``ask_input`` and ``ask_state`` (an ``input_required`` result, with input requests or with only a request state).
+    """A tool server over HTTP on 127.0.0.1 in a thread, with the tools ``search``, ``fail`` (a tool error), ``ask_input``, ``ask_state`` and ``ask_client`` (sends sampling, elicitation and roots requests, gives back an outcome for each) (an ``input_required`` result, with input requests or with only a request state).
 
     ``setup``, if given, is called with the FastMCP server before the tools are
     added, to give the server more than tools (resources, prompts).
@@ -98,7 +131,9 @@ class FakeToolServer:
     notification that reaches the server, in order. Another middleware records
     in ``calls`` each call that reaches the tool: the tool name, the raw
     arguments, the keys of the request ``_meta`` and the request headers. Each
-    request that has a session records its MCP revision in ``versions``. A call
+    request that has a session records its MCP revision in ``versions``. When
+    ``probe_on_list`` is true, the tool list also sends the three requests and
+    records their outcomes in ``list_probes``. A call
     without ``Authorization: Bearer <key>`` gets a tool error and is not recorded
     as a call to the tool.
     """
@@ -109,6 +144,8 @@ class FakeToolServer:
         self.calls = []
         self.methods = []
         self.versions = []
+        self.probe_on_list = False
+        self.list_probes = []
         fake = self
         mcp = FastMCP(name)
         if setup is not None:
@@ -141,6 +178,15 @@ class FakeToolServer:
                 return await call_next(context)
 
         mcp.add_middleware(Record())
+
+        class ProbeList(Middleware):
+            async def on_list_tools(self, context, call_next):
+                if fake.probe_on_list:
+                    outcomes = await ask_the_client(context.fastmcp_context)
+                    fake.list_probes.append(outcomes)
+                return await call_next(context)
+
+        mcp.add_middleware(ProbeList())
 
         @mcp.tool
         def search(
@@ -178,6 +224,10 @@ class FakeToolServer:
             return InputRequiredResult(
                 result_type="input_required", request_state="state-7f3a"
             )
+
+        @mcp.tool
+        async def ask_client(ctx: Context) -> str:
+            return json.dumps(await ask_the_client(ctx))
 
         port = closed_port()
         self.url = f"http://127.0.0.1:{port}/mcp"

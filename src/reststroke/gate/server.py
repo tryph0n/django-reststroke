@@ -1,7 +1,9 @@
 """The MCP server of the gate: one proxy for each tool server.
 
 The gate speaks MCP 2025-11-25 to each tool server, on both paths and for the
-tool list, whatever the revision of the agent (``TOOL_SERVER_MODE``).
+tool list, whatever the revision of the agent (``TOOL_SERVER_MODE``). It offers a tool
+server no sampling, elicitation or roots: the proxy clients declare none, so a
+tool server that asks gets an error and the agent never sees the request.
 
 The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
@@ -230,6 +232,9 @@ def build_gate(config: GateConfig) -> FastMCP:
                 tool_transport(server),
                 forward_incoming_headers=False,
                 mode=TOOL_SERVER_MODE,
+                roots=None,
+                sampling_handler=None,
+                elicitation_handler=None,
             ),
             name=server.name,
         )
