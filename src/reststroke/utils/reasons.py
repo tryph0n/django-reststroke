@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.arrivals import (
     ABOVE_RIGHTS,
     AGENT_WITHOUT_RIGHT,
+    ARGUMENTS_TOO_DEEP,
     DAILY_LIMIT_REACHED,
     INACTIVE_REQUESTER,
 )
@@ -67,6 +68,7 @@ REASON_LABELS = {
     UNSTORABLE_CHARACTER: _(
         "The call has U+0000 or a surrogate code point, which cannot be stored"
     ),
+    ARGUMENTS_TOO_DEEP: _("The arguments are nested too deep"),
     INACTIVE_REQUESTER: _("The requester is an inactive user"),
     TARGET_NOT_VISIBLE: _("The target exists and the requester cannot see it"),
     TARGET_NOT_FOUND: _("The target does not exist"),

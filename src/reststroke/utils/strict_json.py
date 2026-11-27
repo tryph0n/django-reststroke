@@ -19,6 +19,12 @@ def loads(data: bytes) -> object:
     """Parse JSON bytes, refusing ``NaN``, ``Infinity`` and a number out of range.
 
     ``json.JSONDecodeError`` and ``UnicodeDecodeError`` pass through: both are
-    ``ValueError``.
+    ``ValueError``. A body nested too deep for the parser raises ``ValueError``
+    too, in place of ``RecursionError``.
     """
-    return json.loads(data, parse_constant=_refuse_constant, parse_float=_parse_float)
+    try:
+        return json.loads(
+            data, parse_constant=_refuse_constant, parse_float=_parse_float
+        )
+    except RecursionError:
+        raise ValueError("JSON nested too deep") from None
