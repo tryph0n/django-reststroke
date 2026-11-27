@@ -1184,7 +1184,14 @@ def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
     assert not reports_to(stub)
 
 
-@pytest.mark.filterwarnings("ignore:The .* capability is deprecated:Warning")
+# Reason: the tool server of this test sends sampling and roots requests on
+# purpose, and mcp 2.3.0 marks both as deprecated. With an error, the call
+# fails in the tool server before it sends its request, and the test would no
+# longer prove that the gate refuses it.
+@pytest.mark.filterwarnings(
+    "ignore:The (sampling|roots) capability is deprecated:"
+    "mcp.shared.exceptions.MCPDeprecationWarning"
+)
 def test_a_tool_server_gets_no_sampling_elicitation_or_roots(stub, docs, web):
     docs.probe_on_list = True
     handled = []

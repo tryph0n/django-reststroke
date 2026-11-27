@@ -108,3 +108,7 @@ django_find_project = false
 pythonpath = ["demo"]
 testpaths = ["tests"]
 strict = true
+# A warning fails the test, so that the removal of a deprecated feature does
+# not show up all at once. An entry that lets a warning pass goes here or in a
+# filterwarnings mark on the test, names the message, and gives its reason.
+filterwarnings = ["error"]

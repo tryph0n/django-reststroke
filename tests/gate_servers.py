@@ -13,6 +13,8 @@ from mcp.types import (
     ElicitRequest,
     ElicitRequestFormParams,
     InputRequiredResult,
+    LoggingMessageNotification,
+    LoggingMessageNotificationParams,
     SamplingMessage,
     TextContent,
 )
@@ -239,7 +241,14 @@ class FakeToolServer:
 
         @mcp.tool
         async def log_message(ctx: Context) -> str:
-            await ctx.info("log-text-7f3a")
+            await ctx.session.send_notification(
+                LoggingMessageNotification(
+                    params=LoggingMessageNotificationParams(
+                        level="info", data="log-text-7f3a"
+                    )
+                ),
+                related_request_id=ctx.request_id,
+            )
             return "logged"
 
         @mcp.tool
