@@ -127,7 +127,8 @@ class FakeToolServer:
 
     Its tools are ``search``, ``fail`` (a tool error), ``ask_input`` and
     ``ask_state`` (an ``input_required`` result, with input requests or with
-    only a request state), and ``ask_client`` (it sends sampling, elicitation
+    only a request state), ``read_input`` (it gives back the input responses
+    that it got), and ``ask_client`` (it sends sampling, elicitation
     and roots requests to the client and gives back an outcome for each).
 
     ``setup``, if given, is called with the FastMCP server before the tools are
@@ -230,6 +231,10 @@ class FakeToolServer:
             return InputRequiredResult(
                 result_type="input_required", request_state="state-7f3a"
             )
+
+        @mcp.tool
+        def read_input(ctx: Context) -> str:
+            return json.dumps(ctx.input_responses)
 
         @mcp.tool
         async def ask_client(ctx: Context) -> str:
