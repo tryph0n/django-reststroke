@@ -17,6 +17,12 @@ from fastmcp.client.elicitation import ElicitResult
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError
 from gate_servers import FakeToolServer, StubReststroke, closed_port
+from mcp.types import (
+    Notification,
+    ProgressNotification,
+    ProgressNotificationParams,
+    RootsListChangedNotification,
+)
 from requesters import make_requester
 
 from reststroke.decisions import FINGERPRINT_MISMATCH, decide
@@ -1222,3 +1228,59 @@ def test_a_tool_server_gets_no_sampling_elicitation_or_roots(stub, docs, web):
     for path in ("arrival", "come_back"):
         assert json.loads(texts(results[path])[0]) == refused
     assert handled == []
+
+
+AGENT_INPUT = {"answer": {"action": "accept", "content": {"answer": "agent-7f3a"}}}
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_no_input_response_of_the_agent_reaches_the_tool(stub, docs, web, agent, path):
+    stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    async def steps(client):
+        result = await client.session.call_tool(
+            "docs_read_input", {}, meta=META, input_responses=AGENT_INPUT
+        )
+        if path == "come_back":
+            result = await client.session.call_tool(
+                "reststroke-answer",
+                {"handle": pending_handle(result)},
+                input_responses=AGENT_INPUT,
+            )
+        return result
+
+    result = run_agent(make_config(stub.url, docs, web), agent, steps)
+
+    assert texts(result) == ["null"]
+    assert [call["tool"] for call in docs.calls] == ["read_input"]
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_no_notification_of_the_agent_reaches_the_tool_server(stub, docs, web, agent):
+    stub.set_route("POST", "/calls/", 201, YES)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    notifications = [
+        RootsListChangedNotification(),
+        ProgressNotification(
+            params=ProgressNotificationParams(progress_token="t-7f3a", progress=1.0)
+        ),
+        Notification(method="notifications/made-up-7f3a", params={}),
+    ]
+
+    async def steps(client):
+        await client.list_tools()
+        for notification in notifications:
+            await client.session.send_notification(notification)
+        await client.call_tool("docs_search", ARGUMENTS, meta=META)
+
+    run_agent(make_config(stub.url, docs, web), agent, steps)
+
+    assert "tools/call" in docs.methods
+    assert not [m for m in docs.methods if m.startswith("notifications/made-up")]
+    assert not {"notifications/roots/list_changed", "notifications/progress"} & set(
+        docs.methods
+    )
