@@ -236,7 +236,36 @@ def test_the_tool_gets_only_the_recorded_requester_in_the_meta(stub, docs, web):
         REQUESTER_KEY
     ]
     assert recorded["meta"][REQUESTER_KEY] == RECORDED
-    assert recorded["meta"]["com.example/trace"] == "trace-7f3a"
+    assert "com.example/trace" not in recorded["meta"]
+    assert recorded["arguments"] == arguments
+
+
+AGENT_META = {
+    "com.example/vendor": "vendor-7f3a",
+    "io.modelcontextprotocol/logLevel": "debug",
+    "traceparent": "00-4bf92f3577b34da6a3c259e1e9bd6e53-00f067aa0c3b2d1c-01",
+    "tracestate": "vendor=7f3a",
+}
+
+
+@pytest.mark.parametrize("moment", ["arrival", "come_back"])
+def test_no_meta_value_of_the_agent_reaches_the_tool(stub, docs, web, moment):
+    arguments = {"query": "a", "limit": 3}
+    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    session = Session(make_config(stub.url, docs, web))
+
+    if moment == "arrival":
+        session.call("docs_search", arguments, {**META, **AGENT_META})
+    else:
+        handle = pending_handle(session.call("docs_search", arguments, META))
+        session.come_back(handle, AGENT_META)
+
+    recorded = docs.calls[0]
+    link_meta = dict(recorded["meta"])
+    link_meta.pop("progressToken", None)
+    assert link_meta == {REQUESTER_KEY: RECORDED}
     assert recorded["arguments"] == arguments
 
 
