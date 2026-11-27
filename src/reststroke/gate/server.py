@@ -11,7 +11,8 @@ the field name. The gate asks reststroke for the answer. On "yes" it asks
 reststroke to forward the call, and it sends the call to the tool only on a
 "yes" to that request. That "yes" carries the requester that reststroke
 recorded, and the gate gives it to the tool in the ``_meta`` key
-``REQUESTER_KEY``. When the tool answers, the gate reports the outcome to
+``REQUESTER_KEY``. No other ``_meta`` value of the agent reaches the tool.
+When the tool answers, the gate reports the outcome to
 reststroke: "failed" for a tool error, else "succeeded" (#185). On "pending"
 the agent gets a handle and the deadline of the call, and it comes back with
 the tool ``reststroke-answer``. A handle lives until that deadline (#186).
@@ -20,6 +21,7 @@ the tool ``reststroke-answer``. A handle lives until that deadline (#186).
 import json
 import logging
 
+import fastmcp
 from fastmcp import FastMCP
 from fastmcp.client import Client
 from fastmcp.client.transports import StreamableHttpTransport
@@ -162,8 +164,7 @@ class GateMiddleware(Middleware):
         if answer.answer == "yes":
             if not answer.requester:
                 raise _refuse(error=NO_ANSWER)
-            for key in [key for key in meta if key.startswith(META_PREFIX)]:
-                del meta[key]
+            meta.clear()
             meta[REQUESTER_KEY] = answer.requester
             try:
                 result = await call_next(context)
@@ -193,9 +194,11 @@ async def _forward(
 ) -> ToolResult:
     """Send a call to its tool server, with no ``_meta`` of the agent.
 
-    The only reststroke key in ``_meta`` is ``REQUESTER_KEY``: the requester
-    that reststroke recorded, never a value from the agent. No ``_meta`` of
-    the agent passes.
+    The ``_meta`` is ``REQUESTER_KEY``, the requester that reststroke
+    recorded, plus the keys that the link sets for itself, such as its own
+    ``progressToken``. No value of the agent passes, the trace context
+    included: ``build_gate`` turns the FastMCP telemetry off, so the link takes
+    no trace context from the ``reststroke-answer`` call.
 
     When the tool answers, the outcome goes to reststroke. A tool error reaches
     the agent with the text of the tool. A forward that gives no result gives a
@@ -221,7 +224,12 @@ async def _forward(
 
 
 def build_gate(config: GateConfig) -> FastMCP:
-    """Return the gate: one proxy with its middleware for each tool server."""
+    """Return the gate: one proxy with its middleware for each tool server.
+
+    It turns the FastMCP telemetry off for the whole process: with it on, the
+    link to a tool server carries the trace context of the agent in ``_meta``.
+    """
+    fastmcp.settings.telemetry_mode = "off"
     gate = FastMCP("reststroke-gate")
     gate.add_middleware(RequestListMiddleware())
     store = PendingStore()
