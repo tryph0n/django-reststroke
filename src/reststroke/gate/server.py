@@ -5,6 +5,10 @@ tool list, whatever the revision of the agent (``TOOL_SERVER_MODE``). It offers 
 server no sampling, elicitation or roots: the proxy clients declare none, so a
 tool server that asks gets an error and the agent never sees the request.
 
+The session start announces only what the gate serves (``AnnouncementMiddleware``):
+the capability ``tools``, with no sub-capability, and no extension. The gate
+passes no log message of a tool server and sends it no ``logging/setLevel``.
+
 The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
 the field name. The gate asks reststroke for the answer. On "yes" it asks
@@ -20,6 +24,7 @@ the tool ``reststroke-answer``. A handle lives until that deadline (#186).
 
 import json
 import logging
+from importlib.metadata import version
 
 import fastmcp
 from fastmcp import FastMCP
@@ -30,6 +35,12 @@ from fastmcp.server import create_proxy
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyClient
 from fastmcp.tools.base import ToolResult
+from mcp.types import (
+    DiscoverResult,
+    InitializeResult,
+    ServerCapabilities,
+    ToolsCapability,
+)
 
 from reststroke.gate.client import (
     FAILED,
@@ -42,6 +53,7 @@ from reststroke.gate.client import (
 )
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.pending import KeptCall, PendingStore, handle_expired, is_past
+from reststroke.gate.revisions import MODERN_REVISION
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +82,16 @@ PENDING_NEXT = (
     f"Call {ANSWER_TOOL} with this handle later, before the deadline, to learn "
     "if a person accepted the call."
 )
+
+
+def announced_capabilities() -> ServerCapabilities:
+    """Return what the gate announces: the tool list and the calls, nothing else.
+
+    No ``listChanged``: the gate opens a new session to a tool server for each
+    request, so it never gets a change notice, and in 2026-07-28 it refuses
+    ``subscriptions/listen``. No ``logging``: the gate passes no log message.
+    """
+    return ServerCapabilities(tools=ToolsCapability())
 
 
 def tool_transport(server: ToolServer) -> StreamableHttpTransport:
@@ -121,6 +143,43 @@ class RequestListMiddleware(Middleware):
         if context.type == "request" and context.method not in PASSED_REQUESTS:
             raise McpError(code=METHOD_NOT_FOUND, message=REQUEST_REFUSED_TEXT)
         return await call_next(context)
+
+
+class AnnouncementMiddleware(Middleware):
+    """Replace the capabilities that FastMCP announces at the session start.
+
+    FastMCP announces the same features for any server: prompts, resources,
+    logging, change notices and the MCP Apps extension. The gate refuses the
+    requests that use them (``RequestListMiddleware``), so it announces none.
+    The only revision of 2026-07-28 is the one that the gate accepts.
+    """
+
+    async def on_initialize(
+        self,
+        context: MiddlewareContext,
+        call_next: CallNext,
+    ) -> InitializeResult | None:
+        """Give the 2025-11-25 answer the capabilities of the gate."""
+        result = await call_next(context)
+        if result is None:
+            return None
+        return result.model_copy(update={"capabilities": announced_capabilities()})
+
+    async def on_discover(
+        self,
+        context: MiddlewareContext,
+        call_next: CallNext,
+    ) -> DiscoverResult:
+        """Give the 2026-07-28 answer the capabilities and the one revision."""
+        result = await call_next(context)
+        if isinstance(result, dict):
+            result = DiscoverResult.model_validate(result)
+        return result.model_copy(
+            update={
+                "capabilities": announced_capabilities(),
+                "supported_versions": [MODERN_REVISION],
+            }
+        )
 
 
 class GateMiddleware(Middleware):
@@ -230,8 +289,9 @@ def build_gate(config: GateConfig) -> FastMCP:
     link to a tool server carries the trace context of the agent in ``_meta``.
     """
     fastmcp.settings.telemetry_mode = "off"
-    gate = FastMCP("reststroke-gate")
+    gate = FastMCP("reststroke-gate", version=version("django-reststroke"))
     gate.add_middleware(RequestListMiddleware())
+    gate.add_middleware(AnnouncementMiddleware())
     store = PendingStore()
     servers = {server.name: server for server in config.servers}
     for server in config.servers:
@@ -243,6 +303,7 @@ def build_gate(config: GateConfig) -> FastMCP:
                 roots=None,
                 sampling_handler=None,
                 elicitation_handler=None,
+                log_handler=None,
             ),
             name=server.name,
         )

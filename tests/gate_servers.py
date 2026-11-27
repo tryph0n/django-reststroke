@@ -129,7 +129,8 @@ class FakeToolServer:
     ``ask_state`` (an ``input_required`` result, with input requests or with
     only a request state), ``read_input`` (it gives back the input responses
     that it got), and ``ask_client`` (it sends sampling, elicitation
-    and roots requests to the client and gives back an outcome for each).
+    and roots requests to the client and gives back an outcome for each), and
+    ``log_message`` (it sends a log message to the client, then answers).
 
     ``setup``, if given, is called with the FastMCP server before the tools are
     added, to give the server more than tools (resources, prompts).
@@ -235,6 +236,11 @@ class FakeToolServer:
         @mcp.tool
         def read_input(ctx: Context) -> str:
             return json.dumps(ctx.input_responses)
+
+        @mcp.tool
+        async def log_message(ctx: Context) -> str:
+            await ctx.info("log-text-7f3a")
+            return "logged"
 
         @mcp.tool
         async def ask_client(ctx: Context) -> str:
