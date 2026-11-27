@@ -1,7 +1,10 @@
 import logging
 import sys
 
+from starlette.middleware import Middleware
+
 from reststroke.gate.config import ConfigError, load_config
+from reststroke.gate.revisions import RevisionMiddleware
 from reststroke.gate.server import build_gate
 
 logger = logging.getLogger(__name__)
@@ -18,7 +21,11 @@ def main() -> None:
         sys.exit(f"gate not started: {error}")
     logger.info("gate starting on http://%s:%s/mcp", config.host, config.port)
     build_gate(config).run(
-        transport="http", show_banner=False, host=config.host, port=config.port
+        transport="http",
+        show_banner=False,
+        host=config.host,
+        port=config.port,
+        middleware=[Middleware(RevisionMiddleware)],
     )
 
 
