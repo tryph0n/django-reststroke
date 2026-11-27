@@ -176,11 +176,12 @@ def receive_call(
     the tool give the status (no rule waits for a person). A call that does not
     match the arguments that the tool declares, whose arguments nest deeper than
     ``MAX_DEPTH`` (code ``arguments_too_deep``, stored with no arguments), or
-    whose requester is inactive, is refused first, with no rule and no decision: its audit entry holds the
-    code of the reason (#177, #179). So is a call that names a record that the
-    requester cannot see (audit code ``target_not_visible``,
-    ``target_not_found`` or ``target_not_declared``, #181; the gate gets
-    ``target_not_visible`` for the three). Each other call is classed, within the
+    whose requester is inactive, is refused first, with no rule and no decision:
+    its audit entry holds the code of the reason (#177, #179). So is a call that
+    names a record that the requester cannot see (audit code
+    ``target_not_visible``, ``target_not_found`` or ``target_not_declared``, #181;
+    the gate gets ``target_not_visible`` for the three). Each other call is
+    classed, within the
     rights of the requester or above them; an "accept" rule never passes a call
     above them, which waits for a person (#179). A call that an "accept" rule
     passes from an agent with no right to the tool keeps that status, and its

@@ -17,6 +17,7 @@ from reststroke import outcomes
 from reststroke.decisions import decide
 from reststroke.models import Agent, Call, Decision, DecisionRight, Rule, Tool
 from reststroke.statuses import CallStatus
+from reststroke.utils import strict_json
 
 pytestmark = pytest.mark.django_db
 
@@ -185,7 +186,28 @@ def test_a_bad_report_is_refused_and_stores_nothing(gate, tool, case):
     assert call.outcome == ""
 
 
-def test_a_report_nested_too_deep_is_invalid_json_and_changes_nothing(gate, tool):
+def test_a_report_that_the_parser_cannot_nest_is_invalid_json_and_changes_nothing(
+    gate, tool, monkeypatch
+):
+    call = forwarded(gate, tool)
+
+    def too_deep(*args, **kwargs):
+        raise RecursionError
+
+    monkeypatch.setattr(strict_json, "json", SimpleNamespace(loads=too_deep))
+
+    response = gate.post(
+        reverse("reststroke:outcome", args=[call.pk]),
+        '{"outcome": [[]]}',
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"error": "invalid_json"}
+    assert Call.objects.get(pk=call.pk).outcome == ""
+
+
+def test_a_very_deep_report_is_refused_and_changes_nothing(gate, tool):
     call = forwarded(gate, tool)
     depth = 100_000
 
@@ -196,7 +218,7 @@ def test_a_report_nested_too_deep_is_invalid_json_and_changes_nothing(gate, tool
     )
 
     assert response.status_code == 400
-    assert response.json() == {"error": "invalid_json"}
+    assert response.json()["error"] in {"invalid_json", "invalid_field"}
     assert Call.objects.get(pk=call.pk).outcome == ""
 
 

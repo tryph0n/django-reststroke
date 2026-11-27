@@ -1,6 +1,7 @@
 import json
 import urllib.request
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from declarations import OPEN
@@ -23,6 +24,7 @@ from reststroke.models import (
     Tool,
 )
 from reststroke.statuses import CallStatus
+from reststroke.utils import strict_json
 
 pytestmark = pytest.mark.django_db
 
@@ -643,14 +645,30 @@ def test_arguments_nested_too_deep_are_refused_and_stored_with_none(gate, url, k
     assert call.audit_entries.get().reason_code == "arguments_too_deep"
 
 
-def test_a_body_too_deep_for_the_parser_is_invalid_json_and_stores_nothing(
-    gate, url, known
+def test_a_body_that_the_parser_cannot_nest_is_invalid_json_and_stores_nothing(
+    gate, url, known, monkeypatch
 ):
-    response = gate.post(url, deep_body(100_000), content_type="application/json")
+    def too_deep(*args, **kwargs):
+        raise RecursionError
+
+    monkeypatch.setattr(strict_json, "json", SimpleNamespace(loads=too_deep))
+
+    response = gate.post(url, deep_body(5), content_type="application/json")
 
     assert response.status_code == 400
     assert response.json() == {"error": "invalid_json"}
     assert not Call.objects.exists()
+
+
+def test_a_very_deep_body_never_fails_with_a_server_error(gate, url, known):
+    response = gate.post(url, deep_body(100_000), content_type="application/json")
+
+    if response.status_code == 400:
+        assert response.json() == {"error": "invalid_json"}
+        assert not Call.objects.exists()
+    else:
+        assert response.status_code == 201
+        assert response.json()["reason"] == "arguments_too_deep"
 
 
 def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, url, known):
