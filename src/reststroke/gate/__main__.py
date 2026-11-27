@@ -1,8 +1,6 @@
 import logging
 import sys
 
-from starlette.middleware import Middleware
-
 from reststroke.gate.config import ConfigError, load_config
 from reststroke.gate.revisions import RevisionMiddleware
 from reststroke.gate.server import build_gate
@@ -25,7 +23,9 @@ def main() -> None:
         show_banner=False,
         host=config.host,
         port=config.port,
-        middleware=[Middleware(RevisionMiddleware)],
+        # The Starlette app of FastMCP reads each middleware as (class, args,
+        # kwargs), so the gate needs no import of Starlette.
+        middleware=[(RevisionMiddleware, (), {})],
     )
 
 

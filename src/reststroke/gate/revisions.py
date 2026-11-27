@@ -1,74 +1,151 @@
 """The MCP revisions that the gate accepts from an agent.
 
 The gate accepts MCP 2025-11-25, which starts with ``initialize``, and MCP
-2026-07-28, which carries the revision in each request. ``mcp`` also knows the
-older revisions ``OLDER_REVISIONS``, and no test runs them (ADR-004).
+2026-07-28, which carries the revision in each request: ``ACCEPTED_REVISIONS``,
+which each check uses, so that the lists of ``mcp`` decide nothing (ADR-004).
 ``RevisionMiddleware`` is an ASGI middleware around the HTTP app of the gate:
 
-- An ``initialize`` that offers an older revision gets ``SESSION_REVISION``: the
-  middleware changes the offered revision before the library reads it, so the
-  answer and the session of the library agree.
-- A request whose ``MCP-Protocol-Version`` header names an older revision gets
-  ``400 Bad Request`` and reaches no tool server.
+- A request whose ``MCP-Protocol-Version`` header names another revision gets
+  ``UnsupportedProtocolVersionError`` (-32022, HTTP 400) with ``supported``
+  equal to ``[MODERN_REVISION]``, and reaches no tool server. A plain 400 would
+  make a client that speaks both forms treat the gate as a server of the older
+  form.
+- An ``initialize`` that offers another revision offers ``SESSION_REVISION``
+  instead: the middleware changes the request before the library reads it,
+  because the library takes the revision of the session from the request.
 
-A request in the form of 2026-07-28 with an unknown revision is answered by
-``mcp`` with ``UnsupportedProtocolVersionError`` (-32022), which a client that
-speaks both forms needs: a plain 400 would make it treat the gate as a server
-of the older form.
+A body that the middleware cannot use passes on unchanged, so that the library
+gives its own answer: a body over ``BODY_LIMIT``, a body that is not JSON, or
+an offered revision that is not a string.
 """
 
 import json
-from collections.abc import Iterable
+from collections import deque
+from collections.abc import Awaitable, Callable, Iterable, MutableMapping
+from typing import Any
 
-from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+type Message = MutableMapping[str, Any]
+type Scope = MutableMapping[str, Any]
+type Receive = Callable[[], Awaitable[Message]]
+type Send = Callable[[Message], Awaitable[None]]
+type ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
+type Headers = Iterable[tuple[bytes, bytes]]
 
 SESSION_REVISION = "2025-11-25"
-OLDER_REVISIONS = frozenset({"2024-11-05", "2025-03-26", "2025-06-18"})
+MODERN_REVISION = "2026-07-28"
+ACCEPTED_REVISIONS = (SESSION_REVISION, MODERN_REVISION)
+# The body limit of mcp 2.3.0 (DEFAULT_MAX_REQUEST_BODY_SIZE in
+# mcp/server/transport_security.py), which FastMCP 4.2.6 does not change.
+BODY_LIMIT = 4 * 1024 * 1024
 VERSION_HEADER = b"mcp-protocol-version"
-INVALID_REQUEST = -32600  # The JSON-RPC 2.0 error code.
-REVISION_REFUSED_TEXT = "The gate does not accept this MCP protocol version."
+UNSUPPORTED_PROTOCOL_VERSION = -32022  # The MCP 2026-07-28 error code.
 
 
-def header_revision(scope: Scope) -> str | None:
-    """Return the value of the ``MCP-Protocol-Version`` header, if any."""
-    for name, value in scope["headers"]:
-        if name == VERSION_HEADER:
+def refused_revision(headers: Headers) -> str | None:
+    """Return the first ``MCP-Protocol-Version`` value outside the list, if any."""
+    for name, value in headers:
+        if name == VERSION_HEADER and value.decode("latin-1") not in ACCEPTED_REVISIONS:
             return value.decode("latin-1")
     return None
 
 
-def with_session_revision(body: bytes) -> bytes:
-    """Return ``body`` with an older offered revision of ``initialize`` replaced.
+async def refuse(send: Send, revision: str) -> None:
+    """Send the ``UnsupportedProtocolVersionError`` for ``revision``.
 
-    Any other body is returned as it is.
+    The header check runs before the body is read, so the id is not known.
+    """
+    error = {
+        "code": UNSUPPORTED_PROTOCOL_VERSION,
+        "message": "Unsupported protocol version",
+        "data": {"supported": [MODERN_REVISION], "requested": revision},
+    }
+    body = json.dumps({"jsonrpc": "2.0", "id": None, "error": error}).encode()
+    headers = [
+        (b"content-type", b"application/json"),
+        (b"content-length", str(len(body)).encode()),
+    ]
+    await send({"type": "http.response.start", "status": 400, "headers": headers})
+    await send({"type": "http.response.body", "body": body})
+
+
+def over_limit(headers: Headers) -> bool:
+    """Return whether the ``Content-Length`` header is over ``BODY_LIMIT``."""
+    for name, value in headers:
+        if name == b"content-length":
+            try:
+                return int(value) > BODY_LIMIT
+            except ValueError:
+                return False
+    return False
+
+
+def rewritten_initialize(body: bytes) -> bytes | None:
+    """Return ``body`` offering ``SESSION_REVISION``, or None to keep it.
+
+    Only an ``initialize`` that offers another revision, as a string, changes.
     """
     try:
         message = json.loads(body)
-    except ValueError:
-        return body
-    if not isinstance(message, dict) or message.get("method") != "initialize":
-        return body
-    params = message.get("params")
-    if not isinstance(params, dict) or params.get("protocolVersion") not in (
-        OLDER_REVISIONS
-    ):
-        return body
-    params["protocolVersion"] = SESSION_REVISION
-    return json.dumps(message).encode()
+        params = message.get("params") if isinstance(message, dict) else None
+        if (
+            not isinstance(params, dict)
+            or message.get("method") != "initialize"
+            or not isinstance(params.get("protocolVersion"), str)
+            or params["protocolVersion"] == SESSION_REVISION
+        ):
+            return None
+        params["protocolVersion"] = SESSION_REVISION
+        return json.dumps(message).encode()
+    except (ValueError, RecursionError):
+        # A long integer raises ValueError, a deep nesting RecursionError.
+        return None
 
 
-async def read_body(receive: Receive) -> bytes:
-    """Read the whole request body."""
-    chunks = []
-    more = True
-    while more:
+async def read_within_limit(receive: Receive) -> tuple[list[Message], bool]:
+    """Read the request until its body ends or passes ``BODY_LIMIT``.
+
+    Return the messages read, and whether they hold the whole body.
+    """
+    messages = []
+    size = 0
+    while True:
         message = await receive()
+        messages.append(message)
         if message["type"] != "http.request":
-            break
-        chunks.append(message.get("body", b""))
-        more = message.get("more_body", False)
-    return b"".join(chunks)
+            return messages, False
+        size += len(message.get("body", b""))
+        if size > BODY_LIMIT:
+            return messages, False
+        if not message.get("more_body", False):
+            return messages, True
+
+
+def with_session_revision(
+    scope: Scope, messages: list[Message]
+) -> tuple[Scope, list[Message]]:
+    """Return the request with its ``initialize`` offering ``SESSION_REVISION``.
+
+    Any other request is returned as it is.
+    """
+    body = rewritten_initialize(b"".join(m.get("body", b"") for m in messages))
+    if body is None:
+        return scope, messages
+    headers = [(n, v) for n, v in scope["headers"] if n != b"content-length"]
+    headers.append((b"content-length", str(len(body)).encode()))
+    message = {"type": "http.request", "body": body, "more_body": False}
+    return {**scope, "headers": headers}, [message]
+
+
+def replay(messages: list[Message], receive: Receive) -> Receive:
+    """Return a ``receive`` that gives ``messages``, then the next messages."""
+    waiting = deque(messages)
+
+    async def next_message() -> Message:
+        if waiting:
+            return waiting.popleft()
+        return await receive()
+
+    return next_message
 
 
 class RevisionMiddleware:
@@ -82,40 +159,14 @@ class RevisionMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        if header_revision(scope) in OLDER_REVISIONS:
-            response = JSONResponse(
-                {
-                    "jsonrpc": "2.0",
-                    "id": None,
-                    "error": {
-                        "code": INVALID_REQUEST,
-                        "message": REVISION_REFUSED_TEXT,
-                    },
-                },
-                status_code=400,
-            )
-            await response(scope, receive, send)
+        revision = refused_revision(scope["headers"])
+        if revision is not None:
+            await refuse(send, revision)
             return
-        if scope["method"] != "POST":
+        if scope["method"] != "POST" or over_limit(scope["headers"]):
             await self.app(scope, receive, send)
             return
-        body = with_session_revision(await read_body(receive))
-        scope = {**scope, "headers": replace_length(scope["headers"], len(body))}
-        sent = False
-
-        async def replay() -> Message:
-            nonlocal sent
-            if sent:
-                return await receive()
-            sent = True
-            return {"type": "http.request", "body": body, "more_body": False}
-
-        await self.app(scope, replay, send)
-
-
-def replace_length(
-    headers: Iterable[tuple[bytes, bytes]], length: int
-) -> list[tuple[bytes, bytes]]:
-    """Return ``headers`` with the ``content-length`` set to ``length``."""
-    kept = [(name, value) for name, value in headers if name != b"content-length"]
-    return [*kept, (b"content-length", str(length).encode())]
+        messages, whole = await read_within_limit(receive)
+        if whole:
+            scope, messages = with_session_revision(scope, messages)
+        await self.app(scope, replay(messages, receive), send)
