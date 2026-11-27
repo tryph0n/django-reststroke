@@ -18,7 +18,19 @@ from reststroke.models import (
     Rule,
     Tool,
 )
-from reststroke.rights import agent_has_right, can_make_call, target_refusal
+from reststroke.rights import (
+    DECLARATION_CHANGED,
+    NO_RIGHT_TO_DECIDE,
+    OWN_CALL_ABOVE_RIGHTS,
+    OWN_CALL_RESERVED,
+    REQUESTER_RIGHT_LOST,
+    TARGET_NOT_DECLARED,
+    TARGET_NOT_FOUND,
+    TARGET_NOT_VISIBLE,
+    agent_has_right,
+    can_make_call,
+    target_refusal,
+)
 from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
@@ -45,6 +57,20 @@ AGENT_WITHOUT_RIGHT = "agent_without_right"
 # The requester made as many calls above their rights today as the host allows.
 DAILY_LIMIT_REACHED = "daily_limit_reached"
 DEFAULT_DAILY_LIMIT = 1000
+# The code that the gate gets in place of each code of COARSE_CODES. It is never
+# stored: it has no label and no audit entry.
+NOT_ALLOWED = "not_allowed"
+# The codes that tell a fact about a named person: an account state or a right.
+COARSE_CODES = frozenset(
+    {
+        INACTIVE_REQUESTER,
+        REQUESTER_RIGHT_LOST,
+        NO_RIGHT_TO_DECIDE,
+        DAILY_LIMIT_REACHED,
+        OWN_CALL_RESERVED,
+        OWN_CALL_ABOVE_RIGHTS,
+    }
+)
 # How long a call waits for a person when RESTSTROKE_DEADLINE_SECONDS is unset.
 DEFAULT_DEADLINE_SECONDS = 24 * 60 * 60
 
@@ -271,3 +297,26 @@ def receive_call(
             fingerprint=call.fingerprint if call.status == CallStatus.ACCEPTED else "",
         )
     return call
+
+
+def public_reason(code: str, tool: Tool | None) -> str:
+    """Return the reason that the gate gets for a stored reason code.
+
+    The three target codes give ``TARGET_NOT_VISIBLE``, so the gate cannot tell
+    a missing record from an invisible one. So does ``DECLARATION_CHANGED``, but
+    only for a tool that declares a ``target`` argument: for another tool it is
+    a fact about the tool, as a removed tool is, and stays as it is. The codes
+    of ``COARSE_CODES`` give ``NOT_ALLOWED``, so a key that names a requester
+    learns no state or right of an account. Any other code is returned as is.
+    The audit entry keeps the stored code.
+    """
+    if code in (TARGET_NOT_FOUND, TARGET_NOT_DECLARED):
+        return TARGET_NOT_VISIBLE
+    if code == DECLARATION_CHANGED:
+        declares_target = tool is not None and any(
+            declared.get("target") is True for declared in tool.arguments.values()
+        )
+        return TARGET_NOT_VISIBLE if declares_target else code
+    if code in COARSE_CODES:
+        return NOT_ALLOWED
+    return code

@@ -24,6 +24,7 @@ pytestmark = pytest.mark.django_db
 
 ANSWERS_TO_THE_GATE_ONLY = {
     "INVALID_CHARACTER",
+    "NOT_ALLOWED",
     "UNKNOWN_AGENT",
     "UNKNOWN_REQUESTER",
     "UNKNOWN_TOOL",

@@ -14,7 +14,7 @@ from django.utils.html import escape
 from scripted_agent.script import find_instruction
 
 from reststroke.activations import ActivationRefused, activate_rule
-from reststroke.arrivals import INACTIVE_REQUESTER
+from reststroke.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import AuditEntry, Call, CallRight, Decision, Rule, Tool
 from reststroke.rights import (
@@ -395,7 +395,11 @@ def test_the_forward_checks_the_current_rights_after_the_acceptance(
     set_right(name, right, held=True)
     passed = forward(gate, second)
 
-    assert refused == {"call": str(first.pk), "answer": "no", "reason": code}
+    assert refused == {
+        "call": str(first.pk),
+        "answer": "no",
+        "reason": NOT_ALLOWED,
+    }
     assert Call.objects.get(pk=first.pk).status == CallStatus.REFUSED
     entry = first.audit_entries.order_by("pk").last()
     assert (entry.old_status, entry.new_status, entry.reason_code) == (
