@@ -1,0 +1,68 @@
+"""The kind of a character that a text argument can refuse.
+
+The format ranges are fixed: they are the Unicode ``Cf`` characters and the
+``Default_Ignorable_Code_Point`` code points of Unicode 18.0, so the answer does
+not follow the Unicode version of the host's Python. A code point that Unicode
+reserves for future format characters (U+2065, U+FFF0 to U+FFF8, U+E0000 to
+U+E0FFF) is in the list, assigned or not. Any other unassigned code point is not.
+"""
+
+from bisect import bisect_right
+
+CONTROL = "control"
+FORMAT = "format"
+BIDI = "bidi"
+
+# The Unicode Bidi_Control set: they can make a reader see another order of text.
+_BIDI = frozenset(
+    chr(code)
+    for code in (0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))
+)
+# Category Cc, and line separator and paragraph separator (category Zl and Zp),
+# which show as line breaks.
+_CONTROL_RANGES = ((0x0000, 0x001F), (0x007F, 0x009F), (0x2028, 0x2029))
+# Cf and Default_Ignorable_Code_Point of Unicode 18.0, sorted and not overlapping.
+_FORMAT_RANGES = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x0600, 0x0605),
+    (0x061C, 0x061C),
+    (0x06DD, 0x06DD),
+    (0x070F, 0x070F),
+    (0x0890, 0x0891),
+    (0x08E2, 0x08E2),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFFB),
+    (0x110BD, 0x110BD),
+    (0x110CD, 0x110CD),
+    (0x13430, 0x1343F),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+
+
+def _in(ranges: tuple[tuple[int, int], ...], code: int) -> bool:
+    index = bisect_right(ranges, (code, 0x10FFFF)) - 1
+    return index >= 0 and ranges[index][0] <= code <= ranges[index][1]
+
+
+def kind_of(character: str) -> str | None:
+    """Return ``control``, ``format`` or ``bidi`` for a refusable character, else None."""
+    if character in _BIDI:
+        return BIDI
+    code = ord(character)
+    if _in(_CONTROL_RANGES, code):
+        return CONTROL
+    if _in(_FORMAT_RANGES, code):
+        return FORMAT
+    return None

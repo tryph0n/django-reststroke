@@ -61,7 +61,8 @@ REASON_LABELS = {
     UNKNOWN_TYPE: _("The declaration of the arguments of the tool is broken"),
     TEXT_TOO_LONG: _("A text argument is longer than the tool allows"),
     CHARACTER_NOT_ALLOWED: _(
-        "A text argument has a control or format character that the tool does not allow"
+        "A text argument has an invisible, control or direction-changing character "
+        "that the tool does not allow"
     ),
     UNSTORABLE_CHARACTER: _(
         "The call has U+0000 or a surrogate code point, which cannot be stored"
