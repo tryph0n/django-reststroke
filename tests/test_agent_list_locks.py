@@ -1,0 +1,159 @@
+"""A change of the list of an agent and an arrival at the same moment (#267)."""
+
+import threading
+
+import pytest
+from agents import agent_key, make_agent
+from declarations import OPEN
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.db import connections, transaction
+from requesters import make_requester
+from tools import reviewed_tool
+
+from reststroke.arrivals import receive_call
+from reststroke.models import Agent, Call
+from reststroke.statuses import CallStatus
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+@pytest.fixture
+def tool():
+    return reviewed_tool(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
+
+
+def arrive(origin):
+    return receive_call(
+        agent_key=agent_key("assistant"),
+        requester="requester",
+        server="docs",
+        tool="search",
+        session_reference="s",
+        origin_reference=origin,
+    )
+
+
+def run_together(monkeypatch, pause, change):
+    """Run an arrival and ``change()`` at once; the arrival waits after its list read.
+
+    The arrival stops after its second read of the list, inside its transaction,
+    for ``pause`` seconds, and ``change()`` starts then. Return the call of the
+    arrival and the errors of both threads.
+    """
+    second_read = threading.Event()
+    read = Agent.may_act_for
+    reads = []
+
+    def pause_after_the_second_read(self, who):
+        allowed = read(self, who)
+        if threading.current_thread().name == "arrival":
+            reads.append(allowed)
+            if len(reads) == 2:
+                second_read.set()
+                threading.Event().wait(pause)
+        return allowed
+
+    monkeypatch.setattr(Agent, "may_act_for", pause_after_the_second_read)
+    result = {}
+
+    def guarded(name, function):
+        try:
+            if name == "change":
+                assert second_read.wait(timeout=10)
+            result[name] = function()
+        except Exception as error:  # noqa: BLE001
+            result[f"{name}-error"] = repr(error)[:200]
+        finally:
+            connections.close_all()
+
+    threads = [
+        threading.Thread(
+            target=guarded, args=("arrival", lambda: arrive("o-2")), name="arrival"
+        ),
+        threading.Thread(target=guarded, args=("change", change), name="change"),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    return result
+
+
+def list_through_the_group(agent, requester):
+    group = Group.objects.create(name="listed")
+    requester.groups.add(group)
+    agent.requester_groups.set([group])
+    agent.requesters.clear()
+    return group
+
+
+def leave_as_person(agent, requester, group):
+    agent.requesters.remove(requester)
+
+
+def leave_the_group(agent, requester, group):
+    requester.groups.remove(group)
+
+
+def leave_with_a_clear(agent, requester, group):
+    requester.groups.clear()
+
+
+def group_is_deleted(agent, requester, group):
+    group.delete()
+
+
+@pytest.mark.parametrize(
+    "leave",
+    [leave_as_person, leave_the_group, leave_with_a_clear, group_is_deleted],
+    ids=["person", "leaves-group", "leaves-with-clear", "group-deleted"],
+)
+def test_a_call_stored_while_the_requester_leaves_the_list_is_refused(
+    tool, monkeypatch, leave
+):
+    agent = make_agent()
+    requester = make_requester(tool)
+    group = list_through_the_group(agent, requester)
+    if leave is leave_as_person:
+        agent.requesters.set([requester])
+        agent.requester_groups.clear()
+
+    def change():
+        leave(
+            Agent.objects.get(pk=agent.pk),
+            get_user_model().objects.get(pk=requester.pk),
+            group,
+        )
+
+    result = run_together(monkeypatch, 1, change)
+
+    assert [key for key in result if key.endswith("error")] == []
+    call = Call.objects.get(pk=result["arrival"].pk)
+    assert call.status == CallStatus.REFUSED
+    assert call.audit_entries.last().reason_code == "requester_left_list"
+    assert not agent.may_act_for(requester)
+
+
+def test_the_page_of_a_person_and_an_arrival_above_rights_do_not_deadlock(
+    tool, monkeypatch
+):
+    agent = make_agent()
+    requester = get_user_model().objects.create_user("requester")
+    group = list_through_the_group(agent, requester)
+    assert arrive("o-1").status == CallStatus.PENDING
+
+    def user_page():
+        with transaction.atomic():
+            user = get_user_model().objects.get(pk=requester.pk)
+            user.save()
+            user.groups.remove(group)
+
+    result = run_together(monkeypatch, 1.5, user_page)
+
+    assert [key for key in result if key.endswith("error")] == []
+    call = Call.objects.get(pk=result["arrival"].pk)
+    assert call.rights_class == Call.RightsClass.ABOVE
+    assert call.status == CallStatus.REFUSED

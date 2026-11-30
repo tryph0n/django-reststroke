@@ -121,6 +121,17 @@ def waiting_deadline(call: Call) -> datetime:
     )
 
 
+def _lock_requester(requester: AbstractUser) -> None:
+    """Lock the row of the requester until the end of the transaction.
+
+    The lock does not cover the key of the row (``FOR NO KEY UPDATE``): the
+    deferred foreign key checks of a concurrent arrival of the same requester
+    take ``FOR KEY SHARE`` on the row at commit, and a stronger lock would
+    deadlock with them. A second call in the same transaction waits for nothing.
+    """
+    type(requester)._default_manager.select_for_update(no_key=True).get(pk=requester.pk)
+
+
 def _daily_limit_reached(requester: AbstractUser) -> bool:
     """Return whether the requester used up the calls above their rights today.
 
@@ -129,16 +140,13 @@ def _daily_limit_reached(requester: AbstractUser) -> bool:
     classed above the rights: a call refused at entry has no class, so it does
     not count, and neither does a call within the rights. The row of the
     requester is locked until the end of the transaction, so two calls of this
-    requester at the same moment cannot both pass the last call of the limit.
-    The lock does not cover the key of the row (``FOR NO KEY UPDATE``): the
-    deferred foreign key checks of a concurrent arrival of the same requester
-    take ``FOR KEY SHARE`` on the row at commit, and a stronger lock would
-    deadlock with them.
+    requester at the same moment cannot both pass the last call of the limit
+    (``_lock_requester()``).
     """
     limit = getattr(
         settings, "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", DEFAULT_DAILY_LIMIT
     )
-    type(requester)._default_manager.select_for_update(no_key=True).get(pk=requester.pk)
+    _lock_requester(requester)
     used = Call.objects.filter(
         requester=requester,
         rights_class=Call.RightsClass.ABOVE,
@@ -343,6 +351,12 @@ def receive_call(
             refusal = check_arguments(found_tool.arguments, call_arguments)
         if refusal == UNSTORABLE_CHARACTER or found_tool is None:
             call_arguments = visible(call_arguments)
+        # Locks come in one order on every path: the requester row, then the agent
+        # row, then the calls. A change of the groups of a person from the user
+        # page holds the user row before it locks the agents (#267). Only a call
+        # above the rights locks the requester (``_daily_limit_reached()``).
+        if found_tool is not None and not can_make_call(found_requester, found_tool):
+            _lock_requester(found_requester)
         # After the checks that make the arguments storable, and before the others.
         agent_refusal = _agent_refusal(found_agent, agent_key)
         if agent_refusal is not None:

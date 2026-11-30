@@ -13,7 +13,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import transaction
-from django.db.models.signals import m2m_changed, post_delete
+from django.db.models.signals import m2m_changed, post_delete, pre_delete
 
 from reststroke.arrivals import REQUESTER_LEFT_LIST
 from reststroke.models import Agent, Call
@@ -24,28 +24,29 @@ LEFT = ("post_remove", "post_clear")
 
 
 def refuse_calls_outside_the_list(
-    agent_ids: Iterable[Any] | None = None, requester_ids: Iterable[Any] | None = None
+    agent_ids: Iterable[Any], requester_ids: Iterable[Any] | None = None
 ) -> None:
     """Refuse the open calls whose requester the list of their agent does not name.
 
-    The search is limited to ``agent_ids`` and to ``requester_ids`` when they are
-    given. Each agent that has such a call is locked first, in order, in the
-    transaction of the change of the list. The arrival of a call reads the agent
-    under a shared lock and then reads the list again, so a call that arrives
-    while the list changes either waits for this lock and is refused by its own
-    read, or is stored first and is refused here (#267).
+    The search is limited to the agents ``agent_ids``, and to ``requester_ids``
+    when they are given. Each of these agents is locked first, in pk order,
+    whether or not it has an open call yet, in the transaction of the change of
+    the list, and the open calls are read in a later statement. The arrival
+    reads the agent under a shared lock and then reads the list again, so a call
+    that arrives while the list changes either is stored before this lock is
+    free, and is refused here, or waits for this lock and is refused by its own
+    read (#267).
     """
-    open_calls = Call.objects.filter(status__in=OPEN)
-    if agent_ids is not None:
-        open_calls = open_calls.filter(agent__in=agent_ids)
-    if requester_ids is not None:
-        open_calls = open_calls.filter(requester__in=requester_ids)
     with transaction.atomic():
-        concerned = open_calls.values_list("agent", flat=True).distinct()
-        agents = Agent.objects.select_for_update().filter(pk__in=concerned)
+        agents = Agent.objects.select_for_update().filter(pk__in=list(agent_ids))
         for agent in agents.order_by("pk"):
-            calls = open_calls.filter(agent=agent).select_related("requester")
-            requesters = {call.requester_id: call.requester for call in calls}
+            calls = Call.objects.filter(agent=agent, status__in=OPEN)
+            if requester_ids is not None:
+                calls = calls.filter(requester__in=list(requester_ids))
+            requesters = {
+                call.requester_id: call.requester
+                for call in calls.select_related("requester")
+            }
             outside = [
                 pk
                 for pk, requester in requesters.items()
@@ -55,10 +56,19 @@ def refuse_calls_outside_the_list(
                 agent._refuse_open_calls(REQUESTER_LEFT_LIST, outside)
 
 
+def _listing(group_ids: Iterable[Any]) -> list[Any]:
+    """Return the pk of each agent whose list holds one of the groups."""
+    return list(
+        Agent.objects.filter(requester_groups__in=list(group_ids)).values_list(
+            "pk", flat=True
+        )
+    )
+
+
 def _list_changed(sender: Any, instance: Any, action: str, **kwargs: Any) -> None:
     """Refuse the open calls of the agent when its requesters or groups shrink."""
     if action in LEFT:
-        refuse_calls_outside_the_list(agent_ids=[instance.pk])
+        refuse_calls_outside_the_list([instance.pk])
 
 
 def _groups_of_person_changed(
@@ -66,22 +76,33 @@ def _groups_of_person_changed(
 ) -> None:
     """Refuse the open calls of a person who left a group of an agent list.
 
-    ``user.groups.remove()`` gives the person; ``group.user_set.remove()`` gives
-    the group, so the agents that list the group are searched.
+    ``user.groups.remove()`` gives the person and the groups; ``clear()`` gives
+    no group, so ``pre_clear`` keeps them. ``group.user_set.remove()`` gives the
+    group, so the agents that list it are searched.
     """
-    if action not in LEFT:
+    if reverse:
+        if action in LEFT:
+            refuse_calls_outside_the_list(_listing([instance.pk]))
         return
-    if not reverse:
-        refuse_calls_outside_the_list(requester_ids=[instance.pk])
-    else:
-        refuse_calls_outside_the_list(
-            agent_ids=Agent.objects.filter(requester_groups=instance).values("pk")
+    if action == "pre_clear":
+        instance._reststroke_left_groups = list(
+            instance.groups.values_list("pk", flat=True)
         )
+    elif action in LEFT:
+        left = pk_set
+        if action == "post_clear":
+            left = instance.__dict__.pop("_reststroke_left_groups", [])
+        refuse_calls_outside_the_list(_listing(left), requester_ids=[instance.pk])
 
 
-def _group_deleted(sender: Any, **kwargs: Any) -> None:
-    """Refuse the open calls that a deleted group was the only reason to allow."""
-    refuse_calls_outside_the_list()
+def _group_to_delete(sender: Any, instance: Group, **kwargs: Any) -> None:
+    """Keep the agents that list the group, while the through rows still exist."""
+    instance._reststroke_listing = _listing([instance.pk])
+
+
+def _group_deleted(sender: Any, instance: Group, **kwargs: Any) -> None:
+    """Refuse the open calls that the deleted group was the only reason to allow."""
+    refuse_calls_outside_the_list(instance.__dict__.pop("_reststroke_listing", []))
 
 
 m2m_changed.connect(
@@ -96,5 +117,8 @@ m2m_changed.connect(
     _groups_of_person_changed,
     sender=get_user_model().groups.through,
     dispatch_uid="reststroke_groups_of_person",
+)
+pre_delete.connect(
+    _group_to_delete, sender=Group, dispatch_uid="reststroke_group_to_delete"
 )
 post_delete.connect(_group_deleted, sender=Group, dispatch_uid="reststroke_group")
