@@ -386,12 +386,23 @@ def test_an_empty_field_is_refused_before_reststroke(stub, docs, web, field):
 
 
 def test_reststroke_error_codes_stay_in_the_gate(stub, docs, web):
-    stub.set_route("POST", "/calls/", 400, {"error": "unknown_requester"})
+    stub.set_route("POST", "/calls/", 400, {"error": "unknown_agent"})
 
     result = call_gate(make_config(stub.url, docs, web))
 
     assert agent_text(result) == REFUSAL
-    assert "unknown_requester" not in "".join(texts(result))
+    assert "unknown_agent" not in "".join(texts(result))
+
+
+def test_an_unknown_requester_looks_like_a_requester_outside_the_list(stub, docs, web):
+    refused = {"call": "42", "answer": "no", "reason": "not_allowed"}
+    stub.set_route("POST", "/calls/", 201, refused)
+    outside = agent_text(call_gate(make_config(stub.url, docs, web)))
+    stub.set_route("POST", "/calls/", 400, {"error": "unknown_requester"})
+
+    unknown = agent_text(call_gate(make_config(stub.url, docs, web)))
+
+    assert unknown == outside == {"answer": "no", "reason": "not_allowed"}
 
 
 def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):

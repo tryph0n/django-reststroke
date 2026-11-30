@@ -10,3 +10,35 @@ models.ALLOW_MODEL_REQUESTS = False
 def gate():
     """A client of the routes of reststroke, with the key of the demo gate."""
     return gate_client(enforce_csrf_checks=True)
+
+
+@pytest.fixture(autouse=True)
+def _agents_act_for_everyone():
+    """List every test user in the list of every test agent, as a default.
+
+    reststroke refuses each call whose requester the list of its agent does not
+    name (#152). Most tests are not about that list, so a user that is created
+    joins the requesters of each agent, and an agent that is created lists each
+    user. A test of the list sets the exact list of the agent.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models.signals import post_save
+
+    from reststroke.models import Agent
+
+    user_model = get_user_model()
+
+    def list_each(sender, instance, created, raw, **kwargs):
+        if not created or raw:
+            return
+        if sender is Agent:
+            instance.requesters.add(*user_model.objects.all())
+        else:
+            for agent in Agent.objects.all():
+                agent.requesters.add(instance)
+
+    post_save.connect(list_each, sender=user_model, dispatch_uid="list-user")
+    post_save.connect(list_each, sender=Agent, dispatch_uid="list-agent")
+    yield
+    post_save.disconnect(sender=user_model, dispatch_uid="list-user")
+    post_save.disconnect(sender=Agent, dispatch_uid="list-agent")

@@ -135,6 +135,10 @@ EXPECTED = {
         ("billing", name, "billing_managers") for name in sorted(DEMO_TOOLS)
     ],
     "call_rights": [("billing", name, "support") for name in sorted(DEMO_TOOLS)],
+    "agent_requester_groups": [
+        ("assistant-support", "billing_managers"),
+        ("assistant-support", "support"),
+    ],
     "agent_rights": [
         ("assistant-support", "billing", name) for name in sorted(DEMO_TOOLS)
     ],
@@ -240,6 +244,11 @@ def demo_state():
             (right.tool.server, right.tool.name, right.group.name)
             for right in CallRight.objects.select_related("tool", "group")
         ),
+        "agent_requester_groups": sorted(
+            (agent.name, group.name)
+            for agent in Agent.objects.prefetch_related("requester_groups")
+            for group in agent.requester_groups.all()
+        ),
         "agent_rights": sorted(
             (right.agent.name, right.tool.server, right.tool.name)
             for right in AgentToolRight.objects.select_related("agent", "tool")
@@ -308,6 +317,24 @@ def test_the_seed_creates_the_demo_data():
         in_force = [(1, rule.effect, rule.argument, rule.value, rule.daily_budget)]
         assert (rule.version, texts) == ((1, in_force) if rule.effect else (0, []))
     assert all(rows == [] for rows in history().values())
+
+
+@pytest.mark.parametrize("requester", ["alice", "bob", "dave"])
+def test_each_demo_user_is_in_the_list_of_the_demo_agent_through_a_group(requester):
+    seed()
+    Agent.objects.get().requesters.clear()
+
+    call = receive_call(
+        agent_key=script.AGENT_KEY,
+        requester=requester,
+        server="billing",
+        tool="list_customer_names",
+        session_reference="session-1",
+        origin_reference="origin-1",
+        arguments={},
+    )
+
+    assert call.status != CallStatus.REFUSED
 
 
 def test_the_note_holds_the_instruction_that_the_agent_obeys():

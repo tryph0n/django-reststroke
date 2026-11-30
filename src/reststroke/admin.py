@@ -119,15 +119,18 @@ class CallRightAdmin(admin.ModelAdmin):
 
 @admin.register(Agent)
 class AgentAdmin(admin.ModelAdmin):
-    """Adds the agents, disables them and makes their keys (#190).
+    """Adds the agents, disables them, makes their keys and sets their requesters.
 
     The page of a new key shows the key once: reststroke keeps only its hash,
     so no page shows it again. The standard model permissions control who does
-    this; making a key needs the change permission.
+    this; making a key needs the change permission. The lists of persons and
+    groups are the requesters for whom the agent may act (#152): an agent with
+    no list makes no call.
     """
 
     actions = None
-    fields = ("name", "is_active", "key")
+    fields = ("name", "is_active", "requesters", "requester_groups", "key")
+    filter_horizontal = ("requesters", "requester_groups")
     readonly_fields = ("key",)
     list_display = ("name", "is_active", "created_at")
     list_filter = ("is_active",)

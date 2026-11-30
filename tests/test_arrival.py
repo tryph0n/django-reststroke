@@ -225,7 +225,10 @@ NOBODY = [
 INVALID = (
     [("session_reference", None), ("origin_reference", None)]
     + [(key, "") for key in ("session_reference", "origin_reference")]
-    + [(key, "x" * 256) for key in ("session_reference", "origin_reference")]
+    + [
+        (key, "x" * 256)
+        for key in ("session_reference", "origin_reference", "server", "tool")
+    ]
     + [
         ("arguments", [1]),
         ("justification", 5),

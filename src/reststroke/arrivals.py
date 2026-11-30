@@ -59,6 +59,9 @@ ARGUMENTS_TOO_DEEP = "arguments_too_deep"
 UNKNOWN_AGENT = "unknown_agent"
 # The agent of the key is disabled. Its call is refused before the rules (#190).
 AGENT_DISABLED = "agent_disabled"
+# The list of the agent does not name the requester, as a person or through a
+# group, or the agent has no list (#152).
+REQUESTER_NOT_ALLOWED = "requester_not_allowed"
 # No user has this user name.
 UNKNOWN_REQUESTER = "unknown_requester"
 # No tool has this server and name.
@@ -77,8 +80,12 @@ DEFAULT_DAILY_LIMIT = 1000
 # stored: it has no label and no audit entry.
 NOT_ALLOWED = "not_allowed"
 # The codes that tell a fact about a named person: an account state or a right.
+# ``REQUESTER_NOT_ALLOWED`` is one of them so that the gate gets, for a requester
+# outside the list of the agent, the answer that it gets for an unknown requester
+# (``reststroke.gate.client``).
 COARSE_CODES = frozenset(
     {
+        REQUESTER_NOT_ALLOWED,
         INACTIVE_REQUESTER,
         REQUESTER_RIGHT_LOST,
         NO_RIGHT_TO_DECIDE,
@@ -242,8 +249,12 @@ def receive_call(
 
     The agent of ``agent_key`` is looked up first, then the requester and the
     tool; the rules of the tool give the status (no rule waits for a person), and
-    no "accept" rule passes a call to a tool to review (#187). The
-    call of a disabled agent is refused first, with no rule and no decision: its
+    no "accept" rule passes a call to a tool to review (#187). A call whose
+    requester is not in the list of its agent is refused before any other check,
+    with no rule and no decision, also when the tool is unknown (the call then
+    has no tool): its audit entry holds the code ``requester_not_allowed``, and
+    the gate gets ``not_allowed``, as for an unknown requester (#152). The
+    call of a disabled agent is refused next, with no rule and no decision: its
     audit entry holds the code ``agent_disabled`` (#190). Whether the agent is
     disabled is read inside the transaction, under a shared row lock, so an agent that
     is disabled after its lookup still gets the refusal (#243). A call that does not
@@ -292,23 +303,33 @@ def receive_call(
         found_requester = user_model._default_manager.get_by_natural_key(requester)
     except user_model.DoesNotExist:
         raise ArrivalError(UNKNOWN_REQUESTER) from None
-    try:
-        found_tool = Tool.objects.get(server=server, name=tool)
-    except Tool.DoesNotExist:
-        raise ArrivalError(UNKNOWN_TOOL) from None
+    allowed = found_agent.may_act_for(found_requester)
+    found_tool = Tool.objects.filter(server=server, name=tool).first()
+    if found_tool is None and allowed:
+        raise ArrivalError(UNKNOWN_TOOL)
     call_arguments = {} if arguments is None else arguments
-    rules = list(Rule.objects.filter(tool=found_tool).order_by("pk"))
+    rules = (
+        []
+        if found_tool is None
+        else list(Rule.objects.filter(tool=found_tool).order_by("pk"))
+    )
     with transaction.atomic():
         if is_too_deep(call_arguments):
             call_arguments = {}
             refusal = ARGUMENTS_TOO_DEEP
+        elif found_tool is None:
+            refusal = None
         else:
             refusal = check_arguments(found_tool.arguments, call_arguments)
-        if refusal == UNSTORABLE_CHARACTER:
+        if refusal == UNSTORABLE_CHARACTER or found_tool is None:
             call_arguments = visible(call_arguments)
         # After the checks that make the arguments storable, and before the others.
         if not _agent_is_active(found_agent):
             refusal = AGENT_DISABLED
+        # Before anything that depends on the requester, the tool or the call: the
+        # agent must get the answer that an unknown requester gets (#152).
+        if not allowed:
+            refusal = REQUESTER_NOT_ALLOWED
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER
         if refusal is None:
@@ -355,8 +376,8 @@ def receive_call(
             agent=found_agent,
             requester=found_requester,
             tool=found_tool,
-            tool_name=found_tool.name,
-            server_name=found_tool.server,
+            tool_name=tool,
+            server_name=server,
             arguments=call_arguments,
             requester_message=visible_text(requester_message),
             justification=visible_text(justification),

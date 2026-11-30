@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 12:57+0000\n"
+"POT-Creation-Date: 2026-11-30 13:21+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -213,6 +213,18 @@ msgstr "empreinte de la clé"
 
 msgid "active"
 msgstr "actif"
+
+msgid "requesters"
+msgstr "demandeurs"
+
+msgid "The persons for whom the agent may act."
+msgstr "Les personnes pour lesquelles l'agent peut agir."
+
+msgid "requester groups"
+msgstr "groupes de demandeurs"
+
+msgid "The agent may act for each member of these groups."
+msgstr "L'agent peut agir pour chaque membre de ces groupes."
 
 msgid "created at"
 msgstr "date de création"
@@ -831,6 +843,9 @@ msgstr "L'agent n'a pas le droit d'utiliser l'outil"
 
 msgid "The agent is disabled"
 msgstr "L'agent est désactivé"
+
+msgid "The agent may not act for the requester"
+msgstr "L'agent n'a pas le droit d'agir pour le demandeur"
 
 msgid "The requester reached the daily limit of calls above their rights"
 msgstr ""

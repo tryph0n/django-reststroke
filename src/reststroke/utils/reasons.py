@@ -19,6 +19,7 @@ from reststroke.arrivals import (
     ARGUMENTS_TOO_DEEP,
     DAILY_LIMIT_REACHED,
     INACTIVE_REQUESTER,
+    REQUESTER_NOT_ALLOWED,
 )
 from reststroke.decisions import (
     ALREADY_DECIDED,
@@ -87,6 +88,7 @@ REASON_LABELS = {
     ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
     AGENT_DISABLED: _("The agent is disabled"),
+    REQUESTER_NOT_ALLOWED: _("The agent may not act for the requester"),
     DAILY_LIMIT_REACHED: _(
         "The requester reached the daily limit of calls above their rights"
     ),

@@ -19,6 +19,13 @@ NO_ANSWER = "no_answer"
 
 ANSWERS = ("yes", "no", "pending")
 
+# The error of the arrival for a requester that no user has (ADR-004), and the
+# reason that reststroke gives for a requester that the list of the agent does
+# not name. The agent gets the same answer for both (#152), so a stolen agent key
+# cannot show which user names exist.
+UNKNOWN_REQUESTER = "unknown_requester"
+NOT_ALLOWED = "not_allowed"
+
 # The outcomes that the gate reports after the tool answers (#185). A tool
 # error is "failed".
 SUCCEEDED = "succeeded"
@@ -74,6 +81,9 @@ def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
         return _refusal(response.status_code, "invalid_json")
     if response.status_code != expected_status:
         code = body.get("error") if isinstance(body, dict) else None
+        if response.status_code == 400 and code == UNKNOWN_REQUESTER:
+            logger.warning("reststroke refused the call: unknown requester")
+            return Answer("no", reason=NOT_ALLOWED)
         return _refusal(response.status_code, code if isinstance(code, str) else "")
     if not isinstance(body, dict):
         return _refusal(response.status_code, "not_an_object")
