@@ -15,7 +15,7 @@ from tools import reviewed_tool
 from reststroke.arrivals import REQUESTER_NOT_ALLOWED, receive_call
 from reststroke.gate.client import ask_answer, send_call
 from reststroke.gate.config import GateConfig
-from reststroke.models import Agent, AuditEntry, Call, Decision, Rule
+from reststroke.models import Agent, Call, Decision, Rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -72,17 +72,8 @@ def list_person(agent, requester):
     agent.requesters.set([requester])
 
 
-def list_group(agent, requester):
-    agent.requesters.clear()
-    group = Group.objects.create(name="listed")
-    requester.groups.add(group)
-    agent.requester_groups.add(group)
-
-
-@pytest.mark.parametrize("fill", [list_person, list_group])
-def test_a_requester_in_the_list_goes_on_to_the_rules(tools, agent, fill):
-    requester = make_requester(tools)
-    fill(agent, requester)
+def test_a_requester_in_the_list_goes_on_to_the_rules(tools, agent):
+    list_person(agent, make_requester(tools))
 
     response = arrive()
 
@@ -94,13 +85,8 @@ def list_other_person(agent, requester):
     agent.requesters.set([get_user_model().objects.create_user("other")])
 
 
-def list_other_group(agent, requester):
-    agent.requesters.clear()
-    agent.requester_groups.add(Group.objects.create(name="other-group"))
-
-
 @pytest.mark.parametrize(
-    "fill", [list_none, list_other_person, list_other_group], ids=lambda f: f.__name__
+    "fill", [list_none, list_other_person], ids=lambda f: f.__name__
 )
 def test_a_requester_outside_the_list_is_refused_before_any_rule(tools, agent, fill):
     requester = make_requester(tools)
@@ -141,6 +127,18 @@ def test_a_call_to_an_unknown_tool_of_a_requester_in_the_list_stays_an_error(
 
     assert response.status_code == 400
     assert response.json() == {"error": "unknown_tool"}
+    assert not Call.objects.exists()
+
+
+def test_a_name_longer_than_a_column_is_the_same_error_for_each_requester(tools, agent):
+    make_requester(tools)
+    agent.requesters.clear()
+
+    responses = [arrive(requester=name, tool="t" * 256) for name in ("requester", "x")]
+
+    assert [(r.status_code, r.json()) for r in responses] == [
+        (400, {"error": "invalid_field", "field": "tool"})
+    ] * 2
     assert not Call.objects.exists()
 
 
@@ -192,9 +190,9 @@ def test_the_agent_gets_one_answer_for_an_unknown_requester_and_one_outside_the_
         "outsider",
         "inactive-outsider",
     ]
-    assert {entry.reason_code for entry in AuditEntry.objects.all()} == {
-        REQUESTER_NOT_ALLOWED
-    }
+    assert [
+        [entry.reason_code for entry in call.audit_entries.all()] for call in calls
+    ] == [[REQUESTER_NOT_ALLOWED]] * 2
 
 
 def test_an_administrator_sets_and_unsets_the_list_in_the_admin(

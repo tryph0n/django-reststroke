@@ -72,8 +72,8 @@ class _Key(NamedTuple):
 _KEYS = (
     _Key("agent_key", str, True, None, None),
     _Key("requester", str, True, None, None),
-    _Key("server", str, True, None, None),
-    _Key("tool", str, True, None, None),
+    _Key("server", str, True, None, _MAX_REFERENCE),
+    _Key("tool", str, True, None, _MAX_REFERENCE),
     _Key("arguments", dict, False, None, None),
     _Key("requester_message", str, False, "", None),
     _Key("justification", str, False, "", None),

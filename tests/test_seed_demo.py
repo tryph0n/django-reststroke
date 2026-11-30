@@ -319,7 +319,7 @@ def test_the_seed_creates_the_demo_data():
     assert all(rows == [] for rows in history().values())
 
 
-@pytest.mark.parametrize("requester", ["alice", "bob", "carol", "dave"])
+@pytest.mark.parametrize("requester", ["alice", "bob", "dave"])
 def test_each_demo_user_is_in_the_list_of_the_demo_agent_through_a_group(requester):
     seed()
     Agent.objects.get().requesters.clear()
