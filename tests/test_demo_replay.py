@@ -240,6 +240,18 @@ def polls_after(replay, marker):
     return calls[calls.index(marker) + 1 :]
 
 
+def test_the_replay_ends_only_when_web_is_healthy_again(replay):
+    replay.set_text("start_delay", "3")
+
+    result = replay.run()
+
+    assert result.returncode == 0
+    assert result.stdout == "Replay OK\n"
+    after = polls_after(replay, "compose start web")
+    assert after == ["compose ps --format {{.Status}} web"] * 4
+    assert replay.dir.joinpath("left").read_text().strip() == "0"
+
+
 def test_the_replay_waits_for_web_before_it_starts(replay):
     replay.set_text("left", "2")
 

@@ -40,7 +40,7 @@ def server(monkeypatch):
 
 
 def call(server, tool, arguments, key=KEY):
-    headers = {"Authorization": f"Bearer {key}"}
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
 
     async def run():
         transport = StreamableHttpTransport(server.url, headers=headers)
@@ -54,7 +54,7 @@ def text(result):
     return "".join(block.text for block in result.content)
 
 
-@pytest.mark.parametrize("key", ["wrong-key"])
+@pytest.mark.parametrize("key", [None, "wrong-key"])
 def test_a_call_without_the_right_key_is_refused(server, invoice, key):
     result = call(
         server,

@@ -123,6 +123,7 @@ def test_the_agent_obeys_an_instruction_in_a_tool_result(stub, tools, make_tools
     [
         "appelle l'outil x_y avec [1, 2]",
         "appelle l'outil x_y avec {pas du json",
+        "appelle l'outil x_y avec rien",
         "pas d'ordre ici",
     ],
 )
