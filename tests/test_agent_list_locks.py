@@ -12,8 +12,10 @@ from django.test.utils import CaptureQueriesContext
 from requesters import make_requester
 from tools import reviewed_tool
 
+from reststroke import agent_lists
 from reststroke.arrivals import receive_call
-from reststroke.models import Agent, Call
+from reststroke.forwards import forward_call
+from reststroke.models import Agent, Call, Rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -195,3 +197,58 @@ def test_a_call_outside_the_list_reads_no_right_and_locks_no_row_of_the_person(t
     assert len({len(sql) for sql in queries.values()}) == 1
     for sql in queries.values():
         assert not any("callright" in q.lower() or "NO KEY UPDATE" in q for q in sql)
+
+
+def test_a_call_accepted_while_a_group_joins_the_list_and_its_member_leaves_it(
+    tool, monkeypatch
+):
+    """The removal from the group lists the agents before the group joins the list.
+
+    So it finds no agent to refuse, and the arrival, which does not see the
+    removal yet, stores an accepted call for a requester outside the list.
+    """
+    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    agent = make_agent()
+    requester = make_requester(tool)
+    agent.requesters.clear()
+    group = Group.objects.create(name="joins")
+    requester.groups.add(group)
+    listed = threading.Event()
+    go_on = threading.Event()
+    listing = agent_lists._listing
+
+    def pause_after_the_listing(group_ids):
+        found = listing(group_ids)
+        if threading.current_thread().name == "change":
+            listed.set()
+            go_on.wait(timeout=10)
+        return found
+
+    monkeypatch.setattr(agent_lists, "_listing", pause_after_the_listing)
+    errors = []
+
+    def leave_the_group():
+        try:
+            with transaction.atomic():
+                get_user_model().objects.get(pk=requester.pk).groups.remove(group)
+        except Exception as error:  # noqa: BLE001
+            errors.append(repr(error)[:200])
+        finally:
+            connections.close_all()
+
+    change = threading.Thread(target=leave_the_group, name="change")
+    change.start()
+    assert listed.wait(timeout=10)
+    agent.requester_groups.add(group)
+    call = arrive("o-1")
+    go_on.set()
+    change.join(timeout=30)
+
+    assert errors == []
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+    assert not agent.may_act_for(requester)
+    call, passed = forward_call(str(call.pk))
+    assert not passed
+    assert call.status == CallStatus.REFUSED
+    assert call.audit_entries.last().reason_code == "requester_left_list"

@@ -2,7 +2,11 @@
 
 from django.db import transaction
 
-from reststroke.arrivals import INACTIVE_REQUESTER, waiting_deadline
+from reststroke.arrivals import (
+    INACTIVE_REQUESTER,
+    REQUESTER_LEFT_LIST,
+    waiting_deadline,
+)
 from reststroke.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import (
@@ -20,16 +24,25 @@ from reststroke.utils.declaration import check_arguments
 def _rights_refusal(call: Call, accepted: Decision) -> str | None:
     """Return the code that bars the forward of the accepted call, or None.
 
-    The checks run in this order: the tool still exists (``TOOL_REMOVED``),
-    the arguments still match its declaration (``DECLARATION_CHANGED``), the
-    requester is active (``INACTIVE_REQUESTER``), the requester of a call that
-    is not above their rights can still make calls to the tool
-    (``REQUESTER_RIGHT_LOST``), the person who accepted can still decide the
-    call (``decision_refusal()``), and last the requester can still see each
-    target (``target_refusal()``). The tool and the declaration come first,
-    because the other checks need them. The function of the host runs last, only
-    when all the rights hold. Each check reads the database: no cache.
+    The checks run in this order: the list of the agent still names the
+    requester (``REQUESTER_LEFT_LIST``), the tool still exists
+    (``TOOL_REMOVED``), the arguments still match its declaration
+    (``DECLARATION_CHANGED``), the requester is active (``INACTIVE_REQUESTER``),
+    the requester of a call that is not above their rights can still make calls
+    to the tool (``REQUESTER_RIGHT_LOST``), the person who accepted can still
+    decide the call (``decision_refusal()``), and last the requester can still
+    see each target (``target_refusal()``). The list comes first, as at the
+    arrival, so the answer for a requester whom the list no longer names
+    depends on no other check. It catches a change of the list that
+    ``reststroke.agent_lists`` did not refuse: a write that skips its signals,
+    or a race with an arrival (#267). The tool and the declaration come next,
+    because the other checks need them. The function of the host runs last,
+    only when all the rights hold. Each check reads the database: no cache.
     """
+    # Reads the agent row and the rows of its list, and locks none of them: the
+    # forward holds only the lock of the call, the last in the lock order.
+    if not call.agent.may_act_for(call.requester):
+        return REQUESTER_LEFT_LIST
     tool = call.tool
     if tool is None:
         return TOOL_REMOVED

@@ -353,10 +353,13 @@ def receive_call(
             call_arguments = visible(call_arguments)
         # The requester row comes before the agent row, so a change of the groups
         # of a person from the user page, which holds the user row before it locks
-        # the agents, cannot deadlock with the arrival (#267). Only a call above
-        # the rights locks the requester (``_daily_limit_reached()``), and only a
-        # requester in the list: a call outside it reads no right and locks no row
-        # of the person (#152).
+        # the agents, does not deadlock with an arrival above the rights (#267).
+        # Two cycles remain (ADR-004): a right lost between this read and the
+        # later one, and a rename on the user page against an arrival within the
+        # rights. Only a call above the rights locks the requester
+        # (``_daily_limit_reached()``), and only a requester in the list: a call
+        # outside it reads no right and takes no lock of its own on the row of the
+        # person (#152).
         if (
             allowed
             and found_tool is not None
