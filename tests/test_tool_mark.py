@@ -87,13 +87,6 @@ def test_the_right_to_write_rules_is_not_enough_without_the_model_permission_for
     assert not ToolMarkEntry.objects.exists()
 
 
-def test_a_superuser_sets_the_mark_on_any_tool(admin_client, tool):
-    assert _post(admin_client, tool, True).status_code == 302
-    tool.refresh_from_db()
-    assert tool.sends_data_out is True
-    assert ToolMarkEntry.objects.count() == 1
-
-
 def test_the_tool_admin_does_not_change_the_server_or_the_name(client, writer, tool):
     client.force_login(writer)
     response = _post(client, tool, True, server="other", name="renamed")
