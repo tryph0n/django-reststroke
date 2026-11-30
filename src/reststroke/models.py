@@ -9,6 +9,7 @@ PostgreSQL refuses U+0000 in text and jsonb, and UTF-8 cannot encode a lone
 surrogate: the code that saves text from the model or a tool handles them first.
 """
 
+from collections.abc import Iterable
 from typing import Any, ClassVar
 
 from django.conf import settings
@@ -125,9 +126,11 @@ class Agent(models.Model):
     reststroke keeps only the hash of the key (``key_hash``), so what it stores
     cannot give the key back. An agent with no key yet cannot call. The call of
     a disabled agent is refused at entry, and a save that leaves the agent
-    disabled, or that writes a new key, refuses its open calls (#243, #266). The agent may act only for its
-    ``requesters`` and for the members of its ``requester_groups`` (#152): with
-    both empty it acts for nobody.
+    disabled, or that writes a new key, refuses its open calls (#243, #266). The
+    agent may act only for its ``requesters`` and for the members of its
+    ``requester_groups`` (#152): with both empty it acts for nobody. A requester
+    who leaves that list loses the open calls of the agent
+    (``reststroke.agent_lists``, #267).
     """
 
     name = models.CharField(_("name"), max_length=255, unique=True)
@@ -198,19 +201,25 @@ class Agent(models.Model):
             if code is not None:
                 self._refuse_open_calls(code)
 
-    def _refuse_open_calls(self, code: str) -> None:
+    def _refuse_open_calls(
+        self, code: str, requester_ids: Iterable[Any] | None = None
+    ) -> None:
         """Refuse each pending or accepted call of the agent, with one audit entry each.
+
+        Only the calls of ``requester_ids`` when it is given.
 
         The calls are read under a row lock, so a decision or a forward at the
         same time waits and then finds the call refused. The entry has no actor,
         as a refusal at entry: no rule and no person decides it. The code is
-        ``agent_disabled`` or ``agent_key_changed``, and the call stays refused
-        when the agent is enabled again, because the key may have been in other
-        hands.
+        ``agent_disabled``, ``agent_key_changed`` or ``requester_left_list``, and
+        the call stays refused when the agent is enabled again, because the key
+        may have been in other hands.
         """
         open_calls = Call.objects.select_for_update().filter(
             agent=self, status__in=(CallStatus.PENDING, CallStatus.ACCEPTED)
         )
+        if requester_ids is not None:
+            open_calls = open_calls.filter(requester__in=requester_ids)
         for call in open_calls:
             AuditEntry.objects.create(
                 call=call,

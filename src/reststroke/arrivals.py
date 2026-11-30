@@ -65,6 +65,10 @@ AGENT_KEY_CHANGED = "agent_key_changed"
 # The list of the agent does not name the requester, as a person or through a
 # group, or the agent has no list (#152).
 REQUESTER_NOT_ALLOWED = "requester_not_allowed"
+# The requester left the list of the agent after the call arrived: the list no
+# longer names them, as a person or through a group. The call is refused for good
+# (#267).
+REQUESTER_LEFT_LIST = "requester_left_list"
 # No user has this user name.
 UNKNOWN_REQUESTER = "unknown_requester"
 # No tool has this server and name.
@@ -89,6 +93,7 @@ NOT_ALLOWED = "not_allowed"
 COARSE_CODES = frozenset(
     {
         REQUESTER_NOT_ALLOWED,
+        REQUESTER_LEFT_LIST,
         INACTIVE_REQUESTER,
         REQUESTER_RIGHT_LOST,
         NO_RIGHT_TO_DECIDE,
@@ -343,8 +348,10 @@ def receive_call(
         if agent_refusal is not None:
             refusal = agent_refusal
         # Before anything that depends on the requester, the tool or the call: the
-        # agent must get the answer that an unknown requester gets (#152).
-        if not allowed:
+        # agent must get the answer that an unknown requester gets (#152). The list
+        # is read again under the lock of the agent, so a requester who leaves it
+        # after the first read leaves no open call (#267).
+        if not allowed or not found_agent.may_act_for(found_requester):
             refusal = REQUESTER_NOT_ALLOWED
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER

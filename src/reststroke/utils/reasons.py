@@ -20,6 +20,7 @@ from reststroke.arrivals import (
     ARGUMENTS_TOO_DEEP,
     DAILY_LIMIT_REACHED,
     INACTIVE_REQUESTER,
+    REQUESTER_LEFT_LIST,
     REQUESTER_NOT_ALLOWED,
 )
 from reststroke.decisions import (
@@ -91,6 +92,7 @@ REASON_LABELS = {
     AGENT_DISABLED: _("The agent is disabled"),
     AGENT_KEY_CHANGED: _("The agent got a new key"),
     REQUESTER_NOT_ALLOWED: _("The agent may not act for the requester"),
+    REQUESTER_LEFT_LIST: _("The requester left the list of the agent"),
     DAILY_LIMIT_REACHED: _(
         "The requester reached the daily limit of calls above their rights"
     ),

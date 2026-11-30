@@ -853,6 +853,9 @@ msgstr "L'agent a reçu une nouvelle clé"
 msgid "The agent may not act for the requester"
 msgstr "L'agent n'a pas le droit d'agir pour le demandeur"
 
+msgid "The requester left the list of the agent"
+msgstr "Le demandeur a quitté la liste de l'agent"
+
 msgid "The requester reached the daily limit of calls above their rights"
 msgstr ""
 "Le demandeur a atteint la limite quotidienne d'appels au-delà de ses droits"

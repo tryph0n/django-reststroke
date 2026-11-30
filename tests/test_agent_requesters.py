@@ -13,9 +13,10 @@ from requesters import make_requester
 from tools import reviewed_tool
 
 from reststroke.arrivals import REQUESTER_NOT_ALLOWED, receive_call
+from reststroke.decisions import DecisionRefused, decide
 from reststroke.gate.client import ask_answer, send_call
 from reststroke.gate.config import GateConfig
-from reststroke.models import Agent, Call, Decision, Rule
+from reststroke.models import Agent, Call, Decision, DecisionRight, Rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -247,3 +248,191 @@ def test_the_list_follows_the_groups_of_the_requester_at_each_arrival(tools, age
         CallStatus.ACCEPTED,
         CallStatus.REFUSED,
     )
+
+
+def forward(call_id):
+    return gate_client().post(
+        reverse("reststroke:forward", args=[call_id]),
+        {},
+        content_type="application/json",
+    )
+
+
+def leave_the_list_as_person(agent, requester, listed, admin_client):
+    agent.requesters.remove(requester)
+
+
+def leave_the_list_in_the_admin(agent, requester, listed, admin_client):
+    admin_client.post(
+        reverse("admin:reststroke_agent_change", args=[agent.pk]),
+        {
+            "name": agent.name,
+            "is_active": "on",
+            "requesters": list(
+                agent.requesters.exclude(pk=requester.pk).values_list("pk", flat=True)
+            ),
+            "requester_groups": [],
+        },
+    )
+
+
+def group_leaves_the_list(agent, requester, listed, admin_client):
+    agent.requester_groups.remove(listed)
+
+
+def group_is_deleted(agent, requester, listed, admin_client):
+    listed.delete()
+
+
+def person_leaves_the_group(agent, requester, listed, admin_client):
+    requester.groups.remove(listed)
+
+
+def person_leaves_the_group_from_the_group(agent, requester, listed, admin_client):
+    listed.user_set.remove(requester)
+
+
+LEAVING = [
+    (True, leave_the_list_as_person),
+    (True, leave_the_list_in_the_admin),
+    (False, group_leaves_the_list),
+    (False, group_is_deleted),
+    (False, person_leaves_the_group),
+    (False, person_leaves_the_group_from_the_group),
+]
+LEAVING_IDS = [
+    "person",
+    "admin-form",
+    "group-off",
+    "group-deleted",
+    "leaves",
+    "reverse",
+]
+
+
+def list_the_requester(agent, requester, listed, as_person):
+    """List the requester as a person, or only through the group ``listed``."""
+    agent.requesters.set([requester] if as_person else [])
+    agent.requester_groups.set([] if as_person else [listed])
+    if not as_person:
+        requester.groups.add(listed)
+
+
+@pytest.mark.parametrize(("as_person", "leave"), LEAVING, ids=LEAVING_IDS)
+@pytest.mark.parametrize("state", ["pending", "accepted"])
+def test_the_open_calls_of_a_requester_who_leaves_the_list_are_refused_for_good(
+    tools, agent, admin_client, state, as_person, leave
+):
+    if state == "pending":
+        Rule.objects.all().delete()
+    make_agent("other-agent")
+    bystander = make_requester(tools, "bystander")
+    requester = make_requester(tools)
+    listed = Group.objects.create(name="listed")
+    list_the_requester(agent, requester, listed, as_person)
+    agent.requesters.add(bystander)
+    call = Call.objects.get(pk=arrive().json()["call"])
+    kept = Call.objects.get(pk=arrive(requester="bystander").json()["call"])
+    other = Call.objects.get(
+        pk=arrive(agent_key=agent_key("other-agent"), origin_reference="o-2").json()[
+            "call"
+        ]
+    )
+    assert {c.status for c in (call, kept, other)} == {state}
+    decider = get_user_model().objects.create_user("decider")
+    group = Group.objects.create(name="deciders")
+    DecisionRight.objects.create(tool=tools, group=group)
+    decider.groups.add(group)
+
+    leave(agent, requester, listed, admin_client)
+
+    expected = {"call": str(call.pk), "answer": "no", "reason": "not_allowed"}
+    assert later(call.pk) == expected
+    assert forward(call.pk).json() == expected
+    with pytest.raises(DecisionRefused):
+        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    assert forward(call.pk).json() == expected
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    entries = call.audit_entries.filter(new_status=CallStatus.REFUSED)
+    assert [(e.old_status, e.reason_code, e.actor) for e in entries[:1]] == [
+        (state, "requester_left_list", None)
+    ]
+    for untouched in (kept, other):
+        untouched.refresh_from_db()
+        assert untouched.status == state
+        assert untouched.audit_entries.count() == 1
+
+
+@pytest.mark.parametrize("state", ["pending", "accepted"])
+def test_a_requester_who_is_listed_again_does_not_get_the_refused_call_back(
+    tools, agent, state
+):
+    if state == "pending":
+        Rule.objects.all().delete()
+    requester = make_requester(tools)
+    call = Call.objects.get(pk=arrive().json()["call"])
+
+    agent.requesters.remove(requester)
+    agent.requesters.add(requester)
+
+    expected = {"call": str(call.pk), "answer": "no", "reason": "not_allowed"}
+    assert forward(call.pk).json() == expected
+    assert later(call.pk) == expected
+    assert arrive(origin_reference="o-2").json()["answer"] != "no"
+
+
+def test_a_requester_who_leaves_the_list_after_the_arrival_read_it_has_no_open_call(
+    tools, agent, monkeypatch
+):
+    requester = make_requester(tools)
+    read = Agent.may_act_for
+    reads = []
+
+    def leave_after_the_first_read(self, who):
+        allowed = read(self, who)
+        reads.append(allowed)
+        if len(reads) == 1:
+            self.requesters.remove(requester)
+        return allowed
+
+    monkeypatch.setattr(Agent, "may_act_for", leave_after_the_first_read)
+
+    call = receive_call(
+        agent_key=BODY["agent_key"],
+        requester="requester",
+        server="docs",
+        tool="search",
+        session_reference="s",
+        origin_reference="o",
+    )
+
+    assert reads[:2] == [True, False]
+    assert call.status == CallStatus.REFUSED
+    assert call.audit_entries.get().reason_code == REQUESTER_NOT_ALLOWED
+    assert not Call.objects.filter(
+        status__in=(CallStatus.PENDING, CallStatus.ACCEPTED)
+    ).exists()
+
+
+@pytest.mark.parametrize("also", ["person", "other-group"])
+def test_a_requester_who_stays_in_the_list_keeps_the_open_calls(tools, agent, also):
+    Rule.objects.all().delete()
+    requester = make_requester(tools)
+    listed = Group.objects.create(name="listed")
+    second = Group.objects.create(name="second")
+    list_the_requester(agent, requester, listed, False)
+    if also == "person":
+        agent.requesters.add(requester)
+    else:
+        agent.requester_groups.add(second)
+        requester.groups.add(second)
+    call = Call.objects.get(pk=arrive().json()["call"])
+
+    agent.requester_groups.remove(listed)
+    requester.groups.remove(listed)
+
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert call.audit_entries.count() == 1
+    assert later(call.pk)["answer"] == "pending"
