@@ -22,7 +22,7 @@ The gate holds the tool keys and asks reststroke about each call (#18, #128). It
 
 ### The identity of the gate
 
-- Each gate has its own key (#189). The gate reads it from the file `reststroke_key_file` of its config, and sends it in each request to reststroke: `Authorization: Bearer <key>`.
+- Each gate has its own key (#189). The gate reads it from the file `reststroke_key_file` of its config, and sends it in each request to reststroke: `Authorization: Bearer <key>`. At start, the gate refuses a key file whose key holds a character outside visible ASCII (`!` to `~`), with a config error that does not show the key.
 - reststroke keeps only the SHA-256 hash of each key, in lowercase hexadecimal, in the setting `RESTSTROKE_GATE_KEY_HASHES`, a list (`reststroke.utils.keys.key_hash()`). When the setting is unset, the list is empty and reststroke answers no gate. A gate is known while the hash of its key is in the list, so a key is replaced with no stop: add the new hash, give the new key to the gate, then remove the old hash.
 - `manage.py new_gate_key <file>` makes a key: 32 random bytes (`secrets.token_urlsafe(32)`), written to a new file that only its owner can read (mode 600). It prints only the hash, and refuses a file that exists.
 - `views.gate_only` checks the key before the view, so before the method, the media type, the JSON and the lookups of the agent, the requester, the tool and the call. `reststroke.urls` applies it to each route of its list, so a route added to the list is covered with no extra step. A host includes `reststroke.urls` and does not route the views of `reststroke.views` itself, because only the URLs of the package carry the check. The scheme is compared with no regard to case, and the hashes with `hmac.compare_digest`.
