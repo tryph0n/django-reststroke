@@ -351,11 +351,17 @@ def receive_call(
             refusal = check_arguments(found_tool.arguments, call_arguments)
         if refusal == UNSTORABLE_CHARACTER or found_tool is None:
             call_arguments = visible(call_arguments)
-        # Locks come in one order on every path: the requester row, then the agent
-        # row, then the calls. A change of the groups of a person from the user
-        # page holds the user row before it locks the agents (#267). Only a call
-        # above the rights locks the requester (``_daily_limit_reached()``).
-        if found_tool is not None and not can_make_call(found_requester, found_tool):
+        # The requester row comes before the agent row, so a change of the groups
+        # of a person from the user page, which holds the user row before it locks
+        # the agents, cannot deadlock with the arrival (#267). Only a call above
+        # the rights locks the requester (``_daily_limit_reached()``), and only a
+        # requester in the list: a call outside it reads no right and locks no row
+        # of the person (#152).
+        if (
+            allowed
+            and found_tool is not None
+            and not can_make_call(found_requester, found_tool)
+        ):
             _lock_requester(found_requester)
         # After the checks that make the arguments storable, and before the others.
         agent_refusal = _agent_refusal(found_agent, agent_key)

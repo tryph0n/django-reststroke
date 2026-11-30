@@ -7,7 +7,8 @@ from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.db import connections, transaction
+from django.db import connection, connections, transaction
+from django.test.utils import CaptureQueriesContext
 from requesters import make_requester
 from tools import reviewed_tool
 
@@ -90,6 +91,10 @@ def list_through_the_group(agent, requester):
     return group
 
 
+def leave_from_the_group(agent, requester, group):
+    group.user_set.remove(requester)
+
+
 def leave_as_person(agent, requester, group):
     agent.requesters.remove(requester)
 
@@ -108,8 +113,14 @@ def group_is_deleted(agent, requester, group):
 
 @pytest.mark.parametrize(
     "leave",
-    [leave_as_person, leave_the_group, leave_with_a_clear, group_is_deleted],
-    ids=["person", "leaves-group", "leaves-with-clear", "group-deleted"],
+    [
+        leave_as_person,
+        leave_the_group,
+        leave_from_the_group,
+        leave_with_a_clear,
+        group_is_deleted,
+    ],
+    ids=["person", "leaves-group", "reverse", "leaves-with-clear", "group-deleted"],
 )
 def test_a_call_stored_while_the_requester_leaves_the_list_is_refused(
     tool, monkeypatch, leave
@@ -157,3 +168,30 @@ def test_the_page_of_a_person_and_an_arrival_above_rights_do_not_deadlock(
     call = Call.objects.get(pk=result["arrival"].pk)
     assert call.rights_class == Call.RightsClass.ABOVE
     assert call.status == CallStatus.REFUSED
+
+
+def test_a_call_outside_the_list_reads_no_right_and_locks_no_row_of_the_person(tool):
+    agent = make_agent()
+    make_requester(tool, "with-right")
+    get_user_model().objects.create_user("without-right")
+    inactive = make_requester(tool, "inactive")
+    inactive.is_active = False
+    inactive.save()
+    agent.requesters.clear()
+    queries = {}
+    for name in ("with-right", "without-right", "inactive"):
+        with CaptureQueriesContext(connection) as captured:
+            call = receive_call(
+                agent_key=agent_key("assistant"),
+                requester=name,
+                server="docs",
+                tool="search",
+                session_reference=name,
+                origin_reference=name,
+            )
+        assert call.audit_entries.get().reason_code == "requester_not_allowed"
+        queries[name] = [q["sql"] for q in captured]
+
+    assert len({len(sql) for sql in queries.values()}) == 1
+    for sql in queries.values():
+        assert not any("callright" in q.lower() or "NO KEY UPDATE" in q for q in sql)
