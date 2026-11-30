@@ -10,6 +10,7 @@ from django.db import transaction
 from reststroke.activations import NO_RIGHT_TO_WRITE_RULES
 from reststroke.models import Tool, ToolReview
 from reststroke.rights import can_write_rules
+from reststroke.utils.characters import show_hidden
 
 # The tool is reviewed already: nothing waits for a review.
 NOT_TO_REVIEW = "not_to_review"
@@ -45,6 +46,11 @@ def review_tool(tool: Tool, user: AbstractUser, fingerprint: str) -> ToolReview:
 
     Returns:
         The record of the review.
+
+    Raises:
+        ReviewRefused: The user has no right to write rules on the tool, the
+            tool is not to review, no definition is known, or the current
+            fingerprint is not ``fingerprint``.
     """
     with transaction.atomic():
         locked = Tool.objects.select_for_update().get(pk=tool.pk)
@@ -70,11 +76,16 @@ def review_tool(tool: Tool, user: AbstractUser, fingerprint: str) -> ToolReview:
 
 
 def _lines(view: dict[str, Any]) -> list[str]:
-    return json.dumps(view, ensure_ascii=False, indent=2, sort_keys=True).splitlines()
+    text = json.dumps(view, ensure_ascii=False, indent=2, sort_keys=True)
+    return [show_hidden(line) for line in text.split("\n")]
 
 
 def definition_text(tool: Tool) -> str:
-    """Return the full current definition of the tool as indented JSON."""
+    """Return the full current definition of the tool as indented JSON.
+
+    Each hidden character (invisible, format, direction-changing) is shown as
+    an escape, so the person reads all of the text.
+    """
     return "\n".join(_lines(tool.definition_view()))
 
 

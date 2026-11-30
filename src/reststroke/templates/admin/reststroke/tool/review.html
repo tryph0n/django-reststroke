@@ -11,13 +11,13 @@
 {% if changes is None %}
 <p>{% translate "No person reviewed this tool before: the whole definition is new." %}</p>
 {% elif changes %}
-<pre>{% for line in changes %}{{ line }}
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere;">{% for line in changes %}{{ line }}
 {% endfor %}</pre>
 {% else %}
 <p>{% translate "The definition does not differ from the last review." %}</p>
 {% endif %}
 <h2>{% translate "Full definition" %}</h2>
-<pre>{{ definition_text }}</pre>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ definition_text }}</pre>
 {% if tool.sends_data_out %}
 <p>{% blocktranslate %}This tool is marked as sending data out: after the review, no "accept" rule applies until a person removes the mark.{% endblocktranslate %}</p>
 {% endif %}

@@ -1,13 +1,12 @@
 import pytest
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group, Permission
 from django.db import DatabaseError
 from django.db.models import ProtectedError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from tools import staff
 
-from reststroke.models import RuleRight, Tool, ToolMarkEntry
+from reststroke.models import Tool, ToolMarkEntry
 
 
 @pytest.fixture
@@ -20,23 +19,9 @@ def other_tool(db):
     return Tool.objects.create(server="web", name="fetch", sends_data_out=False)
 
 
-def _staff(name, codenames=("change_tool", "view_tool"), right_on=None):
-    user = get_user_model().objects.create_user(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=codenames, content_type__app_label="reststroke"
-        )
-    )
-    if right_on is not None:
-        group = Group.objects.create(name=f"{name}-group")
-        RuleRight.objects.create(tool=right_on, group=group)
-        user.groups.add(group)
-    return user
-
-
 @pytest.fixture
 def writer(tool):
-    return _staff("writer", right_on=tool)
+    return staff("writer", right_on=tool)
 
 
 def _url(action, *args):
@@ -80,8 +65,8 @@ def test_a_writer_sets_and_removes_the_mark_and_the_audit_records_it(
 
 
 def test_without_the_right_the_mark_cannot_be_set_or_removed(client, tool, other_tool):
-    no_right = _staff("no_right")
-    elsewhere = _staff("elsewhere", right_on=other_tool)
+    no_right = staff("no_right")
+    elsewhere = staff("elsewhere", right_on=other_tool)
     for user in (no_right, elsewhere):
         client.force_login(user)
         assert client.get(_url("change", tool.pk)).status_code == 200
@@ -94,7 +79,7 @@ def test_without_the_right_the_mark_cannot_be_set_or_removed(client, tool, other
 def test_the_right_to_write_rules_is_not_enough_without_the_model_permission_for_the_mark(
     client, tool
 ):
-    viewer = _staff("viewer", codenames=("view_tool",), right_on=tool)
+    viewer = staff("viewer", codenames=("view_tool",), right_on=tool)
     client.force_login(viewer)
     assert _post(client, tool, True).status_code == 403
     tool.refresh_from_db()

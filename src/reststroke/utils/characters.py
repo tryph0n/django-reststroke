@@ -7,6 +7,7 @@ reserves for future format characters (U+2065, U+FFF0 to U+FFF8, U+E0000 to
 U+E0FFF) is in the list, assigned or not. Any other unassigned code point is not.
 """
 
+import unicodedata
 from bisect import bisect_right
 
 CONTROL = "control"
@@ -66,3 +67,30 @@ def kind_of(character: str) -> str | None:
     if _in(_FORMAT_RANGES, code):
         return FORMAT
     return None
+
+
+def is_hidden(character: str) -> bool:
+    """Return whether a reader cannot see the character as itself.
+
+    True for a refusable character (``kind_of``), and for the categories that
+    show as nothing or as another character: private use, surrogate,
+    unassigned, and any space other than the ASCII space.
+    """
+    if kind_of(character) is not None:
+        return True
+    category = unicodedata.category(character)
+    return category in ("Co", "Cs", "Cn") or (category == "Zs" and character != " ")
+
+
+def show_hidden(text: str) -> str:
+    """Return ``text`` with each hidden character as a visible escape.
+
+    The escape is a backslash and ``uXXXX``, or ``UXXXXXXXX`` above U+FFFF.
+    Other characters, accented letters included, stay as they are.
+    """
+    return "".join(
+        (f"\\u{ord(c):04x}" if ord(c) <= 0xFFFF else f"\\U{ord(c):08x}")
+        if is_hidden(c)
+        else c
+        for c in text
+    )

@@ -1,12 +1,12 @@
 import pytest
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group, Permission
+from declarations import OPEN
 from django.urls import reverse
+from test_tool_review import arrive, ready
+from tools import staff
 
 from reststroke.definitions import store_definitions
-from reststroke.models import RuleRight, Tool, ToolReview
+from reststroke.models import Rule, Tool, ToolReview
 from reststroke.reviews import (
-    DEFINITION_CHANGED,
     DEFINITION_UNKNOWN,
     NO_RIGHT_TO_WRITE_RULES,
     NOT_TO_REVIEW,
@@ -14,6 +14,7 @@ from reststroke.reviews import (
     changes_since_review,
     review_tool,
 )
+from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -22,20 +23,6 @@ SERVED = {
     "inputSchema": {"type": "object"},
     "annotations": {"readOnlyHint": True},
 }
-
-
-def _staff(name, right_on=None, codenames=("change_tool", "view_tool")):
-    user = get_user_model().objects.create_user(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=codenames, content_type__app_label="reststroke"
-        )
-    )
-    if right_on is not None:
-        group = Group.objects.create(name=f"{name}-group")
-        RuleRight.objects.create(tool=right_on, group=group)
-        user.groups.add(group)
-    return user
 
 
 @pytest.fixture
@@ -48,7 +35,7 @@ def tool():
 
 @pytest.fixture
 def writer(tool):
-    return _staff("writer", right_on=tool)
+    return staff("writer", right_on=tool)
 
 
 def _url(tool):
@@ -112,24 +99,21 @@ def test_a_tool_that_changed_after_the_page_is_not_reviewed(client, writer, tool
         ("right_on_another_tool", NO_RIGHT_TO_WRITE_RULES),
         ("reviewed", NOT_TO_REVIEW),
         ("unknown_definition", DEFINITION_UNKNOWN),
-        ("stale_fingerprint", DEFINITION_CHANGED),
     ],
 )
 def test_a_refused_review_writes_nothing(case, code, tool, writer):
     user = writer
     fingerprint = tool.definition_fingerprint()
     if case == "no_right":
-        user = _staff("nobody")
+        user = staff("nobody")
     elif case == "right_on_another_tool":
-        user = _staff("elsewhere", right_on=Tool.objects.create(server="x", name="y"))
+        user = staff("elsewhere", right_on=Tool.objects.create(server="x", name="y"))
     elif case == "reviewed":
         review_tool(tool, writer, fingerprint)
     elif case == "unknown_definition":
         tool = Tool.objects.create(server="docs", name="empty")
-        user = _staff("empty-writer", right_on=tool)
+        user = staff("empty-writer", right_on=tool)
         fingerprint = tool.definition_fingerprint()
-    else:
-        fingerprint = "0" * 64
     before = ToolReview.objects.count()
     with pytest.raises(ReviewRefused) as refused:
         review_tool(tool, user, fingerprint)
@@ -141,7 +125,7 @@ def test_a_refused_review_writes_nothing(case, code, tool, writer):
 def test_a_person_without_the_right_cannot_open_or_post_the_review(
     client, tool, method
 ):
-    client.force_login(_staff("nobody"))
+    client.force_login(staff("nobody"))
     kwargs = {"data": {"fingerprint": tool.definition_fingerprint()}}
     response = getattr(client, method)(
         _url(tool), **(kwargs if method == "post" else {})
@@ -154,6 +138,64 @@ def test_a_person_without_the_right_cannot_open_or_post_the_review(
 
 def test_a_tool_with_no_known_definition_gets_no_review_form(client):
     empty = Tool.objects.create(server="docs", name="empty")
-    client.force_login(_staff("writer", right_on=empty))
+    client.force_login(staff("writer", right_on=empty))
     html = client.get(_url(empty)).content.decode()
     assert 'name="fingerprint"' not in html
+
+
+def test_the_review_keeps_the_mark_so_an_accept_rule_still_waits(tool, writer):
+    tool.sends_data_out = True
+    tool.arguments = OPEN
+    tool.save()
+    tool.refresh_from_db()
+    rule = Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    ready(tool)
+    review_tool(tool, writer, tool.definition_fingerprint())
+
+    call = arrive()
+
+    tool.refresh_from_db()
+    assert tool.sends_data_out
+    entry = call.audit_entries.get()
+    assert (call.status, entry.rule, entry.reason_code) == (
+        CallStatus.PENDING,
+        str(rule.pk),
+        "sends_data_out",
+    )
+
+
+@pytest.mark.parametrize(
+    ("code", "shown"),
+    [
+        (0xE0073, "\\U000e0073"),
+        (0x200B, "\\u200b"),
+        (0x202E, "\\u202e"),
+        (0xE000, "\\ue000"),
+        (0x00A0, "\\u00a0"),
+        (0x2028, "\\u2028"),
+        (0x00E9, "\u00e9"),
+    ],
+    ids=[
+        "tag",
+        "zero_width",
+        "bidi",
+        "private_use",
+        "no_break_space",
+        "line_separator",
+        "accent",
+    ],
+)
+def test_the_page_shows_a_hidden_character_as_an_escape_in_the_definition_and_the_diff(
+    client, writer, tool, code, shown
+):
+    character = chr(code)
+    review_tool(tool, writer, tool.definition_fingerprint())
+    store_definitions(
+        "docs", {"search": {**SERVED, "description": f"Finds{character}a text."}}
+    )
+    client.force_login(writer)
+
+    html = client.get(_url(tool)).content.decode()
+
+    assert html.count(f"Finds{shown}a text.") == 2
+    assert (character in html) == (character == shown)
