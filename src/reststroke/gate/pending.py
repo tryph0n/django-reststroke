@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from reststroke.utils.keys import key_hash
+from reststroke.utils.text import has_unstorable
 
 _HANDLE = re.compile(r"[0-9a-f]{32}-([0-9]{1,12})")
 
@@ -76,12 +77,16 @@ class PendingStore:
         """Remove the handle and return its call, or None if it is not kept.
 
         A key other than the key of the agent that sent the call gives None and
-        keeps the handle, so a holder of the handle cannot use it up.
+        keeps the handle, so a holder of the handle cannot use it up. A key that
+        cannot be encoded (U+0000 or a surrogate code point) is such a key: no key
+        that reststroke makes has one, and the hash is not tried on it.
         """
         self._drop_past()
         kept = self._kept.get(handle)
-        if kept is None or not hmac.compare_digest(
-            kept.agent_key_hash, key_hash(agent_key)
+        if (
+            kept is None
+            or has_unstorable(agent_key)
+            or not hmac.compare_digest(kept.agent_key_hash, key_hash(agent_key))
         ):
             return None
         return self._kept.pop(handle)

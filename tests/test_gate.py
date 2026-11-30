@@ -597,8 +597,12 @@ OTHER_KEY_META = {META_PREFIX + "agent_key": "other-agent-key-7f3a"}
             {META_PREFIX + "agent_key": ""},
             {"answer": "no", "error": "missing_field", "field": "agent_key"},
         ),
+        (
+            {META_PREFIX + "agent_key": "key-\ud800"},
+            {"answer": "no", "error": "unknown_handle"},
+        ),
     ],
-    ids=["other_agent", "no_key", "empty_key"],
+    ids=["other_agent", "no_key", "empty_key", "lone_surrogate"],
 )
 def test_an_agent_that_did_not_send_the_call_cannot_come_back_for_it(
     stub, docs, web, meta, refusal
