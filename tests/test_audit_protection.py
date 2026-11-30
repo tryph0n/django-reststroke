@@ -12,13 +12,20 @@ from reststroke.models import (
     AuditEntry,
     Call,
     RuleActivation,
+    RuleVersion,
     Tool,
     ToolMarkEntry,
     ToolReview,
 )
 from reststroke.statuses import CallStatus
 
-MODELS = ("auditentry", "toolmarkentry", "ruleactivation", "toolreview")
+MODELS = (
+    "auditentry",
+    "toolmarkentry",
+    "ruleactivation",
+    "ruleversion",
+    "toolreview",
+)
 
 
 @pytest.fixture
@@ -62,6 +69,9 @@ def rows(db):
         ),
         "ruleactivation": RuleActivation.objects.create(
             rule="1", actor=bob, author=alice, by_superuser_alone=False
+        ),
+        "ruleversion": RuleVersion.objects.create(
+            rule="1", number=1, effect="accept", author=alice
         ),
     }
 

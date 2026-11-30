@@ -48,6 +48,7 @@ from reststroke.models import (
     Rule,
     RuleActivation,
     RuleRight,
+    RuleVersion,
     Tool,
     ToolMarkEntry,
     ToolReview,
@@ -230,7 +231,7 @@ class _ActivationForm(forms.Form):
     daily_budget = forms.IntegerField(min_value=0, required=False)
 
 
-_IN_FORCE_FIELDS = ("effect", "argument", "value", "daily_budget")
+_IN_FORCE_FIELDS = ("version", "effect", "argument", "value", "daily_budget")
 _PROPOSED_FIELDS = (
     "proposed_effect",
     "proposed_argument",
@@ -736,8 +737,15 @@ class DecisionInline(admin.TabularInline):
     """
 
     model = Decision
-    fields = ("outcome", "rule", "decided_by", "decided_at", "shown_reason")
-    readonly_fields = ("shown_reason",)
+    fields = (
+        "outcome",
+        "rule",
+        "rule_version",
+        "decided_by",
+        "decided_at",
+        "shown_reason",
+    )
+    readonly_fields = ("rule_version", "shown_reason")
 
     @admin.display(description=Decision._meta.get_field("reason").verbose_name)
     def shown_reason(self, decision: Decision) -> SafeString | str:
@@ -796,6 +804,7 @@ class AuditEntryInline(admin.TabularInline):
         "created_at",
         "actor",
         "rule",
+        "rule_version",
         "old_status",
         "new_status",
         "shown_reason_code",
@@ -1039,6 +1048,7 @@ class AuditEntryAdmin(_ReadOnlyAdmin):
         "call",
         "actor",
         "rule",
+        "rule_version",
         "old_status",
         "new_status",
         "shown_reason_code",
@@ -1083,12 +1093,33 @@ class RuleActivationAdmin(_ReadOnlyAdmin):
         "__str__",
         "created_at",
         "rule",
+        "rule_version",
         "actor",
         "author",
         "by_superuser_alone",
     )
     list_filter = ("by_superuser_alone", "created_at")
     list_select_related = ("actor", "author")
+
+
+@admin.register(RuleVersion)
+class RuleVersionAdmin(_ReadOnlyAdmin):
+    """Shows each text of a rule that was in force, with filters."""
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "rule",
+        "number",
+        "effect",
+        "argument",
+        "value",
+        "daily_budget",
+        "author",
+    )
+    list_filter = ("effect", "created_at")
+    list_select_related = ("author",)
 
 
 @admin.register(ToolReview)

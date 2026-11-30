@@ -546,6 +546,7 @@ class Decision(models.Model):
     )
     outcome = models.CharField(_("decision"), max_length=16, choices=Outcome)
     rule = models.CharField(_("rule"), max_length=255, blank=True)
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -601,6 +602,8 @@ class AuditEntry(_AppendOnlyModel):
         verbose_name=_("actor"),
     )
     rule = models.CharField(_("rule"), max_length=255, blank=True)
+    # The version of the rule that decided, None when no version is known.
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     # Empty for a new call.
     old_status = models.CharField(_("old status"), max_length=32, blank=True)
     new_status = models.CharField(_("new status"), max_length=32)
@@ -812,7 +815,9 @@ class Rule(models.Model):
 
     A rule holds two texts (#133). The text in force (``effect``, ``argument``,
     ``value``, ``daily_budget``) is the only one that decides calls; a rule
-    never activated has an empty ``effect`` and decides nothing. The waiting
+    never activated has an empty ``effect`` and decides nothing. ``version`` is
+    the number of the text in force (#192): 0 before the first activation. The
+    waiting
     text (the ``proposed_`` fields) is what the admin writes, and
     ``proposed_by`` is the person who wrote it, or None when nothing waits.
     Only ``activations.activate_rule()`` writes the text in force.
@@ -854,6 +859,9 @@ class Rule(models.Model):
         null=True,
         blank=True,
         editable=False,
+    )
+    version = models.PositiveIntegerField(
+        _("version in force"), default=0, editable=False
     )
     proposed_effect = models.CharField(
         _("effect"), max_length=16, choices=Effect.choices
@@ -948,6 +956,7 @@ class RuleActivation(_AppendOnlyModel):
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
     rule = models.CharField(_("rule"), max_length=255)
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -979,3 +988,44 @@ class RuleActivation(_AppendOnlyModel):
 
     def __str__(self) -> str:
         return f"#{self.pk}"
+
+
+class RuleVersion(_AppendOnlyModel):
+    """A text of a rule that was in force: one version, kept for the audit (#192).
+
+    Versions are only added: the model refuses a change and a deletion, as the
+    audit does. ``activations.activate_rule()`` adds one at each activation. A
+    version cites its rule by the pk as text, with no foreign key, so it stays
+    when a writer deletes the rule: an audit entry may cite it. ``author`` is
+    the person who wrote the text; PROTECT keeps the version when a user is
+    deleted. A rule that was in force before the versions came has a first
+    version with no author when no activation record names one.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    rule = models.CharField(_("rule"), max_length=255)
+    number = models.PositiveIntegerField(_("version"))
+    effect = models.CharField(_("effect"), max_length=16, choices=Rule.Effect.choices)
+    argument = models.CharField(_("argument name"), max_length=255, blank=True)
+    value = models.CharField(_("argument value"), max_length=255, blank=True)
+    daily_budget = models.PositiveIntegerField(_("daily budget"), null=True, blank=True)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_rule_versions",
+        verbose_name=_("author of the text"),
+    )
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("rule", "number"), name="reststroke_one_row_per_rule_version"
+            ),
+        )
+        ordering = ("rule", "number")
+        verbose_name = _("rule version")
+        verbose_name_plural = _("rule versions")
+
+    def __str__(self) -> str:
+        return f"{self.rule}.{self.number}"

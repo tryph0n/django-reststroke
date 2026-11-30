@@ -331,11 +331,14 @@ def receive_call(
         call.fingerprint = call.compute_fingerprint()
         call.save()
         cited = "" if outcome.rule is None else str(outcome.rule.pk)
+        # The rule was read with the text that decided, so its version is that text's.
+        cited_version = None if outcome.rule is None else outcome.rule.version or None
         if call.status == CallStatus.ACCEPTED:
             Decision.objects.create(
                 call=call,
                 outcome=Decision.Outcome.ACCEPTED,
                 rule=cited,
+                rule_version=cited_version,
                 fingerprint=call.fingerprint,
             )
         elif call.status == CallStatus.REFUSED and refusal is None:
@@ -343,6 +346,7 @@ def receive_call(
                 call=call,
                 outcome=Decision.Outcome.REFUSED,
                 rule=cited,
+                rule_version=cited_version,
                 reason=REFUSED_BY_RULE,
             )
         AuditEntry.objects.create(
@@ -350,6 +354,7 @@ def receive_call(
             old_status="",
             new_status=call.status,
             rule=cited,
+            rule_version=cited_version,
             reason_code=outcome.reason_code,
             fingerprint=call.fingerprint if call.status == CallStatus.ACCEPTED else "",
         )

@@ -3,7 +3,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
-from reststroke.models import Rule, RuleActivation
+from reststroke.models import Rule, RuleActivation, RuleVersion
 from reststroke.rights import can_write_rules
 
 # The user has no right to write the rules on the tool of the rule.
@@ -41,7 +41,9 @@ def activate_rule(
     waiting text is the one that the user saw: ``effect``, ``argument``,
     ``value`` and ``daily_budget`` are that text (CWE-367). The change of the
     rule and its record are in one transaction. A refusal writes nothing and
-    raises ``ActivationRefused``.
+    raises ``ActivationRefused``. The text in force becomes the next version of
+    the rule, kept in a ``RuleVersion``, and the record cites that version
+    (#192).
     """
     with transaction.atomic():
         locked = Rule.objects.select_for_update().get(pk=rule.pk)
@@ -64,11 +66,29 @@ def activate_rule(
         locked.value = locked.proposed_value
         locked.daily_budget = locked.proposed_daily_budget
         locked.proposed_by = None
+        locked.version += 1
         locked.save(
-            update_fields=["effect", "argument", "value", "daily_budget", "proposed_by"]
+            update_fields=[
+                "effect",
+                "argument",
+                "value",
+                "daily_budget",
+                "proposed_by",
+                "version",
+            ]
+        )
+        RuleVersion.objects.create(
+            rule=str(locked.pk),
+            number=locked.version,
+            effect=locked.effect,
+            argument=locked.argument,
+            value=locked.value,
+            daily_budget=locked.daily_budget,
+            author_id=author_id,
         )
         return RuleActivation.objects.create(
             rule=str(locked.pk),
+            rule_version=locked.version,
             actor=user,
             author_id=author_id,
             by_superuser_alone=user.pk == author_id,
