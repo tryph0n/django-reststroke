@@ -6,15 +6,10 @@ guide of the README and ADR-004, "The identity of the gate".
 """
 
 import os
-import secrets
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
-from reststroke.utils.keys import key_hash
-
-# Python docs, secrets: "32 bytes (256 bits) of randomness is sufficient for
-# the typical use-case expected for the secrets module".
-KEY_BYTES = 32
+from reststroke.utils.keys import key_hash, make_key
 
 
 class Command(BaseCommand):
@@ -33,7 +28,7 @@ class Command(BaseCommand):
     def handle(self, *args: object, **options: object) -> None:
         """Write the key, then print its hash; refuse a file that exists."""
         path = str(options["file"])
-        key = secrets.token_urlsafe(KEY_BYTES)
+        key = make_key()
         try:
             descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except OSError as error:

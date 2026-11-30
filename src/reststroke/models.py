@@ -25,6 +25,7 @@ from reststroke.statuses import (
     check_transition,
 )
 from reststroke.utils.fingerprint import compute_fingerprint
+from reststroke.utils.keys import key_hash, make_key
 
 
 class _StatusModel(models.Model):
@@ -118,18 +119,45 @@ class _AppendOnlyModel(models.Model):
 
 
 class Agent(models.Model):
-    """An agent that calls tools."""
+    """An agent that calls tools, with the hash of its key (#190).
+
+    reststroke keeps only the hash of the key (``key_hash``), so what it stores
+    cannot give the key back. An administrator disables the agent with
+    ``is_active``.
+    """
 
     name = models.CharField(_("name"), max_length=255, unique=True)
+    key_hash = models.CharField(
+        _("key hash"), max_length=64, blank=True, editable=False
+    )
+    is_active = models.BooleanField(_("active"), default=True)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
     class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("key_hash",),
+                condition=~models.Q(key_hash=""),
+                name="reststroke_one_agent_per_key",
+            ),
+        )
         ordering = ("created_at", "pk")
         verbose_name = _("agent")
         verbose_name_plural = _("agents")
 
     def __str__(self) -> str:
         return self.name
+
+    def make_key(self) -> str:
+        """Give the agent a new key, keep only its hash, and return the key.
+
+        The old key stops at once. The caller shows the key once and keeps it
+        nowhere.
+        """
+        key = make_key()
+        self.key_hash = key_hash(key)
+        self.save(update_fields=["key_hash"])
+        return key
 
 
 class Tool(models.Model):

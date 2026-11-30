@@ -6,13 +6,28 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 16:37+0000\n"
+"POT-Creation-Date: 2026-11-30 07:41+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % "
 "1000000 == 0 ? 1 : 2;\n"
+
+msgid "key"
+msgstr "clé"
+
+msgid "Save the agent, then make its key here."
+msgstr "Enregistrez l'agent, puis créez sa clé ici."
+
+msgid "The agent has a key."
+msgstr "L'agent a une clé."
+
+msgid "No key yet."
+msgstr "Pas encore de clé."
+
+msgid "Make a new key"
+msgstr "Créer une nouvelle clé"
 
 msgid "You cannot write the rules on the tool of this rule."
 msgstr "Vous ne pouvez pas écrire les règles sur l'outil de cette règle."
@@ -146,6 +161,12 @@ msgstr "Approbations des actions d’agents"
 
 msgid "name"
 msgstr "nom"
+
+msgid "key hash"
+msgstr "empreinte de la clé"
+
+msgid "active"
+msgstr "actif"
 
 msgid "created at"
 msgstr "date de création"
@@ -452,6 +473,27 @@ msgstr "Refusé"
 msgctxt "call status"
 msgid "Expired"
 msgstr "Expiré"
+
+#, python-format
+msgid ""
+"The new key of the agent %(name)s is below. Copy it now: reststroke keeps "
+"only its hash, so no page shows it again. The old key no longer works."
+msgstr ""
+"La nouvelle clé de l'agent %(name)s est ci-dessous. Copiez-la maintenant : "
+"reststroke ne garde que son empreinte, donc aucune page ne la montre à "
+"nouveau. L'ancienne clé ne marche plus."
+
+msgid "Back to the agent"
+msgstr "Retour à l'agent"
+
+#, python-format
+msgid ""
+"Make a new key for the agent %(name)s. Its current key stops at once: the "
+"agent cannot call until its program has the new key."
+msgstr ""
+"Créer une nouvelle clé pour l'agent %(name)s. Sa clé actuelle cesse de "
+"marcher tout de suite : l'agent ne peut plus appeler tant que son programme "
+"n'a pas la nouvelle clé."
 
 msgctxt "decision"
 msgid "Accept"
