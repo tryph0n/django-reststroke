@@ -516,7 +516,7 @@ class ToolAdmin(admin.ModelAdmin):
             "opts": self.opts,
             "original": tool,
             "tool": tool,
-            "definition_text": definition_text(tool),
+            "definition_text": definition_text(tool.definition_view()),
             "changes": changes_since_review(tool),
             "known": bool(tool.definition),
             "fingerprint": tool.definition_fingerprint(),
@@ -1093,9 +1093,23 @@ class RuleActivationAdmin(_ReadOnlyAdmin):
 
 @admin.register(ToolReview)
 class ToolReviewAdmin(_ReadOnlyAdmin):
-    """Shows who reviewed which definition of which tool, with filters."""
+    """Shows who reviewed which definition of which tool, with filters.
+
+    The definition that the person saw shows each hidden character as an
+    escape, as on the review page.
+    """
 
     actions = None
     list_display = ("__str__", "created_at", "server_name", "tool_name", "actor")
     list_filter = ("server_name", "created_at")
     list_select_related = ("actor",)
+    exclude = ("seen",)
+    readonly_fields = ("shown_seen",)
+
+    @admin.display(description=ToolReview._meta.get_field("seen").verbose_name)
+    def shown_seen(self, record: ToolReview) -> SafeString:
+        """Return the definition that the person saw, as on the review page."""
+        return format_html(
+            '<pre style="white-space: pre-wrap; overflow-wrap: anywhere;">{}</pre>',
+            definition_text(record.seen),
+        )

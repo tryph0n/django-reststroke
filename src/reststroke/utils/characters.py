@@ -1,10 +1,17 @@
-"""The kind of a character that a text argument can refuse.
+"""The characters that a text argument can refuse or that a reader cannot see.
 
-The format ranges are fixed: they are the Unicode ``Cf`` characters and the
-``Default_Ignorable_Code_Point`` code points of Unicode 18.0, so the answer does
-not follow the Unicode version of the host's Python. A code point that Unicode
-reserves for future format characters (U+2065, U+FFF0 to U+FFF8, U+E0000 to
-U+E0FFF) is in the list, assigned or not. Any other unassigned code point is not.
+``kind_of()`` gives the kind of a character that a text argument can refuse:
+control, format or bidi. ``is_hidden()`` tells whether a reader cannot see a
+character as itself, and ``show_hidden()`` shows each such character as a
+visible escape, so the review page of a tool shows its whole definition (#188).
+
+The format ranges of ``kind_of()`` are fixed: they are the Unicode ``Cf``
+characters and the ``Default_Ignorable_Code_Point`` code points of Unicode 18.0,
+so the answer does not follow the Unicode version of the host's Python. A code
+point that Unicode reserves for future format characters (U+2065, U+FFF0 to
+U+FFF8, U+E0000 to U+E0FFF) is in the list, assigned or not. Any other
+unassigned code point is not. ``is_hidden()`` also reads the category of the
+character in the Unicode version of the host's Python.
 """
 
 import unicodedata

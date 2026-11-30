@@ -1,12 +1,14 @@
-"""Tools whose current definition a person reviewed, so an "accept" rule applies."""
+"""Helpers for the tests of tools: reviewed tools, admin users and calls."""
 
 import json
 
+from agents import agent_key, make_agent
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.urls import reverse
 
-from reststroke.models import RuleRight, Tool
+from reststroke.arrivals import receive_call
+from reststroke.models import AgentToolRight, CallRight, RuleRight, Tool
 
 
 def reviewed_tool(**fields):
@@ -27,7 +29,10 @@ def change_in_admin(client, tool, declaration, mark):
 
 
 def staff(name, codenames=("change_tool", "view_tool"), right_on=None):
-    """Create a staff user with the tool ``codenames``, and the right on ``right_on``."""
+    """Create a staff user with the reststroke permissions ``codenames``.
+
+    With ``right_on``, the user also gets the right to write rules on that tool.
+    """
     user = get_user_model().objects.create_user(name, is_staff=True)
     user.user_permissions.set(
         Permission.objects.filter(
@@ -39,3 +44,26 @@ def staff(name, codenames=("change_tool", "view_tool"), right_on=None):
         RuleRight.objects.create(tool=right_on, group=group)
         user.groups.add(group)
     return user
+
+
+def ready(*tools):
+    """Let the agent and the requester make calls to each tool."""
+    agent = make_agent()
+    group = Group.objects.create(name="callers")
+    get_user_model().objects.create_user("requester").groups.add(group)
+    for tool in tools:
+        AgentToolRight.objects.create(agent=agent, tool=tool)
+        CallRight.objects.create(tool=tool, group=group)
+
+
+def arrive(server="docs"):
+    """Receive a call of the agent to the tool ``search`` of ``server``."""
+    return receive_call(
+        agent_key=agent_key("assistant"),
+        requester="requester",
+        server=server,
+        tool="search",
+        session_reference="session-1",
+        origin_reference=f"origin-{server}",
+        arguments={"q": "x"},
+    )

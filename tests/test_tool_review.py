@@ -1,12 +1,8 @@
 import pytest
-from agents import agent_key, make_agent
 from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
-from tools import change_in_admin, reviewed_tool
+from tools import arrive, change_in_admin, ready, reviewed_tool
 
-from reststroke.arrivals import receive_call
-from reststroke.models import AgentToolRight, CallRight, Rule, Tool
+from reststroke.models import Rule, Tool
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -16,28 +12,6 @@ REFUSE = Rule.Effect.REFUSE
 ASK = Rule.Effect.ASK
 TO_REVIEW = "tool_to_review"
 SERVED = {"description": "Finds a text.", "inputSchema": {"type": "object"}}
-
-
-def ready(*tools):
-    """Let the agent and the requester make calls to each tool."""
-    agent = make_agent()
-    group = Group.objects.create(name="callers")
-    get_user_model().objects.create_user("requester").groups.add(group)
-    for tool in tools:
-        AgentToolRight.objects.create(agent=agent, tool=tool)
-        CallRight.objects.create(tool=tool, group=group)
-
-
-def arrive(server="docs"):
-    return receive_call(
-        agent_key=agent_key("assistant"),
-        requester="requester",
-        server=server,
-        tool="search",
-        session_reference="session-1",
-        origin_reference=f"origin-{server}",
-        arguments={"q": "x"},
-    )
 
 
 @pytest.mark.parametrize(

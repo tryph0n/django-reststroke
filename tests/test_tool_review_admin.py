@@ -1,8 +1,7 @@
 import pytest
 from declarations import OPEN
 from django.urls import reverse
-from test_tool_review import arrive, ready
-from tools import staff
+from tools import arrive, ready, staff
 
 from reststroke.definitions import store_definitions
 from reststroke.models import Rule, Tool, ToolReview
@@ -14,6 +13,7 @@ from reststroke.reviews import (
     changes_since_review,
     review_tool,
 )
+from reststroke.rules import SENDS_DATA_OUT
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -160,7 +160,7 @@ def test_the_review_keeps_the_mark_so_an_accept_rule_still_waits(tool, writer):
     assert (call.status, entry.rule, entry.reason_code) == (
         CallStatus.PENDING,
         str(rule.pk),
-        "sends_data_out",
+        SENDS_DATA_OUT,
     )
 
 
@@ -171,6 +171,7 @@ def test_the_review_keeps_the_mark_so_an_accept_rule_still_waits(tool, writer):
         (0x200B, "\\u200b"),
         (0x202E, "\\u202e"),
         (0xE000, "\\ue000"),
+        (0xFDD0, "\\ufdd0"),
         (0x00A0, "\\u00a0"),
         (0x2028, "\\u2028"),
         (0x00E9, "\u00e9"),
@@ -180,6 +181,7 @@ def test_the_review_keeps_the_mark_so_an_accept_rule_still_waits(tool, writer):
         "zero_width",
         "bidi",
         "private_use",
+        "unassigned",
         "no_break_space",
         "line_separator",
         "accent",
@@ -199,3 +201,19 @@ def test_the_page_shows_a_hidden_character_as_an_escape_in_the_definition_and_th
 
     assert html.count(f"Finds{shown}a text.") == 2
     assert (character in html) == (character == shown)
+
+
+def test_the_review_record_shows_a_hidden_character_as_an_escape(
+    admin_client, writer, tool
+):
+    store_definitions(
+        "docs", {"search": {**SERVED, "description": "Finds\u200ba text."}}
+    )
+    tool.refresh_from_db()
+    record = review_tool(tool, writer, tool.definition_fingerprint())
+    url = reverse("admin:reststroke_toolreview_change", args=[record.pk])
+
+    html = admin_client.get(url).content.decode()
+
+    assert "Finds\\u200ba text." in html
+    assert "\u200b" not in html

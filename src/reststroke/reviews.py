@@ -80,13 +80,20 @@ def _lines(view: dict[str, Any]) -> list[str]:
     return [show_hidden(line) for line in text.split("\n")]
 
 
-def definition_text(tool: Tool) -> str:
-    """Return the full current definition of the tool as indented JSON.
+def definition_text(view: dict[str, Any]) -> str:
+    """Return a definition of a tool as indented JSON.
 
     Each hidden character (invisible, format, direction-changing) is shown as
     an escape, so the person reads all of the text.
+
+    Args:
+        view: The definition, as ``Tool.definition_view()`` gives it and
+            ``ToolReview.seen`` keeps it.
+
+    Returns:
+        The JSON text, indented by two spaces, with sorted keys.
     """
-    return "\n".join(_lines(tool.definition_view()))
+    return "\n".join(_lines(view))
 
 
 def changes_since_review(tool: Tool) -> list[str] | None:

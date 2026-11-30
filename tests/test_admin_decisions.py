@@ -15,7 +15,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
 from gate_keys import gate_client
-from tools import reviewed_tool
+from tools import reviewed_tool, staff
 
 from reststroke.decisions import (
     ALREADY_DECIDED,
@@ -86,19 +86,9 @@ def known(tool):
     return get_user_model().objects.create_user("requester")
 
 
-def make_staff(name, *codenames):
-    user = get_user_model().objects.create_user(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=codenames, content_type__app_label="reststroke"
-        )
-    )
-    return user
-
-
 @pytest.fixture
 def decider(tool):
-    user = make_staff("decider", "view_call")
+    user = staff("decider", ("view_call",))
     group = Group.objects.create(name="deciders")
     DecisionRight.objects.create(tool=tool, group=group)
     user.groups.add(group)
@@ -107,7 +97,7 @@ def decider(tool):
 
 @pytest.fixture
 def viewer():
-    return make_staff("viewer", "view_call")
+    return staff("viewer", ("view_call",))
 
 
 def client_of(user):
@@ -432,7 +422,7 @@ def test_a_refused_decision_stays_audited_with_atomic_requests(
 
 
 def test_the_pages_need_the_view_permission_of_calls(call, tool):
-    user = make_staff("blind")
+    user = staff("blind", ())
     group = Group.objects.create(name="blind-deciders")
     DecisionRight.objects.create(tool=tool, group=group)
     user.groups.add(group)
@@ -519,7 +509,7 @@ def test_an_unknown_call_is_not_found(decider, pk):
 
 
 def test_an_unknown_call_is_not_found_before_the_view_permission(tool):
-    user = make_staff("blind")
+    user = staff("blind", ())
     client = client_of(user)
     for outcome in ("accept", "refuse"):
         url = reverse(f"admin:reststroke_call_{outcome}", args=["999999"])
