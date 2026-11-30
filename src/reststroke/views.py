@@ -143,14 +143,22 @@ def _known_gate(request: HttpRequest) -> bool:
     """Return whether the request carries ``Authorization: Bearer`` and a known key.
 
     reststroke keeps only the hash of each key (``RESTSTROKE_GATE_KEY_HASHES``),
-    so it compares the hash of the key that the request carries.
+    so it compares the hash of the key that the request carries. It never
+    raises: a setting or an item of a wrong type means no known gate. An
+    exception here would put the key in an error report, as a local variable.
     """
     scheme, _, key = request.headers.get("Authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not key:
         return False
     sent = key_hash(key)
     known = getattr(settings, "RESTSTROKE_GATE_KEY_HASHES", ())
-    return any(compare_digest(sent, digest) for digest in known)
+    if not isinstance(known, list | tuple | set | frozenset):
+        return False
+    return any(
+        compare_digest(sent, digest)
+        for digest in known
+        if isinstance(digest, str) and digest.isascii()
+    )
 
 
 def gate_only(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:

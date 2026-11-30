@@ -47,3 +47,23 @@ def test_the_key_is_not_in_the_repr(tmp_path):
 def test_the_key_has_no_final_line_ending(tmp_path, ending):
     config = load_config(write_config(tmp_path, key_text="key-7f3a" + ending))
     assert config.servers[0].key == "key-7f3a"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "secret-1\n\n",
+        "secret-1\r\r\n",
+        "secret\x002",
+        "secret 3",
+        "secret-é",
+        "sec\tret",
+    ],
+    ids=["two-lf", "cr-crlf", "nul", "space", "non-ascii", "tab"],
+)
+def test_a_gate_key_outside_visible_ascii_stops_the_gate_without_showing_it(
+    tmp_path, text
+):
+    with pytest.raises(ConfigError) as error:
+        load_config(write_config(tmp_path, gate_key_text=text))
+    assert "secret" not in str(error.value)

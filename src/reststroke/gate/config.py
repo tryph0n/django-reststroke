@@ -86,7 +86,13 @@ def load_config(path: str | Path) -> GateConfig:
         raise ConfigError(f"{config_path} is not valid TOML: {error}") from None
     reststroke_url = _require(data, "reststroke_url", str, "config")
     reststroke_key_file = _require(data, "reststroke_key_file", str, "config")
-    reststroke_key = read_key(config_path.parent / str(reststroke_key_file))
+    gate_key_path = config_path.parent / str(reststroke_key_file)
+    reststroke_key = read_key(gate_key_path)
+    if not all("!" <= char <= "~" for char in reststroke_key):
+        raise ConfigError(
+            f"the key file {gate_key_path} must hold only visible ASCII "
+            "characters (no space, line break or other character)"
+        )
     defaults = GateConfig(reststroke_url="", reststroke_key="")
     time_limit = data.get("time_limit", defaults.time_limit)
     if (

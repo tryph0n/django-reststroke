@@ -148,3 +148,26 @@ def test_a_gate_is_known_while_the_hash_of_its_key_is_in_the_settings(
     response = party.get(reverse("reststroke:answer", args=["0"]))
 
     assert response.status_code == status
+
+
+@pytest.mark.parametrize(
+    ("setting", "status"),
+    [
+        (None, 401),
+        (5, 401),
+        ([b"bytes"], 401),
+        (["é"], 401),
+        ([None], 401),
+        (["é", key_hash(GATE_KEY)], 404),
+    ],
+    ids=["none", "not-iterable", "bytes", "non-ascii", "none-item", "bad-then-good"],
+)
+def test_a_wrong_type_in_the_settings_never_raises_and_means_no_known_gate(
+    settings, setting, status
+):
+    settings.RESTSTROKE_GATE_KEY_HASHES = setting
+    party = Client(headers={"Authorization": f"Bearer {GATE_KEY}"})
+
+    response = party.get(reverse("reststroke:answer", args=["0"]))
+
+    assert response.status_code == status

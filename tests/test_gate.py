@@ -321,9 +321,12 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
     seen_by_the_agent = json.dumps([tool.model_dump(mode="json") for tool in tools])
     seen_by_the_agent += json.dumps(result.content[0].model_dump(mode="json"))
     seen_by_reststroke = json.dumps(stub.requests)
+    seen_by_the_tools = json.dumps([docs.calls, web.calls])
     for key in (DOCS_KEY, WEB_KEY):
         assert key not in seen_by_the_agent
         assert key not in seen_by_reststroke
+    assert GATE_KEY not in seen_by_the_agent
+    assert GATE_KEY not in seen_by_the_tools
 
     other_answers = [
         {"call": "42", "answer": "no", "reason": "reason-7f3a"},
@@ -334,12 +337,12 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
         stub.set_route("POST", "/calls/", 201, body)
         result = call_gate(config)
         assert result.is_error
-        for key in (DOCS_KEY, WEB_KEY):
+        for key in (DOCS_KEY, WEB_KEY, GATE_KEY):
             assert key not in json.dumps(texts(result))
     stopped = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/", docs, web)
     result = call_gate(stopped)
     assert result.is_error
-    for key in (DOCS_KEY, WEB_KEY):
+    for key in (DOCS_KEY, WEB_KEY, GATE_KEY):
         assert key not in json.dumps(texts(result))
     assert len(docs.calls) == 1
 
