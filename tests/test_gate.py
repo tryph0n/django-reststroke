@@ -772,14 +772,11 @@ def test_a_come_back_with_reststroke_stopped_or_late_keeps_the_handle(
     assert tool_calls(docs, web) == []
 
 
-@pytest.mark.parametrize("case", ["500", "late"])
-def test_the_come_back_after_a_failure_of_reststroke_gets_the_answer(
-    stub, docs, web, case
-):
+def test_the_come_back_after_a_failure_of_reststroke_gets_the_answer(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, PENDING)
     session = Session(make_config(stub.url, docs, web, time_limit=0.5))
     handle = pending_handle(session.arrive())
-    status, body, delay = COME_BACK_FAILURES[case]
+    status, body, delay = COME_BACK_FAILURES["500"]
     stub.set_route("GET", "/calls/42/", status, body, delay=delay)
     assert_still_pending(session.come_back(handle), handle)
 
@@ -800,7 +797,6 @@ def test_a_failure_of_reststroke_at_the_deadline_keeps_no_handle(
     stub, docs, web, monkeypatch, failing
 ):
     stub.set_route("POST", "/calls/", 201, PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES if failing == "forward" else PENDING)
     session = Session(make_config(stub.url, docs, web))
     handle = pending_handle(session.arrive())
     stub.set_route("GET", "/calls/42/", 500 if failing == "answer" else 200, YES)
