@@ -1,4 +1,4 @@
-# The demo on this machine: PostgreSQL, the web app, the task worker, the
+# The demo on this machine: PostgreSQL, the web app, the
 # scheduler that expires the calls past their deadline, the demo tools, the
 # gate and the scripted agent.
 #   cp .env.example .env
@@ -23,7 +23,7 @@
 #   (the secret billing_key);
 # - tools-db: the tools reach the database with their own account.
 # So the agent cannot call a tool directly, and neither the agent nor the web
-# app, the worker and the scheduler (Django) can read the key or reach a tool.
+# app and the scheduler (Django) can read the key or reach a tool.
 # The tools and the gate publish no port: a published port is a route that
 # skips the gate.
 # The key files are committed: the demo data are fictitious, and the point is
@@ -109,17 +109,6 @@ services:
       interval: 10s
       start_period: 120s
       start_interval: 1s
-
-  worker:
-    <<: *demo-image
-    # The image of web, never one from a registry.
-    pull_policy: never
-    command: python manage.py db_worker
-    environment: *django-env
-    # web is healthy only once the migrations are applied.
-    depends_on:
-      web:
-        condition: service_healthy
 
   scheduler:
     <<: *demo-image
