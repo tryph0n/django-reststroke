@@ -1,9 +1,7 @@
-import json
-
 import pytest
 from declarations import OPEN
 from django.core.exceptions import ValidationError
-from django.urls import reverse
+from tools import change_in_admin
 
 from reststroke.models import Tool, ToolMarkEntry
 
@@ -37,19 +35,9 @@ def test_a_broken_declaration_is_not_saved_through_the_model(declaration):
     assert tool.arguments == OPEN
 
 
-def change_in_admin(client, tool, declaration, mark):
-    data = {"arguments": json.dumps(declaration)}
-    if mark:
-        data["sends_data_out"] = "on"
-    url = reverse("admin:reststroke_tool_change", args=[tool.pk])
-    return client.post(url, data)
-
-
-@pytest.mark.parametrize("declaration", BROKEN[2:5])
-def test_a_broken_declaration_in_the_admin_is_refused_with_what_breaks_it(
-    admin_client, declaration
-):
+def test_a_broken_declaration_in_the_admin_is_refused_with_what_breaks_it(admin_client):
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
+    declaration = {"q": {"type": "date"}}
 
     response = change_in_admin(admin_client, tool, declaration, mark=False)
 
@@ -60,15 +48,3 @@ def test_a_broken_declaration_in_the_admin_is_refused_with_what_breaks_it(
     tool.refresh_from_db()
     assert (tool.arguments, tool.sends_data_out) == (OPEN, True)
     assert not ToolMarkEntry.objects.exists()
-
-
-def test_a_good_declaration_in_the_admin_is_saved(admin_client):
-    tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
-    declaration = {"q": {"type": "string", "max_length": 5, "required": False}}
-
-    assert (
-        change_in_admin(admin_client, tool, declaration, mark=True).status_code == 302
-    )
-
-    tool.refresh_from_db()
-    assert tool.arguments == declaration

@@ -1,12 +1,9 @@
-import json
-
 import pytest
 from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.urls import reverse
-from tools import reviewed_tool
+from tools import change_in_admin, reviewed_tool
 
 from reststroke.arrivals import receive_call
 from reststroke.models import AgentToolRight, CallRight, Rule, Tool
@@ -124,14 +121,6 @@ def test_a_tool_of_the_same_name_on_another_server_is_to_review_on_its_own():
     call = arrive("web")
     assert call.status == CallStatus.PENDING
     assert call.audit_entries.get().reason_code == TO_REVIEW
-
-
-def change_in_admin(client, tool, declaration, mark):
-    data = {"arguments": json.dumps(declaration)}
-    if mark:
-        data["sends_data_out"] = "on"
-    url = reverse("admin:reststroke_tool_change", args=[tool.pk])
-    return client.post(url, data)
 
 
 @pytest.mark.parametrize(
