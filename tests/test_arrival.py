@@ -259,6 +259,19 @@ def test_an_invalid_field_stores_nothing(gate, url, known, key, value):
     assert_nothing_stored()
 
 
+def test_a_reference_of_255_characters_is_accepted_and_stored(gate, url, known):
+    session, origin = "s" * 255, "o" * 255
+
+    response = send(
+        gate, url, {**BODY, "session_reference": session, "origin_reference": origin}
+    )
+
+    assert response.status_code == 201
+    call = Call.objects.get()
+    assert call.session.reference == session
+    assert call.origin_reference == origin
+
+
 def test_the_keys_are_checked_before_the_lookups(gate, url, known):
     body = {**without("session_reference"), "agent_key": agent_key("nobody")}
 

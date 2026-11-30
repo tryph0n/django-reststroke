@@ -2,7 +2,7 @@ import hashlib
 
 import pytest
 
-from reststroke.utils.characters import kind_of
+from reststroke.utils.characters import kind_of, show_hidden
 from reststroke.utils.declaration import check_arguments
 
 RLO = chr(0x202E)
@@ -107,3 +107,24 @@ def test_the_refused_characters_are_the_same_on_each_python():
     digest = hashlib.sha256(repr(refused).encode()).hexdigest()
 
     assert digest == "df1a2459bd566d18d641713cdd9fd80575216db337c1e8296f550ae15a192336"
+
+
+@pytest.mark.parametrize(
+    ("character", "shown"),
+    [
+        (chr(0x0001), "\\u0001"),
+        (ZWJ, "\\u200d"),
+        (RLO, "\\u202e"),
+        (chr(0xE000), "\\ue000"),
+        (chr(0xD800), "\\ud800"),
+        (chr(0x0378), "\\u0378"),
+        (chr(0x00A0), "\\u00a0"),
+        (chr(0xFFFF), "\\uffff"),
+        (chr(0xE0100), "\\U000e0100"),
+        (chr(0x10FFFF), "\\U0010ffff"),
+        (" ", " "),
+        ("\u00e9", "\u00e9"),
+    ],
+)
+def test_a_hidden_character_shows_as_an_escape(character, shown):
+    assert show_hidden(f"a{character}b") == f"a{shown}b"

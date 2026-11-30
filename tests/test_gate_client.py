@@ -107,6 +107,19 @@ def test_a_bad_answer_is_a_refusal(stub, case):
         assert asyncio.run(ask_forward(config, "42")) == REFUSAL
 
 
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        ({"call": "42", "answer": "no", "reason": 5}, "bad_reason"),
+        ({"call": "42", "answer": "yes", "requester": 5}, "bad_requester"),
+    ],
+)
+def test_a_value_of_the_wrong_type_is_a_refusal_with_its_code(stub, caplog, body, code):
+    stub.set_route("POST", "/calls/", 201, body)
+    assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
+    assert f"error={code}" in caplog.text
+
+
 def test_an_out_of_range_deadline_is_logged_as_a_bad_deadline(stub, caplog):
     body = BAD_ANSWERS["pending-out-of-range-deadline"][1]
     stub.set_route("POST", "/calls/", 201, body)
