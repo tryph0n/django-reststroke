@@ -71,6 +71,7 @@ FIELDS = {
     "evidence": "text-evidence-7f3a",
 }
 META = {META_PREFIX + name: value for name, value in FIELDS.items()}
+KEY_META = {META_PREFIX + "agent_key": FIELDS["agent_key"]}
 ARGUMENTS = {"query": "été", "limit": 10}
 RECORDED = "recorded-7f3a"
 YES = {"call": "42", "answer": "yes", "requester": RECORDED}
@@ -278,7 +279,7 @@ def test_no_meta_value_of_the_agent_reaches_the_tool(stub, docs, web, moment):
         session.call("docs_search", arguments, {**META, **AGENT_META})
     else:
         handle = pending_handle(session.call("docs_search", arguments, META))
-        session.come_back(handle, AGENT_META)
+        session.come_back(handle, {**KEY_META, **AGENT_META})
 
     recorded = docs.calls[0]
     link_meta = dict(recorded["meta"])
@@ -485,7 +486,7 @@ class Session:
     def arrive(self, arguments=ARGUMENTS, tool="docs_search"):
         return self.call(tool, arguments, META)
 
-    def come_back(self, handle, meta=None):
+    def come_back(self, handle, meta=KEY_META):
         return self.call("reststroke-answer", {"handle": handle}, meta)
 
 
@@ -569,6 +570,42 @@ def test_a_handle_works_once(stub, docs, web, answer):
     assert len([r for r in stub.requests if r["method"] == "GET"]) == 1
 
 
+OTHER_KEY_META = {META_PREFIX + "agent_key": "other-agent-key-7f3a"}
+
+
+@pytest.mark.parametrize(
+    ("meta", "refusal"),
+    [
+        (OTHER_KEY_META, {"answer": "no", "error": "unknown_handle"}),
+        (
+            {},
+            {"answer": "no", "error": "missing_field", "field": "agent_key"},
+        ),
+        (
+            {META_PREFIX + "agent_key": ""},
+            {"answer": "no", "error": "missing_field", "field": "agent_key"},
+        ),
+    ],
+    ids=["other_agent", "no_key", "empty_key"],
+)
+def test_an_agent_that_did_not_send_the_call_cannot_come_back_for_it(
+    stub, docs, web, meta, refusal
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    refused = session.come_back(handle, meta)
+
+    assert agent_text(refused) == refusal
+    assert len(stub.requests) == 1
+    assert tool_calls(docs, web) == []
+    assert not session.come_back(handle).is_error
+    assert len(docs.calls) == 1
+
+
 def test_an_unknown_handle_is_refused(stub, docs, web):
     session = Session(make_config(stub.url, docs, web))
 
@@ -638,13 +675,13 @@ def test_a_deadline_that_passes_during_the_come_back_stops_the_call(
 def test_a_handle_past_its_deadline_leaves_the_memory(monkeypatch):
     store = PendingStore()
     sooner = datetime(2099, 1, 1, tzinfo=UTC)
-    first = store.keep(KeptCall("docs", "search", {}, "41", sooner))
+    first = store.keep(KeptCall("docs", "search", {}, "41", sooner, ""))
     monkeypatch.setattr(pending, "now", lambda: sooner)
 
-    second = store.keep(KeptCall("docs", "search", {}, "42", AT_DEADLINE))
+    second = store.keep(KeptCall("docs", "search", {}, "42", AT_DEADLINE, ""))
 
     assert list(store._kept) == [second]
-    assert store.take(first) is None
+    assert store.take(first, "") is None
     assert pending.handle_expired(first)
     assert not pending.handle_expired(second)
 
@@ -787,7 +824,10 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
             return await asyncio.gather(
                 *[
                     client.call_tool(
-                        "reststroke-answer", {"handle": handle}, raise_on_error=False
+                        "reststroke-answer",
+                        {"handle": handle},
+                        meta=KEY_META,
+                        raise_on_error=False,
                     )
                     for _ in range(2)
                 ]
@@ -1155,7 +1195,10 @@ def reach_tool(stub, config, agent, path, tool, arguments, **options):
         if path == "come_back":
             handle = pending_handle(result)
             result = await client.call_tool(
-                "reststroke-answer", {"handle": handle}, raise_on_error=False
+                "reststroke-answer",
+                {"handle": handle},
+                meta=KEY_META,
+                raise_on_error=False,
             )
         return result
 
@@ -1241,6 +1284,7 @@ def test_a_tool_server_gets_no_sampling_elicitation_or_roots(stub, docs, web):
             results["come_back"] = await client.call_tool(
                 "reststroke-answer",
                 {"handle": pending_handle(kept)},
+                meta=KEY_META,
                 raise_on_error=False,
             )
 
@@ -1272,6 +1316,7 @@ def test_no_input_response_of_the_agent_reaches_the_tool(stub, docs, web, agent,
             result = await client.session.call_tool(
                 "reststroke-answer",
                 {"handle": pending_handle(result)},
+                meta=KEY_META,
                 input_responses=AGENT_INPUT,
             )
         return result

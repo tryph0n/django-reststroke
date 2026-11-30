@@ -97,7 +97,10 @@ async def _come_back(
     while time.monotonic() < deadline:
         await asyncio.sleep(poll_interval)
         result = await client.call_tool(
-            ANSWER_TOOL, {"handle": handle}, raise_on_error=False
+            ANSWER_TOOL,
+            {"handle": handle},
+            meta={META_PREFIX + "agent_key": AGENT_KEY},
+            raise_on_error=False,
         )
         answer, text = _classify(result)
         if answer != "pending":

@@ -8,10 +8,13 @@ since the epoch: after the drop, a come back can still say that the call
 expired, and the store keeps nothing for the dropped handle.
 """
 
+import hmac
 import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+
+from reststroke.utils.keys import key_hash
 
 _HANDLE = re.compile(r"[0-9a-f]{32}-([0-9]{1,12})")
 
@@ -36,8 +39,9 @@ def handle_expired(handle: str) -> bool:
 class KeptCall:
     """The exact call that the agent made, with the deadline of reststroke.
 
-    The fields are the tool server, the tool, the arguments, the call id and
-    the deadline, an aware datetime in UTC.
+    The fields are the tool server, the tool, the arguments, the call id, the
+    deadline (an aware datetime in UTC) and the hash of the key of the agent
+    that sent the call: only that agent may come back for it (#191).
     """
 
     server: str
@@ -45,6 +49,7 @@ class KeptCall:
     arguments: dict[str, object]
     call: str
     deadline: datetime
+    agent_key_hash: str
 
 
 class PendingStore:
@@ -67,10 +72,19 @@ class PendingStore:
         self._kept[handle] = kept
         return handle
 
-    def take(self, handle: str) -> KeptCall | None:
-        """Remove the handle and return its call, or None if it is not kept."""
+    def take(self, handle: str, agent_key: str) -> KeptCall | None:
+        """Remove the handle and return its call, or None if it is not kept.
+
+        A key other than the key of the agent that sent the call gives None and
+        keeps the handle, so a holder of the handle cannot use it up.
+        """
         self._drop_past()
-        return self._kept.pop(handle, None)
+        kept = self._kept.get(handle)
+        if kept is None or not hmac.compare_digest(
+            kept.agent_key_hash, key_hash(agent_key)
+        ):
+            return None
+        return self._kept.pop(handle)
 
     def put_back(self, handle: str, kept: KeptCall) -> str | None:
         """Keep a taken call again under the same handle; None past its deadline."""
