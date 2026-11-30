@@ -45,8 +45,13 @@ def one_change() -> Iterator[None]:
     no entry between the removal and the addition, so a refusal at each removal
     would refuse their calls. Inside this block, a removal only notes the
     agents; at its end, in its transaction, one search checks them all, with the
-    list after the whole change, in the way of ``_refuse()``.
+    list after the whole change, in the way of ``_refuse()``. A block inside
+    another one joins it: the search runs at the end of the outer block.
     """
+    if _noted.get() is not None:
+        with transaction.atomic():
+            yield
+        return
     noted: dict[Any, set[Any] | None] = {}
     with transaction.atomic():
         token = _noted.set(noted)

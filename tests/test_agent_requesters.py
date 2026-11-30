@@ -12,6 +12,7 @@ from gate_keys import GATE_KEY, gate_client
 from requesters import make_requester
 from tools import reviewed_tool
 
+from reststroke.agent_lists import one_change
 from reststroke.arrivals import REQUESTER_NOT_ALLOWED, receive_call
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.gate.client import ask_answer, send_call
@@ -476,10 +477,28 @@ def to_another_group_on_the_user_page(agent, requester, listed, admin_client):
     assert not requester.groups.filter(pk=listed.pk).exists()
 
 
+def from_a_group_to_another_in_a_nested_block(agent, requester, listed, admin_client):
+    """List the requester through a group; after the yield, an inner block
+    removes that group and the outer block lists another group that holds them."""
+    second = Group.objects.create(name="second")
+    agent.requesters.clear()
+    agent.requester_groups.set([listed])
+    requester.groups.add(listed, second)
+    yield
+    with one_change():
+        with one_change():
+            agent.requester_groups.remove(listed)
+        agent.requester_groups.add(second)
+
+
 @pytest.mark.parametrize(
     "move",
-    [from_person_to_group_on_the_agent_page, to_another_group_on_the_user_page],
-    ids=["agent-page", "user-page"],
+    [
+        from_person_to_group_on_the_agent_page,
+        to_another_group_on_the_user_page,
+        from_a_group_to_another_in_a_nested_block,
+    ],
+    ids=["agent-page", "user-page", "nested-block"],
 )
 def test_one_save_that_moves_the_requester_to_another_entry_keeps_the_open_calls(
     tools, agent, admin_client, move
