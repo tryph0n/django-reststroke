@@ -114,6 +114,8 @@ uv run python -m reststroke.gate gate.toml
 
 Output: `gate starting on http://127.0.0.1:8100/mcp`. Config format: header of `src/reststroke/gate/config.py`.
 
+Each agent sends its own key in each call, so that reststroke knows which agent calls. In the admin at http://127.0.0.1:8000/admin/, add the agent under "Agents", open it, click "Créer une nouvelle clé" ("Make a new key"), then confirm. The page shows the key once, because reststroke keeps only its hash: copy it to the config of the agent program. The program sends it in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. A call with no key or with an unknown key gets an error and is not stored. A new key stops the old one at once. To stop an agent, clear "actif" ("active") on its page: its calls are then refused with the reason `agent_disabled`. `seed_demo` gives the demo agent the key `demo-agent-key-not-a-secret`, which the scripted agent sends; this key is in the repository and is not a secret.
+
 #### Run the demo in Docker
 
 Docker Compose starts the database, the web app, the worker, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`):

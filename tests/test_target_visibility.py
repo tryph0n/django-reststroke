@@ -1,11 +1,12 @@
 import pytest
+from agents import agent_key, make_agent
 from django.test import override_settings
 from django.urls import reverse
 from gate_keys import gate_client
 from requesters import make_requester
 
 from reststroke.arrivals import receive_call
-from reststroke.models import Agent, Tool
+from reststroke.models import Tool
 from reststroke.rights import (
     TARGET_NOT_DECLARED,
     TARGET_NOT_FOUND,
@@ -30,7 +31,7 @@ def sees_only_known(user, target):
 
 @pytest.fixture
 def tool():
-    Agent.objects.create(name="assistant")
+    make_agent()
     return Tool.objects.create(
         server="docs", name="read", sends_data_out=False, arguments=DECLARATION
     )
@@ -38,7 +39,7 @@ def tool():
 
 def arrive(arguments):
     return receive_call(
-        agent="assistant",
+        agent_key=agent_key("assistant"),
         requester="requester",
         server="docs",
         tool="read",

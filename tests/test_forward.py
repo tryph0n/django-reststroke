@@ -2,6 +2,7 @@ import threading
 from datetime import timedelta
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -19,7 +20,6 @@ from reststroke.decisions import (
 )
 from reststroke.expiries import expire_calls
 from reststroke.models import (
-    Agent,
     AuditEntry,
     Call,
     Decision,
@@ -33,7 +33,7 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -52,7 +52,7 @@ def tool():
 
 @pytest.fixture
 def known(tool):
-    Agent.objects.create(name="assistant")
+    make_agent()
     make_requester(tool)
 
 

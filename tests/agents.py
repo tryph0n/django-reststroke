@@ -1,7 +1,9 @@
+from billing.management.commands.seed_demo import AGENT_KEY as DEMO_AGENT_KEY
+
 from reststroke.models import Agent
 from reststroke.utils.keys import key_hash
 
-__all__ = ["agent_key", "make_agent"]
+__all__ = ["DEMO_AGENT_KEY", "agent_key", "make_agent"]
 
 
 def agent_key(name):

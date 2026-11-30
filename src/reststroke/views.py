@@ -1,5 +1,6 @@
 """The HTTP interface that a gate calls (ADR-004)."""
 
+import logging
 from collections.abc import Callable
 from datetime import UTC
 from functools import wraps
@@ -10,6 +11,7 @@ from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST
 
 from reststroke.arrivals import ArrivalError, public_reason, receive_call
@@ -19,6 +21,8 @@ from reststroke.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 from reststroke.utils.keys import key_hash
+
+logger = logging.getLogger(__name__)
 
 # The request does not carry the key of a known gate (#189).
 UNKNOWN_GATE = "unknown_gate"
@@ -58,7 +62,7 @@ class _Key(NamedTuple):
 
 # The keys of the request, in the order in which they are checked (ADR-004).
 _KEYS = (
-    _Key("agent", str, True, None, None),
+    _Key("agent_key", str, True, None, None),
     _Key("requester", str, True, None, None),
     _Key("server", str, True, None, None),
     _Key("tool", str, True, None, None),
@@ -183,8 +187,13 @@ def gate_only(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
 
 
 @require_POST
+@sensitive_variables()
 def arrival(request: HttpRequest) -> JsonResponse:
-    """Store the call of a gate and answer at once (ADR-004)."""
+    """Store the call of a gate and answer at once (ADR-004).
+
+    The body holds the agent key, so an error report shows no local variable
+    of this view or of the functions that it calls (#190).
+    """
     if request.content_type != "application/json":
         return _error(UNSUPPORTED_MEDIA_TYPE, 415)
     try:
@@ -196,6 +205,8 @@ def arrival(request: HttpRequest) -> JsonResponse:
     try:
         arguments = _arrival_arguments(body)
     except _InvalidField as invalid:
+        if invalid.field == "agent_key":
+            logger.warning("arrival refused: the call has no agent key")
         return _error(INVALID_FIELD, 400, field=invalid.field)
     try:
         call = receive_call(**arguments)

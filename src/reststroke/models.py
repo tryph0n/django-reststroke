@@ -119,11 +119,11 @@ class _AppendOnlyModel(models.Model):
 
 
 class Agent(models.Model):
-    """An agent that calls tools, with the hash of its key (#190).
+    """An agent that calls tools, known by its key (#190).
 
     reststroke keeps only the hash of the key (``key_hash``), so what it stores
-    cannot give the key back. An administrator disables the agent with
-    ``is_active``.
+    cannot give the key back. An agent with no key yet cannot call. The call of
+    a disabled agent is refused at entry.
     """
 
     name = models.CharField(_("name"), max_length=255, unique=True)

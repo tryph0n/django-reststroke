@@ -11,10 +11,11 @@ passes no log message of a tool server and sends it no ``logging/setLevel``.
 
 The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
-the field name. The gate asks reststroke for the answer. On "yes" it asks
-reststroke to forward the call, and it sends the call to the tool only on a
-"yes" to that request. That "yes" carries the requester that reststroke
-recorded, and the gate gives it to the tool in the ``_meta`` key
+the field name; the field ``agent_key`` is the key of the agent, which tells
+reststroke which agent calls (#190). The gate asks reststroke for the answer.
+On "yes" it asks reststroke to forward the call, and it sends the call to the
+tool only on a "yes" to that request. That "yes" carries the requester that
+reststroke recorded, and the gate gives it to the tool in the ``_meta`` key
 ``REQUESTER_KEY``. No other ``_meta`` value of the agent reaches the tool.
 When the tool answers, the gate reports the outcome to
 reststroke: "failed" for a tool error, else "succeeded" (#185). On "pending"
@@ -63,7 +64,7 @@ META_PREFIX = "io.github.tryph0n.reststroke/"
 
 REQUESTER_KEY = META_PREFIX + "requester"
 
-REQUIRED_FIELDS = ("agent", "requester", "session_reference", "origin_reference")
+REQUIRED_FIELDS = ("agent_key", "requester", "session_reference", "origin_reference")
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
 
 PASSED_REQUESTS = frozenset(

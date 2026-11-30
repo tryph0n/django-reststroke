@@ -4,6 +4,7 @@ import json
 import re
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -21,7 +22,6 @@ from reststroke.decisions import (
     FINGERPRINT_MISMATCH,
 )
 from reststroke.models import (
-    Agent,
     AuditEntry,
     Call,
     Decision,
@@ -46,7 +46,7 @@ from reststroke.utils.depth import MAX_DEPTH
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -81,7 +81,7 @@ def tool():
 
 @pytest.fixture
 def known(tool):
-    Agent.objects.create(name="assistant")
+    make_agent()
     return get_user_model().objects.create_user("requester")
 
 
@@ -717,11 +717,11 @@ def test_a_call_with_no_such_entry_shows_no_reason(call, admin_client):
 
 
 def test_two_calls_with_the_same_tool_and_arguments_are_told_apart(known, decider):
-    Agent.objects.create(name="second-agent")
+    make_agent("second-agent")
     first = arrive(known, session_reference="session-a", origin_reference="origin-a")
     second = arrive(
         known,
-        agent="second-agent",
+        agent_key=agent_key("second-agent"),
         session_reference="session-b",
         origin_reference="origin-b",
     )

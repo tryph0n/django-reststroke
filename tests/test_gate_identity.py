@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.test import Client
 from django.urls import reverse
@@ -10,7 +11,6 @@ from gate_keys import GATE_KEY, gate_client
 from requesters import make_requester
 
 from reststroke.models import (
-    Agent,
     AgentSession,
     AuditEntry,
     Call,
@@ -24,7 +24,7 @@ from reststroke.utils.keys import key_hash
 pytestmark = pytest.mark.django_db
 
 ARRIVAL = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -68,7 +68,7 @@ def call_ids():
     tool = Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
-    Agent.objects.create(name="assistant")
+    make_agent()
     make_requester(tool)
     Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
     gate = gate_client()

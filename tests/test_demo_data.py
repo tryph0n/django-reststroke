@@ -2,6 +2,7 @@ import json
 import re
 
 import pytest
+from agents import DEMO_AGENT_KEY
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
 from django.contrib.auth import get_user_model
@@ -52,7 +53,7 @@ def arrive(gate):
 
     def arrive(tool, arguments):
         body = {
-            "agent": "assistant-support",
+            "agent_key": DEMO_AGENT_KEY,
             "requester": "alice",
             "server": "billing",
             "tool": tool,

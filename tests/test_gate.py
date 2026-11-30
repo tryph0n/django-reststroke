@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -48,7 +49,6 @@ from reststroke.gate.server import (
     build_gate,
 )
 from reststroke.models import (
-    Agent,
     AuditEntry,
     Call,
     Decision,
@@ -62,7 +62,7 @@ DOCS_KEY = "docs-key-7f3a"
 WEB_KEY = "web-key-7f3a"
 REFUSAL = {"answer": "no", "error": "no_answer"}
 FIELDS = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "session_reference": "session-7f3a",
     "origin_reference": "origin-7f3a",
@@ -348,7 +348,7 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
 
 
 @pytest.mark.parametrize(
-    "field", ["agent", "requester", "session_reference", "origin_reference"]
+    "field", ["agent_key", "requester", "session_reference", "origin_reference"]
 )
 def test_a_missing_field_is_refused_before_reststroke(stub, docs, web, field):
     stub.set_route("POST", "/calls/", 201, YES)
@@ -366,7 +366,7 @@ def test_a_missing_field_is_refused_before_reststroke(stub, docs, web, field):
 
 
 @pytest.mark.parametrize(
-    "field", ["agent", "requester", "session_reference", "origin_reference"]
+    "field", ["agent_key", "requester", "session_reference", "origin_reference"]
 )
 def test_an_empty_field_is_refused_before_reststroke(stub, docs, web, field):
     stub.set_route("POST", "/calls/", 201, YES)
@@ -448,7 +448,7 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_stores_the_call_with_its_origin(live_server, docs, web):
-    Agent.objects.create(name="assistant")
+    make_agent()
     get_user_model().objects.create_user("requester")
     Tool.objects.create(server="docs", name="search", arguments=OPEN)
     arguments = {"query": "été", "ratio": 1.5, "filters": {"after": None}}
@@ -805,7 +805,7 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, web):
-    Agent.objects.create(name="assistant")
+    make_agent()
     tool = Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
@@ -823,7 +823,7 @@ def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, 
 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_refuse_rule_gives_its_reason(live_server, docs, web):
-    Agent.objects.create(name="assistant")
+    make_agent()
     get_user_model().objects.create_user("requester")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
@@ -979,7 +979,7 @@ def test_a_failed_forward_request_is_no_answer(stub, docs, web, moment):
 
 
 def real_setup():
-    Agent.objects.create(name="assistant")
+    make_agent()
     get_user_model().objects.create_user("requester")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     group = Group.objects.create(name="deciders")

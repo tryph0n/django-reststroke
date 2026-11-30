@@ -1,5 +1,6 @@
 """The arrival of a tool call from a gate."""
 
+import logging
 from datetime import datetime, timedelta
 
 from django.conf import settings
@@ -36,9 +37,12 @@ from reststroke.statuses import CallStatus
 from reststroke.utils.days import start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
 from reststroke.utils.depth import is_too_deep
+from reststroke.utils.keys import key_hash
 from reststroke.utils.text import has_unstorable, visible, visible_text
 
-# The agent, requester, server, tool, session reference or origin reference holds
+logger = logging.getLogger(__name__)
+
+# The requester, server, tool, session reference or origin reference holds
 # U+0000 or a surrogate code point. No stored name has one, and a visible mark
 # would change a reference, so the request is an error.
 INVALID_CHARACTER = "invalid_character"
@@ -46,8 +50,10 @@ INVALID_CHARACTER = "invalid_character"
 # stored with no arguments, because the fingerprint and the admin page read them
 # with recursion.
 ARGUMENTS_TOO_DEEP = "arguments_too_deep"
-# No agent has this name.
+# No agent has the key that the call carries (#190).
 UNKNOWN_AGENT = "unknown_agent"
+# The agent of the key is disabled. Its call is refused before the rules (#190).
+AGENT_DISABLED = "agent_disabled"
 # No user has this user name.
 UNKNOWN_REQUESTER = "unknown_requester"
 # No tool has this server and name.
@@ -157,9 +163,25 @@ class ArrivalError(Exception):
         super().__init__(code)
 
 
+def _agent_of_key(agent_key: str) -> Agent:
+    """Return the agent whose key hash is the hash of ``agent_key``.
+
+    Raise ``ArrivalError(UNKNOWN_AGENT)`` when no agent has it, with a log line
+    that names the attempt and not the key. A key with U+0000 or a surrogate
+    code point is unknown too: no key that reststroke makes has one.
+    """
+    agent = None
+    if not has_unstorable(agent_key):
+        agent = Agent.objects.filter(key_hash=key_hash(agent_key)).first()
+    if agent is None:
+        logger.warning("arrival refused: no agent has the key of the call")
+        raise ArrivalError(UNKNOWN_AGENT)
+    return agent
+
+
 def receive_call(
     *,
-    agent: str,
+    agent_key: str,
     requester: str,
     server: str,
     tool: str,
@@ -172,8 +194,10 @@ def receive_call(
 ) -> Call:
     """Store a call with the answer of its rules and return it.
 
-    The agent, the requester and the tool are looked up first, then the rules of
-    the tool give the status (no rule waits for a person). A call that does not
+    The agent of ``agent_key`` is looked up first, then the requester and the
+    tool; the rules of the tool give the status (no rule waits for a person). The
+    call of a disabled agent is refused first, with no rule and no decision: its
+    audit entry holds the code ``agent_disabled`` (#190). A call that does not
     match the arguments that the tool declares, whose arguments nest deeper than
     ``MAX_DEPTH`` (code ``arguments_too_deep``, stored with no arguments), or
     whose requester is inactive, is refused first, with no rule and no decision:
@@ -203,14 +227,11 @@ def receive_call(
     ``RESTSTROKE_DEADLINE_SECONDS``, before the fingerprint, which covers it
     (#183); the other calls have no deadline.
     """
-    names = (agent, requester, server, tool, session_reference, origin_reference)
+    found_agent = _agent_of_key(agent_key)
+    names = (requester, server, tool, session_reference, origin_reference)
     if any(has_unstorable(name) for name in names):
         raise ArrivalError(INVALID_CHARACTER)
     user_model = get_user_model()
-    try:
-        found_agent = Agent.objects.get(name=agent)
-    except Agent.DoesNotExist:
-        raise ArrivalError(UNKNOWN_AGENT) from None
     try:
         found_requester = user_model._default_manager.get_by_natural_key(requester)
     except user_model.DoesNotExist:
@@ -229,6 +250,9 @@ def receive_call(
             refusal = check_arguments(found_tool.arguments, call_arguments)
         if refusal == UNSTORABLE_CHARACTER:
             call_arguments = visible(call_arguments)
+        # After the checks that make the arguments storable, and before the others.
+        if not found_agent.is_active:
+            refusal = AGENT_DISABLED
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER
         if refusal is None:

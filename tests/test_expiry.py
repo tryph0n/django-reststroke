@@ -5,6 +5,7 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -16,12 +17,12 @@ from gate_keys import gate_client
 from requesters import make_requester
 
 from reststroke.decisions import DEADLINE_PASSED, decide
-from reststroke.models import Agent, Call, Decision, DecisionRight, Tool
+from reststroke.models import Call, Decision, DecisionRight, Tool
 from reststroke.statuses import CallStatus
 
 ROOT = Path(__file__).resolve().parent.parent
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -40,7 +41,7 @@ def tool():
 
 @pytest.fixture
 def known(tool):
-    Agent.objects.create(name="assistant")
+    make_agent()
     make_requester(tool)
 
 

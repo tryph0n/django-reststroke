@@ -1,26 +1,27 @@
 import pytest
+from agents import DEMO_AGENT_KEY, agent_key, make_agent
 from django.core.management import call_command
 
 from reststroke.arrivals import receive_call
-from reststroke.models import Agent, Decision
+from reststroke.models import Decision
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-KNOWN_AGENT = "assistant-support"
 STRANGER = "stranger"
+STRANGER_KEY = agent_key(STRANGER)
 CREDIT_NOTE = {"invoice": "F-2026-001", "amount": "10", "reason": "x"}
 
 
 @pytest.fixture
 def demo():
     call_command("seed_demo", verbosity=0)
-    Agent.objects.create(name=STRANGER)
+    make_agent(STRANGER)
 
 
-def arrive(tool, agent=STRANGER, arguments=None):
+def arrive(tool, key=STRANGER_KEY, arguments=None):
     return receive_call(
-        agent=agent,
+        agent_key=key,
         requester="alice",
         server="billing",
         tool=tool,
@@ -62,7 +63,7 @@ def test_an_accept_rule_passes_an_agent_without_the_right_and_the_audit_says_it(
 
 
 def test_an_agent_with_the_right_leaves_no_such_code(demo):
-    call = arrive("list_customer_names", agent=KNOWN_AGENT)
+    call = arrive("list_customer_names", key=DEMO_AGENT_KEY)
 
     assert call.status == CallStatus.ACCEPTED
     assert call.audit_entries.get().reason_code == ""

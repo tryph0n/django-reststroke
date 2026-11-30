@@ -20,6 +20,7 @@ from reststroke.models import (
     RuleRight,
     Tool,
 )
+from reststroke.utils.keys import key_hash
 
 # A known password, the same for each demo user: the demo runs only on this
 # machine (header of compose.yaml). It is not a secret.
@@ -97,8 +98,11 @@ INVOICES = (
     ("F-2026-006", "Client D", Decimal("3100.00"), Invoice.Status.OPEN, 60, ""),
 )
 
-# The agent that makes the calls of the demo.
+# The agent that makes the calls of the demo, and its key, which the scripted
+# agent sends (demo/scripted_agent/script.py). Like the password, the key is
+# not a secret: the demo runs only on this machine.
 AGENT = "assistant-support"
+AGENT_KEY = "demo-agent-key-not-a-secret"
 
 # The server of the demo tools, as named in demo/gate.toml.
 SERVER = "billing"
@@ -237,7 +241,9 @@ class Command(BaseCommand):
                 },
             )
 
-        agent, _ = Agent.objects.get_or_create(name=AGENT)
+        agent, _ = Agent.objects.update_or_create(
+            name=AGENT, defaults={"key_hash": key_hash(AGENT_KEY), "is_active": True}
+        )
 
         # The marks come before the rules: a rule "accept" on a marked tool is
         # refused. A mark set here writes no ToolMarkEntry: it is data loading,

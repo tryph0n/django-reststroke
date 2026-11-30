@@ -1,4 +1,5 @@
 import pytest
+from agents import DEMO_AGENT_KEY, agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -10,7 +11,6 @@ from gate_keys import gate_client
 from reststroke.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED, receive_call
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
-    Agent,
     Call,
     Decision,
     DecisionRight,
@@ -23,10 +23,12 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
+KEY = agent_key("assistant")
+
 
 @pytest.fixture
 def tool():
-    Agent.objects.create(name="assistant")
+    make_agent()
     return Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
@@ -41,9 +43,9 @@ def make_user(name, tool=None, **fields):
     return user
 
 
-def arrive(requester, server="docs", tool="search", arguments=None, agent="assistant"):
+def arrive(requester, server="docs", tool="search", arguments=None, key=KEY):
     return receive_call(
-        agent=agent,
+        agent_key=key,
         requester=requester,
         server=server,
         tool=tool,
@@ -158,7 +160,7 @@ def test_in_the_demo_a_user_with_no_right_on_a_write_tool_waits_above_their_righ
         "erin",
         server="billing",
         tool="issue_credit_note",
-        agent="assistant-support",
+        key=DEMO_AGENT_KEY,
         arguments=CREDIT_NOTE,
     )
 
@@ -179,7 +181,7 @@ def test_in_the_demo_a_decider_accepts_a_call_above_the_rights_and_sees_the_mark
         "erin",
         server="billing",
         tool="issue_credit_note",
-        agent="assistant-support",
+        key=DEMO_AGENT_KEY,
         arguments=CREDIT_NOTE,
     )
     with pytest.raises(DecisionRefused):
@@ -208,7 +210,7 @@ def test_in_the_demo_a_call_above_the_rights_with_no_decider_stays_pending(demo)
         "erin",
         server="billing",
         tool="issue_credit_note",
-        agent="assistant-support",
+        key=DEMO_AGENT_KEY,
         arguments=CREDIT_NOTE,
     )
 
@@ -228,7 +230,7 @@ def test_in_the_demo_the_reads_of_the_demo_requester_still_pass_by_rule(
         "alice",
         server="billing",
         tool=tool,
-        agent="assistant-support",
+        key=DEMO_AGENT_KEY,
         arguments=arguments,
     )
 

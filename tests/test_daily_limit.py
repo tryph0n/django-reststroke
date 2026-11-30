@@ -3,6 +3,7 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -35,7 +36,7 @@ LIMIT = "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT"
 
 @pytest.fixture
 def tool():
-    Agent.objects.create(name="assistant")
+    make_agent()
     return Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
@@ -54,7 +55,7 @@ def make_user(name, group=None):
 
 def arrive(requester, reference="origin-1", tool="search", arguments=None):
     return receive_call(
-        agent="assistant",
+        agent_key=agent_key("assistant"),
         requester=requester,
         server="docs",
         tool=tool,
@@ -73,7 +74,7 @@ def test_the_third_call_above_the_rights_is_refused_with_the_code_of_the_limit(t
     make_user("alice")
     gate = gate_client(enforce_csrf_checks=True)
     body = {
-        "agent": "assistant",
+        "agent_key": agent_key("assistant"),
         "requester": "alice",
         "server": "docs",
         "tool": "search",
@@ -161,7 +162,7 @@ def test_calls_within_the_rights_and_calls_refused_at_entry_do_not_count(tool):
     ids=["argument", "requester", "target", "rule"],
 )
 def test_at_the_limit_the_checks_keep_their_order(record, active, reason):
-    Agent.objects.create(name="assistant")
+    make_agent()
     read = Tool.objects.create(
         server="docs",
         name="read",

@@ -4,6 +4,7 @@ from io import StringIO
 from types import SimpleNamespace
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -15,14 +16,14 @@ from requesters import make_requester
 
 from reststroke import outcomes
 from reststroke.decisions import decide
-from reststroke.models import Agent, Call, Decision, DecisionRight, Rule, Tool
+from reststroke.models import Call, Decision, DecisionRight, Rule, Tool
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -38,7 +39,7 @@ def tool():
     tool = Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
-    Agent.objects.create(name="assistant")
+    make_agent()
     make_requester(tool)
     return tool
 

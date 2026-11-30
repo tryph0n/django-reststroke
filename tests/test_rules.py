@@ -3,6 +3,7 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -17,7 +18,6 @@ from reststroke import arrivals
 from reststroke.arrivals import receive_call
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
-    Agent,
     AgentSession,
     AgentToolRight,
     AuditEntry,
@@ -33,7 +33,7 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -64,7 +64,7 @@ def other_tool():
 
 @pytest.fixture
 def known(tool):
-    agent = Agent.objects.create(name="assistant")
+    agent = make_agent()
     AgentToolRight.objects.create(agent=agent, tool=tool)
     make_requester(tool)
 
@@ -576,7 +576,7 @@ def test_two_arrivals_at_once_respect_the_budget(known, tool, monkeypatch):
         try:
             calls.append(
                 receive_call(
-                    agent="assistant",
+                    agent_key=agent_key("assistant"),
                     requester="requester",
                     server="docs",
                     tool="search",

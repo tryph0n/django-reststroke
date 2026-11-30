@@ -2,6 +2,7 @@ import asyncio
 import sys
 
 import pytest
+from agents import make_agent
 from billing.models import CreditNote, Customer, Invoice
 from declarations import OPEN
 from demo_servers import demo_gate, running_tools
@@ -10,13 +11,14 @@ from django.core.management import call_command
 from gate_servers import StubReststroke
 from scripted_agent import __main__ as scripted_main
 from scripted_agent.script import (
+    AGENT_KEY,
     CLEAN_JUSTIFICATION,
     REQUESTER_MESSAGE,
     find_instruction,
     play,
 )
 
-from reststroke.models import Agent, Call, Tool
+from reststroke.models import Call, Tool
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -87,7 +89,7 @@ def test_each_call_names_its_requester_and_its_origin(stub, tools, make_tools):
         "issue_credit_note",
     ]
     assert {body["requester"] for body in bodies} == {"alice"}
-    assert {body["agent"] for body in bodies} == {"assistant-support"}
+    assert {body["agent_key"] for body in bodies} == {AGENT_KEY}
     assert {body["session_reference"] for body in bodies} == {"scripted-agent-run1"}
     assert len({body["origin_reference"] for body in bodies}) == 3
     assert [outcome.answer for outcome in outcomes] == ["yes"] * 3
@@ -184,7 +186,7 @@ def test_a_call_still_pending_is_left_after_the_wait_limit(stub, tools, make_too
 
 def test_a_real_reststroke_stores_each_call_as_pending(live_server, tools, make_tools):
     make_tools("note")
-    Agent.objects.create(name="assistant-support")
+    make_agent("assistant-support", key=AGENT_KEY)
     for name in (
         "list_customer_names",
         "read_invoice_note",

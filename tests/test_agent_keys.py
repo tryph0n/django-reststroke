@@ -1,4 +1,4 @@
-"""The key of an agent: made in the admin, shown once, kept as a hash (#190)."""
+"""Each call is the call of the agent whose key it carries (#190)."""
 
 import json
 import logging
@@ -7,6 +7,7 @@ import sys
 
 import pytest
 from agents import agent_key, make_agent
+from declarations import OPEN
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -14,22 +15,48 @@ from django.core.signals import got_request_exception
 from django.test import Client
 from django.urls import reverse
 from django.views.debug import ExceptionReporter
+from gate_keys import gate_client
+from requesters import make_requester
 
 from reststroke import admin as reststroke_admin
-from reststroke import models
+from reststroke import models, views
 from reststroke.models import (
     Agent,
     AgentSession,
+    AgentToolRight,
     AuditEntry,
     Call,
     Decision,
+    Rule,
+    Tool,
 )
+from reststroke.statuses import CallStatus
+from reststroke.utils.depth import MAX_DEPTH
 from reststroke.utils.keys import key_hash, make_key
 
 pytestmark = pytest.mark.django_db
 
 KEY = agent_key("assistant")
+BODY = {
+    "agent_key": KEY,
+    "requester": "requester",
+    "server": "docs",
+    "tool": "search",
+    "arguments": {"query": "x"},
+    "session_reference": "session-1",
+    "origin_reference": "origin-1",
+}
 SHOWN_KEY = re.compile(r"<code>([A-Za-z0-9_-]{43})</code>")
+
+
+@pytest.fixture
+def tool():
+    tool = Tool.objects.create(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
+    make_requester(tool)
+    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    return tool
 
 
 @pytest.fixture
@@ -38,6 +65,20 @@ def admin_client():
     client = Client()
     client.force_login(user)
     return client
+
+
+def send(body):
+    return gate_client().post(
+        reverse("reststroke:arrival"), body, content_type="application/json"
+    )
+
+
+def arrive(**changes):
+    return send({**BODY, **changes})
+
+
+def later(call_id):
+    return gate_client().get(reverse("reststroke:answer", args=[call_id])).json()
 
 
 def stored():
@@ -53,7 +94,106 @@ def new_key(client, agent):
     return page, SHOWN_KEY.search(page.content.decode()).group(1)
 
 
-def test_an_administrator_adds_disables_and_enables_an_agent_again(admin_client):
+def nested(depth):
+    value = []
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+NO_KEY = {"error": "invalid_field", "field": "agent_key"}
+UNKNOWN = {"error": "unknown_agent"}
+
+
+@pytest.mark.parametrize(
+    ("key", "error", "log"),
+    [
+        (None, NO_KEY, "the call has no agent key"),
+        ("", NO_KEY, "the call has no agent key"),
+        (7, NO_KEY, "the call has no agent key"),
+        (agent_key("nobody"), UNKNOWN, "no agent has the key of the call"),
+        (key_hash(KEY), UNKNOWN, "no agent has the key of the call"),
+        (KEY + "\x00", UNKNOWN, "no agent has the key of the call"),
+        (KEY + "\ud800", UNKNOWN, "no agent has the key of the call"),
+    ],
+    ids=["absent", "empty", "number", "unknown", "hash-as-key", "nul", "surrogate"],
+)
+def test_a_call_with_no_key_or_an_unknown_key_is_an_error_that_stores_nothing(
+    tool, caplog, key, error, log
+):
+    make_agent()
+    before = stored()
+    body = {k: v for k, v in BODY.items() if k != "agent_key"}
+    if key is not None:
+        body["agent_key"] = key
+    caplog.set_level(logging.INFO)
+
+    # The key is checked before the requester: an unknown name tells nothing.
+    for requester in ("requester", "nobody"):
+        response = send({**body, "requester": requester})
+        assert (response.status_code, response.json()) == (400, error)
+
+    assert stored() == before
+    warnings = [r for r in caplog.records if r.name.startswith("reststroke")]
+    assert [r.getMessage() for r in warnings] == [f"arrival refused: {log}"] * 2
+    if isinstance(key, str) and key:
+        assert key not in caplog.text
+        assert key not in response.content.decode()
+
+
+def test_the_call_is_the_call_of_the_agent_of_its_key_whatever_name_it_carries(tool):
+    assistant = make_agent()
+    other = make_agent("other-agent")
+    AgentToolRight.objects.create(agent=other, tool=tool)
+
+    response = arrive(agent=other.name)
+
+    call = Call.objects.get(pk=response.json()["call"])
+    assert (call.agent, call.session.agent) == (assistant, assistant)
+    assert call.status == CallStatus.ACCEPTED
+    assert call.audit_entries.get().reason_code == "agent_without_right"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"arguments": {"query": "a\x00b"}},
+        {"arguments": {"query": nested(MAX_DEPTH)}},
+        {"arguments": {"undeclared": 1}},
+        {"requester": "inactive"},
+    ],
+    ids=["plain", "unstorable", "too-deep", "undeclared", "inactive-requester"],
+)
+def test_a_disabled_agent_gets_no_with_its_reason_at_arrival_and_later(tool, changes):
+    make_agent(is_active=False)
+    get_user_model().objects.create_user("inactive", is_active=False)
+
+    response = arrive(**changes)
+
+    call = Call.objects.get()
+    expected = {"call": str(call.pk), "answer": "no", "reason": "agent_disabled"}
+    assert (response.status_code, response.json()) == (201, expected)
+    assert later(call.pk) == expected
+    assert call.status == CallStatus.REFUSED
+    assert not call.decisions.exists()
+    assert call.audit_entries.get().reason_code == "agent_disabled"
+
+
+@pytest.mark.parametrize(
+    ("changes", "error"),
+    [({"requester": "nobody"}, "unknown_requester"), ({"tool": "x"}, "unknown_tool")],
+)
+def test_a_disabled_agent_still_gets_the_error_of_an_unknown_name(tool, changes, error):
+    make_agent(is_active=False)
+
+    response = arrive(**changes)
+
+    assert (response.status_code, response.json()) == (400, {"error": error})
+    assert not Call.objects.exists()
+
+
+def test_an_administrator_adds_disables_and_enables_an_agent_again(tool, admin_client):
     add_url = reverse("admin:reststroke_agent_add")
     admin_client.post(add_url, {"name": "helper", "is_active": "on"})
     agent = Agent.objects.get(name="helper")
@@ -61,18 +201,20 @@ def test_an_administrator_adds_disables_and_enables_an_agent_again(admin_client)
     change_url = reverse("admin:reststroke_agent_change", args=[agent.pk])
     key_url = reverse("admin:reststroke_agent_key", args=[agent.pk])
     assert f'href="{key_url}"' in admin_client.get(change_url).content.decode()
-    new_key(admin_client, agent)
+    _, key = new_key(admin_client, agent)
     enabled = list(Agent.objects.values())
 
     admin_client.post(change_url, {"name": "helper"})
-    disabled = Agent.objects.get().is_active
+    disabled = arrive(agent_key=key).json()
     admin_client.post(change_url, {"name": "helper", "is_active": "on"})
+    again = arrive(agent_key=key, origin_reference="origin-2").json()
 
-    assert disabled is False
+    assert (disabled["answer"], disabled["reason"]) == ("no", "agent_disabled")
+    assert again["answer"] == "yes"
     assert list(Agent.objects.values()) == enabled
 
 
-def test_a_new_key_is_shown_once_and_only_its_hash_is_kept(admin_client, caplog):
+def test_a_new_key_is_shown_once_and_only_its_hash_is_kept(tool, admin_client, caplog):
     caplog.set_level(logging.DEBUG)
     agent = make_agent()
     key_url = reverse("admin:reststroke_agent_key", args=[agent.pk])
@@ -83,6 +225,8 @@ def test_a_new_key_is_shown_once_and_only_its_hash_is_kept(admin_client, caplog)
     page, key = new_key(admin_client, agent)
     assert "no-store" in page.headers["Cache-Control"]
     assert Agent.objects.get().key_hash == key_hash(key)
+    assert arrive(agent_key=key).status_code == 201
+    assert arrive(agent_key=KEY, origin_reference="o-2").json() == UNKNOWN
 
     later_pages = [
         admin_client.get(url).content.decode()
@@ -102,7 +246,8 @@ def test_a_new_key_is_shown_once_and_only_its_hash_is_kept(admin_client, caplog)
 
     _, second = new_key(admin_client, agent)
     assert second != key
-    assert Agent.objects.get().key_hash == key_hash(second)
+    assert arrive(agent_key=key, origin_reference="o-3").json() == UNKNOWN
+    assert arrive(agent_key=second, origin_reference="o-4").status_code == 201
 
 
 @pytest.mark.parametrize(
@@ -125,6 +270,11 @@ def fail(*args, **kwargs):
     raise RuntimeError("failure-7f3a")
 
 
+def fail_in_the_arrival(monkeypatch, admin_client, agent):
+    monkeypatch.setattr(views, "receive_call", fail)
+    return KEY, arrive
+
+
 def fail_in_the_key_page(monkeypatch, admin_client, agent):
     made = make_key()
     monkeypatch.setattr(models, "make_key", lambda: made)
@@ -133,7 +283,7 @@ def fail_in_the_key_page(monkeypatch, admin_client, agent):
     return made, lambda: admin_client.post(url)
 
 
-@pytest.mark.parametrize("failure", [fail_in_the_key_page])
+@pytest.mark.parametrize("failure", [fail_in_the_arrival, fail_in_the_key_page])
 def test_an_error_report_holds_no_agent_key(admin_client, monkeypatch, failure):
     key, send = failure(monkeypatch, admin_client, make_agent())
     reports = []
