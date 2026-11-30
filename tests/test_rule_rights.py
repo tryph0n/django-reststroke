@@ -279,7 +279,7 @@ def test_a_budget_needs_an_accept_rule(client, writer, tool, effect):
     assert rule.proposed_effect == Rule.Effect.ACCEPT
 
 
-@pytest.mark.parametrize("effect", [Rule.Effect.REFUSE])
+@pytest.mark.parametrize("effect", [Rule.Effect.REFUSE, Rule.Effect.ASK])
 def test_only_a_superuser_deletes_an_active_refuse_or_ask_rule(
     client, admin_client, writer, tool, effect
 ):

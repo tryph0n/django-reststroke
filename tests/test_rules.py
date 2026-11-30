@@ -164,11 +164,8 @@ def test_an_ask_rule_waits_for_a_person(gate, known, tool):
 
 @pytest.mark.parametrize("accept_first", [True])
 def test_refuse_wins_over_accept(gate, known, tool, accept_first):
-    if accept_first:
-        make_rule(tool, ACCEPT)
+    make_rule(tool, ACCEPT)
     refuse = make_rule(tool, REFUSE)
-    if not accept_first:
-        make_rule(tool, ACCEPT)
 
     assert arrive(gate)["answer"] == "no"
 
@@ -177,11 +174,8 @@ def test_refuse_wins_over_accept(gate, known, tool, accept_first):
 
 @pytest.mark.parametrize("accept_first", [True])
 def test_ask_wins_over_accept(gate, known, tool, accept_first):
-    if accept_first:
-        make_rule(tool, ACCEPT)
+    make_rule(tool, ACCEPT)
     ask = make_rule(tool, ASK)
-    if not accept_first:
-        make_rule(tool, ACCEPT)
 
     assert arrive(gate)["answer"] == "pending"
 

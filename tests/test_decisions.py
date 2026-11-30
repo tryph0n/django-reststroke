@@ -253,8 +253,8 @@ def test_an_inactive_member_is_refused(call, deciders):
 
 
 @pytest.mark.parametrize("who", ["superuser"])
-def test_a_call_with_no_tool_is_refused(call, tool, decider, who):
-    user = decider if who == "decider" else make_user("root", is_superuser=True)
+def test_a_call_with_no_tool_is_refused(call, tool, who):
+    user = make_user("root", is_superuser=True)
     tool.delete()
     call.refresh_from_db()
     assert call.tool is None

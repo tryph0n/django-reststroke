@@ -276,14 +276,7 @@ def test_without_the_right_to_write_rules_on_its_tool_nobody_activates_a_rule(
     tool, writer, kind
 ):
     rule = waiting_rule(tool, writer)
-    if kind == "other tool":
-        user = make_staff("elsewhere", Tool.objects.create(server="web", name="fetch"))
-    elif kind == "no group":
-        user = make_staff("nobody")
-    else:
-        user = make_staff("inactive", tool)
-        user.is_active = False
-        user.save()
+    user = make_staff("elsewhere", Tool.objects.create(server="web", name="fetch"))
     assert_refused(rule, user, NO_RIGHT_TO_WRITE_RULES)
 
 
