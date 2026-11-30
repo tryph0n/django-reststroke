@@ -729,7 +729,9 @@ def test_the_come_back_tool_states_how_long_a_handle_lives(stub, docs, web):
     assert "A handle lives until the deadline of its call" in tool.description
     assert "call_expired" in tool.description
     assert "after a failure of reststroke" in tool.description
-    assert "cancel this call before the gate sends the call" in tool.description
+    assert (
+        "cancel this call before the gate starts to send the call" in tool.description
+    )
 
 
 def test_the_come_back_forward_gets_only_the_recorded_requester(stub, docs, web):
@@ -1105,7 +1107,7 @@ def test_a_failed_forward_request_at_the_come_back_keeps_the_handle(stub, docs, 
     assert len(forwards_to(stub)) == 2
 
 
-def cancelled_at(stub, session, handle, method, path, answer=YES):
+def cancelled_at(stub, session, handle, method, path, answer):
     """Make a come back that the agent cancels while reststroke has not answered."""
     stub.set_route(method, path, 200, answer, delay=1.5)
     session.cancelled_come_back(handle)
@@ -1159,7 +1161,7 @@ def test_a_come_back_cancelled_while_the_tool_runs_keeps_no_handle(stub, docs, w
     session = Session(make_config(stub.url, docs, web))
     handle = pending_handle(session.arrive(tool="docs_slow", arguments={}))
 
-    session.cancelled_come_back(handle)
+    session.cancelled_come_back(handle, wait=1.0)
 
     assert [call["tool"] for call in docs.calls] == ["slow"]
     assert len(forwards_to(stub)) == 1

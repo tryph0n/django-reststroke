@@ -362,7 +362,7 @@ def build_gate(config: GateConfig) -> FastMCP:
             f"(ISO 8601, UTC); after it, this gives the error {CALL_EXPIRED}. A "
             "handle works once and is lost when the gate restarts; but after a "
             "failure of reststroke, or when you cancel this call before the gate "
-            "sends the call to its tool, it stays: ask again with the same "
+            "starts to send the call to its tool, it stays: ask again with the same "
             "handle (after a failure, this gives pending again)."
         ),
     )
