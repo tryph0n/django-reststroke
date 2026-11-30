@@ -4,7 +4,7 @@
 # - toolchain, the last stage, so the default target: the system tools that
 #   uv.lock cannot pin, for the checks that need them. scripts/toolchain.sh
 #   builds it with its build arguments and runs a command in it.
-# - demo: the image of the web, worker, scheduler, tools, gate and agent
+# - demo: the image of the web, scheduler, tools, gate and agent
 #   services (with the gate extra, for the tool server, the gate and the
 #   agent); compose.yaml builds it from the repository root.
 # The toolchain build skips the demo stage, which needs the repository root as

@@ -97,3 +97,5 @@ Sources:
 - Python, in the CPython 3.13.18 of the spike: `subprocess.run` kills its process on any exception, `SystemExit` included (`subprocess.py`).
 - Pydantic AI: [thread executor](https://pydantic.dev/docs/ai/capabilities/thread-executor/). In the installed 2.68.0: the docstring of `UseThreadExecutor` in `pydantic_ai/capabilities/thread_executor.py`.
 - Docker Compose: [`stop_grace_period`](https://docs.docker.com/reference/compose-file/services/#stop_grace_period).
+
+2026-11-30: the demo no longer installs the task backend (`django-tasks-db`), so the spike runs again only after the brick mode installs one.
