@@ -13,7 +13,8 @@ from django.utils.translation import gettext
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke.activations import TEXT_CHANGED, ActivationRefused, activate_rule
+from reststroke import arrivals
+from reststroke.activations import activate_rule
 from reststroke.models import AgentToolRight, Call, Rule, RuleRight, RuleVersion
 from reststroke.rules import evaluate_rules
 from reststroke.statuses import CallStatus
@@ -170,30 +171,47 @@ def test_a_rule_that_fails_outside_its_dates_does_not_stop_an_accept_rule():
     assert (outcome.status, outcome.rule) == (CallStatus.ACCEPTED, accepting)
 
 
-def test_a_refuse_rule_that_ended_is_not_cited_and_does_not_refuse(
-    gate, known, tool, monkeypatch
+@pytest.mark.parametrize(
+    ("first_read", "locked", "answer", "version"),
+    [
+        pytest.param(
+            {"end_date": None},
+            {"end_date": date(2026, 7, 11)},
+            "pending",
+            None,
+            id="ended",
+        ),
+        pytest.param(
+            {"end_date": date(2026, 7, 11)},
+            {"end_date": None},
+            "yes",
+            2,
+            id="back in dates",
+        ),
+    ],
+)
+def test_the_dates_of_the_locked_row_decide(
+    gate, known, tool, people, monkeypatch, first_read, locked, answer, version
 ):
-    at(monkeypatch, datetime(2026, 7, 12, 12, tzinfo=UTC))
-    Rule.objects.create(
-        tool=tool, effect=REFUSE, proposed_effect=REFUSE, end_date=date(2026, 7, 11)
-    )
-    accept = Rule.objects.create(tool=tool, effect=ACCEPT, proposed_effect=ACCEPT)
-
-    assert arrive(gate) == "yes"
-    assert Call.objects.get().audit_entries.get().rule == str(accept.pk)
-
-
-def test_a_rule_that_ended_before_the_lock_has_no_effect(
-    gate, known, tool, monkeypatch
-):
-    """The dates of the locked row decide, as its text and budget do (#192)."""
+    """A rule with a budget is judged as locked, not as first read (#192)."""
     at(monkeypatch, datetime(2026, 7, 12, 12, tzinfo=UTC))
     rule = Rule.objects.create(
-        tool=tool, effect=ACCEPT, proposed_effect=ACCEPT, daily_budget=5
+        tool=tool, proposed_effect=ACCEPT, proposed_daily_budget=5
     )
-    Rule.objects.filter(pk=rule.pk).update(end_date=date(2026, 7, 11))
+    propose(rule, people[0], **first_read)
+    activate(rule, people[1])
+    rule.refresh_from_db()
+    propose(rule, people[0], **locked)
+    original = arrivals.target_refusal
 
-    assert arrive(gate) == "pending"
+    def activate_after_the_read(*args, **kwargs):
+        activate(rule, people[1])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(arrivals, "target_refusal", activate_after_the_read)
+
+    assert arrive(gate) == answer
+    assert Call.objects.get().audit_entries.get().rule_version == version
 
 
 def test_a_change_of_the_dates_decides_no_call_until_a_second_person_activates_it(
@@ -224,18 +242,6 @@ def test_a_change_of_the_dates_decides_no_call_until_a_second_person_activates_i
         (1, None, None),
         (2, None, date(2026, 7, 10)),
     ]
-
-
-def test_an_activation_refuses_dates_that_are_not_the_waiting_ones(tool, people):
-    rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
-    propose(rule, people[0], start_date=START, end_date=END)
-
-    with pytest.raises(ActivationRefused) as refused:
-        activate(rule, people[1], end_date=date(2099, 1, 1))
-
-    assert refused.value.reason_code == TEXT_CHANGED
-    rule.refresh_from_db()
-    assert (rule.version, rule.start_date, rule.end_date) == (0, None, None)
 
 
 def make_writer(name, tool):

@@ -44,11 +44,10 @@ def activate_rule(
     then that the user is not its author (a superuser may be), then that the
     waiting text is the one that the user saw: ``effect``, ``argument``,
     ``value``, ``daily_budget``, ``start_date`` and ``end_date`` are that text
-    (CWE-367). The change of the
-    rule and its record are in one transaction. A refusal writes nothing and
-    raises ``ActivationRefused``. The text in force becomes the next version of
-    the rule, kept in a ``RuleVersion``, and the record cites that version
-    (#192).
+    (CWE-367). The change of the rule and its record are in one transaction. A
+    refusal writes nothing and raises ``ActivationRefused``. The text in force
+    becomes the next version of the rule, kept in a ``RuleVersion``, and the
+    record cites that version (#192).
     """
     with transaction.atomic():
         locked = Rule.objects.select_for_update().get(pk=rule.pk)

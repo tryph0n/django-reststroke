@@ -816,9 +816,10 @@ class Rule(models.Model):
     default time zone (``TIME_ZONE``), as for the daily budget.
 
     A rule holds two texts (#133). The text in force (``effect``, ``argument``,
-    ``value``, ``daily_budget``, ``start_date``, ``end_date``) is the only one that decides calls; a rule
-    never activated has an empty ``effect`` and decides nothing. ``version`` is
-    the number of the text in force (#192): 0 before the first activation. The
+    ``value``, ``daily_budget``, ``start_date``, ``end_date``) is the only one
+    that decides calls; a rule never activated has an empty ``effect`` and
+    decides nothing. ``version`` is the number of the text in force (#192): 0
+    before the first activation. The
     waiting text (the ``proposed_`` fields) is what the admin writes, and
     ``proposed_by`` is the person who wrote it, or None when nothing waits.
     Only ``activations.activate_rule()`` writes the text in force.

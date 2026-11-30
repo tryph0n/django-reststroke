@@ -1,5 +1,6 @@
 import re
 import threading
+from datetime import date
 
 import pytest
 from agents import agent_key, make_agent
@@ -228,6 +229,8 @@ def assert_refused(rule, user, code, **seen):
                     "argument": rule.proposed_argument,
                     "value": rule.proposed_value,
                     "daily_budget": rule.proposed_daily_budget,
+                    "start_date": rule.proposed_start_date,
+                    "end_date": rule.proposed_end_date,
                     **seen,
                 },
             )
@@ -297,16 +300,19 @@ def test_an_activation_with_nothing_waiting_is_refused(tool, writer, second_writ
 
 
 @pytest.mark.parametrize(
-    ("field", "seen"),
+    "seen",
     [
-        ("effect", REFUSE),
-        ("argument", "other"),
-        ("value", "other"),
-        ("daily_budget", 9),
+        pytest.param({"effect": REFUSE}, id="effect"),
+        pytest.param({"argument": "other"}, id="argument"),
+        pytest.param({"value": "other"}, id="value"),
+        pytest.param({"daily_budget": 9}, id="daily_budget"),
+        pytest.param({"start_date": date(2026, 7, 11)}, id="start_date"),
+        pytest.param({"end_date": date(2026, 7, 13)}, id="end_date"),
+        pytest.param({}, id="dates omitted"),
     ],
 )
 def test_an_activation_of_a_text_that_changed_is_refused(
-    tool, writer, second_writer, field, seen
+    tool, writer, second_writer, seen
 ):
     rule = waiting_rule(
         tool,
@@ -314,8 +320,10 @@ def test_an_activation_of_a_text_that_changed_is_refused(
         proposed_argument="query",
         proposed_value="été",
         proposed_daily_budget=5,
+        proposed_start_date=date(2026, 7, 10),
+        proposed_end_date=date(2026, 7, 12),
     )
-    assert_refused(rule, second_writer, TEXT_CHANGED, **{field: seen})
+    assert_refused(rule, second_writer, TEXT_CHANGED, **seen)
 
 
 def test_a_superuser_activates_their_own_rule_alone(tool, admin_user):

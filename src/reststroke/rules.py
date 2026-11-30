@@ -66,16 +66,16 @@ def evaluate_rules(
     ``rules`` are in pk order. A rule has no effect outside its dates: on a day
     before its start date or after its end date, both included, it is as if it
     were not in ``rules`` (it cannot match, fail or be cited). ``today`` is the
-    day of the call in the default time zone (#193). The strictest outcome wins: a matching "refuse",
-    then a failed rule of any effect (the call waits, so "accept" never passes
-    on a failure), then a matching "ask", then a matching "accept"; else the
-    call waits and no rule is cited. A matching "accept" on a tool marked
-    ``sends_data_out`` gives a call that waits, cites the rule and carries the
-    reason code ``sends_data_out``: no rule accepts a call to a marked tool. A
-    matching "accept" on a tool to review does the same with the code
-    ``tool_to_review``, which comes first: the change of the tool is what the
-    person must read (#187). The cited rule is the first of its kind in
-    ``rules``. No database access.
+    day of the call in the default time zone (#193). The strictest outcome
+    wins: a matching "refuse", then a failed rule of any effect (the call
+    waits, so "accept" never passes on a failure), then a matching "ask", then
+    a matching "accept"; else the call waits and no rule is cited. A matching
+    "accept" on a tool marked ``sends_data_out`` gives a call that waits, cites
+    the rule and carries the reason code ``sends_data_out``: no rule accepts a
+    call to a marked tool. A matching "accept" on a tool to review does the
+    same with the code ``tool_to_review``, which comes first: the change of the
+    tool is what the person must read (#187). The cited rule is the first of
+    its kind in ``rules``. No database access.
     """
     results = [
         (rule, _result(rule, arguments)) for rule in rules if _in_dates(rule, today)
