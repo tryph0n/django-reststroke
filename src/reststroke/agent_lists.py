@@ -5,9 +5,16 @@ of the list. None of these changes calls ``Agent.save()``, so a signal on each
 one refuses the open calls of the requesters that the list no longer names. The
 refusal is for good, as for a disabled agent: the person may have left the list
 because the key was in other hands.
+
+A save that writes several entries runs in ``one_change()``, so that the
+refusal reads the list once, at the end of the save: a form writes each field
+with ``set()``, which removes before it adds, and writes the fields one after
+the other. Outside it, each removal refuses at once.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -22,6 +29,33 @@ from reststroke.statuses import CallStatus
 OPEN = (CallStatus.PENDING, CallStatus.ACCEPTED)
 LEFT = ("post_remove", "post_clear")
 
+# Inside one_change(): the pk of each agent to check at its end, with the pks of
+# the requesters to check, or None for each requester. Outside it: None.
+_noted: ContextVar[dict[Any, set[Any] | None] | None] = ContextVar(
+    "reststroke_one_change", default=None
+)
+
+
+@contextmanager
+def one_change() -> Iterator[None]:
+    """Refuse the open calls once, at the end of a change that writes several entries.
+
+    A requester who moves from one entry of a list to another (from the person
+    to a group that holds them, or from one listed group to another) is named by
+    no entry between the removal and the addition, so a refusal at each removal
+    would refuse their calls. Inside this block, a removal only notes the
+    agents; at its end, in its transaction, one search checks them all, with the
+    list after the whole change, in the way of ``_refuse()``.
+    """
+    noted: dict[Any, set[Any] | None] = {}
+    with transaction.atomic():
+        token = _noted.set(noted)
+        try:
+            yield
+        finally:
+            _noted.reset(token)
+        _refuse(noted)
+
 
 def refuse_calls_outside_the_list(
     agent_ids: Iterable[Any], requester_ids: Iterable[Any] | None = None
@@ -29,18 +63,37 @@ def refuse_calls_outside_the_list(
     """Refuse the open calls whose requester the list of their agent does not name.
 
     The search is limited to the agents ``agent_ids``, and to ``requester_ids``
-    when they are given. Each of these agents is locked first, in pk order,
-    whether or not it has an open call yet, in the transaction of the change of
-    the list, and the open calls are read in a later statement. The arrival
-    reads the agent under a shared lock and then reads the list again, so a call
-    that arrives while the list changes either is stored before this lock is
-    free, and is refused here, or waits for this lock and is refused by its own
-    read (#267).
+    when they are given. Inside ``one_change()``, the agents are only noted, and
+    the search runs at the end of the block.
+    """
+    requesters = None if requester_ids is None else set(requester_ids)
+    agents = dict.fromkeys(agent_ids, requesters)
+    noted = _noted.get()
+    if noted is None:
+        _refuse(agents)
+        return
+    for pk, ids in agents.items():
+        if pk not in noted:
+            noted[pk] = ids
+        elif noted[pk] is not None:
+            noted[pk] = None if ids is None else noted[pk] | ids
+
+
+def _refuse(agents: dict[Any, set[Any] | None]) -> None:
+    """Refuse the open calls of ``agents`` (pk to requester pks) outside their list.
+
+    Each agent is locked first, in pk order, whether or not it has an open call
+    yet, in the transaction of the change of the list, and the open calls are
+    read in a later statement. The arrival reads the agent under a shared lock
+    and then reads the list again, so a call that arrives while the list changes
+    either is stored before this lock is free, and is refused here, or waits for
+    this lock and is refused by its own read (#267).
     """
     with transaction.atomic():
-        agents = Agent.objects.select_for_update().filter(pk__in=list(agent_ids))
-        for agent in agents.order_by("pk"):
+        locked = Agent.objects.select_for_update().filter(pk__in=list(agents))
+        for agent in locked.order_by("pk"):
             calls = Call.objects.filter(agent=agent, status__in=OPEN)
+            requester_ids = agents[agent.pk]
             if requester_ids is not None:
                 calls = calls.filter(requester__in=list(requester_ids))
             requesters = {

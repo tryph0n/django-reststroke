@@ -27,6 +27,7 @@ from reststroke.activations import (
     ActivationRefused,
     activate_rule,
 )
+from reststroke.agent_lists import one_change
 from reststroke.arrivals import ABOVE_RIGHTS
 from reststroke.decisions import (
     ALREADY_DECIDED,
@@ -117,8 +118,27 @@ class CallRightAdmin(admin.ModelAdmin):
     list_filter = ("group", "tool")
 
 
+class OneListChangeAdmin(admin.ModelAdmin):
+    """Save the many-to-many fields of a page as one change of the agent lists.
+
+    The form writes each field with ``set()``, which removes before it adds,
+    and the fields one after the other, so a requester who moves from one
+    entry of a list to another would lose their open calls at the removal
+    (#267). ``one_change()`` checks the lists once, after the last field. The
+    page of the agents uses it, and so can the page of the users of a host,
+    which changes the groups of a person.
+    """
+
+    def save_related(
+        self, request: HttpRequest, form: Any, formsets: Any, change: bool
+    ) -> None:
+        """Save the fields and the inlines, then refuse the calls outside the lists."""
+        with one_change():
+            super().save_related(request, form, formsets, change)
+
+
 @admin.register(Agent)
-class AgentAdmin(admin.ModelAdmin):
+class AgentAdmin(OneListChangeAdmin):
     """Adds the agents, disables them, makes their keys and sets their requesters.
 
     The page of a new key shows the key once: reststroke keeps only its hash,

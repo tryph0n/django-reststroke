@@ -436,3 +436,64 @@ def test_a_requester_who_stays_in_the_list_keeps_the_open_calls(tools, agent, al
     assert call.status == CallStatus.PENDING
     assert call.audit_entries.count() == 1
     assert later(call.pk)["answer"] == "pending"
+
+
+def from_person_to_group_on_the_agent_page(agent, requester, listed, admin_client):
+    """List the requester as a person; after the yield, the page of the agent
+    puts a group that holds them in place of the person (persons saved first)."""
+    agent.requesters.set([requester])
+    agent.requester_groups.clear()
+    requester.groups.add(listed)
+    yield
+    response = admin_client.post(
+        reverse("admin:reststroke_agent_change", args=[agent.pk]),
+        {"name": agent.name, "is_active": "on", "requester_groups": [listed.pk]},
+    )
+    assert response.status_code == 302
+    assert not agent.requesters.exists()
+
+
+def to_another_group_on_the_user_page(agent, requester, listed, admin_client):
+    """List the requester through a group; after the yield, the page of the
+    person moves them to another listed group (``set()`` removes first)."""
+    second = Group.objects.create(name="second")
+    agent.requesters.clear()
+    agent.requester_groups.set([listed, second])
+    requester.groups.add(listed)
+    yield
+    kept = requester.groups.exclude(pk=listed.pk)
+    response = admin_client.post(
+        reverse("admin:accounts_user_change", args=[requester.pk]),
+        {
+            "username": requester.username,
+            "is_active": "on",
+            "date_joined_0": "2026-01-01",
+            "date_joined_1": "00:00:00",
+            "groups": [*kept.values_list("pk", flat=True), second.pk],
+        },
+    )
+    assert response.status_code == 302
+    assert not requester.groups.filter(pk=listed.pk).exists()
+
+
+@pytest.mark.parametrize(
+    "move",
+    [from_person_to_group_on_the_agent_page, to_another_group_on_the_user_page],
+    ids=["agent-page", "user-page"],
+)
+def test_one_save_that_moves_the_requester_to_another_entry_keeps_the_open_calls(
+    tools, agent, admin_client, move
+):
+    requester = make_requester(tools)
+    listed = Group.objects.create(name="listed")
+    steps = move(agent, requester, listed, admin_client)
+    next(steps)
+    call = Call.objects.get(pk=arrive().json()["call"])
+    assert call.status == CallStatus.ACCEPTED
+
+    next(steps, None)
+
+    assert agent.may_act_for(requester)
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+    assert call.audit_entries.count() == 1
