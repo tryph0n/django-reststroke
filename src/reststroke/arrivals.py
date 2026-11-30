@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count
 from django.utils import timezone
 
@@ -179,6 +179,24 @@ def _agent_of_key(agent_key: str) -> Agent:
     return agent
 
 
+def _agent_is_active(agent: Agent) -> bool:
+    """Return whether the agent is active now, under a shared lock on its row.
+
+    The disable of an agent writes its row (``Agent.save()``) before it refuses
+    the open calls, and that write waits for this lock until the transaction of
+    the arrival ends. So the call ends refused in both orders: arrival first,
+    then the disable refuses the new call; disable first, then this read sees
+    it (#243). The lock is shared, so arrivals of one agent do not wait for each
+    other. ``select_for_update()`` has no shared mode.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT is_active FROM {Agent._meta.db_table} WHERE id = %s FOR SHARE",
+            [agent.pk],
+        )
+        return bool(cursor.fetchone()[0])
+
+
 def receive_call(
     *,
     agent_key: str,
@@ -197,7 +215,9 @@ def receive_call(
     The agent of ``agent_key`` is looked up first, then the requester and the
     tool; the rules of the tool give the status (no rule waits for a person). The
     call of a disabled agent is refused first, with no rule and no decision: its
-    audit entry holds the code ``agent_disabled`` (#190). A call that does not
+    audit entry holds the code ``agent_disabled`` (#190). Whether the agent is
+    disabled is read inside the transaction, under a shared row lock, so an agent that
+    is disabled after its lookup still gets the refusal (#243). A call that does not
     match the arguments that the tool declares, whose arguments nest deeper than
     ``MAX_DEPTH`` (code ``arguments_too_deep``, stored with no arguments), or
     whose requester is inactive, is refused first, with no rule and no decision:
@@ -251,7 +271,7 @@ def receive_call(
         if refusal == UNSTORABLE_CHARACTER:
             call_arguments = visible(call_arguments)
         # After the checks that make the arguments storable, and before the others.
-        if not found_agent.is_active:
+        if not _agent_is_active(found_agent):
             refusal = AGENT_DISABLED
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER

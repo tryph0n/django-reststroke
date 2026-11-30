@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models, router
+from django.db import models, router, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -123,7 +123,8 @@ class Agent(models.Model):
 
     reststroke keeps only the hash of the key (``key_hash``), so what it stores
     cannot give the key back. An agent with no key yet cannot call. The call of
-    a disabled agent is refused at entry.
+    a disabled agent is refused at entry, and a save that leaves the agent
+    disabled refuses its open calls (#243).
     """
 
     name = models.CharField(_("name"), max_length=255, unique=True)
@@ -147,6 +148,45 @@ class Agent(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the agent; when it is disabled, refuse its pending and accepted calls.
+
+        The refusal is in the transaction of the save, so a disabled agent never
+        has an open call. A save that does not write ``is_active`` (the one of
+        ``make_key()``) leaves the calls alone. ``QuerySet.update`` skips this
+        method, as it skips every ``save()``.
+        """
+        fields = kwargs.get("update_fields")
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if not self.is_active and (fields is None or "is_active" in fields):
+                self._refuse_open_calls()
+
+    def _refuse_open_calls(self) -> None:
+        """Refuse each pending or accepted call of the agent, with one audit entry each.
+
+        The calls are read under a row lock, so a decision or a forward at the
+        same time waits and then finds the call refused. The entry has no actor,
+        as a refusal at entry: no rule and no person decides it. The code is
+        ``agent_disabled``, and the call stays refused when the agent is enabled
+        again, because the key may have been in other hands.
+        """
+        from reststroke.arrivals import AGENT_DISABLED
+
+        open_calls = Call.objects.select_for_update().filter(
+            agent=self, status__in=(CallStatus.PENDING, CallStatus.ACCEPTED)
+        )
+        for call in open_calls:
+            AuditEntry.objects.create(
+                call=call,
+                old_status=call.status,
+                new_status=CallStatus.REFUSED,
+                reason_code=AGENT_DISABLED,
+                fingerprint=call.compute_fingerprint(),
+            )
+            call.status = CallStatus.REFUSED
+            call.save(update_fields=["status"])
 
     def make_key(self) -> str:
         """Give the agent a new key, keep only its hash, and return the key.

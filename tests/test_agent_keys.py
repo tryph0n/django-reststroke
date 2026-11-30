@@ -10,7 +10,7 @@ from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core.signals import got_request_exception
 from django.test import Client
 from django.urls import reverse
@@ -19,7 +19,8 @@ from gate_keys import gate_client
 from requesters import make_requester
 
 from reststroke import admin as reststroke_admin
-from reststroke import models, views
+from reststroke import arrivals, models, views
+from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -27,6 +28,7 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
+    DecisionRight,
     Rule,
     Tool,
 )
@@ -305,3 +307,69 @@ def test_an_error_report_holds_no_agent_key(admin_client, monkeypatch, failure):
     # The agent has the hash of this key: a key page that fails after it made
     # the key keeps the new hash, so the old key stops.
     assert Agent.objects.get().key_hash == key_hash(key)
+
+
+def forward(call_id):
+    return gate_client().post(
+        reverse("reststroke:forward", args=[call_id]),
+        {},
+        content_type="application/json",
+    )
+
+
+@pytest.mark.parametrize("enabled_again", [False, True], ids=["disabled", "enabled"])
+@pytest.mark.parametrize("state", ["pending", "accepted"])
+def test_the_open_calls_of_a_disabled_agent_are_refused_for_good(
+    tool, admin_client, state, enabled_again
+):
+    agent = make_agent()
+    other = make_agent("other-agent")
+    if state == "pending":
+        Rule.objects.all().delete()
+    call = Call.objects.get(pk=arrive().json()["call"])
+    untouched = Call.objects.get(
+        pk=arrive(agent_key=agent_key("other-agent")).json()["call"]
+    )
+    assert call.status == state
+    group = Group.objects.create(name="deciders")
+    DecisionRight.objects.create(tool=tool, group=group)
+    decider = get_user_model().objects.create_user("decider")
+    decider.groups.add(group)
+    change_url = reverse("admin:reststroke_agent_change", args=[agent.pk])
+
+    admin_client.post(change_url, {"name": agent.name})
+    if enabled_again:
+        admin_client.post(change_url, {"name": agent.name, "is_active": "on"})
+
+    expected = {"call": str(call.pk), "answer": "no", "reason": "agent_disabled"}
+    assert later(call.pk) == expected
+    assert forward(call.pk).json() == expected
+    with pytest.raises(DecisionRefused):
+        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    assert forward(call.pk).json() == expected
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    entries = call.audit_entries.filter(new_status=CallStatus.REFUSED)
+    assert [(e.old_status, e.reason_code, e.actor) for e in entries[:1]] == [
+        (state, "agent_disabled", None)
+    ]
+    assert other.is_active
+    untouched.refresh_from_db()
+    assert untouched.status == state
+
+
+def test_an_agent_disabled_after_its_lookup_still_gets_the_refusal(tool, monkeypatch):
+    make_agent()
+    lookup = arrivals._agent_of_key
+
+    def disabled_after_lookup(key):
+        agent = lookup(key)
+        Agent.objects.filter(pk=agent.pk).update(is_active=False)
+        return agent
+
+    monkeypatch.setattr(arrivals, "_agent_of_key", disabled_after_lookup)
+
+    call = arrivals.receive_call(**{**BODY, "agent_key": KEY})
+
+    assert call.status == CallStatus.REFUSED
+    assert call.audit_entries.get().reason_code == "agent_disabled"
