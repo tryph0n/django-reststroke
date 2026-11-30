@@ -125,7 +125,7 @@ class Agent(models.Model):
     reststroke keeps only the hash of the key (``key_hash``), so what it stores
     cannot give the key back. An agent with no key yet cannot call. The call of
     a disabled agent is refused at entry, and a save that leaves the agent
-    disabled refuses its open calls (#243). The agent may act only for its
+    disabled, or that writes a new key, refuses its open calls (#243, #266). The agent may act only for its
     ``requesters`` and for the members of its ``requester_groups`` (#152): with
     both empty it acts for nobody.
     """
@@ -167,30 +167,47 @@ class Agent(models.Model):
         return self.name
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        """Save the agent; when it is disabled, refuse its pending and accepted calls.
+        """Save the agent; refuse its open calls when it is disabled or gets a new key.
 
-        The refusal is in the transaction of the save, so a disabled agent never
-        has an open call. A save that does not write ``is_active`` (the one of
-        ``make_key()``) leaves the calls alone. ``QuerySet.update`` skips this
-        method, as it skips every ``save()``.
+        The refusal is in the transaction of the save, so a disabled agent, or
+        an agent whose key changed, never has an open call that the change
+        concerns (#243, #266). A save that writes ``is_active`` as false refuses
+        them with ``agent_disabled``; a save that writes a ``key_hash`` that
+        differs from the stored one refuses them with ``agent_key_changed``. A
+        save that keeps the key and the active state (a change of the name, a
+        new run of ``seed_demo``) leaves the calls alone. ``QuerySet.update``
+        skips this method, as it skips every ``save()``.
         """
+        from reststroke.arrivals import AGENT_DISABLED, AGENT_KEY_CHANGED
+
         fields = kwargs.get("update_fields")
         with transaction.atomic():
+            code = None
+            if self.pk is not None and (fields is None or "key_hash" in fields):
+                stored = (
+                    Agent.objects.select_for_update()
+                    .filter(pk=self.pk)
+                    .values_list("key_hash", flat=True)
+                    .first()
+                )
+                if stored is not None and stored != self.key_hash:
+                    code = AGENT_KEY_CHANGED
             super().save(*args, **kwargs)
             if not self.is_active and (fields is None or "is_active" in fields):
-                self._refuse_open_calls()
+                code = AGENT_DISABLED
+            if code is not None:
+                self._refuse_open_calls(code)
 
-    def _refuse_open_calls(self) -> None:
+    def _refuse_open_calls(self, code: str) -> None:
         """Refuse each pending or accepted call of the agent, with one audit entry each.
 
         The calls are read under a row lock, so a decision or a forward at the
         same time waits and then finds the call refused. The entry has no actor,
         as a refusal at entry: no rule and no person decides it. The code is
-        ``agent_disabled``, and the call stays refused when the agent is enabled
-        again, because the key may have been in other hands.
+        ``agent_disabled`` or ``agent_key_changed``, and the call stays refused
+        when the agent is enabled again, because the key may have been in other
+        hands.
         """
-        from reststroke.arrivals import AGENT_DISABLED
-
         open_calls = Call.objects.select_for_update().filter(
             agent=self, status__in=(CallStatus.PENDING, CallStatus.ACCEPTED)
         )
@@ -199,7 +216,7 @@ class Agent(models.Model):
                 call=call,
                 old_status=call.status,
                 new_status=CallStatus.REFUSED,
-                reason_code=AGENT_DISABLED,
+                reason_code=code,
                 fingerprint=call.compute_fingerprint(),
             )
             call.status = CallStatus.REFUSED
@@ -221,8 +238,9 @@ class Agent(models.Model):
     def make_key(self) -> str:
         """Give the agent a new key, keep only its hash, and return the key.
 
-        The old key stops at once. The caller shows the key once and keeps it
-        nowhere.
+        The old key stops at once, and so do the open calls of the agent
+        (``save()`` refuses them, #266). The caller shows the key once and keeps
+        it nowhere.
         """
         key = make_key()
         self.key_hash = key_hash(key)

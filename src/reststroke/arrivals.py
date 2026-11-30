@@ -59,6 +59,9 @@ ARGUMENTS_TOO_DEEP = "arguments_too_deep"
 UNKNOWN_AGENT = "unknown_agent"
 # The agent of the key is disabled. Its call is refused before the rules (#190).
 AGENT_DISABLED = "agent_disabled"
+# The agent got a new key after the call arrived, or the call carries the old
+# key of an agent that has a new one (#266). The call is refused for good.
+AGENT_KEY_CHANGED = "agent_key_changed"
 # The list of the agent does not name the requester, as a person or through a
 # group, or the agent has no list (#152).
 REQUESTER_NOT_ALLOWED = "requester_not_allowed"
@@ -214,22 +217,32 @@ def _agent_of_key(agent_key: str) -> Agent:
     return agent
 
 
-def _agent_is_active(agent: Agent) -> bool:
-    """Return whether the agent is active now, under a shared lock on its row.
+def _agent_refusal(agent: Agent, agent_key: str) -> str | None:
+    """Return the code that refuses the call of the agent now, or ``None``.
 
-    The disable of an agent writes its row (``Agent.save()``) before it refuses
-    the open calls, and that write waits for this lock until the transaction of
-    the arrival ends. So the call ends refused in both orders: arrival first,
-    then the disable refuses the new call; disable first, then this read sees
-    it (#243). The lock is shared, so arrivals of one agent do not wait for each
-    other. ``select_for_update()`` has no shared mode.
+    The agent is read under a shared lock on its row. The disable of an agent
+    and the making of a new key write its row (``Agent.save()``) before they
+    refuse the open calls, and that write waits for this lock until the
+    transaction of the arrival ends. So the call ends refused in both orders:
+    arrival first, then the save refuses the new call; save first, then this
+    read sees it (#243, #266). A call that carries a key other than the stored
+    one is refused with ``agent_key_changed``, and a disabled agent replaces
+    that code with ``agent_disabled``. The lock is shared, so arrivals of one
+    agent do not wait for each other. ``select_for_update()`` has no shared
+    mode.
     """
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT is_active FROM {Agent._meta.db_table} WHERE id = %s FOR SHARE",
+            f"SELECT is_active, key_hash FROM {Agent._meta.db_table} "
+            "WHERE id = %s FOR SHARE",
             [agent.pk],
         )
-        return bool(cursor.fetchone()[0])
+        is_active, stored_hash = cursor.fetchone()
+    if not is_active:
+        return AGENT_DISABLED
+    if stored_hash != key_hash(agent_key):
+        return AGENT_KEY_CHANGED
+    return None
 
 
 def receive_call(
@@ -257,7 +270,9 @@ def receive_call(
     call of a disabled agent is refused next, with no rule and no decision: its
     audit entry holds the code ``agent_disabled`` (#190). Whether the agent is
     disabled is read inside the transaction, under a shared row lock, so an agent that
-    is disabled after its lookup still gets the refusal (#243). A call that does not
+    is disabled after its lookup still gets the refusal (#243). So does a call
+    whose key is no longer the key of its agent: its audit entry holds the code
+    ``agent_key_changed`` (#266). A call that does not
     match the arguments that the tool declares, whose arguments nest deeper than
     ``MAX_DEPTH`` (code ``arguments_too_deep``, stored with no arguments), or
     whose requester is inactive, is refused first, with no rule and no decision:
@@ -324,8 +339,9 @@ def receive_call(
         if refusal == UNSTORABLE_CHARACTER or found_tool is None:
             call_arguments = visible(call_arguments)
         # After the checks that make the arguments storable, and before the others.
-        if not _agent_is_active(found_agent):
-            refusal = AGENT_DISABLED
+        agent_refusal = _agent_refusal(found_agent, agent_key)
+        if agent_refusal is not None:
+            refusal = agent_refusal
         # Before anything that depends on the requester, the tool or the call: the
         # agent must get the answer that an unknown requester gets (#152).
         if not allowed:
