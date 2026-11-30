@@ -290,6 +290,15 @@ class Tool(models.Model):
             kwargs["update_fields"] = written
         super().save(*args, **kwargs)
 
+    def definition_view(self) -> dict[str, Any]:
+        """Return what a person reviews: the four parts of the fingerprint."""
+        return {
+            "server": self.server,
+            "name": self.name,
+            "declaration": self.arguments,
+            "definition": self.definition,
+        }
+
     def definition_fingerprint(self) -> str:
         """Return the fingerprint of the current definition of the tool."""
         return tool_fingerprint(
@@ -343,6 +352,46 @@ class ToolMarkEntry(_AppendOnlyModel):
         ordering = ("created_at", "pk")
         verbose_name = _("tool mark entry")
         verbose_name_plural = _("tool mark entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class ToolReview(_AppendOnlyModel):
+    """A record of who reviewed which definition of a tool, and when (#188).
+
+    Records are only added: the model refuses a change and a deletion. The
+    record copies the names of the tool and the definition that the person
+    saw (``seen``), so it stays readable when the tool is deleted (the tool
+    link empties) and the next review can show what changed since. PROTECT
+    keeps the records when a user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="reviews",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_tool_reviews",
+        verbose_name=_("person who reviewed"),
+    )
+    # The fingerprint (tool_fingerprint()) of the reviewed definition.
+    fingerprint = models.CharField(_("fingerprint"), max_length=64)
+    # The reviewed definition: server, name, declaration and served definition.
+    seen = models.JSONField(_("definition seen"), default=dict)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool review")
+        verbose_name_plural = _("tool reviews")
 
     def __str__(self) -> str:
         return f"#{self.pk}"

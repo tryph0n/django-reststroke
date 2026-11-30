@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 09:20+0000\n"
+"POT-Creation-Date: 2026-11-30 10:27+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -55,6 +55,44 @@ msgstr "La règle est active."
 
 msgid "Activate a rule"
 msgstr "Activer une règle"
+
+msgid "You cannot write the rules on this tool."
+msgstr "Vous ne pouvez pas écrire les règles sur cet outil."
+
+msgid "This tool does not wait for a review."
+msgstr "Cet outil n'attend pas de revue."
+
+msgid ""
+"No tool list has reported the definition of this tool yet: it cannot be "
+"reviewed."
+msgstr ""
+"Aucune liste d'outils n'a encore signalé la définition de cet outil : il ne "
+"peut pas être revu."
+
+msgid ""
+"The tool changed since the page showed it. Read it again before you review "
+"it."
+msgstr ""
+"L'outil a changé depuis l'affichage de la page. Relisez-le avant de le "
+"revoir."
+
+msgid "to review"
+msgstr "à revoir"
+
+msgid "review"
+msgstr "revue"
+
+msgid "Reviewed"
+msgstr "Revu"
+
+msgid "Review the tool"
+msgstr "Revoir l'outil"
+
+msgid "The tool is reviewed."
+msgstr "L'outil est revu."
+
+msgid "Review a tool"
+msgstr "Revoir un outil"
 
 msgid "You cannot decide the calls to the tool of this call."
 msgstr "Vous ne pouvez pas décider les appels à l'outil de cet appel."
@@ -225,6 +263,21 @@ msgstr "entrée de marque d’outil"
 msgid "tool mark entries"
 msgstr "entrées de marque d’outil"
 
+msgid "person who reviewed"
+msgstr "personne qui a revu"
+
+msgid "fingerprint"
+msgstr "empreinte"
+
+msgid "definition seen"
+msgstr "définition vue"
+
+msgid "tool review"
+msgstr "revue d'outil"
+
+msgid "tool reviews"
+msgstr "revues d'outils"
+
 msgid "session reference"
 msgstr "référence de la session"
 
@@ -287,9 +340,6 @@ msgstr "résultat"
 
 msgid "deadline"
 msgstr "date limite"
-
-msgid "fingerprint"
-msgstr "empreinte"
 
 msgid "arrived at"
 msgstr "date d’arrivée"
@@ -555,6 +605,58 @@ msgstr "En attente"
 
 msgid "Activate"
 msgstr "Activer"
+
+#, python-format
+msgid ""
+"Tool %(name)s of the server %(server)s. No \"accept\" rule applies to its "
+"calls until a person reviews it."
+msgstr ""
+"Outil %(name)s du serveur %(server)s. Aucune règle « accepter » ne "
+"s'applique à ses appels tant qu'une personne ne l'a pas revu."
+
+msgid ""
+"Read the whole definition. The tool server wrote it, and the tool can change "
+"it at any time. Its annotations, such as a hint that the tool only reads, "
+"are not trusted: reststroke shows them and never acts on them."
+msgstr ""
+"Lisez toute la définition. Le serveur de l'outil l'a écrite, et l'outil peut "
+"la changer à tout moment. Ses annotations, comme l'indication que l'outil ne "
+"fait que lire, ne sont pas fiables : reststroke les montre et n'agit jamais "
+"d'après elles."
+
+msgid ""
+"No tool list has reported the definition of this tool yet, so it cannot be "
+"reviewed. It can be reviewed after an agent lists the tools."
+msgstr ""
+"Aucune liste d'outils n'a encore signalé la définition de cet outil : il ne "
+"peut donc pas être revu. Il pourra l'être quand un agent aura listé les "
+"outils."
+
+msgid "Changes since the last review"
+msgstr "Changements depuis la dernière revue"
+
+msgid "No person reviewed this tool before: the whole definition is new."
+msgstr "Personne n'a encore revu cet outil : toute la définition est nouvelle."
+
+msgid "The definition does not differ from the last review."
+msgstr "La définition ne diffère pas de la dernière revue."
+
+msgid "Full definition"
+msgstr "Définition complète"
+
+msgid ""
+"This tool is marked as sending data out: after the review, no \"accept\" "
+"rule applies until a person removes the mark."
+msgstr ""
+"Cet outil est marqué « envoie des données vers l'extérieur » : après la "
+"revue, aucune règle « accepter » ne s'applique tant qu'une personne n'a pas "
+"retiré la marque."
+
+msgid "Back to the tool"
+msgstr "Retour à l'outil"
+
+msgid "I read the definition: mark the tool reviewed"
+msgstr "J'ai lu la définition : marquer l'outil comme revu"
 
 msgid ""
 "The declaration has U+0000 or a surrogate code point, which cannot be stored."
