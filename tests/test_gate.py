@@ -1639,3 +1639,57 @@ def test_a_revision_header_outside_the_gate_list_reaches_no_app():
             "data": {"supported": [MODERN_REVISION], "requested": "2099-01-01"},
         },
     }
+
+
+def sent_initialize(revision, name, size=None):
+    """Return an initialize body, compact, UTF-8, padded to ``size`` bytes."""
+    message = initialize_message(revision)
+    message["params"]["clientInfo"]["name"] = name
+    body = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
+    if size is not None:
+        message["params"]["clientInfo"]["name"] = name + "a" * (size - len(body))
+        body = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
+    return body
+
+
+def test_a_rewritten_initialize_keeps_text_outside_ascii_as_long_as_sent():
+    # 1 925 000 "é" are 3.85 MB in UTF-8 and 11.55 MB as JSON escapes.
+    body = sent_initialize("2025-06-18", "é" * 1_925_000)
+    assert len(body) < BODY_LIMIT
+
+    seen, sent = through_middleware(
+        [(b"content-length", str(len(body)).encode())], [body_part(body)]
+    )
+
+    assert sent == []
+    (message,) = seen["messages"]
+    assert json.loads(message["body"])["params"]["protocolVersion"] == SESSION_REVISION
+    assert len(message["body"]) <= len(body)
+    assert seen["headers"] == [(b"content-length", str(len(message["body"])).encode())]
+
+
+def test_a_rewritten_initialize_over_the_limit_gets_413_and_reaches_no_app():
+    body = sent_initialize("a", "", size=BODY_LIMIT - 1)
+    assert len(body) < BODY_LIMIT
+
+    seen, sent = through_middleware([], [body_part(body)])
+
+    assert seen == {}
+    start, answer = sent
+    assert start["status"] == 413
+    assert answer["body"] == b"Request body too large"
+
+
+def test_a_rewritten_initialize_keeps_a_lone_surrogate():
+    body = (
+        b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":'
+        b'"2025-06-18","clientInfo":{"name":"\\ud800\\u00e9"}}}'
+    )
+
+    seen, sent = through_middleware([], [body_part(body)])
+
+    assert sent == []
+    (message,) = seen["messages"]
+    params = json.loads(message["body"])["params"]
+    assert params["protocolVersion"] == SESSION_REVISION
+    assert params["clientInfo"]["name"] == "\ud800é"

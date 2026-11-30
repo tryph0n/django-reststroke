@@ -12,7 +12,8 @@ which each check uses, so that the lists of ``mcp`` decide nothing (ADR-004).
   form.
 - An ``initialize`` that offers another revision offers ``SESSION_REVISION``
   instead: the middleware changes the request before the library reads it,
-  because the library takes the revision of the session from the request.
+  because the library takes the revision of the session from the request. If
+  the written body is over ``BODY_LIMIT``, the middleware answers 413 itself.
 
 A body that the middleware cannot use passes on unchanged, so that the library
 gives its own answer: a body over ``BODY_LIMIT``, a body that is not JSON, or
@@ -68,6 +69,17 @@ async def refuse(send: Send, revision: str) -> None:
     await send({"type": "http.response.body", "body": body})
 
 
+async def refuse_body(send: Send) -> None:
+    """Send the answer of the library to a body over ``BODY_LIMIT``."""
+    body = b"Request body too large"
+    headers = [
+        (b"content-type", b"text/plain; charset=utf-8"),
+        (b"content-length", str(len(body)).encode()),
+    ]
+    await send({"type": "http.response.start", "status": 413, "headers": headers})
+    await send({"type": "http.response.body", "body": body})
+
+
 def over_limit(headers: Headers) -> bool:
     """Return whether the ``Content-Length`` header is over ``BODY_LIMIT``."""
     for name, value in headers:
@@ -77,6 +89,19 @@ def over_limit(headers: Headers) -> bool:
             except ValueError:
                 return False
     return False
+
+
+def written(message: Any) -> bytes:
+    """Return ``message`` as compact JSON, with text outside ASCII kept as UTF-8.
+
+    The escape form of ``json.dumps`` takes 6 bytes for a character that UTF-8
+    writes in 2, so it could grow a body over ``BODY_LIMIT``. A lone surrogate,
+    which ``json.loads`` accepts, has no UTF-8 form: the escape form writes it.
+    """
+    try:
+        return json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
+    except UnicodeEncodeError:
+        return json.dumps(message, separators=(",", ":")).encode()
 
 
 def rewritten_initialize(body: bytes) -> bytes | None:
@@ -95,7 +120,7 @@ def rewritten_initialize(body: bytes) -> bytes | None:
         ):
             return None
         params["protocolVersion"] = SESSION_REVISION
-        return json.dumps(message).encode()
+        return written(message)
     except (ValueError, RecursionError):
         # A long integer raises ValueError, a deep nesting RecursionError.
         return None
@@ -122,14 +147,18 @@ async def read_within_limit(receive: Receive) -> tuple[list[Message], bool]:
 
 def with_session_revision(
     scope: Scope, messages: list[Message]
-) -> tuple[Scope, list[Message]]:
+) -> tuple[Scope, list[Message]] | None:
     """Return the request with its ``initialize`` offering ``SESSION_REVISION``.
 
-    Any other request is returned as it is.
+    Any other request is returned as it is. Return None when the written body
+    is over ``BODY_LIMIT``: it must not pass as sent, because the library would
+    then open a session on the offered revision.
     """
     body = rewritten_initialize(b"".join(m.get("body", b"") for m in messages))
     if body is None:
         return scope, messages
+    if len(body) > BODY_LIMIT:
+        return None
     headers = [(n, v) for n, v in scope["headers"] if n != b"content-length"]
     headers.append((b"content-length", str(len(body)).encode()))
     message = {"type": "http.request", "body": body, "more_body": False}
@@ -168,5 +197,9 @@ class RevisionMiddleware:
             return
         messages, whole = await read_within_limit(receive)
         if whole:
-            scope, messages = with_session_revision(scope, messages)
+            request = with_session_revision(scope, messages)
+            if request is None:
+                await refuse_body(send)
+                return
+            scope, messages = request
         await self.app(scope, replay(messages, receive), send)
