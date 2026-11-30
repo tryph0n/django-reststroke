@@ -4,6 +4,7 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -501,6 +502,21 @@ class Session:
     def come_back(self, handle, meta=KEY_META):
         return self.call("reststroke-answer", {"handle": handle}, meta)
 
+    def cancelled_come_back(self, handle, wait=0.3):
+        """Come back, then stop waiting after ``wait`` seconds: the client cancels."""
+
+        async def run():
+            async with Client(self.gate) as client:
+                with pytest.raises(McpError):
+                    await client.call_tool(
+                        "reststroke-answer",
+                        {"handle": handle},
+                        meta=KEY_META,
+                        timeout=wait,
+                    )
+
+        asyncio.run(run())
+
 
 def pending_handle(result):
     body = agent_text(result)
@@ -597,8 +613,12 @@ OTHER_KEY_META = {META_PREFIX + "agent_key": "other-agent-key-7f3a"}
             {META_PREFIX + "agent_key": ""},
             {"answer": "no", "error": "missing_field", "field": "agent_key"},
         ),
+        (
+            {META_PREFIX + "agent_key": "key-\ud800"},
+            {"answer": "no", "error": "unknown_handle"},
+        ),
     ],
-    ids=["other_agent", "no_key", "empty_key"],
+    ids=["other_agent", "no_key", "empty_key", "lone_surrogate"],
 )
 def test_an_agent_that_did_not_send_the_call_cannot_come_back_for_it(
     stub, docs, web, meta, refusal
@@ -709,6 +729,10 @@ def test_the_come_back_tool_states_how_long_a_handle_lives(stub, docs, web):
 
     assert "A handle lives until the deadline of its call" in tool.description
     assert "call_expired" in tool.description
+    assert "after a failure of reststroke" in tool.description
+    assert (
+        "cancel this call before the gate starts to send the call" in tool.description
+    )
 
 
 def test_the_come_back_forward_gets_only_the_recorded_requester(stub, docs, web):
@@ -737,8 +761,17 @@ COME_BACK_FAILURES = {
 }
 
 
+def assert_still_pending(result, handle):
+    body = agent_text(result)
+    assert body["answer"] == "pending"
+    assert body["handle"] == handle
+    assert body["deadline"] == DEADLINE
+
+
 @pytest.mark.parametrize("case", COME_BACK_FAILURES)
-def test_a_come_back_with_reststroke_stopped_or_late_refuses(stub, docs, web, case):
+def test_a_come_back_with_reststroke_stopped_or_late_keeps_the_handle(
+    stub, docs, web, case
+):
     stub.set_route("POST", "/calls/", 201, PENDING)
     session = Session(make_config(stub.url, docs, web, time_limit=0.5))
 
@@ -753,11 +786,51 @@ def test_a_come_back_with_reststroke_stopped_or_late_refuses(stub, docs, web, ca
     result = session.come_back(handle)
 
     assert time.monotonic() - started < 1.5
-    assert agent_text(result) == REFUSAL
+    assert_still_pending(result, handle)
+    assert_still_pending(session.come_back(handle), handle)
+    assert tool_calls(docs, web) == []
+
+
+def test_the_come_back_after_a_failure_of_reststroke_gets_the_answer(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web, time_limit=0.5))
+    handle = pending_handle(session.arrive())
+    status, body, delay = COME_BACK_FAILURES["500"]
+    stub.set_route("GET", "/calls/42/", status, body, delay=delay)
+    assert_still_pending(session.come_back(handle), handle)
+
     stub.set_route("GET", "/calls/42/", 200, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
     again = session.come_back(handle)
-    assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
+
+    assert not again.is_error
+    assert len(tool_calls(docs, web)) == 1
+    assert agent_text(session.come_back(handle)) == {
+        "answer": "no",
+        "error": "unknown_handle",
+    }
+
+
+@pytest.mark.parametrize("failing", ["answer", "forward"])
+def test_a_failure_of_reststroke_at_the_deadline_keeps_no_handle(
+    stub, docs, web, monkeypatch, failing
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 500 if failing == "answer" else 200, YES)
+
+    failing_method = "GET" if failing == "answer" else "POST"
+
+    def pass_the_deadline(method, path):
+        if method == failing_method:
+            monkeypatch.setattr(pending, "now", lambda: AT_DEADLINE)
+
+    stub.on_request = pass_the_deadline
+    result = session.come_back(handle)
+
+    assert agent_text(result) == EXPIRED
+    assert agent_text(session.come_back(handle)) == EXPIRED
     assert tool_calls(docs, web) == []
 
 
@@ -849,10 +922,68 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
 
     assert sorted(result.is_error for result in results) == [False, True]
     done = next(result for result in results if not result.is_error)
-    refused = next(result for result in results if result.is_error)
+    held = next(result for result in results if result.is_error)
     assert texts(done) == ["found été on docs"]
-    assert agent_text(refused) == {"answer": "no", "error": "unknown_handle"}
+    assert_still_pending(held, handle)
     assert len(docs.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("meta", "second"),
+    [(KEY_META, "pending"), (OTHER_KEY_META, "unknown_handle")],
+    ids=["same_key", "other_key"],
+)
+def test_a_come_back_while_the_handle_is_held_leaves_it_to_the_first(
+    stub, docs, web, meta, second
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, PENDING)
+    reached, release = threading.Event(), threading.Event()
+
+    def hold(method, path):
+        reached.set()
+        release.wait(30)
+
+    stub.on_request = hold
+
+    async def run():
+        async with Client(session.gate) as client:
+            first = asyncio.ensure_future(
+                client.call_tool(
+                    "reststroke-answer",
+                    {"handle": handle},
+                    meta=KEY_META,
+                    raise_on_error=False,
+                )
+            )
+            try:
+                await asyncio.to_thread(reached.wait, 30)
+                held = await client.call_tool(
+                    "reststroke-answer",
+                    {"handle": handle},
+                    meta=meta,
+                    raise_on_error=False,
+                )
+            finally:
+                release.set()
+            return held, await first
+
+    held, first = asyncio.run(run())
+
+    assert len([r for r in stub.requests if r["method"] == "GET"]) == 1
+    assert_still_pending(first, handle)
+    if second == "pending":
+        assert_still_pending(held, handle)
+    else:
+        assert agent_text(held) == {"answer": "no", "error": "unknown_handle"}
+    stub.on_request = None
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    assert not session.come_back(handle).is_error
+    assert len(tool_calls(docs, web)) == 1
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1010,24 +1141,130 @@ def test_no_on_forward_gives_the_reason(stub, docs, web, moment):
     assert tool_calls(docs, web) == []
 
 
-@pytest.mark.parametrize("moment", ["arrival", "come_back"])
-def test_a_failed_forward_request_is_no_answer(stub, docs, web, moment):
-    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES)
-    session = Session(make_config(stub.url, docs, web))
+def test_a_failed_forward_request_at_the_arrival_is_no_answer(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, YES)
 
-    result = session.arrive()
-    if moment == "come_back":
-        handle = pending_handle(result)
-        result = session.come_back(handle)
+    result = call_gate(make_config(stub.url, docs, web))
 
     assert agent_text(result) == REFUSAL
     assert tool_calls(docs, web) == []
-    if moment == "come_back":
-        stub.set_route("POST", "/calls/42/forward/", 200, YES)
-        again = session.come_back(handle)
-        assert agent_text(again) == {"answer": "no", "error": "unknown_handle"}
+
+
+def test_a_failed_forward_request_at_the_come_back_keeps_the_handle(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+
+    assert_still_pending(session.come_back(handle), handle)
+    assert tool_calls(docs, web) == []
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    again = session.come_back(handle)
+
+    assert not again.is_error
+    assert len(tool_calls(docs, web)) == 1
+    assert len(forwards_to(stub)) == 2
+
+
+def cancelled_at(stub, session, handle, method, path, answer):
+    """Make a come back that the agent cancels while reststroke has not answered."""
+    stub.set_route(method, path, 200, answer, delay=1.5)
+    session.cancelled_come_back(handle)
+    stub.set_route(method, path, 200, answer)
+
+
+def test_a_come_back_cancelled_while_waiting_for_the_answer_keeps_the_handle(
+    stub, docs, web
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+
+    cancelled_at(stub, session, handle, "GET", "/calls/42/", PENDING)
+    assert_still_pending(session.come_back(handle), handle)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    result = session.come_back(handle)
+
+    assert not result.is_error
+    assert len(tool_calls(docs, web)) == 1
+    assert len(forwards_to(stub)) == 1
+
+
+@pytest.mark.parametrize("recorded", [False, True])
+def test_a_come_back_cancelled_during_the_forward_request_keeps_the_handle(
+    stub, docs, web, recorded
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+
+    after = {"call": "42", "answer": "no", "reason": ""} if recorded else YES
+    cancelled_at(stub, session, handle, "POST", "/calls/42/forward/", after)
+    result = session.come_back(handle)
+
+    assert len(forwards_to(stub)) == 2
+    if recorded:
+        assert agent_text(result) == {"answer": "no", "reason": ""}
         assert tool_calls(docs, web) == []
+    else:
+        assert not result.is_error
+        assert len(tool_calls(docs, web)) == 1
+
+
+def test_a_come_back_cancelled_while_the_tool_runs_keeps_no_handle(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive(tool="docs_slow", arguments={}))
+
+    session.cancelled_come_back(handle, wait=1.0)
+
+    assert [call["tool"] for call in docs.calls] == ["slow"]
+    assert len(forwards_to(stub)) == 1
+    assert agent_text(session.come_back(handle)) == {
+        "answer": "no",
+        "error": "unknown_handle",
+    }
+    assert len(forwards_to(stub)) == 1
+    assert len(docs.calls) == 1
+
+
+def test_a_come_back_cancelled_at_the_deadline_keeps_no_handle(
+    stub, docs, web, monkeypatch
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, PENDING, delay=1.5)
+    stub.on_request = lambda method, path: monkeypatch.setattr(
+        pending, "now", lambda: AT_DEADLINE
+    )
+
+    session.cancelled_come_back(handle)
+    asked = len(stub.requests)
+
+    assert agent_text(session.come_back(handle)) == EXPIRED
+    assert len(stub.requests) == asked
+    assert tool_calls(docs, web) == []
+
+
+def test_a_come_back_after_a_recorded_forward_with_no_reply_gets_no(stub, docs, web):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    assert_still_pending(session.come_back(handle), handle)
+
+    stub.set_route(
+        "POST", "/calls/42/forward/", 200, {"call": "42", "answer": "no", "reason": ""}
+    )
+    again = session.come_back(handle)
+
+    assert agent_text(again) == {"answer": "no", "reason": ""}
+    assert tool_calls(docs, web) == []
 
 
 def real_setup():

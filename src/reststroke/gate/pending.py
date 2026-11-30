@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from reststroke.utils.keys import key_hash
+from reststroke.utils.text import has_unstorable
 
 _HANDLE = re.compile(r"[0-9a-f]{32}-([0-9]{1,12})")
 
@@ -52,16 +53,29 @@ class KeptCall:
     agent_key_hash: str
 
 
+@dataclass(frozen=True)
+class InUse:
+    """The call of a handle that another come back holds, for the right agent."""
+
+    kept: KeptCall
+
+
 class PendingStore:
-    """Keep calls by handle until their deadline. A restart of the gate loses them."""
+    """Keep calls by handle until their deadline. A restart of the gate loses them.
+
+    A come back takes a handle: the call stays in the store, marked in use, until
+    that come back ends it with ``put_back`` or ``finish``.
+    """
 
     def __init__(self) -> None:
         self._kept: dict[str, KeptCall] = {}
+        self._in_use: set[str] = set()
 
     def _drop_past(self) -> None:
         past = [handle for handle, kept in self._kept.items() if is_past(kept.deadline)]
         for handle in past:
             del self._kept[handle]
+            self._in_use.discard(handle)
 
     def keep(self, kept: KeptCall) -> str | None:
         """Keep a call; return its new handle, or None if its deadline has passed."""
@@ -72,23 +86,40 @@ class PendingStore:
         self._kept[handle] = kept
         return handle
 
-    def take(self, handle: str, agent_key: str) -> KeptCall | None:
-        """Remove the handle and return its call, or None if it is not kept.
+    def take(self, handle: str, agent_key: str) -> KeptCall | InUse | None:
+        """Mark the handle in use and return its call, or None if it is not kept.
 
-        A key other than the key of the agent that sent the call gives None and
-        keeps the handle, so a holder of the handle cannot use it up.
+        A come back that takes a handle already in use gets ``InUse`` and changes
+        nothing: the first come back still owns the handle. A key other than the
+        key of the agent that sent the call gives None and changes nothing, so a
+        holder of the handle cannot use it up or learn that it is in use. A key
+        that cannot be encoded (U+0000 or a surrogate code point) is such a key:
+        no key that reststroke makes has one, and the hash is not tried on it.
         """
         self._drop_past()
         kept = self._kept.get(handle)
-        if kept is None or not hmac.compare_digest(
-            kept.agent_key_hash, key_hash(agent_key)
+        if (
+            kept is None
+            or has_unstorable(agent_key)
+            or not hmac.compare_digest(kept.agent_key_hash, key_hash(agent_key))
         ):
             return None
-        return self._kept.pop(handle)
+        if handle in self._in_use:
+            return InUse(kept)
+        self._in_use.add(handle)
+        return kept
 
     def put_back(self, handle: str, kept: KeptCall) -> str | None:
-        """Keep a taken call again under the same handle; None past its deadline."""
+        """Free a taken handle so that it can be taken again; None past its deadline."""
+        self._in_use.discard(handle)
         if is_past(kept.deadline):
+            self._kept.pop(handle, None)
             return None
         self._kept[handle] = kept
         return handle
+
+    def finish(self, handle: str) -> None:
+        """Remove a handle that is still in use: its come back used it up."""
+        if handle in self._in_use:
+            self._in_use.discard(handle)
+            self._kept.pop(handle, None)

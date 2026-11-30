@@ -1,3 +1,4 @@
+import asyncio
 import json
 import socket
 import threading
@@ -53,6 +54,7 @@ async def ask_the_client(ctx):
 
 
 TOOLS_PATH = "/reststroke/tools/"
+SLOW_TOOL_SECONDS = 3
 
 
 class StubReststroke:
@@ -139,7 +141,8 @@ def closed_port():
 class FakeToolServer:
     """A tool server over HTTP on 127.0.0.1 in a thread.
 
-    Its tools are ``search``, ``fail`` (a tool error), ``ask_input`` and
+    Its tools are ``search``, ``slow`` (it answers after 3 seconds), ``fail``
+    (a tool error), ``ask_input`` and
     ``ask_state`` (an ``input_required`` result, with input requests or with
     only a request state), ``read_input`` (it gives back the input responses
     that it got), and ``ask_client`` (it sends sampling, elicitation
@@ -219,6 +222,11 @@ class FakeToolServer:
             tags: list[str] | None = None,
         ) -> str:
             return f"found {query} on {name}"
+
+        @mcp.tool
+        async def slow() -> str:
+            await asyncio.sleep(SLOW_TOOL_SECONDS)
+            return f"slow on {name}"
 
         @mcp.tool
         def fail() -> str:

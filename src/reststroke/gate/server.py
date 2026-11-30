@@ -31,6 +31,7 @@ tools of that server out, so an agent never sees a definition that reststroke
 did not get.
 """
 
+import asyncio
 import json
 import logging
 from collections.abc import Sequence
@@ -63,7 +64,13 @@ from reststroke.gate.client import (
     send_call,
 )
 from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.pending import KeptCall, PendingStore, handle_expired, is_past
+from reststroke.gate.pending import (
+    InUse,
+    KeptCall,
+    PendingStore,
+    handle_expired,
+    is_past,
+)
 from reststroke.gate.revisions import MODERN_REVISION
 from reststroke.utils.keys import key_hash
 
@@ -359,7 +366,10 @@ def build_gate(config: GateConfig) -> FastMCP:
             "back for it. A handle lives until "
             "the deadline of its call, given as deadline in the pending result "
             f"(ISO 8601, UTC); after it, this gives the error {CALL_EXPIRED}. A "
-            "handle works once and is lost when the gate restarts."
+            "handle works once and is lost when the gate restarts; but after a "
+            "failure of reststroke, or when you cancel this call before the gate "
+            "starts to send the call to its tool, it stays: ask again with the same "
+            "handle (after a failure, this gives pending again)."
         ),
     )
     async def reststroke_answer(handle: str, ctx: Context) -> ToolResult:
@@ -368,16 +378,33 @@ def build_gate(config: GateConfig) -> FastMCP:
         if kept is None:
             expired = handle_expired(handle)
             raise _refuse(error=CALL_EXPIRED if expired else UNKNOWN_HANDLE)
-        answer = await ask_answer(config, kept.call)
-        if answer.answer == "yes":
-            # The deadline can pass while reststroke answers: a handle past its
-            # deadline never leads to a forward.
-            if is_past(kept.deadline):
-                raise _refuse(error=CALL_EXPIRED)
-            answer = await ask_forward(config, kept.call)
-        if answer.error:
-            raise _refuse(error=NO_ANSWER)
-        if answer.answer == "pending":
+        if isinstance(kept, InUse):
+            raise _pending(handle, kept.kept)
+        try:
+            return await _come_back(handle, kept)
+        finally:
+            store.finish(handle)
+
+    async def _come_back(handle: str, kept: KeptCall) -> ToolResult:
+        try:
+            answer = await ask_answer(config, kept.call)
+            if answer.answer == "yes":
+                # The deadline can pass while reststroke answers: a handle past
+                # its deadline never leads to a forward.
+                if is_past(kept.deadline):
+                    raise _refuse(error=CALL_EXPIRED)
+                answer = await ask_forward(config, kept.call)
+        except asyncio.CancelledError:
+            # The agent stopped waiting before the "yes" of the forward: the
+            # call is as it was, so the handle stays. Past the deadline,
+            # put_back keeps nothing. The cancel must still end the request.
+            store.put_back(handle, kept)
+            raise
+        if answer.error or answer.answer == "pending":
+            # A failure of reststroke leaves the call as it was: the handle
+            # stays, and the agent asks again until the deadline. The forward
+            # route gives "yes" to one request only, so the call reaches its
+            # tool at most once.
             raise _pending(store.put_back(handle, kept), kept)
         if answer.answer == "yes":
             if not answer.requester:
