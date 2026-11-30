@@ -14,13 +14,21 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST
 
-from reststroke.arrivals import ArrivalError, public_reason, receive_call
+from reststroke.arrivals import (
+    INVALID_CHARACTER,
+    ArrivalError,
+    public_reason,
+    receive_call,
+)
+from reststroke.definitions import store_definitions
 from reststroke.forwards import forward_call
 from reststroke.models import Call, Decision
 from reststroke.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
+from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
+from reststroke.utils.text import has_unstorable
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +107,25 @@ def _arrival_arguments(body: dict[str, object]) -> dict[str, object]:
             raise _InvalidField(key.name)
         result[key.name] = value
     return result
+
+
+def _served_definitions(value: object) -> dict[str, dict[str, object]] | None:
+    """Return the definition of each served tool by its name, or None if invalid.
+
+    Each served tool is an object with a ``name`` that no other tool of the
+    list has; its definition is the object without the name.
+    """
+    if not isinstance(value, list) or is_too_deep(value):
+        return None
+    definitions = {}
+    for served in value:
+        if not isinstance(served, dict):
+            return None
+        name = served.get("name")
+        if not isinstance(name, str) or not name or name in definitions:
+            return None
+        definitions[name] = {key: item for key, item in served.items() if key != "name"}
+    return definitions
 
 
 def _answer_body(call: Call) -> dict[str, str]:
@@ -279,3 +306,33 @@ def outcome(request: HttpRequest, call_id: str) -> JsonResponse:
     if not stored:
         return _error(OUTCOME_NOT_OPEN, 409)
     return JsonResponse({"call": str(call.pk), "outcome": reported})
+
+
+@never_cache
+@require_POST
+def tools(request: HttpRequest) -> JsonResponse:
+    """Store the tools that a tool server serves, as the gate reports them (#187).
+
+    The gate reports them on each ``tools/list``. A new definition makes its
+    tool to review, and a served tool that reststroke does not know is left out
+    (``store_definitions()``). The answer is empty, so the route tells nothing
+    of the tools that reststroke knows.
+    """
+    if request.content_type != "application/json":
+        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+    try:
+        body = strict_json.loads(request.body)
+    except ValueError:
+        return _error(INVALID_JSON, 400)
+    if not isinstance(body, dict):
+        return _error(INVALID_JSON, 400)
+    server = body.get("server")
+    if not isinstance(server, str) or not server:
+        return _error(INVALID_FIELD, 400, field="server")
+    definitions = _served_definitions(body.get("tools"))
+    if definitions is None:
+        return _error(INVALID_FIELD, 400, field="tools")
+    if has_unstorable(server) or has_unstorable(definitions):
+        return _error(INVALID_CHARACTER, 400)
+    store_definitions(server, definitions)
+    return JsonResponse({})

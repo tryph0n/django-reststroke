@@ -41,6 +41,7 @@ from reststroke.rules import (
     REFUSED_BY_RULE,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
+    TOOL_TO_REVIEW,
 )
 from reststroke.utils.declaration import (
     CHARACTER_NOT_ALLOWED,
@@ -56,6 +57,7 @@ REASON_LABELS = {
     REFUSED_BY_RULE: _("Refused by a rule"),
     RULE_EVALUATION_FAILED: _("A rule could not compare its argument"),
     SENDS_DATA_OUT: _("The tool sends data out"),
+    TOOL_TO_REVIEW: _("No person reviewed the current definition of the tool"),
     DAILY_BUDGET_USED_UP: _("The daily budget of a rule is used up"),
     MISSING_ARGUMENT: _("A required argument is missing"),
     UNEXPECTED_ARGUMENT: _("An argument is not declared by the tool"),

@@ -15,6 +15,7 @@ _ROUTES = (
     ("calls/<str:call_id>/", views.answer, "answer"),
     ("calls/<str:call_id>/forward/", views.forward, "forward"),
     ("calls/<str:call_id>/outcome/", views.outcome, "outcome"),
+    ("tools/", views.tools, "tools"),
 )
 
 urlpatterns = [

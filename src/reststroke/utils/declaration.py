@@ -25,9 +25,16 @@ A ``string`` argument can also declare ``target`` (a boolean, false by default):
 its value names a record, and the requester must be able to see that record
 (``rights.target_refusal()``). ``target`` on another type, or a value that is
 not a boolean, breaks the declaration.
+
+``declaration_errors()`` says what breaks a declaration, so that the person who
+saves a tool learns it before a call is refused (#187). It is stricter than the
+check of a call: ``required`` must be a boolean, and a key that the type does
+not take is a fault, because a misspelt key would otherwise do nothing.
 """
 
 from collections.abc import Mapping
+
+from django.utils.translation import gettext as _
 
 from reststroke.utils import characters
 from reststroke.utils.text import has_unstorable
@@ -72,14 +79,90 @@ _CHECKS = {
 }
 
 
+# The keys that each type takes, besides "type" and "required".
+_TEXT_KEYS = frozenset({"max_length", *(f"allow_{kind}" for kind in _KINDS)})
+_TYPE_KEYS = {
+    "string": _TEXT_KEYS | {"target"},
+    **dict.fromkeys(("integer", "number", "boolean"), frozenset()),
+    **dict.fromkeys(("object", "array", "any"), _TEXT_KEYS),
+}
+_BOOLEAN_KEYS = frozenset({"required", "target", *(f"allow_{kind}" for kind in _KINDS)})
+
+
+def _is_length(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def declaration_errors(declaration: object) -> list[str]:
+    """Return what breaks a declaration, one text for each fault.
+
+    Args:
+        declaration: The value of ``Tool.arguments``.
+
+    Returns:
+        The faults in the active language; an empty list for a good
+        declaration.
+    """
+    if has_unstorable(declaration):
+        return [
+            _(
+                "The declaration has U+0000 or a surrogate code point, which "
+                "cannot be stored."
+            )
+        ]
+    if not isinstance(declaration, Mapping):
+        return [
+            _(
+                "The declaration must be an object that maps each argument name "
+                "to its declaration."
+            )
+        ]
+    errors = []
+    for name, declared in declaration.items():
+        errors.extend(_argument_errors(name, declared))
+    return errors
+
+
+def _argument_errors(name: str, declared: object) -> list[str]:
+    if not isinstance(declared, Mapping):
+        return [
+            _('Argument "%(name)s": its declaration must be an object.')
+            % {"name": name}
+        ]
+    declared_type = declared.get("type")
+    if not isinstance(declared_type, str) or declared_type not in _TYPE_KEYS:
+        types = ", ".join(_TYPE_KEYS)
+        return [
+            _('Argument "%(name)s": the type must be one of %(types)s.')
+            % {"name": name, "types": types}
+        ]
+    errors = []
+    for key, value in declared.items():
+        names = {"name": name, "key": key, "type": declared_type}
+        if key not in {"type", "required"} | _TYPE_KEYS[declared_type]:
+            errors.append(
+                _(
+                    'Argument "%(name)s": the type %(type)s does not take the key '
+                    "%(key)s."
+                )
+                % names
+            )
+        elif key in _BOOLEAN_KEYS and not isinstance(value, bool):
+            errors.append(
+                _('Argument "%(name)s": %(key)s must be true or false.') % names
+            )
+        elif key == "max_length" and value is not None and not _is_length(value):
+            errors.append(
+                _('Argument "%(name)s": max_length must be an integer of 0 or more.')
+                % names
+            )
+    return errors
+
+
 def _text_rules(declared: Mapping[str, object]) -> tuple[int | None, dict] | None:
     """Return the max length and the allow flags of a declaration, or None if broken."""
     max_length = declared.get("max_length")
-    if max_length is not None and (
-        not isinstance(max_length, int)
-        or isinstance(max_length, bool)
-        or max_length < 0
-    ):
+    if max_length is not None and not _is_length(max_length):
         return None
     flags = {kind: declared.get(f"allow_{kind}", False) for kind in _KINDS}
     if not all(isinstance(flag, bool) for flag in flags.values()):

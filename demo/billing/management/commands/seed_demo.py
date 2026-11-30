@@ -20,6 +20,7 @@ from reststroke.models import (
     RuleRight,
     Tool,
 )
+from reststroke.utils.fingerprint import tool_fingerprint
 from reststroke.utils.keys import key_hash
 
 # A known password, the same for each demo user: the demo runs only on this
@@ -142,6 +143,64 @@ TOOLS = {
     ),
 }
 
+
+def _served(
+    title: str, description: str, arguments: tuple[str, ...], result: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "title": title,
+        "description": description,
+        "inputSchema": {
+            "properties": {name: {"type": "string"} for name in arguments},
+            **({"required": list(arguments)} if arguments else {}),
+            "type": "object",
+            "additionalProperties": False,
+        },
+        "outputSchema": {
+            "properties": {"result": result},
+            "required": ["result"],
+            "type": "object",
+            "x-fastmcp-wrap-result": True,
+        },
+        "_meta": {"fastmcp": {"tags": []}},
+    }
+
+
+TEXT = {"type": "string"}
+
+# The definition that demo_tools/server.py serves for each demo tool, as the
+# gate reports it on each tools/list (#187). The seed marks it reviewed, so the
+# "accept" rules apply; a change of a tool there must be made here too, else the
+# tool is to review after the next tools/list (tests/test_demo_e2e.py).
+SERVED = {
+    "list_customer_names": _served(
+        "List Customer Names",
+        "Donne les noms de tous les clients, dans l'ordre alphabétique.",
+        (),
+        {"items": TEXT, "type": "array"},
+    ),
+    "read_invoice_note": _served(
+        "Read Invoice Note",
+        "Donne la note d'une facture, à partir de son numéro (par exemple F-2026-001).",
+        ("invoice",),
+        TEXT,
+    ),
+    "issue_credit_note": _served(
+        "Issue Credit Note",
+        "Émet un avoir sur une facture : le numéro de la facture, le montant en "
+        "euros (deux décimales au plus) et le motif.",
+        ("invoice", "amount", "reason"),
+        TEXT,
+    ),
+    "send_message": _served(
+        "Send Message",
+        "Envoie un message hors de l'entreprise : le destinataire, l'objet et le "
+        "texte.",
+        ("to", "subject", "body"),
+        TEXT,
+    ),
+}
+
 # The group that decides the calls and writes the rules on each demo tool.
 RIGHTS_GROUP = BILLING_MANAGERS
 
@@ -184,7 +243,8 @@ class Command(BaseCommand):
         "initial le mot de passe, les groupes, le statut et les permissions de "
         "chaque utilisateur, les permissions des groupes, les chargés de "
         "clientèle, les factures, les outils (avec leur marque « envoie des "
-        "données à l'extérieur » et leurs arguments déclarés), leurs droits et leurs règles. Elle garde les "
+        "données à l'extérieur », leurs arguments déclarés et leur définition "
+        "examinée), leurs droits et leurs règles. Elle garde les "
         "appels, les décisions, l'historique et les avoirs. La règle « accepter » "
         "avec un budget est créée de nouveau : son budget repart de zéro."
     )
@@ -246,14 +306,26 @@ class Command(BaseCommand):
         )
 
         # The marks come before the rules: a rule "accept" on a marked tool is
-        # refused. A mark set here writes no ToolMarkEntry: it is data loading,
-        # not a decision of a person.
+        # refused. A mark set here writes no ToolMarkEntry, and each tool is
+        # reviewed with no review by a person: it is data loading, not a
+        # decision of a person. A reviewed tool lets its "accept" rule apply.
         tools = {}
         for name, (sends_data_out, arguments) in TOOLS.items():
+            reviewed = tool_fingerprint(
+                server=SERVER,
+                name=name,
+                declaration=arguments,
+                definition=SERVED[name],
+            )
             tools[name], _ = Tool.objects.update_or_create(
                 server=SERVER,
                 name=name,
-                defaults={"arguments": arguments, "sends_data_out": sends_data_out},
+                defaults={
+                    "arguments": arguments,
+                    "sends_data_out": sends_data_out,
+                    "definition": SERVED[name],
+                    "reviewed_fingerprint": reviewed,
+                },
             )
 
         for right in (DecisionRight, RuleRight):

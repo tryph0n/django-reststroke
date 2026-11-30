@@ -12,6 +12,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
+from tools import reviewed_tool
 
 from reststroke import arrivals
 from reststroke.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
@@ -24,7 +25,6 @@ from reststroke.models import (
     Decision,
     DecisionRight,
     Rule,
-    Tool,
 )
 from reststroke.rights import OWN_CALL_ABOVE_RIGHTS
 from reststroke.statuses import CallStatus
@@ -37,7 +37,7 @@ LIMIT = "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT"
 @pytest.fixture
 def tool():
     make_agent()
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 
@@ -125,7 +125,7 @@ def test_the_default_limit_is_1000_calls_a_day(tool):
 
 @override_settings(**{LIMIT: 1})
 def test_calls_within_the_rights_and_calls_refused_at_entry_do_not_count(tool):
-    lookup = Tool.objects.create(
+    lookup = reviewed_tool(
         server="docs",
         name="lookup",
         sends_data_out=False,
@@ -163,7 +163,7 @@ def test_calls_within_the_rights_and_calls_refused_at_entry_do_not_count(tool):
 )
 def test_at_the_limit_the_checks_keep_their_order(record, active, reason):
     make_agent()
-    read = Tool.objects.create(
+    read = reviewed_tool(
         server="docs",
         name="read",
         sends_data_out=False,
@@ -256,7 +256,7 @@ def test_two_arrivals_at_once_cannot_both_pass_the_last_call(tool, monkeypatch):
 def test_an_arrival_within_the_rights_does_not_deadlock_with_one_above_them(
     tool, monkeypatch
 ):
-    lookup = Tool.objects.create(
+    lookup = reviewed_tool(
         server="docs", name="lookup", sends_data_out=False, arguments=OPEN
     )
     group = Group.objects.create(name="callers")

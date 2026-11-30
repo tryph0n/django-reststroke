@@ -52,16 +52,24 @@ async def ask_the_client(ctx):
     return outcomes
 
 
-class StubReststroke:
-    """A stand-in for the two routes of reststroke, on 127.0.0.1 in a thread.
+TOOLS_PATH = "/reststroke/tools/"
 
-    ``set_route`` sets the status, the body and the delay of one route. Each
-    request is recorded with its method, path, headers and decoded body.
+
+class StubReststroke:
+    """A stand-in for the routes of reststroke, on 127.0.0.1 in a thread.
+
+    ``set_route`` sets the status, the body and the delay of one route; the
+    status may be a function of the decoded body of the request. Each request
+    is recorded with its method, path, headers and decoded body, and passed to
+    ``on_request``. A report of the served tools (#187), sent on each tool
+    list, is recorded in ``reports`` only, and it gets 200 unless a test sets
+    its route.
     """
 
     def __init__(self):
-        self.routes = {}
+        self.routes = {("POST", TOOLS_PATH): (200, {}, 0)}
         self.requests = []
+        self.reports = []
         self.on_request = None
         stub = self
 
@@ -69,19 +77,23 @@ class StubReststroke:
             def _handle(self):
                 length = int(self.headers.get("Content-Length") or 0)
                 raw = self.rfile.read(length)
-                stub.requests.append(
-                    {
-                        "method": self.command,
-                        "path": self.path,
-                        "headers": {k.lower(): v for k, v in self.headers.items()},
-                        "body": json.loads(raw) if raw else None,
-                    }
-                )
-                if stub.on_request is not None:
-                    stub.on_request(self.command, self.path)
+                request = {
+                    "method": self.command,
+                    "path": self.path,
+                    "headers": {k.lower(): v for k, v in self.headers.items()},
+                    "body": json.loads(raw) if raw else None,
+                }
+                if self.path == TOOLS_PATH:
+                    stub.reports.append(request)
+                else:
+                    stub.requests.append(request)
+                    if stub.on_request is not None:
+                        stub.on_request(self.command, self.path)
                 status, body, delay = stub.routes.get(
                     (self.command, self.path), (404, b"", 0)
                 )
+                if callable(status):
+                    status = status(request["body"])
                 time.sleep(delay)
                 if not isinstance(body, bytes):
                     body = json.dumps(body).encode()

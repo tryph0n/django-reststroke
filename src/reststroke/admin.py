@@ -50,6 +50,16 @@ from reststroke.models import (
     RuleRight,
     Tool,
     ToolMarkEntry,
+    ToolReview,
+)
+from reststroke.reviews import (
+    DEFINITION_CHANGED,
+    DEFINITION_UNKNOWN,
+    NOT_TO_REVIEW,
+    ReviewRefused,
+    changes_since_review,
+    definition_text,
+    review_tool,
 )
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
@@ -64,6 +74,7 @@ from reststroke.rules import (
     REFUSED_BY_RULE,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
+    TOOL_TO_REVIEW,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.reasons import reason_label
@@ -404,21 +415,114 @@ class RuleAdmin(admin.ModelAdmin):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
+_REVIEW_MESSAGES = {
+    NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on this tool."),
+    NOT_TO_REVIEW: _("This tool does not wait for a review."),
+    DEFINITION_UNKNOWN: _(
+        "No tool list has reported the definition of this tool yet: "
+        "it cannot be reviewed."
+    ),
+    DEFINITION_CHANGED: _(
+        "The tool changed since the page showed it. Read it again before you review it."
+    ),
+}
+
+
 @admin.register(Tool)
 class ToolAdmin(admin.ModelAdmin):
-    """Sets and removes the mark "sends data out" on the tools.
+    """Sets the mark "sends data out" and the declaration of the arguments.
 
     The model permissions are not enough: a person also needs the right to
     write rules on the tool, because removing the mark lets an "accept" rule
-    apply. Only the mark changes; no tool is added or deleted here, and each
-    change of the mark is recorded with its actor. No bulk action.
+    apply. A broken declaration is refused with what breaks it
+    (``Tool.clean()``), and a new declaration makes the tool to review (#187).
+    No tool is added or deleted here, and each change of the mark is recorded
+    with its actor. No bulk action.
     """
 
     actions = None
-    fields = ("server", "name", "arguments", "sends_data_out", "created_at")
-    readonly_fields = ("server", "name", "arguments", "created_at")
-    list_display = ("server", "name", "sends_data_out", "created_at")
+    fields = (
+        "server",
+        "name",
+        "arguments",
+        "sends_data_out",
+        "created_at",
+        "review",
+    )
+    readonly_fields = ("server", "name", "created_at", "review")
+    list_display = ("server", "name", "sends_data_out", "to_review", "created_at")
     list_filter = ("sends_data_out", "server")
+
+    @admin.display(description=_("to review"), boolean=True)
+    def to_review(self, obj: Tool) -> bool:
+        """Show whether no person reviewed the current definition."""
+        return obj.to_review
+
+    @admin.display(description=_("review"))
+    def review(self, obj: Tool) -> SafeString | str:
+        """Link to the review page when the tool is to review."""
+        if not obj.to_review:
+            return _("Reviewed")
+        url = reverse("admin:reststroke_tool_review", args=[obj.pk])
+        return format_html('<a href="{}">{}</a>', url, _("Review the tool"))
+
+    def get_urls(self) -> list[URLPattern]:
+        """Put the review page before the patterns of Django."""
+        custom = path(
+            "<path:object_id>/review/",
+            self.admin_site.admin_view(self.review_view),
+            name="reststroke_tool_review",
+        )
+        return [custom, *super().get_urls()]
+
+    def review_view(self, request: HttpRequest, object_id: str) -> HttpResponse:
+        """Show the full definition and its changes, and review it on a POST.
+
+        The POST carries the fingerprint of the definition that the page
+        showed. ``review_tool()`` refuses it when the tool changed since, and
+        the person then sees the new definition.
+        """
+        tool = self.get_object(request, unquote(object_id))
+        if tool is None:
+            raise Http404
+        if not self.has_change_permission(request, tool):
+            raise PermissionDenied
+        change_url = reverse("admin:reststroke_tool_change", args=[tool.pk])
+        review_url = reverse("admin:reststroke_tool_review", args=[tool.pk])
+        if request.method == "POST":
+            try:
+                review_tool(tool, request.user, request.POST.get("fingerprint", ""))
+            except ReviewRefused as refused:
+                self.message_user(
+                    request, str(_REVIEW_MESSAGES[refused.reason_code]), messages.ERROR
+                )
+                if refused.reason_code == DEFINITION_CHANGED:
+                    return HttpResponseRedirect(review_url)
+            except Tool.DoesNotExist:
+                raise Http404 from None
+            else:
+                self.message_user(
+                    request, str(_("The tool is reviewed.")), messages.SUCCESS
+                )
+            return HttpResponseRedirect(change_url)
+        if not tool.to_review:
+            self.message_user(
+                request, str(_REVIEW_MESSAGES[NOT_TO_REVIEW]), messages.ERROR
+            )
+            return HttpResponseRedirect(change_url)
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Review a tool"),
+            "opts": self.opts,
+            "original": tool,
+            "tool": tool,
+            "definition_text": definition_text(tool.definition_view()),
+            "changes": changes_since_review(tool),
+            "known": bool(tool.definition),
+            "fingerprint": tool.definition_fingerprint(),
+            "change_url": change_url,
+        }
+        return TemplateResponse(request, "admin/reststroke/tool/review.html", context)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Refuse every addition: the tools come by another way."""
@@ -526,6 +630,10 @@ _WAIT_TEXTS = {
     DAILY_BUDGET_USED_UP: _(
         "Rule %(rule)s accepts this call, but its daily budget is used up, "
         "so a person decides."
+    ),
+    TOOL_TO_REVIEW: _(
+        "Rule %(rule)s accepts this call, but no person reviewed the current "
+        "definition of its tool, so a person decides."
     ),
     FINGERPRINT_MISMATCH: _(
         "The call changed after it was accepted, so it waits again."
@@ -981,3 +1089,27 @@ class RuleActivationAdmin(_ReadOnlyAdmin):
     )
     list_filter = ("by_superuser_alone", "created_at")
     list_select_related = ("actor", "author")
+
+
+@admin.register(ToolReview)
+class ToolReviewAdmin(_ReadOnlyAdmin):
+    """Shows who reviewed which definition of which tool, with filters.
+
+    The definition that the person saw shows each hidden character as an
+    escape, as on the review page.
+    """
+
+    actions = None
+    list_display = ("__str__", "created_at", "server_name", "tool_name", "actor")
+    list_filter = ("server_name", "created_at")
+    list_select_related = ("actor",)
+    exclude = ("seen",)
+    readonly_fields = ("shown_seen",)
+
+    @admin.display(description=ToolReview._meta.get_field("seen").verbose_name)
+    def shown_seen(self, record: ToolReview) -> SafeString:
+        """Return the definition that the person saw, as on the review page."""
+        return format_html(
+            '<pre style="white-space: pre-wrap; overflow-wrap: anywhere;">{}</pre>',
+            definition_text(record.seen),
+        )

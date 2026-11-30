@@ -1,3 +1,4 @@
+import json
 import threading
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -13,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke import arrivals
 from reststroke.arrivals import receive_call
@@ -26,7 +28,6 @@ from reststroke.models import (
     Decision,
     DecisionRight,
     Rule,
-    Tool,
 )
 from reststroke.statuses import CallStatus
 
@@ -50,14 +51,14 @@ BUDGET = "daily_budget_used_up"
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 
 
 @pytest.fixture
 def other_tool():
-    return Tool.objects.create(
+    return reviewed_tool(
         server="web", name="fetch", sends_data_out=False, arguments=OPEN
     )
 
@@ -364,7 +365,7 @@ def test_a_mark_set_in_the_admin_stops_an_existing_accept_rule(
     make_rule(tool, ACCEPT)
     response = admin_client.post(
         reverse("admin:reststroke_tool_change", args=[tool.pk]),
-        {"server": "docs", "name": "search", "arguments": "{}", "sends_data_out": "on"},
+        {"arguments": json.dumps(OPEN), "sends_data_out": "on"},
     )
     assert response.status_code == 302
 

@@ -1,4 +1,4 @@
-"""Fingerprint of a call, computed from a canonical form of what the person sees."""
+"""Fingerprints of a call and of a tool, from a canonical form of what a person reads."""
 
 import hashlib
 import json
@@ -54,16 +54,46 @@ def compute_fingerprint(
     deadline: datetime | None,
 ) -> str:
     """Return the SHA-256 hex digest of the canonical form of a call."""
-    envelope = {
-        "arguments": _canonical(arguments),
-        "deadline": _canonical(deadline),
-        "evidence": evidence,
-        "justification": justification,
-        "message": message,
-        "requester": requester,
-        "server": server,
-        "tool": tool,
-    }
+    return _digest(
+        {
+            "arguments": _canonical(arguments),
+            "deadline": _canonical(deadline),
+            "evidence": evidence,
+            "justification": justification,
+            "message": message,
+            "requester": requester,
+            "server": server,
+            "tool": tool,
+        }
+    )
+
+
+def tool_fingerprint(
+    *, server: str, name: str, declaration: object, definition: object
+) -> str:
+    """Return the SHA-256 hex digest of the canonical form of a tool (#187).
+
+    Args:
+        server: The server of the tool.
+        name: The name of the tool on its server.
+        declaration: The declared arguments of the tool (``Tool.arguments``).
+        definition: The definition that the tool server serves, as the gate
+            reported it (``Tool.definition``).
+
+    Returns:
+        64 hexadecimal digits that change when any of the four values changes.
+    """
+    return _digest(
+        {
+            "declaration": _canonical(declaration),
+            "definition": _canonical(definition),
+            "name": name,
+            "server": server,
+        }
+    )
+
+
+def _digest(envelope: dict[str, object]) -> str:
     text = json.dumps(
         envelope,
         sort_keys=True,

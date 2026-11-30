@@ -213,7 +213,8 @@ def receive_call(
     """Store a call with the answer of its rules and return it.
 
     The agent of ``agent_key`` is looked up first, then the requester and the
-    tool; the rules of the tool give the status (no rule waits for a person). The
+    tool; the rules of the tool give the status (no rule waits for a person), and
+    no "accept" rule passes a call to a tool to review (#187). The
     call of a disabled agent is refused first, with no rule and no decision: its
     audit entry holds the code ``agent_disabled`` (#190). Whether the agent is
     disabled is read inside the transaction, under a shared row lock, so an agent that
@@ -289,6 +290,7 @@ def receive_call(
                 call_arguments,
                 _used_up_budgets(rules),
                 sends_data_out=found_tool.sends_data_out,
+                to_review=found_tool.to_review,
             )
             if not above_rights:
                 rights_class = Call.RightsClass.WITHIN

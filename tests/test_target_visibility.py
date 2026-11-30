@@ -4,6 +4,7 @@ from django.test import override_settings
 from django.urls import reverse
 from gate_keys import gate_client
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke.arrivals import receive_call
 from reststroke.models import Tool
@@ -32,7 +33,7 @@ def sees_only_known(user, target):
 @pytest.fixture
 def tool():
     make_agent()
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="read", sends_data_out=False, arguments=DECLARATION
     )
 
@@ -80,14 +81,14 @@ def test_the_function_of_the_host_gets_the_requester_and_the_target(tool):
     "declared", [{"type": "integer", "target": True}, {"type": "string", "target": 1}]
 )
 def test_a_broken_target_declaration_refuses_the_call(tool, declared):
-    tool.arguments = {"record": declared}
-    tool.save()
+    # The save refuses a broken declaration (#187); a bulk update skips it.
+    Tool.objects.filter(pk=tool.pk).update(arguments={"record": declared})
     make_requester(tool)
 
     call = arrive({"record": "known"})
 
     assert call.audit_entries.get().reason_code == "unknown_type"
 
-    tool.arguments = {"record": {**declared, "required": False}}
-    tool.save()
+    optional = {"record": {**declared, "required": False}}
+    Tool.objects.filter(pk=tool.pk).update(arguments=optional)
     assert arrive({}).status != CallStatus.REFUSED

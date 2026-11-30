@@ -1,4 +1,4 @@
-"""The client of the gate for the four routes of ADR-004."""
+"""The client of the gate for the routes of ADR-004."""
 
 import asyncio
 import json
@@ -151,6 +151,39 @@ async def ask_forward(config: GateConfig, call_id: str) -> Answer:
         content="{}",
         headers={"Content-Type": "application/json"},
     )
+
+
+class ToolsNotStored(Exception):
+    """reststroke did not store the tools that the gate reported (#187)."""
+
+
+async def report_tools(
+    config: GateConfig, server: str, tools: list[dict[str, object]]
+) -> None:
+    """Report the tools that a tool server serves, so reststroke stores them (#187).
+
+    Args:
+        config: The configuration of the gate.
+        server: The name of the tool server in the configuration.
+        tools: The MCP definition of each served tool, with its name.
+
+    Raises:
+        ToolsNotStored: reststroke did not answer 200, or gave no answer. The
+            text holds only the status or the type of the error.
+    """
+    try:
+        response = await _send(
+            config,
+            "POST",
+            "/tools/",
+            content=json.dumps({"server": server, "tools": tools}),
+            headers={"Content-Type": "application/json"},
+        )
+    # Any failure, a timeout or a closed port included, means no store.
+    except Exception as error:  # noqa: BLE001
+        raise ToolsNotStored(type(error).__name__) from None
+    if response.status_code != 200:
+        raise ToolsNotStored(f"status={response.status_code}")
 
 
 async def report_outcome(config: GateConfig, call_id: str, outcome: str) -> None:

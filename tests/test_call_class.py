@@ -7,6 +7,7 @@ from django.core.management import call_command
 from django.test import Client, override_settings
 from django.urls import reverse
 from gate_keys import gate_client
+from tools import reviewed_tool
 
 from reststroke.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED, receive_call
 from reststroke.decisions import DecisionRefused, decide
@@ -16,7 +17,6 @@ from reststroke.models import (
     DecisionRight,
     OwnCallRight,
     Rule,
-    Tool,
 )
 from reststroke.rights import OWN_CALL_RESERVED
 from reststroke.statuses import CallStatus
@@ -29,7 +29,7 @@ KEY = agent_key("assistant")
 @pytest.fixture
 def tool():
     make_agent()
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 
