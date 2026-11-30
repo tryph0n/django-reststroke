@@ -817,8 +817,7 @@ class Rule(models.Model):
     ``value``, ``daily_budget``) is the only one that decides calls; a rule
     never activated has an empty ``effect`` and decides nothing. ``version`` is
     the number of the text in force (#192): 0 before the first activation. The
-    waiting
-    text (the ``proposed_`` fields) is what the admin writes, and
+    waiting text (the ``proposed_`` fields) is what the admin writes, and
     ``proposed_by`` is the person who wrote it, or None when nothing waits.
     Only ``activations.activate_rule()`` writes the text in force.
     """

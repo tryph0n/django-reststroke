@@ -28,6 +28,7 @@ from reststroke.models import (
     Rule,
     RuleActivation,
     RuleRight,
+    RuleVersion,
     Tool,
     ToolMarkEntry,
 )
@@ -298,6 +299,14 @@ def test_the_seed_creates_the_demo_data():
         RuleRight: 4,
         Rule: 4,
     }
+    for rule in Rule.objects.all():
+        texts = list(
+            RuleVersion.objects.filter(rule=str(rule.pk)).values_list(
+                "number", "effect", "argument", "value", "daily_budget"
+            )
+        )
+        in_force = [(1, rule.effect, rule.argument, rule.value, rule.daily_budget)]
+        assert (rule.version, texts) == ((1, in_force) if rule.effect else (0, []))
     assert all(rows == [] for rows in history().values())
 
 

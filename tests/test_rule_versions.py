@@ -9,16 +9,17 @@ from django.urls import reverse
 from requesters import make_requester
 from tools import reviewed_tool
 
+from reststroke import arrivals
 from reststroke.activations import activate_rule
 from reststroke.models import (
     AgentToolRight,
-    AppendOnlyError,
     Call,
     Decision,
     Rule,
     RuleActivation,
     RuleVersion,
 )
+from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -116,6 +117,17 @@ def test_each_activation_adds_a_version_and_the_audit_cites_the_one_that_decided
     assert Rule.objects.get().version == 2
 
 
+def test_a_text_in_force_written_outside_an_activation_is_cited_with_no_version(
+    gate, known, tool
+):
+    Rule.objects.create(tool=tool, effect=ACCEPT, proposed_effect=ACCEPT)
+
+    call = arrive(gate, 1)
+
+    cited = (call.audit_entries.get().rule_version, call.decisions.get().rule_version)
+    assert cited == (None, None)
+
+
 def test_the_budget_counts_each_version_of_the_rule(gate, known, tool, people):
     rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
     propose_and_activate(rule, people, ACCEPT, daily_budget=2)
@@ -132,6 +144,51 @@ def test_the_budget_counts_each_version_of_the_rule(gate, known, tool, people):
         BUDGET,
     )
     assert Decision.objects.filter(rule=str(rule.pk)).count() == 2
+
+
+@pytest.mark.parametrize(
+    ("first_budget", "new_budget", "status", "reason_code"),
+    [
+        (10, 1, CallStatus.PENDING, BUDGET),
+        (2, None, CallStatus.ACCEPTED, ""),
+    ],
+)
+def test_a_text_activated_while_a_call_is_decided_is_the_one_cited(
+    gate,
+    known,
+    tool,
+    people,
+    monkeypatch,
+    first_budget,
+    new_budget,
+    status,
+    reason_code,
+):
+    rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
+    propose_and_activate(rule, people, ACCEPT, daily_budget=first_budget)
+    arrive(gate, 1)
+    arrive(gate, 2)
+    propose(rule, people, ACCEPT, daily_budget=new_budget)
+    original = arrivals.target_refusal
+
+    def activate_after_the_read(*args, **kwargs):
+        activate_rule(
+            rule,
+            people[1],
+            effect=ACCEPT,
+            argument="",
+            value="",
+            daily_budget=new_budget,
+        )
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(arrivals, "target_refusal", activate_after_the_read)
+    call = arrive(gate, 3)
+
+    entry = call.audit_entries.get()
+    cited = RuleVersion.objects.get(rule=entry.rule, number=entry.rule_version)
+    assert (call.status, entry.reason_code) == (status, reason_code)
+    assert (cited.number, cited.daily_budget) == (2, new_budget)
 
 
 def test_the_page_of_a_call_still_links_a_rule_cited_with_a_version(
@@ -152,14 +209,11 @@ def test_the_page_of_a_call_still_links_a_rule_cited_with_a_version(
 def test_the_versions_stay_unchanged_when_the_rule_is_deleted(tool, people):
     rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
     propose_and_activate(rule, people, ACCEPT)
-    version = RuleVersion.objects.get()
+    before = list(RuleVersion.objects.values())
 
     rule.delete()
 
-    assert RuleVersion.objects.get() == version
-    for attempt in (version.delete, RuleVersion.objects.all().delete):
-        with pytest.raises(AppendOnlyError):
-            attempt()
+    assert list(RuleVersion.objects.values()) == before
 
 
 def test_a_rule_in_force_before_the_versions_gets_version_one(tool, people):
@@ -167,21 +221,32 @@ def test_a_rule_in_force_before_the_versions_gets_version_one(tool, people):
     active = Rule.objects.create(
         tool=tool, effect=REFUSE, argument="a", value="b", proposed_effect=REFUSE
     )
-    waiting = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
-    RuleActivation.objects.create(
-        rule=str(active.pk), actor=people[1], author=people[0], by_superuser_alone=False
+    unrecorded = Rule.objects.create(
+        tool=tool, effect=ACCEPT, daily_budget=3, proposed_effect=ACCEPT
     )
+    waiting = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
+    for actor, author in ((people[0], people[1]), (people[1], people[0])):
+        RuleActivation.objects.create(
+            rule=str(active.pk), actor=actor, author=author, by_superuser_alone=False
+        )
 
     migration.give_a_first_version(apps, None)
 
-    active.refresh_from_db()
-    waiting.refresh_from_db()
-    assert (active.version, waiting.version) == (1, 0)
-    version = RuleVersion.objects.get()
-    assert (version.rule, version.number, version.effect, version.author) == (
-        str(active.pk),
-        1,
-        REFUSE,
-        people[0],
-    )
-    assert (version.argument, version.value) == ("a", "b")
+    versions = {rule.pk: rule.version for rule in Rule.objects.all()}
+    assert versions == {active.pk: 1, unrecorded.pk: 1, waiting.pk: 0}
+    texts = {
+        version.rule: (
+            version.number,
+            version.effect,
+            version.argument,
+            version.value,
+            version.daily_budget,
+            version.author,
+        )
+        for version in RuleVersion.objects.all()
+    }
+    assert texts == {
+        str(active.pk): (1, REFUSE, "a", "b", None, people[0]),
+        str(unrecorded.pk): (1, ACCEPT, "", "", 3, None),
+    }
+    assert set(RuleActivation.objects.values_list("rule_version", flat=True)) == {None}

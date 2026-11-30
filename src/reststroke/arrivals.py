@@ -127,19 +127,33 @@ def _daily_limit_reached(requester: AbstractUser) -> bool:
     return used >= limit
 
 
-def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
-    pks = [
-        rule.pk
-        for rule in rules
-        if rule.effect == Rule.Effect.ACCEPT and rule.daily_budget is not None
-    ]
+def _has_budget(rule: Rule) -> bool:
+    return rule.effect == Rule.Effect.ACCEPT and rule.daily_budget is not None
+
+
+def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
+    """Lock the "accept" rules that have a daily budget and count their use today.
+
+    Each such rule is read again under the lock, and that row replaces its first
+    read. So the text, the budget and the version that decide the call come from
+    one row (#192), and the budget is the one in force at the lock (#131).
+
+    Args:
+        rules: The rules of the tool, in pk order, read with no lock.
+
+    Returns:
+        The rules to evaluate, and the pks of those whose budget is used up
+        since midnight.
+    """
+    pks = [rule.pk for rule in rules if _has_budget(rule)]
     if not pks:
-        return frozenset()
-    budgets = {
-        rule.pk: rule.daily_budget
+        return rules, frozenset()
+    locked = {
+        rule.pk: rule
         for rule in Rule.objects.select_for_update().filter(pk__in=pks).order_by("pk")
-        if rule.daily_budget is not None
     }
+    rules = [locked.get(rule.pk, rule) for rule in rules]
+    budgets = {rule.pk: rule.daily_budget for rule in rules if _has_budget(rule)}
     counts = {
         row["rule"]: row["n"]
         for row in Decision.objects.filter(
@@ -150,7 +164,7 @@ def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
         .values("rule")
         .annotate(n=Count("pk"))
     }
-    return frozenset(
+    return rules, frozenset(
         pk for pk, budget in budgets.items() if counts.get(str(pk), 0) >= budget
     )
 
@@ -238,9 +252,11 @@ def receive_call(
     of an accept or refuse rule and the audit entry are in one transaction
     (#18). In that transaction, the "accept" rules that have a daily budget are
     locked first and their acceptances since midnight are counted, so two calls
-    at the same moment cannot both pass the last call of a budget (#131). An
-    ``ArrivalError`` stores nothing: it is also the answer to a name or a
-    reference with U+0000 or a surrogate code point (#178). The same characters
+    at the same moment cannot both pass the last call of a budget (#131). Each
+    of these rules is read again under the lock, and that row decides and is
+    cited with its version, so the cited version is the text that decided
+    (#192). An ``ArrivalError`` stores nothing: it is also the answer to a name
+    or a reference with U+0000 or a surrogate code point (#178). The same characters
     in an argument refuse the call, which is stored with a visible mark in
     place of each; in the message, the justification and the evidence they are
     replaced by a mark before the fingerprint and the save. A call that waits
@@ -285,10 +301,11 @@ def receive_call(
             if above_rights and _daily_limit_reached(found_requester):
                 refusal = DAILY_LIMIT_REACHED
         if refusal is None:
+            rules, used_up = _lock_budgets(rules)
             outcome = evaluate_rules(
                 rules,
                 call_arguments,
-                _used_up_budgets(rules),
+                used_up,
                 sends_data_out=found_tool.sends_data_out,
                 to_review=found_tool.to_review,
             )
@@ -331,7 +348,7 @@ def receive_call(
         call.fingerprint = call.compute_fingerprint()
         call.save()
         cited = "" if outcome.rule is None else str(outcome.rule.pk)
-        # The rule was read with the text that decided, so its version is that text's.
+        # The cited rule is the evaluated row, so its version is the text that decided.
         cited_version = None if outcome.rule is None else outcome.rule.version or None
         if call.status == CallStatus.ACCEPTED:
             Decision.objects.create(
