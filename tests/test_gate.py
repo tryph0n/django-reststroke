@@ -4,6 +4,7 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -921,10 +922,68 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
 
     assert sorted(result.is_error for result in results) == [False, True]
     done = next(result for result in results if not result.is_error)
-    refused = next(result for result in results if result.is_error)
+    held = next(result for result in results if result.is_error)
     assert texts(done) == ["found été on docs"]
-    assert agent_text(refused) == {"answer": "no", "error": "unknown_handle"}
+    assert_still_pending(held, handle)
     assert len(docs.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("meta", "second"),
+    [(KEY_META, "pending"), (OTHER_KEY_META, "unknown_handle")],
+    ids=["same_key", "other_key"],
+)
+def test_a_come_back_while_the_handle_is_held_leaves_it_to_the_first(
+    stub, docs, web, meta, second
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, PENDING)
+    reached, release = threading.Event(), threading.Event()
+
+    def hold(method, path):
+        reached.set()
+        release.wait(30)
+
+    stub.on_request = hold
+
+    async def run():
+        async with Client(session.gate) as client:
+            first = asyncio.ensure_future(
+                client.call_tool(
+                    "reststroke-answer",
+                    {"handle": handle},
+                    meta=KEY_META,
+                    raise_on_error=False,
+                )
+            )
+            try:
+                await asyncio.to_thread(reached.wait, 30)
+                held = await client.call_tool(
+                    "reststroke-answer",
+                    {"handle": handle},
+                    meta=meta,
+                    raise_on_error=False,
+                )
+            finally:
+                release.set()
+            return held, await first
+
+    held, first = asyncio.run(run())
+
+    assert len([r for r in stub.requests if r["method"] == "GET"]) == 1
+    assert_still_pending(first, handle)
+    if second == "pending":
+        assert_still_pending(held, handle)
+    else:
+        assert agent_text(held) == {"answer": "no", "error": "unknown_handle"}
+    stub.on_request = None
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    assert not session.come_back(handle).is_error
+    assert len(tool_calls(docs, web)) == 1
 
 
 @pytest.mark.django_db(transaction=True)

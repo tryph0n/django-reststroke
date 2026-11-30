@@ -64,7 +64,13 @@ from reststroke.gate.client import (
     send_call,
 )
 from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.pending import KeptCall, PendingStore, handle_expired, is_past
+from reststroke.gate.pending import (
+    InUse,
+    KeptCall,
+    PendingStore,
+    handle_expired,
+    is_past,
+)
 from reststroke.gate.revisions import MODERN_REVISION
 from reststroke.utils.keys import key_hash
 
@@ -372,6 +378,14 @@ def build_gate(config: GateConfig) -> FastMCP:
         if kept is None:
             expired = handle_expired(handle)
             raise _refuse(error=CALL_EXPIRED if expired else UNKNOWN_HANDLE)
+        if isinstance(kept, InUse):
+            raise _pending(handle, kept.kept)
+        try:
+            return await _come_back(handle, kept)
+        finally:
+            store.finish(handle)
+
+    async def _come_back(handle: str, kept: KeptCall) -> ToolResult:
         try:
             answer = await ask_answer(config, kept.call)
             if answer.answer == "yes":
