@@ -20,8 +20,11 @@ are the defaults. Each table of ``servers`` is one tool server: its name, the
 URL of its MCP endpoint and the file that holds its key. A relative
 ``key_file`` or ``reststroke_key_file`` is relative to the directory of the
 config file. The key is the content of the file without the final newline. A
-missing or empty file stops the gate at start, so that no call goes to a tool
-without its key and no request goes to reststroke without the key of the gate.
+missing or empty file, a file that is not valid UTF-8 and a key that holds a
+character outside visible ASCII (`!` to `~`) stop the gate at start, for the
+key of the gate and for the key of each tool alike, so that no call goes to a
+tool without its key and no request goes to reststroke without the key of the
+gate.
 """
 
 import tomllib
@@ -55,15 +58,37 @@ class GateConfig:
 
 
 def read_key(path: Path) -> str:
-    """Return the key in a file, without the final newline (LF or CRLF)."""
+    """Return the key in a file, without the final newline (LF or CRLF).
+
+    This is the one rule of the key files, for the gate and for each tool.
+
+    Args:
+        path: The key file.
+
+    Returns:
+        The key: UTF-8 text of visible ASCII characters (`!` to `~`) only.
+
+    Raises:
+        ConfigError: The file cannot be read, is not valid UTF-8, is empty, or
+            holds another character. The message never holds the key.
+    """
     try:
-        key = path.read_bytes().decode("utf-8").removesuffix("\n").removesuffix("\r")
+        raw = path.read_bytes()
     except OSError as error:
         raise ConfigError(
             f"cannot read the key file {path}: {error.strerror}"
         ) from None
+    try:
+        key = raw.decode("utf-8").removesuffix("\n").removesuffix("\r")
+    except UnicodeDecodeError:
+        raise ConfigError(f"the key file {path} is not valid UTF-8") from None
     if not key:
         raise ConfigError(f"the key file {path} is empty")
+    if not all("!" <= char <= "~" for char in key):
+        raise ConfigError(
+            f"the key file {path} must hold only visible ASCII "
+            "characters (no space, line break or other character)"
+        )
     return key
 
 
@@ -86,13 +111,7 @@ def load_config(path: str | Path) -> GateConfig:
         raise ConfigError(f"{config_path} is not valid TOML: {error}") from None
     reststroke_url = _require(data, "reststroke_url", str, "config")
     reststroke_key_file = _require(data, "reststroke_key_file", str, "config")
-    gate_key_path = config_path.parent / str(reststroke_key_file)
-    reststroke_key = read_key(gate_key_path)
-    if not all("!" <= char <= "~" for char in reststroke_key):
-        raise ConfigError(
-            f"the key file {gate_key_path} must hold only visible ASCII "
-            "characters (no space, line break or other character)"
-        )
+    reststroke_key = read_key(config_path.parent / str(reststroke_key_file))
     defaults = GateConfig(reststroke_url="", reststroke_key="")
     time_limit = data.get("time_limit", defaults.time_limit)
     if (

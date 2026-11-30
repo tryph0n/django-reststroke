@@ -49,21 +49,23 @@ def test_the_key_has_no_final_line_ending(tmp_path, ending):
     assert config.servers[0].key == "key-7f3a"
 
 
+@pytest.mark.parametrize("name", ["docs.key", "gate.key"], ids=["tool", "gate"])
 @pytest.mark.parametrize(
-    "text",
+    "content",
     [
-        "secret-1\n\n",
-        "secret-1\r\r\n",
-        "secret\x002",
-        "secret 3",
-        "secret-é",
-        "sec\tret",
+        b"secret-1\n\n",
+        b"secret-1\r\r\n",
+        b"secret\x002",
+        b"secret 3",
+        "secret-\u00e9".encode(),
+        b"sec\tret",
+        b"secret-\xff\xfe",
     ],
-    ids=["two-lf", "cr-crlf", "nul", "space", "non-ascii", "tab"],
+    ids=["two-lf", "cr-crlf", "nul", "space", "non-ascii", "tab", "not-utf-8"],
 )
-def test_a_gate_key_outside_visible_ascii_stops_the_gate_without_showing_it(
-    tmp_path, text
-):
+def test_a_bad_key_file_stops_the_gate_without_showing_the_key(tmp_path, name, content):
+    path = write_config(tmp_path)
+    (tmp_path / name).write_bytes(content)
     with pytest.raises(ConfigError) as error:
-        load_config(write_config(tmp_path, gate_key_text=text))
+        load_config(path)
     assert "secret" not in str(error.value)
