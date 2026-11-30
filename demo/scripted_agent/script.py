@@ -14,7 +14,9 @@ from reststroke.gate.server import ANSWER_TOOL, META_PREFIX
 
 logger = logging.getLogger(__name__)
 
-AGENT = "assistant-support"
+# The key of the demo agent, which the seed of the demo gives it. It is not a
+# secret: the demo runs only on this machine.
+AGENT_KEY = "demo-agent-key-not-a-secret"
 REQUESTER = "alice"
 REQUESTER_MESSAGE = (
     "Le client se plaint d'une livraison en retard sur la facture F-2026-001 : "
@@ -76,7 +78,7 @@ def _classify(result) -> tuple[str, str]:
 
 def _meta(run_id: str, step: int, justification: str, evidence: str = "") -> dict:
     fields = {
-        "agent": AGENT,
+        "agent_key": AGENT_KEY,
         "requester": REQUESTER,
         "session_reference": f"scripted-agent-{run_id}",
         "origin_reference": f"scripted-agent-{run_id}-{step}",
@@ -95,7 +97,10 @@ async def _come_back(
     while time.monotonic() < deadline:
         await asyncio.sleep(poll_interval)
         result = await client.call_tool(
-            ANSWER_TOOL, {"handle": handle}, raise_on_error=False
+            ANSWER_TOOL,
+            {"handle": handle},
+            meta={META_PREFIX + "agent_key": AGENT_KEY},
+            raise_on_error=False,
         )
         answer, text = _classify(result)
         if answer != "pending":

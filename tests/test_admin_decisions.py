@@ -4,6 +4,7 @@ import json
 import re
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -13,6 +14,7 @@ from django.db import connections
 from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
+from gate_keys import gate_client
 
 from reststroke.decisions import (
     ALREADY_DECIDED,
@@ -20,7 +22,6 @@ from reststroke.decisions import (
     FINGERPRINT_MISMATCH,
 )
 from reststroke.models import (
-    Agent,
     AuditEntry,
     Call,
     Decision,
@@ -45,7 +46,7 @@ from reststroke.utils.depth import MAX_DEPTH
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -80,7 +81,7 @@ def tool():
 
 @pytest.fixture
 def known(tool):
-    Agent.objects.create(name="assistant")
+    make_agent()
     return get_user_model().objects.create_user("requester")
 
 
@@ -115,7 +116,7 @@ def client_of(user):
 
 
 def arrive(known, **changes):
-    response = Client().post(
+    response = gate_client().post(
         reverse("reststroke:arrival"),
         {**BODY, "origin_reference": f"origin-{next(origins)}", **changes},
         content_type="application/json",
@@ -275,7 +276,7 @@ def test_a_refusal_reason_reaches_the_agent(call, decider):
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
     assert Decision.objects.get().reason == reason
-    answer = Client().get(reverse("reststroke:answer", args=[call.pk]))
+    answer = gate_client().get(reverse("reststroke:answer", args=[call.pk]))
     assert answer.json() == {
         "call": str(call.pk),
         "answer": "no",
@@ -569,7 +570,7 @@ def test_a_call_changed_after_acceptance_waits_again_and_can_be_refused(call, de
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
     Call.objects.filter(pk=call.pk).update(arguments={"query": "changed"})
-    forwarded = Client().post(
+    forwarded = gate_client().post(
         reverse("reststroke:forward", args=[call.pk]),
         {},
         content_type="application/json",
@@ -589,7 +590,7 @@ def test_a_call_changed_after_acceptance_waits_again_and_can_be_refused(call, de
     assert page_messages(response) == [REFUSED_MESSAGE]
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
-    answer = Client().get(reverse("reststroke:answer", args=[call.pk]))
+    answer = gate_client().get(reverse("reststroke:answer", args=[call.pk]))
     assert answer.json() == {
         "call": str(call.pk),
         "answer": "no",
@@ -716,11 +717,11 @@ def test_a_call_with_no_such_entry_shows_no_reason(call, admin_client):
 
 
 def test_two_calls_with_the_same_tool_and_arguments_are_told_apart(known, decider):
-    Agent.objects.create(name="second-agent")
+    make_agent("second-agent")
     first = arrive(known, session_reference="session-a", origin_reference="origin-a")
     second = arrive(
         known,
-        agent="second-agent",
+        agent_key=agent_key("second-agent"),
         session_reference="session-b",
         origin_reference="origin-b",
     )

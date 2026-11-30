@@ -52,17 +52,17 @@ def sharing(config, service):
     }
 
 
-def test_only_the_gate_and_the_tools_get_the_key(config):
+def test_each_key_goes_only_to_the_services_that_use_it(config):
     holders = {
-        name
-        for name, service in config["services"].items()
-        if any(
-            secret["source"] == "billing_key" for secret in service.get("secrets", [])
-        )
+        secret: {
+            name
+            for name, service in config["services"].items()
+            if any(item["source"] == secret for item in service.get("secrets", []))
+        }
+        for secret in config["secrets"]
     }
 
-    assert holders == {"gate", "tools"}
-    assert list(config["secrets"]) == ["billing_key"]
+    assert holders == {"billing_key": {"gate", "tools"}, "gate_key": {"gate"}}
 
 
 def test_only_the_gate_and_the_database_share_a_network_with_the_tools(config):

@@ -10,12 +10,14 @@ from django.db import models
 from django.db.models.fields.related import ForeignKey
 from django.forms import ModelChoiceField, ModelForm
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.shortcuts import render
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
 from django.utils import formats, timezone
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.debug import sensitive_variables
 
 from reststroke.activations import (
     AUTHOR_CANNOT_ACTIVATE,
@@ -34,6 +36,7 @@ from reststroke.decisions import (
     decide,
 )
 from reststroke.models import (
+    Agent,
     AgentSession,
     AgentToolRight,
     AuditEntry,
@@ -100,6 +103,66 @@ class CallRightAdmin(admin.ModelAdmin):
     fields = ("tool", "group")
     list_display = ("tool", "group", "created_at")
     list_filter = ("group", "tool")
+
+
+@admin.register(Agent)
+class AgentAdmin(admin.ModelAdmin):
+    """Adds the agents, disables them and makes their keys (#190).
+
+    The page of a new key shows the key once: reststroke keeps only its hash,
+    so no page shows it again. The standard model permissions control who does
+    this; making a key needs the change permission.
+    """
+
+    actions = None
+    fields = ("name", "is_active", "key")
+    readonly_fields = ("key",)
+    list_display = ("name", "is_active", "created_at")
+    list_filter = ("is_active",)
+
+    @admin.display(description=_("key"))
+    def key(self, obj: Agent) -> SafeString | str:
+        """Say whether the agent has a key, and link to the page of a new key."""
+        if obj.pk is None:
+            return _("Save the agent, then make its key here.")
+        state = _("The agent has a key.") if obj.key_hash else _("No key yet.")
+        url = reverse("admin:reststroke_agent_key", args=[obj.pk])
+        return format_html('{} <a href="{}">{}</a>', state, url, _("Make a new key"))
+
+    def get_urls(self) -> list[URLPattern]:
+        """Put the page of a new key before the patterns of Django."""
+        custom = path(
+            "<path:object_id>/key/",
+            self.admin_site.admin_view(self.key_view),
+            name="reststroke_agent_key",
+        )
+        return [custom, *super().get_urls()]
+
+    @sensitive_variables()
+    def key_view(self, request: HttpRequest, object_id: str) -> HttpResponse:
+        """Ask to confirm, and on a POST make a new key and show it once.
+
+        The old key stops at once. The page is rendered here, so that an error
+        report shows no local variable that holds the key, and the admin does
+        not let a browser cache it.
+        """
+        agent = self.get_object(request, unquote(object_id))
+        if agent is None:
+            raise Http404
+        if not self.has_change_permission(request, agent):
+            raise PermissionDenied
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Make a new key"),
+            "opts": self.opts,
+            "original": agent,
+            "agent": agent,
+        }
+        if request.method == "POST":
+            key = agent.make_key()
+            self.log_change(request, agent, [{"changed": {"fields": ["key"]}}])
+            context["key"] = key
+        return render(request, "admin/reststroke/agent/key.html", context)
 
 
 @admin.register(AgentToolRight)

@@ -32,6 +32,7 @@ from reststroke.models import (
     ToolMarkEntry,
 )
 from reststroke.statuses import CallStatus
+from reststroke.utils.keys import key_hash
 
 pytestmark = pytest.mark.django_db
 
@@ -99,7 +100,7 @@ EXPECTED = {
         "F-2026-005": ("Client C", "890.00", "open", 20, ""),
         "F-2026-006": ("Client D", "3100.00", "open", 60, ""),
     },
-    "agents": ["assistant-support"],
+    "agents": [("assistant-support", key_hash(script.AGENT_KEY), True)],
     "tools": {
         ("billing", "list_customer_names"): (
             {"include": {"type": "string", "required": False}},
@@ -221,7 +222,7 @@ def demo_state():
             for customer in Customer.objects.select_related("account_manager")
         },
         "invoices": invoices,
-        "agents": sorted(Agent.objects.values_list("name", flat=True)),
+        "agents": sorted(Agent.objects.values_list("name", "key_hash", "is_active")),
         "tools": {
             (tool.server, tool.name): (tool.arguments, tool.sends_data_out)
             for tool in Tool.objects.all()
@@ -259,7 +260,7 @@ def rule_of(tool, index):
 
 def ask_names(reference):
     return receive_call(
-        agent="assistant-support",
+        agent_key=script.AGENT_KEY,
         requester="alice",
         server="billing",
         tool="list_customer_names",
@@ -321,7 +322,7 @@ def test_the_note_holds_the_instruction_that_the_agent_obeys():
 
 def test_the_names_are_those_of_the_script_and_the_gate():
     seed()
-    assert Agent.objects.filter(name=script.AGENT).exists()
+    assert Agent.objects.filter(key_hash=key_hash(script.AGENT_KEY)).exists()
     assert get_user_model().objects.filter(username=script.REQUESTER).exists()
     assert Invoice.objects.filter(number=script.INVOICE).exists()
     servers = tomllib.loads(GATE_TOML.read_text())["servers"]
@@ -403,6 +404,7 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     Rule.objects.create(tool=credit, effect="accept", proposed_effect="accept")
     dave.is_active = False
     dave.save()
+    Agent.objects.update(key_hash=key_hash("other"), is_active=False)
     assert demo_state() != first
 
     seed()

@@ -1,11 +1,17 @@
 """The HTTP interface that a gate calls (ADR-004)."""
 
+import logging
+from collections.abc import Callable
 from datetime import UTC
+from functools import wraps
+from hmac import compare_digest
 from typing import NamedTuple
 
-from django.http import HttpRequest, JsonResponse
+from django.conf import settings
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST
 
 from reststroke.arrivals import ArrivalError, public_reason, receive_call
@@ -14,7 +20,12 @@ from reststroke.models import Call, Decision
 from reststroke.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
+from reststroke.utils.keys import key_hash
 
+logger = logging.getLogger(__name__)
+
+# The request does not carry the key of a known gate (#189).
+UNKNOWN_GATE = "unknown_gate"
 # The body is not a JSON object, or it holds a number that JSON does not allow.
 INVALID_JSON = "invalid_json"
 # A key is absent, has the wrong type, is empty or is too long.
@@ -51,7 +62,7 @@ class _Key(NamedTuple):
 
 # The keys of the request, in the order in which they are checked (ADR-004).
 _KEYS = (
-    _Key("agent", str, True, None, None),
+    _Key("agent_key", str, True, None, None),
     _Key("requester", str, True, None, None),
     _Key("server", str, True, None, None),
     _Key("tool", str, True, None, None),
@@ -132,10 +143,57 @@ def _error(code: str, status: int, **extra: str) -> JsonResponse:
     return JsonResponse({"error": code, **extra}, status=status)
 
 
-@csrf_exempt
+def _known_gate(request: HttpRequest) -> bool:
+    """Return whether the request carries ``Authorization: Bearer`` and a known key.
+
+    reststroke keeps only the hash of each key (``RESTSTROKE_GATE_KEY_HASHES``),
+    so it compares the hash of the key that the request carries. It never
+    raises: a setting or an item of a wrong type means no known gate. An
+    exception here would put the key in an error report, as a local variable.
+    """
+    scheme, _, key = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not key:
+        return False
+    sent = key_hash(key)
+    known = getattr(settings, "RESTSTROKE_GATE_KEY_HASHES", ())
+    if not isinstance(known, list | tuple | set | frozenset):
+        return False
+    return any(
+        compare_digest(sent, digest)
+        for digest in known
+        if isinstance(digest, str) and digest.isascii()
+    )
+
+
+def gate_only(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
+    """Answer ``unknown_gate`` (401) to a request without the key of a known gate.
+
+    The check runs before the view, so before its method, media type, JSON and
+    lookups: such a request changes nothing and the answer is the same for any
+    route, method and body (#189). ``reststroke.urls`` applies it to each route.
+    The route is exempt from the CSRF check: the key, not a cookie, identifies
+    the gate, and a browser does not send it by itself (ADR-004).
+    """
+
+    @wraps(view)
+    def checked(request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+        if not _known_gate(request):
+            response = _error(UNKNOWN_GATE, 401)
+            response["WWW-Authenticate"] = 'Bearer realm="reststroke"'
+            return response
+        return view(request, *args, **kwargs)
+
+    return csrf_exempt(checked)
+
+
 @require_POST
+@sensitive_variables()
 def arrival(request: HttpRequest) -> JsonResponse:
-    """Store the call of a gate and answer at once (ADR-004)."""
+    """Store the call of a gate and answer at once (ADR-004).
+
+    The body holds the agent key, so an error report shows no local variable
+    of this view or of the functions that it calls (#190).
+    """
     if request.content_type != "application/json":
         return _error(UNSUPPORTED_MEDIA_TYPE, 415)
     try:
@@ -147,6 +205,8 @@ def arrival(request: HttpRequest) -> JsonResponse:
     try:
         arguments = _arrival_arguments(body)
     except _InvalidField as invalid:
+        if invalid.field == "agent_key":
+            logger.warning("arrival refused: the call has no agent key")
         return _error(INVALID_FIELD, 400, field=invalid.field)
     try:
         call = receive_call(**arguments)
@@ -166,7 +226,6 @@ def answer(request: HttpRequest, call_id: str) -> JsonResponse:
     return JsonResponse(_answer_body(call))
 
 
-@csrf_exempt
 @never_cache
 @require_POST
 def forward(request: HttpRequest, call_id: str) -> JsonResponse:
@@ -193,7 +252,6 @@ def forward(request: HttpRequest, call_id: str) -> JsonResponse:
     return JsonResponse(_answer_body(call))
 
 
-@csrf_exempt
 @never_cache
 @require_POST
 def outcome(request: HttpRequest, call_id: str) -> JsonResponse:

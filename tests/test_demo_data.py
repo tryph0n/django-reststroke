@@ -2,6 +2,7 @@ import json
 import re
 
 import pytest
+from agents import DEMO_AGENT_KEY
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
 from django.contrib.auth import get_user_model
@@ -47,17 +48,12 @@ def seed():
 
 
 @pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
-
-
-@pytest.fixture
 def arrive(gate):
     origins = iter(range(1, 1000))
 
     def arrive(tool, arguments):
         body = {
-            "agent": "assistant-support",
+            "agent_key": DEMO_AGENT_KEY,
             "requester": "alice",
             "server": "billing",
             "tool": tool,

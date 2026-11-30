@@ -1,15 +1,15 @@
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.test import Client, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from requesters import make_requester
 
 from reststroke.arrivals import COARSE_CODES, NOT_ALLOWED, public_reason
 from reststroke.decisions import decide
 from reststroke.models import (
-    Agent,
     Call,
     CallRight,
     Decision,
@@ -21,7 +21,7 @@ from reststroke.models import (
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -32,13 +32,8 @@ BODY = {
 
 
 @pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
-
-
-@pytest.fixture
 def tool():
-    Agent.objects.create(name="assistant")
+    make_agent()
     return Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )

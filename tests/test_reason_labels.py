@@ -1,4 +1,5 @@
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -9,7 +10,6 @@ from django.utils.html import escape
 from reststroke import arrivals, decisions, rights, rules
 from reststroke.arrivals import receive_call
 from reststroke.models import (
-    Agent,
     AgentSession,
     AuditEntry,
     Call,
@@ -35,7 +35,7 @@ PAGE = "admin:reststroke_call_change"
 
 @pytest.fixture
 def call():
-    agent = Agent.objects.create(name="helper")
+    agent = make_agent("helper")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     requester = get_user_model().objects.create_user("requester")
     return Call.objects.create(
@@ -153,9 +153,9 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule(admin_client,
 
 def test_the_page_of_a_call_shows_the_label_of_a_refusal_at_entry(admin_client, call):
     Tool.objects.filter(pk=call.tool.pk).update(arguments={})
-    Agent.objects.create(name="assistant")
+    make_agent()
     refused = receive_call(
-        agent="assistant",
+        agent_key=agent_key("assistant"),
         requester=call.requester,
         server="docs",
         tool="search",

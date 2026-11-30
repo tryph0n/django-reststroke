@@ -4,18 +4,18 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError
-from django.test import Client
 from django.urls import reverse
+from gate_keys import GATE_HEADERS, gate_client
 from requesters import make_requester
 
 from reststroke.arrivals import DEFAULT_DEADLINE_SECONDS
 from reststroke.decisions import decide
 from reststroke.models import (
-    Agent,
     AgentSession,
     AuditEntry,
     Call,
@@ -29,7 +29,7 @@ from reststroke.utils import strict_json
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -49,7 +49,7 @@ BODY = {
 REQUIRED = {
     key: BODY[key]
     for key in (
-        "agent",
+        "agent_key",
         "requester",
         "server",
         "tool",
@@ -60,23 +60,18 @@ REQUIRED = {
 
 
 @pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
-
-
-@pytest.fixture
 def url():
     return reverse("reststroke:arrival")
 
 
 @pytest.fixture
 def agent():
-    return Agent.objects.create(name="assistant")
+    return make_agent()
 
 
 @pytest.fixture
 def other_agent():
-    return Agent.objects.create(name="other-agent")
+    return make_agent("other-agent")
 
 
 @pytest.fixture
@@ -119,7 +114,9 @@ def http_json(live_server, path, body=None):
     request = urllib.request.Request(
         live_server.url + path,
         data=None if body is None else json.dumps(body).encode(),
-        headers={} if body is None else {"Content-Type": "application/json"},
+        headers=GATE_HEADERS
+        if body is None
+        else {**GATE_HEADERS, "Content-Type": "application/json"},
         method="GET" if body is None else "POST",
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -204,7 +201,7 @@ def test_the_same_agent_and_session_reference_give_one_session(
     session = AgentSession.objects.get()
     assert list(Call.objects.values_list("session", flat=True)) == [session.pk] * 2
 
-    send(gate, url, {**BODY, "agent": "other-agent"})
+    send(gate, url, {**BODY, "agent_key": agent_key("other-agent")})
 
     assert AgentSession.objects.count() == 2
     assert AgentSession.objects.get(agent=other_agent).reference == "session-1"
@@ -221,7 +218,6 @@ def test_two_identical_calls_are_two_calls(gate, url, known):
 
 
 NOBODY = [
-    ("agent", "nobody", "unknown_agent"),
     ("requester", "nobody", "unknown_requester"),
     ("tool", "missing", "unknown_tool"),
     ("server", "web", "unknown_tool"),
@@ -231,7 +227,6 @@ INVALID = (
     + [(key, "") for key in ("session_reference", "origin_reference")]
     + [(key, "x" * 256) for key in ("session_reference", "origin_reference")]
     + [
-        ("agent", None),
         ("arguments", [1]),
         ("justification", 5),
         ("requester", True),
@@ -240,7 +235,7 @@ INVALID = (
 
 
 @pytest.mark.parametrize(("key", "value", "code"), NOBODY)
-def test_an_unknown_agent_requester_or_tool_stores_nothing(
+def test_an_unknown_requester_or_tool_stores_nothing(
     gate, url, known, key, value, code
 ):
     response = send(gate, url, {**BODY, key: value})
@@ -262,7 +257,7 @@ def test_an_invalid_field_stores_nothing(gate, url, known, key, value):
 
 
 def test_the_keys_are_checked_before_the_lookups(gate, url, known):
-    body = {**without("session_reference"), "agent": "nobody"}
+    body = {**without("session_reference"), "agent_key": agent_key("nobody")}
 
     response = send(gate, url, body)
 
@@ -308,7 +303,7 @@ def test_an_audit_entry_that_cannot_be_written_cancels_the_arrival(
         raise DatabaseError("audit entry refused")
 
     monkeypatch.setattr(AuditEntry, "save", failing)
-    gate = Client(enforce_csrf_checks=True, raise_request_exception=False)
+    gate = gate_client(enforce_csrf_checks=True, raise_request_exception=False)
 
     response = send(gate, url, BODY)
 
@@ -438,7 +433,7 @@ def test_a_post_on_the_answer_is_not_allowed(gate, url, known):
     send(gate, url, BODY)
     call = Call.objects.get()
 
-    response = Client().post(reverse("reststroke:answer", args=[call.pk]))
+    response = gate_client().post(reverse("reststroke:answer", args=[call.pk]))
 
     assert response.status_code == 405
     call.refresh_from_db()
@@ -692,7 +687,6 @@ def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, url, k
 @pytest.mark.parametrize(
     "key",
     [
-        "agent",
         "requester",
         "server",
         "tool",

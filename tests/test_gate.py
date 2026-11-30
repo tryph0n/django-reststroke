@@ -12,15 +12,16 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.test import Client as DjangoClient
 from django.urls import reverse
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError
+from gate_keys import GATE_KEY, gate_client
 from gate_servers import FakeToolServer, StubReststroke, closed_port
 from mcp.types import (
     Notification,
@@ -48,7 +49,6 @@ from reststroke.gate.server import (
     build_gate,
 )
 from reststroke.models import (
-    Agent,
     AuditEntry,
     Call,
     Decision,
@@ -62,7 +62,7 @@ DOCS_KEY = "docs-key-7f3a"
 WEB_KEY = "web-key-7f3a"
 REFUSAL = {"answer": "no", "error": "no_answer"}
 FIELDS = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "session_reference": "session-7f3a",
     "origin_reference": "origin-7f3a",
@@ -71,6 +71,7 @@ FIELDS = {
     "evidence": "text-evidence-7f3a",
 }
 META = {META_PREFIX + name: value for name, value in FIELDS.items()}
+KEY_META = {META_PREFIX + "agent_key": FIELDS["agent_key"]}
 ARGUMENTS = {"query": "été", "limit": 10}
 RECORDED = "recorded-7f3a"
 YES = {"call": "42", "answer": "yes", "requester": RECORDED}
@@ -103,6 +104,7 @@ def web():
 def make_config(url, docs, web, time_limit=5.0, **options):
     return GateConfig(
         reststroke_url=url,
+        reststroke_key=GATE_KEY,
         time_limit=time_limit,
         servers=(
             ToolServer("docs", docs.url, DOCS_KEY),
@@ -277,7 +279,7 @@ def test_no_meta_value_of_the_agent_reaches_the_tool(stub, docs, web, moment):
         session.call("docs_search", arguments, {**META, **AGENT_META})
     else:
         handle = pending_handle(session.call("docs_search", arguments, META))
-        session.come_back(handle, AGENT_META)
+        session.come_back(handle, {**KEY_META, **AGENT_META})
 
     recorded = docs.calls[0]
     link_meta = dict(recorded["meta"])
@@ -320,9 +322,12 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
     seen_by_the_agent = json.dumps([tool.model_dump(mode="json") for tool in tools])
     seen_by_the_agent += json.dumps(result.content[0].model_dump(mode="json"))
     seen_by_reststroke = json.dumps(stub.requests)
+    seen_by_the_tools = json.dumps([docs.calls, web.calls])
     for key in (DOCS_KEY, WEB_KEY):
         assert key not in seen_by_the_agent
         assert key not in seen_by_reststroke
+    assert GATE_KEY not in seen_by_the_agent
+    assert GATE_KEY not in seen_by_the_tools
 
     other_answers = [
         {"call": "42", "answer": "no", "reason": "reason-7f3a"},
@@ -333,18 +338,18 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
         stub.set_route("POST", "/calls/", 201, body)
         result = call_gate(config)
         assert result.is_error
-        for key in (DOCS_KEY, WEB_KEY):
+        for key in (DOCS_KEY, WEB_KEY, GATE_KEY):
             assert key not in json.dumps(texts(result))
     stopped = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/", docs, web)
     result = call_gate(stopped)
     assert result.is_error
-    for key in (DOCS_KEY, WEB_KEY):
+    for key in (DOCS_KEY, WEB_KEY, GATE_KEY):
         assert key not in json.dumps(texts(result))
     assert len(docs.calls) == 1
 
 
 @pytest.mark.parametrize(
-    "field", ["agent", "requester", "session_reference", "origin_reference"]
+    "field", ["agent_key", "requester", "session_reference", "origin_reference"]
 )
 def test_a_missing_field_is_refused_before_reststroke(stub, docs, web, field):
     stub.set_route("POST", "/calls/", 201, YES)
@@ -362,7 +367,7 @@ def test_a_missing_field_is_refused_before_reststroke(stub, docs, web, field):
 
 
 @pytest.mark.parametrize(
-    "field", ["agent", "requester", "session_reference", "origin_reference"]
+    "field", ["agent_key", "requester", "session_reference", "origin_reference"]
 )
 def test_an_empty_field_is_refused_before_reststroke(stub, docs, web, field):
     stub.set_route("POST", "/calls/", 201, YES)
@@ -394,8 +399,10 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
     port = closed_port()
     (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
     (tmp_path / "web_key").write_text(WEB_KEY + "\n")
+    (tmp_path / "gate_key").write_text(GATE_KEY + "\n")
     (tmp_path / "gate.toml").write_text(
         f'reststroke_url = "{stub.url}"\n'
+        'reststroke_key_file = "gate_key"\n'
         f"port = {port}\n"
         f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
         f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'
@@ -442,7 +449,7 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_stores_the_call_with_its_origin(live_server, docs, web):
-    Agent.objects.create(name="assistant")
+    make_agent()
     get_user_model().objects.create_user("requester")
     Tool.objects.create(server="docs", name="search", arguments=OPEN)
     arguments = {"query": "été", "ratio": 1.5, "filters": {"after": None}}
@@ -479,7 +486,7 @@ class Session:
     def arrive(self, arguments=ARGUMENTS, tool="docs_search"):
         return self.call(tool, arguments, META)
 
-    def come_back(self, handle, meta=None):
+    def come_back(self, handle, meta=KEY_META):
         return self.call("reststroke-answer", {"handle": handle}, meta)
 
 
@@ -563,6 +570,42 @@ def test_a_handle_works_once(stub, docs, web, answer):
     assert len([r for r in stub.requests if r["method"] == "GET"]) == 1
 
 
+OTHER_KEY_META = {META_PREFIX + "agent_key": "other-agent-key-7f3a"}
+
+
+@pytest.mark.parametrize(
+    ("meta", "refusal"),
+    [
+        (OTHER_KEY_META, {"answer": "no", "error": "unknown_handle"}),
+        (
+            {},
+            {"answer": "no", "error": "missing_field", "field": "agent_key"},
+        ),
+        (
+            {META_PREFIX + "agent_key": ""},
+            {"answer": "no", "error": "missing_field", "field": "agent_key"},
+        ),
+    ],
+    ids=["other_agent", "no_key", "empty_key"],
+)
+def test_an_agent_that_did_not_send_the_call_cannot_come_back_for_it(
+    stub, docs, web, meta, refusal
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    refused = session.come_back(handle, meta)
+
+    assert agent_text(refused) == refusal
+    assert len(stub.requests) == 1
+    assert tool_calls(docs, web) == []
+    assert not session.come_back(handle).is_error
+    assert len(docs.calls) == 1
+
+
 def test_an_unknown_handle_is_refused(stub, docs, web):
     session = Session(make_config(stub.url, docs, web))
 
@@ -632,13 +675,13 @@ def test_a_deadline_that_passes_during_the_come_back_stops_the_call(
 def test_a_handle_past_its_deadline_leaves_the_memory(monkeypatch):
     store = PendingStore()
     sooner = datetime(2099, 1, 1, tzinfo=UTC)
-    first = store.keep(KeptCall("docs", "search", {}, "41", sooner))
+    first = store.keep(KeptCall("docs", "search", {}, "41", sooner, ""))
     monkeypatch.setattr(pending, "now", lambda: sooner)
 
-    second = store.keep(KeptCall("docs", "search", {}, "42", AT_DEADLINE))
+    second = store.keep(KeptCall("docs", "search", {}, "42", AT_DEADLINE, ""))
 
     assert list(store._kept) == [second]
-    assert store.take(first) is None
+    assert store.take(first, "") is None
     assert pending.handle_expired(first)
     assert not pending.handle_expired(second)
 
@@ -781,7 +824,10 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
             return await asyncio.gather(
                 *[
                     client.call_tool(
-                        "reststroke-answer", {"handle": handle}, raise_on_error=False
+                        "reststroke-answer",
+                        {"handle": handle},
+                        meta=KEY_META,
+                        raise_on_error=False,
                     )
                     for _ in range(2)
                 ]
@@ -799,7 +845,7 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, web):
-    Agent.objects.create(name="assistant")
+    make_agent()
     tool = Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
@@ -817,7 +863,7 @@ def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, 
 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_refuse_rule_gives_its_reason(live_server, docs, web):
-    Agent.objects.create(name="assistant")
+    make_agent()
     get_user_model().objects.create_user("requester")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
@@ -973,7 +1019,7 @@ def test_a_failed_forward_request_is_no_answer(stub, docs, web, moment):
 
 
 def real_setup():
-    Agent.objects.create(name="assistant")
+    make_agent()
     get_user_model().objects.create_user("requester")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     group = Group.objects.create(name="deciders")
@@ -999,13 +1045,13 @@ def test_a_real_reststroke_forwards_an_accepted_call_once(live_server, docs, web
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     assert call.outcome == Call.Outcome.SUCCEEDED
-    direct = DjangoClient().post(
+    direct = gate_client().post(
         reverse("reststroke:forward", args=[call.pk]),
         {},
         content_type="application/json",
     )
     assert direct.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
-    read = DjangoClient().get(reverse("reststroke:answer", args=[call.pk]))
+    read = gate_client().get(reverse("reststroke:answer", args=[call.pk]))
     assert read.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     assert agent_text(session.come_back(handle)) == {
         "answer": "no",
@@ -1149,7 +1195,10 @@ def reach_tool(stub, config, agent, path, tool, arguments, **options):
         if path == "come_back":
             handle = pending_handle(result)
             result = await client.call_tool(
-                "reststroke-answer", {"handle": handle}, raise_on_error=False
+                "reststroke-answer",
+                {"handle": handle},
+                meta=KEY_META,
+                raise_on_error=False,
             )
         return result
 
@@ -1235,6 +1284,7 @@ def test_a_tool_server_gets_no_sampling_elicitation_or_roots(stub, docs, web):
             results["come_back"] = await client.call_tool(
                 "reststroke-answer",
                 {"handle": pending_handle(kept)},
+                meta=KEY_META,
                 raise_on_error=False,
             )
 
@@ -1266,6 +1316,7 @@ def test_no_input_response_of_the_agent_reaches_the_tool(stub, docs, web, agent,
             result = await client.session.call_tool(
                 "reststroke-answer",
                 {"handle": pending_handle(result)},
+                meta=KEY_META,
                 input_responses=AGENT_INPUT,
             )
         return result
@@ -1319,8 +1370,10 @@ def gate_url(stub, docs, web, tmp_path):
     port = closed_port()
     (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
     (tmp_path / "web_key").write_text(WEB_KEY + "\n")
+    (tmp_path / "gate_key").write_text(GATE_KEY + "\n")
     (tmp_path / "gate.toml").write_text(
         f'reststroke_url = "{stub.url}"\n'
+        'reststroke_key_file = "gate_key"\n'
         f"port = {port}\n"
         f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
         f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'

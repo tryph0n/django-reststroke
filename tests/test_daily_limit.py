@@ -3,13 +3,15 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
-from django.test import Client, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from gate_keys import gate_client
 
 from reststroke import arrivals
 from reststroke.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
@@ -34,7 +36,7 @@ LIMIT = "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT"
 
 @pytest.fixture
 def tool():
-    Agent.objects.create(name="assistant")
+    make_agent()
     return Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
@@ -53,7 +55,7 @@ def make_user(name, group=None):
 
 def arrive(requester, reference="origin-1", tool="search", arguments=None):
     return receive_call(
-        agent="assistant",
+        agent_key=agent_key("assistant"),
         requester=requester,
         server="docs",
         tool=tool,
@@ -70,9 +72,9 @@ def statuses(requester, count):
 @override_settings(**{LIMIT: 2})
 def test_the_third_call_above_the_rights_is_refused_with_the_code_of_the_limit(tool):
     make_user("alice")
-    gate = Client(enforce_csrf_checks=True)
+    gate = gate_client(enforce_csrf_checks=True)
     body = {
-        "agent": "assistant",
+        "agent_key": agent_key("assistant"),
         "requester": "alice",
         "server": "docs",
         "tool": "search",
@@ -160,7 +162,7 @@ def test_calls_within_the_rights_and_calls_refused_at_entry_do_not_count(tool):
     ids=["argument", "requester", "target", "rule"],
 )
 def test_at_the_limit_the_checks_keep_their_order(record, active, reason):
-    Agent.objects.create(name="assistant")
+    make_agent()
     read = Tool.objects.create(
         server="docs",
         name="read",

@@ -2,12 +2,13 @@ import threading
 from datetime import timedelta
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
-from django.test import Client
 from django.urls import reverse
+from gate_keys import gate_client
 from requesters import make_requester
 
 from reststroke import forwards
@@ -19,7 +20,6 @@ from reststroke.decisions import (
 )
 from reststroke.expiries import expire_calls
 from reststroke.models import (
-    Agent,
     AuditEntry,
     Call,
     Decision,
@@ -33,7 +33,7 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -41,11 +41,6 @@ BODY = {
     "session_reference": "session-1",
     "origin_reference": "origin-1",
 }
-
-
-@pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
 
 
 @pytest.fixture
@@ -57,7 +52,7 @@ def tool():
 
 @pytest.fixture
 def known(tool):
-    Agent.objects.create(name="assistant")
+    make_agent()
     make_requester(tool)
 
 
@@ -380,7 +375,7 @@ def test_two_forwards_at_once_forward_once(gate, known, decider, monkeypatch):
     def run():
         try:
             results.append(
-                forward(Client(enforce_csrf_checks=True), call.pk).json()["answer"]
+                forward(gate_client(enforce_csrf_checks=True), call.pk).json()["answer"]
             )
         finally:
             connection.close()

@@ -3,21 +3,21 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, connection
-from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from gate_keys import gate_client
 from requesters import make_requester
 
 from reststroke import arrivals
 from reststroke.arrivals import receive_call
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
-    Agent,
     AgentSession,
     AgentToolRight,
     AuditEntry,
@@ -33,7 +33,7 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 BODY = {
-    "agent": "assistant",
+    "agent_key": agent_key("assistant"),
     "requester": "requester",
     "server": "docs",
     "tool": "search",
@@ -46,11 +46,6 @@ REFUSE = Rule.Effect.REFUSE
 ASK = Rule.Effect.ASK
 FAILED = "rule_evaluation_failed"
 BUDGET = "daily_budget_used_up"
-
-
-@pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
 
 
 @pytest.fixture
@@ -69,7 +64,7 @@ def other_tool():
 
 @pytest.fixture
 def known(tool):
-    agent = Agent.objects.create(name="assistant")
+    agent = make_agent()
     AgentToolRight.objects.create(agent=agent, tool=tool)
     make_requester(tool)
 
@@ -286,7 +281,7 @@ def test_an_audit_failure_cancels_a_rule_decision(gate, known, tool, monkeypatch
         raise DatabaseError("audit entry refused")
 
     monkeypatch.setattr(AuditEntry, "save", failing)
-    gate = Client(enforce_csrf_checks=True, raise_request_exception=False)
+    gate = gate_client(enforce_csrf_checks=True, raise_request_exception=False)
 
     response = gate.post(
         reverse("reststroke:arrival"), BODY, content_type="application/json"
@@ -581,7 +576,7 @@ def test_two_arrivals_at_once_respect_the_budget(known, tool, monkeypatch):
         try:
             calls.append(
                 receive_call(
-                    agent="assistant",
+                    agent_key=agent_key("assistant"),
                     requester="requester",
                     server="docs",
                     tool="search",

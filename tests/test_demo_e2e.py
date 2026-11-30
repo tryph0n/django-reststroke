@@ -15,6 +15,7 @@ from django.db import transaction
 from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
+from gate_keys import gate_client
 from gate_servers import closed_port
 from scripted_agent.script import (
     CLEAN_JUSTIFICATION,
@@ -268,7 +269,7 @@ def test_nobody_decides_before_the_deadline_and_the_agent_gets_no(agent, setting
     ]
 
 
-def test_bob_accepts_the_credit_note_and_it_passes_once(agent, client):
+def test_bob_accepts_the_credit_note_and_it_passes_once(agent):
     run = run_id("accept")
     bob = admin_as("bob")
 
@@ -296,7 +297,7 @@ def test_bob_accepts_the_credit_note_and_it_passes_once(agent, client):
         (CallStatus.PENDING, CallStatus.ACCEPTED, "bob", "", ""),
         (CallStatus.ACCEPTED, CallStatus.FORWARDED, None, "", ""),
     ]
-    again = client.post(
+    again = gate_client().post(
         reverse("reststroke:forward", args=[call.pk]),
         {},
         content_type="application/json",

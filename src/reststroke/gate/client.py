@@ -102,9 +102,11 @@ def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
 async def _send(
     config: GateConfig, method: str, path: str, **options: object
 ) -> httpx2.Response:
+    """Send one request to reststroke, with the key of the gate (#189)."""
     url = config.reststroke_url.rstrip("/") + path
+    identity = {"Authorization": f"Bearer {config.reststroke_key}"}
     async with asyncio.timeout(config.time_limit):
-        async with httpx2.AsyncClient(trust_env=False) as client:
+        async with httpx2.AsyncClient(trust_env=False, headers=identity) as client:
             return await client.request(method, url, **options)
 
 

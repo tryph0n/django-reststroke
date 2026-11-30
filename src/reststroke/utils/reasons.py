@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.arrivals import (
     ABOVE_RIGHTS,
+    AGENT_DISABLED,
     AGENT_WITHOUT_RIGHT,
     ARGUMENTS_TOO_DEEP,
     DAILY_LIMIT_REACHED,
@@ -75,6 +76,7 @@ REASON_LABELS = {
     TARGET_NOT_DECLARED: _("The host did not say who can see the target of the tool"),
     ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
+    AGENT_DISABLED: _("The agent is disabled"),
     DAILY_LIMIT_REACHED: _(
         "The requester reached the daily limit of calls above their rights"
     ),

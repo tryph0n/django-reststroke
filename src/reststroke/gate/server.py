@@ -11,15 +11,18 @@ passes no log message of a tool server and sends it no ``logging/setLevel``.
 
 The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
-the field name. The gate asks reststroke for the answer. On "yes" it asks
-reststroke to forward the call, and it sends the call to the tool only on a
-"yes" to that request. That "yes" carries the requester that reststroke
-recorded, and the gate gives it to the tool in the ``_meta`` key
+the field name; the field ``agent_key`` is the key of the agent, which tells
+reststroke which agent calls (#190). The gate asks reststroke for the answer.
+On "yes" it asks reststroke to forward the call, and it sends the call to the
+tool only on a "yes" to that request. That "yes" carries the requester that
+reststroke recorded, and the gate gives it to the tool in the ``_meta`` key
 ``REQUESTER_KEY``. No other ``_meta`` value of the agent reaches the tool.
 When the tool answers, the gate reports the outcome to
 reststroke: "failed" for a tool error, else "succeeded" (#185). On "pending"
 the agent gets a handle and the deadline of the call, and it comes back with
-the tool ``reststroke-answer``. A handle lives until that deadline (#186).
+the tool ``reststroke-answer``, with its key in the same ``_meta`` key. The gate
+gives the call only to the agent whose key sent it (#191). A handle lives until
+that deadline (#186).
 """
 
 import json
@@ -27,7 +30,7 @@ import logging
 from importlib.metadata import version
 
 import fastmcp
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from fastmcp.client import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError, ToolError
@@ -54,6 +57,7 @@ from reststroke.gate.client import (
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.pending import KeptCall, PendingStore, handle_expired, is_past
 from reststroke.gate.revisions import MODERN_REVISION
+from reststroke.utils.keys import key_hash
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +67,7 @@ META_PREFIX = "io.github.tryph0n.reststroke/"
 
 REQUESTER_KEY = META_PREFIX + "requester"
 
-REQUIRED_FIELDS = ("agent", "requester", "session_reference", "origin_reference")
+REQUIRED_FIELDS = ("agent_key", "requester", "session_reference", "origin_reference")
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
 
 PASSED_REQUESTS = frozenset(
@@ -99,6 +103,14 @@ def tool_transport(server: ToolServer) -> StreamableHttpTransport:
     return StreamableHttpTransport(
         server.url, headers={"Authorization": f"Bearer {server.key}"}
     )
+
+
+def _agent_field(meta: dict | None, field: str) -> str:
+    """Return a required ``_meta`` field of the agent, or refuse as missing."""
+    value = (meta or {}).get(META_PREFIX + field)
+    if not isinstance(value, str) or not value:
+        raise _refuse(error="missing_field", field=field)
+    return value
 
 
 def _refuse(**result: object) -> ToolError:
@@ -204,10 +216,7 @@ class GateMiddleware(Middleware):
             meta = {}
         body: dict[str, object] = {}
         for field in REQUIRED_FIELDS:
-            value = meta.get(META_PREFIX + field)
-            if not isinstance(value, str) or not value:
-                raise _refuse(error="missing_field", field=field)
-            body[field] = value
+            body[field] = _agent_field(meta, field)
         for field in OPTIONAL_FIELDS:
             value = meta.get(META_PREFIX + field)
             if isinstance(value, str):
@@ -241,6 +250,7 @@ class GateMiddleware(Middleware):
                 arguments,
                 call_id,
                 answer.deadline,
+                key_hash(str(body["agent_key"])),
             )
             raise _pending(self.store.keep(kept), kept)
         if answer.error:
@@ -316,14 +326,18 @@ def build_gate(config: GateConfig) -> FastMCP:
             "Ask if a person accepted a call that was pending. Pass the handle "
             "from the pending result. On yes, the call is sent to its tool once "
             "and this gives the tool result; on no, this gives the reason; on "
-            "pending, ask again later with the same handle. A handle lives until "
+            "pending, ask again later with the same handle. Send the agent key in "
+            "the _meta key io.github.tryph0n.reststroke/agent_key of this call, "
+            "as for a tool call: only the agent that sent the call may come "
+            "back for it. A handle lives until "
             "the deadline of its call, given as deadline in the pending result "
             f"(ISO 8601, UTC); after it, this gives the error {CALL_EXPIRED}. A "
             "handle works once and is lost when the gate restarts."
         ),
     )
-    async def reststroke_answer(handle: str) -> ToolResult:
-        kept = store.take(handle)
+    async def reststroke_answer(handle: str, ctx: Context) -> ToolResult:
+        agent_key = _agent_field(ctx.request_context.meta, "agent_key")
+        kept = store.take(handle, agent_key)
         if kept is None:
             expired = handle_expired(handle)
             raise _refuse(error=CALL_EXPIRED if expired else UNKNOWN_HANDLE)
