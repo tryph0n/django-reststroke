@@ -167,16 +167,20 @@ def test_the_review_keeps_the_mark_so_an_accept_rule_still_waits(tool, writer):
     ("code", "shown"),
     [
         (0xE0073, "\\U000e0073"),
+        (0x200B, "\\u200b"),
         (0xE000, "\\ue000"),
         (0xFDD0, "\\ufdd0"),
         (0x00A0, "\\u00a0"),
+        (0x2028, "\\u2028"),
         (0x00E9, "\u00e9"),
     ],
     ids=[
         "tag",
+        "zero_width",
         "private_use",
         "unassigned",
         "no_break_space",
+        "line_separator",
         "accent",
     ],
 )
