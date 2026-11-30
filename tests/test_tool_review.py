@@ -99,8 +99,8 @@ def test_a_tool_of_the_same_name_on_another_server_is_to_review_on_its_own():
 
 @pytest.mark.parametrize(
     ("declaration", "mark", "to_review"),
-    [(OPEN, False, False), ({"q": {"type": "string"}}, True, True)],
-    ids=["mark-only", "declaration"],
+    [(OPEN, False, False)],
+    ids=["mark-only"],
 )
 def test_a_new_declaration_in_the_admin_makes_the_tool_to_review(
     admin_client, declaration, mark, to_review

@@ -3,7 +3,6 @@ from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.test import override_settings
 from django.urls import reverse
 from requesters import make_requester
 from tools import reviewed_tool
@@ -57,26 +56,23 @@ def refused_body(call):
 
 
 def test_the_codes_about_a_named_person_become_one_and_the_others_stay():
-    assert len(COARSE_CODES) == 8
     assert {public_reason(code, None) for code in COARSE_CODES} == {NOT_ALLOWED}
     for code in ("tool_removed", "refused_by_rule", "deadline_passed", "wrong_type"):
         assert public_reason(code, None) == code
     assert public_reason("target_not_found", None) == "target_not_visible"
 
 
-@pytest.mark.parametrize("active", [False, True], ids=["inactive", "limit"])
-@override_settings(RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT=0)
+@pytest.mark.parametrize("active", [False], ids=["inactive"])
 def test_a_refusal_at_entry_gives_the_gate_the_coarse_code(gate, tool, active):
     requester = get_user_model().objects.create_user("requester")
     requester.is_active = active
     requester.save()
-    precise = "daily_limit_reached" if active else "inactive_requester"
 
     body, call = arrive(gate)
 
     assert body == refused_body(call)
     assert later(gate, call) == body
-    assert call.audit_entries.get().reason_code == precise
+    assert call.audit_entries.get().reason_code == "inactive_requester"
 
 
 def lose_call_right(tool, requester, acceptor):

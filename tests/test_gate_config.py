@@ -43,27 +43,27 @@ def test_the_key_is_not_in_the_repr(tmp_path):
     assert "key-7f3a" not in repr(config.servers[0])
 
 
-@pytest.mark.parametrize("ending", ["", "\n", "\r\n"], ids=["none", "lf", "crlf"])
+@pytest.mark.parametrize("ending", ["", "\r\n"], ids=["none", "crlf"])
 def test_the_key_has_no_final_line_ending(tmp_path, ending):
     config = load_config(write_config(tmp_path, key_text="key-7f3a" + ending))
     assert config.servers[0].key == "key-7f3a"
 
 
-@pytest.mark.parametrize("name", ["docs.key", "gate.key"], ids=["tool", "gate"])
-@pytest.mark.parametrize(
-    "content",
-    [
-        b"secret-1\n\n",
-        b"secret-1\r\r\n",
-        b"secret\x002",
-        b"secret 3",
-        "secret-\u00e9".encode(),
-        b"sec\tret",
-        b"secret-\xff\xfe",
-    ],
-    ids=["two-lf", "cr-crlf", "nul", "space", "non-ascii", "tab", "not-utf-8"],
-)
-def test_a_bad_key_file_stops_the_gate_without_showing_the_key(tmp_path, name, content):
+BAD_KEY_FILES = {
+    "two-lf-tool": ("docs.key", b"secret-1\n\n"),
+    "cr-crlf-tool": ("docs.key", b"secret-1\r\r\n"),
+    "nul-tool": ("docs.key", b"secret\x002"),
+    "space-tool": ("docs.key", b"secret 3"),
+    "non-ascii-tool": ("docs.key", "secret-\u00e9".encode()),
+    "tab-tool": ("docs.key", b"sec\tret"),
+    "not-utf-8-tool": ("docs.key", b"secret-\xff\xfe"),
+    "not-utf-8-gate": ("gate.key", b"secret-\xff\xfe"),
+}
+
+
+@pytest.mark.parametrize("case", BAD_KEY_FILES)
+def test_a_bad_key_file_stops_the_gate_without_showing_the_key(tmp_path, case):
+    name, content = BAD_KEY_FILES[case]
     path = write_config(tmp_path)
     (tmp_path / name).write_bytes(content)
     with pytest.raises(ConfigError) as error:

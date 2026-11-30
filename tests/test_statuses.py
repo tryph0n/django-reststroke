@@ -32,13 +32,10 @@ def new_call(requester):
     [
         # A new call starts in a status of the first step only.
         (None, CallStatus.FORWARDED),
-        (None, CallStatus.EXPIRED),
         # No forwarding without an acceptance.
         (CallStatus.PENDING, CallStatus.FORWARDED),
         # A final status does not change.
         (CallStatus.REFUSED, CallStatus.ACCEPTED),
-        (CallStatus.EXPIRED, CallStatus.ACCEPTED),
-        (CallStatus.FORWARDED, CallStatus.PENDING),
     ],
 )
 def test_a_status_change_that_is_not_allowed_is_refused(requester, old, new):

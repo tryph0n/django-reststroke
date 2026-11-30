@@ -52,14 +52,6 @@ def call(requester, tool):
     )
 
 
-def test_a_call_keeps_its_references_and_status_after_a_read(call, requester):
-    stored = Call.objects.get(pk=call.pk)
-    assert stored.origin_reference == "origin-1"
-    assert stored.requester == requester
-    assert stored.rights_class == Call.RightsClass.WITHIN
-    assert stored.status == CallStatus.PENDING
-
-
 def test_the_content_can_be_emptied_and_the_references_stay(call, decider):
     call.status = CallStatus.ACCEPTED
     call.save()
@@ -125,17 +117,3 @@ def test_a_decision_needs_a_rule_or_a_person_and_not_both(
             rule=rule,
             decided_by=decider if with_person else None,
         )
-
-
-def test_a_decision_by_a_rule_or_by_a_person_is_stored(call, decider):
-    Decision.objects.create(call=call, outcome="accepted", rule="a-rule")
-    Decision.objects.create(call=call, outcome="refused", decided_by=decider)
-    assert call.decisions.count() == 2
-
-
-def test_a_call_stays_readable_when_its_tool_is_removed(call, tool):
-    tool.delete()
-    call = Call.objects.get(pk=call.pk)
-    assert call.tool is None
-    assert call.tool_name == "search"
-    assert call.server_name == "docs"

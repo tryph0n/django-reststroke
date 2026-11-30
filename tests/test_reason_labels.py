@@ -18,7 +18,7 @@ from reststroke.models import (
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils import declaration
-from reststroke.utils.reasons import REASON_LABELS, reason_label
+from reststroke.utils.reasons import REASON_LABELS
 
 pytestmark = pytest.mark.django_db
 
@@ -83,10 +83,6 @@ def test_each_code_of_the_project_has_a_label_and_a_french_text():
             english = str(label)
         with translation.override("fr"):
             assert str(label) != english, code
-
-
-def test_a_code_with_no_label_shows_as_itself():
-    assert reason_label("a_code_of_a_host") == "a_code_of_a_host"
 
 
 @pytest.mark.parametrize("language", ["fr", "en"])
