@@ -38,6 +38,10 @@ from reststroke.rights import (
 )
 from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
+    OBSERVED_ACCEPT,
+    OBSERVED_ASK,
+    OBSERVED_FAILED,
+    OBSERVED_REFUSE,
     REFUSED_BY_RULE,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
@@ -59,6 +63,10 @@ REASON_LABELS = {
     SENDS_DATA_OUT: _("The tool sends data out"),
     TOOL_TO_REVIEW: _("No person reviewed the current definition of the tool"),
     DAILY_BUDGET_USED_UP: _("The daily budget of a rule is used up"),
+    OBSERVED_ACCEPT: _("A rule in observation would have accepted the call"),
+    OBSERVED_REFUSE: _("A rule in observation would have refused the call"),
+    OBSERVED_ASK: _("A rule in observation would have asked a person"),
+    OBSERVED_FAILED: _("A rule in observation could not compare its argument"),
     MISSING_ARGUMENT: _("A required argument is missing"),
     UNEXPECTED_ARGUMENT: _("An argument is not declared by the tool"),
     WRONG_TYPE: _("An argument is not of its declared type"),

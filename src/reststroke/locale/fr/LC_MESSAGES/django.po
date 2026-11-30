@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 10:27+0000\n"
+"POT-Creation-Date: 2026-11-30 12:57+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -364,6 +364,9 @@ msgstr "décision"
 msgid "rule"
 msgstr "règle"
 
+msgid "rule version"
+msgstr "version de règle"
+
 msgid "person who decided"
 msgstr "personne qui a décidé"
 
@@ -439,6 +442,14 @@ msgctxt "rule"
 msgid "Ask a person"
 msgstr "Demander à une personne"
 
+msgctxt "rule"
+msgid "Active"
+msgstr "Active"
+
+msgctxt "rule"
+msgid "Observation"
+msgstr "Observation"
+
 msgid "effect in force"
 msgstr "effet en vigueur"
 
@@ -450,6 +461,18 @@ msgstr "valeur de l'argument en vigueur"
 
 msgid "daily budget in force"
 msgstr "budget quotidien en vigueur"
+
+msgid "start date in force"
+msgstr "date de début en vigueur"
+
+msgid "end date in force"
+msgstr "date de fin en vigueur"
+
+msgid "mode in force"
+msgstr "mode en vigueur"
+
+msgid "version in force"
+msgstr "version en vigueur"
 
 msgid "effect"
 msgstr "effet"
@@ -477,6 +500,36 @@ msgstr ""
 "cette règle depuis minuit (fuseau horaire de l'hôte), chaque appel attend "
 "une personne."
 
+msgid "start date"
+msgstr "date de début"
+
+msgid ""
+"Leave empty for no start. The rule has no effect before this day. The day is "
+"a day of the time zone of the host, and it is included."
+msgstr ""
+"Laisser vide pour aucun début. La règle n'a aucun effet avant ce jour. Le "
+"jour est un jour du fuseau horaire de l'hôte, et il est inclus."
+
+msgid "end date"
+msgstr "date de fin"
+
+msgid ""
+"Leave empty for no end. The rule has no effect after this day. The day is a "
+"day of the time zone of the host, and it is included."
+msgstr ""
+"Laisser vide pour aucune fin. La règle n'a aucun effet après ce jour. Le "
+"jour est un jour du fuseau horaire de l'hôte, et il est inclus."
+
+msgid "mode"
+msgstr "mode"
+
+msgid ""
+"In observation, the rule changes the answer to no call: the audit records "
+"what it would have given."
+msgstr ""
+"En observation, la règle ne change la réponse à aucun appel : l'audit note "
+"ce qu'elle aurait donné."
+
 msgid "author of the waiting text"
 msgstr "auteur du texte en attente"
 
@@ -503,6 +556,9 @@ msgstr ""
 msgid "Only an \"accept\" rule has a daily budget."
 msgstr "Seule une règle « Accepter » a un budget quotidien."
 
+msgid "The end date cannot be before the start date."
+msgstr "La date de fin ne peut pas précéder la date de début."
+
 msgid "person who activated"
 msgstr "personne qui a activé"
 
@@ -517,6 +573,12 @@ msgstr "activation de règle"
 
 msgid "rule activations"
 msgstr "activations de règle"
+
+msgid "version"
+msgstr "version"
+
+msgid "rule versions"
+msgstr "versions de règle"
 
 msgctxt "call status"
 msgid "Pending"
@@ -706,6 +768,18 @@ msgstr "Personne n'a examiné la définition actuelle de l'outil"
 
 msgid "The daily budget of a rule is used up"
 msgstr "Le budget quotidien d'une règle est épuisé"
+
+msgid "A rule in observation would have accepted the call"
+msgstr "Une règle en observation aurait accepté l'appel"
+
+msgid "A rule in observation would have refused the call"
+msgstr "Une règle en observation aurait refusé l'appel"
+
+msgid "A rule in observation would have asked a person"
+msgstr "Une règle en observation aurait demandé à une personne"
+
+msgid "A rule in observation could not compare its argument"
+msgstr "Une règle en observation n'a pas pu comparer son argument"
 
 msgid "A required argument is missing"
 msgstr "Un argument obligatoire est manquant"

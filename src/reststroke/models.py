@@ -546,6 +546,7 @@ class Decision(models.Model):
     )
     outcome = models.CharField(_("decision"), max_length=16, choices=Outcome)
     rule = models.CharField(_("rule"), max_length=255, blank=True)
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -579,6 +580,9 @@ class Decision(models.Model):
 class AuditEntry(_AppendOnlyModel):
     """An entry of the audit: the proof of a status change of a call, or of a refused decision.
 
+    It is also the record of what a rule in observation would have given (#194).
+
+
     Entries are only added: the model refuses a change and a deletion.
     An entry cites a call and a user by reference and copies no
     content. PROTECT keeps the entries when a call or a user is deleted.
@@ -601,6 +605,8 @@ class AuditEntry(_AppendOnlyModel):
         verbose_name=_("actor"),
     )
     rule = models.CharField(_("rule"), max_length=255, blank=True)
+    # The version of the rule that decided or observed the call (#194), None when no version is known.
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     # Empty for a new call.
     old_status = models.CharField(_("old status"), max_length=32, blank=True)
     new_status = models.CharField(_("new status"), max_length=32)
@@ -808,20 +814,30 @@ class Rule(models.Model):
     person. An empty argument covers every call to the tool. Else the rule
     covers the calls whose argument has this name and exactly this text. An
     "accept" rule may have a daily budget: past it, each call waits for a
-    person.
+    person. A rule may have a start date and an end date (#193): outside them
+    it has no effect. Both dates are included, and a day is a day of the
+    default time zone (``TIME_ZONE``), as for the daily budget. A rule in
+    "observation" mode (#194) changes the answer to no call: the audit records
+    what it would have given for each call that it matches.
 
     A rule holds two texts (#133). The text in force (``effect``, ``argument``,
-    ``value``, ``daily_budget``) is the only one that decides calls; a rule
-    never activated has an empty ``effect`` and decides nothing. The waiting
-    text (the ``proposed_`` fields) is what the admin writes, and
-    ``proposed_by`` is the person who wrote it, or None when nothing waits.
-    Only ``activations.activate_rule()`` writes the text in force.
+    ``value``, ``daily_budget``, ``start_date``, ``end_date``, ``mode``) is
+    the only one that decides calls; a rule never activated has an empty
+    ``effect`` and decides nothing. ``version`` is the number of the text in
+    force (#192): 0 before the first activation. The waiting text (the
+    ``proposed_`` fields) is what the admin writes, and ``proposed_by`` is the
+    person who wrote it, or None when nothing waits. Only
+    ``activations.activate_rule()`` writes the text in force.
     """
 
     class Effect(models.TextChoices):
         ACCEPT = "accept", pgettext_lazy("rule", "Accept")
         REFUSE = "refuse", pgettext_lazy("rule", "Refuse")
         ASK = "ask", pgettext_lazy("rule", "Ask a person")
+
+    class Mode(models.TextChoices):
+        ACTIVE = "active", pgettext_lazy("rule", "Active")
+        OBSERVATION = "observation", pgettext_lazy("rule", "Observation")
 
     tool = models.ForeignKey(
         Tool,
@@ -855,6 +871,22 @@ class Rule(models.Model):
         blank=True,
         editable=False,
     )
+    start_date = models.DateField(
+        _("start date in force"), null=True, blank=True, editable=False
+    )
+    end_date = models.DateField(
+        _("end date in force"), null=True, blank=True, editable=False
+    )
+    mode = models.CharField(
+        _("mode in force"),
+        max_length=16,
+        choices=Mode.choices,
+        default=Mode.ACTIVE,
+        editable=False,
+    )
+    version = models.PositiveIntegerField(
+        _("version in force"), default=0, editable=False
+    )
     proposed_effect = models.CharField(
         _("effect"), max_length=16, choices=Effect.choices
     )
@@ -878,6 +910,34 @@ class Rule(models.Model):
             "Leave empty for no limit. Past this number of calls accepted by this "
             "rule since midnight (time zone of the host), each call waits for a "
             "person."
+        ),
+    )
+    proposed_start_date = models.DateField(
+        _("start date"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no start. The rule has no effect before this day. "
+            "The day is a day of the time zone of the host, and it is included."
+        ),
+    )
+    proposed_end_date = models.DateField(
+        _("end date"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no end. The rule has no effect after this day. "
+            "The day is a day of the time zone of the host, and it is included."
+        ),
+    )
+    proposed_mode = models.CharField(
+        _("mode"),
+        max_length=16,
+        choices=Mode.choices,
+        default=Mode.ACTIVE,
+        help_text=_(
+            "In observation, the rule changes the answer to no call: the audit "
+            "records what it would have given."
         ),
     )
     proposed_by = models.ForeignKey(
@@ -911,7 +971,8 @@ class Rule(models.Model):
     def clean(self) -> None:
         """Refuse a waiting value with no argument name, "accept" on a marked tool.
 
-        Also refuse a waiting daily budget on a rule that does not accept.
+        Also refuse a waiting daily budget on a rule that does not accept, and
+        a waiting end date before the waiting start date.
         """
         errors = {}
         if self.proposed_value and not self.proposed_argument:
@@ -931,6 +992,14 @@ class Rule(models.Model):
             errors["proposed_daily_budget"] = _(
                 'Only an "accept" rule has a daily budget.'
             )
+        if (
+            self.proposed_start_date is not None
+            and self.proposed_end_date is not None
+            and self.proposed_end_date < self.proposed_start_date
+        ):
+            errors["proposed_end_date"] = _(
+                "The end date cannot be before the start date."
+            )
         if errors:
             raise ValidationError(errors)
 
@@ -948,6 +1017,7 @@ class RuleActivation(_AppendOnlyModel):
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
     rule = models.CharField(_("rule"), max_length=255)
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -979,3 +1049,49 @@ class RuleActivation(_AppendOnlyModel):
 
     def __str__(self) -> str:
         return f"#{self.pk}"
+
+
+class RuleVersion(_AppendOnlyModel):
+    """A text of a rule that was in force: one version, kept for the audit (#192).
+
+    Versions are only added: the model refuses a change and a deletion, as the
+    audit does. ``activations.activate_rule()`` adds one at each activation. A
+    version cites its rule by the pk as text, with no foreign key, so it stays
+    when a writer deletes the rule: an audit entry may cite it. ``author`` is
+    the person who wrote the text; PROTECT keeps the version when a user is
+    deleted. A rule that was in force before the versions came has a first
+    version with no author when no activation record names one.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    rule = models.CharField(_("rule"), max_length=255)
+    number = models.PositiveIntegerField(_("version"))
+    effect = models.CharField(_("effect"), max_length=16, choices=Rule.Effect.choices)
+    argument = models.CharField(_("argument name"), max_length=255, blank=True)
+    value = models.CharField(_("argument value"), max_length=255, blank=True)
+    daily_budget = models.PositiveIntegerField(_("daily budget"), null=True, blank=True)
+    start_date = models.DateField(_("start date"), null=True, blank=True)
+    end_date = models.DateField(_("end date"), null=True, blank=True)
+    mode = models.CharField(
+        _("mode"), max_length=16, choices=Rule.Mode.choices, default=Rule.Mode.ACTIVE
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_rule_versions",
+        verbose_name=_("author of the text"),
+    )
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("rule", "number"), name="reststroke_one_row_per_rule_version"
+            ),
+        )
+        ordering = ("rule", "number")
+        verbose_name = _("rule version")
+        verbose_name_plural = _("rule versions")
+
+    def __str__(self) -> str:
+        return f"{self.rule}.{self.number}"

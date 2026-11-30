@@ -412,14 +412,20 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
 
     added = bob.post(
         reverse("admin:reststroke_rule_add"),
-        {"tool": names.pk, "proposed_effect": "refuse"},
+        {"tool": names.pk, "proposed_effect": "refuse", "proposed_mode": "active"},
     )
     assert added.status_code == 302
     rule = Rule.objects.get(tool=names, proposed_by__username="bob")
     assert rule.effect == ""
     assert rule.proposed_by.username == "bob"
     activate = reverse("admin:reststroke_rule_activate", args=[rule.pk])
-    fields = {"effect": "refuse", "argument": "", "value": "", "daily_budget": ""}
+    fields = {
+        "effect": "refuse",
+        "argument": "",
+        "value": "",
+        "daily_budget": "",
+        "mode": "active",
+    }
 
     first = agent(run_id("rule-before"), wait_limit=0).result(timeout=30)
     assert first[0].answer == "yes"

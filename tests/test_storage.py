@@ -97,6 +97,7 @@ def test_an_audit_entry_has_only_references_and_codes(call):
         "call",
         "actor",
         "rule",
+        "rule_version",
         "old_status",
         "new_status",
         "reason_code",

@@ -543,7 +543,9 @@ def test_a_rule_that_lost_its_budget_before_the_lock_is_never_used_up(tool):
     stale_rules = list(Rule.objects.filter(tool=tool))
     Rule.objects.filter(pk=rule.pk).update(daily_budget=None)
 
-    assert arrivals._used_up_budgets(stale_rules) == frozenset()
+    rules, used_up = arrivals._lock_budgets(stale_rules)
+
+    assert ([rule.daily_budget for rule in rules], used_up) == ([None], frozenset())
 
 
 def test_the_budget_counts_only_the_calls_of_its_rule(gate, known, tool, other_tool):

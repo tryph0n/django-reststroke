@@ -48,6 +48,7 @@ from reststroke.models import (
     Rule,
     RuleActivation,
     RuleRight,
+    RuleVersion,
     Tool,
     ToolMarkEntry,
     ToolReview,
@@ -228,14 +229,29 @@ class _ActivationForm(forms.Form):
     argument = forms.CharField(strip=False, required=False)
     value = forms.CharField(strip=False, required=False)
     daily_budget = forms.IntegerField(min_value=0, required=False)
+    start_date = forms.DateField(required=False)
+    end_date = forms.DateField(required=False)
+    mode = forms.ChoiceField(choices=Rule.Mode.choices)
 
 
-_IN_FORCE_FIELDS = ("effect", "argument", "value", "daily_budget")
+_IN_FORCE_FIELDS = (
+    "version",
+    "effect",
+    "argument",
+    "value",
+    "daily_budget",
+    "start_date",
+    "end_date",
+    "mode",
+)
 _PROPOSED_FIELDS = (
     "proposed_effect",
     "proposed_argument",
     "proposed_value",
     "proposed_daily_budget",
+    "proposed_start_date",
+    "proposed_end_date",
+    "proposed_mode",
 )
 
 
@@ -257,9 +273,12 @@ class RuleAdmin(admin.ModelAdmin):
         "argument",
         "value",
         "daily_budget",
+        "start_date",
+        "end_date",
+        "mode",
         "created_at",
     )
-    list_filter = ("effect", "tool")
+    list_filter = ("effect", "mode", "tool")
 
     @admin.display(description=_("state"))
     def state(self, obj: Rule) -> str:
@@ -736,8 +755,15 @@ class DecisionInline(admin.TabularInline):
     """
 
     model = Decision
-    fields = ("outcome", "rule", "decided_by", "decided_at", "shown_reason")
-    readonly_fields = ("shown_reason",)
+    fields = (
+        "outcome",
+        "rule",
+        "rule_version",
+        "decided_by",
+        "decided_at",
+        "shown_reason",
+    )
+    readonly_fields = ("rule_version", "shown_reason")
 
     @admin.display(description=Decision._meta.get_field("reason").verbose_name)
     def shown_reason(self, decision: Decision) -> SafeString | str:
@@ -796,6 +822,7 @@ class AuditEntryInline(admin.TabularInline):
         "created_at",
         "actor",
         "rule",
+        "rule_version",
         "old_status",
         "new_status",
         "shown_reason_code",
@@ -1039,6 +1066,7 @@ class AuditEntryAdmin(_ReadOnlyAdmin):
         "call",
         "actor",
         "rule",
+        "rule_version",
         "old_status",
         "new_status",
         "shown_reason_code",
@@ -1083,12 +1111,36 @@ class RuleActivationAdmin(_ReadOnlyAdmin):
         "__str__",
         "created_at",
         "rule",
+        "rule_version",
         "actor",
         "author",
         "by_superuser_alone",
     )
     list_filter = ("by_superuser_alone", "created_at")
     list_select_related = ("actor", "author")
+
+
+@admin.register(RuleVersion)
+class RuleVersionAdmin(_ReadOnlyAdmin):
+    """Shows each text of a rule that was in force, with filters."""
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "rule",
+        "number",
+        "effect",
+        "argument",
+        "value",
+        "daily_budget",
+        "start_date",
+        "end_date",
+        "mode",
+        "author",
+    )
+    list_filter = ("effect", "mode", "created_at")
+    list_select_related = ("author",)
 
 
 @admin.register(ToolReview)

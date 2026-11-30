@@ -18,6 +18,7 @@ from reststroke.models import (
     DecisionRight,
     Rule,
     RuleRight,
+    RuleVersion,
     Tool,
 )
 from reststroke.utils.fingerprint import tool_fingerprint
@@ -362,8 +363,18 @@ class Command(BaseCommand):
                 rule.argument = argument
                 rule.value = value
                 rule.daily_budget = budget
+                rule.version = 1
             rule.full_clean(exclude=["proposed_by"])
             rule.save()
+            if active:
+                RuleVersion.objects.create(
+                    rule=str(rule.pk),
+                    number=1,
+                    effect=effect,
+                    argument=argument,
+                    value=value,
+                    daily_budget=budget,
+                )
 
         if options["verbosity"]:
             self.stdout.write(

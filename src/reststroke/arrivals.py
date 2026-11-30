@@ -32,9 +32,14 @@ from reststroke.rights import (
     can_make_call,
     target_refusal,
 )
-from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
+from reststroke.rules import (
+    REFUSED_BY_RULE,
+    RuleOutcome,
+    evaluate_rules,
+    observed_rules,
+)
 from reststroke.statuses import CallStatus
-from reststroke.utils.days import start_of_day
+from reststroke.utils.days import day_of, start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
@@ -127,19 +132,42 @@ def _daily_limit_reached(requester: AbstractUser) -> bool:
     return used >= limit
 
 
-def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
-    pks = [
-        rule.pk
-        for rule in rules
-        if rule.effect == Rule.Effect.ACCEPT and rule.daily_budget is not None
-    ]
+def _has_budget(rule: Rule) -> bool:
+    """Return whether the rule is an active "accept" rule with a daily budget.
+
+    A rule in observation decides no call, so it takes no lock and has no budget.
+    """
+    return (
+        rule.effect == Rule.Effect.ACCEPT
+        and rule.mode == Rule.Mode.ACTIVE
+        and rule.daily_budget is not None
+    )
+
+
+def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
+    """Lock the "accept" rules that have a daily budget and count their use today.
+
+    Each such rule is read again under the lock, and that row replaces its first
+    read. So the text, the budget, the dates and the version that decide the call
+    come from one row (#192, #193), and the budget is the one in force at the
+    lock (#131).
+
+    Args:
+        rules: The rules of the tool, in pk order, read with no lock.
+
+    Returns:
+        The rules to evaluate, and the pks of those whose budget is used up
+        since midnight.
+    """
+    pks = [rule.pk for rule in rules if _has_budget(rule)]
     if not pks:
-        return frozenset()
-    budgets = {
-        rule.pk: rule.daily_budget
+        return rules, frozenset()
+    locked = {
+        rule.pk: rule
         for rule in Rule.objects.select_for_update().filter(pk__in=pks).order_by("pk")
-        if rule.daily_budget is not None
     }
+    rules = [locked.get(rule.pk, rule) for rule in rules]
+    budgets = {rule.pk: rule.daily_budget for rule in rules if _has_budget(rule)}
     counts = {
         row["rule"]: row["n"]
         for row in Decision.objects.filter(
@@ -150,7 +178,7 @@ def _used_up_budgets(rules: list[Rule]) -> frozenset[int]:
         .values("rule")
         .annotate(n=Count("pk"))
     }
-    return frozenset(
+    return rules, frozenset(
         pk for pk, budget in budgets.items() if counts.get(str(pk), 0) >= budget
     )
 
@@ -238,7 +266,14 @@ def receive_call(
     of an accept or refuse rule and the audit entry are in one transaction
     (#18). In that transaction, the "accept" rules that have a daily budget are
     locked first and their acceptances since midnight are counted, so two calls
-    at the same moment cannot both pass the last call of a budget (#131). An
+    at the same moment cannot both pass the last call of a budget (#131). Each
+    of these rules is read again under the lock, and that row decides and is
+    cited with its version, so the cited version is the text that decided
+    (#192). A rule outside its dates has no effect (#193): the day is the day of
+    the arrival in the default time zone, and the dates are those of the locked
+    row. A rule in observation decides nothing and takes no budget; for each
+    one that matches or fails, an audit entry after the first one holds its
+    pk, its version and the code of the effect it would have given (#194). An
     ``ArrivalError`` stores nothing: it is also the answer to a name or a
     reference with U+0000 or a surrogate code point (#178). The same characters
     in an argument refuse the call, which is stored with a visible mark in
@@ -285,10 +320,14 @@ def receive_call(
             if above_rights and _daily_limit_reached(found_requester):
                 refusal = DAILY_LIMIT_REACHED
         if refusal is None:
+            rules, used_up = _lock_budgets(rules)
+            today = day_of(timezone.now())
+            observed = observed_rules(rules, call_arguments, today)
             outcome = evaluate_rules(
                 rules,
                 call_arguments,
-                _used_up_budgets(rules),
+                used_up,
+                today,
                 sends_data_out=found_tool.sends_data_out,
                 to_review=found_tool.to_review,
             )
@@ -308,6 +347,7 @@ def receive_call(
                 )
         else:
             outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)
+            observed = []
         session, _ = AgentSession.objects.get_or_create(
             agent=found_agent, reference=session_reference
         )
@@ -331,11 +371,14 @@ def receive_call(
         call.fingerprint = call.compute_fingerprint()
         call.save()
         cited = "" if outcome.rule is None else str(outcome.rule.pk)
+        # The cited rule is the evaluated row, so its version is the text that decided.
+        cited_version = None if outcome.rule is None else outcome.rule.version or None
         if call.status == CallStatus.ACCEPTED:
             Decision.objects.create(
                 call=call,
                 outcome=Decision.Outcome.ACCEPTED,
                 rule=cited,
+                rule_version=cited_version,
                 fingerprint=call.fingerprint,
             )
         elif call.status == CallStatus.REFUSED and refusal is None:
@@ -343,6 +386,7 @@ def receive_call(
                 call=call,
                 outcome=Decision.Outcome.REFUSED,
                 rule=cited,
+                rule_version=cited_version,
                 reason=REFUSED_BY_RULE,
             )
         AuditEntry.objects.create(
@@ -350,9 +394,19 @@ def receive_call(
             old_status="",
             new_status=call.status,
             rule=cited,
+            rule_version=cited_version,
             reason_code=outcome.reason_code,
             fingerprint=call.fingerprint if call.status == CallStatus.ACCEPTED else "",
         )
+        for rule, code in observed:
+            AuditEntry.objects.create(
+                call=call,
+                old_status=call.status,
+                new_status=call.status,
+                rule=str(rule.pk),
+                rule_version=rule.version or None,
+                reason_code=code,
+            )
     return call
 
 
