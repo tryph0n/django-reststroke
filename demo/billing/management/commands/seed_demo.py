@@ -305,6 +305,7 @@ class Command(BaseCommand):
         agent, _ = Agent.objects.update_or_create(
             name=AGENT, defaults={"key_hash": key_hash(AGENT_KEY), "is_active": True}
         )
+        agent.requester_groups.set(groups.values())
 
         # The marks come before the rules: a rule "accept" on a marked tool is
         # refused. A mark set here writes no ToolMarkEntry, and each tool is

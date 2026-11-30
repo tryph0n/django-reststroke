@@ -125,7 +125,9 @@ class Agent(models.Model):
     reststroke keeps only the hash of the key (``key_hash``), so what it stores
     cannot give the key back. An agent with no key yet cannot call. The call of
     a disabled agent is refused at entry, and a save that leaves the agent
-    disabled refuses its open calls (#243).
+    disabled refuses its open calls (#243). The agent may act only for its
+    ``requesters`` and for the members of its ``requester_groups`` (#152): with
+    both empty it acts for nobody.
     """
 
     name = models.CharField(_("name"), max_length=255, unique=True)
@@ -133,6 +135,20 @@ class Agent(models.Model):
         _("key hash"), max_length=64, blank=True, editable=False
     )
     is_active = models.BooleanField(_("active"), default=True)
+    requesters = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="+",
+        verbose_name=_("requesters"),
+        help_text=_("The persons for whom the agent may act."),
+    )
+    requester_groups = models.ManyToManyField(
+        "auth.Group",
+        blank=True,
+        related_name="+",
+        verbose_name=_("requester groups"),
+        help_text=_("The agent may act for each member of these groups."),
+    )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
     class Meta:
@@ -188,6 +204,19 @@ class Agent(models.Model):
             )
             call.status = CallStatus.REFUSED
             call.save(update_fields=["status"])
+
+    def may_act_for(self, requester: Any) -> bool:
+        """Return whether the list of the agent names the requester.
+
+        The list names the requester as a person, or through one of the groups
+        of the requester. The state of the account plays no part.
+        """
+        return (
+            self.requesters.filter(pk=requester.pk).exists()
+            or requester.groups.filter(
+                pk__in=self.requester_groups.values("pk")
+            ).exists()
+        )
 
     def make_key(self) -> str:
         """Give the agent a new key, keep only its hash, and return the key.

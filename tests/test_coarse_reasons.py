@@ -56,7 +56,7 @@ def refused_body(call):
 
 
 def test_the_codes_about_a_named_person_become_one_and_the_others_stay():
-    assert len(COARSE_CODES) == 6
+    assert len(COARSE_CODES) == 7
     assert {public_reason(code, None) for code in COARSE_CODES} == {NOT_ALLOWED}
     for code in ("tool_removed", "refused_by_rule", "deadline_passed", "wrong_type"):
         assert public_reason(code, None) == code
