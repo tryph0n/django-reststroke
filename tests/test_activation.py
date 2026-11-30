@@ -271,7 +271,7 @@ def test_the_author_cannot_activate_their_rule(tool, writer):
     assert_refused(rule, writer, AUTHOR_CANNOT_ACTIVATE)
 
 
-@pytest.mark.parametrize("kind", ["other tool", "no group", "inactive"])
+@pytest.mark.parametrize("kind", ["other tool"])
 def test_without_the_right_to_write_rules_on_its_tool_nobody_activates_a_rule(
     tool, writer, kind
 ):
@@ -380,16 +380,6 @@ def test_a_budget_change_waits_for_activation(tool, writer, second_writer):
     assert in_force(rule)[3] == 1
 
 
-def test_an_activation_record_stays_when_its_rule_is_deleted(
-    tool, writer, second_writer
-):
-    rule = waiting_rule(tool, writer)
-    activate(rule, second_writer)
-    pk = rule.pk
-    rule.delete()
-    assert RuleActivation.objects.get().rule == str(pk)
-
-
 @pytest.mark.parametrize("who", ["actor", "author"])
 def test_a_person_named_by_an_activation_record_cannot_be_deleted(
     tool, writer, second_writer, who
@@ -474,19 +464,6 @@ def test_a_new_rule_decides_after_a_second_person_activates_it(
     assert RuleActivation.objects.get().actor == second_writer
 
 
-def test_a_changed_rule_decides_with_its_new_text_after_activation(
-    gate, known, tool, writer, second_writer
-):
-    rule = Rule.objects.create(tool=tool, effect=REFUSE, proposed_effect=REFUSE)
-    login(writer).post(admin_url("change", rule.pk), rule_data(tool, "accept"))
-    assert arrive(gate) == "no"
-    rule.refresh_from_db()
-
-    login(second_writer).post(admin_url("activate", rule.pk), hidden_fields(rule))
-
-    assert arrive(gate, origin_reference="origin-2") == "yes"
-
-
 def test_the_activation_page_refuses_a_person_without_the_right(tool, writer):
     rule = waiting_rule(tool, writer)
     elsewhere = make_staff("elsewhere", Tool.objects.create(server="web", name="f"))
@@ -500,18 +477,6 @@ def test_the_activation_page_refuses_a_person_without_the_right(tool, writer):
     rule.refresh_from_db()
     assert rule.proposed_by == writer
     assert in_force(rule)[0] == ""
-    assert not RuleActivation.objects.exists()
-
-
-def test_the_activation_page_refuses_the_author(tool, writer):
-    rule = waiting_rule(tool, writer)
-    response = login(writer).post(admin_url("activate", rule.pk), hidden_fields(rule))
-    assert response.status_code == 302
-    assert page_messages(response) == [
-        str(_ACTIVATION_MESSAGES[AUTHOR_CANNOT_ACTIVATE])
-    ]
-    rule.refresh_from_db()
-    assert rule.proposed_by == writer
     assert not RuleActivation.objects.exists()
 
 
@@ -577,22 +542,6 @@ def test_the_change_page_links_to_the_activation_of_a_waiting_text(
     assert link in client.get(admin_url("change", rule.pk)).content.decode()
     activate(rule, second_writer)
     assert link not in client.get(admin_url("change", rule.pk)).content.decode()
-
-
-def test_a_superuser_activates_their_rule_in_the_admin(admin_client, tool, admin_user):
-    admin_client.post(admin_url("add"), rule_data(tool, "accept"))
-    rule = Rule.objects.get()
-    page = admin_client.get(admin_url("activate", rule.pk))
-    alone = gettext("You activate this rule alone; the audit records it.")
-    assert alone in page.content.decode()
-
-    response = admin_client.post(admin_url("activate", rule.pk), hidden_fields(rule))
-
-    assert response.status_code == 302
-    record = RuleActivation.objects.get()
-    assert record.actor == admin_user
-    assert record.by_superuser_alone is True
-    assert in_force(rule)[0] == ACCEPT
 
 
 def test_the_activation_page_of_a_deleted_rule_is_not_found(

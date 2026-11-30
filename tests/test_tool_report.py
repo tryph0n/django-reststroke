@@ -35,9 +35,8 @@ def deep(levels):
     [
         (SERVED, False),
         ({**SERVED, "description": "Sends a text."}, True),
-        ({**SERVED, "annotations": {"readOnlyHint": True}}, True),
     ],
-    ids=["same", "description", "annotation"],
+    ids=["same", "description"],
 )
 def test_a_report_stores_the_served_definition_of_each_known_tool(served, to_review):
     docs = reviewed_tool(

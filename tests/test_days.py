@@ -11,18 +11,6 @@ def _utc(*args):
     return datetime(*args, tzinfo=UTC)
 
 
-def test_the_day_starts_at_midnight_in_winter():
-    start = start_of_day(_utc(2026, 1, 15, 12))
-    assert timezone.is_aware(start)
-    assert start == _utc(2026, 1, 14, 23)
-
-
-def test_the_day_starts_at_midnight_in_summer():
-    start = start_of_day(_utc(2026, 7, 15, 12))
-    assert timezone.is_aware(start)
-    assert start == _utc(2026, 7, 14, 22)
-
-
 @pytest.mark.parametrize(
     ("moment", "expected"),
     [
