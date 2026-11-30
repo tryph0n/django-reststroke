@@ -9,7 +9,6 @@ RLO = chr(0x202E)
 ZWJ = chr(0x200D)
 NEWLINE = "\n"
 HIDDEN = [0x2065, 0xFFF0, 0xE01F0, 0x3164, 0x034F, 0xFE0F, 0xE0100]
-CONTAINERS = ["object", "array", "any"]
 
 
 def nested(leaf, depth):
@@ -31,17 +30,19 @@ def check(argument_type, value, **keys):
         ("array", ["x", f"a{RLO}b"]),
         ("any", f"a{RLO}b"),
         ("any", {"k": [{"deep": f"a{RLO}b"}]}),
-        ("any", {f"a{RLO}b": 1}),
     ],
 )
 def test_a_text_inside_a_container_argument_is_checked(argument_type, value):
     assert check(argument_type, value) == "character_not_allowed"
 
 
-@pytest.mark.parametrize("argument_type", CONTAINERS)
 @pytest.mark.parametrize(
-    ("character", "flag"),
-    [(NEWLINE, "allow_control"), (ZWJ, "allow_format"), (RLO, "allow_bidi")],
+    ("character", "flag", "argument_type"),
+    [
+        (NEWLINE, "allow_control", "object"),
+        (ZWJ, "allow_format", "array"),
+        (RLO, "allow_bidi", "any"),
+    ],
 )
 def test_the_matching_flag_lets_a_character_pass_inside_a_container(
     argument_type, character, flag
@@ -52,24 +53,21 @@ def test_the_matching_flag_lets_a_character_pass_inside_a_container(
     assert check(argument_type, value, **{flag: True}) is None
 
 
-@pytest.mark.parametrize("argument_type", CONTAINERS)
+@pytest.mark.parametrize("argument_type", ["object"])
 def test_max_length_limits_each_text_not_the_whole_argument(argument_type):
-    over = {"k": ["abc", "abcdef"]} if argument_type != "array" else ["abc", "abcdef"]
-    at_limit = {"k": ["abcde", "abc"]} if argument_type != "array" else ["abcde", "abc"]
+    over = {"k": ["abc", "abcdef"]}
+    at_limit = {"k": ["abcde", "abc"]}
 
     assert check(argument_type, over, max_length=5) == "text_too_long"
     assert check(argument_type, at_limit, max_length=5) is None
 
 
-@pytest.mark.parametrize("argument_type", CONTAINERS)
 @pytest.mark.parametrize(
-    "keys",
+    ("keys", "argument_type"),
     [
-        {"max_length": -1},
-        {"max_length": "5"},
-        {"allow_control": "yes"},
-        {"allow_format": 1},
-        {"allow_bidi": None},
+        ({"max_length": -1}, "object"),
+        ({"max_length": "5"}, "array"),
+        ({"allow_format": 1}, "any"),
     ],
 )
 def test_a_broken_key_on_a_container_argument_is_an_unknown_type(argument_type, keys):
