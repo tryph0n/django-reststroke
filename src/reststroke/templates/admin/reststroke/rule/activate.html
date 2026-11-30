@@ -20,6 +20,8 @@
     <tr><th>{% translate "argument name" %}</th><td>{{ rule.argument }}</td><td>{{ rule.proposed_argument }}</td></tr>
     <tr><th>{% translate "argument value" %}</th><td>{{ rule.value }}</td><td>{{ rule.proposed_value }}</td></tr>
     <tr><th>{% translate "daily budget" %}</th><td>{{ rule.daily_budget|default_if_none:"" }}</td><td>{{ rule.proposed_daily_budget|default_if_none:"" }}</td></tr>
+    <tr><th>{% translate "start date" %}</th><td>{{ rule.start_date|default_if_none:"" }}</td><td>{{ rule.proposed_start_date|default_if_none:"" }}</td></tr>
+    <tr><th>{% translate "end date" %}</th><td>{{ rule.end_date|default_if_none:"" }}</td><td>{{ rule.proposed_end_date|default_if_none:"" }}</td></tr>
   </tbody>
 </table>
 {% if not second_person_needed %}
@@ -29,6 +31,8 @@
   <input type="hidden" name="argument" value="{{ rule.proposed_argument }}">
   <input type="hidden" name="value" value="{{ rule.proposed_value }}">
   <input type="hidden" name="daily_budget" value="{{ rule.proposed_daily_budget|default_if_none:'' }}">
+  <input type="hidden" name="start_date" value="{{ rule.proposed_start_date|date:'Y-m-d' }}">
+  <input type="hidden" name="end_date" value="{{ rule.proposed_end_date|date:'Y-m-d' }}">
   <input type="submit" class="default" value="{% translate 'Activate' %}">
 </form>
 {% endif %}

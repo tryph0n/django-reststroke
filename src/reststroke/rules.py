@@ -1,6 +1,7 @@
 """The answer of the rules of a tool to a call that arrives."""
 
 from collections.abc import Collection, Sequence
+from datetime import date
 from typing import NamedTuple
 
 from reststroke.models import Rule
@@ -44,17 +45,28 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
     return _Result.MATCH if value == rule.value else _Result.NO_MATCH
 
 
+def _in_dates(rule: Rule, today: date) -> bool:
+    """Return whether ``today`` is between the dates of the rule, both included."""
+    return (rule.start_date is None or rule.start_date <= today) and (
+        rule.end_date is None or today <= rule.end_date
+    )
+
+
 def evaluate_rules(
     rules: Sequence[Rule],
     arguments: dict[str, object],
     used_up: Collection[int],
+    today: date,
     *,
     sends_data_out: bool,
     to_review: bool,
 ) -> RuleOutcome:
     """Return the outcome of the rules of a tool for the arguments of a call.
 
-    ``rules`` are in pk order. The strictest outcome wins: a matching "refuse",
+    ``rules`` are in pk order. A rule has no effect outside its dates: on a day
+    before its start date or after its end date, both included, it is as if it
+    were not in ``rules`` (it cannot match, fail or be cited). ``today`` is the
+    day of the call in the default time zone (#193). The strictest outcome wins: a matching "refuse",
     then a failed rule of any effect (the call waits, so "accept" never passes
     on a failure), then a matching "ask", then a matching "accept"; else the
     call waits and no rule is cited. A matching "accept" on a tool marked
@@ -65,7 +77,9 @@ def evaluate_rules(
     person must read (#187). The cited rule is the first of its kind in
     ``rules``. No database access.
     """
-    results = [(rule, _result(rule, arguments)) for rule in rules]
+    results = [
+        (rule, _result(rule, arguments)) for rule in rules if _in_dates(rule, today)
+    ]
 
     def first(effect: str | None, result: str) -> Rule | None:
         for rule, outcome in results:

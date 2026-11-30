@@ -34,7 +34,7 @@ from reststroke.rights import (
 )
 from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
 from reststroke.statuses import CallStatus
-from reststroke.utils.days import start_of_day
+from reststroke.utils.days import day_of, start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
@@ -135,8 +135,9 @@ def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
     """Lock the "accept" rules that have a daily budget and count their use today.
 
     Each such rule is read again under the lock, and that row replaces its first
-    read. So the text, the budget and the version that decide the call come from
-    one row (#192), and the budget is the one in force at the lock (#131).
+    read. So the text, the budget, the dates and the version that decide the call
+    come from one row (#192, #193), and the budget is the one in force at the
+    lock (#131).
 
     Args:
         rules: The rules of the tool, in pk order, read with no lock.
@@ -255,7 +256,9 @@ def receive_call(
     at the same moment cannot both pass the last call of a budget (#131). Each
     of these rules is read again under the lock, and that row decides and is
     cited with its version, so the cited version is the text that decided
-    (#192). An ``ArrivalError`` stores nothing: it is also the answer to a name
+    (#192). A rule outside its dates has no effect (#193): the day is the day of
+    the arrival in the default time zone, and the dates are those of the locked
+    row. An ``ArrivalError`` stores nothing: it is also the answer to a name
     or a reference with U+0000 or a surrogate code point (#178). The same characters
     in an argument refuse the call, which is stored with a visible mark in
     place of each; in the message, the justification and the evidence they are
@@ -306,6 +309,7 @@ def receive_call(
                 rules,
                 call_arguments,
                 used_up,
+                day_of(timezone.now()),
                 sends_data_out=found_tool.sends_data_out,
                 to_review=found_tool.to_review,
             )

@@ -811,10 +811,12 @@ class Rule(models.Model):
     person. An empty argument covers every call to the tool. Else the rule
     covers the calls whose argument has this name and exactly this text. An
     "accept" rule may have a daily budget: past it, each call waits for a
-    person.
+    person. A rule may have a start date and an end date (#193): outside them
+    it has no effect. Both dates are included, and a day is a day of the
+    default time zone (``TIME_ZONE``), as for the daily budget.
 
     A rule holds two texts (#133). The text in force (``effect``, ``argument``,
-    ``value``, ``daily_budget``) is the only one that decides calls; a rule
+    ``value``, ``daily_budget``, ``start_date``, ``end_date``) is the only one that decides calls; a rule
     never activated has an empty ``effect`` and decides nothing. ``version`` is
     the number of the text in force (#192): 0 before the first activation. The
     waiting text (the ``proposed_`` fields) is what the admin writes, and
@@ -859,6 +861,12 @@ class Rule(models.Model):
         blank=True,
         editable=False,
     )
+    start_date = models.DateField(
+        _("start date in force"), null=True, blank=True, editable=False
+    )
+    end_date = models.DateField(
+        _("end date in force"), null=True, blank=True, editable=False
+    )
     version = models.PositiveIntegerField(
         _("version in force"), default=0, editable=False
     )
@@ -885,6 +893,24 @@ class Rule(models.Model):
             "Leave empty for no limit. Past this number of calls accepted by this "
             "rule since midnight (time zone of the host), each call waits for a "
             "person."
+        ),
+    )
+    proposed_start_date = models.DateField(
+        _("start date"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no start. The rule has no effect before this day. "
+            "The day is a day of the time zone of the host, and it is included."
+        ),
+    )
+    proposed_end_date = models.DateField(
+        _("end date"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no end. The rule has no effect after this day. "
+            "The day is a day of the time zone of the host, and it is included."
         ),
     )
     proposed_by = models.ForeignKey(
@@ -918,7 +944,8 @@ class Rule(models.Model):
     def clean(self) -> None:
         """Refuse a waiting value with no argument name, "accept" on a marked tool.
 
-        Also refuse a waiting daily budget on a rule that does not accept.
+        Also refuse a waiting daily budget on a rule that does not accept, and
+        a waiting end date before the waiting start date.
         """
         errors = {}
         if self.proposed_value and not self.proposed_argument:
@@ -937,6 +964,14 @@ class Rule(models.Model):
         ):
             errors["proposed_daily_budget"] = _(
                 'Only an "accept" rule has a daily budget.'
+            )
+        if (
+            self.proposed_start_date is not None
+            and self.proposed_end_date is not None
+            and self.proposed_end_date < self.proposed_start_date
+        ):
+            errors["proposed_end_date"] = _(
+                "The end date cannot be before the start date."
             )
         if errors:
             raise ValidationError(errors)
@@ -1008,6 +1043,8 @@ class RuleVersion(_AppendOnlyModel):
     argument = models.CharField(_("argument name"), max_length=255, blank=True)
     value = models.CharField(_("argument value"), max_length=255, blank=True)
     daily_budget = models.PositiveIntegerField(_("daily budget"), null=True, blank=True)
+    start_date = models.DateField(_("start date"), null=True, blank=True)
+    end_date = models.DateField(_("end date"), null=True, blank=True)
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

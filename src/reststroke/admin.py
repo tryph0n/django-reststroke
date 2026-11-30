@@ -229,14 +229,26 @@ class _ActivationForm(forms.Form):
     argument = forms.CharField(strip=False, required=False)
     value = forms.CharField(strip=False, required=False)
     daily_budget = forms.IntegerField(min_value=0, required=False)
+    start_date = forms.DateField(required=False)
+    end_date = forms.DateField(required=False)
 
 
-_IN_FORCE_FIELDS = ("version", "effect", "argument", "value", "daily_budget")
+_IN_FORCE_FIELDS = (
+    "version",
+    "effect",
+    "argument",
+    "value",
+    "daily_budget",
+    "start_date",
+    "end_date",
+)
 _PROPOSED_FIELDS = (
     "proposed_effect",
     "proposed_argument",
     "proposed_value",
     "proposed_daily_budget",
+    "proposed_start_date",
+    "proposed_end_date",
 )
 
 
@@ -258,6 +270,8 @@ class RuleAdmin(admin.ModelAdmin):
         "argument",
         "value",
         "daily_budget",
+        "start_date",
+        "end_date",
         "created_at",
     )
     list_filter = ("effect", "tool")
@@ -1116,6 +1130,8 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         "argument",
         "value",
         "daily_budget",
+        "start_date",
+        "end_date",
         "author",
     )
     list_filter = ("effect", "created_at")

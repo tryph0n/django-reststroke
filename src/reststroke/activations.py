@@ -1,5 +1,7 @@
 """The activation of the waiting text of a rule by a second person (#133)."""
 
+from datetime import date
+
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
@@ -32,6 +34,8 @@ def activate_rule(
     argument: str,
     value: str,
     daily_budget: int | None,
+    start_date: date | None = None,
+    end_date: date | None = None,
 ) -> RuleActivation:
     """Make the waiting text of the rule the text in force, and return the record.
 
@@ -39,7 +43,8 @@ def activate_rule(
     time only one counts. The right is checked first, then that a text waits,
     then that the user is not its author (a superuser may be), then that the
     waiting text is the one that the user saw: ``effect``, ``argument``,
-    ``value`` and ``daily_budget`` are that text (CWE-367). The change of the
+    ``value``, ``daily_budget``, ``start_date`` and ``end_date`` are that text
+    (CWE-367). The change of the
     rule and its record are in one transaction. A refusal writes nothing and
     raises ``ActivationRefused``. The text in force becomes the next version of
     the rule, kept in a ``RuleVersion``, and the record cites that version
@@ -58,6 +63,8 @@ def activate_rule(
             or argument != locked.proposed_argument
             or value != locked.proposed_value
             or daily_budget != locked.proposed_daily_budget
+            or start_date != locked.proposed_start_date
+            or end_date != locked.proposed_end_date
         ):
             raise ActivationRefused(TEXT_CHANGED)
         author_id = locked.proposed_by_id
@@ -65,6 +72,8 @@ def activate_rule(
         locked.argument = locked.proposed_argument
         locked.value = locked.proposed_value
         locked.daily_budget = locked.proposed_daily_budget
+        locked.start_date = locked.proposed_start_date
+        locked.end_date = locked.proposed_end_date
         locked.proposed_by = None
         locked.version += 1
         locked.save(
@@ -73,6 +82,8 @@ def activate_rule(
                 "argument",
                 "value",
                 "daily_budget",
+                "start_date",
+                "end_date",
                 "proposed_by",
                 "version",
             ]
@@ -84,6 +95,8 @@ def activate_rule(
             argument=locked.argument,
             value=locked.value,
             daily_budget=locked.daily_budget,
+            start_date=locked.start_date,
+            end_date=locked.end_date,
             author_id=author_id,
         )
         return RuleActivation.objects.create(
