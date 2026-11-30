@@ -406,17 +406,18 @@ class RuleAdmin(admin.ModelAdmin):
 
 @admin.register(Tool)
 class ToolAdmin(admin.ModelAdmin):
-    """Sets and removes the mark "sends data out" on the tools.
+    """Sets the mark "sends data out" and the declaration of the arguments.
 
     The model permissions are not enough: a person also needs the right to
     write rules on the tool, because removing the mark lets an "accept" rule
-    apply. Only the mark changes; no tool is added or deleted here, and each
-    change of the mark is recorded with its actor. No bulk action.
+    apply. A broken declaration is refused with what breaks it
+    (``Tool.clean()``, #187). No tool is added or deleted here, and each change
+    of the mark is recorded with its actor. No bulk action.
     """
 
     actions = None
     fields = ("server", "name", "arguments", "sends_data_out", "created_at")
-    readonly_fields = ("server", "name", "arguments", "created_at")
+    readonly_fields = ("server", "name", "created_at")
     list_display = ("server", "name", "sends_data_out", "created_at")
     list_filter = ("sends_data_out", "server")
 

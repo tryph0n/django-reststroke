@@ -80,14 +80,14 @@ def test_the_function_of_the_host_gets_the_requester_and_the_target(tool):
     "declared", [{"type": "integer", "target": True}, {"type": "string", "target": 1}]
 )
 def test_a_broken_target_declaration_refuses_the_call(tool, declared):
-    tool.arguments = {"record": declared}
-    tool.save()
+    # The save refuses a broken declaration (#187); a bulk update skips it.
+    Tool.objects.filter(pk=tool.pk).update(arguments={"record": declared})
     make_requester(tool)
 
     call = arrive({"record": "known"})
 
     assert call.audit_entries.get().reason_code == "unknown_type"
 
-    tool.arguments = {"record": {**declared, "required": False}}
-    tool.save()
+    optional = {"record": {**declared, "required": False}}
+    Tool.objects.filter(pk=tool.pk).update(arguments=optional)
     assert arrive({}).status != CallStatus.REFUSED

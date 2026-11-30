@@ -109,9 +109,9 @@ def test_a_superuser_sets_the_mark_on_any_tool(admin_client, tool):
     assert ToolMarkEntry.objects.count() == 1
 
 
-def test_the_tool_admin_changes_only_the_mark(client, writer, tool):
+def test_the_tool_admin_does_not_change_the_server_or_the_name(client, writer, tool):
     client.force_login(writer)
-    response = _post(client, tool, True, server="other", name="renamed", arguments="1")
+    response = _post(client, tool, True, server="other", name="renamed")
     assert response.status_code == 302
     tool.refresh_from_db()
     assert (tool.server, tool.name, tool.arguments) == ("docs", "search", {})

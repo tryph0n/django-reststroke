@@ -1,3 +1,4 @@
+import json
 import threading
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -364,7 +365,7 @@ def test_a_mark_set_in_the_admin_stops_an_existing_accept_rule(
     make_rule(tool, ACCEPT)
     response = admin_client.post(
         reverse("admin:reststroke_tool_change", args=[tool.pk]),
-        {"server": "docs", "name": "search", "arguments": "{}", "sends_data_out": "on"},
+        {"arguments": json.dumps(OPEN), "sends_data_out": "on"},
     )
     assert response.status_code == 302
 

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 07:27+0000\n"
+"POT-Creation-Date: 2026-11-30 09:25+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -541,6 +541,40 @@ msgstr "En attente"
 
 msgid "Activate"
 msgstr "Activer"
+
+msgid ""
+"The declaration has U+0000 or a surrogate code point, which cannot be stored."
+msgstr ""
+"La déclaration contient U+0000 ou un point de code de substitution, qui ne "
+"peut pas être enregistré."
+
+msgid ""
+"The declaration must be an object that maps each argument name to its "
+"declaration."
+msgstr ""
+"La déclaration doit être un objet qui associe à chaque nom d'argument sa "
+"déclaration."
+
+#, python-format
+msgid "Argument \"%(name)s\": its declaration must be an object."
+msgstr "Argument « %(name)s » : sa déclaration doit être un objet."
+
+#, python-format
+msgid "Argument \"%(name)s\": the type must be one of %(types)s."
+msgstr "Argument « %(name)s » : le type doit être l'un de %(types)s."
+
+#, python-format
+msgid "Argument \"%(name)s\": the type %(type)s does not take the key %(key)s."
+msgstr "Argument « %(name)s » : le type %(type)s n'accepte pas la clé %(key)s."
+
+#, python-format
+msgid "Argument \"%(name)s\": %(key)s must be true or false."
+msgstr "Argument « %(name)s » : %(key)s doit valoir true ou false."
+
+#, python-format
+msgid "Argument \"%(name)s\": max_length must be an integer of 0 or more."
+msgstr ""
+"Argument « %(name)s » : max_length doit être un entier supérieur ou égal à 0."
 
 msgid "Refused by a rule"
 msgstr "Refusé par une règle"

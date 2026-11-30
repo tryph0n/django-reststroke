@@ -24,6 +24,7 @@ from reststroke.statuses import (
     Transitions,
     check_transition,
 )
+from reststroke.utils.declaration import declaration_errors
 from reststroke.utils.fingerprint import compute_fingerprint
 from reststroke.utils.keys import key_hash, make_key
 
@@ -237,6 +238,24 @@ class Tool(models.Model):
 
     def __str__(self) -> str:
         return f"{self.server}/{self.name}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the tool, or raise ``ValidationError`` on a broken declaration.
+
+        A save that writes the declaration checks it, so code that saves a tool
+        gets the same refusal as a person in the admin (#187).
+        ``QuerySet.update`` skips this method, as it skips every ``save()``.
+        """
+        fields = kwargs.get("update_fields")
+        if fields is None or "arguments" in fields:
+            self.clean()
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        """Refuse a broken declaration of the arguments, with what breaks it."""
+        errors = declaration_errors(self.arguments)
+        if errors:
+            raise ValidationError({"arguments": errors})
 
 
 class ToolMarkEntry(_AppendOnlyModel):
