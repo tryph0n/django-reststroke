@@ -287,12 +287,15 @@ def read_the_list_while_the_page_of_the_agent_is_saved(admin_client, agent, read
     thread.start()
     assert first_read.wait(timeout=10)
     requester = get_user_model().objects.get(username="requester")
-    response = admin_client.post(
-        reverse("admin:reststroke_agent_change", args=[agent.pk]),
-        {"name": agent.name, "is_active": "on", "requesters": [requester.pk]},
-    )
-    go_on.set()
+    try:
+        response = admin_client.post(
+            reverse("admin:reststroke_agent_change", args=[agent.pk]),
+            {"name": agent.name, "is_active": "on", "requesters": [requester.pk]},
+        )
+    finally:
+        go_on.set()
     thread.join(timeout=30)
+    assert not thread.is_alive()
     assert response.status_code == 302
     assert "error" not in result, result
     return result["value"]
@@ -337,10 +340,7 @@ def test_the_forward_takes_no_lock_other_than_the_lock_of_the_call(tool):
         _, passed = forward_call(str(call.pk))
 
     assert passed
-    locking = [
-        q["sql"]
-        for q in captured
-        if any(lock in q["sql"] for lock in ("FOR UPDATE", "FOR NO KEY UPDATE"))
-    ]
+    locks = ("FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE", "FOR KEY SHARE")
+    locking = [q["sql"] for q in captured if any(lock in q["sql"] for lock in locks)]
     assert locking
-    assert all('FROM "reststroke_call"' in sql for sql in locking)
+    assert all('FROM "reststroke_call"' in sql and "JOIN" not in sql for sql in locking)
