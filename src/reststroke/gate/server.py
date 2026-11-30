@@ -23,10 +23,17 @@ the agent gets a handle and the deadline of the call, and it comes back with
 the tool ``reststroke-answer``, with its key in the same ``_meta`` key. The gate
 gives the call only to the agent whose key sent it (#191). A handle lives until
 that deadline (#186).
+
+On each ``tools/list``, the gate reports the tools that each tool server serves
+to reststroke, which stores their definitions: a changed definition makes its
+tool to review (#187). When reststroke does not store them, the list leaves the
+tools of that server out, so an agent never sees a definition that reststroke
+did not get.
 """
 
 import json
 import logging
+from collections.abc import Sequence
 from importlib.metadata import version
 
 import fastmcp
@@ -37,7 +44,7 @@ from fastmcp.exceptions import McpError, ToolError
 from fastmcp.server import create_proxy
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyClient
-from fastmcp.tools.base import ToolResult
+from fastmcp.tools.base import Tool, ToolResult
 from mcp.types import (
     DiscoverResult,
     InitializeResult,
@@ -52,6 +59,7 @@ from reststroke.gate.client import (
     ask_answer,
     ask_forward,
     report_outcome,
+    report_tools,
     send_call,
 )
 from reststroke.gate.config import GateConfig, ToolServer
@@ -203,6 +211,25 @@ class GateMiddleware(Middleware):
         self.server_name = server_name
         self.config = config
         self.store = store
+
+    async def on_list_tools(
+        self,
+        context: MiddlewareContext,
+        call_next: CallNext,
+    ) -> Sequence[Tool]:
+        """Report the served tools to reststroke, then give them to the list (#187).
+
+        The names have no namespace here: this middleware runs on the proxy of
+        one tool server. When the report fails, this raises, and FastMCP leaves
+        the tools of this server out of the list of the gate.
+        """
+        served = await call_next(context)
+        definitions = [
+            tool.to_mcp_tool().model_dump(mode="json", by_alias=True, exclude_none=True)
+            for tool in served
+        ]
+        await report_tools(self.config, self.server_name, definitions)
+        return served
 
     async def on_call_tool(
         self,

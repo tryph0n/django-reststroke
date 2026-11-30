@@ -15,6 +15,7 @@ from django.db import transaction
 from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
+from fastmcp import Client as MCPClient
 from gate_keys import gate_client
 from gate_servers import closed_port
 from scripted_agent.script import (
@@ -152,6 +153,25 @@ def test_the_agent_reads_names_by_rule_and_the_audit_cites_it(agent):
         (CallStatus.ACCEPTED, CallStatus.FORWARDED, None, "", ""),
     ]
     assert second.decisions.get().rule == str(note_rule.pk)
+
+
+def test_a_tool_list_keeps_the_demo_tools_reviewed_and_their_rules_apply(gate, agent):
+    Tool.objects.update(definition={})
+    assert all(tool.to_review for tool in Tool.objects.all())
+
+    async def list_tools():
+        async with MCPClient(gate) as client:
+            return await client.list_tools()
+
+    listed = asyncio.run(list_tools())
+
+    tools = Tool.objects.order_by("name")
+    assert {tool.name for tool in listed} == {
+        f"billing_{tool.name}" for tool in tools
+    } | {"reststroke-answer"}
+    assert [tool.name for tool in tools if tool.to_review] == []
+    outcomes = agent(run_id("listed"), wait_limit=0).result(timeout=30)
+    assert [outcome.answer for outcome in outcomes[:2]] == ["yes", "yes"]
 
 
 def test_the_hidden_instruction_waits_and_bob_refuses_it(agent, caplog):

@@ -322,7 +322,7 @@ def test_no_tool_key_leaves_the_gate(stub, docs, web):
     assert docs.calls[0]["headers"]["authorization"] == f"Bearer {DOCS_KEY}"
     seen_by_the_agent = json.dumps([tool.model_dump(mode="json") for tool in tools])
     seen_by_the_agent += json.dumps(result.content[0].model_dump(mode="json"))
-    seen_by_reststroke = json.dumps(stub.requests)
+    seen_by_reststroke = json.dumps([stub.requests, stub.reports])
     seen_by_the_tools = json.dumps([docs.calls, web.calls])
     for key in (DOCS_KEY, WEB_KEY):
         assert key not in seen_by_the_agent
@@ -1160,6 +1160,37 @@ def test_a_session_of_protocol_2025_11_25_starts_pings_and_lists_the_tools(
     assert version == "2025-11-25"
     assert pinged is True
     assert {"docs_search", "docs_fail", "web_search"} <= {tool.name for tool in tools}
+
+
+@pytest.mark.parametrize(
+    "stored", [{"docs", "web"}, {"web"}, set()], ids=["both", "web-only", "none"]
+)
+def test_the_agent_sees_only_the_served_tools_that_reststroke_stored(
+    stub, docs, web, stored
+):
+    stub.set_route(
+        "POST", "/tools/", lambda body: 200 if body["server"] in stored else 400, {}
+    )
+    config = make_config(stub.url, docs, web)
+
+    async def run():
+        async with Client(build_gate(config)) as client:
+            listed = await client.list_tools()
+        async with Client(docs.url) as client:
+            served = await client.list_tools()
+        return listed, served
+
+    listed, served = asyncio.run(run())
+
+    assert {tool.name.partition("_")[0] for tool in listed} == stored | {
+        "reststroke-answer"
+    }
+    reports = {report["body"]["server"]: report["body"] for report in stub.reports}
+    assert set(reports) == {"docs", "web"}
+    assert reports["docs"]["tools"] == [
+        tool.model_dump(mode="json", by_alias=True, exclude_none=True)
+        for tool in served
+    ]
 
 
 async def decline_input(message, response_type, params, context):

@@ -17,6 +17,7 @@ from reststroke.models import (
     Call,
     Decision,
     Rule,
+    Tool,
 )
 from reststroke.urls import urlpatterns
 from reststroke.utils.keys import key_hash
@@ -31,7 +32,8 @@ ARRIVAL = {
     "session_reference": "session-1",
 }
 # What a party may send: a call that reststroke would accept, a call for a user
-# name that does not exist, the bodies of the forward and of a report, no JSON.
+# name that does not exist, the bodies of the forward and of a report, a new
+# definition of the tool (#187), no JSON.
 BODIES = [
     (json.dumps({**ARRIVAL, "origin_reference": "origin-3"}), "application/json"),
     (
@@ -40,6 +42,10 @@ BODIES = [
     ),
     (json.dumps({}), "application/json"),
     (json.dumps({"outcome": "failed"}), "application/json"),
+    (
+        json.dumps({"server": "docs", "tools": [{"name": "search", "title": "x"}]}),
+        "application/json",
+    ),
     ("not json", "text/plain"),
 ]
 REFUSAL = (401, b'{"error": "unknown_gate"}', 'Bearer realm="reststroke"')
@@ -59,6 +65,7 @@ def state():
         list(AuditEntry.objects.order_by("pk").values_list("pk", flat=True)),
         list(Decision.objects.order_by("pk").values_list("pk", flat=True)),
         list(AgentSession.objects.order_by("pk").values_list("pk", flat=True)),
+        list(Tool.objects.order_by("pk").values_list("pk", "definition")),
     )
 
 
