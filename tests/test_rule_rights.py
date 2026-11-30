@@ -68,6 +68,7 @@ def _data(tool, effect="accept", argument="", value="", daily_budget=""):
         "proposed_argument": argument,
         "proposed_value": value,
         "proposed_daily_budget": daily_budget,
+        "proposed_mode": "active",
     }
 
 

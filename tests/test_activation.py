@@ -94,6 +94,7 @@ def rule_data(tool, effect="accept", argument="", value="", daily_budget=""):
         "proposed_argument": argument,
         "proposed_value": value,
         "proposed_daily_budget": daily_budget,
+        "proposed_mode": "active",
     }
 
 
@@ -231,6 +232,7 @@ def assert_refused(rule, user, code, **seen):
                     "daily_budget": rule.proposed_daily_budget,
                     "start_date": rule.proposed_start_date,
                     "end_date": rule.proposed_end_date,
+                    "mode": rule.proposed_mode,
                     **seen,
                 },
             )
@@ -308,6 +310,7 @@ def test_an_activation_with_nothing_waiting_is_refused(tool, writer, second_writ
         pytest.param({"daily_budget": 9}, id="daily_budget"),
         pytest.param({"start_date": date(2026, 7, 11)}, id="start_date"),
         pytest.param({"end_date": date(2026, 7, 13)}, id="end_date"),
+        pytest.param({"mode": "observation"}, id="mode"),
         pytest.param({}, id="dates omitted"),
     ],
 )
@@ -448,6 +451,7 @@ def hidden_fields(rule):
         "argument": rule.proposed_argument,
         "value": rule.proposed_value,
         "daily_budget": rule.proposed_daily_budget or "",
+        "mode": rule.proposed_mode,
     }
 
 

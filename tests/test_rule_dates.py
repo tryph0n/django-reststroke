@@ -89,6 +89,7 @@ def activate(rule, user, **seen):
             "daily_budget": rule.proposed_daily_budget,
             "start_date": rule.proposed_start_date,
             "end_date": rule.proposed_end_date,
+            "mode": rule.proposed_mode,
             **seen,
         },
     )
@@ -269,6 +270,7 @@ def rule_form(tool, **changes):
         "proposed_daily_budget": "",
         "proposed_start_date": "",
         "proposed_end_date": "",
+        "proposed_mode": "active",
         **changes,
     }
 

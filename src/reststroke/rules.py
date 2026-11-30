@@ -18,6 +18,17 @@ SENDS_DATA_OUT = "sends_data_out"
 TOOL_TO_REVIEW = "tool_to_review"
 # An "accept" rule is past its daily budget, so a person decides.
 DAILY_BUDGET_USED_UP = "daily_budget_used_up"
+# The audit codes of a rule in observation that matched a call (#194): the
+# effect that the rule alone would have given. The call is decided as if the
+# rule were not there.
+OBSERVED_ACCEPT = "observed_accept"
+OBSERVED_REFUSE = "observed_refuse"
+OBSERVED_ASK = "observed_ask"
+OBSERVATION_CODES = {
+    Rule.Effect.ACCEPT: OBSERVED_ACCEPT,
+    Rule.Effect.REFUSE: OBSERVED_REFUSE,
+    Rule.Effect.ASK: OBSERVED_ASK,
+}
 
 
 class RuleOutcome(NamedTuple):
@@ -52,6 +63,42 @@ def _in_dates(rule: Rule, today: date) -> bool:
     )
 
 
+def _decides(rule: Rule, today: date) -> bool:
+    return rule.mode == Rule.Mode.ACTIVE and _in_dates(rule, today)
+
+
+def observed_rules(
+    rules: Sequence[Rule], arguments: dict[str, object], today: date
+) -> list[tuple[Rule, str]]:
+    """Return the rules in observation that match the call, with the audit code.
+
+    The code says what the rule alone would have given: ``observed_accept``,
+    ``observed_refuse`` or ``observed_ask``. It does not say what the call
+    would have got with the rule active: that depends on the other rules, the
+    mark of the tool, the budget and the rights, which change with time. A
+    rule outside its dates records nothing, and a rule that fails to compare
+    its argument does not match. A rule never activated has no effect and
+    records nothing. No database access.
+
+    Args:
+        rules: The rules of the tool, in pk order.
+        arguments: The arguments of the call.
+        today: The day of the call in the default time zone.
+
+    Returns:
+        The matching rules in observation, in the order of ``rules``, with their
+        codes.
+    """
+    return [
+        (rule, OBSERVATION_CODES[rule.effect])
+        for rule in rules
+        if rule.mode == Rule.Mode.OBSERVATION
+        and rule.effect in OBSERVATION_CODES
+        and _in_dates(rule, today)
+        and _result(rule, arguments) == _Result.MATCH
+    ]
+
+
 def evaluate_rules(
     rules: Sequence[Rule],
     arguments: dict[str, object],
@@ -66,7 +113,8 @@ def evaluate_rules(
     ``rules`` are in pk order. A rule has no effect outside its dates: on a day
     before its start date or after its end date, both included, it is as if it
     were not in ``rules`` (it cannot match, fail or be cited). ``today`` is the
-    day of the call in the default time zone (#193). The strictest outcome
+    day of the call in the default time zone (#193). A rule in observation is
+    left out in the same way (#194). The strictest outcome
     wins: a matching "refuse", then a failed rule of any effect (the call
     waits, so "accept" never passes on a failure), then a matching "ask", then
     a matching "accept"; else the call waits and no rule is cited. A matching
@@ -78,7 +126,7 @@ def evaluate_rules(
     its kind in ``rules``. No database access.
     """
     results = [
-        (rule, _result(rule, arguments)) for rule in rules if _in_dates(rule, today)
+        (rule, _result(rule, arguments)) for rule in rules if _decides(rule, today)
     ]
 
     def first(effect: str | None, result: str) -> Rule | None:

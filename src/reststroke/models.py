@@ -813,22 +813,28 @@ class Rule(models.Model):
     "accept" rule may have a daily budget: past it, each call waits for a
     person. A rule may have a start date and an end date (#193): outside them
     it has no effect. Both dates are included, and a day is a day of the
-    default time zone (``TIME_ZONE``), as for the daily budget.
+    default time zone (``TIME_ZONE``), as for the daily budget. A rule in
+    "observation" mode (#194) changes the answer to no call: the audit records
+    what it would have given for each call that it matches.
 
     A rule holds two texts (#133). The text in force (``effect``, ``argument``,
-    ``value``, ``daily_budget``, ``start_date``, ``end_date``) is the only one
-    that decides calls; a rule never activated has an empty ``effect`` and
-    decides nothing. ``version`` is the number of the text in force (#192): 0
-    before the first activation. The
-    waiting text (the ``proposed_`` fields) is what the admin writes, and
-    ``proposed_by`` is the person who wrote it, or None when nothing waits.
-    Only ``activations.activate_rule()`` writes the text in force.
+    ``value``, ``daily_budget``, ``start_date``, ``end_date``, ``mode``) is
+    the only one that decides calls; a rule never activated has an empty
+    ``effect`` and decides nothing. ``version`` is the number of the text in
+    force (#192): 0 before the first activation. The waiting text (the
+    ``proposed_`` fields) is what the admin writes, and ``proposed_by`` is the
+    person who wrote it, or None when nothing waits. Only
+    ``activations.activate_rule()`` writes the text in force.
     """
 
     class Effect(models.TextChoices):
         ACCEPT = "accept", pgettext_lazy("rule", "Accept")
         REFUSE = "refuse", pgettext_lazy("rule", "Refuse")
         ASK = "ask", pgettext_lazy("rule", "Ask a person")
+
+    class Mode(models.TextChoices):
+        ACTIVE = "active", pgettext_lazy("rule", "Active")
+        OBSERVATION = "observation", pgettext_lazy("rule", "Observation")
 
     tool = models.ForeignKey(
         Tool,
@@ -867,6 +873,13 @@ class Rule(models.Model):
     )
     end_date = models.DateField(
         _("end date in force"), null=True, blank=True, editable=False
+    )
+    mode = models.CharField(
+        _("mode in force"),
+        max_length=16,
+        choices=Mode.choices,
+        default=Mode.ACTIVE,
+        editable=False,
     )
     version = models.PositiveIntegerField(
         _("version in force"), default=0, editable=False
@@ -912,6 +925,16 @@ class Rule(models.Model):
         help_text=_(
             "Leave empty for no end. The rule has no effect after this day. "
             "The day is a day of the time zone of the host, and it is included."
+        ),
+    )
+    proposed_mode = models.CharField(
+        _("mode"),
+        max_length=16,
+        choices=Mode.choices,
+        default=Mode.ACTIVE,
+        help_text=_(
+            "In observation, the rule changes the answer to no call: the audit "
+            "records what it would have given."
         ),
     )
     proposed_by = models.ForeignKey(
@@ -1046,6 +1069,9 @@ class RuleVersion(_AppendOnlyModel):
     daily_budget = models.PositiveIntegerField(_("daily budget"), null=True, blank=True)
     start_date = models.DateField(_("start date"), null=True, blank=True)
     end_date = models.DateField(_("end date"), null=True, blank=True)
+    mode = models.CharField(
+        _("mode"), max_length=16, choices=Rule.Mode.choices, default=Rule.Mode.ACTIVE
+    )
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

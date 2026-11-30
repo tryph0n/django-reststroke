@@ -231,6 +231,7 @@ class _ActivationForm(forms.Form):
     daily_budget = forms.IntegerField(min_value=0, required=False)
     start_date = forms.DateField(required=False)
     end_date = forms.DateField(required=False)
+    mode = forms.ChoiceField(choices=Rule.Mode.choices)
 
 
 _IN_FORCE_FIELDS = (
@@ -241,6 +242,7 @@ _IN_FORCE_FIELDS = (
     "daily_budget",
     "start_date",
     "end_date",
+    "mode",
 )
 _PROPOSED_FIELDS = (
     "proposed_effect",
@@ -249,6 +251,7 @@ _PROPOSED_FIELDS = (
     "proposed_daily_budget",
     "proposed_start_date",
     "proposed_end_date",
+    "proposed_mode",
 )
 
 
@@ -272,9 +275,10 @@ class RuleAdmin(admin.ModelAdmin):
         "daily_budget",
         "start_date",
         "end_date",
+        "mode",
         "created_at",
     )
-    list_filter = ("effect", "tool")
+    list_filter = ("effect", "mode", "tool")
 
     @admin.display(description=_("state"))
     def state(self, obj: Rule) -> str:
@@ -1132,9 +1136,10 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         "daily_budget",
         "start_date",
         "end_date",
+        "mode",
         "author",
     )
-    list_filter = ("effect", "created_at")
+    list_filter = ("effect", "mode", "created_at")
     list_select_related = ("author",)
 
 

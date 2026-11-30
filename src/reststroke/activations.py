@@ -36,6 +36,7 @@ def activate_rule(
     daily_budget: int | None,
     start_date: date | None = None,
     end_date: date | None = None,
+    mode: str = Rule.Mode.ACTIVE,
 ) -> RuleActivation:
     """Make the waiting text of the rule the text in force, and return the record.
 
@@ -43,8 +44,8 @@ def activate_rule(
     time only one counts. The right is checked first, then that a text waits,
     then that the user is not its author (a superuser may be), then that the
     waiting text is the one that the user saw: ``effect``, ``argument``,
-    ``value``, ``daily_budget``, ``start_date`` and ``end_date`` are that text
-    (CWE-367). The change of the rule and its record are in one transaction. A
+    ``value``, ``daily_budget``, ``start_date``, ``end_date`` and ``mode`` are
+    that text (CWE-367). The change of the rule and its record are in one transaction. A
     refusal writes nothing and raises ``ActivationRefused``. The text in force
     becomes the next version of the rule, kept in a ``RuleVersion``, and the
     record cites that version (#192).
@@ -64,6 +65,7 @@ def activate_rule(
             or daily_budget != locked.proposed_daily_budget
             or start_date != locked.proposed_start_date
             or end_date != locked.proposed_end_date
+            or mode != locked.proposed_mode
         ):
             raise ActivationRefused(TEXT_CHANGED)
         author_id = locked.proposed_by_id
@@ -73,6 +75,7 @@ def activate_rule(
         locked.daily_budget = locked.proposed_daily_budget
         locked.start_date = locked.proposed_start_date
         locked.end_date = locked.proposed_end_date
+        locked.mode = locked.proposed_mode
         locked.proposed_by = None
         locked.version += 1
         locked.save(
@@ -83,6 +86,7 @@ def activate_rule(
                 "daily_budget",
                 "start_date",
                 "end_date",
+                "mode",
                 "proposed_by",
                 "version",
             ]
@@ -96,6 +100,7 @@ def activate_rule(
             daily_budget=locked.daily_budget,
             start_date=locked.start_date,
             end_date=locked.end_date,
+            mode=locked.mode,
             author_id=author_id,
         )
         return RuleActivation.objects.create(

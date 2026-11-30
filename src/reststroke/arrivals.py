@@ -32,7 +32,12 @@ from reststroke.rights import (
     can_make_call,
     target_refusal,
 )
-from reststroke.rules import REFUSED_BY_RULE, RuleOutcome, evaluate_rules
+from reststroke.rules import (
+    REFUSED_BY_RULE,
+    RuleOutcome,
+    evaluate_rules,
+    observed_rules,
+)
 from reststroke.statuses import CallStatus
 from reststroke.utils.days import day_of, start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
@@ -128,7 +133,15 @@ def _daily_limit_reached(requester: AbstractUser) -> bool:
 
 
 def _has_budget(rule: Rule) -> bool:
-    return rule.effect == Rule.Effect.ACCEPT and rule.daily_budget is not None
+    """Return whether the rule is an active "accept" rule with a daily budget.
+
+    A rule in observation decides no call, so it takes no lock and has no budget.
+    """
+    return (
+        rule.effect == Rule.Effect.ACCEPT
+        and rule.mode == Rule.Mode.ACTIVE
+        and rule.daily_budget is not None
+    )
 
 
 def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
@@ -258,7 +271,9 @@ def receive_call(
     cited with its version, so the cited version is the text that decided
     (#192). A rule outside its dates has no effect (#193): the day is the day of
     the arrival in the default time zone, and the dates are those of the locked
-    row. An ``ArrivalError`` stores nothing: it is also the answer to a name
+    row. A rule in observation decides nothing and takes no budget; for each
+    one that matches, an audit entry after the first one holds its pk, its
+    version and the code of the effect it would have given (#194). An ``ArrivalError`` stores nothing: it is also the answer to a name
     or a reference with U+0000 or a surrogate code point (#178). The same characters
     in an argument refuse the call, which is stored with a visible mark in
     place of each; in the message, the justification and the evidence they are
@@ -305,11 +320,13 @@ def receive_call(
                 refusal = DAILY_LIMIT_REACHED
         if refusal is None:
             rules, used_up = _lock_budgets(rules)
+            today = day_of(timezone.now())
+            observed = observed_rules(rules, call_arguments, today)
             outcome = evaluate_rules(
                 rules,
                 call_arguments,
                 used_up,
-                day_of(timezone.now()),
+                today,
                 sends_data_out=found_tool.sends_data_out,
                 to_review=found_tool.to_review,
             )
@@ -329,6 +346,7 @@ def receive_call(
                 )
         else:
             outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)
+            observed = []
         session, _ = AgentSession.objects.get_or_create(
             agent=found_agent, reference=session_reference
         )
@@ -379,6 +397,15 @@ def receive_call(
             reason_code=outcome.reason_code,
             fingerprint=call.fingerprint if call.status == CallStatus.ACCEPTED else "",
         )
+        for rule, code in observed:
+            AuditEntry.objects.create(
+                call=call,
+                old_status=call.status,
+                new_status=call.status,
+                rule=str(rule.pk),
+                rule_version=rule.version or None,
+                reason_code=code,
+            )
     return call
 
 
