@@ -257,6 +257,19 @@ def test_a_new_key_is_shown_once_and_only_its_hash_is_kept(tool, admin_client, c
     assert arrive(agent_key=second, origin_reference="o-4").status_code == 201
 
 
+def test_the_page_of_a_new_key_says_in_french_that_the_open_calls_are_refused(
+    admin_client,
+):
+    agent = make_agent()
+
+    page = admin_client.get(
+        reverse("admin:reststroke_agent_key", args=[agent.pk]),
+        headers={"accept-language": "fr"},
+    )
+
+    assert "appels en attente et acceptés sont refusés" in page.content.decode()
+
+
 @pytest.mark.parametrize(
     ("codename", "status"), [("view_agent", 403), ("change_agent", 200)]
 )
@@ -322,10 +335,36 @@ def forward(call_id):
     )
 
 
-@pytest.mark.parametrize("enabled_again", [False, True], ids=["disabled", "enabled"])
+def disable(client, agent):
+    client.post(
+        reverse("admin:reststroke_agent_change", args=[agent.pk]), {"name": agent.name}
+    )
+
+
+def disable_then_enable(client, agent):
+    disable(client, agent)
+    client.post(
+        reverse("admin:reststroke_agent_change", args=[agent.pk]),
+        {"name": agent.name, "is_active": "on"},
+    )
+
+
+def make_new_key(client, agent):
+    new_key(client, agent)
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        (disable, "agent_disabled"),
+        (disable_then_enable, "agent_disabled"),
+        (make_new_key, "agent_key_changed"),
+    ],
+    ids=["disabled", "enabled-again", "new-key"],
+)
 @pytest.mark.parametrize("state", ["pending", "accepted"])
-def test_the_open_calls_of_a_disabled_agent_are_refused_for_good(
-    tool, admin_client, state, enabled_again
+def test_the_open_calls_of_an_agent_are_refused_for_good_by_a_change_of_the_agent(
+    tool, admin_client, state, change, code
 ):
     agent = make_agent()
     other = make_agent("other-agent")
@@ -340,13 +379,10 @@ def test_the_open_calls_of_a_disabled_agent_are_refused_for_good(
     DecisionRight.objects.create(tool=tool, group=group)
     decider = get_user_model().objects.create_user("decider")
     decider.groups.add(group)
-    change_url = reverse("admin:reststroke_agent_change", args=[agent.pk])
 
-    admin_client.post(change_url, {"name": agent.name})
-    if enabled_again:
-        admin_client.post(change_url, {"name": agent.name, "is_active": "on"})
+    change(admin_client, agent)
 
-    expected = {"call": str(call.pk), "answer": "no", "reason": "agent_disabled"}
+    expected = {"call": str(call.pk), "answer": "no", "reason": code}
     assert later(call.pk) == expected
     assert forward(call.pk).json() == expected
     with pytest.raises(DecisionRefused):
@@ -356,25 +392,66 @@ def test_the_open_calls_of_a_disabled_agent_are_refused_for_good(
     assert call.status == CallStatus.REFUSED
     entries = call.audit_entries.filter(new_status=CallStatus.REFUSED)
     assert [(e.old_status, e.reason_code, e.actor) for e in entries[:1]] == [
-        (state, "agent_disabled", None)
+        (state, code, None)
     ]
     assert other.is_active
     untouched.refresh_from_db()
     assert untouched.status == state
 
 
-def test_an_agent_disabled_after_its_lookup_still_gets_the_refusal(tool, monkeypatch):
+def rename_and_save(agent):
+    agent.name = "renamed"
+    agent.save()
+
+
+def rename_with_update_fields(agent):
+    agent.name = "renamed"
+    agent.save(update_fields=["name", "key_hash"])
+
+
+def load_the_demo_agent_again(agent):
+    Agent.objects.update_or_create(
+        name=agent.name, defaults={"key_hash": key_hash(KEY), "is_active": True}
+    )
+
+
+@pytest.mark.parametrize(
+    "save",
+    [rename_and_save, rename_with_update_fields, load_the_demo_agent_again],
+    ids=["rename", "rename-with-key-field", "seed-demo"],
+)
+def test_a_save_that_keeps_the_key_leaves_the_open_calls(tool, save):
+    Rule.objects.all().delete()
+    agent = make_agent()
+    call = Call.objects.get(pk=arrive().json()["call"])
+    assert call.status == CallStatus.PENDING
+
+    save(agent)
+
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert call.audit_entries.count() == 1
+
+
+@pytest.mark.parametrize("lookup_of", ["disabled", "new-key"])
+def test_an_agent_changed_after_its_lookup_still_gets_the_refusal(
+    tool, monkeypatch, lookup_of
+):
     make_agent()
     lookup = arrivals._agent_of_key
 
-    def disabled_after_lookup(key):
+    def changed_after_lookup(key):
         agent = lookup(key)
-        Agent.objects.filter(pk=agent.pk).update(is_active=False)
+        if lookup_of == "disabled":
+            Agent.objects.filter(pk=agent.pk).update(is_active=False)
+        else:
+            Agent.objects.filter(pk=agent.pk).update(key_hash=key_hash("new-key"))
         return agent
 
-    monkeypatch.setattr(arrivals, "_agent_of_key", disabled_after_lookup)
+    monkeypatch.setattr(arrivals, "_agent_of_key", changed_after_lookup)
 
     call = arrivals.receive_call(**{**BODY, "agent_key": KEY})
 
     assert call.status == CallStatus.REFUSED
-    assert call.audit_entries.get().reason_code == "agent_disabled"
+    code = "agent_disabled" if lookup_of == "disabled" else "agent_key_changed"
+    assert call.audit_entries.get().reason_code == code

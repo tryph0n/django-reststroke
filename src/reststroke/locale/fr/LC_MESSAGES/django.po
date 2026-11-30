@@ -627,11 +627,14 @@ msgstr "Retour à l'agent"
 #, python-format
 msgid ""
 "Make a new key for the agent %(name)s. Its current key stops at once: the "
-"agent cannot call until its program has the new key."
+"agent cannot call until its program has the new key. Its pending and "
+"accepted calls are refused for good: its program can send them again with "
+"the new key."
 msgstr ""
 "Créer une nouvelle clé pour l'agent %(name)s. Sa clé actuelle cesse de "
 "marcher tout de suite : l'agent ne peut plus appeler tant que son programme "
-"n'a pas la nouvelle clé."
+"n'a pas la nouvelle clé. Ses appels en attente et acceptés sont refusés "
+"définitivement : son programme peut les renvoyer avec la nouvelle clé."
 
 msgctxt "decision"
 msgid "Accept"
@@ -844,8 +847,14 @@ msgstr "L'agent n'a pas le droit d'utiliser l'outil"
 msgid "The agent is disabled"
 msgstr "L'agent est désactivé"
 
+msgid "The agent got a new key"
+msgstr "L'agent a reçu une nouvelle clé"
+
 msgid "The agent may not act for the requester"
 msgstr "L'agent n'a pas le droit d'agir pour le demandeur"
+
+msgid "The requester left the list of the agent"
+msgstr "Le demandeur a quitté la liste de l'agent"
 
 msgid "The requester reached the daily limit of calls above their rights"
 msgstr ""

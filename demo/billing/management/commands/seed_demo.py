@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
+from reststroke.agent_lists import one_change
 from reststroke.models import (
     Agent,
     AgentToolRight,
@@ -250,7 +251,10 @@ class Command(BaseCommand):
         "avec un budget est créée de nouveau : son budget repart de zéro."
     )
 
+    # One change of the agent lists: a person whom a new run puts back in
+    # another group of the list keeps their open calls (#267).
     @transaction.atomic
+    @one_change()
     def handle(self, *args: Any, **options: Any) -> None:
         groups = {}
         for name in GROUPS:

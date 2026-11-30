@@ -59,9 +59,16 @@ ARGUMENTS_TOO_DEEP = "arguments_too_deep"
 UNKNOWN_AGENT = "unknown_agent"
 # The agent of the key is disabled. Its call is refused before the rules (#190).
 AGENT_DISABLED = "agent_disabled"
+# The agent got a new key after the call arrived, or the call carries the old
+# key of an agent that has a new one (#266). The call is refused for good.
+AGENT_KEY_CHANGED = "agent_key_changed"
 # The list of the agent does not name the requester, as a person or through a
 # group, or the agent has no list (#152).
 REQUESTER_NOT_ALLOWED = "requester_not_allowed"
+# The requester left the list of the agent after the call arrived: the list no
+# longer names them, as a person or through a group. The call is refused for good
+# (#267).
+REQUESTER_LEFT_LIST = "requester_left_list"
 # No user has this user name.
 UNKNOWN_REQUESTER = "unknown_requester"
 # No tool has this server and name.
@@ -86,6 +93,7 @@ NOT_ALLOWED = "not_allowed"
 COARSE_CODES = frozenset(
     {
         REQUESTER_NOT_ALLOWED,
+        REQUESTER_LEFT_LIST,
         INACTIVE_REQUESTER,
         REQUESTER_RIGHT_LOST,
         NO_RIGHT_TO_DECIDE,
@@ -113,6 +121,17 @@ def waiting_deadline(call: Call) -> datetime:
     )
 
 
+def _lock_requester(requester: AbstractUser) -> None:
+    """Lock the row of the requester until the end of the transaction.
+
+    The lock does not cover the key of the row (``FOR NO KEY UPDATE``): the
+    deferred foreign key checks of a concurrent arrival of the same requester
+    take ``FOR KEY SHARE`` on the row at commit, and a stronger lock would
+    deadlock with them. A second call in the same transaction waits for nothing.
+    """
+    type(requester)._default_manager.select_for_update(no_key=True).get(pk=requester.pk)
+
+
 def _daily_limit_reached(requester: AbstractUser) -> bool:
     """Return whether the requester used up the calls above their rights today.
 
@@ -121,16 +140,13 @@ def _daily_limit_reached(requester: AbstractUser) -> bool:
     classed above the rights: a call refused at entry has no class, so it does
     not count, and neither does a call within the rights. The row of the
     requester is locked until the end of the transaction, so two calls of this
-    requester at the same moment cannot both pass the last call of the limit.
-    The lock does not cover the key of the row (``FOR NO KEY UPDATE``): the
-    deferred foreign key checks of a concurrent arrival of the same requester
-    take ``FOR KEY SHARE`` on the row at commit, and a stronger lock would
-    deadlock with them.
+    requester at the same moment cannot both pass the last call of the limit
+    (``_lock_requester()``).
     """
     limit = getattr(
         settings, "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", DEFAULT_DAILY_LIMIT
     )
-    type(requester)._default_manager.select_for_update(no_key=True).get(pk=requester.pk)
+    _lock_requester(requester)
     used = Call.objects.filter(
         requester=requester,
         rights_class=Call.RightsClass.ABOVE,
@@ -214,22 +230,32 @@ def _agent_of_key(agent_key: str) -> Agent:
     return agent
 
 
-def _agent_is_active(agent: Agent) -> bool:
-    """Return whether the agent is active now, under a shared lock on its row.
+def _agent_refusal(agent: Agent, agent_key: str) -> str | None:
+    """Return the code that refuses the call of the agent now, or ``None``.
 
-    The disable of an agent writes its row (``Agent.save()``) before it refuses
-    the open calls, and that write waits for this lock until the transaction of
-    the arrival ends. So the call ends refused in both orders: arrival first,
-    then the disable refuses the new call; disable first, then this read sees
-    it (#243). The lock is shared, so arrivals of one agent do not wait for each
-    other. ``select_for_update()`` has no shared mode.
+    The agent is read under a shared lock on its row. The disable of an agent
+    and the making of a new key write its row (``Agent.save()``) before they
+    refuse the open calls, and that write waits for this lock until the
+    transaction of the arrival ends. So the call ends refused in both orders:
+    arrival first, then the save refuses the new call; save first, then this
+    read sees it (#243, #266). A call that carries a key other than the stored
+    one is refused with ``agent_key_changed``, and a disabled agent replaces
+    that code with ``agent_disabled``. The lock is shared, so arrivals of one
+    agent do not wait for each other. ``select_for_update()`` has no shared
+    mode.
     """
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT is_active FROM {Agent._meta.db_table} WHERE id = %s FOR SHARE",
+            f"SELECT is_active, key_hash FROM {Agent._meta.db_table} "
+            "WHERE id = %s FOR SHARE",
             [agent.pk],
         )
-        return bool(cursor.fetchone()[0])
+        is_active, stored_hash = cursor.fetchone()
+    if not is_active:
+        return AGENT_DISABLED
+    if stored_hash != key_hash(agent_key):
+        return AGENT_KEY_CHANGED
+    return None
 
 
 def receive_call(
@@ -257,7 +283,9 @@ def receive_call(
     call of a disabled agent is refused next, with no rule and no decision: its
     audit entry holds the code ``agent_disabled`` (#190). Whether the agent is
     disabled is read inside the transaction, under a shared row lock, so an agent that
-    is disabled after its lookup still gets the refusal (#243). A call that does not
+    is disabled after its lookup still gets the refusal (#243). So does a call
+    whose key is no longer the key of its agent: its audit entry holds the code
+    ``agent_key_changed`` (#266). A call that does not
     match the arguments that the tool declares, whose arguments nest deeper than
     ``MAX_DEPTH`` (code ``arguments_too_deep``, stored with no arguments), or
     whose requester is inactive, is refused first, with no rule and no decision:
@@ -323,12 +351,30 @@ def receive_call(
             refusal = check_arguments(found_tool.arguments, call_arguments)
         if refusal == UNSTORABLE_CHARACTER or found_tool is None:
             call_arguments = visible(call_arguments)
+        # The requester row comes before the agent row, so a change of the groups
+        # of a person from the user page, which holds the user row before it locks
+        # the agents, does not deadlock with an arrival above the rights (#267).
+        # Two cycles remain (ADR-004): a right lost between this read and the
+        # later one, and a rename on the user page against an arrival within the
+        # rights. Only a call above the rights locks the requester
+        # (``_daily_limit_reached()``), and only a requester in the list: a call
+        # outside it reads no right and takes no lock of its own on the row of the
+        # person (#152).
+        if (
+            allowed
+            and found_tool is not None
+            and not can_make_call(found_requester, found_tool)
+        ):
+            _lock_requester(found_requester)
         # After the checks that make the arguments storable, and before the others.
-        if not _agent_is_active(found_agent):
-            refusal = AGENT_DISABLED
+        agent_refusal = _agent_refusal(found_agent, agent_key)
+        if agent_refusal is not None:
+            refusal = agent_refusal
         # Before anything that depends on the requester, the tool or the call: the
-        # agent must get the answer that an unknown requester gets (#152).
-        if not allowed:
+        # agent must get the answer that an unknown requester gets (#152). The list
+        # is read again under the lock of the agent, so a requester who leaves it
+        # after the first read leaves no open call (#267).
+        if not allowed or not found_agent.may_act_for(found_requester):
             refusal = REQUESTER_NOT_ALLOWED
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER

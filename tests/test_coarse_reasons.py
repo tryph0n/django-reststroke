@@ -11,6 +11,7 @@ from tools import reviewed_tool
 from reststroke.arrivals import COARSE_CODES, NOT_ALLOWED, public_reason
 from reststroke.decisions import decide
 from reststroke.models import (
+    Agent,
     Call,
     CallRight,
     Decision,
@@ -56,7 +57,7 @@ def refused_body(call):
 
 
 def test_the_codes_about_a_named_person_become_one_and_the_others_stay():
-    assert len(COARSE_CODES) == 7
+    assert len(COARSE_CODES) == 8
     assert {public_reason(code, None) for code in COARSE_CODES} == {NOT_ALLOWED}
     for code in ("tool_removed", "refused_by_rule", "deadline_passed", "wrong_type"):
         assert public_reason(code, None) == code
@@ -98,9 +99,21 @@ def above_rights(tool, requester, acceptor):
     Call.objects.filter(requester=requester).update(rights_class=Call.RightsClass.ABOVE)
 
 
+def leave_the_list_unseen(tool, requester, acceptor):
+    """Remove the requester from the list by a write that sends no signal."""
+    Agent.requesters.through.objects.filter(user=requester).delete()
+
+
+def leave_the_list_and_lose_the_tool(tool, requester, acceptor):
+    leave_the_list_unseen(tool, requester, acceptor)
+    tool.delete()
+
+
 @pytest.mark.parametrize(
     ("change", "code", "own_call"),
     [
+        (leave_the_list_unseen, "requester_left_list", False),
+        (leave_the_list_and_lose_the_tool, "requester_left_list", False),
         (deactivate, "inactive_requester", False),
         (lose_call_right, "requester_right_lost", False),
         (lose_decision_right, "no_right_to_decide", False),

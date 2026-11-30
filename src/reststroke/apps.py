@@ -12,3 +12,7 @@ class ReststrokeConfig(AppConfig):
     # Lazy: Python reads it when the module loads, before a request activates
     # its language.
     verbose_name = _("Agent action approvals")
+
+    def ready(self) -> None:
+        """Connect the signals that refuse the calls of a requester who left a list."""
+        from reststroke import agent_lists  # noqa: F401
