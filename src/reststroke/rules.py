@@ -24,6 +24,9 @@ DAILY_BUDGET_USED_UP = "daily_budget_used_up"
 OBSERVED_ACCEPT = "observed_accept"
 OBSERVED_REFUSE = "observed_refuse"
 OBSERVED_ASK = "observed_ask"
+# A rule in observation could not compare its argument: active, it would make
+# the call wait.
+OBSERVED_FAILED = "observed_failed"
 OBSERVATION_CODES = {
     Rule.Effect.ACCEPT: OBSERVED_ACCEPT,
     Rule.Effect.REFUSE: OBSERVED_REFUSE,
@@ -70,14 +73,15 @@ def _decides(rule: Rule, today: date) -> bool:
 def observed_rules(
     rules: Sequence[Rule], arguments: dict[str, object], today: date
 ) -> list[tuple[Rule, str]]:
-    """Return the rules in observation that match the call, with the audit code.
+    """Return the rules in observation that match or fail on the call, with the code.
 
     The code says what the rule alone would have given: ``observed_accept``,
-    ``observed_refuse`` or ``observed_ask``. It does not say what the call
+    ``observed_refuse`` or ``observed_ask``, or ``observed_failed`` when the rule
+    cannot compare its argument (active, it would make the call wait). It does
+    not say what the call
     would have got with the rule active: that depends on the other rules, the
     mark of the tool, the budget and the rights, which change with time. A
-    rule outside its dates records nothing, and a rule that fails to compare
-    its argument does not match. A rule never activated has no effect and
+    rule outside its dates records nothing. A rule never activated has no effect and
     records nothing. No database access.
 
     Args:
@@ -86,17 +90,23 @@ def observed_rules(
         today: The day of the call in the default time zone.
 
     Returns:
-        The matching rules in observation, in the order of ``rules``, with their
-        codes.
+        The rules in observation that match or fail, in the order of ``rules``,
+        with their codes.
     """
-    return [
-        (rule, OBSERVATION_CODES[rule.effect])
-        for rule in rules
-        if rule.mode == Rule.Mode.OBSERVATION
-        and rule.effect in OBSERVATION_CODES
-        and _in_dates(rule, today)
-        and _result(rule, arguments) == _Result.MATCH
-    ]
+    observed = []
+    for rule in rules:
+        if (
+            rule.mode != Rule.Mode.OBSERVATION
+            or rule.effect not in OBSERVATION_CODES
+            or not _in_dates(rule, today)
+        ):
+            continue
+        result = _result(rule, arguments)
+        if result == _Result.MATCH:
+            observed.append((rule, OBSERVATION_CODES[rule.effect]))
+        elif result == _Result.FAILURE:
+            observed.append((rule, OBSERVED_FAILED))
+    return observed
 
 
 def evaluate_rules(

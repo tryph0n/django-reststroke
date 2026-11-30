@@ -580,6 +580,9 @@ class Decision(models.Model):
 class AuditEntry(_AppendOnlyModel):
     """An entry of the audit: the proof of a status change of a call, or of a refused decision.
 
+    It is also the record of what a rule in observation would have given (#194).
+
+
     Entries are only added: the model refuses a change and a deletion.
     An entry cites a call and a user by reference and copies no
     content. PROTECT keeps the entries when a call or a user is deleted.
@@ -602,7 +605,7 @@ class AuditEntry(_AppendOnlyModel):
         verbose_name=_("actor"),
     )
     rule = models.CharField(_("rule"), max_length=255, blank=True)
-    # The version of the rule that decided, None when no version is known.
+    # The version of the rule that decided or observed the call (#194), None when no version is known.
     rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     # Empty for a new call.
     old_status = models.CharField(_("old status"), max_length=32, blank=True)

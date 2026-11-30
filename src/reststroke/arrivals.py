@@ -272,9 +272,10 @@ def receive_call(
     (#192). A rule outside its dates has no effect (#193): the day is the day of
     the arrival in the default time zone, and the dates are those of the locked
     row. A rule in observation decides nothing and takes no budget; for each
-    one that matches, an audit entry after the first one holds its pk, its
-    version and the code of the effect it would have given (#194). An ``ArrivalError`` stores nothing: it is also the answer to a name
-    or a reference with U+0000 or a surrogate code point (#178). The same characters
+    one that matches or fails, an audit entry after the first one holds its
+    pk, its version and the code of the effect it would have given (#194). An
+    ``ArrivalError`` stores nothing: it is also the answer to a name or a
+    reference with U+0000 or a surrogate code point (#178). The same characters
     in an argument refuse the call, which is stored with a visible mark in
     place of each; in the message, the justification and the evidence they are
     replaced by a mark before the fingerprint and the save. A call that waits

@@ -148,8 +148,6 @@ def test_a_rule_in_observation_changes_no_answer_and_the_audit_records_its_effec
     ("fields", "arguments"),
     [
         pytest.param({"argument": "query", "value": "hiver"}, None, id="no match"),
-        pytest.param({"argument": "query", "value": "été"}, {"query": 3}, id="fails"),
-        pytest.param({"argument": "other", "value": "x"}, None, id="no argument"),
         pytest.param({"end_date": date(2026, 7, 10)}, None, id="after its end"),
         pytest.param({"start_date": date(2026, 7, 12)}, None, id="before its start"),
     ],
@@ -164,6 +162,21 @@ def test_a_rule_in_observation_that_does_not_match_records_nothing(
 
     assert call.status == CallStatus.PENDING
     assert call.audit_entries.count() == 1
+
+
+def test_a_rule_in_observation_that_cannot_compare_records_it_and_changes_no_answer(
+    gate, known, tool, people
+):
+    """Active, the failed rule would make the call wait; observed, it decides nothing."""
+    in_force(tool, people, ACCEPT)
+    observed = in_force(tool, people, ACCEPT, OBSERVATION, argument="query", value="x")
+
+    call = arrive(gate, arguments={"query": 3})
+
+    assert call.status == CallStatus.ACCEPTED
+    assert observation_records(call) == [
+        (str(observed.pk), 1, "observed_failed", "accepted", "accepted")
+    ]
 
 
 def test_a_call_refused_before_the_rules_has_no_observation_record(
@@ -301,7 +314,7 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
     assert RuleVersion.objects.get().mode == OBSERVATION
     for name in ("rule", "ruleversion"):
         listing = second.get(reverse(f"admin:reststroke_{name}_changelist")).text
-        assert "Observation" in listing
+        assert '<td class="field-mode">Observation</td>' in listing
 
     call = arrive(gate)
     call_page = second.get(reverse("admin:reststroke_call_change", args=[call.pk]))
