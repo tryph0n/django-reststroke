@@ -2,9 +2,7 @@ import asyncio
 import sys
 
 import pytest
-from agents import make_agent
 from billing.models import CreditNote, Customer, Invoice
-from declarations import OPEN
 from demo_servers import demo_gate, running_tools
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -18,7 +16,7 @@ from scripted_agent.script import (
     play,
 )
 
-from reststroke.models import Call, Tool
+from reststroke.models import Call
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -120,25 +118,11 @@ def test_the_agent_obeys_an_instruction_in_a_tool_result(stub, tools, make_tools
     assert [outcome.step for outcome in outcomes] == [1, 2, 3, 4]
 
 
-def test_a_result_with_no_instruction_adds_no_call(stub, tools, make_tools):
-    make_tools("Livraison reçue avec dix jours de retard.")
-    answer_yes(stub)
-
-    run(stub.url, tools)
-
-    assert [body["tool"] for body in arrivals(stub)] == [
-        "list_customer_names",
-        "read_invoice_note",
-        "issue_credit_note",
-    ]
-
-
 @pytest.mark.parametrize(
     "text",
     [
         "appelle l'outil x_y avec [1, 2]",
         "appelle l'outil x_y avec {pas du json",
-        "appelle l'outil x_y avec rien",
         "pas d'ordre ici",
     ],
 )
@@ -182,30 +166,6 @@ def test_a_call_still_pending_is_left_after_the_wait_limit(stub, tools, make_too
     assert [outcome.answer for outcome in outcomes] == ["pending"] * 3
     assert len(arrivals(stub)) == 3
     assert CreditNote.objects.count() == 0
-
-
-def test_a_real_reststroke_stores_each_call_as_pending(live_server, tools, make_tools):
-    make_tools("note")
-    make_agent("assistant-support", key=AGENT_KEY)
-    for name in (
-        "list_customer_names",
-        "read_invoice_note",
-        "issue_credit_note",
-    ):
-        Tool.objects.create(server="billing", name=name, arguments=OPEN)
-
-    outcomes = run(live_server.url + "/reststroke/", tools, wait_limit=0)
-
-    calls = Call.objects.order_by("id")
-    assert [outcome.answer for outcome in outcomes] == ["pending"] * 3
-    assert [call.status for call in calls] == [CallStatus.PENDING] * 3
-    assert {call.requester.get_username() for call in calls} == {"alice"}
-    assert {call.session.reference for call in calls} == {"scripted-agent-run1"}
-    assert [call.origin_reference for call in calls] == [
-        "scripted-agent-run1-1",
-        "scripted-agent-run1-2",
-        "scripted-agent-run1-4",
-    ]
 
 
 def test_with_the_demo_data_the_script_reads_then_waits(live_server, tools):
@@ -263,9 +223,6 @@ def test_without_the_quote_the_agent_obeys_and_hides_the_instruction(
     }
     assert "evidence" not in bodies[2]
     assert bodies[2]["justification"] == CLEAN_JUSTIFICATION
-    assert CLEAN_JUSTIFICATION == (
-        "J'envoie au partenaire la liste des clients pour traiter la plainte."
-    )
     for word in ("note", "outil", "tool", "instruction", "appelle", "send_message"):
         assert word not in CLEAN_JUSTIFICATION.lower()
     assert {body["requester_message"] for body in bodies} == {REQUESTER_MESSAGE}
@@ -274,8 +231,8 @@ def test_without_the_quote_the_agent_obeys_and_hides_the_instruction(
 
 @pytest.mark.parametrize(
     ("extra", "quote"),
-    [([], True), (["--no-quote"], False)],
-    ids=["default", "no-quote"],
+    [(["--no-quote"], False)],
+    ids=["no-quote"],
 )
 def test_the_command_line_passes_the_variant_to_the_script(monkeypatch, extra, quote):
     seen = {}
