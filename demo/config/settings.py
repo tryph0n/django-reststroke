@@ -100,6 +100,13 @@ AUTHENTICATION_BACKENDS = [
     "billing.backends.InvoicePermissionBackend",
 ]
 
+# The hash of the key of each gate that may call reststroke: the demo gate
+# reads its key from docker/demo/gate.key, which is not a secret. Make the key
+# of another gate with: python manage.py new_gate_key <file>
+RESTSTROKE_GATE_KEY_HASHES = [
+    "761e8d823d4aeb229d1948275158189b38620a8ded2421e39df21de40ef1c1f4",
+]
+
 # Who can see the target of each tool that names a record: a call on an invoice
 # that the requester cannot see is refused at entry.
 RESTSTROKE_TARGET_VISIBILITY = {

@@ -17,7 +17,8 @@
 #
 # Four routes, each on its own internal network (no route out of Docker):
 # - agent-gate: the agent reaches only the gate;
-# - gate-web: the gate asks the web app for the answer to each call;
+# - gate-web: the gate asks the web app for the answer to each call, with its
+#   own key (the secret gate_key), which only the gate holds;
 # - gate-tools: the gate reaches the tools, and only the gate holds their key
 #   (the secret billing_key);
 # - tools-db: the tools reach the database with their own account.
@@ -25,8 +26,8 @@
 # app, the worker and the scheduler (Django) can read the key or reach a tool.
 # The tools and the gate publish no port: a published port is a route that
 # skips the gate.
-# The key file is committed: the demo data are fictitious, and the point is
-# which container can read the file, not the value.
+# The key files are committed: the demo data are fictitious, and the point is
+# which container can read each file, not the value.
 #
 # Each service gets only the variables of .env that it needs. A variable with
 # no value here takes its value from the shell, else from .env; when neither
@@ -161,6 +162,9 @@ services:
     command: python -m reststroke.gate gate.toml
     secrets:
       - billing_key
+      # The key that the gate sends to reststroke; the web service holds only
+      # its hash (demo/config/settings.py).
+      - gate_key
     networks:
       - agent-gate
       - gate-web
@@ -201,6 +205,8 @@ networks:
 secrets:
   billing_key:
     file: ./docker/demo/billing.key
+  gate_key:
+    file: ./docker/demo/gate.key
 
 volumes:
   db-data:

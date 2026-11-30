@@ -1,6 +1,7 @@
 import pytest
-from django.test import Client, override_settings
+from django.test import override_settings
 from django.urls import reverse
+from gate_keys import gate_client
 from requesters import make_requester
 
 from reststroke.arrivals import receive_call
@@ -54,7 +55,7 @@ def test_a_tool_with_no_function_refuses_a_call_that_names_a_record(tool):
 
     assert call.status == CallStatus.REFUSED
     assert call.audit_entries.get().reason_code == TARGET_NOT_DECLARED
-    body = Client().get(reverse("reststroke:answer", args=[call.pk])).json()
+    body = gate_client().get(reverse("reststroke:answer", args=[call.pk])).json()
     assert body == {"call": str(call.pk), "answer": "no", "reason": TARGET_NOT_VISIBLE}
 
 

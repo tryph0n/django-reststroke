@@ -47,11 +47,6 @@ def seed():
 
 
 @pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
-
-
-@pytest.fixture
 def arrive(gate):
     origins = iter(range(1, 1000))
 

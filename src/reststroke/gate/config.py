@@ -3,6 +3,7 @@
 Format::
 
     reststroke_url = "http://127.0.0.1:8000/reststroke/"
+    reststroke_key_file = "/run/secrets/gate_key"
     time_limit = 5.0
     host = "127.0.0.1"
     port = 8100
@@ -12,12 +13,15 @@ Format::
     key_file = "/run/secrets/docs_key"
 
 ``reststroke_url`` is the prefix where the host includes ``reststroke.urls``.
+``reststroke_key_file`` is the file that holds the key of the gate, which the
+gate sends to reststroke in each request (ADR-004, "The identity of the gate").
 ``time_limit`` (seconds), ``host`` and ``port`` are optional; the values above
 are the defaults. Each table of ``servers`` is one tool server: its name, the
 URL of its MCP endpoint and the file that holds its key. A relative
-``key_file`` is relative to the directory of the config file. The key is the
-content of the file without the final newline. A missing or empty file stops
-the gate at start, so that no call goes to a tool without its key.
+``key_file`` or ``reststroke_key_file`` is relative to the directory of the
+config file. The key is the content of the file without the final newline. A
+missing or empty file stops the gate at start, so that no call goes to a tool
+without its key and no request goes to reststroke without the key of the gate.
 """
 
 import tomllib
@@ -43,6 +47,7 @@ class GateConfig:
     """The settings of the gate."""
 
     reststroke_url: str
+    reststroke_key: str = field(repr=False)
     time_limit: float = 5.0
     host: str = "127.0.0.1"
     port: int = 8100
@@ -80,7 +85,9 @@ def load_config(path: str | Path) -> GateConfig:
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{config_path} is not valid TOML: {error}") from None
     reststroke_url = _require(data, "reststroke_url", str, "config")
-    defaults = GateConfig(reststroke_url="")
+    reststroke_key_file = _require(data, "reststroke_key_file", str, "config")
+    reststroke_key = read_key(config_path.parent / str(reststroke_key_file))
+    defaults = GateConfig(reststroke_url="", reststroke_key="")
     time_limit = data.get("time_limit", defaults.time_limit)
     if (
         not isinstance(time_limit, int | float)
@@ -108,6 +115,7 @@ def load_config(path: str | Path) -> GateConfig:
         servers.append(ToolServer(name=name, url=str(url), key=key))
     return GateConfig(
         reststroke_url=str(reststroke_url),
+        reststroke_key=reststroke_key,
         time_limit=float(time_limit),
         host=host,
         port=port,

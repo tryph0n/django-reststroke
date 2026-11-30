@@ -5,6 +5,7 @@ from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.test import Client, override_settings
 from django.urls import reverse
+from gate_keys import gate_client
 
 from reststroke.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED, receive_call
 from reststroke.decisions import DecisionRefused, decide
@@ -61,7 +62,7 @@ def test_the_call_of_an_inactive_requester_is_refused_at_entry(tool):
     assert call.rights_class == ""
     assert not Decision.objects.exists()
     assert call.audit_entries.get().reason_code == INACTIVE_REQUESTER
-    body = Client().get(reverse("reststroke:answer", args=[call.pk])).json()
+    body = gate_client().get(reverse("reststroke:answer", args=[call.pk])).json()
     assert body == {"call": str(call.pk), "answer": "no", "reason": NOT_ALLOWED}
 
 

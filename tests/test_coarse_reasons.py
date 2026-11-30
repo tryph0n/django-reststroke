@@ -2,7 +2,7 @@ import pytest
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.test import Client, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from requesters import make_requester
 
@@ -29,11 +29,6 @@ BODY = {
     "session_reference": "session-1",
     "origin_reference": "origin-1",
 }
-
-
-@pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
 
 
 @pytest.fixture

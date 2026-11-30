@@ -7,6 +7,7 @@ import uvicorn
 from demo_tools.server import build_server
 from django.core.management import call_command
 from django.db import connection
+from gate_keys import GATE_KEY
 from gate_servers import closed_port
 
 from reststroke.gate.config import GateConfig, ToolServer
@@ -83,6 +84,7 @@ def demo_gate(reststroke_url, tools):
     """Build a gate that reaches the demo tool server ``tools``."""
     config = GateConfig(
         reststroke_url=reststroke_url,
+        reststroke_key=GATE_KEY,
         time_limit=5.0,
         servers=(ToolServer("billing", tools.url, KEY),),
     )

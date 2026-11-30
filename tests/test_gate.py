@@ -15,12 +15,12 @@ import pytest
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.test import Client as DjangoClient
 from django.urls import reverse
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError
+from gate_keys import GATE_KEY, gate_client
 from gate_servers import FakeToolServer, StubReststroke, closed_port
 from mcp.types import (
     Notification,
@@ -103,6 +103,7 @@ def web():
 def make_config(url, docs, web, time_limit=5.0, **options):
     return GateConfig(
         reststroke_url=url,
+        reststroke_key=GATE_KEY,
         time_limit=time_limit,
         servers=(
             ToolServer("docs", docs.url, DOCS_KEY),
@@ -394,8 +395,10 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
     port = closed_port()
     (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
     (tmp_path / "web_key").write_text(WEB_KEY + "\n")
+    (tmp_path / "gate_key").write_text(GATE_KEY + "\n")
     (tmp_path / "gate.toml").write_text(
         f'reststroke_url = "{stub.url}"\n'
+        'reststroke_key_file = "gate_key"\n'
         f"port = {port}\n"
         f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
         f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'
@@ -999,13 +1002,13 @@ def test_a_real_reststroke_forwards_an_accepted_call_once(live_server, docs, web
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     assert call.outcome == Call.Outcome.SUCCEEDED
-    direct = DjangoClient().post(
+    direct = gate_client().post(
         reverse("reststroke:forward", args=[call.pk]),
         {},
         content_type="application/json",
     )
     assert direct.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
-    read = DjangoClient().get(reverse("reststroke:answer", args=[call.pk]))
+    read = gate_client().get(reverse("reststroke:answer", args=[call.pk]))
     assert read.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     assert agent_text(session.come_back(handle)) == {
         "answer": "no",
@@ -1319,8 +1322,10 @@ def gate_url(stub, docs, web, tmp_path):
     port = closed_port()
     (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
     (tmp_path / "web_key").write_text(WEB_KEY + "\n")
+    (tmp_path / "gate_key").write_text(GATE_KEY + "\n")
     (tmp_path / "gate.toml").write_text(
         f'reststroke_url = "{stub.url}"\n'
+        'reststroke_key_file = "gate_key"\n'
         f"port = {port}\n"
         f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
         f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'

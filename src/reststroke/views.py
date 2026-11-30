@@ -1,9 +1,13 @@
 """The HTTP interface that a gate calls (ADR-004)."""
 
+from collections.abc import Callable
 from datetime import UTC
+from functools import wraps
+from hmac import compare_digest
 from typing import NamedTuple
 
-from django.http import HttpRequest, JsonResponse
+from django.conf import settings
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
@@ -14,7 +18,10 @@ from reststroke.models import Call, Decision
 from reststroke.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
+from reststroke.utils.keys import key_hash
 
+# The request does not carry the key of a known gate (#189).
+UNKNOWN_GATE = "unknown_gate"
 # The body is not a JSON object, or it holds a number that JSON does not allow.
 INVALID_JSON = "invalid_json"
 # A key is absent, has the wrong type, is empty or is too long.
@@ -132,7 +139,41 @@ def _error(code: str, status: int, **extra: str) -> JsonResponse:
     return JsonResponse({"error": code, **extra}, status=status)
 
 
-@csrf_exempt
+def _known_gate(request: HttpRequest) -> bool:
+    """Return whether the request carries ``Authorization: Bearer`` and a known key.
+
+    reststroke keeps only the hash of each key (``RESTSTROKE_GATE_KEY_HASHES``),
+    so it compares the hash of the key that the request carries.
+    """
+    scheme, _, key = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not key:
+        return False
+    sent = key_hash(key)
+    known = getattr(settings, "RESTSTROKE_GATE_KEY_HASHES", ())
+    return any(compare_digest(sent, digest) for digest in known)
+
+
+def gate_only(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
+    """Answer ``unknown_gate`` (401) to a request without the key of a known gate.
+
+    The check runs before the view, so before its method, media type, JSON and
+    lookups: such a request changes nothing and the answer is the same for any
+    route, method and body (#189). ``reststroke.urls`` applies it to each route.
+    The route is exempt from the CSRF check: the key, not a cookie, identifies
+    the gate, and a browser does not send it by itself (ADR-004).
+    """
+
+    @wraps(view)
+    def checked(request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
+        if not _known_gate(request):
+            response = _error(UNKNOWN_GATE, 401)
+            response["WWW-Authenticate"] = 'Bearer realm="reststroke"'
+            return response
+        return view(request, *args, **kwargs)
+
+    return csrf_exempt(checked)
+
+
 @require_POST
 def arrival(request: HttpRequest) -> JsonResponse:
     """Store the call of a gate and answer at once (ADR-004)."""
@@ -166,7 +207,6 @@ def answer(request: HttpRequest, call_id: str) -> JsonResponse:
     return JsonResponse(_answer_body(call))
 
 
-@csrf_exempt
 @never_cache
 @require_POST
 def forward(request: HttpRequest, call_id: str) -> JsonResponse:
@@ -193,7 +233,6 @@ def forward(request: HttpRequest, call_id: str) -> JsonResponse:
     return JsonResponse(_answer_body(call))
 
 
-@csrf_exempt
 @never_cache
 @require_POST
 def outcome(request: HttpRequest, call_id: str) -> JsonResponse:

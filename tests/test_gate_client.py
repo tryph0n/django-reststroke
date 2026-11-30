@@ -33,7 +33,9 @@ def stub():
 
 
 def make_config(url, time_limit=5.0):
-    return GateConfig(reststroke_url=url, time_limit=time_limit)
+    return GateConfig(
+        reststroke_url=url, reststroke_key="gate-9c2e", time_limit=time_limit
+    )
 
 
 @pytest.mark.parametrize(

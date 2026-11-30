@@ -7,9 +7,10 @@ from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
-from django.test import Client, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from gate_keys import gate_client
 
 from reststroke import arrivals
 from reststroke.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
@@ -70,7 +71,7 @@ def statuses(requester, count):
 @override_settings(**{LIMIT: 2})
 def test_the_third_call_above_the_rights_is_refused_with_the_code_of_the_limit(tool):
     make_user("alice")
-    gate = Client(enforce_csrf_checks=True)
+    gate = gate_client(enforce_csrf_checks=True)
     body = {
         "agent": "assistant",
         "requester": "alice",

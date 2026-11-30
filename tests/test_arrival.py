@@ -8,8 +8,8 @@ from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError
-from django.test import Client
 from django.urls import reverse
+from gate_keys import GATE_HEADERS, gate_client
 from requesters import make_requester
 
 from reststroke.arrivals import DEFAULT_DEADLINE_SECONDS
@@ -57,11 +57,6 @@ REQUIRED = {
         "origin_reference",
     )
 }
-
-
-@pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
 
 
 @pytest.fixture
@@ -119,7 +114,9 @@ def http_json(live_server, path, body=None):
     request = urllib.request.Request(
         live_server.url + path,
         data=None if body is None else json.dumps(body).encode(),
-        headers={} if body is None else {"Content-Type": "application/json"},
+        headers=GATE_HEADERS
+        if body is None
+        else {**GATE_HEADERS, "Content-Type": "application/json"},
         method="GET" if body is None else "POST",
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -308,7 +305,7 @@ def test_an_audit_entry_that_cannot_be_written_cancels_the_arrival(
         raise DatabaseError("audit entry refused")
 
     monkeypatch.setattr(AuditEntry, "save", failing)
-    gate = Client(enforce_csrf_checks=True, raise_request_exception=False)
+    gate = gate_client(enforce_csrf_checks=True, raise_request_exception=False)
 
     response = send(gate, url, BODY)
 
@@ -438,7 +435,7 @@ def test_a_post_on_the_answer_is_not_allowed(gate, url, known):
     send(gate, url, BODY)
     call = Call.objects.get()
 
-    response = Client().post(reverse("reststroke:answer", args=[call.pk]))
+    response = gate_client().post(reverse("reststroke:answer", args=[call.pk]))
 
     assert response.status_code == 405
     call.refresh_from_db()

@@ -6,8 +6,8 @@ from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
-from django.test import Client
 from django.urls import reverse
+from gate_keys import gate_client
 from requesters import make_requester
 
 from reststroke import forwards
@@ -41,11 +41,6 @@ BODY = {
     "session_reference": "session-1",
     "origin_reference": "origin-1",
 }
-
-
-@pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
 
 
 @pytest.fixture
@@ -380,7 +375,7 @@ def test_two_forwards_at_once_forward_once(gate, known, decider, monkeypatch):
     def run():
         try:
             results.append(
-                forward(Client(enforce_csrf_checks=True), call.pk).json()["answer"]
+                forward(gate_client(enforce_csrf_checks=True), call.pk).json()["answer"]
             )
         finally:
             connection.close()

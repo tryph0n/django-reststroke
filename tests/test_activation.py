@@ -43,11 +43,6 @@ ASK = Rule.Effect.ASK
 
 
 @pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
-
-
-@pytest.fixture
 def tool():
     return Tool.objects.create(
         server="docs", name="search", sends_data_out=False, arguments=OPEN

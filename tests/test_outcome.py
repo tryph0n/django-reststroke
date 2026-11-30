@@ -9,8 +9,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.db import connection
-from django.test import Client
 from django.urls import reverse
+from gate_keys import gate_client
 from requesters import make_requester
 
 from reststroke import outcomes
@@ -31,11 +31,6 @@ BODY = {
     "origin_reference": "origin-1",
 }
 NOT_OPEN = {"error": "outcome_not_open"}
-
-
-@pytest.fixture
-def gate():
-    return Client(enforce_csrf_checks=True)
 
 
 @pytest.fixture
@@ -240,7 +235,7 @@ def test_a_report_on_an_unknown_call_is_refused(gate, tool, identifier):
 def test_a_report_that_holds_the_call_is_not_overwritten_by_the_pass(
     tool, settings, monkeypatch
 ):
-    call = forwarded(Client(enforce_csrf_checks=True), tool)
+    call = forwarded(gate_client(enforce_csrf_checks=True), tool)
     checked = threading.Event()
     go_on = threading.Event()
     released = []
@@ -259,7 +254,7 @@ def test_a_report_that_holds_the_call_is_not_overwritten_by_the_pass(
     def run():
         try:
             responses.append(
-                report(Client(enforce_csrf_checks=True), call.pk, "failed")
+                report(gate_client(enforce_csrf_checks=True), call.pk, "failed")
             )
         finally:
             connection.close()
