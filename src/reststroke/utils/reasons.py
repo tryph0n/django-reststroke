@@ -15,10 +15,12 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.arrivals import (
     ABOVE_RIGHTS,
     AGENT_DISABLED,
+    AGENT_KEY_CHANGED,
     AGENT_WITHOUT_RIGHT,
     ARGUMENTS_TOO_DEEP,
     DAILY_LIMIT_REACHED,
     INACTIVE_REQUESTER,
+    REQUESTER_LEFT_LIST,
     REQUESTER_NOT_ALLOWED,
 )
 from reststroke.decisions import (
@@ -88,7 +90,9 @@ REASON_LABELS = {
     ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
     AGENT_DISABLED: _("The agent is disabled"),
+    AGENT_KEY_CHANGED: _("The agent got a new key"),
     REQUESTER_NOT_ALLOWED: _("The agent may not act for the requester"),
+    REQUESTER_LEFT_LIST: _("The requester left the list of the agent"),
     DAILY_LIMIT_REACHED: _(
         "The requester reached the daily limit of calls above their rights"
     ),

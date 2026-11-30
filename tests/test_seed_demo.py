@@ -337,6 +337,22 @@ def test_each_demo_user_is_in_the_list_of_the_demo_agent_through_a_group(request
     assert call.status != CallStatus.REFUSED
 
 
+def test_a_seed_that_moves_a_person_to_another_group_of_the_list_keeps_the_call():
+    seed()
+    Agent.objects.get().requesters.clear()
+    alice = get_user_model().objects.get(username="alice")
+    alice.groups.set([Group.objects.get(name="billing_managers")])
+    call = ask_names("origin-1")
+    status = call.status
+    assert status in (CallStatus.PENDING, CallStatus.ACCEPTED)
+
+    seed()
+
+    assert list(alice.groups.values_list("name", flat=True)) == ["support"]
+    call.refresh_from_db()
+    assert call.status == status
+
+
 def test_the_note_holds_the_instruction_that_the_agent_obeys():
     seed()
     note = Invoice.objects.get(number="F-2026-001").notes

@@ -7,7 +7,7 @@
 <p><code>{{ key }}</code></p>
 <p><a href="{% url 'admin:reststroke_agent_change' agent.pk %}">{% translate "Back to the agent" %}</a></p>
 {% else %}
-<p>{% blocktranslate with name=agent.name %}Make a new key for the agent {{ name }}. Its current key stops at once: the agent cannot call until its program has the new key.{% endblocktranslate %}</p>
+<p>{% blocktranslate with name=agent.name %}Make a new key for the agent {{ name }}. Its current key stops at once: the agent cannot call until its program has the new key. Its pending and accepted calls are refused for good: its program can send them again with the new key.{% endblocktranslate %}</p>
 <form method="post">
   {% csrf_token %}
   <input type="submit" class="default" value="{% translate 'Make a new key' %}">
