@@ -359,7 +359,9 @@ def build_gate(config: GateConfig) -> FastMCP:
             "back for it. A handle lives until "
             "the deadline of its call, given as deadline in the pending result "
             f"(ISO 8601, UTC); after it, this gives the error {CALL_EXPIRED}. A "
-            "handle works once and is lost when the gate restarts."
+            "handle works once and is lost when the gate restarts; but after a "
+            "failure of reststroke it stays, and this gives pending again with "
+            "the same handle."
         ),
     )
     async def reststroke_answer(handle: str, ctx: Context) -> ToolResult:
@@ -375,9 +377,11 @@ def build_gate(config: GateConfig) -> FastMCP:
             if is_past(kept.deadline):
                 raise _refuse(error=CALL_EXPIRED)
             answer = await ask_forward(config, kept.call)
-        if answer.error:
-            raise _refuse(error=NO_ANSWER)
-        if answer.answer == "pending":
+        if answer.error or answer.answer == "pending":
+            # A failure of reststroke leaves the call as it was: the handle
+            # stays, and the agent asks again until the deadline. The forward
+            # route gives "yes" to one request only, so the call reaches its
+            # tool at most once.
             raise _pending(store.put_back(handle, kept), kept)
         if answer.answer == "yes":
             if not answer.requester:
