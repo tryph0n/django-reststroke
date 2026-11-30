@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.views.debug import ExceptionReporter
 from gate_keys import gate_client
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke import admin as reststroke_admin
 from reststroke import arrivals, models, views
@@ -30,7 +31,6 @@ from reststroke.models import (
     Decision,
     DecisionRight,
     Rule,
-    Tool,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.depth import MAX_DEPTH
@@ -53,7 +53,7 @@ SHOWN_KEY = re.compile(r"<code>([A-Za-z0-9_-]{43})</code>")
 
 @pytest.fixture
 def tool():
-    tool = Tool.objects.create(
+    tool = reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
     make_requester(tool)

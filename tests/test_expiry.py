@@ -15,9 +15,10 @@ from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke.decisions import DEADLINE_PASSED, decide
-from reststroke.models import Call, Decision, DecisionRight, Tool
+from reststroke.models import Call, Decision, DecisionRight
 from reststroke.statuses import CallStatus
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,7 +35,7 @@ BODY = {
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 

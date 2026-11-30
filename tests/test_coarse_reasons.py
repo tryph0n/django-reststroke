@@ -6,6 +6,7 @@ from django.contrib.auth.models import Group
 from django.test import override_settings
 from django.urls import reverse
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke.arrivals import COARSE_CODES, NOT_ALLOWED, public_reason
 from reststroke.decisions import decide
@@ -15,7 +16,6 @@ from reststroke.models import (
     Decision,
     DecisionRight,
     OwnCallRight,
-    Tool,
 )
 
 pytestmark = pytest.mark.django_db
@@ -34,7 +34,7 @@ BODY = {
 @pytest.fixture
 def tool():
     make_agent()
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 

@@ -15,6 +15,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
 from gate_keys import gate_client
+from tools import reviewed_tool
 
 from reststroke.decisions import (
     ALREADY_DECIDED,
@@ -28,7 +29,6 @@ from reststroke.models import (
     DecisionRight,
     OwnCallRight,
     Rule,
-    Tool,
 )
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
@@ -39,6 +39,7 @@ from reststroke.rules import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
+    TOOL_TO_REVIEW,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.depth import MAX_DEPTH
@@ -74,7 +75,7 @@ origins = itertools.count(1)
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 
@@ -657,6 +658,10 @@ WHY_BUDGET = (
     "La règle 48213 accepte cet appel, mais son budget du jour est épuisé : "
     "une personne décide."
 )
+WHY_TO_REVIEW = (
+    "La règle 48213 accepte cet appel, mais personne n'a examiné la définition "
+    "actuelle de son outil : une personne décide."
+)
 WHY_NO_RULE = "Aucune règle ne décide cet appel : une personne décide."
 WHY_CHANGED = "L'appel a changé après son acceptation : il attend de nouveau."
 
@@ -682,6 +687,7 @@ def set_entries(call, *entries):
         ("48213", RULE_EVALUATION_FAILED, WHY_FAILED),
         ("48213", SENDS_DATA_OUT, WHY_DATA_OUT),
         ("48213", DAILY_BUDGET_USED_UP, WHY_BUDGET),
+        ("48213", TOOL_TO_REVIEW, WHY_TO_REVIEW),
         ("", FINGERPRINT_MISMATCH, WHY_CHANGED),
         ("", "other_code", "other_code"),
     ],

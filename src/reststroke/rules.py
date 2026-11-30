@@ -12,6 +12,9 @@ REFUSED_BY_RULE = "refused_by_rule"
 RULE_EVALUATION_FAILED = "rule_evaluation_failed"
 # An "accept" rule matched a tool marked "sends data out", so a person decides.
 SENDS_DATA_OUT = "sends_data_out"
+# An "accept" rule matched a tool whose current definition no person reviewed,
+# so a person decides (#187).
+TOOL_TO_REVIEW = "tool_to_review"
 # An "accept" rule is past its daily budget, so a person decides.
 DAILY_BUDGET_USED_UP = "daily_budget_used_up"
 
@@ -47,6 +50,7 @@ def evaluate_rules(
     used_up: Collection[int],
     *,
     sends_data_out: bool,
+    to_review: bool,
 ) -> RuleOutcome:
     """Return the outcome of the rules of a tool for the arguments of a call.
 
@@ -55,8 +59,11 @@ def evaluate_rules(
     on a failure), then a matching "ask", then a matching "accept"; else the
     call waits and no rule is cited. A matching "accept" on a tool marked
     ``sends_data_out`` gives a call that waits, cites the rule and carries the
-    reason code ``sends_data_out``: no rule accepts a call to a marked tool. The
-    cited rule is the first of its kind in ``rules``. No database access.
+    reason code ``sends_data_out``: no rule accepts a call to a marked tool. A
+    matching "accept" on a tool to review does the same with the code
+    ``tool_to_review``, which comes first: the change of the tool is what the
+    person must read (#187). The cited rule is the first of its kind in
+    ``rules``. No database access.
     """
     results = [(rule, _result(rule, arguments)) for rule in rules]
 
@@ -77,6 +84,8 @@ def evaluate_rules(
         return RuleOutcome(CallStatus.PENDING, ask, "")
     accept = first(Rule.Effect.ACCEPT, _Result.MATCH)
     if accept is not None:
+        if to_review:
+            return RuleOutcome(CallStatus.PENDING, accept, TOOL_TO_REVIEW)
         if sends_data_out:
             return RuleOutcome(CallStatus.PENDING, accept, SENDS_DATA_OUT)
         for rule, outcome in results:

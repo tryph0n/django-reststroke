@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke import activations
 from reststroke.activations import (
@@ -45,7 +46,7 @@ ASK = Rule.Effect.ASK
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 

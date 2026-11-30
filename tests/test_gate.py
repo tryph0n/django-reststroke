@@ -30,6 +30,7 @@ from mcp.types import (
     RootsListChangedNotification,
 )
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke.decisions import FINGERPRINT_MISMATCH, decide
 from reststroke.gate import pending
@@ -846,7 +847,7 @@ def test_two_come_backs_at_once_forward_once(stub, docs, web):
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, web):
     make_agent()
-    tool = Tool.objects.create(
+    tool = reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
     make_requester(tool)

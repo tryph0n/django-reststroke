@@ -9,6 +9,7 @@ from django.test import Client
 from django.urls import reverse
 from gate_keys import GATE_KEY, gate_client
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke.models import (
     AgentSession,
@@ -16,7 +17,6 @@ from reststroke.models import (
     Call,
     Decision,
     Rule,
-    Tool,
 )
 from reststroke.urls import urlpatterns
 from reststroke.utils.keys import key_hash
@@ -65,7 +65,7 @@ def state():
 @pytest.fixture
 def call_ids():
     """An accepted call, a forwarded call with no outcome, and an unknown call."""
-    tool = Tool.objects.create(
+    tool = reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
     make_agent()

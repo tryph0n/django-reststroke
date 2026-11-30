@@ -25,7 +25,7 @@ from reststroke.statuses import (
     check_transition,
 )
 from reststroke.utils.declaration import declaration_errors
-from reststroke.utils.fingerprint import compute_fingerprint
+from reststroke.utils.fingerprint import compute_fingerprint, tool_fingerprint
 from reststroke.utils.keys import key_hash, make_key
 
 
@@ -206,6 +206,12 @@ class Tool(models.Model):
 
     ``sends_data_out`` marks a tool that can send data out: no "accept" rule
     applies to it (#132).
+
+    A tool is "to review" (``to_review``) until a person reviews its current
+    definition: its server, its name, its declaration and the definition that
+    the gate reported. Any change of one of them makes it to review again, also
+    a change back to a reviewed value. While it is to review, no "accept" rule
+    applies to it (#187).
     """
 
     server = models.CharField(_("server"), max_length=255)
@@ -224,6 +230,20 @@ class Tool(models.Model):
         ),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # What the tool server serves for the tool, as the gate last reported it,
+    # without the name: its description, its schemas and its annotations, which
+    # stay untrusted. Empty until the gate reports the tool.
+    definition = models.JSONField(
+        _("definition served"), default=dict, blank=True, editable=False
+    )
+    # The fingerprint (tool_fingerprint()) of the definition that a person
+    # reviewed; empty when nobody did, or since the definition changed.
+    reviewed_fingerprint = models.CharField(
+        _("reviewed fingerprint"), max_length=64, blank=True, editable=False
+    )
+
+    # The fields that only their own services write, under a row lock.
+    _GUARDED_FIELDS = frozenset({"definition", "reviewed_fingerprint"})
 
     class Meta:
         constraints = (
@@ -243,13 +263,46 @@ class Tool(models.Model):
         """Save the tool, or raise ``ValidationError`` on a broken declaration.
 
         A save that writes the declaration checks it, so code that saves a tool
-        gets the same refusal as a person in the admin (#187).
-        ``QuerySet.update`` skips this method, as it skips every ``save()``.
+        gets the same refusal as a person in the admin. When the definition
+        differs from the reviewed one, the save empties the reviewed
+        fingerprint: the tool stays to review until a person reviews it again.
+        A save of a stored tool writes the served definition and the reviewed
+        fingerprint only when ``update_fields`` names them, or to empty the
+        fingerprint, so a tool read before a report of the gate does not bring
+        back an older definition. ``QuerySet.update`` skips this method, as it
+        skips every ``save()``.
         """
         fields = kwargs.get("update_fields")
         if fields is None or "arguments" in fields:
             self.clean()
+        written = set(fields) if fields is not None else None
+        if written is None and not self._state.adding:
+            written = {
+                field.name
+                for field in self._meta.concrete_fields
+                if not field.primary_key and field.name not in self._GUARDED_FIELDS
+            }
+        if self.reviewed_fingerprint and self.to_review:
+            self.reviewed_fingerprint = ""
+            if written is not None:
+                written.add("reviewed_fingerprint")
+        if written is not None:
+            kwargs["update_fields"] = written
         super().save(*args, **kwargs)
+
+    def definition_fingerprint(self) -> str:
+        """Return the fingerprint of the current definition of the tool."""
+        return tool_fingerprint(
+            server=self.server,
+            name=self.name,
+            declaration=self.arguments,
+            definition=self.definition,
+        )
+
+    @property
+    def to_review(self) -> bool:
+        """Whether no person reviewed the current definition of the tool."""
+        return self.reviewed_fingerprint != self.definition_fingerprint()
 
     def clean(self) -> None:
         """Refuse a broken declaration of the arguments, with what breaks it."""

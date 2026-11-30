@@ -13,10 +13,11 @@ from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke import outcomes
 from reststroke.decisions import decide
-from reststroke.models import Call, Decision, DecisionRight, Rule, Tool
+from reststroke.models import Call, Decision, DecisionRight, Rule
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 
@@ -36,7 +37,7 @@ NOT_OPEN = {"error": "outcome_not_open"}
 
 @pytest.fixture
 def tool():
-    tool = Tool.objects.create(
+    tool = reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
     make_agent()

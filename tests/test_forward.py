@@ -10,6 +10,7 @@ from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke import forwards
 from reststroke.decisions import (
@@ -45,7 +46,7 @@ BODY = {
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 

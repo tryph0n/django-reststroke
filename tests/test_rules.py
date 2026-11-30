@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
 from requesters import make_requester
+from tools import reviewed_tool
 
 from reststroke import arrivals
 from reststroke.arrivals import receive_call
@@ -27,7 +28,6 @@ from reststroke.models import (
     Decision,
     DecisionRight,
     Rule,
-    Tool,
 )
 from reststroke.statuses import CallStatus
 
@@ -51,14 +51,14 @@ BUDGET = "daily_budget_used_up"
 
 @pytest.fixture
 def tool():
-    return Tool.objects.create(
+    return reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
 
 
 @pytest.fixture
 def other_tool():
-    return Tool.objects.create(
+    return reviewed_tool(
         server="web", name="fetch", sends_data_out=False, arguments=OPEN
     )
 

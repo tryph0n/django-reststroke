@@ -64,6 +64,7 @@ from reststroke.rules import (
     REFUSED_BY_RULE,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
+    TOOL_TO_REVIEW,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.reasons import reason_label
@@ -411,8 +412,9 @@ class ToolAdmin(admin.ModelAdmin):
     The model permissions are not enough: a person also needs the right to
     write rules on the tool, because removing the mark lets an "accept" rule
     apply. A broken declaration is refused with what breaks it
-    (``Tool.clean()``, #187). No tool is added or deleted here, and each change
-    of the mark is recorded with its actor. No bulk action.
+    (``Tool.clean()``), and a new declaration makes the tool to review (#187).
+    No tool is added or deleted here, and each change of the mark is recorded
+    with its actor. No bulk action.
     """
 
     actions = None
@@ -527,6 +529,10 @@ _WAIT_TEXTS = {
     DAILY_BUDGET_USED_UP: _(
         "Rule %(rule)s accepts this call, but its daily budget is used up, "
         "so a person decides."
+    ),
+    TOOL_TO_REVIEW: _(
+        "Rule %(rule)s accepts this call, but no person reviewed the current "
+        "definition of its tool, so a person decides."
     ),
     FINGERPRINT_MISMATCH: _(
         "The call changed after it was accepted, so it waits again."

@@ -20,6 +20,7 @@ from reststroke.models import (
     RuleRight,
     Tool,
 )
+from reststroke.utils.fingerprint import tool_fingerprint
 from reststroke.utils.keys import key_hash
 
 # A known password, the same for each demo user: the demo runs only on this
@@ -184,7 +185,8 @@ class Command(BaseCommand):
         "initial le mot de passe, les groupes, le statut et les permissions de "
         "chaque utilisateur, les permissions des groupes, les chargés de "
         "clientèle, les factures, les outils (avec leur marque « envoie des "
-        "données à l'extérieur » et leurs arguments déclarés), leurs droits et leurs règles. Elle garde les "
+        "données à l'extérieur », leurs arguments déclarés et leur définition "
+        "examinée), leurs droits et leurs règles. Elle garde les "
         "appels, les décisions, l'historique et les avoirs. La règle « accepter » "
         "avec un budget est créée de nouveau : son budget repart de zéro."
     )
@@ -246,14 +248,23 @@ class Command(BaseCommand):
         )
 
         # The marks come before the rules: a rule "accept" on a marked tool is
-        # refused. A mark set here writes no ToolMarkEntry: it is data loading,
-        # not a decision of a person.
+        # refused. A mark set here writes no ToolMarkEntry, and each tool is
+        # reviewed with no review by a person: it is data loading, not a
+        # decision of a person. A reviewed tool lets its "accept" rule apply.
         tools = {}
         for name, (sends_data_out, arguments) in TOOLS.items():
+            reviewed = tool_fingerprint(
+                server=SERVER, name=name, declaration=arguments, definition={}
+            )
             tools[name], _ = Tool.objects.update_or_create(
                 server=SERVER,
                 name=name,
-                defaults={"arguments": arguments, "sends_data_out": sends_data_out},
+                defaults={
+                    "arguments": arguments,
+                    "sends_data_out": sends_data_out,
+                    "definition": {},
+                    "reviewed_fingerprint": reviewed,
+                },
             )
 
         for right in (DecisionRight, RuleRight):
