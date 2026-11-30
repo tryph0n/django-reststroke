@@ -15,6 +15,7 @@ from typing import Any, ClassVar
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, router, transaction
+from django.db.models import Exists
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -236,13 +237,17 @@ class Agent(models.Model):
 
         The list names the requester as a person, or through one of the groups
         of the requester. The state of the account plays no part.
+
+        One statement reads the persons and the groups: under READ COMMITTED
+        each statement sees one committed state, so two statements could miss
+        a requester whom a save of the list moves from one field to the other
+        between them (#274). The statement reads the agent row, and locks
+        nothing.
         """
-        return (
-            self.requesters.filter(pk=requester.pk).exists()
-            or requester.groups.filter(
-                pk__in=self.requester_groups.values("pk")
-            ).exists()
+        named = Exists(self.requesters.filter(pk=requester.pk)) | Exists(
+            requester.groups.filter(pk__in=self.requester_groups.values("pk"))
         )
+        return Agent.objects.filter(named, pk=self.pk).exists()
 
     def make_key(self) -> str:
         """Give the agent a new key, keep only its hash, and return the key.

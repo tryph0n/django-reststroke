@@ -9,6 +9,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection, connections, transaction
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from requesters import make_requester
 from tools import reviewed_tool
 
@@ -252,3 +253,94 @@ def test_a_call_accepted_while_a_group_joins_the_list_and_its_member_leaves_it(
     assert not passed
     assert call.status == CallStatus.REFUSED
     assert call.audit_entries.last().reason_code == "requester_left_list"
+
+
+def read_the_list_while_the_page_of_the_agent_is_saved(admin_client, agent, reader):
+    """Run ``reader()``, and save the page of the agent after its first read of the list.
+
+    The save lists the requester as a person and removes the group through which
+    the list named them, so each committed state of the list names them. The
+    reader stops after its first statement on the persons of the list, and goes
+    on after the save commits. Return what ``reader()`` returns.
+    """
+    first_read = threading.Event()
+    go_on = threading.Event()
+    result = {}
+
+    def stop_after_the_first_read(execute, sql, params, many, context):
+        output = execute(sql, params, many, context)
+        if "reststroke_agent_requesters" in sql and not first_read.is_set():
+            first_read.set()
+            assert go_on.wait(timeout=10)
+        return output
+
+    def read():
+        try:
+            with connection.execute_wrapper(stop_after_the_first_read):
+                result["value"] = reader()
+        except Exception as error:  # noqa: BLE001
+            result["error"] = repr(error)[:200]
+        finally:
+            connections.close_all()
+
+    thread = threading.Thread(target=read, name="reader")
+    thread.start()
+    assert first_read.wait(timeout=10)
+    requester = get_user_model().objects.get(username="requester")
+    response = admin_client.post(
+        reverse("admin:reststroke_agent_change", args=[agent.pk]),
+        {"name": agent.name, "is_active": "on", "requesters": [requester.pk]},
+    )
+    go_on.set()
+    thread.join(timeout=30)
+    assert response.status_code == 302
+    assert "error" not in result, result
+    return result["value"]
+
+
+@pytest.mark.parametrize("moment", ["arrival", "forward"])
+def test_a_save_that_keeps_the_requester_in_the_list_refuses_no_read_of_the_list(
+    tool, admin_client, moment
+):
+    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    agent = make_agent()
+    requester = make_requester(tool)
+    list_through_the_group(agent, requester)
+    if moment == "arrival":
+        call, reached_tool = read_the_list_while_the_page_of_the_agent_is_saved(
+            admin_client, agent, lambda: (arrive("o-1"), True)
+        )
+        assert call.status == CallStatus.ACCEPTED
+    else:
+        accepted = arrive("o-1")
+        assert accepted.status == CallStatus.ACCEPTED
+        call, reached_tool = read_the_list_while_the_page_of_the_agent_is_saved(
+            admin_client, agent, lambda: forward_call(str(accepted.pk))
+        )
+        assert reached_tool
+
+    reasons = [entry.reason_code for entry in call.audit_entries.all()]
+    assert "requester_not_allowed" not in reasons
+    assert "requester_left_list" not in reasons
+    assert Agent.objects.get(pk=agent.pk).may_act_for(requester)
+
+
+def test_the_forward_takes_no_lock_other_than_the_lock_of_the_call(tool):
+    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    agent = make_agent()
+    requester = make_requester(tool)
+    list_through_the_group(agent, requester)
+    call = arrive("o-1")
+    assert call.status == CallStatus.ACCEPTED
+
+    with CaptureQueriesContext(connection) as captured:
+        _, passed = forward_call(str(call.pk))
+
+    assert passed
+    locking = [
+        q["sql"]
+        for q in captured
+        if any(lock in q["sql"] for lock in ("FOR UPDATE", "FOR NO KEY UPDATE"))
+    ]
+    assert locking
+    assert all('FROM "reststroke_call"' in sql for sql in locking)
