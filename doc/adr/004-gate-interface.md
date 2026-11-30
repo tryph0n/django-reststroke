@@ -10,6 +10,10 @@ The gate holds the tool keys and asks reststroke about each call (#18, #128). It
 
 ## Decision
 
+The order of the messages for one call that waits for a person:
+
+![Sequence diagram of one call that waits for a person: the tool call, the answer pending with a handle, the come back, the later answer, the forward, the call to the tool and the outcome](../diagrams/call-path-sequence.drawio.png)
+
 ### Transport and URLs
 
 - HTTP with JSON bodies, `Content-Type: application/json` both ways.
