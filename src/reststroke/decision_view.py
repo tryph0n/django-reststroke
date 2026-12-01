@@ -1,11 +1,13 @@
 import json
 from dataclasses import dataclass
+from datetime import datetime
 
 from django import forms
+from django.db.models import Q
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.arrivals import ABOVE_RIGHTS
+from reststroke.arrivals import ABOVE_RIGHTS, refusal_of
 from reststroke.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Call
 from reststroke.rules import (
@@ -100,6 +102,10 @@ class DecisionView:
         agent_rows: The label and the text of each field that the agent wrote
             (the justification and the evidence), apart from ``rows``.
         arguments: The arguments of the call as indented JSON.
+        earlier_refusals: The time and the reason of each earlier refusal of a
+            call to the same tool in the same session, newest first. The
+            reason is the one that the agent received with "no": the text of a
+            person or of a rule, or else a code, as the gate gets it.
 
     Each text has its hidden characters shown as visible escapes, and keeps its
     line feeds.
@@ -112,6 +118,7 @@ class DecisionView:
     rows: list[tuple[str, str]]
     agent_rows: list[tuple[str, str]]
     arguments: str
+    earlier_refusals: list[tuple[str, str]]
 
 
 def _waiting_entry(call: Call) -> AuditEntry | None:
@@ -142,11 +149,11 @@ def _why_it_waits(entry: AuditEntry | None) -> str:
     return str(text) % {"rule": entry.rule}
 
 
-def _deadline_text(call: Call) -> str:
-    """Return the deadline in the current time zone and the active language."""
-    if call.deadline is None:
+def _time_text(moment: datetime | None) -> str:
+    """Return the time in the current time zone and the active language."""
+    if moment is None:
         return ""
-    return formats.date_format(timezone.localtime(call.deadline), "DATETIME_FORMAT")
+    return formats.date_format(timezone.localtime(moment), "DATETIME_FORMAT")
 
 
 def _shown(text: str) -> str:
@@ -169,7 +176,7 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
         ("tool_name", call.tool_name),
         ("requester", call.requester.get_username()),
         ("requester_message", call.requester_message),
-        ("deadline", _deadline_text(call)),
+        ("deadline", _time_text(call.deadline)),
     )
     return [
         (Call._meta.get_field(name).verbose_name, _shown(text)) for name, text in values
@@ -203,6 +210,38 @@ def _identity_rows(call: Call) -> list[tuple[str, str]]:
     ]
 
 
+def _earlier_refusals(call: Call) -> list[tuple[str, str]]:
+    """Return the time and the reason of each earlier refusal, newest first.
+
+    They are the refused calls of the same session to the same server name and
+    tool name that arrived before the call: an earlier ``created_at``, or the
+    same one and a lower pk. An expired call, or an arrival that was refused
+    before it was stored, is not among them. The sort key is the time of the
+    refusal that the page shows, then the pk of the call, newest first. It runs
+    two more queries, whatever the number of refusals.
+    """
+    calls = (
+        Call.objects.filter(
+            session=call.session_id,
+            server_name=call.server_name,
+            tool_name=call.tool_name,
+            status=CallStatus.REFUSED,
+        )
+        .filter(
+            Q(created_at__lt=call.created_at)
+            | Q(created_at=call.created_at, pk__lt=call.pk)
+        )
+        .select_related("tool")
+        .prefetch_related("decisions", "audit_entries")
+    )
+    refusals = sorted(
+        ((*refusal_of(earlier), earlier.pk) for earlier in calls),
+        key=lambda refusal: (refusal[1], refusal[2]),
+        reverse=True,
+    )
+    return [(_time_text(moment), _shown(reason)) for reason, moment, _pk in refusals]
+
+
 def build_decision_view(call: Call) -> DecisionView:
     """Return the content of the decision view of a call.
 
@@ -224,4 +263,5 @@ def build_decision_view(call: Call) -> DecisionView:
         arguments=_shown(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),
+        earlier_refusals=_earlier_refusals(call),
     )

@@ -498,3 +498,37 @@ def public_reason(code: str, tool: Tool | None) -> str:
     if code in COARSE_CODES:
         return NOT_ALLOWED
     return code
+
+
+def refusal_of(call: Call) -> tuple[str, datetime]:
+    """Return the reason that the gate gets with "no" for a refused call, and when.
+
+    The reason is the one of the refused decision (a person, or the rule that
+    refused), else the code of the audit entry that made the call refused, with
+    the target codes shown as one (``public_reason()``): the call was refused at
+    entry or before the gate forwarded it (#184). The time is the one of that
+    decision or entry.
+
+    It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a
+    caller that prefetches them for many calls adds no query per call.
+
+    Args:
+        call: A call whose status is refused.
+
+    Returns:
+        The reason text and the time of the refusal.
+    """
+    refused = [
+        decision
+        for decision in call.decisions.all()
+        if decision.outcome == Decision.Outcome.REFUSED
+    ]
+    if refused:
+        return refused[-1].reason, refused[-1].decided_at
+    entry = next(
+        entry
+        for entry in call.audit_entries.all()
+        if entry.new_status == CallStatus.REFUSED
+        and entry.old_status != CallStatus.REFUSED
+    )
+    return public_reason(entry.reason_code, call.tool), entry.created_at

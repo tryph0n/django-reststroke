@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 13:03+0000\n"
+"POT-Creation-Date: 2026-12-01 13:16+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -759,6 +759,9 @@ msgstr "Ouvrir la règle %(rule)s"
 
 msgid "Text of the agent"
 msgstr "Texte de l’agent"
+
+msgid "Earlier refusals of this tool in this session"
+msgstr "Refus précédents de cet outil dans cette session"
 
 msgid ""
 "The declaration has U+0000 or a surrogate code point, which cannot be stored."

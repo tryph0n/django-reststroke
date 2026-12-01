@@ -32,3 +32,16 @@
     {% endfor %}
   </tbody>
 </table>
+{% if decision_view.earlier_refusals %}
+<h2>{% translate "Earlier refusals of this tool in this session" %}</h2>
+<table class="reststroke-decision">
+  <thead>
+    <tr><th>{% translate "time" %}</th><th>{% translate "reason" %}</th></tr>
+  </thead>
+  <tbody>
+    {% for moment, reason in decision_view.earlier_refusals %}
+    <tr><td>{{ moment }}</td><td>{{ reason|linebreaksbr }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
