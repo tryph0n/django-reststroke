@@ -26,6 +26,12 @@ from reststroke.activations import (
     activate_rule,
 )
 from reststroke.agent_lists import one_change
+from reststroke.decision_messages import (
+    DECISION_DONE,
+    DECISION_MESSAGES,
+    NO_FINGERPRINT_MESSAGE,
+    fingerprint_was_missing,
+)
 from reststroke.decision_view import RefusalForm, build_decision_view
 from reststroke.decisions import (
     ALREADY_DECIDED,
@@ -62,9 +68,6 @@ from reststroke.reviews import (
     review_tool,
 )
 from reststroke.rights import (
-    NO_RIGHT_TO_DECIDE,
-    OWN_CALL_ABOVE_RIGHTS,
-    OWN_CALL_RESERVED,
     can_write_rules,
     decision_refusal,
     rule_tools,
@@ -626,35 +629,6 @@ class AgentSessionAdmin(_ReadOnlyAdmin):
     search_fields = ("reference",)
 
 
-_DECISION_MESSAGES = {
-    NO_RIGHT_TO_DECIDE: _("You cannot decide the calls to the tool of this call."),
-    OWN_CALL_RESERVED: _(
-        "The tool of this call reserves the decision of one's own call: "
-        "another person must decide it."
-    ),
-    OWN_CALL_ABOVE_RIGHTS: _(
-        "This call arrived above the rights of its requester: "
-        "another person must decide it."
-    ),
-    ALREADY_DECIDED: _("This call does not wait for a decision any more."),
-    FINGERPRINT_MISMATCH: _(
-        "This call changed since it arrived: it cannot be accepted, only refused. "
-        "Read it again before you refuse it."
-    ),
-    DEADLINE_PASSED: _(
-        "The deadline of this call has passed: it cannot be accepted, only refused."
-    ),
-}
-_NO_FINGERPRINT_MESSAGE = _(
-    "The decision came without the fingerprint of the call. Open the call "
-    "again, then accept it or refuse it."
-)
-_DECISION_DONE = {
-    Decision.Outcome.ACCEPTED: _("The call is accepted."),
-    Decision.Outcome.REFUSED: _("The call is refused."),
-}
-
-
 def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str:
     """Return the URL of the rule that a decision or an entry cites, or "".
 
@@ -890,44 +864,42 @@ class CallAdmin(_ReadOnlyAdmin):
                     fingerprint=request.POST.get("fingerprint", ""),
                 )
             except DecisionRefused as refused:
-                if (
-                    refused.reason_code == FINGERPRINT_MISMATCH
-                    and not request.POST.get("fingerprint")
-                    and call.fingerprint == call.compute_fingerprint()
+                if fingerprint_was_missing(
+                    refused, call, request.POST.get("fingerprint", "")
                 ):
                     self.message_user(
-                        request, str(_NO_FINGERPRINT_MESSAGE), messages.ERROR
+                        request, str(NO_FINGERPRINT_MESSAGE), messages.ERROR
                     )
                     return HttpResponseRedirect(change_url)
                 self.message_user(
                     request,
-                    str(_DECISION_MESSAGES[refused.reason_code]),
+                    str(DECISION_MESSAGES[refused.reason_code]),
                     messages.ERROR,
                 )
                 if refused.reason_code == FINGERPRINT_MISMATCH:
                     return HttpResponseRedirect(refuse_url)
             else:
                 self.message_user(
-                    request, str(_DECISION_DONE[outcome]), messages.SUCCESS
+                    request, str(DECISION_DONE[outcome]), messages.SUCCESS
                 )
             return HttpResponseRedirect(change_url)
         if decision_refusal(request.user, call) is not None:
             raise PermissionDenied
         if call.status != CallStatus.PENDING:
             self.message_user(
-                request, str(_DECISION_MESSAGES[ALREADY_DECIDED]), messages.ERROR
+                request, str(DECISION_MESSAGES[ALREADY_DECIDED]), messages.ERROR
             )
             return HttpResponseRedirect(change_url)
         accepting = outcome == Decision.Outcome.ACCEPTED
         fingerprint = call.compute_fingerprint()
         if accepting and call.fingerprint != fingerprint:
             self.message_user(
-                request, str(_DECISION_MESSAGES[FINGERPRINT_MISMATCH]), messages.ERROR
+                request, str(DECISION_MESSAGES[FINGERPRINT_MISMATCH]), messages.ERROR
             )
             return HttpResponseRedirect(refuse_url)
         if accepting and call.deadline_passed():
             self.message_user(
-                request, str(_DECISION_MESSAGES[DEADLINE_PASSED]), messages.ERROR
+                request, str(DECISION_MESSAGES[DEADLINE_PASSED]), messages.ERROR
             )
             return HttpResponseRedirect(change_url)
         decision_view = build_decision_view(call)
