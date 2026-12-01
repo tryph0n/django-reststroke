@@ -16,6 +16,7 @@ from reststroke import inbox
 app_name = "reststroke_inbox"
 
 urlpatterns = [
+    path("", inbox.call_list, name="list"),
     path("calls/<int:call_id>/", inbox.decision_page, name="decision"),
     path(
         "calls/<int:call_id>/accept/",

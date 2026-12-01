@@ -1,7 +1,10 @@
 """The views of the inbox (see ``reststroke.inbox_urls``)."""
 
+from dataclasses import dataclass
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import AbstractUser
 from django.http import (
     Http404,
     HttpRequest,
@@ -36,6 +39,7 @@ from reststroke.rights import (
     decision_refusal,
 )
 from reststroke.statuses import CallStatus
+from reststroke.utils.characters import show_hidden
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
@@ -145,3 +149,75 @@ def _show(request: HttpRequest, call: Call) -> HttpResponse:
             "refuse_url": reverse("reststroke_inbox:refuse", args=[call.pk]),
         },
     )
+
+
+@dataclass(frozen=True)
+class ListedCall:
+    """One row of the list of the calls that a person can decide.
+
+    Attributes:
+        call: The call, with its agent, requester and tool already loaded.
+        tool: The server and the name of the tool, with each hidden character
+            shown as a visible escape.
+        above_rights: The mark of a call above the rights of its requester, or
+            "" for a call within them.
+        url: The decision page of the call.
+    """
+
+    call: Call
+    tool: str
+    above_rights: str
+    url: str
+
+
+def decidable_calls(user: AbstractUser) -> list[Call]:
+    """Return the pending calls that the user may decide, oldest first.
+
+    ``decision_refusal()`` is the check of the decision page, so the list never
+    holds a call that the page would refuse. Its answer depends on the call only
+    through its tool, whether the user is its requester, and its class of
+    rights: it is asked once for each such combination, not once for each call,
+    so the number of queries does not grow with the number of calls.
+
+    Args:
+        user: The logged-in person.
+    """
+    calls = Call.objects.filter(status=CallStatus.PENDING).select_related(
+        "tool", "agent", "requester"
+    )
+    answers: dict[tuple[int | None, bool, str], bool] = {}
+    decidable = []
+    for call in calls:
+        key = (call.tool_id, call.requester_id == user.pk, call.rights_class)
+        if key not in answers:
+            answers[key] = decision_refusal(user, call) is None
+        if answers[key]:
+            decidable.append(call)
+    return decidable
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def call_list(request: HttpRequest) -> HttpResponse:
+    """List the pending calls that the logged-in person may decide.
+
+    The list shows the calls as they were when the page loaded: a call that is
+    decided or expires afterwards says so on its decision page.
+
+    Args:
+        request: The request of a logged-in person.
+    """
+    rows = [
+        ListedCall(
+            call=call,
+            tool=show_hidden(f"{call.server_name}/{call.tool_name}"),
+            above_rights=(
+                str(Call.RightsClass.ABOVE.label)
+                if call.rights_class == Call.RightsClass.ABOVE
+                else ""
+            ),
+            url=reverse("reststroke_inbox:decision", args=[call.pk]),
+        )
+        for call in decidable_calls(request.user)
+    ]
+    return render(request, "reststroke/inbox/list.html", {"rows": rows})
