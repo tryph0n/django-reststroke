@@ -8,9 +8,17 @@ Named after the rest stroke, the gypsy jazz picking technique Django Reinhardt u
 
 **Status:** in development. Not ready for use.
 
+## How a tool call passes
+
+Only the gate holds the tool keys and reaches the tool servers. A check or a rule answers each call at once, or a person decides it before its deadline; past the deadline, the call gets no. reststroke checks the call and the rights again before the gate sends an accepted call to its tool.
+
+![Activity diagram of the path of one tool call, with one lane for each part and the key that each part holds](doc/diagrams/call-path-activity.drawio.png)
+
 ## Development
 
 A pull request that changes how to install, run or check the project also updates this guide.
+
+A pull request that adds or removes a part, a route between parts or a key holder also updates the diagrams of the path of a tool call: `doc/diagrams/call-path-activity.drawio.png` (this README) and `doc/diagrams/call-path-sequence.drawio.png` (ADR-004, section "Decision"). Each file holds its image and its editable source: open it in draw.io, edit it, and export it as PNG with the option to include a copy of the diagram. Use draw.io 30.2.4 or later: older versions write that copy in a form that strict PNG readers refuse, or cannot read it back.
 
 ### 1. Prerequisites
 
