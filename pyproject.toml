@@ -1,7 +1,7 @@
 [project]
 name = "django-reststroke"
 version = "0.0.0"
-description = "Human approval for AI agent actions in Django: proposed by the agent, approved next to the record, executed with the requester's own permissions, fully audited."
+description = "Accept or refuse each tool call of an AI agent before it goes out, by a rule or by a person, in Django, and audit every decision."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
