@@ -187,7 +187,7 @@ class ToolsNotStored(Exception):
 def _refused_code(response: httpx2.Response) -> str:
     try:
         body = response.json()
-    except ValueError:
+    except (ValueError, RecursionError):
         body = None
     code = body.get("error") if isinstance(body, dict) else None
     if isinstance(code, str) and SHORT_CODE.fullmatch(code):
