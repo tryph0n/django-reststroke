@@ -218,7 +218,7 @@ def _earlier_refusals(call: Call) -> list[tuple[str, str]]:
     same one and a lower pk. An expired call, or an arrival that was refused
     before it was stored, is not among them. The sort key is the time of the
     refusal that the page shows, then the pk of the call, newest first. It runs
-    two more queries, whatever the number of refusals.
+    three queries, whatever the number of refusals.
     """
     calls = (
         Call.objects.filter(
