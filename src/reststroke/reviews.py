@@ -14,7 +14,8 @@ from reststroke.utils.characters import show_hidden
 
 # The tool is reviewed already: nothing waits for a review.
 NOT_TO_REVIEW = "not_to_review"
-# No tool list has reported a definition of the tool yet.
+# No stored tool list holds the definition of the tool: no list has reported
+# it yet, or the last report of its server was refused (#291).
 DEFINITION_UNKNOWN = "definition_unknown"
 # The definition is not the one that the user saw.
 DEFINITION_CHANGED = "definition_changed"

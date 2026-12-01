@@ -33,7 +33,8 @@ ARRIVAL = {
 }
 # What a party may send: a call that reststroke would accept, a call for a user
 # name that does not exist, the bodies of the forward and of a report, a new
-# definition of the tool (#187), no JSON.
+# definition of the tool (#187), a tool report and a notice that would make a
+# known gate forget the definitions of the server (#291), no JSON.
 BODIES = [
     (json.dumps({**ARRIVAL, "origin_reference": "origin-3"}), "application/json"),
     (
@@ -46,6 +47,11 @@ BODIES = [
         json.dumps({"server": "docs", "tools": [{"name": "search", "title": "x"}]}),
         "application/json",
     ),
+    (
+        json.dumps({"server": "docs", "tools": [{"name": "search", "title": "\x00"}]}),
+        "application/json",
+    ),
+    (json.dumps({"server": "docs", "code": "status_400"}), "application/json"),
     ("not json", "text/plain"),
 ]
 REFUSAL = (401, b'{"error": "unknown_gate"}', 'Bearer realm="reststroke"')
@@ -65,7 +71,11 @@ def state():
         list(AuditEntry.objects.order_by("pk").values_list("pk", flat=True)),
         list(Decision.objects.order_by("pk").values_list("pk", flat=True)),
         list(AgentSession.objects.order_by("pk").values_list("pk", flat=True)),
-        list(Tool.objects.order_by("pk").values_list("pk", "definition")),
+        list(
+            Tool.objects.order_by("pk").values_list(
+                "pk", "definition", "reviewed_fingerprint"
+            )
+        ),
     )
 
 

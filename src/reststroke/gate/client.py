@@ -3,7 +3,6 @@
 import asyncio
 import json
 import logging
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import quote
@@ -11,6 +10,7 @@ from urllib.parse import quote
 import httpx2
 
 from reststroke.gate.config import GateConfig
+from reststroke.utils.codes import SHORT_CODE
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,6 @@ NOT_ALLOWED = "not_allowed"
 SUCCEEDED = "succeeded"
 FAILED = "failed"
 
-SHORT_CODE = re.compile(r"[A-Za-z0-9_]{1,64}")
 UNSHOWN_CODE = "unshown"
 
 
@@ -163,8 +162,37 @@ async def ask_forward(config: GateConfig, call_id: str) -> Answer:
     )
 
 
+# The statuses of a refused tool report: refusals of the content (the checks of
+# reststroke, a body limit, the media type), so the same report gets the same
+# answer again (#291). Any other end of a report is unknown to the gate.
+REFUSED_STATUSES = frozenset({400, 413, 415})
+
+
 class ToolsNotStored(Exception):
-    """reststroke did not store the tools that the gate reported (#187)."""
+    """reststroke did not store the tools that the gate reported (#187).
+
+    The text holds only the status or the type of the error.
+
+    Attributes:
+        code: The code of a refused report, for the notice (#291): the
+            ``error`` of the answer when it is a short code, else
+            ``status_<status>``. Empty when the outcome is unknown.
+    """
+
+    def __init__(self, text: str, code: str = "") -> None:
+        super().__init__(text)
+        self.code = code
+
+
+def _refused_code(response: httpx2.Response) -> str:
+    try:
+        body = response.json()
+    except (ValueError, RecursionError):
+        body = None
+    code = body.get("error") if isinstance(body, dict) else None
+    if isinstance(code, str) and SHORT_CODE.fullmatch(code):
+        return code
+    return f"status_{response.status_code}"
 
 
 async def report_tools(
@@ -178,8 +206,9 @@ async def report_tools(
         tools: The MCP definition of each served tool, with its name.
 
     Raises:
-        ToolsNotStored: reststroke did not answer 200, or gave no answer. The
-            text holds only the status or the type of the error.
+        ToolsNotStored: reststroke did not answer 200. Its ``code`` is set when
+            reststroke refused the report (400, 413 or 415), and empty after
+            another status, an error or the time limit.
     """
     try:
         response = await _send(
@@ -193,7 +222,46 @@ async def report_tools(
     except Exception as error:  # noqa: BLE001
         raise ToolsNotStored(type(error).__name__) from None
     if response.status_code != 200:
-        raise ToolsNotStored(f"status={response.status_code}")
+        code = ""
+        if response.status_code in REFUSED_STATUSES:
+            code = _refused_code(response)
+        raise ToolsNotStored(f"status={response.status_code}", code)
+
+
+async def report_refused(config: GateConfig, server: str, code: str) -> None:
+    """Tell reststroke that it refused the tool report of a server (#291).
+
+    reststroke then forgets the definitions of the tools of that server. The
+    notice holds only the name of the server in the configuration and the code,
+    no byte of the tool server. A notice that does not get 200 is only logged:
+    the tool server stays closed, so the next list sends the report and the
+    notice again.
+
+    Args:
+        config: The configuration of the gate.
+        server: The name of the tool server in the configuration.
+        code: The ``code`` of the ``ToolsNotStored`` of the report.
+    """
+    try:
+        response = await _send(
+            config,
+            "POST",
+            "/tools/refused/",
+            content=json.dumps({"server": server, "code": code}),
+            headers={"Content-Type": "application/json"},
+        )
+    # Any failure, a timeout or a closed port included, is only logged.
+    except Exception as error:  # noqa: BLE001
+        detail = f"error={type(error).__name__}"
+    else:
+        if response.status_code == 200:
+            return
+        detail = f"status={response.status_code}"
+    logger.warning(
+        "reststroke did not take the notice of a refused tool report: server=%s %s",
+        server,
+        detail,
+    )
 
 
 async def report_outcome(config: GateConfig, call_id: str, outcome: str) -> None:

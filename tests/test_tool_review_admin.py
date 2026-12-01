@@ -1,6 +1,7 @@
 import pytest
 from declarations import OPEN
 from django.urls import reverse
+from gate_keys import gate_client
 from tools import arrive, ready, staff
 
 from reststroke.definitions import store_definitions
@@ -140,6 +141,35 @@ def test_a_tool_with_no_known_definition_gets_no_review_form(client):
     client.force_login(staff("writer", right_on=empty))
     html = client.get(_url(empty)).content.decode()
     assert 'name="fingerprint"' not in html
+
+
+def test_after_a_refused_report_the_admin_shows_the_tool_to_review_with_no_form(
+    admin_client, admin_user, tool, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    shown = tool.definition_fingerprint()
+    review_tool(tool, admin_user, shown)
+    change_url = reverse("admin:reststroke_tool_change", args=[tool.pk])
+    assert "Reviewed" in admin_client.get(change_url).content.decode()
+
+    refused = gate_client().post(
+        reverse("reststroke:tools"),
+        {"server": "docs", "tools": "not a list"},
+        content_type="application/json",
+    )
+    change_page = admin_client.get(change_url).content.decode()
+    review_page = admin_client.get(_url(tool)).content.decode()
+    stale_post = admin_client.post(_url(tool), {"fingerprint": shown}, follow=True)
+
+    assert refused.status_code == 400
+    assert "Reviewed" not in change_page
+    assert f'href="{_url(tool)}"' in change_page
+    assert "the last report of its server was refused" in review_page
+    assert 'name="fingerprint"' not in review_page
+    assert "No stored tool list holds the definition of this tool:" in (
+        stale_post.content.decode()
+    )
+    assert ToolReview.objects.count() == 1
 
 
 def test_the_review_keeps_the_mark_so_an_accept_rule_still_waits(tool, writer):
