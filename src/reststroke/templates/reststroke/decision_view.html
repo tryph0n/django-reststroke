@@ -1,0 +1,47 @@
+{% load i18n %}
+{% if decision_view.above_rights %}
+<p class="reststroke-above-rights"><strong>{{ decision_view.above_rights }}</strong></p>
+{% endif %}
+{% if decision_view.why_it_waits %}
+<h2>{% translate "Why the call waits" %}</h2>
+<p>{{ decision_view.why_it_waits }}</p>
+{% if rule_url %}
+<p><a href="{{ rule_url }}">{% blocktranslate with rule=decision_view.rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a></p>
+{% endif %}
+{% endif %}
+<style>
+  .reststroke-decision td { overflow-wrap: anywhere; }
+  .reststroke-decision pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<table class="reststroke-decision">
+  <tbody>
+    {% for label, text in decision_view.identity_rows %}
+    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
+    {% endfor %}
+    {% for label, text in decision_view.rows %}
+    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
+    {% endfor %}
+    <tr><th>{% translate "arguments" %}</th><td><pre>{{ decision_view.arguments }}</pre></td></tr>
+  </tbody>
+</table>
+<h2>{% translate "Text of the agent" %}</h2>
+<table class="reststroke-decision">
+  <tbody>
+    {% for label, text in decision_view.agent_rows %}
+    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if decision_view.earlier_refusals %}
+<h2>{% translate "Earlier refusals of this tool in this session" %}</h2>
+<table class="reststroke-decision">
+  <thead>
+    <tr><th>{% translate "time" %}</th><th>{% translate "reason" %}</th></tr>
+  </thead>
+  <tbody>
+    {% for moment, reason in decision_view.earlier_refusals %}
+    <tr><td>{{ moment }}</td><td>{{ reason|linebreaksbr }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}

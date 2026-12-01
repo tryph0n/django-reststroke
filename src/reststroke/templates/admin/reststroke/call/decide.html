@@ -6,38 +6,22 @@
 <li><a href="{% url 'admin:index' %}">{% translate "Home" %}</a></li>
 <li><a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a></li>
 <li><a href="{% url 'admin:reststroke_call_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a></li>
-<li><a href="{{ change_url }}">{{ original }}</a></li>
+<li><a href="{{ change_url }}">{{ call_label }}</a></li>
 <li aria-current="page">{{ title }}</li>
 </ol>
 {% endblock %}
 
 {% block content %}
-{% if why_it_waits %}
-<h2>{% translate "Why the call waits" %}</h2>
-<p>{{ why_it_waits }}</p>
-{% if rule_url %}
-<p><a href="{{ rule_url }}">{% blocktranslate with rule=rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a></p>
-{% endif %}
-{% endif %}
-<table>
-  <tbody>
-    {% for label, text in identity_rows %}
-    <tr><th>{{ label }}</th><td>{{ text }}</td></tr>
-    {% endfor %}
-    {% for label, text in rows %}
-    <tr><th>{{ label }}</th><td>{{ text }}</td></tr>
-    {% endfor %}
-    <tr><th>{% translate "arguments" %}</th><td><pre>{{ arguments }}</pre></td></tr>
-  </tbody>
-</table>
+{% include "reststroke/decision_view.html" %}
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-  {% if not accepting %}
+  {% if refusal_form %}
   <p>
-    <label for="id_reason">{% translate "Reason (sent back to the agent with the refusal)" %}</label>
-    <textarea name="reason" id="id_reason" rows="4" cols="60"></textarea>
+    {{ refusal_form.reason.label_tag }}
+    {{ refusal_form.reason }}
   </p>
+  <p class="help">{{ refusal_form.reason.help_text }}</p>
   {% endif %}
   <input type="submit" class="default" value="{{ submit_label }}">
 </form>

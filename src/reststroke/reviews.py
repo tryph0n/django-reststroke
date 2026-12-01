@@ -10,7 +10,7 @@ from django.db import transaction
 from reststroke.activations import NO_RIGHT_TO_WRITE_RULES
 from reststroke.models import Tool, ToolReview
 from reststroke.rights import can_write_rules
-from reststroke.utils.characters import show_hidden
+from reststroke.utils.characters import show_lines
 
 # The tool is reviewed already: nothing waits for a review.
 NOT_TO_REVIEW = "not_to_review"
@@ -78,7 +78,7 @@ def review_tool(tool: Tool, user: AbstractUser, fingerprint: str) -> ToolReview:
 
 def _lines(view: dict[str, Any]) -> list[str]:
     text = json.dumps(view, ensure_ascii=False, indent=2, sort_keys=True)
-    return [show_hidden(line) for line in text.split("\n")]
+    return show_lines(text)
 
 
 def definition_text(view: dict[str, Any]) -> str:

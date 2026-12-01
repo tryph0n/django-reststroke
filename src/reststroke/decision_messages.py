@@ -1,0 +1,62 @@
+"""The texts that tell a person why a decision was refused or what it did.
+
+The decision view of the admin and the decision page of the inbox show the
+same texts, so they live here.
+"""
+
+from django.utils.translation import gettext_lazy as _
+
+from reststroke.decisions import (
+    ALREADY_DECIDED,
+    DEADLINE_PASSED,
+    FINGERPRINT_MISMATCH,
+    DecisionRefused,
+)
+from reststroke.models import Call, Decision
+from reststroke.rights import (
+    NO_RIGHT_TO_DECIDE,
+    OWN_CALL_ABOVE_RIGHTS,
+    OWN_CALL_RESERVED,
+)
+
+DECISION_MESSAGES = {
+    NO_RIGHT_TO_DECIDE: _("You cannot decide the calls to the tool of this call."),
+    OWN_CALL_RESERVED: _(
+        "The tool of this call reserves the decision of one's own call: "
+        "another person must decide it."
+    ),
+    OWN_CALL_ABOVE_RIGHTS: _(
+        "This call arrived above the rights of its requester: "
+        "another person must decide it."
+    ),
+    ALREADY_DECIDED: _("This call does not wait for a decision any more."),
+    FINGERPRINT_MISMATCH: _(
+        "This call changed since it arrived: it cannot be accepted, only refused. "
+        "Read it again before you refuse it."
+    ),
+    DEADLINE_PASSED: _(
+        "The deadline of this call has passed: it cannot be accepted, only refused."
+    ),
+}
+NO_FINGERPRINT_MESSAGE = _(
+    "The decision came without the fingerprint of the call. Open the call "
+    "again, then accept it or refuse it."
+)
+DECISION_DONE = {
+    Decision.Outcome.ACCEPTED: _("The call is accepted."),
+    Decision.Outcome.REFUSED: _("The call is refused."),
+}
+
+
+def fingerprint_was_missing(
+    refused: DecisionRefused, call: Call, posted_fingerprint: str
+) -> bool:
+    """Return whether a refusal for the fingerprint comes from a missing one.
+
+    The call is unchanged and the request carried no fingerprint.
+    """
+    return (
+        refused.reason_code == FINGERPRINT_MISMATCH
+        and not posted_fingerprint
+        and call.fingerprint == call.compute_fingerprint()
+    )

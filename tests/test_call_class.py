@@ -180,6 +180,36 @@ def test_in_the_demo_a_decider_accepts_a_call_above_the_rights_and_sees_the_mark
         "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
     }
 )
+@pytest.mark.parametrize(
+    ("requester", "marked"), [("erin", True), ("alice", False)], ids=["above", "within"]
+)
+def test_in_the_demo_the_decision_view_marks_only_a_call_above_the_rights(
+    demo, requester, marked
+):
+    if requester == "erin":
+        make_user("erin")
+    call = arrive(
+        requester,
+        server="billing",
+        tool="issue_credit_note",
+        key=DEMO_AGENT_KEY,
+        arguments=CREDIT_NOTE,
+    )
+    assert call.status == CallStatus.PENDING
+    bob = Client()
+    assert bob.login(username="bob", password="demo")
+
+    page = bob.get(reverse("admin:reststroke_call_accept", args=[call.pk]))
+
+    assert page.status_code == 200
+    assert ("Au-delà des droits du demandeur" in page.content.decode()) is marked
+
+
+@override_settings(
+    RESTSTROKE_TARGET_VISIBILITY={
+        "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
+    }
+)
 def test_in_the_demo_a_call_above_the_rights_with_no_decider_stays_pending(demo):
     make_user("erin")
     DecisionRight.objects.filter(tool__name="issue_credit_note").delete()

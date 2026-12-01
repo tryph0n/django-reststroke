@@ -19,10 +19,11 @@ from reststroke.arrivals import (
     ArrivalError,
     public_reason,
     receive_call,
+    refusal_of,
 )
 from reststroke.definitions import forget_definitions, store_definitions
 from reststroke.forwards import forward_call
-from reststroke.models import Call, Decision
+from reststroke.models import Call
 from reststroke.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
@@ -147,16 +148,7 @@ def _answer_body(call: Call) -> dict[str, str]:
     if call.status == CallStatus.PENDING:
         body["deadline"] = call.deadline.astimezone(UTC).isoformat()
     elif call.status == CallStatus.REFUSED:
-        refusal = call.decisions.filter(outcome=Decision.Outcome.REFUSED).last()
-        if refusal is not None:
-            body["reason"] = refusal.reason
-        else:
-            entry = (
-                call.audit_entries.filter(new_status=CallStatus.REFUSED)
-                .exclude(old_status=CallStatus.REFUSED)
-                .first()
-            )
-            body["reason"] = public_reason(entry.reason_code, call.tool)
+        body["reason"] = refusal_of(call)[0]
     elif call.status == CallStatus.EXPIRED:
         entry = call.audit_entries.filter(
             old_status=CallStatus.PENDING, new_status=CallStatus.EXPIRED
