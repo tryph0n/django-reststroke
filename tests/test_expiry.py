@@ -105,10 +105,9 @@ def test_a_pass_expires_only_the_waiting_calls_past_their_deadline(
 
 
 def cron_line():
+    page = ROOT / "doc" / "getting-started" / "install.md"
     lines = [
-        line
-        for line in (ROOT / "README.md").read_text().splitlines()
-        if line.startswith("* * * * * ")
+        line for line in page.read_text().splitlines() if line.startswith("* * * * * ")
     ]
     assert len(lines) == 1
     return lines[0].removeprefix("* * * * * ")

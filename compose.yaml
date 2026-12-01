@@ -114,7 +114,7 @@ services:
     <<: *demo-image
     pull_policy: never
     # Every minute, the calls past their deadline expire, as the cron line of
-    # the developer guide of the README does on a host.
+    # doc/getting-started/install.md does on a host.
     command: sh -c "while true; do python manage.py expire_calls; sleep 60; done"
     environment: *django-env
     depends_on:

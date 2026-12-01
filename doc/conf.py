@@ -11,6 +11,10 @@ extensions = [
 ]
 
 exclude_patterns = ["_build"]
+
+# Anchors for the headings down to level 3, so that a page can link to a
+# section of an ADR.
+myst_heading_anchors = 3
 html_theme = "furo"
 
 # The reference reads src/reststroke without importing it, so the build needs

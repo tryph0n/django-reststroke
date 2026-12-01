@@ -1,0 +1,46 @@
+# Settings
+
+reststroke reads these settings from the settings of the Django project. Each one has a default.
+
+| Setting | Unit | Default | Read by |
+| --- | --- | --- | --- |
+| `RESTSTROKE_GATE_KEY_HASHES` | a list of SHA-256 hashes | empty: no gate is known | `reststroke.views` |
+| `RESTSTROKE_DEADLINE_SECONDS` | seconds | 86400 (one day) | `reststroke.arrivals` |
+| `RESTSTROKE_OUTCOME_SECONDS` | seconds | 3600 (one hour) | `reststroke.outcomes` |
+| `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester | 1000 | `reststroke.arrivals` |
+| `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
+
+## `RESTSTROKE_GATE_KEY_HASHES`
+
+The hash of the key of each gate that may call reststroke: the SHA-256 hash of the key, in lowercase hexadecimal, as `manage.py new_gate_key <file>` prints it. reststroke compares the hash of the key that each request carries with each item of the list. A request whose key hash is not in the list gets `unknown_gate` (401). When the setting is unset or empty, or is not a list, a tuple or a set, reststroke answers no gate. See [Run the gate and add an agent](../how-to/gate-and-agent.md).
+
+## `RESTSTROKE_DEADLINE_SECONDS`
+
+How long a call that waits for a person waits: its deadline is its arrival time plus this number of seconds. After the deadline the call can only be refused, and `expire_calls` moves it to "expired" ([Install in your project](../getting-started/install.md), step 6).
+
+## `RESTSTROKE_OUTCOME_SECONDS`
+
+How long after the forward of a call the report of its outcome by the gate counts, in seconds. After this delay, `expire_calls` gives the outcome "unknown" to each forwarded call with no outcome.
+
+## `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`
+
+The number of calls above their rights that one requester can make in one day. The day starts at midnight in the default time zone (`TIME_ZONE`). Only the calls classed above the rights count: a call within the rights does not count, and neither does a call refused at entry. A call past the limit is refused: the gate gets `no` with the reason `not_allowed`, and the audit entry keeps the code `daily_limit_reached`.
+
+## `RESTSTROKE_TARGET_VISIBILITY`
+
+The function that tells who sees a record, for each tool that names one. The keys are the tools, as `"<server>/<name>"`; each value is the dotted path of a function `function(user, target)`. `target` is the value of an argument that the declaration of the tool marks `target`. The demo sets:
+
+```python
+RESTSTROKE_TARGET_VISIBILITY = {
+    "billing/read_invoice_note": "billing.visibility.can_see_invoice",
+    "billing/issue_credit_note": "billing.visibility.can_see_invoice",
+}
+```
+
+The rules of the function (`reststroke.rights.target_refusal()`):
+
+- It returns True when the user can see the record, False when the record exists and the user cannot see it, and None when the record does not exist.
+- It takes the same path and the same time for False and None, because the timing must not show that a record exists.
+- It does not raise: an error would give an HTTP 500 for one case and a refusal for the other, and so show which case it is.
+
+A call refused here gets `no` with the reason `target_not_visible`, whether the record is not visible, does not exist, or the tool has no function in this setting. A call that names no record is not checked. The database is read at each call: no cache.

@@ -2,8 +2,8 @@
 
 It expires the pending calls past their deadline, and gives the outcome
 "unknown" to the forwarded calls that got no report from the gate within the
-delay. A host runs it every minute from cron: see the developer guide of the
-README.
+delay. A host runs it every minute from cron: see the page "Install in your
+project" of the documentation (doc/getting-started/install.md).
 """
 
 from django.core.management.base import BaseCommand
