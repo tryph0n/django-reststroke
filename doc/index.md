@@ -1,6 +1,5 @@
 ```{include} ../README.md
 :relative-images:
-:end-before: <!-- end of the user part -->
 ```
 
 ```{toctree}

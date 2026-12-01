@@ -87,9 +87,10 @@ lint = [
     # GH_TOKEN="$(gh auth token)" uv run --locked --only-group lint zizmor --persona pedantic .
     "zizmor>=1.32.0",
 ]
-# The site of the developer guide (doc/, .readthedocs.yaml). A group, not an
-# extra: the published package does not get it. sphinx-autoapi reads the source
-# and imports neither Django nor reststroke, so the build needs no other group.
+# The documentation site (doc/, .readthedocs.yaml; build command in
+# CONTRIBUTING.md). A group, not an extra: the published package does not get
+# it. sphinx-autoapi reads the source and imports neither Django nor
+# reststroke, so the build needs no other group.
 docs = [
     "sphinx>=8.2",
     "myst-parser>=4.0",
