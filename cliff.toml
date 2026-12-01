@@ -1,6 +1,6 @@
 # Generates the section of a new version of CHANGELOG.md from the squash
-# commits on main, in the Keep a Changelog form. Run in the release PR (see the
-# developer guide in README.md). Settings: https://git-cliff.org/docs/configuration
+# commits on main, in the Keep a Changelog form. Run in the release PR (see
+# CONTRIBUTING.md). Settings: https://git-cliff.org/docs/configuration
 
 [changelog]
 header = """

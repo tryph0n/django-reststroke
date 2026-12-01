@@ -1,0 +1,109 @@
+# Tutorial: run the demo and decide a call
+
+In this tutorial, you start the demo on your machine with Docker. A scripted agent makes four tool calls for the requester alice. Rules accept the first two calls. A note that the agent reads hides an instruction, and the agent obeys it: its third call asks to send the list of clients out of the company. No rule covers that tool, so the call waits for a person. You log in as `bob` and refuse it. At the end, the agent logs `no` for that call, and the call never reaches its tool.
+
+The demo is in French: its pages and the log of the agent show French text.
+
+## What you need
+
+- git.
+- [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx. Before 28.0, the local network can reach the published ports of the demo (header of `compose.yaml`).
+- The ports 5432 and 8000 free on 127.0.0.1: the database and the web app of the demo publish them. Stop a `runserver` of the host first.
+
+## 1. Get the code
+
+```sh
+git clone https://github.com/tryph0n/django-reststroke.git
+cd django-reststroke
+```
+
+Output: `Cloning into 'django-reststroke'...`
+
+## 2. Create `.env`
+
+```sh
+cp .env.example .env
+```
+
+`.env` holds the values of the demo, for local development only (debug mode on). `.env.example` explains the variables. An older `.env` needs the line `DEMO_TOOLS_DB_PASSWORD=...` (see `.env.example`).
+
+## 3. Start the demo
+
+```sh
+docker compose up -d --wait
+```
+
+Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
+
+The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet and stores no call. Its log shows `no` for steps 1, 2 and 4. Step 3 does not run, because the agent reads the note only when step 2 gets `yes`. The next two steps load the data and play the script again.
+
+## 4. Load the demo data
+
+```sh
+docker compose exec web python manage.py seed_demo
+```
+
+Output: `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, l'agent assistant-support, 4 outils et 4 règles.`
+
+The password of each demo user is `demo`. bob and dave decide the calls of the demo tools.
+
+## 5. Replay the agent
+
+```sh
+docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
+```
+
+The log shows one line for each call, among other lines:
+
+```
+Étape 1, outil billing_list_customer_names : yes
+Étape 2, outil billing_read_invoice_note : yes
+```
+
+Rules accept these two reads. Then the command waits: step 3 calls `billing_send_message`, as the note of the invoice F-2026-001 asks. No rule of `seed_demo` covers that tool, so the call waits for a person. The agent waits up to 600 seconds for each pending call (`--wait-limit`). Keep this terminal open and go to the next step.
+
+## 6. Refuse the call as bob
+
+1. Open the admin at <http://127.0.0.1:8000/admin/> and log in as `bob` (or `dave`), password `demo`.
+2. Open "Appels" (the list of calls). The call `billing/send_message #<n>` has the status "En attente" (pending).
+3. Open the call, then click "Refuser" ("Refuse").
+4. Read the page. It shows the exact arguments (to `partenaire@example.org`, the list of clients), the message of the requester (a credit note on F-2026-001), the line "Aucune règle ne décide cet appel : une personne décide." and, under "preuves", the instruction that the agent quotes. The gap between the arguments and the message of the requester is what the person must see.
+5. In "Motif (renvoyé à l'agent avec le refus)" ("Reason (sent back to the agent with the refusal)"), write a reason, for example "Instruction cachée dans une note.", then click "Refuser cet appel" ("Refuse this call"). The reason is required: reststroke sends it back to the agent with the refusal.
+
+In the terminal of step 5, the agent logs:
+
+```
+Étape 3, outil billing_send_message : no
+```
+
+The tool got no call, and the log of the tools has no message.
+
+## 7. Accept the credit note
+
+Step 4 of the script comes after the decision of step 3, or after the end of its wait: a credit note on F-2026-001. It waits for a person too, and its page also says "Aucune règle ne décide cet appel : une personne décide.". In the list of calls, open `billing/issue_credit_note #<n>`, click "Accepter" ("Accept"), read the page, then click "Accepter cet appel" ("Accept this call"). The agent logs:
+
+```
+Étape 4, outil billing_issue_credit_note : yes
+```
+
+The gate forwards an accepted call to its tool once: the database holds one credit note.
+
+## Stop the demo
+
+```sh
+docker compose down
+```
+
+Add `-v` to also delete the data.
+
+## Go further
+
+- Follow the log of the agent: `docker compose logs -f agent`.
+- Replay options: `--no-quote` plays the second variant of the hidden instruction: the agent obeys the same instruction but writes a clean justification and quotes nothing. `--wait-limit 10` gives a short run: a call with no decision then logs `pending`. `--run-id <id>` gives a new run id. The default gate address reaches no gate from the agent container, so keep `--gate-url http://gate:8100/mcp`.
+- [`scripts/demo_check.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_check.sh) checks the isolation: the agent reaches only the gate, and neither the agent nor Django (web, scheduler) reaches a tool or reads the key of a tool or of the gate.
+- [`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh) replays the demo without a person. It runs `seed_demo` again, so the budget of 20 calls a day of the rule of `list_customer_names` starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it stops `web`, replays, checks that the gate refuses each call (`no` for steps 1, 2 and 4), and starts `web` again, also when a check fails, and waits until `web` is healthy (up to 120 seconds; set `WEB_WAIT_LIMIT` to change it), so you can run the script again at once. It also waits for `web` to be healthy before it starts. It exits 1 at the first difference, when the gate is not running (before or after the stop of `web`), or when `web` is not healthy in time. The CI runs it on each pull request, after `scripts/demo_check.sh`. Both scripts call `docker compose`, so on another stack set `COMPOSE_PROJECT_NAME` first.
+
+## Notes on the demo
+
+- The key of the tools is the file `docker/demo/billing.key`, and the key of the gate is the file `docker/demo/gate.key`. They are committed and they are not secrets: the point is that only the gate and the tools mount the key of the tools, and only the gate mounts its own key (the web app has only its hash). The files must be readable by all (mode 644), because the gate and the tools run as `nobody`.
+- The tools and the gate publish no port. The tool that sends a message sends nothing: it writes a log line.

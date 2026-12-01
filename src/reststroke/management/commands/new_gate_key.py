@@ -1,8 +1,9 @@
 """The command that makes the key of a gate (#189).
 
 It writes the key to a new file, so that the key does not show on the screen,
-and prints only its hash, the form that reststroke keeps. See the developer
-guide of the README and ADR-004, "The identity of the gate".
+and prints only its hash, the form that reststroke keeps. See the page "Run
+the gate and add an agent" of the documentation (doc/how-to/gate-and-agent.md)
+and ADR-004, "The identity of the gate".
 """
 
 import os
