@@ -266,6 +266,34 @@ def test_a_refusal_reason_reaches_the_agent(call, decider):
     }
 
 
+REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
+
+
+@pytest.mark.parametrize(
+    "data",
+    [{}, {"reason": ""}, {"reason": " \n\t "}],
+    ids=["missing", "empty", "spaces-only"],
+)
+def test_a_refusal_without_a_reason_stores_nothing(call, decider, data):
+    entries = AuditEntry.objects.count()
+    response = client_of(decider).post(
+        refuse_url(call), {"fingerprint": call.compute_fingerprint(), **data}
+    )
+    assert response.url == refuse_url(call)
+    assert page_messages(response) == [REASON_NEEDED_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+    assert AuditEntry.objects.count() == entries
+
+
+def test_the_refusal_form_warns_where_the_reason_goes(call, decider):
+    page = client_of(decider).get(refuse_url(call)).content.decode()
+    assert "Attention : reststroke renvoie ce motif à l&#x27;agent" in page
+    assert re.search(r'<textarea[^>]*name="reason"[^>]*required', page)
+
+
 def test_a_call_past_its_deadline_has_only_the_refuse_link(known, decider, settings):
     settings.RESTSTROKE_DEADLINE_SECONDS = 0
     call = arrive(known)
@@ -521,7 +549,9 @@ def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
     assert not Decision.objects.exists()
     assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
     client.get(response.url)
-    response = client.post(refuse_url(call), {"fingerprint": fingerprint})
+    response = client.post(
+        refuse_url(call), {"fingerprint": fingerprint, "reason": "changed"}
+    )
     assert page_messages(response) == [REFUSED_MESSAGE]
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
@@ -538,7 +568,7 @@ NO_FINGERPRINT_MESSAGE = (
 def test_a_decision_without_fingerprint_on_an_unchanged_call_is_refused(
     call, decider, url_of, data
 ):
-    response = client_of(decider).post(url_of(call), data)
+    response = client_of(decider).post(url_of(call), {**data, "reason": "reason-1"})
     assert response.status_code == 302
     assert response.url == change_url(call)
     assert page_messages(response) == [NO_FINGERPRINT_MESSAGE]

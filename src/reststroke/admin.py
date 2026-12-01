@@ -26,7 +26,7 @@ from reststroke.activations import (
     activate_rule,
 )
 from reststroke.agent_lists import one_change
-from reststroke.decision_view import build_decision_view
+from reststroke.decision_view import RefusalForm, build_decision_view
 from reststroke.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
@@ -875,7 +875,11 @@ class CallAdmin(_ReadOnlyAdmin):
         if request.method == "POST":
             reason = ""
             if outcome == Decision.Outcome.REFUSED:
-                reason = request.POST.get("reason", "")
+                form = RefusalForm(request.POST)
+                if not form.is_valid():
+                    self.message_user(request, form.errors["reason"][0], messages.ERROR)
+                    return HttpResponseRedirect(refuse_url)
+                reason = form.cleaned_data["reason"]
             try:
                 decide(
                     call,
@@ -941,6 +945,7 @@ class CallAdmin(_ReadOnlyAdmin):
             ),
             "change_url": change_url,
             "fingerprint": fingerprint,
+            "refusal_form": None if accepting else RefusalForm(),
         }
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)
 

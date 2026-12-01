@@ -1,6 +1,7 @@
 import json
 from dataclasses import dataclass
 
+from django import forms
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -41,6 +42,43 @@ _WAIT_TEXTS = {
         "make calls to this tool, so a person decides."
     ),
 }
+
+
+class RefusalForm(forms.Form):
+    """The reason of a refusal, checked the same way on each decision page.
+
+    The reason is required, and a reason of white space only counts as none. It
+    is not stripped: the agent receives the text as the person wrote it.
+    """
+
+    reason = forms.CharField(
+        label=_("Reason (sent back to the agent with the refusal)"),
+        help_text=_(
+            "Warning: reststroke sends this reason back to the agent with the "
+            "refusal. It can reach the requester and the AI provider through "
+            "the agent, and stay in the conversation of the agent."
+        ),
+        widget=forms.Textarea(attrs={"rows": 4, "cols": 60}),
+        strip=False,
+        error_messages={"required": _("A reason is needed to refuse a call.")},
+    )
+
+    def clean_reason(self) -> str:
+        """Reject a reason made only of white space.
+
+        Returns:
+            The reason, unchanged.
+
+        Raises:
+            ValidationError: If the reason has no character other than white
+                space.
+        """
+        reason = self.cleaned_data["reason"]
+        if not reason.strip():
+            raise forms.ValidationError(
+                self.fields["reason"].error_messages["required"], code="required"
+            )
+        return reason
 
 
 @dataclass(frozen=True)

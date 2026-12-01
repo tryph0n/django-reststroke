@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 05:46+0000\n"
+"POT-Creation-Date: 2026-12-01 12:47+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -143,6 +143,21 @@ msgstr "L'appel est accepté."
 msgid "The call is refused."
 msgstr "L'appel est refusé."
 
+msgid "Accept a call"
+msgstr "Accepter un appel"
+
+msgid "Refuse a call"
+msgstr "Refuser un appel"
+
+msgid "Accept this call"
+msgstr "Accepter cet appel"
+
+msgid "Refuse this call"
+msgstr "Refuser cet appel"
+
+msgid "Agent action approvals"
+msgstr "Approbations des actions d’agents"
+
 msgid "No rule decides this call, so a person decides."
 msgstr "Aucune règle ne décide cet appel : une personne décide."
 
@@ -190,23 +205,23 @@ msgstr ""
 "La règle %(rule)s accepte cet appel, mais le demandeur n'a pas le droit de "
 "faire des appels à cet outil : une personne décide."
 
+msgid "Reason (sent back to the agent with the refusal)"
+msgstr "Motif (renvoyé à l'agent avec le refus)"
+
+msgid ""
+"Warning: reststroke sends this reason back to the agent with the refusal. It "
+"can reach the requester and the AI provider through the agent, and stay in "
+"the conversation of the agent."
+msgstr ""
+"Attention : reststroke renvoie ce motif à l'agent avec le refus. Il peut "
+"parvenir au demandeur et au fournisseur de l'IA par l'agent, et rester dans "
+"la conversation de l'agent."
+
+msgid "A reason is needed to refuse a call."
+msgstr "Un motif est nécessaire pour refuser un appel."
+
 msgid "number"
 msgstr "numéro"
-
-msgid "Accept a call"
-msgstr "Accepter un appel"
-
-msgid "Refuse a call"
-msgstr "Refuser un appel"
-
-msgid "Accept this call"
-msgstr "Accepter cet appel"
-
-msgid "Refuse this call"
-msgstr "Refuser cet appel"
-
-msgid "Agent action approvals"
-msgstr "Approbations des actions d’agents"
 
 msgid "name"
 msgstr "nom"
@@ -650,16 +665,6 @@ msgstr "Refuser"
 msgid "Home"
 msgstr "Accueil"
 
-msgid "Why the call waits"
-msgstr "Pourquoi l'appel attend"
-
-#, python-format
-msgid "Open rule %(rule)s"
-msgstr "Ouvrir la règle %(rule)s"
-
-msgid "Reason (sent back to the agent with the refusal)"
-msgstr "Motif (renvoyé à l'agent avec le refus)"
-
 #, python-format
 msgid ""
 "This text was written by %(author)s. It decides no call until you activate "
@@ -741,6 +746,13 @@ msgstr "Retour à l'outil"
 
 msgid "I read the definition: mark the tool reviewed"
 msgstr "J'ai lu la définition : marquer l'outil comme revu"
+
+msgid "Why the call waits"
+msgstr "Pourquoi l'appel attend"
+
+#, python-format
+msgid "Open rule %(rule)s"
+msgstr "Ouvrir la règle %(rule)s"
 
 msgid ""
 "The declaration has U+0000 or a surrogate code point, which cannot be stored."

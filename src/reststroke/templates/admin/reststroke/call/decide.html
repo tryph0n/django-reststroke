@@ -16,11 +16,12 @@
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-  {% if not accepting %}
+  {% if refusal_form %}
   <p>
-    <label for="id_reason">{% translate "Reason (sent back to the agent with the refusal)" %}</label>
-    <textarea name="reason" id="id_reason" rows="4" cols="60"></textarea>
+    {{ refusal_form.reason.label_tag }}
+    {{ refusal_form.reason }}
   </p>
+  <p class="help">{{ refusal_form.reason.help_text }}</p>
   {% endif %}
   <input type="submit" class="default" value="{{ submit_label }}">
 </form>
