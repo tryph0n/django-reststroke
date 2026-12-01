@@ -121,8 +121,8 @@ def test_a_refused_review_writes_nothing(case, code, tool, writer):
     assert ToolReview.objects.count() == before
 
 
-@pytest.mark.parametrize("method", ["post"])
-def test_a_person_without_the_right_cannot_open_or_post_the_review(
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_a_person_without_the_right_is_refused_the_review_page_and_the_post(
     client, tool, method
 ):
     client.force_login(staff("nobody"))
