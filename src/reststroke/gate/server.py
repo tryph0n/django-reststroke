@@ -28,7 +28,17 @@ On each ``tools/list``, the gate reports the tools that each tool server serves
 to reststroke, which stores their definitions: a changed definition makes its
 tool to review (#187). When reststroke does not store them, the list leaves the
 tools of that server out, so an agent never sees a definition that reststroke
-did not get.
+did not get. After a report that reststroke refuses (400, 413 or 415), the gate
+sends a notice, so that reststroke forgets the definitions of the tools of that
+server (#291).
+
+Each tool server is open or closed (#291). It is closed at start and while a
+list and its report run, and it opens only when reststroke stores the report.
+A call to a closed tool server first lists it; if it stays closed, the call is
+refused with ``no_answer`` before its arrival. The FastMCP ``Client`` lists the
+tools only after the result of a call, and the proxy of the gate lists a tool
+server with no middleware, so without this a call by name could reach
+reststroke with no stored report.
 """
 
 import asyncio
@@ -57,9 +67,11 @@ from reststroke.gate.client import (
     FAILED,
     NO_ANSWER,
     SUCCEEDED,
+    ToolsNotStored,
     ask_answer,
     ask_forward,
     report_outcome,
+    report_refused,
     report_tools,
     send_call,
 )
@@ -210,14 +222,22 @@ class AnnouncementMiddleware(Middleware):
 
 
 class GateMiddleware(Middleware):
-    """Ask reststroke before a call reaches the tool server ``server_name``."""
+    """Ask reststroke before a call reaches the tool server ``server_name``.
+
+    ``proxy`` is the proxy of that tool server, which runs this middleware.
+    ``stored`` is true while the tool server is open: the last report of its
+    tools is stored. One list and its report run at a time (``report_lock``).
+    """
 
     def __init__(
-        self, server_name: str, config: GateConfig, store: PendingStore
+        self, server_name: str, config: GateConfig, store: PendingStore, proxy: FastMCP
     ) -> None:
         self.server_name = server_name
         self.config = config
         self.store = store
+        self.proxy = proxy
+        self.stored = False
+        self.report_lock = asyncio.Lock()
 
     async def on_list_tools(
         self,
@@ -228,15 +248,50 @@ class GateMiddleware(Middleware):
 
         The names have no namespace here: this middleware runs on the proxy of
         one tool server. When the report fails, this raises, and FastMCP leaves
-        the tools of this server out of the list of the gate.
+        the tools of this server out of the list of the gate. After a refused
+        report, it first sends the notice (#291). The tool server is closed
+        from the start of the list and opens only when the report is stored,
+        so any other end, a cancel included, leaves it closed.
         """
-        served = await call_next(context)
-        definitions = [
-            tool.to_mcp_tool().model_dump(mode="json", by_alias=True, exclude_none=True)
-            for tool in served
-        ]
-        await report_tools(self.config, self.server_name, definitions)
+        async with self.report_lock:
+            self.stored = False
+            served = await call_next(context)
+            definitions = [
+                tool.to_mcp_tool().model_dump(
+                    mode="json", by_alias=True, exclude_none=True
+                )
+                for tool in served
+            ]
+            try:
+                await report_tools(self.config, self.server_name, definitions)
+            except ToolsNotStored as error:
+                if error.code:
+                    await report_refused(self.config, self.server_name, error.code)
+                raise
+            self.stored = True
         return served
+
+    async def _open(self) -> bool:
+        """List a closed tool server before a call; return True once it is open.
+
+        The list runs this middleware, so it reports. This method does not hold
+        ``report_lock`` around it: the lock has no owner, so the list would
+        wait for it forever.
+        """
+        if not self.stored:
+            try:
+                await self.proxy.list_tools()
+            # A failed list or report leaves the tool server closed; a cancel
+            # of the agent goes up.
+            except Exception as error:  # noqa: BLE001
+                logger.warning(
+                    "tool server %s is closed, call refused: %s",
+                    self.server_name,
+                    error
+                    if isinstance(error, ToolsNotStored)
+                    else type(error).__name__,
+                )
+        return self.stored
 
     async def on_call_tool(
         self,
@@ -259,6 +314,8 @@ class GateMiddleware(Middleware):
         body["tool"] = context.message.name
         arguments = context.message.arguments or {}
         body["arguments"] = arguments
+        if not await self._open():
+            raise _refuse(error=NO_ANSWER)
         answer = await send_call(self.config, body)
         call_id = answer.call
         if answer.answer == "yes":
@@ -350,8 +407,12 @@ def build_gate(config: GateConfig) -> FastMCP:
                 log_handler=None,
             ),
             name=server.name,
+            # A list error of the tool server raises, so the gate sends no
+            # report and the tool server stays closed (#291); the default turns
+            # it into an empty list, which reststroke stores.
+            provider_error_strategy="raise",
         )
-        proxy.add_middleware(GateMiddleware(server.name, config, store))
+        proxy.add_middleware(GateMiddleware(server.name, config, store, proxy))
         gate.mount(proxy, namespace=server.name)
 
     @gate.tool(
