@@ -71,6 +71,9 @@ jobs:
     name: Test (Python ${{ matrix.python }}, Django ${{ matrix.django }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Until Django 6.2 final, a red "latest" cell does not block a merge: it is
+    # not in the required checks of the ruleset, and it does not fail the run.
+    continue-on-error: ${{ matrix.django == 'latest' }}
     permissions:
       contents: read
     strategy:
@@ -82,12 +85,19 @@ jobs:
           # Lower bounds of all the direct dependencies, Django included.
           - python: "3.12"
             django: lowest
+          # The newest Django that the bound allows, pre-releases included:
+          # 6.1 until the first 6.2 pre-release. Not a required check.
+          - python: "3.12"
+            django: latest
+          - python: "3.15"
+            django: latest
     services:
       postgres:
-        # The oldest PostgreSQL version that Django supports. The demo uses
-        # the newest one: the db service in compose.yaml.
+        # The oldest PostgreSQL version that the Django of the cell supports:
+        # 15 for 6.1, 16 for 6.2 (it drops 15). The demo uses the newest one:
+        # the db service in compose.yaml.
         # Tag, not digest: a throwaway test database; the job has no secrets.
-        image: postgres:15 # zizmor: ignore[unpinned-images]
+        image: postgres:${{ matrix.django == 'latest' && '16' || '15' }} # zizmor: ignore[unpinned-images]
         env:
           POSTGRES_USER: reststroke
           POSTGRES_HOST_AUTH_METHOD: trust
@@ -112,12 +122,18 @@ jobs:
           python-version: ${{ matrix.python }}
           cache-suffix: ${{ matrix.django }}
       - name: Install uv.lock, then Django ${{ matrix.django }}
-        if: matrix.django != 'lowest'
+        if: matrix.django != 'lowest' && matrix.django != 'latest'
         run: |
           uv sync --locked --all-extras
           uv pip install "django~=${DJANGO_VERSION}.0"
         env:
           DJANGO_VERSION: ${{ matrix.django }}
+      - name: Install uv.lock, then the newest Django, pre-releases included
+        if: matrix.django == 'latest'
+        run: |
+          uv sync --locked --all-extras
+          uv pip install --upgrade-package django --prerelease=allow "django>=6.1,<6.3"
+          uv pip list | grep -i '^django '
       - name: Install the lower bounds
         if: matrix.django == 'lowest'
         run: uv sync --resolution lowest-direct --all-extras

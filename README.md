@@ -153,6 +153,8 @@ Output: `<n> passed`, then `Passed` per check.
 - The first run is slower: it builds a Docker image.
 - After a new migration, run `uv run ruff format` once.
 - Documentation site: `uv run --locked --only-group docs sphinx-build -W --keep-going doc doc/_build`, then open `doc/_build/index.html`. The build needs no Django and no extra. Read the Docs builds the same site from `.readthedocs.yaml`. The home page includes this README up to the comment `<!-- end of the user part -->`: put a section for users above that line, and a section for contributors below it. Each docstring in `src/reststroke` follows the Google style (`Args:`, `Returns:`, `Raises:`); `ruff check` enforces it.
+- The newest versions: a host installs the newest versions that the bounds of `pyproject.toml` allow, not `uv.lock`. Before each release, start the run "Newest versions": `gh workflow run newest.yml --ref main`, or the button "Run workflow" in the Actions tab. It installs with `uv sync --upgrade --all-extras`, lists the versions in the run summary, and runs the checks and the tests on Python 3.12 and 3.15. The release waits until both jobs pass. The same commands run locally, in a copy of the checkout, because `--upgrade` rewrites `uv.lock`: `uv sync --upgrade --all-extras`, then `uv pip freeze`.
+- The cells "Django latest" of the CI install the newest Django that the bound allows, pre-releases included (6.1 until the first 6.2 pre-release), on PostgreSQL 16. Until Django 6.2 final, a red cell does not block a merge. The FastMCP bound stays on the minor that the CI tests (`<4.3`): move it only in a release, after the tests pass on the new minor.
 - French catalog: header of `scripts/translations.sh`. Architecture decisions: `doc/adr/`.
 
 ### 9. Install the local hooks
