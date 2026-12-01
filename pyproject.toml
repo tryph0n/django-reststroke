@@ -34,7 +34,7 @@ gate = [
 ]
 
 [project.urls]
-Documentation = "https://github.com/tryph0n/django-reststroke/tree/main/doc"
+Documentation = "https://django-reststroke.readthedocs.io/"
 Source = "https://github.com/tryph0n/django-reststroke"
 Issues = "https://github.com/tryph0n/django-reststroke/issues"
 Changelog = "https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md"
@@ -87,6 +87,15 @@ lint = [
     # GH_TOKEN="$(gh auth token)" uv run --locked --only-group lint zizmor --persona pedantic .
     "zizmor>=1.32.0",
 ]
+# The site of the developer guide (doc/, .readthedocs.yaml). A group, not an
+# extra: the published package does not get it. sphinx-autoapi reads the source
+# and imports neither Django nor reststroke, so the build needs no other group.
+docs = [
+    "sphinx>=8.2",
+    "myst-parser>=4.0",
+    "furo>=2025.9",
+    "sphinx-autoapi>=3.6",
+]
 release = [
     "git-cliff>=2.14.2",
     "pip-audit>=2.10",
@@ -94,8 +103,11 @@ release = [
 ]
 
 [tool.ruff.lint]
-extend-select = ["I", "DJ", "TID251", "ANN", "D101", "D102", "D103"]
+extend-select = ["I", "DJ", "TID251", "ANN", "D101", "D102", "D103", "D2", "D3", "D4"]
 ignore = ["ANN401"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "pydantic_ai".msg = "The core never imports pydantic_ai. Put this code in reststroke.contrib.pydantic_ai."
