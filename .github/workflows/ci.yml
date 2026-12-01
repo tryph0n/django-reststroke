@@ -38,6 +38,8 @@ jobs:
         run: uv run --locked --only-group lint ruff check
       - name: Ruff format
         run: uv run --locked --only-group lint ruff format --check
+      - name: Build the documentation site
+        run: uv run --locked --only-group docs sphinx-build -W --keep-going doc doc/_build
       - name: Build
         run: uv build
       - name: Check the distributions
