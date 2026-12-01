@@ -293,12 +293,14 @@ class Tool(models.Model):
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
     # What the tool server serves for the tool, as the gate last reported it,
     # without the name: its description, its schemas and its annotations, which
-    # stay untrusted. Empty until the gate reports the tool.
+    # stay untrusted. Empty until the gate reports the tool, and after a refused
+    # report of its server (definitions.forget_definitions(), #291).
     definition = models.JSONField(
         _("definition served"), default=dict, blank=True, editable=False
     )
     # The fingerprint (tool_fingerprint()) of the definition that a person
-    # reviewed; empty when nobody did, or since the definition changed.
+    # reviewed; empty when nobody did, since the definition changed, or since a
+    # refused report of its server (#291).
     reviewed_fingerprint = models.CharField(
         _("reviewed fingerprint"), max_length=64, blank=True, editable=False
     )

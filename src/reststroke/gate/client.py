@@ -3,7 +3,6 @@
 import asyncio
 import json
 import logging
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import quote
@@ -11,6 +10,7 @@ from urllib.parse import quote
 import httpx2
 
 from reststroke.gate.config import GateConfig
+from reststroke.utils.codes import SHORT_CODE
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,6 @@ NOT_ALLOWED = "not_allowed"
 SUCCEEDED = "succeeded"
 FAILED = "failed"
 
-SHORT_CODE = re.compile(r"[A-Za-z0-9_]{1,64}")
 UNSHOWN_CODE = "unshown"
 
 

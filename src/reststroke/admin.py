@@ -461,8 +461,9 @@ _REVIEW_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on this tool."),
     NOT_TO_REVIEW: _("This tool does not wait for a review."),
     DEFINITION_UNKNOWN: _(
-        "No tool list has reported the definition of this tool yet: "
-        "it cannot be reviewed."
+        "No stored tool list holds the definition of this tool: no list has "
+        "reported it yet, or the last report of its server was refused (see the "
+        "log of reststroke). It cannot be reviewed."
     ),
     DEFINITION_CHANGED: _(
         "The tool changed since the page showed it. Read it again before you review it."

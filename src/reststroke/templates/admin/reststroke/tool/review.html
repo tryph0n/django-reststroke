@@ -5,7 +5,7 @@
 <p>{% blocktranslate with server=tool.server name=tool.name %}Tool {{ name }} of the server {{ server }}. No "accept" rule applies to its calls until a person reviews it.{% endblocktranslate %}</p>
 <p>{% translate "Read the whole definition. The tool server wrote it, and the tool can change it at any time. Its annotations, such as a hint that the tool only reads, are not trusted: reststroke shows them and never acts on them." %}</p>
 {% if not known %}
-<p class="errornote">{% translate "No tool list has reported the definition of this tool yet, so it cannot be reviewed. It can be reviewed after an agent lists the tools." %}</p>
+<p class="errornote">{% translate "No stored tool list holds the definition of this tool, so it cannot be reviewed: no list has reported it yet, or the last report of its server was refused (see the log of reststroke). It can be reviewed after a tool list of its server is stored." %}</p>
 {% endif %}
 <h2>{% translate "Changes since the last review" %}</h2>
 {% if changes is None %}

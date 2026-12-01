@@ -2,6 +2,7 @@ import pytest
 from declarations import OPEN
 from tools import arrive, change_in_admin, ready, reviewed_tool
 
+from reststroke.definitions import forget_definitions, store_definitions
 from reststroke.models import Rule, Tool
 from reststroke.statuses import CallStatus
 
@@ -64,6 +65,34 @@ def test_any_change_makes_a_reviewed_tool_to_review_also_when_undone(change, fie
         tool.refresh_from_db()
         assert {field: getattr(tool, field) for field in values} == values
         assert tool.to_review
+
+
+def test_a_forgotten_tool_stays_to_review_when_the_reviewed_definition_comes_back():
+    tool = reviewed_tool(
+        server="docs",
+        name="search",
+        sends_data_out=False,
+        arguments=OPEN,
+        definition=SERVED,
+    )
+    ready(tool)
+    rule = Rule.objects.create(tool=tool, effect=ACCEPT)
+    assert arrive().status == CallStatus.ACCEPTED
+
+    forget_definitions("docs", "invalid_field")
+    after_forget = arrive()
+    store_definitions("docs", {"search": SERVED})
+    after_store = arrive()
+
+    tool.refresh_from_db()
+    assert (tool.definition, tool.to_review) == (SERVED, True)
+    for call in (after_forget, after_store):
+        entry = call.audit_entries.get()
+        assert (call.status, entry.rule, entry.reason_code) == (
+            CallStatus.PENDING,
+            str(rule.pk),
+            TO_REVIEW,
+        )
 
 
 def test_a_tool_read_before_a_new_definition_does_not_bring_back_the_old_one():

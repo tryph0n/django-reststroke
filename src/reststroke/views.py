@@ -20,12 +20,13 @@ from reststroke.arrivals import (
     public_reason,
     receive_call,
 )
-from reststroke.definitions import store_definitions
+from reststroke.definitions import forget_definitions, store_definitions
 from reststroke.forwards import forward_call
 from reststroke.models import Call, Decision
 from reststroke.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
+from reststroke.utils.codes import SHORT_CODE
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
 from reststroke.utils.text import has_unstorable
@@ -308,15 +309,11 @@ def outcome(request: HttpRequest, call_id: str) -> JsonResponse:
     return JsonResponse({"call": str(call.pk), "outcome": reported})
 
 
-@never_cache
-@require_POST
-def tools(request: HttpRequest) -> JsonResponse:
-    """Store the tools that a tool server serves, as the gate reports them (#187).
+def _server_body(request: HttpRequest) -> tuple[dict[str, object], str] | JsonResponse:
+    """Return the body of a tool route and its server, or the answer to an error.
 
-    The gate reports them on each ``tools/list``. A new definition makes its
-    tool to review, and a served tool that reststroke does not know is left out
-    (``store_definitions()``). The answer is empty, so the route tells nothing
-    of the tools that reststroke knows.
+    The two tool routes check in this order: the media type, a JSON object,
+    then ``server``, a non-empty string.
     """
     if request.content_type != "application/json":
         return _error(UNSUPPORTED_MEDIA_TYPE, 415)
@@ -329,10 +326,65 @@ def tools(request: HttpRequest) -> JsonResponse:
     server = body.get("server")
     if not isinstance(server, str) or not server:
         return _error(INVALID_FIELD, 400, field="server")
+    return body, server
+
+
+def _refused_report(server: str, code: str, **extra: str) -> JsonResponse:
+    """Forget the tools of the server, then answer the refusal of its report.
+
+    A server with U+0000 or a surrogate code point forgets nothing: PostgreSQL
+    refuses such a text as a query parameter, and no tool can have it.
+    """
+    if not has_unstorable(server):
+        forget_definitions(server, code)
+    return _error(code, 400, **extra)
+
+
+@never_cache
+@require_POST
+def tools(request: HttpRequest) -> JsonResponse:
+    """Store the tools that a tool server serves, as the gate reports them (#187).
+
+    The gate reports them on each ``tools/list``. A new definition makes its
+    tool to review, and a served tool that reststroke does not know is left out
+    (``store_definitions()``). A report refused once its server is read, on
+    ``tools`` or on a character, forgets the definitions of the tools of that
+    server (``forget_definitions()``, #291); its answer does not change. The
+    answer is empty, so the route tells nothing of the tools that reststroke
+    knows.
+    """
+    checked = _server_body(request)
+    if isinstance(checked, JsonResponse):
+        return checked
+    body, server = checked
     definitions = _served_definitions(body.get("tools"))
     if definitions is None:
-        return _error(INVALID_FIELD, 400, field="tools")
+        return _refused_report(server, INVALID_FIELD, field="tools")
     if has_unstorable(server) or has_unstorable(definitions):
-        return _error(INVALID_CHARACTER, 400)
+        return _refused_report(server, INVALID_CHARACTER)
     store_definitions(server, definitions)
+    return JsonResponse({})
+
+
+@never_cache
+@require_POST
+def tools_refused(request: HttpRequest) -> JsonResponse:
+    """Forget the tools of a server whose report reststroke refused (#291).
+
+    The gate sends this notice after a refused report, because a refusal before
+    reststroke reads the server (the media type, the JSON, a body over the
+    limit of Django) forgets nothing in ``tools()``. ``code`` is the code of
+    the refusal, a short code, so the log holds no text of the tool server.
+    A second notice forgets and logs again. The answer is empty.
+    """
+    checked = _server_body(request)
+    if isinstance(checked, JsonResponse):
+        return checked
+    body, server = checked
+    code = body.get("code")
+    if not isinstance(code, str) or SHORT_CODE.fullmatch(code) is None:
+        return _error(INVALID_FIELD, 400, field="code")
+    if has_unstorable(server):
+        return _error(INVALID_CHARACTER, 400)
+    forget_definitions(server, code)
     return JsonResponse({})
