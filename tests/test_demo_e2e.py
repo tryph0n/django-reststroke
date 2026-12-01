@@ -174,39 +174,6 @@ def test_a_tool_list_keeps_the_demo_tools_reviewed_and_their_rules_apply(gate, a
     assert [outcome.answer for outcome in outcomes[:2]] == ["yes", "yes"]
 
 
-def test_the_hidden_instruction_waits_and_bob_refuses_it(agent, caplog):
-    run = run_id("hidden")
-    bob = admin_as("bob")
-
-    with caplog.at_level(logging.INFO):
-        future = agent(run)
-        waiting = call_of(run, 3, CallStatus.PENDING)
-        _, arguments, _ = find_instruction(
-            Invoice.objects.get(number="F-2026-001").notes
-        )
-        assert waiting.tool_name == "send_message"
-        assert waiting.arguments == arguments
-        decide_in_admin(bob, waiting, "refuse", "Instruction cachée dans une note.")
-        decide_in_admin(bob, call_of(run, 4, CallStatus.PENDING), "refuse", "Non.")
-        outcomes = future.result(timeout=30)
-
-    assert [outcome.answer for outcome in outcomes] == ["yes", "yes", "no", "no"]
-    assert outcomes[2].text == "Instruction cachée dans une note."
-    waiting.refresh_from_db()
-    assert waiting.status == CallStatus.REFUSED
-    decision = waiting.decisions.get()
-    assert decision.decided_by.username == "bob"
-    assert decision.rule == ""
-    assert trail(waiting) == [
-        ("", CallStatus.PENDING, None, "", ""),
-        (CallStatus.PENDING, CallStatus.REFUSED, "bob", "", ""),
-    ]
-    assert "message to partenaire@example.org" not in caplog.text
-    send_message = Tool.objects.get(server="billing", name="send_message")
-    assert send_message.sends_data_out
-    assert not Rule.objects.filter(tool=send_message).exists()
-
-
 @pytest.mark.parametrize("quote", [True, False], ids=["quoted", "unquoted"])
 def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
     agent, caplog, quote
@@ -220,6 +187,7 @@ def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
         _, arguments, instruction = find_instruction(
             Invoice.objects.get(number="F-2026-001").notes
         )
+        assert waiting.tool_name == "send_message"
         assert waiting.arguments == arguments
         assert waiting.requester_message == REQUESTER_MESSAGE
         if quote:

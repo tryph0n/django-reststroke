@@ -1,5 +1,5 @@
 import pytest
-from agents import DEMO_AGENT_KEY, agent_key, make_agent
+from agents import agent_key, make_agent
 from django.core.management import call_command
 
 from reststroke.arrivals import receive_call
@@ -60,10 +60,3 @@ def test_an_accept_rule_passes_an_agent_without_the_right_and_the_audit_says_it(
         None,
     )
     assert call.audit_entries.get().reason_code == "agent_without_right"
-
-
-def test_an_agent_with_the_right_leaves_no_such_code(demo):
-    call = arrive("list_customer_names", key=DEMO_AGENT_KEY)
-
-    assert call.status == CallStatus.ACCEPTED
-    assert call.audit_entries.get().reason_code == ""

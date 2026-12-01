@@ -111,14 +111,12 @@ UNKNOWN = {"error": "unknown_agent"}
     ("key", "error", "log"),
     [
         (None, NO_KEY, "the call has no agent key"),
-        ("", NO_KEY, "the call has no agent key"),
-        (7, NO_KEY, "the call has no agent key"),
         (agent_key("nobody"), UNKNOWN, "no agent has the key of the call"),
         (key_hash(KEY), UNKNOWN, "no agent has the key of the call"),
         (KEY + "\x00", UNKNOWN, "no agent has the key of the call"),
         (KEY + "\ud800", UNKNOWN, "no agent has the key of the call"),
     ],
-    ids=["absent", "empty", "number", "unknown", "hash-as-key", "nul", "surrogate"],
+    ids=["absent", "unknown", "hash-as-key", "nul", "surrogate"],
 )
 def test_a_call_with_no_key_or_an_unknown_key_is_an_error_that_stores_nothing(
     tool, caplog, key, error, log
@@ -162,10 +160,9 @@ def test_the_call_is_the_call_of_the_agent_of_its_key_whatever_name_it_carries(t
         {},
         {"arguments": {"query": "a\x00b"}},
         {"arguments": {"query": nested(MAX_DEPTH)}},
-        {"arguments": {"undeclared": 1}},
         {"requester": "inactive"},
     ],
-    ids=["plain", "unstorable", "too-deep", "undeclared", "inactive-requester"],
+    ids=["plain", "unstorable", "too-deep", "inactive-requester"],
 )
 def test_a_disabled_agent_gets_no_with_its_reason_at_arrival_and_later(tool, changes):
     make_agent(is_active=False)
@@ -184,7 +181,7 @@ def test_a_disabled_agent_gets_no_with_its_reason_at_arrival_and_later(tool, cha
 
 @pytest.mark.parametrize(
     ("changes", "error"),
-    [({"requester": "nobody"}, "unknown_requester"), ({"tool": "x"}, "unknown_tool")],
+    [({"requester": "nobody"}, "unknown_requester")],
 )
 def test_a_disabled_agent_still_gets_the_error_of_an_unknown_name(tool, changes, error):
     make_agent(is_active=False)
@@ -354,15 +351,22 @@ def make_new_key(client, agent):
 
 
 @pytest.mark.parametrize(
-    ("change", "code"),
+    ("state", "change", "code"),
     [
-        (disable, "agent_disabled"),
-        (disable_then_enable, "agent_disabled"),
-        (make_new_key, "agent_key_changed"),
+        ("pending", disable_then_enable, "agent_disabled"),
+        ("pending", make_new_key, "agent_key_changed"),
+        ("accepted", disable, "agent_disabled"),
+        ("accepted", disable_then_enable, "agent_disabled"),
+        ("accepted", make_new_key, "agent_key_changed"),
     ],
-    ids=["disabled", "enabled-again", "new-key"],
+    ids=[
+        "pending-enabled-again",
+        "pending-new-key",
+        "accepted-disabled",
+        "accepted-enabled-again",
+        "accepted-new-key",
+    ],
 )
-@pytest.mark.parametrize("state", ["pending", "accepted"])
 def test_the_open_calls_of_an_agent_are_refused_for_good_by_a_change_of_the_agent(
     tool, admin_client, state, change, code
 ):

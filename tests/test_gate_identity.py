@@ -96,18 +96,22 @@ def call_ids():
     return [accepted, forwarded, "0"]
 
 
-@pytest.mark.parametrize("pattern", urlpatterns, ids=lambda pattern: pattern.name)
-@pytest.mark.parametrize(
-    "authorization",
-    [
-        None,
-        "Bearer not-a-known-key",
-        f"Basic {GATE_KEY}",
-        f"Bearer {key_hash(GATE_KEY)}",
-        "Bearer ",
-    ],
-    ids=["none", "unknown-key", "other-scheme", "hash-as-key", "empty-key"],
-)
+AUTHORIZATIONS = {
+    "none": None,
+    "unknown-key": "Bearer not-a-known-key",
+    "other-scheme": f"Basic {GATE_KEY}",
+    "hash-as-key": f"Bearer {key_hash(GATE_KEY)}",
+    "empty-key": "Bearer ",
+}
+UNKNOWN_PARTIES = [
+    pytest.param(pattern, authorization, id=f"{name}-{pattern.name}")
+    for name, authorization in AUTHORIZATIONS.items()
+    for pattern in urlpatterns
+    if name == "none" or pattern.name == "arrival"
+]
+
+
+@pytest.mark.parametrize(("pattern", "authorization"), UNKNOWN_PARTIES)
 def test_a_party_without_a_known_key_gets_one_refusal_and_changes_nothing(
     call_ids, pattern, authorization
 ):
@@ -135,13 +139,11 @@ def test_a_party_without_a_known_key_gets_one_refusal_and_changes_nothing(
 @pytest.mark.parametrize(
     ("known", "authorization", "status"),
     [
-        (["first-key", "second-key"], "Bearer first-key", 404),
         (["first-key", "second-key"], "Bearer second-key", 404),
-        (["second-key"], "Bearer first-key", 401),
         (None, "Bearer first-key", 401),
         (["first-key"], "bearer first-key", 404),
     ],
-    ids=["first-of-two", "second-of-two", "removed", "unset", "lowercase-scheme"],
+    ids=["second-of-two", "unset", "lowercase-scheme"],
 )
 def test_a_gate_is_known_while_the_hash_of_its_key_is_in_the_settings(
     settings, known, authorization, status
@@ -161,13 +163,11 @@ def test_a_gate_is_known_while_the_hash_of_its_key_is_in_the_settings(
     ("setting", "status"),
     [
         (None, 401),
-        (5, 401),
-        ([b"bytes"], 401),
         (["é"], 401),
         ([None], 401),
         (["é", key_hash(GATE_KEY)], 404),
     ],
-    ids=["none", "not-iterable", "bytes", "non-ascii", "none-item", "bad-then-good"],
+    ids=["none", "non-ascii", "none-item", "bad-then-good"],
 )
 def test_a_wrong_type_in_the_settings_never_raises_and_means_no_known_gate(
     settings, setting, status

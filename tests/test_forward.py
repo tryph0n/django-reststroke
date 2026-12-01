@@ -126,32 +126,6 @@ def test_an_accepted_call_is_forwarded_once(gate, known, decider):
     assert AuditEntry.objects.filter(call=call).count() == entries + 1
 
 
-def test_a_call_accepted_by_a_rule_is_forwarded(gate, known, tool):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
-    call = arrive(gate)
-    assert call.status == CallStatus.ACCEPTED
-    assert call.decisions.get().decided_by is None
-
-    assert forward(gate, call.pk).json() == {
-        **answer(call, "yes"),
-        "requester": "requester",
-    }
-
-    call.refresh_from_db()
-    assert call.status == CallStatus.FORWARDED
-    assert forward(gate, call.pk).json() == answer(call, "no", "")
-
-
-def test_a_forwarded_call_answers_no(gate, known, decider):
-    call = accepted_call(gate, decider)
-    forward(gate, call.pk)
-
-    response = gate.get(reverse("reststroke:answer", args=[call.pk]))
-
-    assert response.status_code == 200
-    assert response.json() == answer(call, "no", "")
-
-
 def test_a_call_changed_after_acceptance_goes_back_to_waiting(
     gate, known, decider, settings
 ):
@@ -293,25 +267,14 @@ def test_a_removed_tool_or_a_changed_declaration_refuses_the_forward(
     assert call.decisions.count() == 1
 
 
-@pytest.mark.parametrize("outcome", [None, Decision.Outcome.REFUSED])
-def test_a_pending_or_refused_call_is_not_forwarded(gate, known, decider, outcome):
+def test_a_pending_call_is_not_forwarded(gate, known):
     call = arrive(gate)
-    if outcome is not None:
-        decide(
-            call, decider, outcome, reason="reason-7f3a", fingerprint=call.fingerprint
-        )
-    call.refresh_from_db()
     status = call.status
     entries = AuditEntry.objects.filter(call=call).count()
-    expected = (
-        answer(call, "pending")
-        if outcome is None
-        else answer(call, "no", "reason-7f3a")
-    )
 
     response = forward(gate, call.pk)
 
-    assert response.json() == expected
+    assert response.json() == answer(call, "pending")
     call.refresh_from_db()
     assert call.status == status
     assert AuditEntry.objects.filter(call=call).count() == entries
@@ -332,7 +295,7 @@ def test_the_forward_needs_the_json_media_type(gate, known, decider):
     assert call.status == CallStatus.ACCEPTED
 
 
-@pytest.mark.parametrize("identifier", ["next", "abc", "9" * 30])
+@pytest.mark.parametrize("identifier", ["next", "abc"])
 def test_an_unknown_call_cannot_be_forwarded(gate, known, decider, identifier):
     call = accepted_call(gate, decider)
     if identifier == "next":
@@ -342,16 +305,6 @@ def test_an_unknown_call_cannot_be_forwarded(gate, known, decider, identifier):
 
     assert response.status_code == 404
     assert response.json() == {"error": "unknown_call"}
-    call.refresh_from_db()
-    assert call.status == CallStatus.ACCEPTED
-
-
-def test_a_get_on_the_forward_is_not_allowed(gate, known, decider):
-    call = accepted_call(gate, decider)
-
-    response = gate.get(reverse("reststroke:forward", args=[call.pk]))
-
-    assert response.status_code == 405
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
 

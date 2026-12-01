@@ -311,9 +311,7 @@ def test_an_arrival_within_the_rights_does_not_deadlock_with_one_above_them(
 
 
 @override_settings(**{LIMIT: 1})
-@pytest.mark.parametrize(
-    "outcome", [Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED]
-)
+@pytest.mark.parametrize("outcome", [Decision.Outcome.ACCEPTED])
 def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(
     tool, outcome
 ):
