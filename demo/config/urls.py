@@ -21,4 +21,5 @@ from django.urls import include, path
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("reststroke/", include("reststroke.urls")),
+    path("inbox/", include("reststroke.inbox_urls")),
 ]

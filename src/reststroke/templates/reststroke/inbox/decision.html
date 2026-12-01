@@ -1,0 +1,44 @@
+{% load i18n %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ call }}{% endblock %}</title>
+</head>
+<body>
+<main>
+<h1>{% block heading %}{{ call }}{% endblock %}</h1>
+{% if messages %}
+<ul class="reststroke-messages">
+  {% for message in messages %}<li class="{{ message.level_tag }}">{{ message }}</li>{% endfor %}
+</ul>
+{% endif %}
+{% include "reststroke/decision_view.html" %}
+{% block controls %}
+{% if pending %}
+{% if accept_blocked %}
+<p>{{ accept_blocked }}</p>
+{% else %}
+<form method="post" action="{{ accept_url }}">
+  {% csrf_token %}
+  <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+  <input type="submit" value="{% translate "Accept this call" %}">
+</form>
+{% endif %}
+<form method="post" action="{{ refuse_url }}">
+  {% csrf_token %}
+  <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+  <p>
+    {{ refusal_form.reason.label_tag }}
+    {{ refusal_form.reason }}
+  </p>
+  <p>{{ refusal_form.reason.help_text }}</p>
+  <input type="submit" value="{% translate "Refuse this call" %}">
+</form>
+{% else %}
+<p>{{ not_pending_message }} {% blocktranslate %}Status: {{ status }}.{% endblocktranslate %}</p>
+{% endif %}
+{% endblock %}
+</main>
+</body>
+</html>

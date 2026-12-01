@@ -126,6 +126,8 @@ LANGUAGE_CODE = "fr-fr"
 
 TIME_ZONE = "Europe/Paris"
 
+LOGIN_URL = "admin:login"
+
 USE_I18N = True
 
 USE_TZ = True

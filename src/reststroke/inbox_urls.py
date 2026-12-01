@@ -1,0 +1,32 @@
+"""The pages of the inbox: where the people who decide read and decide calls.
+
+The host includes this module, for example
+``path("inbox/", include("reststroke.inbox_urls"))``. It is separate from
+``reststroke.urls`` on purpose: ``views.gate_only`` wraps each route there, so a
+route there answers only a known gate and is exempt from the CSRF check. These
+pages answer logged-in people, and a decision needs a CSRF token. They also
+need the session, authentication, messages and CSRF middleware, the messages
+context processor, and a ``LOGIN_URL``.
+"""
+
+from django.urls import path
+
+from reststroke import inbox
+
+app_name = "reststroke_inbox"
+
+urlpatterns = [
+    path("calls/<int:call_id>/", inbox.decision_page, name="decision"),
+    path(
+        "calls/<int:call_id>/accept/",
+        inbox.decision_page,
+        {"outcome": inbox.ACCEPTED},
+        name="accept",
+    ),
+    path(
+        "calls/<int:call_id>/refuse/",
+        inbox.decision_page,
+        {"outcome": inbox.REFUSED},
+        name="refuse",
+    ),
+]
