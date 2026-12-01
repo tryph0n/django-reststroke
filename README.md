@@ -159,3 +159,11 @@ uv run --locked prek install
 Output: `` Installed Git hook at `.git/hooks/pre-commit` ``, then the same for `pre-merge-commit` and `commit-msg`. Each `git commit` then checks the changed files and the message ([Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)). `git commit --no-verify` skips the checks: the CI stays the guarantee.
 
 zizmor runs its online audits only with a GitHub token (`gh auth login` or `GH_TOKEN`). Details: header of `.pre-commit-config.yaml`.
+
+Before each release, run zizmor with its online audits (it needs a GitHub token, see above):
+
+```sh
+GH_TOKEN="$(gh auth token)" uv run --locked --only-group lint zizmor --persona pedantic .
+```
+
+The release waits until zizmor reports no known flaw in an action: Dependabot alerts do not watch the actions pinned by SHA. Reasons and the base images left out: `doc/adr/005-actions-and-base-images.md`.
