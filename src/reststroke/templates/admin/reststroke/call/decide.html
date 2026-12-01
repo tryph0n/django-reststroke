@@ -12,24 +12,7 @@
 {% endblock %}
 
 {% block content %}
-{% if why_it_waits %}
-<h2>{% translate "Why the call waits" %}</h2>
-<p>{{ why_it_waits }}</p>
-{% if rule_url %}
-<p><a href="{{ rule_url }}">{% blocktranslate with rule=rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a></p>
-{% endif %}
-{% endif %}
-<table>
-  <tbody>
-    {% for label, text in identity_rows %}
-    <tr><th>{{ label }}</th><td>{{ text }}</td></tr>
-    {% endfor %}
-    {% for label, text in rows %}
-    <tr><th>{{ label }}</th><td>{{ text }}</td></tr>
-    {% endfor %}
-    <tr><th>{% translate "arguments" %}</th><td><pre>{{ arguments }}</pre></td></tr>
-  </tbody>
-</table>
+{% include "reststroke/decision_view.html" %}
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="fingerprint" value="{{ fingerprint }}">

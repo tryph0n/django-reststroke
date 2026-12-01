@@ -1,4 +1,3 @@
-import json
 from typing import Any
 
 from django import forms
@@ -13,7 +12,6 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
-from django.utils import formats, timezone
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
@@ -28,7 +26,7 @@ from reststroke.activations import (
     activate_rule,
 )
 from reststroke.agent_lists import one_change
-from reststroke.arrivals import ABOVE_RIGHTS
+from reststroke.decision_view import build_decision_view
 from reststroke.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
@@ -72,11 +70,7 @@ from reststroke.rights import (
     rule_tools,
 )
 from reststroke.rules import (
-    DAILY_BUDGET_USED_UP,
     REFUSED_BY_RULE,
-    RULE_EVALUATION_FAILED,
-    SENDS_DATA_OUT,
-    TOOL_TO_REVIEW,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.reasons import reason_label
@@ -660,34 +654,6 @@ _DECISION_DONE = {
 }
 
 
-_NO_RULE_TEXT = _("No rule decides this call, so a person decides.")
-_ASKED_TEXT = _("Rule %(rule)s asks a person to decide.")
-_WAIT_TEXTS = {
-    RULE_EVALUATION_FAILED: _(
-        "Rule %(rule)s could not compare its argument, so a person decides."
-    ),
-    SENDS_DATA_OUT: _(
-        "Rule %(rule)s accepts this call, but its tool sends data out, "
-        "so a person decides."
-    ),
-    DAILY_BUDGET_USED_UP: _(
-        "Rule %(rule)s accepts this call, but its daily budget is used up, "
-        "so a person decides."
-    ),
-    TOOL_TO_REVIEW: _(
-        "Rule %(rule)s accepts this call, but no person reviewed the current "
-        "definition of its tool, so a person decides."
-    ),
-    FINGERPRINT_MISMATCH: _(
-        "The call changed after it was accepted, so it waits again."
-    ),
-    ABOVE_RIGHTS: _(
-        "Rule %(rule)s accepts this call, but the requester has no right to "
-        "make calls to this tool, so a person decides."
-    ),
-}
-
-
 def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str:
     """Return the URL of the rule that a decision or an entry cites, or "".
 
@@ -703,71 +669,6 @@ def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str
     ):
         return ""
     return reverse("admin:reststroke_rule_change", args=[rule.pk])
-
-
-def _waiting_entry(call: Call) -> AuditEntry | None:
-    """Return the last entry that made the call wait, or None.
-
-    It is its arrival, or a forward that sent it back to pending.
-    """
-    return (
-        call.audit_entries.filter(new_status=CallStatus.PENDING)
-        .exclude(old_status=CallStatus.PENDING)
-        .last()
-    )
-
-
-def _why_it_waits(entry: AuditEntry | None) -> str:
-    """Return the plain text that says why the call waits, or "" if no entry says it.
-
-    A code with no text shows the code.
-    """
-    if entry is None:
-        return ""
-    if not entry.reason_code:
-        text = _ASKED_TEXT if entry.rule else _NO_RULE_TEXT
-    elif entry.reason_code in _WAIT_TEXTS:
-        text = _WAIT_TEXTS[entry.reason_code]
-    else:
-        return entry.reason_code
-    return str(text) % {"rule": entry.rule}
-
-
-def _deadline_text(call: Call) -> str:
-    """Return the deadline in the current time zone and the active language."""
-    if call.deadline is None:
-        return ""
-    return formats.date_format(timezone.localtime(call.deadline), "DATETIME_FORMAT")
-
-
-def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
-    """Return the label and the text of each field that the fingerprint covers.
-
-    The arguments are not in the rows: the page shows them as indented JSON.
-    """
-    values = (
-        ("server_name", call.server_name),
-        ("tool_name", call.tool_name),
-        ("requester", call.requester.get_username()),
-        ("requester_message", call.requester_message),
-        ("justification", call.justification),
-        ("evidence", call.evidence),
-        ("deadline", _deadline_text(call)),
-    )
-    return [(Call._meta.get_field(name).verbose_name, text) for name, text in values]
-
-
-def _identity_rows(call: Call) -> list[tuple[str, str]]:
-    """Return the label and the text that name the call on a decision page.
-
-    The fingerprint does not cover them: they tell two calls apart.
-    """
-    return [
-        (_("number"), str(call.pk)),
-        (Call._meta.get_field("agent").verbose_name, call.agent.name),
-        (Call._meta.get_field("session").verbose_name, call.session.reference),
-        (Call._meta.get_field("origin_reference").verbose_name, call.origin_reference),
-    ]
 
 
 class DecisionInline(admin.TabularInline):
@@ -1024,7 +925,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 request, str(_DECISION_MESSAGES[DEADLINE_PASSED]), messages.ERROR
             )
             return HttpResponseRedirect(change_url)
-        entry = _waiting_entry(call)
+        decision_view = build_decision_view(call)
         context = {
             **self.admin_site.each_context(request),
             "title": _("Accept a call") if accepting else _("Refuse a call"),
@@ -1034,18 +935,12 @@ class CallAdmin(_ReadOnlyAdmin):
             "opts": self.opts,
             "original": call,
             "accepting": accepting,
-            "identity_rows": _identity_rows(call),
-            "rows": _fingerprint_rows(call),
-            "change_url": change_url,
-            "arguments": json.dumps(
-                call.arguments, ensure_ascii=False, indent=2, sort_keys=True
-            ),
-            "fingerprint": fingerprint,
-            "why_it_waits": _why_it_waits(entry),
+            "decision_view": decision_view,
             "rule_url": _rule_url(
-                request, self.admin_site, entry.rule if entry else ""
+                request, self.admin_site, decision_view.rule_citation
             ),
-            "rule_citation": entry.rule if entry else "",
+            "change_url": change_url,
+            "fingerprint": fingerprint,
         }
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)
 
