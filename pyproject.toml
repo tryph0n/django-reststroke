@@ -1,6 +1,6 @@
 [project]
 name = "django-reststroke"
-version = "0.0.0"
+version = "0.1.0a1"
 description = "Accept or refuse each tool call of an AI agent before it goes out, by a rule or by a person, in Django, and audit every decision."
 readme = "README.md"
 license = "Apache-2.0"
