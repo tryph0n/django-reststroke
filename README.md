@@ -2,7 +2,7 @@
 
 *Agent actions rest until a human lets them play.*
 
-Human approval for AI agent actions in Django: proposed by the agent, approved next to the record, executed with the requester's own permissions, fully audited.
+Accept or refuse each tool call of an AI agent before it goes out, by a rule or by a person, in Django, and audit every decision.
 
 Named after the rest stroke, the gypsy jazz picking technique Django Reinhardt used: the pick comes to rest on the next string before the note moves on.
 
@@ -12,7 +12,7 @@ Named after the rest stroke, the gypsy jazz picking technique Django Reinhardt u
 
 Only the gate holds the tool keys and reaches the tool servers. A check or a rule answers each call at once, or a person decides it before its deadline; past the deadline, the call gets no. reststroke checks the call and the rights again before the gate sends an accepted call to its tool.
 
-![Activity diagram of the path of one tool call, with one lane for each part and the key that each part holds](doc/diagrams/call-path-activity.drawio.png)
+![Activity diagram of the path of one tool call, with one lane for each part and the key that each part holds](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-activity.drawio.png)
 
 ## Development
 
@@ -167,3 +167,28 @@ GH_TOKEN="$(gh auth token)" uv run --locked --only-group lint zizmor --persona p
 ```
 
 The release waits until zizmor reports no known flaw in an action: Dependabot alerts do not watch the actions pinned by SHA. Reasons and the base images left out: `doc/adr/005-actions-and-base-images.md`.
+
+In the release PR, generate the section of the new version of `CHANGELOG.md` from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). Other PRs do not edit `CHANGELOG.md`:
+
+```sh
+uv run --locked --only-group release git-cliff --unreleased --tag v<version> --prepend CHANGELOG.md
+```
+
+Output: the new section goes under the heading of `CHANGELOG.md`; the older sections do not change. Each line is the title of one PR with the full URL of that PR, because GitHub does not link `#N` in a file. Only `feat`, `fix`, `perf`, `revert` and each breaking change (`!`) give a line, and the scope `demo` gives none. The command reads the title that each PR had at the merge. Edit the section by hand if needed (for example, remove the line of a PR that a later PR replaced). To preview the section without a change to the file, leave out `--prepend CHANGELOG.md`.
+
+To publish the version, the maintainer sets the version in `pyproject.toml` in the release PR, merges it, then publishes a GitHub Release whose tag is `v<version>` on the merge commit. The publication of a Release starts `.github/workflows/release.yml`, which has two jobs:
+
+- Build job. It fails, and nothing is published, if the tag is not `v` followed by the version of `pyproject.toml`, if the commit of the tag is not on `main`, if `twine check --strict` fails, or if `pip-audit` finds a known vulnerability in the runtime dependencies or in an extra, at the versions of `uv.lock` (the development groups are not searched). Then it prints the SHA-256 of each built file in the run summary, to compare with the files on PyPI, and passes the files to the publish job.
+- Publish job. It builds nothing: it publishes the files of the build job to PyPI, with attestations, by Trusted Publishing (no token), in the `pypi` environment.
+
+To run the tag and `main` checks locally, from a full clone:
+
+```sh
+git fetch origin main --tags
+git switch --detach v<version>
+scripts/check-release.sh v<version>
+```
+
+Output: `ok: tag v<version> matches the version, and commit <sha> is on refs/remotes/origin/main.` With a wrong tag or a commit that is not on `main`, it prints `error: ...` and exits with 1.
+
+The Actions pins of `release.yml` (full commit SHA, tag in a comment) are updated by hand, as those of `ci.yml`. PyPI never accepts a file name twice: after a failed or partial publication, publish the next version number.

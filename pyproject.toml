@@ -1,7 +1,7 @@
 [project]
 name = "django-reststroke"
 version = "0.0.0"
-description = "Human approval for AI agent actions in Django: proposed by the agent, approved next to the record, executed with the requester's own permissions, fully audited."
+description = "Accept or refuse each tool call of an AI agent before it goes out, by a rule or by a person, in Django, and audit every decision."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -14,15 +14,20 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: Django",
     "Framework :: Django :: 6.1",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
     "django>=6.1,<6.3",
 ]
 
 [project.optional-dependencies]
-pydantic-ai = [
-    "pydantic-ai-slim>=2.68,<3",
-]
 gate = [
     "fastmcp>=4.2.6,<5",
     "httpx2>=2.5.0,<3",
@@ -55,6 +60,12 @@ module-name = "reststroke"
 demo = [
     "psycopg[binary]>=3.3.9,<4",
 ]
+# The spikes of the ADRs (doc/adr/*-spike.py) import Pydantic AI. A group, not
+# an extra and not in dev: the package does not publish it, and the tests run
+# with no pydantic_ai installed. Run a spike with `uv run --group spikes`.
+spikes = [
+    "pydantic-ai-slim>=2.68,<3",
+]
 dev = [
     { include-group = "demo" },
     "pytest>=9.2.0",
@@ -77,6 +88,8 @@ lint = [
     "zizmor>=1.32.0",
 ]
 release = [
+    "git-cliff>=2.14.2",
+    "pip-audit>=2.10",
     "twine>=7.0.0",
 ]
 

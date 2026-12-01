@@ -10,7 +10,7 @@ the end. It needs the database of compose.yaml, migrated:
     cp .env.example .env
     docker compose up -d --wait db
     uv run --locked --env-file .env python demo/manage.py migrate
-    uv run --locked --extra pydantic-ai --env-file .env python doc/adr/002-worker-and-orm-spike.py
+    uv run --locked --group spikes --env-file .env python doc/adr/002-worker-and-orm-spike.py
 """
 
 import gc

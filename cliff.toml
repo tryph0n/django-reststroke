@@ -1,0 +1,59 @@
+# Generates the section of a new version of CHANGELOG.md from the squash
+# commits on main, in the Keep a Changelog form. Run in the release PR (see the
+# developer guide in README.md). Settings: https://git-cliff.org/docs/configuration
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+"""
+trim = true
+# GitHub does not link "#N" in a file, so each line carries the full URL of its
+# PR. The number comes from the " (#N)" that a squash merge adds to the subject.
+body = """
+{%- macro entry(commit) -%}
+{%- set pr = commit.message | find_regex(pat="\\(#[0-9]+\\)$") | first | default(value="") | replace_regex(from="[^0-9]", to="") -%}
+{%- set text = commit.message | replace_regex(from=" \\(#[0-9]+\\)$", to="") | upper_first -%}
+{%- if commit.breaking %}**Breaking:** {% endif -%}
+{{ text }}{% if pr %} ([#{{ pr }}](https://github.com/tryph0n/django-reststroke/pull/{{ pr }})){% endif %}
+{%- endmacro entry -%}
+{%- if version %}
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{%- else %}
+## Unreleased
+{%- endif %}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {{ self::entry(commit=commit) }}
+{%- endfor %}
+{% endfor %}
+{%- if version %}
+[{{ version | trim_start_matches(pat="v") }}]: https://github.com/tryph0n/django-reststroke/releases/tag/{{ version }}
+{% endif %}
+"""
+footer = ""
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+filter_commits = true
+# Off: a breaking commit of the scope demo must stay out, and the parsers below
+# keep the other breaking commits.
+protect_breaking_commits = false
+sort_commits = "newest"
+tag_pattern = "v[0-9]*"
+# The first parser that matches sets the group. The hidden number sets the order
+# of the groups: https://git-cliff.org/docs/tips-and-tricks#changing-the-group-order
+commit_parsers = [
+    { message = '^[a-z]+\(demo\)!?:', skip = true },
+    { message = '^feat', group = "<!-- 0 -->Added" },
+    { message = '^(perf|revert)', group = "<!-- 1 -->Changed" },
+    { message = '^[a-z]+(\([^)]*\))?!:', group = "<!-- 1 -->Changed" },
+    { message = '^fix', group = "<!-- 2 -->Fixed" },
+    { message = '.*', skip = true },
+]

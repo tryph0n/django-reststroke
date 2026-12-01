@@ -51,7 +51,7 @@ One row for each task: the arguments (`args_kwargs`, `jsonb`), the return value 
 - The host schedules `prune_db_task_results`, for example once a day. A traceback can hold data from the message of an exception.
 - A run can be stuck or lost: after a forced stop, its task stays RUNNING; if the process dies between the commit and `on_commit`, the run has no task. The status of a task is not the state of a run: reststroke keeps that state in its own models, so that such a run is found and reaches a final state.
 - The worker of `compose.yaml` gets `DJANGO_DEBUG=true` from `.env.example`, so it runs with the reloader, and a stop in the middle of a run leaves its task RUNNING (the line `SIGTERM --reload` of the spike). The demo worker needs `db_worker --no-reload`. Docker sends SIGKILL after `stop_grace_period`, *"Default value is 10 seconds"*: a longer run is a forced stop.
-- The image of the demo does not install the `pydantic-ai` extra: its worker cannot run an agent until it does.
+- The image of the demo does not install `pydantic-ai-slim` (the group `spikes`): its worker cannot run an agent until it does.
 - The pool bounds the connections of the tools. With `CONN_MAX_AGE` above 0, each thread of the pool keeps one connection between calls, and *"your database must support at least as many simultaneous connections as you have worker threads"* (Django, databases). After the server ends the connection of a thread, the first call on that thread fails, unless `CONN_HEALTH_CHECKS` is True.
 - When one of these versions changes, the spike runs again, and is fixed if needed.
 
@@ -59,7 +59,7 @@ One row for each task: the arguments (`args_kwargs`, `jsonb`), the return value 
 
 The spike [`002-worker-and-orm-spike.py`](002-worker-and-orm-spike.py), run on 2026-11-15 with the versions above and the PostgreSQL of `compose.yaml`, with `CONN_MAX_AGE` at 0 as in the demo, unless a line names other settings. A `FunctionModel` plays the model: it calls the tool, which counts the users with the ORM, then it answers. Each series of runs is one `db_worker --batch` process. Its numbers are the connections of the worker in `pg_stat_activity` after each run, the one of the task included. "connections cut" ends, on the server, the other connections of the worker before run 6. Each stop line starts a worker, waits until a run is in its 3-second tool call, enqueues a second task, sends the signals, then starts a new worker. The block leaves out the log line of the `--reload` worker.
 
-Run, after `uv run --locked --env-file .env python demo/manage.py migrate`: `uv run --locked --extra pydantic-ai --env-file .env python doc/adr/002-worker-and-orm-spike.py`
+Run, after `uv run --locked --env-file .env python demo/manage.py migrate`: `uv run --locked --group spikes --env-file .env python doc/adr/002-worker-and-orm-spike.py`
 
 ```text
 versions: Python 3.13.18, django 6.1.3, django-tasks-db 0.13.0, pydantic-ai-slim 2.68.0, psycopg 3.3.9, PostgreSQL 18.7 (Debian 18.7-1.pgdg13+2)
