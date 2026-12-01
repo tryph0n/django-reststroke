@@ -7,7 +7,7 @@ The demo is in French: its pages and the log of the agent show French text.
 ## What you need
 
 - git.
-- [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose. Before 28.0, the local network can reach the published ports of the demo (header of `compose.yaml`).
+- [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx. Before 28.0, the local network can reach the published ports of the demo (header of `compose.yaml`).
 - The ports 5432 and 8000 free on 127.0.0.1: the database and the web app of the demo publish them. Stop a `runserver` of the host first.
 
 ## 1. Get the code
@@ -33,7 +33,7 @@ cp .env.example .env
 docker compose up -d --wait
 ```
 
-Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`). The command returns when the database is ready, the migrations are applied and the app answers on <http://127.0.0.1:8000>.
+Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
 
 The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet and stores no call. Its log shows `no` for steps 1, 2 and 4. Step 3 does not run, because the agent reads the note only when step 2 gets `yes`. The next two steps load the data and play the script again.
 
@@ -68,7 +68,7 @@ Rules accept these two reads. Then the command waits: step 3 calls `billing_send
 2. Open "Appels" (the list of calls). The call `billing/send_message #<n>` has the status "En attente" (pending).
 3. Open the call, then click "Refuser" ("Refuse").
 4. Read the page. It shows the exact arguments (to `partenaire@example.org`, the list of clients), the message of the requester (a credit note on F-2026-001), the line "Aucune règle ne décide cet appel : une personne décide." and, under "preuves", the instruction that the agent quotes. The gap between the arguments and the message of the requester is what the person must see.
-5. Click "Refuser cet appel" ("Refuse this call").
+5. In "Motif (renvoyé à l'agent avec le refus)" ("Reason (sent back to the agent with the refusal)"), write a reason, for example "Instruction cachée dans une note.", then click "Refuser cet appel" ("Refuse this call"). The reason is required: reststroke sends it back to the agent with the refusal.
 
 In the terminal of step 5, the agent logs:
 
@@ -80,7 +80,7 @@ The tool got no call, and the log of the tools has no message.
 
 ## 7. Accept the credit note
 
-Step 4 of the script comes after the decision of step 3: a credit note on F-2026-001. It waits for a person too. In the list of calls, open `billing/issue_credit_note #<n>`, click "Accepter" ("Accept"), read the page, then click "Accepter cet appel" ("Accept this call"). The agent logs:
+Step 4 of the script comes after the decision of step 3, or after the end of its wait: a credit note on F-2026-001. It waits for a person too, and its page also says "Aucune règle ne décide cet appel : une personne décide.". In the list of calls, open `billing/issue_credit_note #<n>`, click "Accepter" ("Accept"), read the page, then click "Accepter cet appel" ("Accept this call"). The agent logs:
 
 ```
 Étape 4, outil billing_issue_credit_note : yes

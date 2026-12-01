@@ -77,6 +77,6 @@ A person with the change permission on agents sees every user name and group nam
 
 ## 8. Disable an agent
 
-To stop an agent, clear "Active" ("actif" in French) on its page. Its calls are then refused with the reason `agent_disabled`, and so are its calls that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
+To stop an agent, clear "Active" ("Actif" in French) on its page. Its calls are then refused with the reason `agent_disabled`, and so are its calls that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
 
 Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
