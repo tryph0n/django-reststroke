@@ -9,14 +9,26 @@
 <p><a href="{{ rule_url }}">{% blocktranslate with rule=decision_view.rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a></p>
 {% endif %}
 {% endif %}
-<table>
+<style>
+  .reststroke-decision td { overflow-wrap: anywhere; }
+  .reststroke-decision pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<table class="reststroke-decision">
   <tbody>
     {% for label, text in decision_view.identity_rows %}
-    <tr><th>{{ label }}</th><td>{{ text }}</td></tr>
+    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
     {% endfor %}
     {% for label, text in decision_view.rows %}
-    <tr><th>{{ label }}</th><td>{{ text }}</td></tr>
+    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
     {% endfor %}
     <tr><th>{% translate "arguments" %}</th><td><pre>{{ decision_view.arguments }}</pre></td></tr>
+  </tbody>
+</table>
+<h2>{% translate "Text of the agent" %}</h2>
+<table class="reststroke-decision">
+  <tbody>
+    {% for label, text in decision_view.agent_rows %}
+    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
+    {% endfor %}
   </tbody>
 </table>

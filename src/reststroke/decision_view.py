@@ -15,6 +15,7 @@ from reststroke.rules import (
     TOOL_TO_REVIEW,
 )
 from reststroke.statuses import CallStatus
+from reststroke.utils.characters import show_lines
 
 _NO_RULE_TEXT = _("No rule decides this call, so a person decides.")
 _ASKED_TEXT = _("Rule %(rule)s asks a person to decide.")
@@ -94,8 +95,14 @@ class DecisionView:
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         identity_rows: The label and the text of each field that names the call.
-        rows: The label and the text of each field that the fingerprint covers.
+        rows: The label and the text of each field that the fingerprint covers
+            and that the agent did not write, plus the message of the requester.
+        agent_rows: The label and the text of each field that the agent wrote
+            (the justification and the evidence), apart from ``rows``.
         arguments: The arguments of the call as indented JSON.
+
+    Each text has its hidden characters shown as visible escapes, and keeps its
+    line feeds.
     """
 
     why_it_waits: str
@@ -103,6 +110,7 @@ class DecisionView:
     above_rights: str
     identity_rows: list[tuple[str, str]]
     rows: list[tuple[str, str]]
+    agent_rows: list[tuple[str, str]]
     arguments: str
 
 
@@ -141,21 +149,39 @@ def _deadline_text(call: Call) -> str:
     return formats.date_format(timezone.localtime(call.deadline), "DATETIME_FORMAT")
 
 
-def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
-    """Return the label and the text of each field that the fingerprint covers.
+def _shown(text: str) -> str:
+    """Return the text with each hidden character as a visible escape.
 
-    The arguments are not in the rows: the view shows them as indented JSON.
+    A line feed stays a line feed, so the page shows it as a line break.
+    """
+    return "\n".join(show_lines(text))
+
+
+def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
+    """Return the label and the text of each field that the agent did not write.
+
+    They are fields that the fingerprint covers, and the message of the
+    requester. The arguments are not in the rows: the view shows them as
+    indented JSON.
     """
     values = (
         ("server_name", call.server_name),
         ("tool_name", call.tool_name),
         ("requester", call.requester.get_username()),
         ("requester_message", call.requester_message),
-        ("justification", call.justification),
-        ("evidence", call.evidence),
         ("deadline", _deadline_text(call)),
     )
-    return [(Call._meta.get_field(name).verbose_name, text) for name, text in values]
+    return [
+        (Call._meta.get_field(name).verbose_name, _shown(text)) for name, text in values
+    ]
+
+
+def _agent_rows(call: Call) -> list[tuple[str, str]]:
+    """Return the label and the text of each field that the agent wrote."""
+    return [
+        (_("justification"), _shown(call.justification)),
+        (_("evidence (quoted by the agent, not verified)"), _shown(call.evidence)),
+    ]
 
 
 def _identity_rows(call: Call) -> list[tuple[str, str]]:
@@ -166,8 +192,14 @@ def _identity_rows(call: Call) -> list[tuple[str, str]]:
     return [
         (_("number"), str(call.pk)),
         (Call._meta.get_field("agent").verbose_name, call.agent.name),
-        (Call._meta.get_field("session").verbose_name, call.session.reference),
-        (Call._meta.get_field("origin_reference").verbose_name, call.origin_reference),
+        (
+            Call._meta.get_field("session").verbose_name,
+            _shown(call.session.reference),
+        ),
+        (
+            Call._meta.get_field("origin_reference").verbose_name,
+            _shown(call.origin_reference),
+        ),
     ]
 
 
@@ -188,7 +220,8 @@ def build_decision_view(call: Call) -> DecisionView:
         ),
         identity_rows=_identity_rows(call),
         rows=_fingerprint_rows(call),
-        arguments=json.dumps(
-            call.arguments, ensure_ascii=False, indent=2, sort_keys=True
+        agent_rows=_agent_rows(call),
+        arguments=_shown(
+            json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),
     )

@@ -101,3 +101,19 @@ def show_hidden(text: str) -> str:
         else c
         for c in text
     )
+
+
+def show_lines(text: str) -> list[str]:
+    """Return the lines of ``text``, each with its hidden characters shown.
+
+    The text is split at the line feed only, so a line feed is a line break and
+    is not escaped; any other control character, a carriage return included,
+    is escaped by ``show_hidden``.
+
+    Args:
+        text: The text to split and show.
+
+    Returns:
+        One string for each line, with no line feed in it.
+    """
+    return [show_hidden(line) for line in text.split("\n")]

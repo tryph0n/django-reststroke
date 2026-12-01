@@ -23,6 +23,7 @@ from reststroke.decisions import (
     FINGERPRINT_MISMATCH,
 )
 from reststroke.models import (
+    AgentSession,
     AuditEntry,
     Call,
     Decision,
@@ -698,6 +699,69 @@ def test_the_page_escapes_the_references_that_name_the_call(known, decider):
     for raw in ("<b>s</b>", "<i>o</i>"):
         assert f"<td>{raw}</td>" not in page
         assert f"<td>{escape(raw)}</td>" in page
+
+
+def set_text(call, field, text):
+    if field == "session_reference":
+        AgentSession.objects.filter(pk=call.session_id).update(reference=text)
+    elif field == "arguments_key":
+        Call.objects.filter(pk=call.pk).update(arguments={text: "v"})
+    elif field == "arguments_value":
+        Call.objects.filter(pk=call.pk).update(arguments={"k": text})
+    else:
+        Call.objects.filter(pk=call.pk).update(**{field: text})
+    call.refresh_from_db()
+    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
+
+
+TEXT_FIELDS = (
+    "requester_message",
+    "justification",
+    "evidence",
+    "server_name",
+    "tool_name",
+    "session_reference",
+    "origin_reference",
+    "arguments_key",
+    "arguments_value",
+)
+
+
+@pytest.mark.parametrize("field", TEXT_FIELDS)
+def test_each_text_of_the_call_shows_a_hidden_character_as_an_escape(
+    field, call, decider
+):
+    set_text(call, field, "a\u202eb\x7fc\x01d")
+    for url in (accept_url(call), refuse_url(call)):
+        page = client_of(decider).get(url).content.decode()
+        assert "\\\\u0001" not in page
+        assert "a\\u202eb\\u007fc\\u0001d" in page
+        assert not {"\u202e", "\x7f", "\x01"} & set(page)
+
+
+@pytest.mark.parametrize("field", ["requester_message", "justification", "evidence"])
+def test_a_line_feed_shows_as_a_line_break_and_a_carriage_return_as_an_escape(
+    field, call, decider
+):
+    set_text(call, field, "a\nb\rc")
+    page = client_of(decider).get(refuse_url(call)).content.decode()
+    assert "a<br>b\\u000dc" in page
+
+
+def test_a_long_text_is_in_the_page_in_full(call, decider):
+    set_text(call, "justification", "x" * 10_000)
+    page = client_of(decider).get(accept_url(call)).content.decode()
+    assert f"<td>{'x' * 10_000}</td>" in page
+
+
+def test_the_texts_of_the_agent_are_labelled_apart_from_the_message_of_the_requester(
+    call, decider
+):
+    page = client_of(decider).get(accept_url(call)).content.decode()
+    before, _, agent_part = page.partition("<h2>Texte de l’agent</h2>")
+    assert "<th>message du demandeur</th>" in before
+    assert "<th>justification</th>" in agent_part
+    assert "<th>preuves (citées par l’agent, non vérifiées)</th>" in agent_part
 
 
 def test_the_breadcrumb_links_to_the_page_of_the_call(known, decider):

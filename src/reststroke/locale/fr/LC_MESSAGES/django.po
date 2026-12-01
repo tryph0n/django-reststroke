@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 12:47+0000\n"
+"POT-Creation-Date: 2026-12-01 13:03+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -220,6 +220,12 @@ msgstr ""
 msgid "A reason is needed to refuse a call."
 msgstr "Un motif est nécessaire pour refuser un appel."
 
+msgid "justification"
+msgstr "justification"
+
+msgid "evidence (quoted by the agent, not verified)"
+msgstr "preuves (citées par l’agent, non vérifiées)"
+
 msgid "number"
 msgstr "numéro"
 
@@ -349,9 +355,6 @@ msgstr "arguments"
 
 msgid "message from the requester"
 msgstr "message du demandeur"
-
-msgid "justification"
-msgstr "justification"
 
 msgid "evidence"
 msgstr "preuves"
@@ -753,6 +756,9 @@ msgstr "Pourquoi l'appel attend"
 #, python-format
 msgid "Open rule %(rule)s"
 msgstr "Ouvrir la règle %(rule)s"
+
+msgid "Text of the agent"
+msgstr "Texte de l’agent"
 
 msgid ""
 "The declaration has U+0000 or a surrogate code point, which cannot be stored."

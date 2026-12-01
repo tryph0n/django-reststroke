@@ -73,6 +73,7 @@ from reststroke.rules import (
     REFUSED_BY_RULE,
 )
 from reststroke.statuses import CallStatus
+from reststroke.utils.characters import show_hidden
 from reststroke.utils.reasons import reason_label
 
 
@@ -938,6 +939,7 @@ class CallAdmin(_ReadOnlyAdmin):
             ),
             "opts": self.opts,
             "original": call,
+            "call_label": show_hidden(str(call)),
             "accepting": accepting,
             "decision_view": decision_view,
             "rule_url": _rule_url(
