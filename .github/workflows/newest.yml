@@ -1,0 +1,73 @@
+name: Newest versions
+
+# What a host installs: the newest versions that the bounds of pyproject.toml
+# allow, not uv.lock. A person starts this run before each release, and the
+# release waits until it passes. No PR or job starts it (T0.4).
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The same exact uv version as .github/workflows/ci.yml.
+  UV_VERSION: "0.13.7"
+
+jobs:
+  test:
+    name: Test the newest versions (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.15"]
+    services:
+      postgres:
+        # 16 supports each Django version that the bound allows (6.2 drops 15).
+        # Tag, not digest: a throwaway test database; the job has no secrets.
+        image: postgres:16 # zizmor: ignore[unpinned-images]
+        env:
+          POSTGRES_USER: reststroke
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-retries 10
+          --health-timeout 5s
+    env:
+      UV_NO_EDITABLE: "1"
+      DJANGO_SECRET_KEY: ci-dummy-value-not-a-secret-0123456789-abcdefghijklmnop
+      DJANGO_ALLOWED_HOSTS: demo.example.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ matrix.python }}
+          enable-cache: false
+      - name: Install the newest versions that the bounds allow
+        run: uv sync --upgrade --all-extras
+      - name: List the installed versions
+        run: |
+          {
+            echo '### Installed versions'
+            echo '```'
+            uv pip freeze
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Migrations are up to date
+        run: uv run --no-sync demo/manage.py makemigrations --check --dry-run
+      - name: Deployment checks
+        run: uv run --no-sync demo/manage.py check --deploy
+      - name: Tests
+        run: uv run --no-sync pytest
