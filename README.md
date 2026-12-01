@@ -185,9 +185,10 @@ To run the tag and `main` checks locally, from a full clone:
 
 ```sh
 git fetch origin main --tags
+git switch --detach v<version>
 scripts/check-release.sh v<version>
 ```
 
-Output: `ok: tag v<version> matches the version, and commit <sha> is on origin/main.` With a wrong tag or a commit that is not on `main`, it prints `error: ...` and exits with 1.
+Output: `ok: tag v<version> matches the version, and commit <sha> is on refs/remotes/origin/main.` With a wrong tag or a commit that is not on `main`, it prints `error: ...` and exits with 1.
 
 The Actions pins of `release.yml` (full commit SHA, tag in a comment) are updated by hand, as those of `ci.yml`. PyPI never accepts a file name twice: after a failed or partial publication, publish the next version number.

@@ -44,12 +44,16 @@ jobs:
       - name: Check the distributions
         run: uv run --locked --only-group release twine check --strict dist/*
       # Runtime dependencies and each extra, at the versions of uv.lock; no
-      # development group, because those never reach a host.
+      # development group, because those never reach a host. The markers are
+      # removed: pip-audit skips a requirement whose marker does not match the
+      # runner (pywin32 and tzdata on Windows, for example).
       - name: Search for known vulnerabilities
         run: |
-          uv export --frozen --no-dev --all-extras --no-emit-project --format requirements-txt --no-header --output-file "$RUNNER_TEMP/requirements.txt"
+          uv export --quiet --frozen --no-dev --all-extras --no-emit-project --format requirements-txt --no-header --no-annotate --no-hashes --output-file "$RUNNER_TEMP/requirements.txt"
+          sed -i -E 's/ *;.*$//' "$RUNNER_TEMP/requirements.txt"
           uv run --locked --only-group release pip-audit --disable-pip --no-deps --requirement "$RUNNER_TEMP/requirements.txt"
       - name: Print the SHA-256 of each file
+        shell: bash
         run: |
           {
             echo '### SHA-256 of the built files'

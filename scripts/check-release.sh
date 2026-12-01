@@ -7,7 +7,8 @@
 #
 # Checks: the tag is "v" followed by the version of pyproject.toml, and the
 # checked-out commit (HEAD) is on main. The tag is the first argument; the
-# optional second argument is the ref of main (default: origin/main).
+# optional second argument is the ref of main (default: refs/remotes/origin/main, the
+# full name, so that a tag named origin/main cannot replace it).
 set -euo pipefail
 
 if (( $# < 1 || $# > 2 )); then
@@ -15,12 +16,12 @@ if (( $# < 1 || $# > 2 )); then
   exit 2
 fi
 tag="$1"
-main_ref="${2:-origin/main}"
+main_ref="${2:-refs/remotes/origin/main}"
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-version="$(uv version --short --frozen)"
+version="$(uv version --short)"
 if [[ "$tag" != "v${version}" ]]; then
   echo "error: the tag is '${tag}', but pyproject.toml has version '${version}': the tag must be 'v${version}'." >&2
   exit 1
