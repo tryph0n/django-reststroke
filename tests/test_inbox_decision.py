@@ -288,7 +288,7 @@ def test_a_person_who_lost_the_right_gets_the_404_response_and_the_entry_stays(
     assert last_entry(call).reason_code == NO_RIGHT_TO_DECIDE
 
 
-REAL = None
+PAGE_FINGERPRINT = object()
 
 
 @pytest.mark.parametrize(
@@ -296,11 +296,23 @@ REAL = None
     [
         ("accept", {}, 3600, MISSING_FINGERPRINT_MESSAGE, FINGERPRINT_MISMATCH),
         ("accept", {"fingerprint": "0"}, 3600, CHANGED_MESSAGE, FINGERPRINT_MISMATCH),
-        ("accept", {"fingerprint": REAL}, 0, DEADLINE_MESSAGE, DEADLINE_PASSED),
-        ("refuse", {"fingerprint": REAL}, 3600, REASON_NEEDED_MESSAGE, None),
+        (
+            "accept",
+            {"fingerprint": PAGE_FINGERPRINT},
+            0,
+            DEADLINE_MESSAGE,
+            DEADLINE_PASSED,
+        ),
         (
             "refuse",
-            {"fingerprint": REAL, "reason": " \n\t "},
+            {"fingerprint": PAGE_FINGERPRINT},
+            3600,
+            REASON_NEEDED_MESSAGE,
+            None,
+        ),
+        (
+            "refuse",
+            {"fingerprint": PAGE_FINGERPRINT, "reason": " \n\t "},
             3600,
             REASON_NEEDED_MESSAGE,
             None,
@@ -319,7 +331,7 @@ def test_a_refused_decision_says_why_and_changes_nothing(
 ):
     settings.RESTSTROKE_DEADLINE_SECONDS = deadline_seconds
     call = arrive(known)
-    if "fingerprint" in data and data["fingerprint"] is REAL:
+    if "fingerprint" in data and data["fingerprint"] is PAGE_FINGERPRINT:
         data = {**data, "fingerprint": call.compute_fingerprint()}
 
     response = client_of(decider).post(url(name, call), data, follow=True)
