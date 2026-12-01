@@ -6,6 +6,7 @@ from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.db import connections
 from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
@@ -14,6 +15,14 @@ from tools import reviewed_tool
 
 from reststroke.decision_messages import (
     DECISION_DONE,
+    DECISION_MESSAGES,
+    NO_FINGERPRINT_MESSAGE,
+)
+from reststroke.decisions import (
+    ALREADY_DECIDED,
+    DEADLINE_PASSED,
+    FINGERPRINT_MISMATCH,
+    decide,
 )
 from reststroke.models import (
     AuditEntry,
@@ -41,6 +50,11 @@ BODY = {
 }
 ACCEPTED_MESSAGE = str(DECISION_DONE[Decision.Outcome.ACCEPTED])
 REFUSED_MESSAGE = str(DECISION_DONE[Decision.Outcome.REFUSED])
+DECIDED_MESSAGE = str(DECISION_MESSAGES[ALREADY_DECIDED])
+CHANGED_MESSAGE = str(DECISION_MESSAGES[FINGERPRINT_MISMATCH])
+DEADLINE_MESSAGE = str(DECISION_MESSAGES[DEADLINE_PASSED])
+MISSING_FINGERPRINT_MESSAGE = str(NO_FINGERPRINT_MESSAGE)
+REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
 origins = itertools.count(1)
 
 
@@ -237,3 +251,103 @@ def test_a_person_who_may_not_decide_gets_the_response_of_a_missing_call(
     assert_untouched(call, entries=entries)
     if entries:
         assert last_entry(call).reason_code == code
+
+
+def test_a_decision_after_another_person_decided_changes_nothing(call, decider, tool):
+    client = client_of(decider)
+    fingerprint = form_value(client.get(url("decision", call)), "fingerprint")
+    other = person("other", tool)
+    decide(call, other, Decision.Outcome.REFUSED, "Too late", fingerprint=fingerprint)
+
+    response = client.post(
+        url("accept", call), {"fingerprint": fingerprint}, follow=True
+    )
+
+    assert escape(DECIDED_MESSAGE) in response.content.decode()
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    assert Decision.objects.get().decided_by == other
+    assert last_entry(call).reason_code == ALREADY_DECIDED
+
+
+@pytest.mark.parametrize("name", ["accept", "refuse"])
+def test_a_person_who_lost_the_right_gets_the_404_response_and_the_entry_stays(
+    call, decider, name, monkeypatch
+):
+    monkeypatch.setitem(connections.settings["default"], "ATOMIC_REQUESTS", True)
+    client = client_of(decider)
+    fingerprint = form_value(client.get(url("decision", call)), "fingerprint")
+    decider.groups.clear()
+
+    response = client.post(
+        url(name, call), {"fingerprint": fingerprint, "reason": "No"}
+    )
+
+    assert response.status_code == 404
+    assert_untouched(call, entries=1)
+    assert last_entry(call).reason_code == NO_RIGHT_TO_DECIDE
+
+
+REAL = None
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "deadline_seconds", "message", "code"),
+    [
+        ("accept", {}, 3600, MISSING_FINGERPRINT_MESSAGE, FINGERPRINT_MISMATCH),
+        ("accept", {"fingerprint": "0"}, 3600, CHANGED_MESSAGE, FINGERPRINT_MISMATCH),
+        ("accept", {"fingerprint": REAL}, 0, DEADLINE_MESSAGE, DEADLINE_PASSED),
+        ("refuse", {"fingerprint": REAL}, 3600, REASON_NEEDED_MESSAGE, None),
+        (
+            "refuse",
+            {"fingerprint": REAL, "reason": " \n\t "},
+            3600,
+            REASON_NEEDED_MESSAGE,
+            None,
+        ),
+    ],
+    ids=[
+        "no-fingerprint",
+        "other-fingerprint",
+        "deadline",
+        "no-reason",
+        "blank-reason",
+    ],
+)
+def test_a_refused_decision_says_why_and_changes_nothing(
+    known, decider, settings, name, data, deadline_seconds, message, code
+):
+    settings.RESTSTROKE_DEADLINE_SECONDS = deadline_seconds
+    call = arrive(known)
+    if "fingerprint" in data and data["fingerprint"] is REAL:
+        data = {**data, "fingerprint": call.compute_fingerprint()}
+
+    response = client_of(decider).post(url(name, call), data, follow=True)
+
+    assert escape(message) in response.content.decode()
+    assert_untouched(call, entries=0 if code is None else 1)
+    if code:
+        assert last_entry(call).reason_code == code
+
+
+@pytest.mark.parametrize(
+    ("state", "accept", "refuse"),
+    [
+        ("pending", True, True),
+        ("deadline", False, True),
+        ("decided", False, False),
+    ],
+)
+def test_the_page_offers_only_the_decisions_that_are_open(
+    known, decider, settings, state, accept, refuse
+):
+    settings.RESTSTROKE_DEADLINE_SECONDS = 0 if state == "deadline" else 3600
+    call = arrive(known)
+    if state == "decided":
+        Call.objects.filter(pk=call.pk).update(status=CallStatus.REFUSED)
+
+    page = client_of(decider).get(url("decision", call)).content.decode()
+
+    assert (f'action="{url("accept", call)}"' in page) is accept
+    assert (f'action="{url("refuse", call)}"' in page) is refuse
+    assert (escape(DECIDED_MESSAGE) in page) is (state == "decided")
