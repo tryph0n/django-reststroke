@@ -167,3 +167,11 @@ GH_TOKEN="$(gh auth token)" uv run --locked --only-group lint zizmor --persona p
 ```
 
 The release waits until zizmor reports no known flaw in an action: Dependabot alerts do not watch the actions pinned by SHA. Reasons and the base images left out: `doc/adr/005-actions-and-base-images.md`.
+
+In the release PR, generate the section of the new version of `CHANGELOG.md` from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). Other PRs do not edit `CHANGELOG.md`:
+
+```sh
+uv run --locked --only-group release git-cliff --unreleased --tag v<version> --prepend CHANGELOG.md
+```
+
+Output: the new section goes under the heading of `CHANGELOG.md`; the older sections do not change. Each line is the title of one PR with the full URL of that PR, because GitHub does not link `#N` in a file. Only `feat`, `fix`, `perf`, `revert` and each breaking change (`!`) give a line, and the scope `demo` gives none. The command reads the title that each PR had at the merge. Edit the section by hand if needed (for example, remove the line of a PR that a later PR replaced). To preview the section without a change to the file, leave out `--prepend CHANGELOG.md`.

@@ -88,6 +88,7 @@ lint = [
     "zizmor>=1.32.0",
 ]
 release = [
+    "git-cliff>=2.14.2",
     "twine>=7.0.0",
 ]
 
