@@ -2,14 +2,14 @@
 
 A throwaway spike, kept as the evidence of 001-pause-and-resume.md, last run
 with pydantic-ai-slim 2.68.0 and Django 6.1.3 (uv.lock). When the bound of
-pydantic-ai in pyproject.toml changes, run it again, fix it if needed, and
+pydantic-ai-slim in pyproject.toml changes, run it again, fix it if needed, and
 update the output that the ADR quotes. A FunctionModel plays the model, so no
 model provider is called. The state goes through the database of compose.yaml,
-in a table that the script creates and drops. pydantic-ai is an extra, so the
-command asks for it:
+in a table that the script creates and drops. pydantic-ai-slim is in the group
+spikes, so the command asks for it:
     cp .env.example .env
     docker compose up -d --wait db
-    uv run --locked --extra pydantic-ai --env-file .env python doc/adr/001-pause-and-resume-spike.py
+    uv run --locked --group spikes --env-file .env python doc/adr/001-pause-and-resume-spike.py
 """
 
 import json

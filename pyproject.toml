@@ -14,15 +14,20 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: Django",
     "Framework :: Django :: 6.1",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
     "django>=6.1,<6.3",
 ]
 
 [project.optional-dependencies]
-pydantic-ai = [
-    "pydantic-ai-slim>=2.68,<3",
-]
 gate = [
     "fastmcp>=4.2.6,<5",
     "httpx2>=2.5.0,<3",
@@ -54,6 +59,12 @@ module-name = "reststroke"
 # does not depend on the PostgreSQL driver of the demo.
 demo = [
     "psycopg[binary]>=3.3.9,<4",
+]
+# The spikes of the ADRs (doc/adr/*-spike.py) import Pydantic AI. A group, not
+# an extra and not in dev: the package does not publish it, and the tests run
+# with no pydantic_ai installed. Run a spike with `uv run --group spikes`.
+spikes = [
+    "pydantic-ai-slim>=2.68,<3",
 ]
 dev = [
     { include-group = "demo" },

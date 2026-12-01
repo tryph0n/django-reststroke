@@ -471,9 +471,6 @@ gate = [
     { name = "fastmcp" },
     { name = "httpx2" },
 ]
-pydantic-ai = [
-    { name = "pydantic-ai-slim" },
-]
 
 [package.dev-dependencies]
 demo = [
@@ -498,15 +495,17 @@ lint = [
 release = [
     { name = "twine" },
 ]
+spikes = [
+    { name = "pydantic-ai-slim" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=6.1,<6.3" },
     { name = "fastmcp", marker = "extra == 'gate'", specifier = ">=4.2.6,<5" },
     { name = "httpx2", marker = "extra == 'gate'", specifier = ">=2.5.0,<3" },
-    { name = "pydantic-ai-slim", marker = "extra == 'pydantic-ai'", specifier = ">=2.68,<3" },
 ]
-provides-extras = ["pydantic-ai", "gate"]
+provides-extras = ["gate"]
 
 [package.metadata.requires-dev]
 demo = [{ name = "psycopg", extras = ["binary"], specifier = ">=3.3.9,<4" }]
@@ -527,6 +526,7 @@ lint = [
     { name = "zizmor", specifier = ">=1.32.0" },
 ]
 release = [{ name = "twine", specifier = ">=7.0.0" }]
+spikes = [{ name = "pydantic-ai-slim", specifier = ">=2.68,<3" }]
 
 [[package]]
 name = "dnspython"

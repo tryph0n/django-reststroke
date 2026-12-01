@@ -8,7 +8,7 @@
 
 reststroke must be the only path that runs a sensitive action: it checks the rights of the requester and of the approver and the freshness of the target, runs the action once with the rights of the requester, and audits it. A human approves or rejects each request, so the agent pauses for minutes or days, and it resumes in another process. One model response can make several sensitive calls: one turn, several requests. The core of reststroke does not depend on the agent framework; an adapter connects it to Pydantic AI.
 
-Pydantic AI 2.x (the `pydantic-ai` extra, `>=2.68,<3`) gives two ways to stop a run on a tool call:
+Pydantic AI 2.x (`pydantic-ai-slim`, `>=2.68,<3`, in the dependency group `spikes`) gives two ways to stop a run on a tool call:
 
 - **External execution:** the tool raises `CallDeferred`. The run ends with `DeferredToolRequests.calls`, and the caller resumes it with the results in `DeferredToolResults.calls`.
 - **Approval built into the framework:** the tool has `requires_approval=True`. The run ends with `DeferredToolRequests.approvals`, the caller resumes it with the decisions in `DeferredToolResults.approvals` (`True` or `False`, `ToolApproved` or `ToolDenied`), and the agent then runs the tool function.
@@ -46,7 +46,7 @@ The docs also offer an inline `HandleDeferredToolCalls` handler, which resolves 
 
 The spike [`001-pause-and-resume-spike.py`](001-pause-and-resume-spike.py), run on 2026-11-15 with pydantic-ai-slim 2.68.0, Django 6.1.3 and the PostgreSQL of `compose.yaml`. A `FunctionModel` plays the model, and the model makes two calls in one response. Each of the first lines is one process: it pauses the agent and stores the state, or it loads the state and resumes. `model_requests` lists the tool results that each model request carried; `tool_runs` lists the runs of the tool function. Each `jsonb` line casts to `jsonb` a value that holds U+0000 in one place. The output shows the first one; the four others (tool arguments, tool result, model answer, and tool arguments prepared by a `JSONField`) print the same error. The run ends with the last line.
 
-Run: `uv run --locked --extra pydantic-ai --env-file .env python doc/adr/001-pause-and-resume-spike.py`
+Run: `uv run --locked --group spikes --env-file .env python doc/adr/001-pause-and-resume-spike.py`
 
 ```text
 pause deferred {"conversation_id": "01a1de69-7d7a-773e-aab4-b63b92ed4f6d", "calls": ["call-1", "call-2"], "approvals": [], "pid": 1433005, "model_requests": [[]], "tool_runs": [{"record_id": 1, "value": "a"}, {"record_id": 2, "value": "b"}]}
