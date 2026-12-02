@@ -1,0 +1,59 @@
+# Public API
+
+A host, a gate or an agent program can rely on the items on this page. Each other module and name is internal and can change in any release.
+
+An item is public when the README, a page of this site or an ADR tells a host, a gate or an agent program to use it. When a public item changes in a way that breaks a user, the entry for that change gets a "Breaking" line in the changelog section of its release (see [Changelog](../project/changelog.md)). A change to an internal item gets no such line.
+
+## Settings
+
+The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTSTROKE_OUTCOME_SECONDS`, `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` and `RESTSTROKE_TARGET_VISIBILITY`: see [Settings](settings.md).
+
+## Commands
+
+- `manage.py expire_calls`: see {doc}`its docstring </api/reststroke/management/commands/expire_calls/index>`.
+- `manage.py new_gate_key <file>`: see {doc}`its docstring </api/reststroke/management/commands/new_gate_key/index>`.
+- `python -m reststroke.gate <config file>`, the command that starts the gate: see [Run the gate and add an agent](../how-to/gate-and-agent.md#4-start-the-gate).
+
+## URLs
+
+- `reststroke.urls`: the routes of the gate interface, with `app_name = "reststroke"`. See [Transport and URLs](../adr/004-gate-interface.md#transport-and-urls).
+- `reststroke.inbox_urls`: the pages of the inbox, with `app_name = "reststroke_inbox"`. See {doc}`its docstring </api/reststroke/inbox_urls/index>`.
+
+## Python names
+
+- `reststroke.admin.OneListChangeAdmin`: see {py:class}`reststroke.admin.OneListChangeAdmin`.
+- `reststroke.agent_lists.one_change()`: see {py:func}`reststroke.agent_lists.one_change`.
+- `reststroke.models.AuditEntry` and its fields `created_at`, `call`, `actor`, `rule`, `rule_version`, `old_status`, `new_status`, `reason_code` and `fingerprint`: see {py:class}`reststroke.models.AuditEntry`.
+
+For the use of the first two, see [Run the gate and add an agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent).
+
+## Logger names
+
+Each module logs under its own name. A host can set the level or the handler of each one.
+
+- `reststroke.arrivals`: see {doc}`the module </api/reststroke/arrivals/index>`.
+- `reststroke.definitions`: see {doc}`the module </api/reststroke/definitions/index>`.
+- `reststroke.views`: see {doc}`the module </api/reststroke/views/index>`.
+- `reststroke.gate.server`: see {doc}`the module </api/reststroke/gate/server/index>`.
+- `reststroke.gate.client`: see {doc}`the module </api/reststroke/gate/client/index>`.
+- `reststroke.gate.__main__`: see {doc}`the module </api/reststroke/gate/__main__/index>`.
+
+## The interface of a gate
+
+The six routes of the gate interface, each with its URL name:
+
+- the arrival of a call (`reststroke:arrival`);
+- its later answer (`reststroke:answer`);
+- the forward of an accepted call (`reststroke:forward`);
+- the outcome of a forwarded call (`reststroke:outcome`);
+- the report of the tools that a tool server serves (`reststroke:tools`);
+- the notice of a refused tool report (`reststroke:tools_refused`).
+
+Their paths, bodies and answers are in [Transport and URLs](../adr/004-gate-interface.md#transport-and-urls).
+
+## The agent side of the gate
+
+- The `_meta` keys carry the prefix `io.github.tryph0n.reststroke/`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.
+- The come-back tool is `reststroke-answer`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.
+- The codes and the texts of the results that the agent gets: see [The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets).
+- The config format of the gate: see {doc}`the docstring of the config module </api/reststroke/gate/config/index>`.
