@@ -5,7 +5,8 @@ from reststroke.gate.config import ConfigError, load_config
 from reststroke.gate.revisions import RevisionMiddleware
 from reststroke.gate.server import build_gate
 
-logger = logging.getLogger(__name__)
+# Run with -m, this module is "__main__"; the fixed name is the one that the docs list.
+logger = logging.getLogger("reststroke.gate.__main__")
 
 
 def main() -> None:
