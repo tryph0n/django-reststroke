@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -16,7 +18,7 @@ env:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -26,8 +28,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Record the start time
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -54,18 +54,6 @@ jobs:
         run: scripts/toolchain.sh msgfmt --version
       - name: French catalog is complete, up to date and in the wheel
         run: scripts/toolchain.sh scripts/translations.sh check
-      # GitHub bills each started minute. A warning, not a failure: the time
-      # depends on the GitHub network, and a failure would block a correct PR.
-      # It measures from the first step: the job set-up and the post steps
-      # are not counted.
-      - name: Time guard
-        if: ${{ !cancelled() }}
-        run: |
-          elapsed="$(( $(date +%s) - JOB_START ))"
-          echo "Lint job, from its first step: ${elapsed} s" >> "$GITHUB_STEP_SUMMARY"
-          if (( elapsed > 60 )); then
-            echo "::warning title=Lint job over 60 s::The lint job took ${elapsed} s: GitHub bills each started minute."
-          fi
 
   test:
     name: Test (Python ${{ matrix.python }}, Django ${{ matrix.django }})
