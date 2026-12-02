@@ -34,7 +34,7 @@ The gate reads a TOML file. Its format and its defaults are in the reference of 
 
 - `reststroke_url`: the address of the prefix of `reststroke.urls` ([Install in your project](../getting-started/install.md), step 3), for example `http://127.0.0.1:8000/reststroke/`.
 - `reststroke_key_file`: the key file of step 1.
-- one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint and its `key_file`.
+- one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint (for example `http://127.0.0.1:9001/mcp`) and its `key_file`. The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server. The server must refuse a request without it ([ADR-004, "The forward"](../adr/004-gate-interface.md#the-forward)).
 
 Three more keys are optional: `time_limit`, `host` and `port`. The reference gives their defaults.
 
@@ -90,7 +90,7 @@ The program of the agent speaks MCP to the gate, at the address that the gate lo
 - **MCP revisions.** The gate accepts the revisions in {py:data}`reststroke.gate.revisions.ACCEPTED_REVISIONS`. A request whose `MCP-Protocol-Version` header names another revision is refused. An `initialize` that offers another revision gets {py:data}`reststroke.gate.revisions.SESSION_REVISION` instead.
 - **Tool names.** The agent sees each tool as `<server>_<tool>`, where `<server>` is the name of the table `[servers.<name>]` of step 3.
 - **The `_meta` of each `tools/call`.** Each field is a key of the `_meta`, under the prefix `io.github.tryph0n.reststroke/`.
-  - Required: `agent_key`, `requester`, `session_reference` and `origin_reference`. A call with no value for one of them is refused with `missing_field` and is not stored.
+  - Required: `agent_key`, `requester` (the user name of a Django user, the `USERNAME_FIELD`), `session_reference` and `origin_reference`. A call with no value for one of them is refused with `missing_field` and is not stored.
   - Optional: `requester_message`, `justification` and `evidence`.
 
   [The request of the arrival](../adr/004-gate-interface.md#the-request-of-the-arrival) gives the rule of each field. The names are listed in {py:data}`reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`reststroke.gate.server.OPTIONAL_FIELDS`. Step 6 gives `agent_key`, and its use at the come back.
@@ -103,7 +103,7 @@ The answer of a call depends on the decision:
 
 - `yes`: the agent gets the result of the tool.
 - `no`: the agent gets a tool execution error with the reason. The codes that the agent gets are in [The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets).
-- `pending`: a person must decide. The agent gets a tool execution error with the handle, the deadline and the text `next`. The agent then comes back with the tool `reststroke-answer`, the handle and the same agent key (step 6).
+- `pending`: a person must decide. The agent gets a tool execution error with the handle, the deadline and the text `next`. The text is a JSON string with `answer` (`pending`), `handle`, `deadline` and `next`. The agent then comes back with the tool `reststroke-answer`, which takes one argument, `handle`, and the same agent key in the `_meta` (step 6).
 
 The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate):
 
@@ -114,3 +114,7 @@ The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.
 ## 11. What each tool server gets
 
 The gate sends a tool server the call and the requester that reststroke recorded, in the `_meta` key `io.github.tryph0n.reststroke/requester`. It sends no `_meta` value of the agent. Only the gate can set this key, so a tool server trusts it as it trusts its tool key. See [The forward](../adr/004-gate-interface.md#the-forward). What a read tool returns is the subject of another page of this guide.
+
+## 12. Let a person accept the call
+
+A person who decides logs in, opens the inbox at the prefix of `reststroke.inbox_urls` ([Install in your project](../getting-started/install.md), step 3, for example `/inbox/`), opens the call in the list, and accepts or refuses it. The list shows only the calls that the person may decide. To decide the calls of a tool, the person needs a `DecisionRight` for a group that they belong to, which a superuser has by default ([Add a tool](add-a-tool.md#6-give-the-rights), step 6). Add the person to the group in the admin. The login of the inbox is set in step 3 of the install page.

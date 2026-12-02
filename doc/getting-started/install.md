@@ -16,6 +16,8 @@ This page adds reststroke to a Django project. To see it work first, follow the 
 pip install django-reststroke
 ```
 
+PostgreSQL needs a driver: add `psycopg[binary]` ([Django, PostgreSQL notes](https://docs.djangoproject.com/en/6.1/ref/databases/#postgresql-notes)).
+
 On the machine where the gate runs, install the extra `gate`, which adds the packages of the gate:
 
 ```sh
@@ -49,7 +51,7 @@ urlpatterns = [
 ```
 
 - `reststroke.urls` is the interface that the gate calls. Choose its prefix: the gate uses the address of that prefix as its `reststroke_url`, for example `http://127.0.0.1:8000/reststroke/`. Each route there answers only a known gate ([ADR-004, "Transport and URLs"](../adr/004-gate-interface.md#transport-and-urls)). Each route checks the key of the gate first, and is exempt from the CSRF check of Django. So do not add a login rule or a CSRF rule for these routes ([ADR-004, "The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate) and ["CSRF and the media type"](../adr/004-gate-interface.md#csrf-and-the-media-type)).
-- `reststroke.inbox_urls` holds the pages of the inbox, where the people who decide read and decide the calls. They do not need the admin, which shows all the calls and is reserved to the technical team. These pages need the session, authentication, messages and CSRF middleware, the messages context processor, and a `LOGIN_URL`. The demo sets them in `demo/config/settings.py`:
+- `reststroke.inbox_urls` holds the pages of the inbox, where the people who decide read and decide the calls. They do not need the admin, which shows all the calls and is reserved to the technical team. These pages need the session, authentication, messages and CSRF middleware, the messages context processor, and a `LOGIN_URL`. The `startproject` template already holds the middleware and the context processor, so only `LOGIN_URL` is new. The demo sets them in `demo/config/settings.py`:
 
 ```python
 MIDDLEWARE = [
@@ -75,6 +77,11 @@ TEMPLATES = [
 
 LOGIN_URL = "admin:login"
 ```
+
+The admin login lets in only users with `is_staff` ([Django, `is_staff`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_staff)), so a person who decides gets the form again, with no hint. Choose one:
+
+- Give `LOGIN_URL` the login view of your project ([Django, `LoginView`](https://docs.djangoproject.com/en/6.1/topics/auth/default/#django.contrib.auth.views.LoginView)). The persons who decide then need no admin right.
+- Or set `is_staff` on each person who decides. It gives no permission on any admin page.
 
 ## 4. Create the tables
 
