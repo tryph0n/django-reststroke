@@ -13,7 +13,7 @@ What the agent and the persons who decide see: the open calls of the agent are r
 
 ## A leaked gate key
 
-The gate key is the hash in the setting `RESTSTROKE_GATE_KEY_HASHES`. Anyone who holds the key can act as the gate until its hash leaves the list. The rules are in ADR-004, ["The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate).
+The hash of the gate key is in the setting `RESTSTROKE_GATE_KEY_HASHES`. Anyone who holds the key can act as the gate until its hash leaves the list. The rules are in ADR-004, ["The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate).
 
 1. Make a new key and add its hash to the setting ([steps 1 and 2 of the gate guide](gate-and-agent.md#1-make-the-key-of-the-gate)). Keep the old hash for now.
 2. Put the new key in the file `reststroke_key_file` of the config of the gate.
@@ -53,7 +53,7 @@ reststroke keeps its `Tool`: the admin has no delete page (`ToolAdmin.has_delete
 - The tool server answers with a tool error: the gate reports the outcome `failed`, and the agent gets the text of the tool error.
 - The tool server gives no answer: the agent gets `forward_failed`, and the gate reports nothing, because the call may have run or not. The call stays `forwarded`, and gets the outcome `unknown` after `RESTSTROKE_OUTCOME_SECONDS` ([Settings](../reference/settings.md#reststroke_outcome_seconds)). The command `expire_calls` writes it.
 
-To stop these calls, delete the `Tool` in code, for example in a data migration. Its rules and its rights go with it. The forward then refuses each accepted call of that tool with `tool_removed`: the agent gets `tool_removed`, and the audit entry keeps the code ([The forward](../adr/004-gate-interface.md#the-forward)). The persons who decide see the calls as refused, with the label "The tool of the call was removed".
+To stop these calls, delete the `Tool` in code, for example in a data migration. Its rules and its rights go with it. The forward then refuses each accepted call of that tool with `tool_removed`: the agent gets `tool_removed`, and the audit entry keeps the code ([The forward](../adr/004-gate-interface.md#the-forward)). In the admin, these calls show as refused, with the label "The tool of the call was removed". The inbox no longer shows them, because it lists only pending calls.
 
 ## A tool report that reststroke refuses
 
@@ -79,7 +79,7 @@ What the agent sees:
 - A new call: the gate refuses it with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it. The gate keeps a handle only for `pending`, so such a call does not run through the gate, even if a person accepts it.
 - A come back for a call that waits: the gate keeps the handle and gives `pending` with the same handle and deadline. The agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
 
-The persons who decide cannot use the admin while Django is down.
+The persons who decide cannot use the inbox or the admin while Django is down.
 
 ## A restart of the gate
 

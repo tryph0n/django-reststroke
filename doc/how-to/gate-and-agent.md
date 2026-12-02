@@ -24,9 +24,9 @@ RESTSTROKE_GATE_KEY_HASHES = [
 ]
 ```
 
-reststroke keeps only the hash. When the list is empty or unset, reststroke answers no gate. The demo settings already hold the hash of the demo key, `docker/demo/gate.key`.
+reststroke keeps only the hash. The demo settings already hold the hash of the demo key, `docker/demo/gate.key`.
 
-To replace a key without a stop, add the hash of the new key, give the new file to the gate and restart it, then remove the old hash.
+To replace a key without a stop, follow [A leaked gate key](operator-tasks.md#a-leaked-gate-key).
 
 ## 3. Write the config file of the gate
 
@@ -34,7 +34,7 @@ The gate reads a TOML file. Its format and its defaults are in the reference of 
 
 - `reststroke_url`: the address of the prefix of `reststroke.urls` ([Install in your project](../getting-started/install.md), step 3), for example `http://127.0.0.1:8000/reststroke/`.
 - `reststroke_key_file`: the key file of step 1.
-- one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint (for example `http://127.0.0.1:9001/mcp`) and its `key_file`. The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server. The server must refuse a request without it ([ADR-004, "The forward"](../adr/004-gate-interface.md#the-forward)).
+- one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint (for example `http://127.0.0.1:9001/mcp`) and its `key_file`. The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server. The server must refuse a request without it ({py:func}`reststroke.gate.server.tool_transport`).
 
 Three more keys are optional: `time_limit`, `host` and `port`. The reference gives their defaults.
 
@@ -60,7 +60,7 @@ Each agent sends its own key in each call, so that reststroke knows which agent 
 
 Open the agent, click "Make a new key" ("Créer une nouvelle clé" in French), then confirm. The page shows the key once, because reststroke keeps only its hash: copy it to the config of the agent program.
 
-The program sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. A call with no key or with an unknown key gets an error and is not stored.
+The program sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. A call with no key gets `missing_field`, and a call with an unknown key gets `no_answer`; neither is stored.
 
 A new key stops the old one at once. The calls of the agent that wait, or that a person accepted and that the gate did not forward yet, are refused for good, with the reason `agent_key_changed`: the agent program sends them again with the new key.
 
@@ -114,7 +114,3 @@ The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.
 ## 11. What each tool server gets
 
 The gate sends a tool server the call and the requester that reststroke recorded, in the `_meta` key `io.github.tryph0n.reststroke/requester`. It sends no `_meta` value of the agent. Only the gate can set this key, so a tool server trusts it as it trusts its tool key. See [The forward](../adr/004-gate-interface.md#the-forward). What a read tool returns is the subject of another page of this guide.
-
-## 12. Let a person accept the call
-
-A person who decides logs in, opens the inbox at the prefix of `reststroke.inbox_urls` ([Install in your project](../getting-started/install.md), step 3, for example `/inbox/`), opens the call in the list, and accepts or refuses it. The list shows only the calls that the person may decide. To decide the calls of a tool, the person needs a `DecisionRight` for a group that they belong to, which a superuser has by default ([Add a tool](add-a-tool.md#6-give-the-rights), step 6). Add the person to the group in the admin. The login of the inbox is set in step 3 of the install page.

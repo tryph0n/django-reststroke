@@ -20,7 +20,7 @@ Keep the admin for the technical team. The reason is in [step 3 of "Install in y
 
 ### Tools that send data out, and the system prompt
 
-A tool that is not behind the gate has no side effect and sends nothing out of the host. A tool that can send data out has the mark "sends data out", and no "accept" rule applies to it ([Add a tool, section 4](add-a-tool.md#4-know-the-mark-sends-data-out)). The system prompt of the agent contains no secret and no access rule.
+A tool that is not behind the gate has no side effect and sends nothing out of the host. A tool that can send data out has the mark "sends data out", and no "accept" rule applies to it ([Add a tool, step 4](add-a-tool.md#4-know-the-mark-sends-data-out)). The system prompt of the agent contains no secret and no access rule.
 
 ### A read tool returns a bounded size
 
@@ -36,11 +36,11 @@ A read tool returns only what the requester can see. The acceptance of another p
 
 ### The tool finds the requester in the `_meta` key
 
-A tool of the host finds the requester in the `_meta` key `io.github.tryph0n.reststroke/requester` of the tool call. The gate sets it from the answer of reststroke ([section 11 of "Run the gate and add an agent"](gate-and-agent.md#11-what-each-tool-server-gets); ADR-004, ["The forward"](../adr/004-gate-interface.md#the-forward)). The tool filters with this key, not with an argument, because the arguments come from the model. With FastMCP, a tool reads the key in `ctx.request_context.meta`. The test tool server `tests/gate_servers.py` reads the same object.
+A tool of the host finds the requester in the `_meta` key `io.github.tryph0n.reststroke/requester` of the tool call. The gate sets it from the answer of reststroke ([step 11 of "Run the gate and add an agent"](gate-and-agent.md#11-what-each-tool-server-gets); ADR-004, ["The forward"](../adr/004-gate-interface.md#the-forward)). The tool filters with this key, not with an argument, because the arguments come from the model. With FastMCP, a tool reads the key in `ctx.request_context.meta`. The test tool server `tests/gate_servers.py` reads the same object.
 
 ### The tool refuses a target that the requester cannot see
 
-A tool of the host refuses, on its side, a call on a target that the requester cannot see. It answers as if the target did not exist, so the refusal does not tell the agent that the target exists. reststroke also refuses such a call before it goes to a person ([Add a tool, section 3](add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record)).
+A tool of the host refuses, on its side, a call on a target that the requester cannot see. It answers as if the target did not exist, so the refusal does not tell the agent that the target exists. reststroke also refuses such a call before it goes to a person ([Add a tool, step 3](add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record)).
 
 ### The AI provider
 

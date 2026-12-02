@@ -11,7 +11,7 @@ A `Tool` has two names that must match the gate:
 - `server`: the name of the tool server in the config of the gate, the table `[servers.<name>]` of [step 3 of the gate guide](gate-and-agent.md#3-write-the-config-file-of-the-gate).
 - `name`: the name of the tool on that server.
 
-For example, in a small app of your project (`python manage.py startapp tools`), with the migration file `tools/migrations/0001_tool.py`. In `dependencies`, name the last migration of reststroke, or `("reststroke", "__latest__")`:
+For example, in a small app of your project (`python manage.py startapp tools`), with the migration file `tools/migrations/0001_tool.py`. Add `"tools"` to `INSTALLED_APPS`. In `dependencies`, name the last migration of reststroke at the time you write the migration (`python manage.py showmigrations reststroke` lists them). Do not use `"__latest__"`: after an upgrade of reststroke that adds a migration, `migrate` stops with `InconsistentMigrationHistory`:
 
 ```python
 from django.db import migrations
@@ -27,7 +27,7 @@ def add_tool(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("reststroke", "__latest__")]
+    dependencies = [("reststroke", "0008_agent_requesters")]
     operations = [migrations.RunPython(add_tool, migrations.RunPython.noop)]
 ```
 
@@ -66,8 +66,12 @@ Each right is one row for a tool and a group, except the right of an agent. Add 
 - {py:class}`reststroke.models.OwnCallRight`: the members of the group may decide their own calls to the tool. With no row, a requester who may decide the calls decides their own. With at least one row, only these groups decide their own calls.
 - {py:class}`reststroke.models.AgentToolRight`: an agent may call the tool. One row for each agent and tool. A call from an agent with no row can still pass by an "accept" rule, and its audit entry then says so.
 
-For a first call that a person decides, one row is enough: a `DecisionRight` for the group of that person ({py:func}`reststroke.rights.can_decide`). A requester with no `CallRight` or `DecisionRight` still makes the call, but it is then "above their rights": another person decides it, and a daily limit applies ({py:func}`reststroke.rights.decision_refusal`). Give the requester's group a `DecisionRight` too, or a `CallRight`, to avoid that. An `AgentToolRight` matters only for a call that an "accept" rule accepts; a call that a person decides needs none.
+For a first call that a person decides, one row is enough: a `DecisionRight` for the group of that person ({py:func}`reststroke.rights.can_decide`). A requester with no `CallRight` or `DecisionRight` still makes the call, but it is then "above their rights": another person decides it, and a daily limit applies ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)). Give the requester's group a `DecisionRight` too, or a `CallRight`, to avoid that. A call that a person decides needs no `AgentToolRight`.
 
 ## 7. Activate the rules with a second person
 
 A rule on the tool does nothing until a second person activates it: the author cannot activate their own text. A superuser may activate a text that they wrote ({py:func}`reststroke.activations.activate_rule`).
+
+## 8. Let a person accept the first call
+
+A person who decides logs in, opens the inbox at the prefix of `reststroke.inbox_urls` ([Install in your project](../getting-started/install.md), step 3, for example `/inbox/`), opens the call in the list, and accepts or refuses it. The list shows only the calls that the person may decide. The person needs a `DecisionRight` for a group that they belong to (step 6; a superuser needs none). Add the person to the group in the admin. The login of the inbox is set in step 3 of the install page.
