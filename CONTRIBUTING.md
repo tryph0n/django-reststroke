@@ -11,7 +11,7 @@ A pull request that adds or removes a part, a route between parts or a key holde
 - [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx, [without sudo](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user): `docker version --format '{{.Server.Version}}'`. Before 28.0, the local network can reach the database (`compose.yaml`).
 - [gh](https://cli.github.com/) or an SSH key on GitHub.
 
-A login is not needed to clone or to run the steps below. It is needed for two actions: a push of a branch (for a pull request), and `gh workflow run` (section 8). GitHub refuses a git password, so log in in one of these ways:
+A login is not needed to clone or to run the steps below. It is needed for three actions: a push of a branch (for a pull request), `gh workflow run` (section 8), and the online audits of zizmor (section 9). GitHub refuses a git password, so log in in one of these ways:
 
 - HTTPS: run `gh auth login`, choose HTTPS, answer yes to `Authenticate Git with your GitHub credentials?`.
 - SSH: add an SSH key to your GitHub account, and use the remote `git@github.com:tryph0n/django-reststroke.git`.
