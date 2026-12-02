@@ -35,6 +35,7 @@ API reference <api/index>
 :caption: Decisions
 :glob:
 
+adr/index
 adr/*
 ```
 

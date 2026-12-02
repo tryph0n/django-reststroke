@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-15
 - **Issue:** #11 (spike: worker, ORM and versions)
+- **Shipped:** no. This ADR serves the brick mode, in which reststroke runs the agent in a background task of the Django project and runs each sensitive action itself, through a Pydantic AI adapter. The brick mode is planned for a later release (#16, #19), and the package `reststroke.contrib.pydantic_ai` stays empty until then. The versions on PyPI ship the crossroads and its gate (ADR-003, ADR-004).
 
 ## Context
 
