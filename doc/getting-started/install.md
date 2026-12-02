@@ -101,7 +101,7 @@ Output: `Expired calls: <n>, unknown outcomes: <m>`. The gate then gets `no` wit
 On a host, cron runs the command every minute. Add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
 
 ```
-* * * * * cd /path/to/django-reststroke && /path/to/uv run --env-file .env python demo/manage.py expire_calls >> /path/to/expire_calls.log 2>&1
+* * * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py expire_calls >> /path/to/expire_calls.log 2>&1
 ```
 
 This line runs the demo project of a clone of the repository. cron starts the command with almost no environment variables and keeps no output. `--env-file .env` loads the variables of the app, and `>> /path/to/expire_calls.log 2>&1` keeps the summary line and the errors. In another project, use its `manage.py` and its environment file.

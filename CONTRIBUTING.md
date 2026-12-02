@@ -11,12 +11,14 @@ A pull request that adds or removes a part, a route between parts or a key holde
 - [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx, [without sudo](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user): `docker version --format '{{.Server.Version}}'`. Before 28.0, the local network can reach the database (`compose.yaml`).
 - [gh](https://cli.github.com/) or an SSH key on GitHub.
 
-## 2. Get the code
-
-GitHub refuses a git password, so:
+A login is not needed to clone or to run the steps below. It is needed for two actions: a push of a branch (for a pull request), and `gh workflow run` (section 8). GitHub refuses a git password, so log in in one of these ways:
 
 - HTTPS: run `gh auth login`, choose HTTPS, answer yes to `Authenticate Git with your GitHub credentials?`.
-- SSH: clone `git@github.com:tryph0n/django-reststroke.git` instead.
+- SSH: add an SSH key to your GitHub account, and use the remote `git@github.com:tryph0n/django-reststroke.git`.
+
+## 2. Get the code
+
+The repository is public: a clone needs no login.
 
 ```sh
 git clone https://github.com/tryph0n/django-reststroke.git
@@ -52,8 +54,8 @@ Output: `Container django-reststroke-db-1 Healthy`. Port 5432 must be free. Stop
 ## 6. Migrate and load the demo data
 
 ```sh
-uv run --env-file .env python demo/manage.py migrate
-uv run --env-file .env python demo/manage.py seed_demo
+uv run --locked --env-file .env python demo/manage.py migrate
+uv run --locked --env-file .env python demo/manage.py seed_demo
 ```
 
 Output: `Applying <app>.<migration>... OK` (`No migrations to apply.` on a second run), then `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, l'agent assistant-support, 4 outils et 4 règles.`
@@ -63,24 +65,24 @@ Run `seed_demo` again to reset the demo data: the users alice, bob, carol and da
 ## 7. Run the demo
 
 ```sh
-uv run --env-file .env python demo/manage.py runserver
+uv run --locked --env-file .env python demo/manage.py runserver
 ```
 
-Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: http://127.0.0.1:8000/admin/. Log in as `bob` or `dave` (password `demo`): they decide the calls and write the rules of the demo tools. A rule written by one waits until the other activates it (bob wrote the rule that waits). alice and carol have no access to the admin. To log in as a superuser, first run `uv run --env-file .env python demo/manage.py createsuperuser`.
+Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: http://127.0.0.1:8000/admin/. Log in as `bob` or `dave` (password `demo`): they decide the calls and write the rules of the demo tools. A rule written by one waits until the other activates it (bob wrote the rule that waits). alice and carol have no access to the admin. To log in as a superuser, first run `uv run --locked --env-file .env python demo/manage.py createsuperuser`.
 
 The other steps of the demo are on the documentation site: the demo in Docker, with the gate, the tools and the scripted agent ([Tutorial: run the demo and decide a call](https://django-reststroke.readthedocs.io/page/getting-started/tutorial.html)); the deadline of the calls and the cron line of `expire_calls` ([Install in your project](https://django-reststroke.readthedocs.io/page/getting-started/install.html)); the key of the gate, its config and the agents ([Run the gate and add an agent](https://django-reststroke.readthedocs.io/page/how-to/gate-and-agent.html)).
 
 ## 8. Run the tests and checks
 
 ```sh
-uv run --env-file .env pytest
+uv run --locked --env-file .env pytest
 uv run --locked prek run --all-files
 ```
 
 Output: `<n> passed`, then `Passed` per check.
 
 - The first run is slower: it builds a Docker image.
-- After a new migration, run `uv run ruff format` once.
+- After a new migration, run `uv run --locked ruff format` once.
 - Documentation site: `uv run --locked --only-group docs sphinx-build -W --keep-going doc doc/_build`, then open `doc/_build/index.html`. The build needs no Django and no extra. Read the Docs builds the same site from `.readthedocs.yaml`. The home page includes the whole `README.md`, which PyPI also shows: put a section for users there, and a section for contributors in this guide. Each docstring in `src/reststroke` follows the Google style (`Args:`, `Returns:`, `Raises:`); `ruff check` enforces it.
 - The newest versions: a host installs the newest versions that the bounds of `pyproject.toml` allow, not `uv.lock`. Before each release, start the run "Newest versions": `gh workflow run newest.yml --ref main`, or the button "Run workflow" in the Actions tab. It installs with `uv sync --upgrade --all-extras`, lists the versions in the run summary, and runs the checks and the tests on Python 3.12 and 3.15. The release waits until both jobs pass. The same commands run locally, in a copy of the checkout, because `--upgrade` rewrites `uv.lock`: `uv sync --upgrade --all-extras`, then `uv pip freeze`.
 - The cells "Django latest" of the CI install the newest Django that the bound allows, pre-releases included (6.1 until the first 6.2 pre-release), on PostgreSQL 16. Until Django 6.2 final, a red cell does not block a merge. The FastMCP bound stays on the minor that the CI tests (`<4.3`): move it only in a release, after the tests pass on the new minor.
