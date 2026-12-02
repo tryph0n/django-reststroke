@@ -20,7 +20,7 @@ The gate key is the hash in the setting `RESTSTROKE_GATE_KEY_HASHES`. Anyone who
 3. [Restart the gate](#a-restart-of-the-gate). The gate reads its key files at start (see {py:mod}`reststroke.gate.config`), so it keeps the old key until then.
 4. Remove the old hash from the setting and deploy it. A client with the old key then gets `unknown_gate` (401) on each route.
 
-What the agent sees: while the gate restarts, no answer; then `unknown_handle` (or `call_expired` past the deadline) when it comes back with a handle of the old gate, and it sends the call again. The old pending call stays in the inbox of the persons who decide until its deadline, and the call that the agent sends again is a new call next to it. A call that they accept after the restart does not run, because the gate lost its handle: they decide the new call.
+What the agent and the persons who decide see: the same as for a [restart of the gate](#a-restart-of-the-gate). The reason for the restart is that the gate keeps the old key until then.
 
 ## A leaked tool key
 
@@ -76,7 +76,7 @@ When Django does not answer, the gate cannot ask reststroke. The rules are in AD
 
 What the agent sees:
 
-- A new call: the gate refuses it with `no_answer`, and no call is stored. The same holds when Django gives an error or answers too late.
+- A new call: the gate refuses it with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it.
 - A come back for a call that waits: the gate keeps the handle and gives `pending` with the same handle and deadline. The agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
 
 The persons who decide cannot use the admin while Django is down.
@@ -97,7 +97,7 @@ A restore of the database is a rare step of the technical team. This page gives 
 
 A restore takes back each change made after the backup point, and it loses the audit entries made after that point. The changes include the responses to a leak:
 
-- a new agent key, a disabled agent, or a removed requester (the key hash, the flag "active" and the requesters are fields of {py:class}`reststroke.models.Agent`);
+- a new agent key, a disabled agent, or a removed requester (the key hash, the flag "active", the requesters and the requester groups are fields of {py:class}`reststroke.models.Agent`);
 - a rule change;
 - a tool review;
 - a change of the mark "sends data out".
