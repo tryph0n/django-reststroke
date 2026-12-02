@@ -414,7 +414,7 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
     assert headers["authorization"] == f"Bearer {DOCS_KEY}"
     assert "x-probe" not in headers
     assert (
-        f"gate starting on http://127.0.0.1:{port}/mcp"
+        f"INFO:reststroke.gate.__main__:gate starting on http://127.0.0.1:{port}/mcp"
         in (tmp_path / "gate.log").read_text()
     )
 
