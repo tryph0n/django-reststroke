@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0a3] - 2026-12-02
+
+### Added
+
+- Add an integration guide from the install to the operator tasks ([#329](https://github.com/tryph0n/django-reststroke/pull/329))
+- Add a Public API page and fix ADR-003 on migrations ([#317](https://github.com/tryph0n/django-reststroke/pull/317))
+
+### Fixed
+
+- The gate logs its start line under the logger name that the Public API page lists ([#330](https://github.com/tryph0n/django-reststroke/pull/330))
+
+[0.1.0a3]: https://github.com/tryph0n/django-reststroke/releases/tag/v0.1.0a3
+
 ## [0.1.0a2] - 2026-12-01
 
 ### Changed
