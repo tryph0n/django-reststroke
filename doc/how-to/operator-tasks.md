@@ -9,16 +9,23 @@ Use the admin page of the agent ("Agents"). The rules are in ADR-004, ["The iden
 - To give the agent a new key, follow [step 6 of the gate guide](gate-and-agent.md#6-make-the-key-of-the-agent). The old key stops at once.
 - To stop the agent, follow [step 8](gate-and-agent.md#8-disable-an-agent).
 
-What the agent and the persons who decide see: the open calls of the agent are refused, with `agent_key_changed` or `agent_disabled`, and the agent program sends them again. The details are in the two steps above.
+What the persons who decide see: the open calls of the agent are refused, with `agent_key_changed` or `agent_disabled`, and they leave the inbox. The details are in the two steps above.
+
+What the agent program sees after a new key:
+
+- A new call with the old key gets `no_answer`, the same answer as when Django is down. Nothing is stored: reststroke answers `unknown_agent` (400, `arrivals.py`), and the gate turns each answer that it cannot use into `no_answer` ({py:mod}`reststroke.gate.client`). So this answer does not tell the program that its key is the cause.
+- A come back with the old key for an open call gets `no` with the reason `agent_key_changed`, once. The handle is then used up, and the next come back gets `unknown_handle`.
+- With the new key, an old handle gets `unknown_handle`, and a new call is stored and goes on as usual. The program sends the refused calls again.
 
 ## A leaked gate key
 
 The hash of the gate key is in the setting `RESTSTROKE_GATE_KEY_HASHES`. Anyone who holds the key can act as the gate until its hash leaves the list. The rules are in ADR-004, ["The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate).
 
 1. Make a new key and add its hash to the setting ([steps 1 and 2 of the gate guide](gate-and-agent.md#1-make-the-key-of-the-gate)). Keep the old hash for now.
-2. Put the new key in the file `reststroke_key_file` of the config of the gate.
-3. [Restart the gate](#a-restart-of-the-gate). The gate reads its key files at start (see {py:mod}`reststroke.gate.config`), so it keeps the old key until then.
-4. Remove the old hash from the setting and deploy it. A client with the old key then gets `unknown_gate` (401) on each route.
+2. Deploy the setting with both hashes, and restart Django, so that it knows the new key before the gate uses it.
+3. Put the new key in the file `reststroke_key_file` of the config of the gate.
+4. [Restart the gate](#a-restart-of-the-gate). The gate reads its key files at start (see {py:mod}`reststroke.gate.config`), so it keeps the old key until then. If Django does not know the new key yet, the gate gets `unknown_gate` (401) when it reports the tools, and refuses each call with `no_answer`.
+5. Remove the old hash from the setting and deploy it. A client with the old key then gets `unknown_gate` (401) on each route.
 
 What the agent and the persons who decide see: the same as for a [restart of the gate](#a-restart-of-the-gate). The reason for the restart is that the gate keeps the old key until then.
 
