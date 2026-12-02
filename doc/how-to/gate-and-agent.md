@@ -87,7 +87,7 @@ Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
 
 The program of the agent speaks MCP to the gate, at the address that the gate logs at start (step 4).
 
-- **MCP revisions.** The gate accepts the revisions in {py:data}`reststroke.gate.revisions.ACCEPTED_REVISIONS`. A request for another revision is refused.
+- **MCP revisions.** The gate accepts the revisions in {py:data}`reststroke.gate.revisions.ACCEPTED_REVISIONS`. A request whose `MCP-Protocol-Version` header names another revision is refused. An `initialize` that offers another revision gets {py:data}`reststroke.gate.revisions.SESSION_REVISION` instead.
 - **Tool names.** The agent sees each tool as `<server>_<tool>`, where `<server>` is the name of the table `[servers.<name>]` of step 3.
 - **The `_meta` of each `tools/call`.** Each field is a key of the `_meta`, under the prefix `io.github.tryph0n.reststroke/`.
   - Required: `agent_key`, `requester`, `session_reference` and `origin_reference`. A call with no value for one of them is refused with `missing_field` and is not stored.
