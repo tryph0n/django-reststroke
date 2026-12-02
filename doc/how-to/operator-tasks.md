@@ -1,6 +1,6 @@
 # Operator tasks
 
-This page gives the steps of the operator of a host for a key that leaked and for a tool that changes. Each procedure says what the agent and the persons who decide see. The facts are in ADR-004; follow the link of each procedure for the rules. The first setup is in [Run the gate and add an agent](gate-and-agent.md) and [Add a tool](add-a-tool.md).
+This page gives the steps of the operator of a host for a key that leaked, for a tool that changes, and for an outage or a restore. Each procedure says what the agent and the persons who decide see. The facts are in ADR-004; follow the link of each procedure for the rules. The first setup is in [Run the gate and add an agent](gate-and-agent.md) and [Add a tool](add-a-tool.md).
 
 ## A leaked agent key
 
@@ -17,7 +17,7 @@ The gate key is the hash in the setting `RESTSTROKE_GATE_KEY_HASHES`. Anyone who
 
 1. Make a new key and add its hash to the setting ([steps 1 and 2 of the gate guide](gate-and-agent.md#1-make-the-key-of-the-gate)). Keep the old hash for now.
 2. Put the new key in the file `reststroke_key_file` of the config of the gate.
-3. Restart the gate. The gate reads its key files at start (see {py:mod}`reststroke.gate.config`), so it keeps the old key until then. A restart loses the handles of the calls that wait (ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)): the agent program sends these calls again.
+3. [Restart the gate](#a-restart-of-the-gate). The gate reads its key files at start (see {py:mod}`reststroke.gate.config`), so it keeps the old key until then.
 4. Remove the old hash from the setting and deploy it. A client with the old key then gets `unknown_gate` (401) on each route.
 
 What the agent sees: while the gate restarts, no answer; then `unknown_handle` (or `call_expired` past the deadline) when it comes back with a handle of the old gate, and it sends the call again. The old pending call stays in the inbox of the persons who decide until its deadline, and the call that the agent sends again is a new call next to it. A call that they accept after the restart does not run, because the gate lost its handle: they decide the new call.
@@ -28,11 +28,11 @@ reststroke does not know the keys of the tools: only the gate holds them (ADR-00
 
 1. Make a new key on the tool server, and stop the old one there. Use the tool of the tool server for this; reststroke has no step for it.
 2. Put the new key in the `key_file` of the table `[servers.<name>]` of the config of the gate ([step 3 of the gate guide](gate-and-agent.md#3-write-the-config-file-of-the-gate)).
-3. Restart the gate, for the same reasons as for a gate key: it reads the key files at start, and a restart loses the handles.
+3. [Restart the gate](#a-restart-of-the-gate), for the same reason as for a gate key: it reads the key files at start.
 
 Do steps 1 and 3 close together. While the tool server refuses the old key and the gate holds it, the gate cannot list the tools of that server: a call to it can get `no_answer` (the tool server is closed in the gate, and no call is stored), or, when the tool server is open, the call is stored and an accepted call that the gate forwards gets `forward_failed` (see "A tool that leaves a tool server").
 
-What the agent sees: the same as for a gate restart (see above), plus these refusals. The persons who decide see no change.
+What the agent sees: the same as for a [restart of the gate](#a-restart-of-the-gate), plus these refusals. The persons who decide see no change.
 
 ## A tool that changes
 
@@ -69,3 +69,42 @@ What happens:
 What to do: find the cause in the log of the gate and of the tool server, and fix the tool server so that its next list is valid. The next stored report brings the definitions back. The tools stay to review: a person reviews each one again ([step 5 of "Add a tool"](add-a-tool.md#5-review-the-tool)), also when the definition is the one that was reviewed before.
 
 What the agent and the persons who decide see: the agent gets `no_answer` for each call to that server until the report is stored. Then the "accept" rules wait for a review (see "A tool that changes"), so the persons who decide get the calls that a rule would have accepted.
+
+## Django is down
+
+When Django does not answer, the gate cannot ask reststroke. The rules are in ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate) and the item "Error and refusal" of ["Reasons"](../adr/004-gate-interface.md#reasons). There is nothing to do on the gate: start Django again.
+
+What the agent sees:
+
+- A new call: the gate refuses it with `no_answer`, and no call is stored. The same holds when Django gives an error or answers too late.
+- A come back for a call that waits: the gate keeps the handle and gives `pending` with the same handle and deadline. The agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
+
+The persons who decide cannot use the admin while Django is down.
+
+## A restart of the gate
+
+A restart of the gate also happens at a deploy of the gate, and after a change of a key file ([a leaked gate key](#a-leaked-gate-key), [a leaked tool key](#a-leaked-tool-key)). The gate keeps the handles in memory, so a restart loses all of them. The rules are in ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate).
+
+What the agent and the persons who decide see:
+
+- While the gate restarts, the agent gets no answer.
+- An agent that comes back with a handle of the old gate gets `unknown_handle`, or `call_expired` when the deadline is past. It must send its call again.
+- The old call stays in the inbox of the persons who decide until its deadline, and the call that the agent sends again is a new call next to it. A call that they accept after the restart does not run, because the gate lost its handle: they decide the new call.
+
+## A restore of the database
+
+A restore of the database is a rare step of the technical team. This page gives no procedure for it, only a limit. The detailed effects of a restore on the open calls and the handles, and their proof by a run, are the subject of [T6.24 (#294)](https://github.com/tryph0n/django-reststroke/issues/294).
+
+A restore takes back each change made after the backup point, and it loses the audit entries made after that point. The changes include the responses to a leak:
+
+- a new agent key, a disabled agent, or a removed requester (the key hash, the flag "active" and the requesters are fields of {py:class}`reststroke.models.Agent`);
+- a rule change;
+- a tool review;
+- a change of the mark "sends data out".
+
+So, after a restore and before the gate takes calls again:
+
+1. Apply each of these changes again.
+2. [Restart the gate](#a-restart-of-the-gate) if a response to a leak falls after the backup point. A gate that kept running holds the handles of calls that the restore can bring back.
+
+The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)), so a restore does not change them.
