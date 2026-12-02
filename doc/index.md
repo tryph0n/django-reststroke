@@ -22,6 +22,7 @@ how-to/gate-and-agent
 :caption: Reference
 
 reference/settings
+reference/public-api
 API reference <api/index>
 ```
 

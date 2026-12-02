@@ -37,7 +37,7 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 - **The class of the call is set at arrival.** `Call.rights_class` is `within_rights` or `above_rights`, and it does not change. It is empty for a call refused before it is classed (#28).
 - **The fingerprint uses a canonical form.** PostgreSQL `jsonb` does not keep the order of the keys or the spelling of the numbers (`1e16` comes back as an integer, `-0.0` as `0.0`). The fingerprint is computed from a canonical form: "sorted keys, decimals as strings, dates in ISO 8601 UTC" (#31).
 - **The brick-mode fields are left out.** No run, turn, target, snapshot, agent state, usage, result, error trace, enqueue time, retry count, action, adapter, uuid or tool call id (listed as out of scope in #14). The agent keys and the disabled flag (#137), the rules (#129), the mark "sends data out" (#132), the activation of the rules (#133), the rights (#29), the gate outcome (`Call.outcome`, #185) and the "emptied" mark (#83) come with their own tickets.
-- **A model change adds a migration.** Until 0.1.0, `0001_initial.py` is rewritten. After 0.1.0, each model change adds a migration (T5.2).
+- **A model change adds a migration.** Each model change adds a migration, before and after 0.1.0, as `0002_agent_key.py` to `0008_agent_requesters.py` did. The migrations are not squashed before 0.1.0, so that a database made with a pre-release (0.1.0a1) migrates to 0.1.0 and need not be made again (T5.2).
 
 ## Reasons
 
@@ -52,7 +52,8 @@ The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/sta
 
 - A call cannot be deleted while it has a decision or an audit entry, and a user cannot be deleted while a call, a decision or an entry cites them. Removing a person is a task for T2.9.3 (#47), not a cascade.
 - A decision that changes a status uses `save()` on a locked row, or a conditional update. A `QuerySet.update` of a status is not checked.
-- After 0.1.0, a schema change needs a new migration.
+- Each schema change needs a new migration, before and after 0.1.0. A database made with a pre-release migrates to 0.1.0 with no new start.
+- The arrival reads the clock more than once: for the acceptances that the daily budget counts, for the daily limit on calls above the rights, for the day that decides the dates of the rules, and for the time of the call (`Call.created_at`). For a call that arrives while the clock passes midnight, these four readings can fall on two days, so the call can show a time on the next day while the rules of the day before decided it. The daily budget still caps each day, because an acceptance counts in the day of its decision. The fix, one reading of the clock for each arrival, is T6.36 (in Later).
 - A change of the mark "sends data out" outside the admin (code, shell, seed) writes no `ToolMarkEntry`. The mark is read before the arrival transaction, like the rules (ADR-004), so a call that a rule accepted before the mark was set is still forwarded once (#132).
 - The code that computes the fingerprint (#31) and the code that writes the audit entries are not in this ticket. The tables only store them.
 
@@ -76,6 +77,6 @@ The readers are the persons who decide (#24, #29), the users who may view the ad
 
 ## Evidence
 
-- Schema and checks: `src/reststroke/models.py`, `src/reststroke/statuses.py`, `src/reststroke/migrations/0001_initial.py`.
+- Schema and checks: `src/reststroke/models.py`, `src/reststroke/statuses.py`, the folder `src/reststroke/migrations/`.
 - Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint, the `SET_NULL` of a removed tool). `tests/test_tool_mark.py` (the mark in the admin and its entries, #132). `tests/test_tool_review_admin.py` (the review of a tool in the admin and its records, #188). `tests/test_rule_versions.py` (the versions of a rule, the citation of a version, the budget and the link with versions, #192). `tests/test_rule_dates.py` (the limits of the dates, the activation and the version list with dates, #193). `tests/test_rule_observation.py` (the observation records, the budget, the locked row, the change of the mode and the lists, #194).
 - Issues: #14, #18, #24, #25, #28, #29, #30, #31, #32, #39, #43, #44, #47, #83, #132, #133, #184, #185, #188, #192, #193, #194.
