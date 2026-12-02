@@ -15,6 +15,7 @@ getting-started/install
 :caption: How-to guides
 
 how-to/gate-and-agent
+how-to/add-a-tool
 ```
 
 ```{toctree}
