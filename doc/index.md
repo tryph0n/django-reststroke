@@ -16,6 +16,7 @@ getting-started/install
 
 how-to/gate-and-agent
 how-to/add-a-tool
+how-to/host-advice
 ```
 
 ```{toctree}
