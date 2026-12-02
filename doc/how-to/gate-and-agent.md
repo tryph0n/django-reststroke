@@ -24,9 +24,9 @@ RESTSTROKE_GATE_KEY_HASHES = [
 ]
 ```
 
-reststroke keeps only the hash. When the list is empty or unset, reststroke answers no gate. The demo settings already hold the hash of the demo key, `docker/demo/gate.key`.
+reststroke keeps only the hash. The demo settings already hold the hash of the demo key, `docker/demo/gate.key`.
 
-To replace a key without a stop, add the hash of the new key, give the new file to the gate and restart it, then remove the old hash.
+To replace a key without a stop, follow [A leaked gate key](operator-tasks.md#a-leaked-gate-key).
 
 ## 3. Write the config file of the gate
 
@@ -34,7 +34,9 @@ The gate reads a TOML file. Its format and its defaults are in the reference of 
 
 - `reststroke_url`: the address of the prefix of `reststroke.urls` ([Install in your project](../getting-started/install.md), step 3), for example `http://127.0.0.1:8000/reststroke/`.
 - `reststroke_key_file`: the key file of step 1.
-- one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint and its `key_file`.
+- one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint (for example `http://127.0.0.1:9001/mcp`) and its `key_file`. The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server. The server must refuse a request without it ({py:func}`reststroke.gate.server.tool_transport`).
+
+Three more keys are optional: `time_limit`, `host` and `port`. The reference gives their defaults.
 
 At start, the gate refuses a key file that is not valid UTF-8 or whose key holds a character outside visible ASCII (`!` to `~`), with an error that does not show the key. The same rule holds for the key file of each tool.
 
@@ -58,7 +60,7 @@ Each agent sends its own key in each call, so that reststroke knows which agent 
 
 Open the agent, click "Make a new key" ("Créer une nouvelle clé" in French), then confirm. The page shows the key once, because reststroke keeps only its hash: copy it to the config of the agent program.
 
-The program sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. A call with no key or with an unknown key gets an error and is not stored.
+The program sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. A call with no key gets `missing_field`, and a call with an unknown key gets `no_answer`; neither is stored.
 
 A new key stops the old one at once. The calls of the agent that wait, or that a person accepted and that the gate did not forward yet, are refused for good, with the reason `agent_key_changed`: the agent program sends them again with the new key.
 
@@ -80,3 +82,35 @@ A person with the change permission on agents sees every user name and group nam
 To stop an agent, clear "Active" ("Actif" in French) on its page. Its calls are then refused with the reason `agent_disabled`, and so are its calls that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
 
 Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
+
+## 9. Set up the agent program
+
+The program of the agent speaks MCP to the gate, at the address that the gate logs at start (step 4).
+
+- **MCP revisions.** The gate accepts the revisions in {py:data}`reststroke.gate.revisions.ACCEPTED_REVISIONS`. A request whose `MCP-Protocol-Version` header names another revision is refused. An `initialize` that offers another revision gets {py:data}`reststroke.gate.revisions.SESSION_REVISION` instead.
+- **Tool names.** The agent sees each tool as `<server>_<tool>`, where `<server>` is the name of the table `[servers.<name>]` of step 3.
+- **The `_meta` of each `tools/call`.** Each field is a key of the `_meta`, under the prefix `io.github.tryph0n.reststroke/`.
+  - Required: `agent_key`, `requester` (the user name of a Django user, the `USERNAME_FIELD`), `session_reference` and `origin_reference`. A call with no value for one of them is refused with `missing_field` and is not stored.
+  - Optional: `requester_message`, `justification` and `evidence`.
+
+  [The request of the arrival](../adr/004-gate-interface.md#the-request-of-the-arrival) gives the rule of each field. The names are listed in {py:data}`reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`reststroke.gate.server.OPTIONAL_FIELDS`. Step 6 gives `agent_key`, and its use at the come back.
+
+The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The decision view shows this text with the label "message from the requester", and reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
+
+## 10. Read what the agent gets back
+
+The answer of a call depends on the decision:
+
+- `yes`: the agent gets the result of the tool.
+- `no`: the agent gets a tool execution error with the reason. The codes that the agent gets are in [The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets).
+- `pending`: a person must decide. The agent gets a tool execution error with the handle, the deadline and the text `next`. The text is a JSON string with `answer` (`pending`), `handle`, `deadline` and `next`. The agent then comes back with the tool `reststroke-answer`, which takes one argument, `handle`, and the same agent key in the `_meta` (step 6).
+
+The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate):
+
+- It lives until the deadline. After the deadline, the come back gets `call_expired`.
+- It works once: when the call goes to its tool, or reststroke answers `no`, the handle is used up.
+- It is lost when the gate restarts. The agent program then sends the call again.
+
+## 11. What each tool server gets
+
+The gate sends a tool server the call and the requester that reststroke recorded, in the `_meta` key `io.github.tryph0n.reststroke/requester`. It sends no `_meta` value of the agent. Only the gate can set this key, so a tool server trusts it as it trusts its tool key. See [The forward](../adr/004-gate-interface.md#the-forward). What a read tool returns is the subject of another page of this guide.

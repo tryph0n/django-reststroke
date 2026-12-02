@@ -6,13 +6,17 @@ This page adds reststroke to a Django project. To see it work first, follow the 
 
 - Python 3.12 or later.
 - Django 6.1 (`django>=6.1,<6.3` in `pyproject.toml`).
-- The demo and the CI tests run on PostgreSQL, with `USE_TZ = True`.
+- The demo and the CI tests run on PostgreSQL, with `USE_TZ = True`. Both are required in your project:
+  - Use PostgreSQL as the default database. On SQLite, `select_for_update()` has no effect, so the locks that reststroke takes do not hold ([Django, `select_for_update()`](https://docs.djangoproject.com/en/6.1/ref/models/querysets/#select-for-update)).
+  - Keep `USE_TZ = True`, which is the default of Django ([Django, `USE_TZ`](https://docs.djangoproject.com/en/6.1/ref/settings/#use-tz)). With `USE_TZ = False`, Django gives naive datetimes. Then the start of the day for the daily limits ([`start_of_day`](https://github.com/tryph0n/django-reststroke/blob/369b746fd7b6047ae10355bc8846f837d447ab4c/src/reststroke/utils/days.py#L8-L12), used in [`arrivals.py`](https://github.com/tryph0n/django-reststroke/blob/369b746fd7b6047ae10355bc8846f837d447ab4c/src/reststroke/arrivals.py#L69) and [`arrivals.py`](https://github.com/tryph0n/django-reststroke/blob/369b746fd7b6047ae10355bc8846f837d447ab4c/src/reststroke/arrivals.py#L92)), the fingerprint of a call ([`fingerprint.py`](https://github.com/tryph0n/django-reststroke/blob/369b746fd7b6047ae10355bc8846f837d447ab4c/src/reststroke/utils/fingerprint.py#L27-L30), which refuses a naive datetime) and the deadline that the admin shows ([`admin.py`](https://github.com/tryph0n/django-reststroke/blob/369b746fd7b6047ae10355bc8846f837d447ab4c/src/reststroke/admin.py#L522)) raise `ValueError`. The agent then gets an HTTP 500, with no hint of the cause.
 
 ## 1. Install the package
 
 ```sh
 pip install django-reststroke
 ```
+
+PostgreSQL needs a driver: add `psycopg[binary]` ([Django, PostgreSQL notes](https://docs.djangoproject.com/en/6.1/ref/databases/#postgresql-notes)).
 
 On the machine where the gate runs, install the extra `gate`, which adds the packages of the gate:
 
@@ -46,8 +50,8 @@ urlpatterns = [
 ]
 ```
 
-- `reststroke.urls` is the interface that the gate calls. Choose its prefix: the gate uses the address of that prefix as its `reststroke_url`, for example `http://127.0.0.1:8000/reststroke/`. Each route there answers only a known gate ([ADR-004, "Transport and URLs"](../adr/004-gate-interface.md#transport-and-urls)).
-- `reststroke.inbox_urls` holds the pages of the inbox, where the people who decide read and decide the calls. These pages need the session, authentication, messages and CSRF middleware, the messages context processor, and a `LOGIN_URL`. The demo sets them in `demo/config/settings.py`:
+- `reststroke.urls` is the interface that the gate calls. Choose its prefix: the gate uses the address of that prefix as its `reststroke_url`, for example `http://127.0.0.1:8000/reststroke/`. Each route there answers only a known gate ([ADR-004, "Transport and URLs"](../adr/004-gate-interface.md#transport-and-urls)). Each route checks the key of the gate first, and is exempt from the CSRF check of Django. So do not add a login rule or a CSRF rule for these routes ([ADR-004, "The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate) and ["CSRF and the media type"](../adr/004-gate-interface.md#csrf-and-the-media-type)).
+- `reststroke.inbox_urls` holds the pages of the inbox, where the persons who decide read and decide the calls. They do not need the admin, which shows all the calls and is reserved to the technical team. These pages need the session, authentication, messages and CSRF middleware, the messages context processor, and a `LOGIN_URL`. The `startproject` template already holds the middleware and the context processor, so only `LOGIN_URL` is new. The demo sets them in `demo/config/settings.py`:
 
 ```python
 MIDDLEWARE = [
@@ -74,6 +78,11 @@ TEMPLATES = [
 LOGIN_URL = "admin:login"
 ```
 
+The admin login lets in only users with `is_staff` ([Django, `is_staff`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_staff)), so a person who decides gets the form again, with an error that asks for the user name and password of a staff account. Choose one:
+
+- Give `LOGIN_URL` the login view of your project ([Django, `LoginView`](https://docs.djangoproject.com/en/6.1/topics/auth/default/#django.contrib.auth.views.LoginView)). The persons who decide then need no admin right.
+- Or set `is_staff` on each person who decides. It gives no permission on any admin page, but the admin is for the technical team ([Advice to the host](../how-to/host-advice.md#the-admin-is-for-the-technical-team)), so prefer the login view.
+
 ## 4. Create the tables
 
 ```sh
@@ -85,6 +94,8 @@ Output: `Applying reststroke.<migration>... OK` for each migration of reststroke
 ## 5. Let the gate in
 
 reststroke answers only a gate whose key it knows: the hash of the key must be in the setting `RESTSTROKE_GATE_KEY_HASHES`. When the list is empty or unset, reststroke answers no gate. To make the key, add its hash and start the gate, follow [Run the gate and add an agent](../how-to/gate-and-agent.md).
+
+Keep the tool keys in the secret store of your host, in files that only the gate reads, and not in the settings of Django. Then a broken-into Django gives no key and no route to the tools. The config file of the gate names these files: see the key `key_file` of each tool server in {doc}`the module docstring of the config of the gate </api/reststroke/gate/config/index>`, and step 3 of the page above.
 
 ## 6. Expire the calls every minute
 
@@ -107,3 +118,11 @@ On a host, cron runs the command every minute. Add this line with `crontab -e`, 
 This line runs the demo project of a clone of the repository. cron starts the command with almost no environment variables and keeps no output. `--env-file .env` loads the variables of the app, and `>> /path/to/expire_calls.log 2>&1` keeps the summary line and the errors. In another project, use its `manage.py` and its environment file.
 
 The demo in Docker runs `expire_calls` every minute in its `scheduler` service (`compose.yaml`).
+
+Without this line, a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: `decide()` refuses a late acceptance, and the gate answers `call_expired` to an agent that comes back with the handle ([ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)).
+
+## Operation
+
+- The command writes `Expired calls: <n>, unknown outcomes: <m>` at each run. With the cron line above, the file `expire_calls.log` keeps it.
+- Each module of reststroke and of the gate logs under its own name, for example `reststroke.arrivals` and `reststroke.gate.server`. [Public API](../reference/public-api.md#logger-names) lists them all. Set the level or the handler of each one in the `LOGGING` setting of your project.
+- A call with an unknown agent key writes a log line at the level WARNING: `arrival refused: no agent has the key of the call`. A call with no agent key writes `arrival refused: the call has no agent key`. Each line names the attempt and not the key ([ADR-004, "The identity of the agent"](../adr/004-gate-interface.md#the-identity-of-the-agent)).
