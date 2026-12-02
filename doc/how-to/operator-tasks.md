@@ -1,0 +1,117 @@
+# Operator tasks
+
+This page gives the steps of the operator of a host for a key that leaked, for a tool that changes, and for an outage or a restore. Each procedure says what the agent and the persons who decide see. The facts are in ADR-004; follow the link of each procedure for the rules. The first setup is in [Run the gate and add an agent](gate-and-agent.md) and [Add a tool](add-a-tool.md).
+
+## A leaked agent key
+
+Use the admin page of the agent ("Agents"). The rules are in ADR-004, ["The identity of the agent"](../adr/004-gate-interface.md#the-identity-of-the-agent).
+
+- To give the agent a new key, follow [step 6 of the gate guide](gate-and-agent.md#6-make-the-key-of-the-agent). The old key stops at once.
+- To stop the agent, follow [step 8](gate-and-agent.md#8-disable-an-agent).
+
+What the persons who decide see: the open calls of the agent are refused, with `agent_key_changed` or `agent_disabled`, and they leave the inbox. The details are in the two steps above.
+
+What the agent program sees after a new key:
+
+- A new call with the old key gets `no_answer`, the same answer as when Django is down. Nothing is stored: reststroke answers `unknown_agent` (400, `arrivals.py`), and the gate turns each answer that it cannot use into `no_answer` ({py:mod}`reststroke.gate.client`). So this answer does not tell the program that its key is the cause.
+- A come back with the old key for an open call gets `no` with the reason `agent_key_changed`, once. The handle is then used up, and the next come back gets `unknown_handle`.
+- With the new key, an old handle gets `unknown_handle`, and a new call is stored and goes on as usual. The program sends the refused calls again.
+
+## A leaked gate key
+
+The hash of the gate key is in the setting `RESTSTROKE_GATE_KEY_HASHES`. Anyone who holds the key can act as the gate until its hash leaves the list. The rules are in ADR-004, ["The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate).
+
+1. Make a new key and add its hash to the setting ([steps 1 and 2 of the gate guide](gate-and-agent.md#1-make-the-key-of-the-gate)). Keep the old hash for now.
+2. Deploy the setting with both hashes, and restart Django, so that it knows the new key before the gate uses it.
+3. Put the new key in the file `reststroke_key_file` of the config of the gate.
+4. [Restart the gate](#a-restart-of-the-gate). The gate reads its key files at start (see {py:mod}`reststroke.gate.config`), so it keeps the old key until then. If Django does not know the new key yet, the gate gets `unknown_gate` (401) when it reports the tools, and refuses each call with `no_answer`.
+5. Remove the old hash from the setting and deploy it. A client with the old key then gets `unknown_gate` (401) on each route.
+
+What the agent and the persons who decide see: the same as for a [restart of the gate](#a-restart-of-the-gate). The reason for the restart is that the gate keeps the old key until then.
+
+## A leaked tool key
+
+reststroke does not know the keys of the tools: only the gate holds them (ADR-004, ["The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate)).
+
+1. Make a new key on the tool server, and stop the old one there. Use the tool of the tool server for this; reststroke has no step for it.
+2. Put the new key in the `key_file` of the table `[servers.<name>]` of the config of the gate ([step 3 of the gate guide](gate-and-agent.md#3-write-the-config-file-of-the-gate)).
+3. [Restart the gate](#a-restart-of-the-gate), for the same reason as for a gate key: it reads the key files at start.
+
+Do steps 1 and 3 close together. While the tool server refuses the old key and the gate holds it, the gate cannot list the tools of that server: a call to it can get `no_answer` (the tool server is closed in the gate, and no call is stored), or, when the tool server is open, the call is stored and an accepted call that the gate forwards gets `forward_failed` (see "A tool that leaves a tool server").
+
+What the agent sees: the same as for a [restart of the gate](#a-restart-of-the-gate), plus these refusals. The persons who decide see no change.
+
+## A tool that changes
+
+A tool changes when its tool server serves a new definition, or when the host changes the declaration of its arguments (`Tool.arguments`, on the admin page of the tool or in code). Both make the tool "to review": the column "to review" of the list of tools shows it. The rules are in ADR-004, ["The tool report"](../adr/004-gate-interface.md#the-tool-report) and ["The forward"](../adr/004-gate-interface.md#the-forward).
+
+What to do: a person who may write rules on the tool reviews it ([step 5 of "Add a tool"](add-a-tool.md#5-review-the-tool)). Check the change first: the page shows what changed since the last review.
+
+What the agent and the persons who decide see:
+
+- While the tool is to review, no "accept" rule applies. A call that such a rule would accept waits for a person, with the code `tool_to_review`: the agent gets `pending`, and the decision view says that no person reviewed the current definition of the tool. The other rules keep their order ("Reasons" of [ADR-004](../adr/004-gate-interface.md#reasons) gives it: the strictest rule wins).
+- A call that was accepted before a change of the declaration is refused at the forward, when its arguments no longer match. The agent gets `declaration_changed`, or `target_not_visible` when the tool declares a `target` argument. The audit entry keeps `declaration_changed`. ([The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets) gives the rule.)
+- A change of the definition alone does not stop a call that a person or a rule already accepted: the forward does not check the review state (ADR-004, "The tool report", the paragraph "Limits").
+
+## A tool that leaves a tool server
+
+reststroke keeps its `Tool`: the admin has no delete page (`ToolAdmin.has_delete_permission` refuses). The gate still forwards the accepted calls of the tool. What happens then (ADR-004, ["The outcome"](../adr/004-gate-interface.md#the-outcome)):
+
+- The tool server answers with a tool error: the gate reports the outcome `failed`, and the agent gets the text of the tool error.
+- The tool server gives no answer: the agent gets `forward_failed`, and the gate reports nothing, because the call may have run or not. The call stays `forwarded`, and gets the outcome `unknown` after `RESTSTROKE_OUTCOME_SECONDS` ([Settings](../reference/settings.md#reststroke_outcome_seconds)). The command `expire_calls` writes it.
+
+To stop these calls, delete the `Tool` in code, for example in a data migration. Its rules and its rights go with it. The forward then refuses each accepted call of that tool with `tool_removed`: the agent gets `tool_removed`, and the audit entry keeps the code ([The forward](../adr/004-gate-interface.md#the-forward)). In the admin, these calls show as refused, with the label "The tool of the call was removed". The inbox no longer shows them, because it lists only pending calls.
+
+## A tool report that reststroke refuses
+
+When a tool server serves a tool that reststroke cannot store (a name given twice, a character that cannot be stored, a definition nested too deep), reststroke refuses the report. The rules are in ADR-004, ["The tool report"](../adr/004-gate-interface.md#the-tool-report).
+
+What happens:
+
+- reststroke forgets the definitions of all the tools of that server (`forget_definitions()`), also of the tools that the report does not name, because a refused report does not tell which tools changed. Each of them is to review.
+- The logger `reststroke.definitions` writes one `WARNING` line that names the server and the code: `tool report refused, the tools of the server wait for a review: server='<name>' code=<code>`. Look for it in the log of the host to find why the tools of a server wait.
+- The gate leaves that tool server closed. A call to it gets `no_answer`, and the call is not stored. The gate tries again at the next call or list.
+- A review is refused with `definition_unknown` while the definition of the tool is empty. The review page of the tool says "No stored tool list holds the definition of this tool", gives as causes that no list has reported it yet or that the last report of its server was refused, and has no review form.
+
+What to do: find the cause in the log of the gate and of the tool server, and fix the tool server so that its next list is valid. The next stored report brings the definitions back. The tools stay to review: a person reviews each one again ([step 5 of "Add a tool"](add-a-tool.md#5-review-the-tool)), also when the definition is the one that was reviewed before.
+
+What the agent and the persons who decide see: the agent gets `no_answer` for each call to that server until the report is stored. Then the "accept" rules wait for a review (see "A tool that changes"), so the persons who decide get the calls that a rule would have accepted.
+
+## Django is down
+
+When Django does not answer, the gate cannot ask reststroke. The rules are in ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate) and the item "Error and refusal" of ["Reasons"](../adr/004-gate-interface.md#reasons). There is nothing to do on the gate: start Django again.
+
+What the agent sees:
+
+- A new call: the gate refuses it with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it. The gate keeps a handle only for `pending`, so such a call does not run through the gate, even if a person accepts it.
+- A come back for a call that waits: the gate keeps the handle and gives `pending` with the same handle and deadline. The agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
+
+The persons who decide cannot use the inbox or the admin while Django is down.
+
+## A restart of the gate
+
+A restart of the gate also happens at a deploy of the gate, and after a change of a key file ([a leaked gate key](#a-leaked-gate-key), [a leaked tool key](#a-leaked-tool-key)). The gate keeps the handles in memory, so a restart loses all of them. The rules are in ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate).
+
+What the agent and the persons who decide see:
+
+- While the gate restarts, the agent gets no answer.
+- An agent that comes back with a handle of the old gate gets `unknown_handle`, or `call_expired` when the deadline is past. It must send its call again.
+- The old call stays in the inbox of the persons who decide until its deadline, and the call that the agent sends again is a new call next to it. A call that they accept after the restart does not run, because the gate lost its handle: they decide the new call.
+
+## A restore of the database
+
+A restore of the database is a rare step of the technical team. This page gives no procedure for it, only a limit. The detailed effects of a restore on the open calls and the handles, and their proof by a run, are the subject of [T6.24 (#294)](https://github.com/tryph0n/django-reststroke/issues/294).
+
+A restore takes back each change made after the backup point, and it loses the audit entries made after that point. The changes include the responses to a leak:
+
+- a new agent key, a disabled agent, or a removed requester (the key hash, the flag "active", the requesters and the requester groups are fields of {py:class}`reststroke.models.Agent`);
+- a rule change;
+- a tool review;
+- a change of the mark "sends data out".
+
+So, after a restore and before the gate takes calls again:
+
+1. Apply each of these changes again.
+2. [Restart the gate](#a-restart-of-the-gate) if a response to a leak falls after the backup point. A gate that kept running holds the handles of calls that the restore can bring back.
+
+The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)), so a restore does not change them.

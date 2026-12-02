@@ -1,0 +1,77 @@
+# Add a tool
+
+reststroke refuses a call to a tool that it does not know. This guide adds a tool, then sets who may call it, decide its calls and write its rules. The gate and the agent come first ([Run the gate and add an agent](gate-and-agent.md)).
+
+## 1. Add the `Tool` in code
+
+Only the host adds a {py:class}`reststroke.models.Tool`, in code, for example in a data migration. The admin has no add page ({py:meth}`reststroke.admin.ToolAdmin.has_add_permission` always refuses). A tool server cannot add a tool either: the tool report leaves out a served tool that no `Tool` has (ADR-004, ["The tool report"](../adr/004-gate-interface.md#the-tool-report)).
+
+A `Tool` has two names that must match the gate:
+
+- `server`: the name of the tool server in the config of the gate, the table `[servers.<name>]` of [step 3 of the gate guide](gate-and-agent.md#3-write-the-config-file-of-the-gate).
+- `name`: the name of the tool on that server.
+
+For example, in a small app of your project (`python manage.py startapp tools`), with the migration file `tools/migrations/0001_tool.py`. Add `"tools"` to `INSTALLED_APPS`. In `dependencies`, name the last migration of reststroke at the time you write the migration (`python manage.py showmigrations reststroke` lists them). Do not use `"__latest__"`: after an upgrade of reststroke that adds a migration, `migrate` stops with `InconsistentMigrationHistory`:
+
+```python
+from django.db import migrations
+
+
+def add_tool(apps, schema_editor):
+    Tool = apps.get_model("reststroke", "Tool")
+    Tool.objects.create(
+        server="calc",
+        name="add",
+        arguments={"a": {"type": "integer"}, "b": {"type": "integer"}},
+    )
+
+
+class Migration(migrations.Migration):
+    dependencies = [("reststroke", "0008_agent_requesters")]
+    operations = [migrations.RunPython(add_tool, migrations.RunPython.noop)]
+```
+
+## 2. Declare the arguments
+
+{py:attr}`reststroke.models.Tool.arguments` holds the declared arguments of the tool. A call must match them. The shape is in the docstring of {py:mod}`reststroke.utils.declaration`. An empty declaration is a tool with no argument.
+
+## 3. Set the visibility when an argument names a record
+
+When the declaration marks an argument `target`, add the tool to the setting `RESTSTROKE_TARGET_VISIBILITY` ([Settings](../reference/settings.md#reststroke_target_visibility)). Without that entry, reststroke refuses each call that names a record when the call arrives. The refusal is `target_not_declared` in the audit, and the agent gets `target_not_visible` ({py:func}`reststroke.rights.target_refusal`).
+
+## 4. Know the mark "sends data out"
+
+A new tool has the mark "sends data out" ({py:attr}`reststroke.models.Tool.sends_data_out`, true by default). No "accept" rule applies to a marked tool: a person decides its calls, unless a "refuse" rule refuses them.
+
+A person can remove the mark on the admin page of the tool when they have both:
+
+- the change permission on tools, and
+- the right to write rules on that tool ({py:meth}`reststroke.admin.ToolAdmin.has_change_permission`, {py:func}`reststroke.rights.can_write_rules`).
+
+Each change of the mark is recorded with its actor, in a {py:class}`reststroke.models.ToolMarkEntry` (written by {py:meth}`reststroke.admin.ToolAdmin.save_model`).
+
+## 5. Review the tool
+
+On each `tools/list`, the gate reports the definition of each tool to reststroke. A new or changed definition makes the tool "to review" ({py:attr}`reststroke.models.Tool.to_review`). While it is to review, no "accept" rule applies to it.
+
+A person who may write rules on the tool reviews it on its admin page ({py:func}`reststroke.reviews.review_tool`). The rules of the report are in ADR-004, ["The tool report"](../adr/004-gate-interface.md#the-tool-report).
+
+## 6. Give the rights
+
+Each right is one row for a tool and a group, except the right of an agent. Add them in the admin:
+
+- {py:class}`reststroke.models.CallRight`: the members of the group may make calls to the tool. The right to decide includes it.
+- {py:class}`reststroke.models.DecisionRight`: the members of the group may decide the calls to the tool.
+- {py:class}`reststroke.models.RuleRight`: the members of the group may write the rules on the tool.
+- {py:class}`reststroke.models.OwnCallRight`: the members of the group may decide their own calls to the tool. With no row, a requester who may decide the calls decides their own. With at least one row, only these groups decide their own calls.
+- {py:class}`reststroke.models.AgentToolRight`: an agent may call the tool. One row for each agent and tool. A call from an agent with no row can still pass by an "accept" rule, and its audit entry then says so.
+
+For a first call that a person decides, one row is enough: a `DecisionRight` for the group of that person ({py:func}`reststroke.rights.can_decide`). A requester with no `CallRight` or `DecisionRight` still makes the call, but it is then "above their rights": another person decides it, and a daily limit applies ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)). Give the requester's group a `DecisionRight` too, or a `CallRight`, to avoid that. A call that a person decides needs no `AgentToolRight`.
+
+## 7. Activate the rules with a second person
+
+A rule on the tool does nothing until a second person activates it: the author cannot activate their own text. A superuser may activate a text that they wrote ({py:func}`reststroke.activations.activate_rule`).
+
+## 8. Let a person accept the first call
+
+A person who decides logs in, opens the inbox at the prefix of `reststroke.inbox_urls` ([Install in your project](../getting-started/install.md), step 3, for example `/inbox/`), opens the call in the list, and accepts or refuses it. The list shows only the calls that the person may decide. The person needs a `DecisionRight` for a group that they belong to (step 6; a superuser needs none). Add the person to the group in the admin. The login of the inbox is set in step 3 of the install page.
