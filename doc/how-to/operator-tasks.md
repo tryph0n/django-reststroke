@@ -9,9 +9,7 @@ Use the admin page of the agent ("Agents"). The rules are in ADR-004, ["The iden
 - To give the agent a new key, follow [step 6 of the gate guide](gate-and-agent.md#6-make-the-key-of-the-agent). The old key stops at once.
 - To stop the agent, follow [step 8](gate-and-agent.md#8-disable-an-agent).
 
-What the agent sees: a call with the old key gets an error and is not stored. Its calls that wait, and the calls that a person accepted and that the gate did not forward yet, are refused for good. After a new key they get `agent_key_changed`; after a disable they get `agent_disabled`. The agent program sends them again with its new key, or stays stopped.
-
-What the persons who decide see: the calls of the agent that waited are refused, with one audit entry that holds the code. They have nothing to decide for these calls. An agent that you enable again does not bring them back.
+What the agent and the persons who decide see: the open calls of the agent are refused, with `agent_key_changed` or `agent_disabled`, and the agent program sends them again. The details are in the two steps above.
 
 ## A leaked gate key
 
@@ -22,7 +20,7 @@ The gate key is the hash in the setting `RESTSTROKE_GATE_KEY_HASHES`. Anyone who
 3. Restart the gate. The gate reads its key files at start (see {py:mod}`reststroke.gate.config`), so it keeps the old key until then. A restart loses the handles of the calls that wait (ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)): the agent program sends these calls again.
 4. Remove the old hash from the setting and deploy it. A client with the old key then gets `unknown_gate` (401) on each route.
 
-What the agent sees: while the gate restarts, no answer; then `unknown_handle` (or `call_expired` past the deadline) when it comes back with a handle of the old gate, and it sends the call again. The persons who decide see no change. A call that they accept after the restart does not run, because the gate lost its handle: they decide the call that the agent sends again.
+What the agent sees: while the gate restarts, no answer; then `unknown_handle` (or `call_expired` past the deadline) when it comes back with a handle of the old gate, and it sends the call again. The old pending call stays in the inbox of the persons who decide until its deadline, and the call that the agent sends again is a new call next to it. A call that they accept after the restart does not run, because the gate lost its handle: they decide the new call.
 
 ## A leaked tool key
 
@@ -32,7 +30,7 @@ reststroke does not know the keys of the tools: only the gate holds them (ADR-00
 2. Put the new key in the `key_file` of the table `[servers.<name>]` of the config of the gate ([step 3 of the gate guide](gate-and-agent.md#3-write-the-config-file-of-the-gate)).
 3. Restart the gate, for the same reasons as for a gate key: it reads the key files at start, and a restart loses the handles.
 
-Do steps 1 and 3 close together. While the tool server refuses the old key and the gate holds it, the gate cannot list the tools of that server: a call to it gets `no_answer`, and an accepted call that the gate forwards gets `forward_failed` (see "A tool that leaves a tool server").
+Do steps 1 and 3 close together. While the tool server refuses the old key and the gate holds it, the gate cannot list the tools of that server: a call to it can get `no_answer` (the tool server is closed in the gate, and no call is stored), or, when the tool server is open, the call is stored and an accepted call that the gate forwards gets `forward_failed` (see "A tool that leaves a tool server").
 
 What the agent sees: the same as for a gate restart (see above), plus these refusals. The persons who decide see no change.
 
@@ -66,7 +64,7 @@ What happens:
 - reststroke forgets the definitions of all the tools of that server (`forget_definitions()`), also of the tools that the report does not name, because a refused report does not tell which tools changed. Each of them is to review.
 - The logger `reststroke.definitions` writes one `WARNING` line that names the server and the code: `tool report refused, the tools of the server wait for a review: server='<name>' code=<code>`. Look for it in the log of the host to find why the tools of a server wait.
 - The gate leaves that tool server closed. A call to it gets `no_answer`, and the call is not stored. The gate tries again at the next call or list.
-- A review is refused with `definition_unknown` while the definition of the tool is empty. The page of the tool shows that the last report of its server was refused, and has no review form.
+- A review is refused with `definition_unknown` while the definition of the tool is empty. The review page of the tool says "No stored tool list holds the definition of this tool", gives as causes that no list has reported it yet or that the last report of its server was refused, and has no review form.
 
 What to do: find the cause in the log of the gate and of the tool server, and fix the tool server so that its next list is valid. The next stored report brings the definitions back. The tools stay to review: a person reviews each one again ([step 5 of "Add a tool"](add-a-tool.md#5-review-the-tool)), also when the definition is the one that was reviewed before.
 
