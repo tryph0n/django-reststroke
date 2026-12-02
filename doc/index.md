@@ -18,6 +18,7 @@ how-to/gate-and-agent
 how-to/add-a-tool
 how-to/host-advice
 how-to/personal-data
+how-to/operator-tasks
 ```
 
 ```{toctree}
