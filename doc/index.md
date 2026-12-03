@@ -23,6 +23,13 @@ how-to/operator-tasks
 
 ```{toctree}
 :hidden:
+:caption: Explanation
+
+explanation/security-model
+```
+
+```{toctree}
+:hidden:
 :caption: Reference
 
 reference/settings
