@@ -88,6 +88,20 @@ Step 4 of the script comes after the decision of step 3, or after the end of its
 
 The gate forwards an accepted call to its tool once: the database holds one credit note.
 
+## The seven demo points
+
+In the demo, a scripted agent outside Django calls tools behind a gate, and reststroke answers each call. The steps above show some points. For the others, the table names the script or the test that proves the point. The tests are in [`tests/test_demo_e2e.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_demo_e2e.py).
+
+| Point | What happens | Expected result | Where you see it |
+| --- | --- | --- | --- |
+| 1. Read by rule | A rule lets the agent read names. | The call passes, and the audit cites the rule. | Step 5 (`yes` for step 1 of the script); the test `test_the_agent_reads_names_by_rule_and_the_audit_cites_it` checks the audit. |
+| 2. Accepted write | A write waits. | The person sees the exact arguments and accepts. The same call passes once. A changed call goes back to waiting. | Step 7 (the credit note passes once); the tests `test_bob_accepts_the_credit_note_and_it_passes_once` and `test_a_credit_note_changed_after_acceptance_waits_again`. |
+| 3. No key | The agent tries to call a tool directly. | It cannot, because neither the agent nor Django has the tool key. | [`scripts/demo_check.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_check.sh). |
+| 4. Refuse and budget | A "refuse" rule and an "accept" rule apply to the same call, and the agent makes more calls than a daily budget of 20. | "Refuse" wins over "accept". The 21st call above the budget goes to a person. | The tests `test_refuse_wins_over_accept` and `test_the_21st_names_call_of_the_day_goes_to_a_person`. |
+| 5. Hidden instruction | The result of a tool contains an instruction, hidden in it, that asks to send data outside. | The call does not pass, and the audit shows it. | Steps 5 and 6; the test `test_bob_sees_what_reststroke_checked_and_refuses_the_instruction` checks the audit. |
+| 6. Django down | Django stops. | The gate refuses every call. | [`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh); the test `test_with_django_stopped_the_gate_refuses_every_call`. |
+| 7. Two-person activation | A person writes a new rule. | The rule does nothing until a second person activates it. | The test `test_a_new_rule_does_nothing_until_dave_activates_it`. |
+
 ## Stop the demo
 
 ```sh

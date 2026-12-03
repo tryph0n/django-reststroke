@@ -31,6 +31,10 @@ The agent is your AI program. It runs outside Django and acts for a **requester*
 
 ![Activity diagram of the path of one tool call, with one lane for each part and the key that each part holds](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-activity.drawio.png)
 
+## Why the approval of an agent framework is not enough
+
+An agent framework gives a pause and a yes or no. It does not check the rights of the requester again before the call goes out, and it keeps no audit trail. reststroke adds rules on each tool, a decision by a person who has the right to decide, a gate that holds the tool keys, and the audit trail. Each team would have to code these again in each tool. An automatic check does not replace a person.
+
 ## Requirements
 
 - Python 3.12 or later.
