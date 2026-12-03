@@ -1,6 +1,6 @@
 [project]
 name = "django-reststroke"
-version = "0.1.0a3"
+version = "0.1.0a4"
 description = "Human-in-the-loop approval for the tool calls of AI agents, in Django: an MCP gateway asks your Django project about each call, a rule or a person accepts or refuses it before it reaches its tool, and an append-only audit log keeps every decision."
 readme = "README.md"
 license = "Apache-2.0"
