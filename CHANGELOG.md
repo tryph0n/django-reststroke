@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0a4] - 2026-12-03
+
+### Changed
+
+- Rewrite the README for a one-minute reader, with links to the pages of the docs site ([#334](https://github.com/tryph0n/django-reststroke/pull/334))
+
+### Added
+
+- Add the pages "How it works", "Security model" and "How it is built" to the docs site ([#334](https://github.com/tryph0n/django-reststroke/pull/334))
+- Add an index of the ADRs, with a summary and a status line for each ADR ([#333](https://github.com/tryph0n/django-reststroke/pull/333))
+
+### Fixed
+
+- ADR-003 now says that a tool of the host gets the arguments of the call, as the gate does ([#333](https://github.com/tryph0n/django-reststroke/pull/333))
+
+[0.1.0a4]: https://github.com/tryph0n/django-reststroke/releases/tag/v0.1.0a4
+
 ## [0.1.0a3] - 2026-12-02
 
 ### Added
