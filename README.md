@@ -57,7 +57,7 @@ docker compose exec web python manage.py seed_demo
 docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
 ```
 
-The last command then waits for a person. The [tutorial](https://django-reststroke.readthedocs.io/page/getting-started/tutorial.html) shows how to refuse that call as `bob` in the admin, and what the agent logs then.
+The last command then waits for a person. The [tutorial](https://django-reststroke.readthedocs.io/page/getting-started/tutorial.html) shows how to refuse that call as `bob` in the inbox, and what the agent logs then.
 
 ## Requirements
 
