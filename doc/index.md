@@ -25,6 +25,7 @@ how-to/operator-tasks
 :hidden:
 :caption: Explanation
 
+explanation/how-it-works
 explanation/security-model
 ```
 
