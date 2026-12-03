@@ -51,6 +51,7 @@ adr/*
 :hidden:
 :caption: Project
 
+project/how-it-is-built
 project/changelog
 project/security
 ```
