@@ -24,8 +24,8 @@ Dependabot alerts do not watch the actions pinned by SHA. Source, GitHub: *"For 
 
 The base images are not watched. They are:
 
-- `debian` and `ghcr.io/astral-sh/uv` in `docker/toolchain/Dockerfile` (lines 14 and 18);
-- `postgres` in `.github/workflows/ci.yml` (line 88) and in `compose.yaml` (line 56).
+- `debian` and `ghcr.io/astral-sh/uv` in `docker/toolchain/Dockerfile`, in the stage `base`: its `FROM` line and its `COPY --from` line;
+- `postgres` in `.github/workflows/ci.yml` (the service `postgres` of the job `test`) and in `compose.yaml` (the service `db`).
 
 Reasons: no image of the repository reaches a host.
 

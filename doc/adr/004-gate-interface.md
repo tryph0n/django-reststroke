@@ -4,6 +4,25 @@
 - **Date:** 2026-11-25
 - **Issue:** #147 (T1.4.1, arrival of a call)
 
+## Summary
+
+This ADR sets the interface between a gate and reststroke. Each point names the section that gives its detail.
+
+- Transport: HTTP with JSON bodies, on six routes under a prefix that the host chooses, with no version segment in the path ("Transport and URLs").
+- The gate: each gate sends its own key as a bearer token; reststroke keeps only the SHA-256 hash of each key, in the setting `RESTSTROKE_GATE_KEY_HASHES`, and answers `unknown_gate` (401) to a request with no known key ("The identity of the gate").
+- The agent: each agent has its own key, which it sends in the `_meta` of each `tools/call` and which the gate passes on to reststroke, and a list of the requesters for whom it may act ("The identity of the agent").
+- The answer: `yes`, `no` with a reason, or `pending` with a deadline ("The answer"). For eight refusals that tell a fact about a named person, the agent gets only `not_allowed` ("The codes that the agent gets").
+- Errors and refusals: an error stores nothing; a refusal is a stored call with the answer `no` ("The errors").
+- The later answer: the gate asks for it, and reststroke sends nothing by itself ("The later answer: the gate polls"). The gate keeps a waiting call in memory under a handle, and a restart of the gate loses the handles ("The handle of the gate").
+- The forward: before the gate runs an accepted call, reststroke compares the fingerprint of the call with the accepted one and checks the rights again, in one transaction under a row lock; an accepted call passes the gate at most once ("The forward").
+- The outcome: the gate reports whether the tool succeeded or failed; a forwarded call with no report gets the outcome `unknown` from the command `expire_calls` ("The outcome").
+- The tool report: on each `tools/list`, the gate reports the tools of each tool server; a changed definition makes the tool to review, and no part of a definition lets a call pass ("The tool report").
+
+Words of this ADR:
+
+- **Crossroads:** the part of reststroke that gets a tool call from an agent, for a requester, and answers "yes", "no" or "pending" (ADR-003, "Context").
+- **Hinge rule:** a hinge is a point where the code depends on a short contract, not on an implementation. The project adds one only when a second implementation is plausible and adding it later would be costly, and it ships only one implementation.
+
 ## Context
 
 The gate holds the tool keys and asks reststroke about each call (#18, #128). It forwards the call only on "yes". This ADR sets the shape of that interface: the request, the answers, the errors, and how the gate learns the later answer. #148 (later answer), #129 (rules at arrival) and #128 (the gate) use this shape.

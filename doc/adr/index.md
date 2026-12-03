@@ -1,0 +1,9 @@
+# Design decisions
+
+Each page records one decision: its context, the decision, its reasons and its consequences.
+
+- [ADR-001: Pause and resume of sensitive tool calls](001-pause-and-resume.md): how the brick mode pauses an agent run on a sensitive tool call and resumes it in another process after the decision. Not shipped: planned for a later release.
+- [ADR-002: Agent runs in the task worker](002-worker-and-orm.md): where the brick mode runs the agent: in a background task of the Django project, outside the web request. Not shipped: planned for a later release.
+- [ADR-003: Storage of agents, tools, calls, decisions and audit](003-crossroads-storage.md): the models of the crossroads, the five statuses of a call and the append-only audit.
+- [ADR-004: Interface between a gate and reststroke](004-gate-interface.md): the HTTP interface between a gate and reststroke: the keys, the answers, the forward, the outcome and the tool report.
+- [ADR-005: Known flaws in pinned actions and in base images](005-actions-and-base-images.md): a person runs the online audits of zizmor before each release, for the actions pinned by SHA; the base images are not watched.
