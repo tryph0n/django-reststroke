@@ -40,6 +40,23 @@ This page lists what reststroke does not protect. Read it before you use reststr
 
 **Regulatory position.** reststroke is a component and makes no claim about a legal text. The host that builds an agent with it is the provider or the deployer in the sense of the AI Act. A chat that talks to people falls under [article 50](https://artificialintelligenceact.eu/article/50/)(1). A use listed in Annex III adds [article 14](https://artificialintelligenceact.eu/article/14/) and [article 26](https://artificialintelligenceact.eu/article/26/) from 2 December 2027 ([regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj)).
 
+## Limits of the gate and of the interface
+
+The gate and its interface with reststroke have these limits. Details: [ADR-004](../adr/004-gate-interface.md).
+
+- **MCP revisions:** the gate accepts from an agent only MCP 2025-11-25 and MCP 2026-07-28, the revisions that the tests run, and speaks MCP 2025-11-25 to each tool server, whatever the revision of the agent.
+- **Requests that reach a tool server:** the gate sends a tool server only the tool list (`tools/list`) and the calls that reststroke accepted (`tools/call`). It refuses each other request of the agent with the MCP error `Method not found`, before it reaches a tool server, so an agent cannot use the resources or the prompts of a tool server through the gate. The gate offers a tool server no sampling, elicitation or roots, so a tool server cannot ask the model of the agent for a text.
+- **Rules on one argument:** a rule covers every call to its tool, or the calls whose one named argument has exactly a given text. A rule cannot test a range, a pattern or two arguments together; a call that no rule covers waits for a person.
+- **The right of an agent to a tool:** an agent with no right to a tool is not refused for that reason. A "refuse" rule refuses its call as for any agent, and an "accept" rule still passes it, with the code `agent_without_right` in the audit entry of the acceptance.
+- **At most once:** when a tool server does not answer a forwarded call, the gate does not send the call again and reports no outcome, because the call may have run or not; the call gets the outcome `unknown` after the delay `RESTSTROKE_OUTCOME_SECONDS`. The gate keeps each waiting call in memory under a handle: a restart of the gate loses the handles, and the agent can no longer come back for these calls.
+- **The outcome in the audit:** the outcome that the gate reports for a forwarded call is stored on the call; no audit entry records it.
+- **Static keys:** the gate and each agent prove who they are with a static bearer key. reststroke uses no OAuth 2.0 and no mutual TLS.
+- **No tracing:** the gate makes no OpenTelemetry span and passes no trace context to a tool server.
+- **One coarse refusal code:** for eight refusals that tell a fact about a named person, the agent gets only `not_allowed`, because whoever holds an agent key can name a requester and must not learn the state of an account or its rights. The agent loses small hints; the requester learns them from an administrator, who sees the stored code.
+- **Tool definitions:** a tool definition is untrusted: no part of it, its annotations (`readOnlyHint`, `destructiveHint`) included, lets a call pass; a changed definition only makes the tool to review. When a tool server changes a tool, reststroke sees the change only at the next `tools/list`. The gate removes the `_meta` of the agent from each call that it sends to a tool server, and sets there only the requester that reststroke recorded.
+- **The gate key:** whoever reads the key file of a gate acts as that gate toward reststroke. reststroke keeps only the SHA-256 hash of each gate key (`RESTSTROKE_GATE_KEY_HASHES`), so the settings of Django hold no gate key; the key file on the machine of the gate must stay secret.
+- **The requester:** the agent names the requester of each call. reststroke checks that the list of the agent names this requester and that the requester has the rights, but no token of the end user proves that this person asked for the call: whoever holds an agent key can make calls for any requester of its list.
+
 ## Sources
 
 - [OWASP LLM06, Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/)
