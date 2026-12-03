@@ -23,6 +23,14 @@ how-to/operator-tasks
 
 ```{toctree}
 :hidden:
+:caption: Explanation
+
+explanation/how-it-works
+explanation/security-model
+```
+
+```{toctree}
+:hidden:
 :caption: Reference
 
 reference/settings
@@ -43,6 +51,7 @@ adr/*
 :hidden:
 :caption: Project
 
+project/how-it-is-built
 project/changelog
 project/security
 ```
