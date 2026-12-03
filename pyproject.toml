@@ -1,7 +1,7 @@
 [project]
 name = "django-reststroke"
 version = "0.1.0a3"
-description = "Accept or refuse each tool call of an AI agent before it goes out, by a rule or by a person, in Django, and audit every decision."
+description = "Human-in-the-loop approval for the tool calls of AI agents, in Django: an MCP gateway asks your Django project about each call, a rule or a person accepts or refuses it before it reaches its tool, and an append-only audit log keeps every decision."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
