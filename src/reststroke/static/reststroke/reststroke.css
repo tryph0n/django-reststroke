@@ -361,3 +361,7 @@
 .reststroke-admin .reststroke-compare details {
   margin-top: 8px;
 }
+
+.reststroke-inbox .reststroke-arguments th {
+  min-width: 10ch;
+}

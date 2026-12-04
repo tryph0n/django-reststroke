@@ -822,9 +822,14 @@ def test_the_arguments_show_as_rows_and_as_the_same_indented_json_as_before(
 
 
 @pytest.mark.parametrize(
-    ("evidence", "shown"), [("", True), ("proof-1f", False)], ids=["empty", "given"]
+    ("justification", "evidence", "shown"),
+    [("why-1f", "", True), ("why-1f", "proof-1f", False), ("", "proof-1f", False)],
+    ids=["empty-evidence", "given", "empty-justification"],
 )
-def test_empty_evidence_says_the_agent_cites_none(call, decider, evidence, shown):
+def test_empty_evidence_says_the_agent_cites_none(
+    call, decider, justification, evidence, shown
+):
+    set_text(call, "justification", justification)
     set_text(call, "evidence", evidence)
     page = client_of(decider).get(accept_url(call)).content.decode()
     assert ("L’agent ne cite aucune preuve." in page) is shown
