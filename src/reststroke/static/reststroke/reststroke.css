@@ -1,0 +1,250 @@
+.reststroke-inbox {
+  --reststroke-ink: oklch(0.24 0.035 262);
+  --reststroke-muted: oklch(0.44 0.012 262);
+  --reststroke-label: oklch(0.38 0.012 262);
+  --reststroke-page: oklch(0.966 0.012 85);
+  --reststroke-paper: oklch(0.988 0.006 85);
+  --reststroke-rule: oklch(0.88 0.016 80);
+  --reststroke-dotted: oklch(0.8 0.022 80);
+  --reststroke-hover: oklch(0.985 0.008 85);
+  --reststroke-link: oklch(0.36 0.09 245);
+  --reststroke-link-hover: oklch(0.28 0.09 245);
+  --reststroke-focus: oklch(0.5 0.13 245);
+  --reststroke-selection: oklch(0.92 0.1 100);
+  --reststroke-red-border: oklch(0.49 0.17 25);
+  --reststroke-red-text: oklch(0.4 0.15 25);
+  --reststroke-red-bg: oklch(0.955 0.025 25);
+  --reststroke-green-border: oklch(0.44 0.1 158);
+  --reststroke-green-text: oklch(0.32 0.08 158);
+  --reststroke-green-bg: oklch(0.955 0.03 158);
+  --reststroke-ocre-border: oklch(0.66 0.11 78);
+  --reststroke-ocre-text: oklch(0.36 0.08 70);
+  --reststroke-ocre-bg: oklch(0.945 0.05 88);
+  --reststroke-field: oklch(0.995 0.003 85);
+  --reststroke-field-rule: oklch(0.86 0.018 80);
+  --reststroke-sans: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", sans-serif;
+  --reststroke-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', P052, Georgia, serif;
+  --reststroke-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --reststroke-page-width: 1180px;
+  --reststroke-text-width: 72ch;
+  --reststroke-narrow-width: 780px;
+
+  margin: 0;
+  background: var(--reststroke-page);
+  color: var(--reststroke-ink);
+  font: 16px/1.5 var(--reststroke-sans);
+}
+
+.reststroke-inbox ::selection {
+  background: var(--reststroke-selection);
+}
+
+.reststroke-inbox a {
+  color: var(--reststroke-link);
+  text-underline-offset: 3px;
+}
+
+.reststroke-inbox a:hover {
+  color: var(--reststroke-link-hover);
+}
+
+.reststroke-inbox :focus-visible {
+  outline: 3px solid var(--reststroke-focus);
+  outline-offset: 2px;
+}
+
+.reststroke-inbox .reststroke-skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.reststroke-inbox .reststroke-skip:focus {
+  left: 8px;
+  top: 8px;
+  padding: 8px 12px;
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  max-width: var(--reststroke-page-width);
+  margin: 0 auto;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--reststroke-rule);
+}
+
+.reststroke-inbox .reststroke-product {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.reststroke-inbox .reststroke-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  flex: 1;
+}
+
+.reststroke-inbox .reststroke-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  color: var(--reststroke-muted);
+}
+
+.reststroke-inbox .reststroke-account form {
+  margin: 0;
+}
+
+.reststroke-inbox .reststroke-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reststroke-inbox .reststroke-tab[aria-current="page"] {
+  color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+.reststroke-inbox main {
+  max-width: var(--reststroke-page-width);
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.reststroke-inbox main > p {
+  max-width: var(--reststroke-text-width);
+}
+
+.reststroke-inbox h1,
+.reststroke-inbox h2 {
+  line-height: 1.25;
+}
+
+.reststroke-inbox table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox th,
+.reststroke-inbox td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--reststroke-rule);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox thead th {
+  color: var(--reststroke-label);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+}
+
+.reststroke-inbox tbody tr:hover {
+  background: var(--reststroke-hover);
+}
+
+.reststroke-inbox pre,
+.reststroke-inbox code {
+  font-family: var(--reststroke-mono);
+}
+
+.reststroke-inbox pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-above-rights {
+  color: var(--reststroke-red-text);
+}
+
+.reststroke-inbox .reststroke-messages {
+  display: grid;
+  gap: 8px;
+  max-width: var(--reststroke-page-width);
+  margin: 0 auto;
+  padding: 16px 24px 0;
+  list-style: none;
+}
+
+.reststroke-inbox .reststroke-banner {
+  padding: 14px 18px;
+  border: 1.5px solid var(--reststroke-ocre-border);
+  background: var(--reststroke-ocre-bg);
+  color: var(--reststroke-ocre-text);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-banner-error {
+  border-color: var(--reststroke-red-border);
+  background: var(--reststroke-red-bg);
+  color: var(--reststroke-red-text);
+}
+
+.reststroke-inbox .reststroke-banner-success {
+  border-color: var(--reststroke-green-border);
+  background: var(--reststroke-green-bg);
+  color: var(--reststroke-green-text);
+}
+
+.reststroke-inbox .reststroke-button {
+  padding: 8px 16px;
+  border: 1.5px solid var(--reststroke-ink);
+  border-radius: 4px;
+  background: var(--reststroke-ink);
+  color: var(--reststroke-paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-button-quiet {
+  background: transparent;
+  color: var(--reststroke-ink);
+}
+
+.reststroke-inbox label {
+  color: var(--reststroke-label);
+  font-weight: 700;
+}
+
+.reststroke-inbox textarea,
+.reststroke-inbox input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--reststroke-text-width);
+  padding: 8px 12px;
+  border: 1px solid var(--reststroke-field-rule);
+  background: var(--reststroke-field);
+  color: var(--reststroke-ink);
+  font: inherit;
+}
+
+.reststroke-inbox textarea {
+  background-image: repeating-linear-gradient(
+    transparent 0 23px,
+    var(--reststroke-field-rule) 23px 24px
+  );
+  line-height: 24px;
+}
+
+.reststroke-admin .reststroke-decision td,
+.reststroke-admin .reststroke-decision pre,
+.reststroke-admin .reststroke-wrap {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-admin .reststroke-decision pre,
+.reststroke-admin .reststroke-wrap {
+  white-space: pre-wrap;
+}

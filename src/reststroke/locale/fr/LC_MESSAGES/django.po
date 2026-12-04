@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 13:56+0000\n"
+"POT-Creation-Date: 2026-12-04 13:21+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -749,6 +749,16 @@ msgstr "Retour à l'outil"
 
 msgid "I read the definition: mark the tool reviewed"
 msgstr "J'ai lu la définition : marquer l'outil comme revu"
+
+msgid "Skip to the content"
+msgstr "Aller au contenu"
+
+#, python-format
+msgid "Signed in: %(name)s"
+msgstr "Connecté : %(name)s"
+
+msgid "Sign out"
+msgstr "Se déconnecter"
 
 msgid "Why the call waits"
 msgstr "Pourquoi l'appel attend"

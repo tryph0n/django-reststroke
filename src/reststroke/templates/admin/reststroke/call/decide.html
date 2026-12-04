@@ -1,5 +1,9 @@
 {% extends "admin/base_site.html" %}
-{% load i18n %}
+{% load i18n static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'reststroke/reststroke.css' %}">{% endblock %}
+
+{% block bodyclass %}{{ block.super }} reststroke-admin{% endblock %}
 
 {% block breadcrumbs %}
 <ol class="breadcrumbs">

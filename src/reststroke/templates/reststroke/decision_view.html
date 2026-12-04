@@ -9,10 +9,6 @@
 <p><a href="{{ rule_url }}">{% blocktranslate with rule=decision_view.rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a></p>
 {% endif %}
 {% endif %}
-<style>
-  .reststroke-decision td { overflow-wrap: anywhere; }
-  .reststroke-decision pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-</style>
 <table class="reststroke-decision">
   <tbody>
     {% for label, text in decision_view.identity_rows %}

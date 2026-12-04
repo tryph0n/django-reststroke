@@ -1,0 +1,43 @@
+{% load i18n static %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}reststroke{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'reststroke/reststroke.css' %}">
+{% block extra_head %}{% endblock %}
+</head>
+<body class="reststroke-inbox">
+<a class="reststroke-skip" href="#reststroke-main">{% translate "Skip to the content" %}</a>
+{% block header %}
+<header class="reststroke-header">
+  <span class="reststroke-product">reststroke</span>
+  <nav class="reststroke-nav">{% block nav %}{% endblock %}</nav>
+  <div class="reststroke-account">
+  {% block account %}
+    {% if request.user.is_authenticated %}
+    <span>{% blocktranslate with name=request.user.get_username %}Signed in: {{ name }}{% endblocktranslate %}</span>
+    {% endif %}
+    {% url 'logout' as logout_url %}
+    {% if logout_url %}
+    <form method="post" action="{{ logout_url }}">
+      {% csrf_token %}
+      <button type="submit" class="reststroke-button reststroke-button-quiet">{% translate "Sign out" %}</button>
+    </form>
+    {% endif %}
+  {% endblock %}
+  </div>
+</header>
+{% endblock %}
+{% block messages %}
+{% if messages %}
+<ul class="reststroke-messages">
+  {% for message in messages %}<li class="reststroke-banner reststroke-banner-{{ message.level_tag }}">{{ message }}</li>{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
+<main id="reststroke-main">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>
