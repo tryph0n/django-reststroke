@@ -19,7 +19,7 @@ from django.utils.html import escape
 from gate_keys import gate_client
 from tools import reviewed_tool, staff
 
-from reststroke.decision_view import build_decision_view
+from reststroke.decision_view import argument_rows, build_decision_view
 from reststroke.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
@@ -211,13 +211,14 @@ def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
             "docs",
             "search",
             "requester",
-            "message-4c1d",
             "justification-9e2b",
             "evidence-5a7f",
             "14 mars 2036 23:30",
         ):
             assert f"<td>{text}</td>" in page
         assert f"<pre>{exact}</pre>" in page
+        assert '<p class="reststroke-message">message-4c1d</p>' in page
+        assert "<td>message-4c1d</td>" not in page
         assert page_fingerprint(response) == call.compute_fingerprint()
         assert ('name="reason"' in page) is (url == refuse_url(call))
 
@@ -759,12 +760,83 @@ def test_a_long_text_is_in_the_page_in_full(call, decider):
     assert f"<td>{'x' * 10_000}</td>" in page
 
 
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        ({"k": "a\nb"}, [("k", "a\nb")]),
+        ({"k": ""}, [("k", '""')]),
+        (
+            {"n": 12.5, "t": True, "z": None},
+            [("n", "12.5"), ("t", "true"), ("z", "null")],
+        ),
+        ({"o": {"z": 1, "a": [1, "é"]}}, [("o", '{"a":[1,"é"],"z":1}')]),
+        ({"l": [3, "x"]}, [("l", '[3,"x"]')]),
+        ({"b": 1, "a": 2}, [("a", "2"), ("b", "1")]),
+        ({"k\u202e": "v\x01"}, [("k\\u202e", "v\\u0001")]),
+        ({"a": 1, "a\u200b": 2}, [("a", "1"), ("a\\u200b", "2")]),
+        ({"k": "x" * 10_000}, [("k", "x" * 10_000)]),
+        ({}, []),
+        (None, []),
+    ],
+    ids=[
+        "line-feed",
+        "empty-string",
+        "scalars",
+        "nested-object",
+        "list",
+        "sorted-keys",
+        "hidden-in-key-and-value",
+        "keys-told-apart",
+        "whole-value",
+        "no-argument",
+        "null",
+    ],
+)
+def test_the_argument_rows_show_one_row_per_key_with_the_whole_value(
+    arguments, expected
+):
+    assert argument_rows(arguments) == expected
+
+
+def test_the_arguments_show_as_rows_and_as_the_same_indented_json_as_before(
+    known, decider
+):
+    arguments = {"b": "x\ny", "a": {"z": [1]}, "e": ""}
+    call = arrive(known)
+    Call.objects.filter(pk=call.pk).update(arguments=arguments)
+    call.refresh_from_db()
+    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
+    expected = escape(
+        json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
+    )
+    for url in (accept_url(call), refuse_url(call)):
+        page = client_of(decider).get(url).content.decode()
+        assert "<summary>Arguments en JSON indenté</summary>" in page
+        details = page.partition("<details>")[2].partition("</details>")[0]
+        assert f"<pre>{expected}</pre>" in details
+        assert "<tr><th>b</th><td>x<br>y</td></tr>" in page
+        assert "<tr><th>e</th><td>&quot;&quot;</td></tr>" in page
+    assert build_decision_view(call).arguments == json.dumps(
+        arguments, ensure_ascii=False, indent=2, sort_keys=True
+    )
+
+
+@pytest.mark.parametrize(
+    ("evidence", "shown"), [("", True), ("proof-1f", False)], ids=["empty", "given"]
+)
+def test_empty_evidence_says_the_agent_cites_none(call, decider, evidence, shown):
+    set_text(call, "evidence", evidence)
+    page = client_of(decider).get(accept_url(call)).content.decode()
+    assert ("L’agent ne cite aucune preuve." in page) is shown
+
+
 def test_the_texts_of_the_agent_are_labelled_apart_from_the_message_of_the_requester(
     call, decider
 ):
     page = client_of(decider).get(accept_url(call)).content.decode()
     before, _, agent_part = page.partition("<h2>Texte de l’agent</h2>")
-    assert "<th>message du demandeur</th>" in before
+    assert "Message du demandeur, transmis par l’agent" in before
+    assert "Message du demandeur" not in agent_part
     assert "<th>justification</th>" in agent_part
     assert "<th>preuves (citées par l’agent, non vérifiées)</th>" in agent_part
 

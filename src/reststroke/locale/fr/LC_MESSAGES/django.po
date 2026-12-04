@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 15:08+0000\n"
+"POT-Creation-Date: 2026-12-04 15:22+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -763,6 +763,9 @@ msgstr "Connecté : %(name)s"
 msgid "Sign out"
 msgstr "Se déconnecter"
 
+msgid "The requester has no right to call this tool themselves."
+msgstr "Le demandeur n’a pas le droit d’appeler cet outil lui-même."
+
 msgid "Why the call waits"
 msgstr "Pourquoi l'appel attend"
 
@@ -770,8 +773,45 @@ msgstr "Pourquoi l'appel attend"
 msgid "Open rule %(rule)s"
 msgstr "Ouvrir la règle %(rule)s"
 
+msgid "Compare the request and the call"
+msgstr "Comparez la demande et l’appel"
+
+msgid "Both come from the agent."
+msgstr "Les deux viennent de l’agent."
+
+msgid "Message of the requester, sent by the agent"
+msgstr "Message du demandeur, transmis par l’agent"
+
+msgid "Not verified"
+msgstr "Non vérifié"
+
+#, python-format
+msgid "Call of the agent · %(tool)s"
+msgstr "Appel de l’agent · %(tool)s"
+
+msgid "What goes out if you accept"
+msgstr "Ce qui part si vous acceptez"
+
+msgid "No argument."
+msgstr "Aucun argument."
+
+msgid "Arguments as indented JSON"
+msgstr "Arguments en JSON indenté"
+
 msgid "Text of the agent"
 msgstr "Texte de l’agent"
+
+msgid "Written by the agent · not verified"
+msgstr "Écrit par l’agent · non vérifié"
+
+msgid "The agent claims what follows. This text may be false or empty."
+msgstr "L’agent affirme ce qui suit. Ce texte peut être faux ou vide."
+
+msgid "The agent cites no evidence."
+msgstr "L’agent ne cite aucune preuve."
+
+msgid "Details of the call"
+msgstr "Détails de l’appel"
 
 msgid "Earlier refusals of this tool in this session"
 msgstr "Refus précédents de cet outil dans cette session"

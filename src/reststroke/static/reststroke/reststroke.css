@@ -20,6 +20,8 @@
   --reststroke-ocre-border: oklch(0.66 0.11 78);
   --reststroke-ocre-text: oklch(0.36 0.08 70);
   --reststroke-ocre-bg: oklch(0.945 0.05 88);
+  --reststroke-hatch-dark: oklch(0.948 0.01 85);
+  --reststroke-hatch-light: oklch(0.968 0.01 85);
   --reststroke-field: oklch(0.995 0.003 85);
   --reststroke-field-rule: oklch(0.86 0.018 80);
   --reststroke-sans: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", sans-serif;
@@ -259,4 +261,103 @@
   color: var(--reststroke-label);
   font: 0.8125rem var(--reststroke-sans);
   text-transform: uppercase;
+}
+
+.reststroke-inbox .reststroke-sections,
+.reststroke-admin .reststroke-sections {
+  margin: 0;
+  padding-left: 1.5em;
+}
+
+.reststroke-inbox .reststroke-sections > li,
+.reststroke-admin .reststroke-sections > li {
+  margin: 0 0 24px;
+}
+
+.reststroke-inbox .reststroke-compare,
+.reststroke-admin .reststroke-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.reststroke-inbox .reststroke-compare-side,
+.reststroke-admin .reststroke-compare-side {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.reststroke-inbox .reststroke-compare h3,
+.reststroke-admin .reststroke-compare h3 {
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+}
+
+.reststroke-inbox .reststroke-tag,
+.reststroke-admin .reststroke-tag {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.reststroke-inbox .reststroke-message,
+.reststroke-admin .reststroke-message {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dotted;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-message {
+  border-color: var(--reststroke-dotted);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--reststroke-hatch-dark) 0 5px,
+    var(--reststroke-hatch-light) 5px 10px
+  );
+  font-family: var(--reststroke-serif);
+}
+
+.reststroke-admin .reststroke-message {
+  border-color: var(--border-color);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--darkened-bg) 0 5px,
+    var(--body-bg) 5px 10px
+  );
+  font-family: Georgia, serif;
+}
+
+.reststroke-inbox .reststroke-agent-text {
+  border: 1px dotted var(--reststroke-dotted);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--reststroke-hatch-dark) 0 5px,
+    var(--reststroke-hatch-light) 5px 10px
+  );
+}
+
+.reststroke-admin .reststroke-agent-text {
+  border: 1px dotted var(--border-color);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--darkened-bg) 0 5px,
+    var(--body-bg) 5px 10px
+  );
+}
+
+.reststroke-inbox .reststroke-arguments td {
+  font-family: var(--reststroke-mono);
+}
+
+.reststroke-admin .reststroke-arguments td {
+  font-family: var(--font-family-monospace);
+}
+
+.reststroke-inbox .reststroke-compare details,
+.reststroke-admin .reststroke-compare details {
+  margin-top: 8px;
 }
