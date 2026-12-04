@@ -7,3 +7,4 @@ Each page records one decision: its context, the decision, its reasons and its c
 - [ADR-003: Storage of agents, tools, calls, decisions and audit](003-crossroads-storage.md): the models of the crossroads, the five statuses of a call and the append-only audit.
 - [ADR-004: Interface between a gate and reststroke](004-gate-interface.md): the HTTP interface between a gate and reststroke: the keys, the answers, the forward, the outcome and the tool report.
 - [ADR-005: Known flaws in pinned actions and in base images](005-actions-and-base-images.md): a person runs the online audits of zizmor before each release, for the actions pinned by SHA; the base images are not watched.
+- [ADR-006: Screens of the person who decides](006-decider-screens.md): the base template and one style sheet of the inbox pages, no script, no security header set by reststroke, and the Content-Security-Policy of the demo.

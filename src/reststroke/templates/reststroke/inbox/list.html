@@ -1,17 +1,9 @@
-{% load i18n %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
-<html lang="{{ LANGUAGE_CODE }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% translate "Calls to decide" %}</title>
-</head>
-<body>
-<main>
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Calls to decide" %}{% endblock %}
+{% block content %}
 <h1>{% translate "Calls to decide" %}</h1>
 {% if rows %}
-<style>
-  .reststroke-calls td { overflow-wrap: anywhere; }
-</style>
 <table class="reststroke-calls">
   <thead>
     <tr>
@@ -41,6 +33,4 @@
 {% else %}
 <p>{% translate "No call waits for your decision." %}</p>
 {% endif %}
-</main>
-</body>
-</html>
+{% endblock %}
