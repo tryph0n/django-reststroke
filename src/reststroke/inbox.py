@@ -1,6 +1,7 @@
 """The views of the inbox (see ``reststroke.inbox_urls``)."""
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -14,9 +15,11 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
 
+from reststroke.arrivals import refusal_of
 from reststroke.decision_messages import (
     DECISION_DONE,
     DECISION_MESSAGES,
@@ -36,10 +39,12 @@ from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
+    can_decide_any,
     decision_refusal,
 )
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden
+from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.reasons import reason_label
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
@@ -104,7 +109,7 @@ def _decide(
         form = RefusalForm(request.POST)
         if not form.is_valid():
             messages.error(request, form.errors["reason"][0])
-            return HttpResponseRedirect(page_url)
+            return _show(request, call, form)
         reason = form.cleaned_data["reason"]
     posted = request.POST.get("fingerprint", "")
     try:
@@ -130,23 +135,134 @@ def _accept_blocked(call: Call, fingerprint: str) -> str:
     return ""
 
 
-def _show(request: HttpRequest, call: Call) -> HttpResponse:
+@dataclass(frozen=True)
+class Closing:
+    """What the page of a closed call says about how it was closed.
+
+    Attributes:
+        outcome: ``ACCEPTED`` or ``REFUSED`` when the last decision gave the
+            status of the call, else "" (no stamp, no person, no time).
+        by: Who decided: the user name, with "(you)" for the reader, or
+            "rule <number>"; "" when ``outcome`` is "".
+        at: The time of that decision, or None.
+        reason: For a refused call, the reason that the gate got with "no", in
+            its visible form: the text that a person wrote, or the label of a
+            stored code (a code with no label as is); None for any other call.
+    """
+
+    outcome: str
+    by: str
+    at: datetime | None
+    reason: str | None
+
+
+_CLOSING_OUTCOME = {
+    CallStatus.ACCEPTED: ACCEPTED,
+    CallStatus.FORWARDED: ACCEPTED,
+    CallStatus.REFUSED: REFUSED,
+}
+
+
+def closing_of(call: Call, user: AbstractUser) -> Closing:
+    """Return how a closed call was closed, as the page of the call shows it.
+
+    The closing decision is the last decision of the call when its outcome gave
+    the status: an acceptance for an accepted or forwarded call, a refusal for a
+    refused call. An expired call has none, and nor has a call refused at
+    arrival or before the forward, which no rule and no person decided. An
+    accepted call that changes waits again and keeps its acceptance, so the last
+    decision of an expired or refused call can be an acceptance that did not
+    close it.
+
+    The reason of a refused call comes from ``refusal_of()``. A person wrote the
+    reason of a refusal by a person; the reason of any other refusal is a stored
+    code, which shows as its label (a code with no label shows as is).
+
+    Args:
+        call: A call that is not pending, with its ``decisions`` readable.
+        user: The person who reads the page.
+    """
+    last = call.decisions.all().last()
+    closing = last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status)
+    reason = None
+    if call.status == CallStatus.REFUSED:
+        text, _moment = refusal_of(call)
+        by_person = closing and last.decided_by_id is not None
+        reason = "\n".join(show_lines(text if by_person else reason_label(text)))
+    if not closing:
+        return Closing(outcome="", by="", at=None, reason=reason)
+    if last.decided_by_id is None:
+        by = gettext("rule %(rule)s") % {"rule": last.rule}
+    else:
+        name = show_hidden(last.decided_by.get_username())
+        by = (
+            gettext("%(name)s (you)") % {"name": name}
+            if last.decided_by_id == user.pk
+            else name
+        )
+    return Closing(outcome=last.outcome, by=by, at=last.decided_at, reason=reason)
+
+
+@dataclass(frozen=True)
+class NextCall:
+    """The oldest other call that the person may decide, for the "Next call" link.
+
+    Attributes:
+        call: The call, with its requester loaded.
+        tool: The server and the name of the tool, in their visible form.
+        url: The decision page of the call.
+    """
+
+    call: Call
+    tool: str
+    url: str
+
+
+def _refusal_form(form: RefusalForm | None) -> RefusalForm:
+    """Return the form of the page, its field linked to its warning and error."""
+    form = form or RefusalForm()
+    ids = "reason-help reason-error" if form.errors else "reason-help"
+    form.fields["reason"].widget.attrs["aria-describedby"] = ids
+    return form
+
+
+def _show(
+    request: HttpRequest, call: Call, form: RefusalForm | None = None
+) -> HttpResponse:
     pending = call.status == CallStatus.PENDING
     fingerprint = call.compute_fingerprint()
+    decidable = decidable_calls(request.user)
+    following = next((other for other in decidable if other.pk != call.pk), None)
     return render(
         request,
         "reststroke/inbox/decision.html",
         {
             "call": call,
+            "call_label": show_hidden(str(call)),
             "decision_view": build_decision_view(call),
             "pending": pending,
             "status": call.get_status_display(),
+            "closing": None if pending else closing_of(call, request.user),
+            "deadline_passed": call.deadline_passed(),
+            "next_call": (
+                None
+                if following is None
+                else NextCall(
+                    call=following,
+                    tool=show_hidden(f"{following.server_name}/{following.tool_name}"),
+                    url=reverse("reststroke_inbox:decision", args=[following.pk]),
+                )
+            ),
             "not_pending_message": DECISION_MESSAGES[ALREADY_DECIDED],
             "accept_blocked": _accept_blocked(call, fingerprint),
             "fingerprint": fingerprint,
-            "refusal_form": RefusalForm(),
+            "refusal_form": _refusal_form(form),
             "accept_url": reverse("reststroke_inbox:accept", args=[call.pk]),
             "refuse_url": reverse("reststroke_inbox:refuse", args=[call.pk]),
+            "list_url": reverse("reststroke_inbox:list"),
+            "tabs": inbox_tabs(
+                request.user, "reststroke_inbox:decision", len(decidable)
+            ),
         },
     )
 
@@ -159,6 +275,8 @@ class ListedCall:
         call: The call, with its agent, requester and tool already loaded.
         tool: The server and the name of the tool, with each hidden character
             shown as a visible escape.
+        message: The message of the requester, with each hidden character shown
+            as a visible escape; its line feeds stay.
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         url: The decision page of the call.
@@ -166,6 +284,7 @@ class ListedCall:
 
     call: Call
     tool: str
+    message: str
     above_rights: str
     url: str
 
@@ -196,6 +315,47 @@ def decidable_calls(user: AbstractUser) -> list[Call]:
     return decidable
 
 
+@dataclass(frozen=True)
+class InboxTab:
+    """One tab of the navigation of the inbox pages.
+
+    Attributes:
+        label: The text of the tab.
+        url: The page of the tab.
+        current: Whether the page that shows the tabs is this one.
+    """
+
+    label: str
+    url: str
+    current: bool
+
+
+def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTab]:
+    """Return the tabs that the user sees, for the nav block of the base template.
+
+    Each inbox view calls this with the pending calls that it already loaded, so
+    the count costs no query. The tab "Calls to decide" shows only to a person
+    who may decide the calls to at least one tool: any other person has no call
+    to decide. Later pages add their tabs here.
+
+    Args:
+        user: The logged-in person.
+        current: The name of the URL of the page that shows the tabs.
+        to_decide: The number of calls that the user may decide
+            (``decidable_calls()``).
+    """
+    tabs = []
+    if can_decide_any(user):
+        tabs.append(
+            InboxTab(
+                label=f"{gettext('Calls to decide')} ({to_decide})",
+                url=reverse("reststroke_inbox:list"),
+                current=current == "reststroke_inbox:list",
+            )
+        )
+    return tabs
+
+
 @login_required
 @require_http_methods(["GET", "HEAD"])
 def call_list(request: HttpRequest) -> HttpResponse:
@@ -207,10 +367,12 @@ def call_list(request: HttpRequest) -> HttpResponse:
     Args:
         request: The request of a logged-in person.
     """
+    calls = decidable_calls(request.user)
     rows = [
         ListedCall(
             call=call,
             tool=show_hidden(f"{call.server_name}/{call.tool_name}"),
+            message="\n".join(show_lines(call.requester_message)),
             above_rights=(
                 str(Call.RightsClass.ABOVE.label)
                 if call.rights_class == Call.RightsClass.ABOVE
@@ -218,6 +380,7 @@ def call_list(request: HttpRequest) -> HttpResponse:
             ),
             url=reverse("reststroke_inbox:decision", args=[call.pk]),
         )
-        for call in decidable_calls(request.user)
+        for call in calls
     ]
-    return render(request, "reststroke/inbox/list.html", {"rows": rows})
+    tabs = inbox_tabs(request.user, "reststroke_inbox:list", len(calls))
+    return render(request, "reststroke/inbox/list.html", {"rows": rows, "tabs": tabs})

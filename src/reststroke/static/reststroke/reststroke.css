@@ -20,6 +20,8 @@
   --reststroke-ocre-border: oklch(0.66 0.11 78);
   --reststroke-ocre-text: oklch(0.36 0.08 70);
   --reststroke-ocre-bg: oklch(0.945 0.05 88);
+  --reststroke-hatch-dark: oklch(0.948 0.01 85);
+  --reststroke-hatch-light: oklch(0.968 0.01 85);
   --reststroke-field: oklch(0.995 0.003 85);
   --reststroke-field-rule: oklch(0.86 0.018 80);
   --reststroke-sans: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", sans-serif;
@@ -127,6 +129,7 @@
 .reststroke-inbox h1,
 .reststroke-inbox h2 {
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .reststroke-inbox table {
@@ -199,6 +202,7 @@
 }
 
 .reststroke-inbox .reststroke-button {
+  min-height: 44px;
   padding: 8px 16px;
   border: 1.5px solid var(--reststroke-ink);
   border-radius: 4px;
@@ -247,4 +251,245 @@
 .reststroke-admin .reststroke-decision pre,
 .reststroke-admin .reststroke-wrap {
   white-space: pre-wrap;
+}
+
+.reststroke-inbox .reststroke-request {
+  max-width: 400px;
+  margin: 4px 0 0;
+  font-family: var(--reststroke-serif);
+}
+
+.reststroke-inbox .reststroke-request-label {
+  color: var(--reststroke-label);
+  font: 0.8125rem var(--reststroke-sans);
+  text-transform: uppercase;
+}
+
+.reststroke-inbox .reststroke-sections,
+.reststroke-admin .reststroke-sections {
+  margin: 0;
+  padding-left: 1.5em;
+}
+
+.reststroke-inbox .reststroke-sections > li,
+.reststroke-admin .reststroke-sections > li {
+  margin: 0 0 24px;
+}
+
+.reststroke-inbox .reststroke-compare,
+.reststroke-admin .reststroke-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.reststroke-inbox .reststroke-compare-side,
+.reststroke-admin .reststroke-compare-side {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.reststroke-inbox .reststroke-compare h3,
+.reststroke-admin .reststroke-compare h3 {
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-tag,
+.reststroke-admin .reststroke-tag {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.reststroke-inbox .reststroke-message,
+.reststroke-admin .reststroke-message {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dotted;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-message {
+  border-color: var(--reststroke-dotted);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--reststroke-hatch-dark) 0 5px,
+    var(--reststroke-hatch-light) 5px 10px
+  );
+  font-family: var(--reststroke-serif);
+}
+
+.reststroke-admin .reststroke-message {
+  border-color: var(--border-color);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--darkened-bg) 0 5px,
+    var(--body-bg) 5px 10px
+  );
+  font-family: Georgia, serif;
+}
+
+.reststroke-inbox .reststroke-agent-text {
+  border: 1px dotted var(--reststroke-dotted);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--reststroke-hatch-dark) 0 5px,
+    var(--reststroke-hatch-light) 5px 10px
+  );
+}
+
+.reststroke-admin .reststroke-agent-text {
+  border: 1px dotted var(--border-color);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--darkened-bg) 0 5px,
+    var(--body-bg) 5px 10px
+  );
+}
+
+.reststroke-inbox .reststroke-arguments td {
+  font-family: var(--reststroke-mono);
+}
+
+.reststroke-admin .reststroke-arguments td {
+  font-family: var(--font-family-monospace);
+}
+
+.reststroke-inbox .reststroke-compare details,
+.reststroke-admin .reststroke-compare details {
+  margin-top: 8px;
+}
+
+.reststroke-inbox .reststroke-arguments th {
+  min-width: 10ch;
+}
+
+.reststroke-inbox .reststroke-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--reststroke-muted);
+}
+
+.reststroke-inbox .reststroke-breadcrumb li + li::before {
+  content: "/";
+  margin-right: 8px;
+}
+
+.reststroke-inbox .reststroke-status {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1.5px solid currentcolor;
+  border-radius: 4px;
+  font: 0.875rem/1.5 var(--reststroke-sans);
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.reststroke-inbox .reststroke-status-pending {
+  color: var(--reststroke-ocre-text);
+}
+
+.reststroke-inbox .reststroke-status-accepted,
+.reststroke-inbox .reststroke-status-forwarded {
+  color: var(--reststroke-green-text);
+}
+
+.reststroke-inbox .reststroke-status-refused {
+  color: var(--reststroke-red-text);
+}
+
+.reststroke-inbox .reststroke-decision-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.reststroke-inbox .reststroke-decision-main {
+  flex: 3 1 36rem;
+  min-width: 0;
+}
+
+.reststroke-inbox .reststroke-panel {
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  border: 1px solid var(--reststroke-rule);
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-panel h2,
+.reststroke-inbox .reststroke-panel h3 {
+  margin: 0 0 8px;
+  font-size: 1.0625rem;
+}
+
+.reststroke-inbox .reststroke-panel h3 {
+  margin-top: 24px;
+  font-size: 0.9375rem;
+}
+
+.reststroke-inbox .reststroke-panel form {
+  margin: 0 0 24px;
+}
+
+.reststroke-inbox .reststroke-panel form p {
+  margin: 8px 0;
+}
+
+.reststroke-inbox .reststroke-panel .reststroke-button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.reststroke-inbox .reststroke-panel textarea {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.reststroke-inbox .reststroke-field-error {
+  color: var(--reststroke-red-text);
+  font-weight: 700;
+}
+
+.reststroke-inbox textarea[aria-invalid="true"] {
+  border: 2px solid var(--reststroke-red-border);
+}
+
+.reststroke-inbox .reststroke-stamp {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 16px;
+  border: 3px solid currentcolor;
+  border-radius: 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.reststroke-inbox .reststroke-stamp-accepted {
+  background: var(--reststroke-green-bg);
+  color: var(--reststroke-green-text);
+}
+
+.reststroke-inbox .reststroke-stamp-refused {
+  background: var(--reststroke-red-bg);
+  color: var(--reststroke-red-text);
+}
+
+.reststroke-inbox .reststroke-reason {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

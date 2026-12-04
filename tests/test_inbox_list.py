@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -9,6 +10,7 @@ from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from test_inbox_decision import arrive, client_of, person, url
 from tools import reviewed_tool
 
@@ -173,3 +175,76 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_calls(
         arrive(known)
 
     assert count() == one
+
+
+def page_of(user, settings):
+    settings.LANGUAGE_CODE = "en"
+    response = client_of(user).get(reverse("reststroke_inbox:list"))
+    return response.content.decode()
+
+
+def test_each_row_shows_the_message_of_the_requester_in_its_visible_form(
+    known, decider
+):
+    message = "first" + chr(0x202E) + "line\nsecond line"
+    call = arrive(known)
+    Call.objects.filter(pk=call.pk).update(requester_message=message)
+
+    rows = listed(decider)
+    page = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()
+
+    assert rows[0].message == "first\\u202eline\nsecond line"
+    assert chr(0x202E) not in page
+    assert "first\\u202eline<br>second line" in page
+
+
+def test_the_time_left_shows_under_the_deadline_of_a_call_that_has_one(
+    known, decider, settings
+):
+    with_deadline = arrive(known)
+    arrive(known)
+    Call.objects.filter(pk=with_deadline.pk).update(
+        deadline=timezone.now() + timedelta(hours=5, minutes=30)
+    )
+    Call.objects.exclude(pk=with_deadline.pk).update(deadline=None)
+
+    page = page_of(decider, settings)
+
+    assert page.count(" left") == 1
+    assert "5\xa0hours" in page
+
+
+@pytest.mark.parametrize(
+    ("count", "summary"),
+    [
+        (0, "The pending calls that you may decide."),
+        (1, "1 call waits for your decision · oldest first."),
+        (3, "3 calls wait for your decision · oldest first."),
+    ],
+)
+def test_the_summary_gives_the_number_of_calls_and_the_empty_state(
+    known, decider, settings, count, summary
+):
+    for _ in range(count):
+        arrive(known)
+
+    page = page_of(decider, settings)
+
+    assert summary in page
+    assert ("No call waits for your decision." in page) is (count == 0)
+
+
+def test_the_tab_shows_the_count_to_a_person_who_may_decide_and_not_to_another(
+    known, decider, settings
+):
+    arrive(known)
+    arrive(known)
+
+    page = page_of(decider, settings)
+
+    assert re.search(
+        r'<a class="reststroke-tab" href="[^"]*" aria-current="page">'
+        r"Calls to decide \(2\)</a>",
+        page,
+    )
+    assert "reststroke-tab" not in page_of(person("viewer"), settings)

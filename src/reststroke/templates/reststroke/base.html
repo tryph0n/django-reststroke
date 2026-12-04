@@ -12,7 +12,7 @@
 {% block header %}
 <header class="reststroke-header">
   <span class="reststroke-product">reststroke</span>
-  <nav class="reststroke-nav">{% block nav %}{% endblock %}</nav>
+  <nav class="reststroke-nav">{% block nav %}{% if tabs %}<ul class="reststroke-tabs">{% for tab in tabs %}<li><a class="reststroke-tab" href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a></li>{% endfor %}</ul>{% endif %}{% endblock %}</nav>
   <div class="reststroke-account">
   {% block account %}
     {% if request.user.is_authenticated %}
@@ -32,7 +32,7 @@
 {% block messages %}
 {% if messages %}
 <ul class="reststroke-messages">
-  {% for message in messages %}<li class="reststroke-banner reststroke-banner-{{ message.level_tag }}">{{ message }}</li>{% endfor %}
+  {% for message in messages %}<li class="reststroke-banner reststroke-banner-{{ message.level_tag }}" role="{% if message.level_tag == "error" or message.level_tag == "warning" %}alert{% else %}status{% endif %}">{{ message }}</li>{% endfor %}
 </ul>
 {% endif %}
 {% endblock %}

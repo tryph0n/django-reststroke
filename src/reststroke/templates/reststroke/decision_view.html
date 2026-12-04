@@ -1,43 +1,86 @@
 {% load i18n %}
+{% if decision_view.sends_data_out %}
+<p class="reststroke-above-rights"><strong>{% translate 'Marked "sends data out"' %}</strong></p>
+{% endif %}
 {% if decision_view.above_rights %}
-<p class="reststroke-above-rights"><strong>{{ decision_view.above_rights }}</strong></p>
+<p class="reststroke-above-rights"><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester has no right to call this tool themselves." %}</p>
 {% endif %}
-{% if decision_view.why_it_waits %}
-<h2>{% translate "Why the call waits" %}</h2>
-<p>{{ decision_view.why_it_waits }}</p>
-{% if rule_url %}
-<p><a href="{{ rule_url }}">{% blocktranslate with rule=decision_view.rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a></p>
-{% endif %}
-{% endif %}
-<table class="reststroke-decision">
-  <tbody>
-    {% for label, text in decision_view.identity_rows %}
-    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
-    {% endfor %}
-    {% for label, text in decision_view.rows %}
-    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
-    {% endfor %}
-    <tr><th>{% translate "arguments" %}</th><td><pre>{{ decision_view.arguments }}</pre></td></tr>
-  </tbody>
-</table>
-<h2>{% translate "Text of the agent" %}</h2>
-<table class="reststroke-decision">
-  <tbody>
-    {% for label, text in decision_view.agent_rows %}
-    <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% if decision_view.earlier_refusals %}
-<h2>{% translate "Earlier refusals of this tool in this session" %}</h2>
-<table class="reststroke-decision">
-  <thead>
-    <tr><th>{% translate "time" %}</th><th>{% translate "reason" %}</th></tr>
-  </thead>
-  <tbody>
-    {% for moment, reason in decision_view.earlier_refusals %}
-    <tr><td>{{ moment }}</td><td>{{ reason|linebreaksbr }}</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% endif %}
+<ol class="reststroke-sections">
+  {% if decision_view.why_it_waits %}
+  <li>
+    <h2>{% translate "Why the call waits" %}</h2>
+    <p>{{ decision_view.why_it_waits }}</p>
+    {% if rule_url %}
+    <p><a href="{{ rule_url }}">{% blocktranslate with rule=decision_view.rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a></p>
+    {% endif %}
+  </li>
+  {% endif %}
+  <li>
+    <h2>{% translate "Compare the request and the call" %}</h2>
+    <p>{% translate "Both come from the agent." %}</p>
+    <div class="reststroke-compare">
+      <section class="reststroke-compare-side">
+        <h3>{% translate "Message of the requester, sent by the agent" %} <span class="reststroke-tag">{% translate "Not verified" %}</span></h3>
+        <p class="reststroke-message">{{ decision_view.requester_message|linebreaksbr }}</p>
+      </section>
+      <section class="reststroke-compare-side">
+        <h3>{% blocktranslate with tool=decision_view.call_name %}Call of the agent · {{ tool }}{% endblocktranslate %} <span class="reststroke-tag">{% translate "What goes out if you accept" %}</span></h3>
+        {% if decision_view.argument_rows %}
+        <table class="reststroke-decision reststroke-arguments">
+          <tbody>
+            {% for key, text in decision_view.argument_rows %}
+            <tr><th>{{ key }}</th><td>{{ text|linebreaksbr }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p>{% translate "No argument." %}</p>
+        {% endif %}
+        <details>
+          <summary>{% translate "Arguments as indented JSON" %}</summary>
+          <pre>{{ decision_view.arguments }}</pre>
+        </details>
+      </section>
+    </div>
+  </li>
+  <li>
+    <h2>{% translate "Text of the agent" %}</h2>
+    <p><span class="reststroke-tag">{% translate "Written by the agent · not verified" %}</span> {% translate "The agent claims what follows. This text may be false or empty." %}</p>
+    <table class="reststroke-decision reststroke-agent-text">
+      <tbody>
+        {% for label, text in decision_view.agent_rows %}
+        {# The last row is the evidence: an empty one says so. #}
+        <tr><th>{{ label }}</th><td>{% if text %}{{ text|linebreaksbr }}{% elif forloop.last %}{% translate "The agent cites no evidence." %}{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </li>
+  <li>
+    <h2>{% translate "Details of the call" %}</h2>
+    <table class="reststroke-decision">
+      <tbody>
+        {% for label, text in decision_view.identity_rows %}
+        <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
+        {% endfor %}
+        {% for label, text in decision_view.rows %}
+        <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </li>
+  {% if decision_view.earlier_refusals %}
+  <li>
+    <h2>{% translate "Earlier refusals of this tool in this session" %}</h2>
+    <table class="reststroke-decision">
+      <thead>
+        <tr><th>{% translate "time" %}</th><th>{% translate "reason" %}</th></tr>
+      </thead>
+      <tbody>
+        {% for moment, reason in decision_view.earlier_refusals %}
+        <tr><td>{{ moment }}</td><td>{{ reason|linebreaksbr }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </li>
+  {% endif %}
+</ol>

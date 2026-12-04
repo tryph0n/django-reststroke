@@ -1,32 +1,62 @@
 {% extends "reststroke/base.html" %}
 {% load i18n %}
-{% block title %}{{ call }}{% endblock %}
+{% block title %}{{ call_label }}{% endblock %}
 {% block content %}
-<h1>{% block heading %}{{ call }}{% endblock %}</h1>
-{% include "reststroke/decision_view.html" %}
-{% block controls %}
-{% if pending %}
-{% if accept_blocked %}
-<p>{{ accept_blocked }}</p>
-{% else %}
-<form method="post" action="{{ accept_url }}">
-  {% csrf_token %}
-  <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-  <input type="submit" class="reststroke-button" value="{% translate "Accept this call" %}">
-</form>
-{% endif %}
-<form method="post" action="{{ refuse_url }}">
-  {% csrf_token %}
-  <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-  <p>
-    {{ refusal_form.reason.label_tag }}
-    {{ refusal_form.reason }}
-  </p>
-  <p>{{ refusal_form.reason.help_text }}</p>
-  <input type="submit" class="reststroke-button" value="{% translate "Refuse this call" %}">
-</form>
-{% else %}
-<p>{{ not_pending_message }} {% blocktranslate %}Status: {{ status }}.{% endblocktranslate %}</p>
-{% endif %}
-{% endblock %}
+<nav>
+  <ol class="reststroke-breadcrumb">
+    <li><a href="{{ list_url }}">{% translate "Calls to decide" %}</a></li>
+    <li aria-current="page">{{ call.pk }}</li>
+  </ol>
+</nav>
+<h1>{{ call_label }} <span class="reststroke-status reststroke-status-{{ call.status }}">{{ status }}</span></h1>
+<p>{% blocktranslate with agent=call.agent.name requester=call.requester.get_username time=call.created_at %}Agent {{ agent }} · requester {{ requester }} · arrived on {{ time }}{% endblocktranslate %}</p>
+<div class="reststroke-decision-layout">
+  <div class="reststroke-decision-main">
+    {% include "reststroke/decision_view.html" %}
+  </div>
+  <aside class="reststroke-panel">
+    <h2>{% translate "Your decision" %}</h2>
+    {% if pending %}
+    {% if call.deadline %}
+    <p>{% if deadline_passed %}{% translate "deadline passed" %}{% else %}{% blocktranslate with time=call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}<br>{{ call.deadline }}</p>
+    {% endif %}
+    {% if accept_blocked %}
+    <p>{{ accept_blocked }}</p>
+    {% else %}
+    <form method="post" action="{{ accept_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+      <input type="submit" class="reststroke-button" aria-describedby="reststroke-accept-help" value="{% translate "Accept this call" %}">
+      <p id="reststroke-accept-help">{% translate "The call goes as is, with the arguments of the comparison." %}</p>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ refuse_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+      {{ refusal_form.reason.label_tag }}
+      <p id="reason-help">{{ refusal_form.reason.help_text }}</p>
+      {% if refusal_form.reason.errors %}
+      <p id="reason-error" class="reststroke-field-error">{{ refusal_form.reason.errors.0 }}</p>
+      {% endif %}
+      {{ refusal_form.reason }}
+      <input type="submit" class="reststroke-button" value="{% translate "Refuse this call" %}">
+    </form>
+    {% else %}
+    {% if closing.outcome %}
+    <p class="reststroke-stamp reststroke-stamp-{{ closing.outcome }}">{% if closing.outcome == "accepted" %}{% translate "Accepted" context "call status" %}{% else %}{% translate "Refused" context "call status" %}{% endif %}</p>
+    <p>{{ closing.by }} · {{ closing.at }}</p>
+    {% endif %}
+    <p>{{ not_pending_message }} {% blocktranslate %}Status: {{ status }}.{% endblocktranslate %}</p>
+    {% if closing.reason is not None %}
+    <h3>{% translate "Reason sent back to the agent" %}</h3>
+    <p class="reststroke-reason">{{ closing.reason|linebreaksbr }}</p>
+    {% endif %}
+    {% endif %}
+    {% if next_call %}
+    <h3>{% translate "Next call" %}</h3>
+    <p><a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% translate "requester" %} {{ next_call.call.requester.get_username }} · {% translate "deadline passed" %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% translate "requester" %} {{ next_call.call.requester.get_username }}{% endif %}</p>
+    {% endif %}
+    <p><a href="{{ list_url }}">{% translate "Back to the calls to decide" %}</a></p>
+  </aside>
+</div>
 {% endblock %}

@@ -92,15 +92,23 @@ class DecisionView:
     ``reststroke/decision_view.html`` partial, in the admin or outside it.
 
     Attributes:
+        sends_data_out: True when the tool of the call has the mark "sends data
+            out" as it is now, or when the tool is gone (a tool with no known
+            mark counts as marked, as the default of the field does).
         why_it_waits: The text that says why the call waits, or "".
         rule_citation: The pk of the rule that holds the call, as text, or "".
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         identity_rows: The label and the text of each field that names the call.
         rows: The label and the text of each field that the fingerprint covers
-            and that the agent did not write, plus the message of the requester.
+            and that the agent did not write, apart from the message of the
+            requester and the arguments.
+        requester_message: The message of the requester, as the agent sent it.
+        call_name: The server and the tool of the call, as ``server/tool``.
         agent_rows: The label and the text of each field that the agent wrote
             (the justification and the evidence), apart from ``rows``.
+        argument_rows: The key and the text of each top-level argument, in
+            sorted order of the keys (see ``argument_rows``).
         arguments: The arguments of the call as indented JSON.
         earlier_refusals: The time and the reason of each earlier refusal of a
             call to the same tool in the same session, newest first. The
@@ -111,12 +119,16 @@ class DecisionView:
     line feeds.
     """
 
+    sends_data_out: bool
     why_it_waits: str
     rule_citation: str
     above_rights: str
     identity_rows: list[tuple[str, str]]
     rows: list[tuple[str, str]]
+    requester_message: str
+    call_name: str
     agent_rows: list[tuple[str, str]]
+    argument_rows: list[tuple[str, str]]
     arguments: str
     earlier_refusals: list[tuple[str, str]]
 
@@ -167,20 +179,47 @@ def _shown(text: str) -> str:
 def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     """Return the label and the text of each field that the agent did not write.
 
-    They are fields that the fingerprint covers, and the message of the
-    requester. The arguments are not in the rows: the view shows them as
-    indented JSON.
+    They are fields that the fingerprint covers. The message of the requester
+    and the arguments are not in the rows: the view shows them apart.
     """
     values = (
         ("server_name", call.server_name),
         ("tool_name", call.tool_name),
         ("requester", call.requester.get_username()),
-        ("requester_message", call.requester_message),
         ("deadline", _time_text(call.deadline)),
     )
     return [
         (Call._meta.get_field(name).verbose_name, _shown(text)) for name, text in values
     ]
+
+
+def argument_rows(arguments: dict | None) -> list[tuple[str, str]]:
+    """Return the key and the text of each top-level argument, keys sorted.
+
+    A string shows as text (an empty string as ``""``), any other value as
+    compact JSON. Each key and each value has its hidden characters shown as
+    visible escapes. The whole value stays: nothing is cut.
+
+    Args:
+        arguments: The arguments of a call. The field allows null.
+
+    Returns:
+        One pair for each key, or an empty list for no argument.
+    """
+    if not arguments:
+        return []
+    return [(_shown(key), _argument_text(arguments[key])) for key in sorted(arguments)]
+
+
+def _argument_text(value: object) -> str:
+    """Return the text of one argument value, as ``argument_rows`` shows it."""
+    if value == "":
+        return '""'
+    if isinstance(value, str):
+        return _shown(value)
+    return _shown(
+        json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    )
 
 
 def _agent_rows(call: Call) -> list[tuple[str, str]]:
@@ -250,6 +289,7 @@ def build_decision_view(call: Call) -> DecisionView:
     """
     entry = _waiting_entry(call)
     return DecisionView(
+        sends_data_out=call.tool is None or call.tool.sends_data_out,
         why_it_waits=_why_it_waits(entry),
         rule_citation=entry.rule if entry else "",
         above_rights=(
@@ -259,7 +299,10 @@ def build_decision_view(call: Call) -> DecisionView:
         ),
         identity_rows=_identity_rows(call),
         rows=_fingerprint_rows(call),
+        requester_message=_shown(call.requester_message),
+        call_name=f"{_shown(call.server_name)}/{_shown(call.tool_name)}",
         agent_rows=_agent_rows(call),
+        argument_rows=argument_rows(call.arguments),
         arguments=_shown(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),

@@ -3,28 +3,29 @@
 {% block title %}{% translate "Calls to decide" %}{% endblock %}
 {% block content %}
 <h1>{% translate "Calls to decide" %}</h1>
+<p>{% if rows %}{% blocktranslate count counter=rows|length %}{{ counter }} call waits for your decision · oldest first.{% plural %}{{ counter }} calls wait for your decision · oldest first.{% endblocktranslate %}{% else %}{% translate "The pending calls that you may decide." %}{% endif %}</p>
 {% if rows %}
 <table class="reststroke-calls">
   <thead>
     <tr>
       <th>{% translate "number" %}</th>
-      <th>{% translate "tool" %}</th>
+      <th>{% translate "tool" %} / {% translate "Request" %}</th>
       <th>{% translate "agent" %}</th>
       <th>{% translate "requester" %}</th>
       <th>{% translate "arrived at" %}</th>
       <th>{% translate "deadline" %}</th>
-      <th></th>
+      <th>{% translate "mark" %}</th>
     </tr>
   </thead>
   <tbody>
     {% for row in rows %}
     <tr>
       <td><a href="{{ row.url }}">{{ row.call.pk }}</a></td>
-      <td>{{ row.tool }}</td>
+      <td>{{ row.tool }}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
       <td>{{ row.call.agent.name }}</td>
       <td>{{ row.call.requester.get_username }}</td>
       <td>{{ row.call.created_at }}</td>
-      <td>{{ row.call.deadline|default_if_none:"" }}</td>
+      <td>{% if row.call.deadline %}{{ row.call.deadline }}<br>{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</td>
       <td>{% if row.above_rights %}<strong class="reststroke-above-rights">{{ row.above_rights }}</strong>{% endif %}</td>
     </tr>
     {% endfor %}
