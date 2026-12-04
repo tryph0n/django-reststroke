@@ -42,6 +42,49 @@ A tool of the host finds the requester in the `_meta` key `io.github.tryph0n.res
 
 A tool of the host refuses, on its side, a call on a target that the requester cannot see. It answers as if the target did not exist, so the refusal does not tell the agent that the target exists. reststroke also refuses such a call before it goes to a person ([Add a tool, step 3](add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record)).
 
+### A Content-Security-Policy for the project
+
+The inbox and admin pages show text that a model wrote. Django escapes it. A Content-Security-Policy that allows no inline script is a second layer. reststroke sets no security header ([ADR-006](../adr/006-decider-screens.md#reststroke-sets-no-security-header)), so the policy is a setting of your project. Django has a middleware for it ([Django, Content Security Policy](https://docs.djangoproject.com/en/6.1/ref/csp/)).
+
+The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce: they use only the style sheet of reststroke. The nonce is for the admin, which puts it on its own scripts and styles, such as the inline style of a change list that has no action bar. Add the middleware, the policy and the context processor that gives the nonce to the templates:
+
+```python
+from django.utils.csp import CSP
+
+MIDDLEWARE = [
+    # ...
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+]
+
+SECURE_CSP_REPORT_ONLY = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE],
+    "style-src": [CSP.SELF, CSP.NONCE],
+    "img-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+
+TEMPLATES = [
+    {
+        # ...
+        "OPTIONS": {
+            "context_processors": [
+                # ...
+                "django.template.context_processors.csp",
+            ],
+        },
+    },
+]
+```
+
+- Without the context processor, the nonce is in the header but not in the pages, and Django warns with the check `security.W027`.
+- Start with `SECURE_CSP_REPORT_ONLY`. It blocks nothing, and the browser shows in its console what the policy would block. Open each page of your project and read the console, then move the policy to `SECURE_CSP`. A policy that blocks a page of your project must be found before it blocks a person.
+- A policy that has a nonce in `style-src` blocks each `style=` attribute. A page of your project, or a template that you override, that has one needs a rule in a style sheet instead.
+- The demo sets `SECURE_CSP` with this policy in `demo/config/settings.py`.
+
 ### The AI provider
 
 A host that has real data chooses its AI provider by its own rules.
