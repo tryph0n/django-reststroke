@@ -92,6 +92,9 @@ class DecisionView:
     ``reststroke/decision_view.html`` partial, in the admin or outside it.
 
     Attributes:
+        sends_data_out: True when the tool of the call has the mark "sends data
+            out" as it is now, or when the tool is gone (a tool with no known
+            mark counts as marked, as the default of the field does).
         why_it_waits: The text that says why the call waits, or "".
         rule_citation: The pk of the rule that holds the call, as text, or "".
         above_rights: The mark of a call above the rights of its requester, or
@@ -116,6 +119,7 @@ class DecisionView:
     line feeds.
     """
 
+    sends_data_out: bool
     why_it_waits: str
     rule_citation: str
     above_rights: str
@@ -285,6 +289,7 @@ def build_decision_view(call: Call) -> DecisionView:
     """
     entry = _waiting_entry(call)
     return DecisionView(
+        sends_data_out=call.tool is None or call.tool.sends_data_out,
         why_it_waits=_why_it_waits(entry),
         rule_citation=entry.rule if entry else "",
         above_rights=(

@@ -1105,3 +1105,51 @@ def test_the_view_makes_no_query_per_earlier_refusal(known, decider):
         assert len(build_decision_view(viewed).earlier_refusals) == 4
 
     assert len(four) == len(one)
+
+
+def set_mark(call, value):
+    Tool.objects.filter(pk=call.tool_id).update(sends_data_out=value)
+
+
+def mark_removed_after_arrival(call):
+    set_mark(call, True)
+    set_mark(call, False)
+
+
+def remove_tool(call):
+    Tool.objects.filter(pk=call.tool_id).delete()
+
+
+@pytest.mark.parametrize(
+    ("change", "shown"),
+    [
+        (lambda call: set_mark(call, True), True),
+        (lambda call: None, False),
+        (mark_removed_after_arrival, False),
+        (remove_tool, True),
+    ],
+    ids=["marked", "not-marked", "mark-removed-after-arrival", "tool-removed"],
+)
+def test_the_view_reads_the_mark_of_the_tool_when_the_page_loads(call, change, shown):
+    change(call)
+
+    assert build_decision_view(Call.objects.get(pk=call.pk)).sends_data_out is shown
+
+
+def test_the_page_shows_the_mark_first_and_next_to_the_mark_above_the_rights(
+    call, decider
+):
+    label = "Marqué « envoie des données à l’extérieur »"
+    above = "Au-delà des droits du demandeur"
+    client = client_of(decider)
+
+    unmarked = client.get(refuse_url(call)).content.decode()
+    set_mark(call, True)
+    Call.objects.filter(pk=call.pk).update(rights_class=Call.RightsClass.ABOVE)
+    marked = client.get(refuse_url(call)).content.decode()
+
+    assert label not in unmarked
+    assert label in marked
+    assert (
+        marked.index(label) < marked.index(above) < marked.index("reststroke-sections")
+    )

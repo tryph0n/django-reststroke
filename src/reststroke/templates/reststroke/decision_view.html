@@ -1,4 +1,7 @@
 {% load i18n %}
+{% if decision_view.sends_data_out %}
+<p class="reststroke-above-rights"><strong>{% translate 'Marked "sends data out"' %}</strong></p>
+{% endif %}
 {% if decision_view.above_rights %}
 <p class="reststroke-above-rights"><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester has no right to call this tool themselves." %}</p>
 {% endif %}
