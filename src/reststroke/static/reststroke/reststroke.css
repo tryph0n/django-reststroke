@@ -248,3 +248,15 @@
 .reststroke-admin .reststroke-wrap {
   white-space: pre-wrap;
 }
+
+.reststroke-inbox .reststroke-request {
+  max-width: 400px;
+  margin: 4px 0 0;
+  font-family: var(--reststroke-serif);
+}
+
+.reststroke-inbox .reststroke-request-label {
+  color: var(--reststroke-label);
+  font: 0.8125rem var(--reststroke-sans);
+  text-transform: uppercase;
+}

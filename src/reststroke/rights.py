@@ -60,6 +60,20 @@ def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
     return DecisionRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
 
 
+def can_decide_any(user: AbstractUser) -> bool:
+    """Return whether the user can decide the calls to at least one tool.
+
+    Same rule as ``can_decide()``, for any tool: an active superuser can, and so
+    can an active member of a group with a ``DecisionRight``. The database is
+    read at each call: no cache, so a lost right counts at once.
+    """
+    if not user.is_active:
+        return False
+    if user.is_superuser:
+        return True
+    return DecisionRight.objects.filter(group__in=user.groups.all()).exists()
+
+
 def can_make_call(user: AbstractUser, tool: Tool) -> bool:
     """Return whether the user has the right to make calls to the tool.
 

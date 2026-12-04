@@ -14,6 +14,7 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
 
@@ -36,10 +37,11 @@ from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
+    can_decide_any,
     decision_refusal,
 )
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden
+from reststroke.utils.characters import show_hidden, show_lines
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
@@ -159,6 +161,8 @@ class ListedCall:
         call: The call, with its agent, requester and tool already loaded.
         tool: The server and the name of the tool, with each hidden character
             shown as a visible escape.
+        message: The message of the requester, with each hidden character shown
+            as a visible escape; its line feeds stay.
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         url: The decision page of the call.
@@ -166,6 +170,7 @@ class ListedCall:
 
     call: Call
     tool: str
+    message: str
     above_rights: str
     url: str
 
@@ -196,6 +201,47 @@ def decidable_calls(user: AbstractUser) -> list[Call]:
     return decidable
 
 
+@dataclass(frozen=True)
+class InboxTab:
+    """One tab of the navigation of the inbox pages.
+
+    Attributes:
+        label: The text of the tab.
+        url: The page of the tab.
+        current: Whether the page that shows the tabs is this one.
+    """
+
+    label: str
+    url: str
+    current: bool
+
+
+def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTab]:
+    """Return the tabs that the user sees, for the nav block of the base template.
+
+    Each inbox view calls this with the pending calls that it already loaded, so
+    the count costs no query. The tab "Calls to decide" shows only to a person
+    who may decide the calls to at least one tool: any other person has no call
+    to decide. Later pages add their tabs here.
+
+    Args:
+        user: The logged-in person.
+        current: The name of the URL of the page that shows the tabs.
+        to_decide: The number of calls that the user may decide
+            (``decidable_calls()``).
+    """
+    tabs = []
+    if can_decide_any(user):
+        tabs.append(
+            InboxTab(
+                label=f"{gettext('Calls to decide')} ({to_decide})",
+                url=reverse("reststroke_inbox:list"),
+                current=current == "reststroke_inbox:list",
+            )
+        )
+    return tabs
+
+
 @login_required
 @require_http_methods(["GET", "HEAD"])
 def call_list(request: HttpRequest) -> HttpResponse:
@@ -207,10 +253,12 @@ def call_list(request: HttpRequest) -> HttpResponse:
     Args:
         request: The request of a logged-in person.
     """
+    calls = decidable_calls(request.user)
     rows = [
         ListedCall(
             call=call,
             tool=show_hidden(f"{call.server_name}/{call.tool_name}"),
+            message="\n".join(show_lines(call.requester_message)),
             above_rights=(
                 str(Call.RightsClass.ABOVE.label)
                 if call.rights_class == Call.RightsClass.ABOVE
@@ -218,6 +266,7 @@ def call_list(request: HttpRequest) -> HttpResponse:
             ),
             url=reverse("reststroke_inbox:decision", args=[call.pk]),
         )
-        for call in decidable_calls(request.user)
+        for call in calls
     ]
-    return render(request, "reststroke/inbox/list.html", {"rows": rows})
+    tabs = inbox_tabs(request.user, "reststroke_inbox:list", len(calls))
+    return render(request, "reststroke/inbox/list.html", {"rows": rows, "tabs": tabs})

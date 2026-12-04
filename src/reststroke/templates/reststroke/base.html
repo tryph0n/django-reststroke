@@ -12,7 +12,7 @@
 {% block header %}
 <header class="reststroke-header">
   <span class="reststroke-product">reststroke</span>
-  <nav class="reststroke-nav">{% block nav %}{% endblock %}</nav>
+  <nav class="reststroke-nav">{% block nav %}{% if tabs %}<ul class="reststroke-tabs">{% for tab in tabs %}<li><a class="reststroke-tab" href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a></li>{% endfor %}</ul>{% endif %}{% endblock %}</nav>
   <div class="reststroke-account">
   {% block account %}
     {% if request.user.is_authenticated %}
