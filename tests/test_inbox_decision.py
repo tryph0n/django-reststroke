@@ -13,6 +13,7 @@ from django.utils.html import escape
 from gate_keys import gate_client
 from tools import reviewed_tool
 
+from reststroke.arrivals import NOT_ALLOWED, REQUESTER_NOT_ALLOWED
 from reststroke.decision_messages import (
     DECISION_DONE,
     DECISION_MESSAGES,
@@ -35,8 +36,11 @@ from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
+    TOOL_REMOVED,
 )
+from reststroke.rules import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
+from reststroke.utils.reasons import reason_label
 
 pytestmark = pytest.mark.django_db
 
@@ -356,10 +360,181 @@ def test_the_page_offers_only_the_decisions_that_are_open(
     settings.RESTSTROKE_DEADLINE_SECONDS = 0 if state == "deadline" else 3600
     call = arrive(known)
     if state == "decided":
-        Call.objects.filter(pk=call.pk).update(status=CallStatus.REFUSED)
+        decide(
+            call,
+            decider,
+            Decision.Outcome.REFUSED,
+            "No",
+            fingerprint=call.compute_fingerprint(),
+        )
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
     assert (f'action="{url("accept", call)}"' in page) is accept
     assert (f'action="{url("refuse", call)}"' in page) is refuse
     assert (escape(DECIDED_MESSAGE) in page) is (state == "decided")
+
+
+def record(call, outcome, who, reason="", people=None):
+    """Store a decision of ``who`` (a person key, or None for rule 12)."""
+    Decision.objects.create(
+        call=call,
+        outcome=outcome,
+        decided_by=people[who] if who else None,
+        rule="" if who else "12",
+        reason=reason,
+    )
+
+
+BIDI = chr(0x202E)
+ACCEPT = Decision.Outcome.ACCEPTED
+REFUSE = Decision.Outcome.REFUSED
+
+
+@pytest.mark.parametrize(
+    ("status", "decisions", "entry_code", "expected"),
+    [
+        (
+            CallStatus.FORWARDED,
+            [(ACCEPT, "reader", "")],
+            None,
+            (ACCEPT, "decider (vous)", None),
+        ),
+        (
+            CallStatus.REFUSED,
+            [(REFUSE, "other", "Too late")],
+            None,
+            (REFUSE, "other", "Too late"),
+        ),
+        (
+            CallStatus.REFUSED,
+            [(REFUSE, None, REFUSED_BY_RULE)],
+            None,
+            (REFUSE, "règle 12", reason_label(REFUSED_BY_RULE)),
+        ),
+        (
+            CallStatus.REFUSED,
+            [],
+            REQUESTER_NOT_ALLOWED,
+            ("", "", NOT_ALLOWED),
+        ),
+        (CallStatus.EXPIRED, [], None, ("", "", None)),
+        (
+            CallStatus.REFUSED,
+            [(ACCEPT, "other", "")],
+            TOOL_REMOVED,
+            ("", "", reason_label(TOOL_REMOVED)),
+        ),
+        (CallStatus.EXPIRED, [(ACCEPT, "other", "")], None, ("", "", None)),
+    ],
+    ids=[
+        "accepted-by-the-reader",
+        "refused-by-another-person",
+        "refused-by-a-rule",
+        "refused-at-arrival",
+        "expired-with-no-decision",
+        "refused-before-the-forward",
+        "expired-after-an-acceptance",
+    ],
+)
+def test_a_closed_call_shows_the_decision_that_closed_it(
+    call, decider, status, decisions, entry_code, expected
+):
+    people = {"reader": decider, "other": person("other")}
+    for outcome, who, reason in decisions:
+        record(call, outcome, who, reason, people)
+    if entry_code:
+        AuditEntry.objects.create(
+            call=call,
+            old_status=CallStatus.PENDING,
+            new_status=CallStatus.REFUSED,
+            reason_code=entry_code,
+        )
+    Call.objects.filter(pk=call.pk).update(status=status)
+
+    closing = client_of(decider).get(url("decision", call)).context["closing"]
+
+    assert (closing.outcome, closing.by, closing.reason) == expected
+    assert (closing.at is not None) is bool(expected[0])
+
+
+def test_the_title_and_the_heading_show_a_hidden_character_as_an_escape(call, decider):
+    Call.objects.filter(pk=call.pk).update(tool_name=f"se{BIDI}arch")
+
+    page = client_of(decider).get(url("decision", call)).content.decode()
+
+    assert BIDI not in page
+    assert page.count("docs/se\\u202earch #") == 2
+
+
+def test_a_refusal_with_no_reason_shows_the_error_at_the_field_and_decides_nothing(
+    call, decider
+):
+    client = client_of(decider)
+    fingerprint = form_value(client.get(url("decision", call)), "fingerprint")
+
+    response = client.post(url("refuse", call), {"fingerprint": fingerprint})
+    page = response.content.decode()
+
+    assert response.status_code == 200
+    assert response.context["fingerprint"] == fingerprint
+    assert 'aria-invalid="true"' in page
+    assert 'aria-describedby="reason-help reason-error"' in page
+    assert re.search(rf'<p id="reason-error"[^>]*>{REASON_NEEDED_MESSAGE}</p>', page)
+    assert_untouched(call)
+
+
+def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none(
+    known, decider
+):
+    first, second, third = (arrive(known) for _ in range(3))
+    client = client_of(decider)
+
+    from_first = client.get(url("decision", first)).context["next_call"]
+    from_second = client.get(url("decision", second)).context["next_call"]
+    Call.objects.filter(pk__in=[second.pk, third.pk]).update(status=CallStatus.EXPIRED)
+    alone = client.get(url("decision", first)).context["next_call"]
+
+    assert from_first.call == second
+    assert from_first.url == url("decision", second)
+    assert from_second.call == first
+    assert alone is None
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "role"),
+    [
+        ("accept", {}, "status"),
+        ("refuse", {}, "alert"),
+    ],
+)
+def test_a_decision_done_is_a_status_banner_and_an_error_is_an_alert(
+    call, decider, name, data, role
+):
+    fingerprint = call.compute_fingerprint()
+    response = client_of(decider).post(
+        url(name, call), {"fingerprint": fingerprint, **data}, follow=True
+    )
+
+    assert re.search(
+        rf'<li class="reststroke-banner[^"]*" role="{role}">', response.content.decode()
+    )
+
+
+def test_the_page_has_the_tabs_with_the_count_and_none_is_the_current_page(
+    known, decider
+):
+    first = arrive(known)
+    arrive(known)
+
+    page = client_of(decider).get(url("decision", first)).content.decode()
+
+    assert re.search(
+        rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:list")}">'
+        r"[^<]*\(2\)</a>",
+        page,
+    )
+    assert (
+        "aria-current"
+        not in re.search(r'<a class="reststroke-tab"[^>]*>', page).group()
+    )

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 15:43+0000\n"
+"POT-Creation-Date: 2026-12-04 16:09+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -228,6 +228,14 @@ msgstr "preuves (citées par l’agent, non vérifiées)"
 
 msgid "number"
 msgstr "numéro"
+
+#, python-format
+msgid "rule %(rule)s"
+msgstr "règle %(rule)s"
+
+#, python-format
+msgid "%(name)s (you)"
+msgstr "%(name)s (vous)"
 
 msgid "Calls to decide"
 msgstr "Appels à décider"
@@ -820,8 +828,38 @@ msgid "Earlier refusals of this tool in this session"
 msgstr "Refus précédents de cet outil dans cette session"
 
 #, python-format
+msgid "Agent %(agent)s · requester %(requester)s · arrived on %(time)s"
+msgstr "Agent %(agent)s · demandeur %(requester)s · arrivé le %(time)s"
+
+msgid "Your decision"
+msgstr "Votre décision"
+
+msgid "deadline passed"
+msgstr "date limite passée"
+
+#, python-format
+msgid "%(time)s left"
+msgstr "reste %(time)s"
+
+msgid "The call goes as is, with the arguments of the comparison."
+msgstr "L’appel part tel quel, avec les arguments de la comparaison."
+
+#, python-format
 msgid "Status: %(status)s."
 msgstr "Statut : %(status)s."
+
+msgid "Reason sent back to the agent"
+msgstr "Motif renvoyé à l’agent"
+
+msgid "Next call"
+msgstr "Appel suivant"
+
+#, python-format
+msgid "requester %(requester)s · %(time)s left"
+msgstr "demandeur %(requester)s · reste %(time)s"
+
+msgid "Back to the calls to decide"
+msgstr "Retour aux appels à décider"
 
 #, python-format
 msgid "%(counter)s call waits for your decision · oldest first."
@@ -842,10 +880,6 @@ msgstr "Demande"
 
 msgid "mark"
 msgstr "marque"
-
-#, python-format
-msgid "%(time)s left"
-msgstr "reste %(time)s"
 
 msgid "No call waits for your decision."
 msgstr "Aucun appel n'attend votre décision."

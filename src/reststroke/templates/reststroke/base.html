@@ -32,7 +32,7 @@
 {% block messages %}
 {% if messages %}
 <ul class="reststroke-messages">
-  {% for message in messages %}<li class="reststroke-banner reststroke-banner-{{ message.level_tag }}">{{ message }}</li>{% endfor %}
+  {% for message in messages %}<li class="reststroke-banner reststroke-banner-{{ message.level_tag }}" role="{% if message.level_tag == "error" or message.level_tag == "warning" %}alert{% else %}status{% endif %}">{{ message }}</li>{% endfor %}
 </ul>
 {% endif %}
 {% endblock %}

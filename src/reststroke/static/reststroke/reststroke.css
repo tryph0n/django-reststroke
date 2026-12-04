@@ -201,6 +201,7 @@
 }
 
 .reststroke-inbox .reststroke-button {
+  min-height: 44px;
   padding: 8px 16px;
   border: 1.5px solid var(--reststroke-ink);
   border-radius: 4px;
@@ -364,4 +365,128 @@
 
 .reststroke-inbox .reststroke-arguments th {
   min-width: 10ch;
+}
+
+.reststroke-inbox .reststroke-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--reststroke-muted);
+}
+
+.reststroke-inbox .reststroke-breadcrumb li + li::before {
+  content: "/";
+  margin-right: 8px;
+}
+
+.reststroke-inbox .reststroke-status {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1.5px solid currentcolor;
+  border-radius: 4px;
+  font: 0.875rem/1.5 var(--reststroke-sans);
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.reststroke-inbox .reststroke-status-pending {
+  color: var(--reststroke-ocre-text);
+}
+
+.reststroke-inbox .reststroke-status-accepted,
+.reststroke-inbox .reststroke-status-forwarded {
+  color: var(--reststroke-green-text);
+}
+
+.reststroke-inbox .reststroke-status-refused {
+  color: var(--reststroke-red-text);
+}
+
+.reststroke-inbox .reststroke-decision-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.reststroke-inbox .reststroke-decision-main {
+  flex: 3 1 36rem;
+  min-width: 0;
+}
+
+.reststroke-inbox .reststroke-panel {
+  flex: 1 1 18rem;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--reststroke-rule);
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-panel h2,
+.reststroke-inbox .reststroke-panel h3 {
+  margin: 0 0 8px;
+  font-size: 1.0625rem;
+}
+
+.reststroke-inbox .reststroke-panel h3 {
+  margin-top: 24px;
+  font-size: 0.9375rem;
+}
+
+.reststroke-inbox .reststroke-panel form {
+  margin: 0 0 24px;
+}
+
+.reststroke-inbox .reststroke-panel form p {
+  margin: 8px 0;
+}
+
+.reststroke-inbox .reststroke-panel .reststroke-button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.reststroke-inbox .reststroke-panel textarea {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.reststroke-inbox .reststroke-field-error {
+  color: var(--reststroke-red-text);
+  font-weight: 700;
+}
+
+.reststroke-inbox textarea[aria-invalid="true"] {
+  border: 2px solid var(--reststroke-red-border);
+}
+
+.reststroke-inbox .reststroke-stamp {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 16px;
+  border: 3px solid currentcolor;
+  border-radius: 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.reststroke-inbox .reststroke-stamp-accepted {
+  background: var(--reststroke-green-bg);
+  color: var(--reststroke-green-text);
+}
+
+.reststroke-inbox .reststroke-stamp-refused {
+  background: var(--reststroke-red-bg);
+  color: var(--reststroke-red-text);
+}
+
+.reststroke-inbox .reststroke-reason {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
