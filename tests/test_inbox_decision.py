@@ -1,5 +1,6 @@
 import itertools
 import re
+from datetime import timedelta
 
 import pytest
 from agents import agent_key, make_agent
@@ -9,11 +10,12 @@ from django.contrib.auth.models import Group
 from django.db import connections
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import escape
 from gate_keys import gate_client
 from tools import reviewed_tool
 
-from reststroke.arrivals import NOT_ALLOWED, REQUESTER_NOT_ALLOWED
+from reststroke.arrivals import NOT_ALLOWED
 from reststroke.decision_messages import (
     DECISION_DONE,
     DECISION_MESSAGES,
@@ -25,18 +27,23 @@ from reststroke.decisions import (
     FINGERPRINT_MISMATCH,
     decide,
 )
+from reststroke.expiries import expire_calls
+from reststroke.forwards import forward_call
 from reststroke.models import (
+    Agent,
     AuditEntry,
     Call,
     Decision,
     DecisionRight,
     OwnCallRight,
+    Rule,
+    Tool,
 )
 from reststroke.rights import (
+    DECLARATION_CHANGED,
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
-    TOOL_REMOVED,
 )
 from reststroke.rules import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
@@ -59,6 +66,7 @@ CHANGED_MESSAGE = str(DECISION_MESSAGES[FINGERPRINT_MISMATCH])
 DEADLINE_MESSAGE = str(DECISION_MESSAGES[DEADLINE_PASSED])
 MISSING_FINGERPRINT_MESSAGE = str(NO_FINGERPRINT_MESSAGE)
 REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
+DEADLINE_PASSED_TEXT = "date limite passée"
 origins = itertools.count(1)
 
 
@@ -96,14 +104,14 @@ def client_of(user, **options):
     return client
 
 
-def arrive(known, **changes):
+def arrive(known, answer="pending", **changes):
     response = gate_client().post(
         reverse("reststroke:arrival"),
         {**BODY, "origin_reference": f"origin-{next(origins)}", **changes},
         content_type="application/json",
     )
     assert response.status_code == 201
-    assert response.json()["answer"] == "pending"
+    assert response.json()["answer"] == answer
     return Call.objects.get(pk=response.json()["call"])
 
 
@@ -375,87 +383,100 @@ def test_the_page_offers_only_the_decisions_that_are_open(
     assert (escape(DECIDED_MESSAGE) in page) is (state == "decided")
 
 
-def record(call, outcome, who, reason="", people=None):
-    """Store a decision of ``who`` (a person key, or None for rule 12)."""
-    Decision.objects.create(
-        call=call,
-        outcome=outcome,
-        decided_by=people[who] if who else None,
-        rule="" if who else "12",
-        reason=reason,
-    )
-
-
 BIDI = chr(0x202E)
 ACCEPT = Decision.Outcome.ACCEPTED
 REFUSE = Decision.Outcome.REFUSED
+RULE = object()
+
+
+def accepted_by(call, user):
+    decide(call, user, ACCEPT, fingerprint=call.compute_fingerprint())
+
+
+def waiting_again(call):
+    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
+    assert forward_call(call.pk)[0].status == CallStatus.PENDING
+
+
+def accepted_by_the_reader(known, tool, decider, settings):
+    call = arrive(known)
+    accepted_by(call, decider)
+    assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
+    return call
+
+
+def refused_by_another_person(known, tool, decider, settings):
+    call = arrive(known)
+    decide(
+        call,
+        person("other", tool),
+        REFUSE,
+        "Too late",
+        fingerprint=call.compute_fingerprint(),
+    )
+    return call
+
+
+def refused_by_a_rule(known, tool, decider, settings):
+    Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
+    return arrive(known, answer="no")
+
+
+def refused_at_arrival(known, tool, decider, settings):
+    Agent.objects.get().requesters.set([person("elsewhere")])
+    return arrive(known, answer="no")
+
+
+def expired_with_no_decision(known, tool, decider, settings):
+    settings.RESTSTROKE_DEADLINE_SECONDS = 0
+    call = arrive(known)
+    assert expire_calls() == 1
+    return call
+
+
+def refused_before_the_forward(known, tool, decider, settings):
+    call = arrive(known)
+    accepted_by(call, decider)
+    Tool.objects.filter(pk=tool.pk).update(arguments={})
+    assert forward_call(call.pk)[0].status == CallStatus.REFUSED
+    return call
+
+
+def expired_after_an_acceptance(known, tool, decider, settings):
+    call = arrive(known)
+    accepted_by(call, decider)
+    waiting_again(call)
+    past = timezone.now() - timedelta(seconds=1)
+    Call.objects.filter(pk=call.pk).update(deadline=past)
+    assert expire_calls() == 1
+    return call
 
 
 @pytest.mark.parametrize(
-    ("status", "decisions", "entry_code", "expected"),
+    ("build", "expected"),
     [
-        (
-            CallStatus.FORWARDED,
-            [(ACCEPT, "reader", "")],
-            None,
-            (ACCEPT, "decider (vous)", None),
-        ),
-        (
-            CallStatus.REFUSED,
-            [(REFUSE, "other", "Too late")],
-            None,
-            (REFUSE, "other", "Too late"),
-        ),
-        (
-            CallStatus.REFUSED,
-            [(REFUSE, None, REFUSED_BY_RULE)],
-            None,
-            (REFUSE, "règle 12", reason_label(REFUSED_BY_RULE)),
-        ),
-        (
-            CallStatus.REFUSED,
-            [],
-            REQUESTER_NOT_ALLOWED,
-            ("", "", NOT_ALLOWED),
-        ),
-        (CallStatus.EXPIRED, [], None, ("", "", None)),
-        (
-            CallStatus.REFUSED,
-            [(ACCEPT, "other", "")],
-            TOOL_REMOVED,
-            ("", "", reason_label(TOOL_REMOVED)),
-        ),
-        (CallStatus.EXPIRED, [(ACCEPT, "other", "")], None, ("", "", None)),
+        (accepted_by_the_reader, (ACCEPT, "decider (vous)", None)),
+        (refused_by_another_person, (REFUSE, "other", "Too late")),
+        (refused_by_a_rule, (REFUSE, RULE, reason_label(REFUSED_BY_RULE))),
+        (refused_at_arrival, ("", "", NOT_ALLOWED)),
+        (expired_with_no_decision, ("", "", None)),
+        (refused_before_the_forward, ("", "", reason_label(DECLARATION_CHANGED))),
+        (expired_after_an_acceptance, ("", "", None)),
     ],
-    ids=[
-        "accepted-by-the-reader",
-        "refused-by-another-person",
-        "refused-by-a-rule",
-        "refused-at-arrival",
-        "expired-with-no-decision",
-        "refused-before-the-forward",
-        "expired-after-an-acceptance",
-    ],
+    ids=lambda case: getattr(case, "__name__", None),
 )
 def test_a_closed_call_shows_the_decision_that_closed_it(
-    call, decider, status, decisions, entry_code, expected
+    known, tool, decider, settings, build, expected
 ):
-    people = {"reader": decider, "other": person("other")}
-    for outcome, who, reason in decisions:
-        record(call, outcome, who, reason, people)
-    if entry_code:
-        AuditEntry.objects.create(
-            call=call,
-            old_status=CallStatus.PENDING,
-            new_status=CallStatus.REFUSED,
-            reason_code=entry_code,
-        )
-    Call.objects.filter(pk=call.pk).update(status=status)
+    call = build(known, tool, decider, settings)
 
     closing = client_of(decider).get(url("decision", call)).context["closing"]
 
-    assert (closing.outcome, closing.by, closing.reason) == expected
-    assert (closing.at is not None) is bool(expected[0])
+    outcome, by, reason = expected
+    if by is RULE:
+        by = f"règle {Rule.objects.get().pk}"
+    assert (closing.outcome, closing.by, closing.reason) == (outcome, by, reason)
+    assert (closing.at is not None) is bool(outcome)
 
 
 def test_the_title_and_the_heading_show_a_hidden_character_as_an_escape(call, decider):
@@ -470,14 +491,12 @@ def test_the_title_and_the_heading_show_a_hidden_character_as_an_escape(call, de
 def test_a_refusal_with_no_reason_shows_the_error_at_the_field_and_decides_nothing(
     call, decider
 ):
-    client = client_of(decider)
-    fingerprint = form_value(client.get(url("decision", call)), "fingerprint")
-
-    response = client.post(url("refuse", call), {"fingerprint": fingerprint})
+    response = client_of(decider).post(url("refuse", call), {"fingerprint": "0"})
     page = response.content.decode()
 
     assert response.status_code == 200
-    assert response.context["fingerprint"] == fingerprint
+    assert response.context["fingerprint"] == call.compute_fingerprint()
+    assert f'name="fingerprint" value="{call.compute_fingerprint()}"' in page
     assert 'aria-invalid="true"' in page
     assert 'aria-describedby="reason-help reason-error"' in page
     assert re.search(rf'<p id="reason-error"[^>]*>{REASON_NEEDED_MESSAGE}</p>', page)
@@ -490,8 +509,12 @@ def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none
     first, second, third = (arrive(known) for _ in range(3))
     client = client_of(decider)
 
+    before = client.get(url("decision", first)).content.decode()
     from_first = client.get(url("decision", first)).context["next_call"]
     from_second = client.get(url("decision", second)).context["next_call"]
+    past = timezone.now() - timedelta(seconds=1)
+    Call.objects.filter(pk=second.pk).update(deadline=past)
+    after = client.get(url("decision", first)).content.decode()
     Call.objects.filter(pk__in=[second.pk, third.pk]).update(status=CallStatus.EXPIRED)
     alone = client.get(url("decision", first)).context["next_call"]
 
@@ -499,6 +522,8 @@ def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none
     assert from_first.url == url("decision", second)
     assert from_second.call == first
     assert alone is None
+    assert DEADLINE_PASSED_TEXT not in before
+    assert DEADLINE_PASSED_TEXT in after
 
 
 @pytest.mark.parametrize(

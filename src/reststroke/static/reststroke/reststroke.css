@@ -129,6 +129,7 @@
 .reststroke-inbox h1,
 .reststroke-inbox h2 {
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .reststroke-inbox table {
@@ -292,6 +293,7 @@
 .reststroke-admin .reststroke-compare h3 {
   margin: 0 0 8px;
   font-size: 0.9375rem;
+  overflow-wrap: anywhere;
 }
 
 .reststroke-inbox .reststroke-tag,
@@ -420,6 +422,7 @@
 .reststroke-inbox .reststroke-panel {
   flex: 1 1 18rem;
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: 16px;
   border: 1px solid var(--reststroke-rule);
   background: var(--reststroke-paper);

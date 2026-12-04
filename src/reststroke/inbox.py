@@ -145,8 +145,9 @@ class Closing:
         by: Who decided: the user name, with "(you)" for the reader, or
             "rule <number>"; "" when ``outcome`` is "".
         at: The time of that decision, or None.
-        reason: The reason that the gate got with "no", in its visible form,
-            for a refused call; None for any other call.
+        reason: For a refused call, the reason that the gate got with "no", in
+            its visible form: the text that a person wrote, or the label of a
+            stored code (a code with no label as is); None for any other call.
     """
 
     outcome: str
