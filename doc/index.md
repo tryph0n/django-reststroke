@@ -35,6 +35,7 @@ explanation/security-model
 
 reference/settings
 reference/public-api
+reference/glossary
 API reference <api/index>
 ```
 
