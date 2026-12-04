@@ -2,7 +2,7 @@
 
 *Agent actions rest until a human lets them play.*
 
-Human-in-the-loop approval for the tool calls of AI agents, in Django: an MCP gateway asks your Django project about each call, a rule or a person accepts or refuses it before it reaches its tool, and an append-only audit log keeps every decision.
+Human-in-the-loop approval for the [tool calls](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-tool-call) of AI [agents](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-agent), in Django: an [MCP](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-MCP) gateway asks your Django project about each call, a [rule](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-rule) or a person accepts or refuses it before it reaches its tool, and an append-only audit log keeps every decision.
 
 [![PyPI version](https://img.shields.io/pypi/v/django-reststroke)](https://pypi.org/project/django-reststroke/)
 [![Python versions](https://img.shields.io/pypi/pyversions/django-reststroke)](https://pypi.org/project/django-reststroke/)
@@ -11,42 +11,56 @@ Human-in-the-loop approval for the tool calls of AI agents, in Django: an MCP ga
 [![CI](https://github.com/tryph0n/django-reststroke/actions/workflows/ci.yml/badge.svg)](https://github.com/tryph0n/django-reststroke/actions/workflows/ci.yml)
 [![License](https://img.shields.io/pypi/l/django-reststroke)](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE)
 
-What reststroke guarantees:
-
-- **[Human-in-the-loop approval](https://django-reststroke.readthedocs.io/page/explanation/how-it-works.html#human-in-the-loop-approval).** A call that no rule decides waits for a person with the right to decide, who sees its exact arguments.
-- **[Exfiltration mitigation](https://django-reststroke.readthedocs.io/page/explanation/how-it-works.html#exfiltration-mitigation).** No rule accepts a call to a tool marked "sends data out" (the default) or to a tool whose current definition no person reviewed.
-- **[Rules and requester rights](https://django-reststroke.readthedocs.io/page/explanation/how-it-works.html#rules-and-requester-rights).** Rules answer routine calls at once; the strictest wins, and no rule accepts a call above the rights of the requester.
-- **[The exact call, at most once](https://django-reststroke.readthedocs.io/page/explanation/how-it-works.html#the-exact-call-at-most-once).** Before the forward, reststroke checks the fingerprint (SHA-256) of the call and the rights again; an accepted call reaches its tool at most once.
-- **[Tool keys in the gate, fail closed](https://django-reststroke.readthedocs.io/page/explanation/how-it-works.html#tool-keys-in-the-gate-fail-closed).** Only the gate holds the tool keys, and no call passes it while your Django project does not answer.
-- **[Two-person activation, append-only audit](https://django-reststroke.readthedocs.io/page/explanation/how-it-works.html#two-person-activation-append-only-audit).** A new rule text acts only after a second person, or a superuser author, activates it. The models and the admin refuse to change or delete an audit entry.
-
 **Status:** alpha. The API, the settings and the database schema can change between releases, and the [changelog](https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md) lists each breaking change. Not for production use yet.
 
-What it does not do ([all the limits](https://django-reststroke.readthedocs.io/page/explanation/security-model.html)):
+What can go wrong when an AI agent calls your tools, and what reststroke does:
 
-- At most once: when the tool server does not answer, the gate does not send the call again, and its outcome becomes "unknown".
+| Your problem | Who has it | What reststroke does |
+|---|---|---|
+| A [prompt injection](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-prompt-injection), a hidden instruction in what the agent reads, makes it send client data out. | Health and legal teams. | No rule can accept a call to a tool marked ["sends data out"](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-sends-data-out), the default: [only a person who sees its exact arguments can let it pass](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#exfiltration-mitigation). |
+| The agent pays, deletes or changes a record that nobody approved. | Finance, accounting and public services. | [A call that no rule decides waits in the inbox](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#human-in-the-loop-approval) for [a person with the right to decide](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-person-who-decides); past its [deadline](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-deadline), it gets no. |
+| One person asks for an action and approves it, or asks beyond their rights. | Banks that keep duties apart. | [A call above the rights of the requester goes to another person](https://django-reststroke.readthedocs.io/en/latest/how-to/add-a-tool.html#6-give-the-rights), and a tool can let only chosen groups decide their own calls (a [superuser](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-superuser) always can). |
+| What runs is not what the person approved, or it runs twice. | Teams whose agents send payments or refunds. | [Before the forward, reststroke checks the fingerprint (SHA-256) of the call and the rights again](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#the-exact-call-at-most-once); the call reaches its tool at most once. |
+| The agent leaks the keys of your tools, or calls pass while Django is down. | Any team whose agents use API keys or database credentials. | [Only the gate holds the tool keys](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#tool-keys-in-the-gate-fail-closed), and no call passes it while your Django project does not answer. |
+| After an incident, nobody can tell who asked, who approved, and when. | Teams that an auditor or a regulator checks, in finance, health and public services. | [Each status change of a call gets an append-only audit entry](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#two-person-activation-append-only-audit), and a new rule text acts only after a second person, or a superuser author, activates it. |
+
+What it does not do ([all the limits](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html)):
+
+- At most once: when the [tool server](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-tool-server) does not answer, the [gate](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-gate) does not send the call again, and its [outcome becomes "unknown"](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-outcome-unknown).
 - Only `tools/list` and the accepted `tools/call` requests reach a tool server; the gate refuses the requests for resources and prompts.
 - No detection of prompt injection: a call that a hidden instruction causes meets the same checks as any other call.
 
+## Why the approval of an agent framework is not enough
+
+An agent framework gives a pause and a yes or no. It does not check the rights of the [requester](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-requester) again before the call goes out, and it keeps no audit trail. reststroke adds rules on each tool, a decision by a person who has the right to decide, a gate that holds the [tool keys](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-tool-key), and the audit trail. Each team would have to code these again in each tool. An automatic check does not replace a person.
+
 ## How a tool call passes
 
-The agent sends each tool call to the gate, an MCP gateway that runs apart from Django and holds the keys of your tools. The gate asks your Django project if the call may pass, and sends only an accepted call to its tool ([how it works](https://django-reststroke.readthedocs.io/page/explanation/how-it-works.html)).
+The agent sends each tool call to the gate, an MCP gateway that runs apart from Django and holds the keys of your tools. The gate asks your Django project if the call may pass, and sends only an accepted call to its tool ([how it works](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html)).
+
+<details>
+<summary><strong>Diagram:</strong> the path of one tool call, and the key that each part holds</summary>
 
 ![Activity diagram of the path of one tool call, with one lane for each part and the key that each part holds](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-activity.drawio.png)
 
-## Why the approval of an agent framework is not enough
-
-An agent framework gives a pause and a yes or no. It does not check the rights of the requester again before the call goes out, and it keeps no audit trail. reststroke adds rules on each tool, a decision by a person who has the right to decide, a gate that holds the tool keys, and the audit trail. Each team would have to code these again in each tool. An automatic check does not replace a person.
+</details>
 
 ## Design decisions and checks
 
-Read the [security model](https://django-reststroke.readthedocs.io/page/explanation/security-model.html), the [design decisions](https://django-reststroke.readthedocs.io/page/adr/index.html) and [how reststroke is built and checked](https://django-reststroke.readthedocs.io/page/project/how-it-is-built.html).
+Read the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html), the [design decisions](https://django-reststroke.readthedocs.io/en/latest/adr/index.html) and [how reststroke is built and checked](https://django-reststroke.readthedocs.io/en/latest/project/how-it-is-built.html).
 
-How it is built: the maintainer sets the plan and takes every design decision. The maintainer shapes each issue with an AI agent, which writes it, and reads each issue, and each pull request before its merge. AI agents write the code, the tests and the docs, in a workflow that the maintainer designed: one agent builds each issue, a separate agent checks each commit against its issue, and the CI runs the tests and the scans before each merge.
+**How it is built:** the maintainer takes every design decision; AI agents write the code, the tests and the docs, and a separate agent checks each commit.
+
+<details>
+<summary>The workflow</summary>
+
+The maintainer sets the plan and shapes each issue with an AI agent, which writes it. The maintainer reads each issue, and each pull request before its merge. One agent builds each issue, a separate agent checks each commit against its issue, and the CI runs the tests and the scans before each merge.
+
+</details>
 
 ## Try the demo
 
-The demo runs in Docker: a Django project with reststroke, the gate, demo tools and a scripted agent that obeys an instruction hidden in a note. You need git and Docker; the [tutorial](https://django-reststroke.readthedocs.io/page/getting-started/tutorial.html) gives the versions and the ports. The demo is in French.
+The demo runs in Docker: a Django project with reststroke, the gate, demo tools and a scripted agent that obeys an instruction hidden in a note. You need git and Docker; the [tutorial](https://django-reststroke.readthedocs.io/en/latest/getting-started/tutorial.html) gives the versions and the ports. The demo is in French.
 
 ```sh
 git clone https://github.com/tryph0n/django-reststroke.git
@@ -57,7 +71,7 @@ docker compose exec web python manage.py seed_demo
 docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
 ```
 
-The last command then waits for a person. The [tutorial](https://django-reststroke.readthedocs.io/page/getting-started/tutorial.html) shows how to refuse that call as `bob` in the inbox, and what the agent logs then.
+The last command then waits for a person. The [tutorial](https://django-reststroke.readthedocs.io/en/latest/getting-started/tutorial.html) shows how to refuse that call as `bob` in the [inbox](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-inbox), and what the agent logs then.
 
 ## Requirements
 
@@ -75,7 +89,7 @@ In your Django project:
 4. Create the tables: `python manage.py migrate`.
 5. Make the key of the gate with `python manage.py new_gate_key gate.key`, and add the hash that it prints to the setting `RESTSTROKE_GATE_KEY_HASHES`.
 
-Then follow [Install in your project](https://django-reststroke.readthedocs.io/page/getting-started/install.html) for the other steps, the cron line of `expire_calls` included, and [Run the gate and add an agent](https://django-reststroke.readthedocs.io/page/how-to/gate-and-agent.html).
+Then follow [Install in your project](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html) for the other steps, the cron line of `expire_calls` included, and [Run the gate and add an agent](https://django-reststroke.readthedocs.io/en/latest/how-to/gate-and-agent.html).
 
 ## Links
 
@@ -83,8 +97,9 @@ Then follow [Install in your project](https://django-reststroke.readthedocs.io/p
 - Changelog: [CHANGELOG.md](https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md)
 - Security policy: report a vulnerability privately, as [SECURITY.md](https://github.com/tryph0n/django-reststroke/blob/main/.github/SECURITY.md) explains.
 - Contributing: [CONTRIBUTING.md](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md), the developer guide.
+- Issues: report a bug or ask a question in the [GitHub issues](https://github.com/tryph0n/django-reststroke/issues).
 - License: Apache-2.0, see [LICENSE](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE).
 
 ## About the name
 
-Named after the rest stroke, the gypsy jazz picking technique Django Reinhardt used: the pick comes to rest on the next string before the note moves on.
+Named after the rest stroke, the gypsy jazz picking technique Django Reinhardt used: the pick comes to rest on the next string before the note moves on. Like the pick, each tool call comes to rest at the gate, and moves on only when a rule or a person lets it play.
