@@ -1,0 +1,65 @@
+# Glossary
+
+The words that the README and the pages of this site use, in alphabetical order. Each entry gives the meaning in short and links the page that gives the details.
+
+```{glossary}
+agent
+  The AI program of the host. It runs outside Django and acts for a requester; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
+
+audit entry
+  The record that each status change of a call gets. The models and the admin of reststroke refuse to change or delete it; see [Two-person activation, append-only audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+
+deadline
+  The time before which a person who decides must accept or refuse a call that waits. Past the deadline, the call gets no; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
+
+fingerprint
+  A SHA-256 digest of the call. Before the gate sends an accepted call, reststroke compares the fingerprints; see [The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once).
+
+forward
+  The request that the gate sends to reststroke when it holds an accepted call and is about to run it; see [The forward](../adr/004-gate-interface.md#the-forward).
+
+gate
+  A separate process that holds the keys of your tools. The agent sends each tool call to it, and it asks your Django project if the call may pass; see [How it works](../explanation/how-it-works.md).
+
+handle
+  The key under which the gate keeps a call that waits in memory. The agent gives it back to come back for the answer, and it lives until the deadline of the call; see [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate).
+
+inbox
+  The pages where a person who decides accepts or refuses a call that waits; see [Add a tool, step 8](../how-to/add-a-tool.md#8-let-a-person-accept-the-first-call).
+
+MCP
+  The Model Context Protocol. The gate speaks it to an agent and to each tool server; see [Limits of the gate and of the interface](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).
+
+outcome "unknown"
+  The outcome that a call gets, after a delay, when the tool server does not answer a forwarded call: the call may have run or not. The gate does not send the call again; see [The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once).
+
+person who decides
+  A user with the right to decide the calls to a tool, who accepts or refuses a call that waits; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
+
+prompt injection
+  An instruction hidden in a document that makes the agent act, for example send your data out. reststroke has no detection of prompt injection; see [Security model](../explanation/security-model.md).
+
+requester
+  The user of your Django project in whose name the agent makes a call; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
+
+rule
+  A text that you write. It accepts or refuses a call at once, and the strictest rule wins when several apply; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+
+"sends data out"
+  The mark of a tool whose call can send your data out; a new tool has it by default. No rule can accept a call to such a tool: only a person can let it pass; see [Exfiltration mitigation](../explanation/how-it-works.md#exfiltration-mitigation).
+
+superuser
+  A user for whom `has_perm()` always returns true, so a superuser can decide any call, even their own; see [Security model](../explanation/security-model.md).
+
+tool call
+  The request that an agent sends to the gate to use a tool; see [How it works](../explanation/how-it-works.md).
+
+tool key
+  The key of a tool. Only the gate holds it: no tool key reaches the agent or reststroke; see [Tool keys in the gate, fail closed](../explanation/how-it-works.md#tool-keys-in-the-gate-fail-closed).
+
+tool server
+  The server that holds the tools, behind the gate. The gate sends it the tool key in each request; see [Run the gate and add an agent, step 3](../how-to/gate-and-agent.md#3-write-the-config-file-of-the-gate).
+
+two-person activation
+  A second person activates each new rule text, and a superuser may activate their own text; see [Two-person activation, append-only audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+```
