@@ -213,18 +213,6 @@ def reach_tool(stub, config, agent, path, tool, arguments, **options):
     return run_agent(config, agent, steps, **options)
 
 
-JSON_HEADERS = {
-    "Content-Type": "application/json",
-    "Accept": "application/json, text/event-stream",
-}
-
-
-MODERN_META = {
-    "io.modelcontextprotocol/clientInfo": {"name": "probe", "version": "1"},
-    "io.modelcontextprotocol/clientCapabilities": {},
-}
-
-
 def initialize_message(revision):
     return {
         "jsonrpc": "2.0",

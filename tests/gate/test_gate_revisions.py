@@ -11,8 +11,6 @@ import pytest
 from gate_helpers import (
     AGENTS,
     DOCS_KEY,
-    JSON_HEADERS,
-    MODERN_META,
     WEB_KEY,
     initialize_message,
     make_config,
@@ -24,6 +22,16 @@ from gate_servers import closed_port
 
 from reststroke.gate.revisions import MODERN_REVISION, SESSION_REVISION
 from reststroke.gate.server import REQUEST_REFUSED_TEXT
+
+JSON_HEADERS = {
+    "Content-Type": "application/json",
+    "Accept": "application/json, text/event-stream",
+}
+
+MODERN_META = {
+    "io.modelcontextprotocol/clientInfo": {"name": "probe", "version": "1"},
+    "io.modelcontextprotocol/clientCapabilities": {},
+}
 
 
 @pytest.fixture
