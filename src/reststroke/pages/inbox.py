@@ -6,6 +6,7 @@ from datetime import datetime
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AbstractUser
+from django.core.paginator import Paginator
 from django.http import (
     Http404,
     HttpRequest,
@@ -324,7 +325,8 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
     Each inbox view calls this with the pending calls that it already loaded, so
     the count costs no query. The tab "Calls to decide" shows only to a person
     who may decide the calls to at least one tool: any other person has no call
-    to decide. Later pages add their tabs here.
+    to decide. The tab "Decided" shows to the same people. Later pages add their
+    tabs here.
 
     Args:
         user: The logged-in person.
@@ -339,6 +341,13 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
                 label=f"{gettext('Calls to decide')} ({to_decide})",
                 url=reverse("reststroke_inbox:list"),
                 current=current == "reststroke_inbox:list",
+            )
+        )
+        tabs.append(
+            InboxTab(
+                label=gettext("Decided"),
+                url=reverse("reststroke_inbox:decided"),
+                current=current == "reststroke_inbox:decided",
             )
         )
     return tabs
@@ -372,3 +381,69 @@ def call_list(request: HttpRequest) -> HttpResponse:
     ]
     tabs = inbox_tabs(request.user, "reststroke_inbox:list", len(calls))
     return render(request, "reststroke/inbox/list.html", {"rows": rows, "tabs": tabs})
+
+
+DECIDED_PER_PAGE = 100
+
+
+@dataclass(frozen=True)
+class DecidedCall:
+    """One row of the list of the decisions that a person made.
+
+    Attributes:
+        decision: The decision, with its call and the requester of the call
+            already loaded.
+        tool: The server and the name of the tool, with each hidden character
+            shown as a visible escape.
+        reason: For a refusal, the reason that the person wrote, in its visible
+            form; "" for an acceptance.
+        url: The decision page of the call.
+    """
+
+    decision: Decision
+    tool: str
+    reason: str
+    url: str
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def decided_list(request: HttpRequest) -> HttpResponse:
+    """List the decisions that the logged-in person made, newest first.
+
+    Only the decisions of this person: a decision by a rule or by another person
+    is not listed. The page asks for no right to decide, so a person who lost a
+    right still sees their past decisions; the link of a row then answers "not
+    found", because the decision page checks the right at each visit.
+
+    Args:
+        request: The request of a logged-in person. ``page`` gives the page of
+            ``DECIDED_PER_PAGE`` rows, and a wrong value gives the nearest page.
+    """
+    decisions = (
+        Decision.objects.filter(decided_by=request.user)
+        .select_related("call__requester")
+        .order_by("-decided_at", "-pk")
+    )
+    page = Paginator(decisions, DECIDED_PER_PAGE).get_page(request.GET.get("page"))
+    rows = [
+        DecidedCall(
+            decision=decision,
+            tool=show_hidden(f"{decision.call.server_name}/{decision.call.tool_name}"),
+            reason=(
+                "\n".join(show_lines(decision.reason))
+                if decision.outcome == REFUSED
+                else ""
+            ),
+            url=reverse("reststroke_inbox:decision", args=[decision.call_id]),
+        )
+        for decision in page
+    ]
+    tabs = inbox_tabs(
+        request.user, "reststroke_inbox:decided", len(decidable_calls(request.user))
+    )
+    return render(
+        request,
+        "reststroke/inbox/decided.html",
+        {"rows": rows, "page": page, "tabs": tabs},
+    )

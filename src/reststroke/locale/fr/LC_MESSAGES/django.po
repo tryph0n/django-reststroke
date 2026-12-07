@@ -629,6 +629,9 @@ msgstr "%(name)s (vous)"
 msgid "Calls to decide"
 msgstr "Appels à décider"
 
+msgid "Decided"
+msgstr "Décidés"
+
 msgid "Refused by a rule"
 msgstr "Refusé par une règle"
 
@@ -936,6 +939,18 @@ msgstr "Détails de l’appel"
 msgid "Earlier refusals of this tool in this session"
 msgstr "Refus précédents de cet outil dans cette session"
 
+msgid "Decided calls"
+msgstr "Appels décidés"
+
+msgid "The calls that you decided, newest first."
+msgstr "Les appels que vous avez décidés, du plus récent au plus ancien."
+
+msgid "Reason sent back to the agent"
+msgstr "Motif renvoyé à l’agent"
+
+msgid "You have not decided any call yet."
+msgstr "Vous n’avez encore décidé aucun appel."
+
 #, python-format
 msgid "Agent %(agent)s · requester %(requester)s · arrived on %(time)s"
 msgstr "Agent %(agent)s · demandeur %(requester)s · arrivé le %(time)s"
@@ -956,9 +971,6 @@ msgstr "L’appel part tel quel, avec les arguments de la comparaison."
 #, python-format
 msgid "Status: %(status)s."
 msgstr "Statut : %(status)s."
-
-msgid "Reason sent back to the agent"
-msgstr "Motif renvoyé à l’agent"
 
 msgid "Next call"
 msgstr "Appel suivant"
