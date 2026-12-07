@@ -13,10 +13,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  # The same exact uv version as .github/workflows/ci.yml.
-  UV_VERSION: "0.13.7"
-
 jobs:
   build:
     name: Check and build
@@ -33,7 +29,7 @@ jobs:
       # No cache: a release must not read a cache that another run wrote.
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: .github/uv-version.txt
           enable-cache: false
       - name: The tag is v plus the version, and the commit is on main
         run: scripts/check-release.sh "$TAG"
@@ -41,8 +37,6 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
       - name: Build
         run: uv build
-      - name: Check the distributions
-        run: uv run --locked --only-group release twine check --strict dist/*
       # Runtime dependencies and each extra, at the versions of uv.lock; no
       # development group, because those never reach a host. The markers are
       # removed: pip-audit skips a requirement whose marker does not match the

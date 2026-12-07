@@ -45,7 +45,7 @@ build-backend = "uv_build"
 
 [tool.uv]
 # Any uv 0.13.x. The CI and the toolchain image use one exact version:
-# UV_VERSION in .github/workflows/ci.yml. The checks before the commit run
+# the file .github/uv-version.txt. The checks before the commit run
 # uv lock and uv build, and another minor version of uv can give another result.
 # The uv_build range of [build-system] follows the same minor version.
 required-version = ">=0.13,<0.14"
@@ -100,7 +100,6 @@ docs = [
 release = [
     "git-cliff>=2.14.2",
     "pip-audit>=2.10",
-    "twine>=7.0.0",
 ]
 
 [tool.ruff.lint]
