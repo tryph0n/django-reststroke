@@ -223,7 +223,8 @@
 }
 
 .reststroke-inbox textarea,
-.reststroke-inbox input[type="text"] {
+.reststroke-inbox input[type="text"],
+.reststroke-inbox input[type="password"] {
   box-sizing: border-box;
   width: 100%;
   max-width: var(--reststroke-text-width);
