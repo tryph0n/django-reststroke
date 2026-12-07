@@ -49,25 +49,27 @@ class _Result:
 
 
 def _result(rule: Rule, arguments: dict[str, object]) -> str:
-    if not rule.argument:
+    text = rule.in_force
+    if not text.argument:
         return _Result.MATCH
-    if rule.argument not in arguments:
+    if text.argument not in arguments:
         return _Result.NO_MATCH
-    value = arguments[rule.argument]
+    value = arguments[text.argument]
     if not isinstance(value, str):
         return _Result.FAILURE
-    return _Result.MATCH if value == rule.value else _Result.NO_MATCH
+    return _Result.MATCH if value == text.value else _Result.NO_MATCH
 
 
 def _in_dates(rule: Rule, today: date) -> bool:
     """Return whether ``today`` is between the dates of the rule, both included."""
-    return (rule.start_date is None or rule.start_date <= today) and (
-        rule.end_date is None or today <= rule.end_date
+    text = rule.in_force
+    return (text.start_date is None or text.start_date <= today) and (
+        text.end_date is None or today <= text.end_date
     )
 
 
 def _decides(rule: Rule, today: date) -> bool:
-    return rule.mode == Rule.Mode.ACTIVE and _in_dates(rule, today)
+    return rule.in_force.mode == Rule.Mode.ACTIVE and _in_dates(rule, today)
 
 
 def observed_rules(
@@ -85,7 +87,8 @@ def observed_rules(
     records nothing. No database access.
 
     Args:
-        rules: The rules of the tool, in pk order.
+        rules: The rules of the tool, in pk order, each with its version in
+            force.
         arguments: The arguments of the call.
         today: The day of the call in the default time zone.
 
@@ -96,14 +99,14 @@ def observed_rules(
     observed = []
     for rule in rules:
         if (
-            rule.mode != Rule.Mode.OBSERVATION
-            or rule.effect not in OBSERVATION_CODES
+            rule.in_force.mode != Rule.Mode.OBSERVATION
+            or rule.in_force.effect not in OBSERVATION_CODES
             or not _in_dates(rule, today)
         ):
             continue
         result = _result(rule, arguments)
         if result == _Result.MATCH:
-            observed.append((rule, OBSERVATION_CODES[rule.effect]))
+            observed.append((rule, OBSERVATION_CODES[rule.in_force.effect]))
         elif result == _Result.FAILURE:
             observed.append((rule, OBSERVED_FAILED))
     return observed
@@ -120,7 +123,8 @@ def evaluate_rules(
 ) -> RuleOutcome:
     """Return the outcome of the rules of a tool for the arguments of a call.
 
-    ``rules`` are in pk order. A rule has no effect outside its dates: on a day
+    ``rules`` are in pk order, each with its version in force (``in_force``),
+    which gives the text that decides. A rule has no effect outside its dates: on a day
     before its start date or after its end date, both included, it is as if it
     were not in ``rules`` (it cannot match, fail or be cited). ``today`` is the
     day of the call in the default time zone (#193). A rule in observation is
@@ -141,7 +145,7 @@ def evaluate_rules(
 
     def first(effect: str | None, result: str) -> Rule | None:
         for rule, outcome in results:
-            if outcome == result and effect in (None, rule.effect):
+            if outcome == result and effect in (None, rule.in_force.effect):
                 return rule
         return None
 
@@ -163,7 +167,7 @@ def evaluate_rules(
         for rule, outcome in results:
             if (
                 outcome == _Result.MATCH
-                and rule.effect == Rule.Effect.ACCEPT
+                and rule.in_force.effect == Rule.Effect.ACCEPT
                 and rule.pk in used_up
             ):
                 return RuleOutcome(CallStatus.PENDING, rule, DAILY_BUDGET_USED_UP)

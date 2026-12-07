@@ -12,7 +12,8 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
-from tools import reviewed_tool
+from rules import rule_in_force
+from tools import allow_decisions, reviewed_tool, search_tool
 
 from reststroke.calls import arrivals
 from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
@@ -23,7 +24,6 @@ from reststroke.models import (
     Call,
     CallRight,
     Decision,
-    DecisionRight,
     Rule,
 )
 from reststroke.rights import OWN_CALL_ABOVE_RIGHTS
@@ -37,9 +37,7 @@ LIMIT = "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT"
 @pytest.fixture
 def tool():
     make_agent()
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 def sees_only_known(user, target):
@@ -169,7 +167,7 @@ def test_at_the_limit_the_checks_keep_their_order(record, active, reason):
         sends_data_out=False,
         arguments={"record": {"type": "string", "target": True, "max_length": 8}},
     )
-    Rule.objects.create(tool=read, effect=Rule.Effect.REFUSE, argument="", value="")
+    rule_in_force(read, Rule.Effect.REFUSE)
     alice = make_user("alice")
     first = arrive("alice", "origin-first", "read", {"record": "known"})
     assert first.decisions.get().reason == "refused_by_rule"
@@ -196,7 +194,7 @@ def test_the_day_starts_at_midnight_and_a_call_refused_by_a_rule_counts(
     tool, offset, status
 ):
     make_user("alice")
-    Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE, argument="", value="")
+    rule_in_force(tool, Rule.Effect.REFUSE)
     first = arrive("alice", "origin-first")
     assert first.status == CallStatus.REFUSED
     assert first.rights_class == Call.RightsClass.ABOVE
@@ -318,9 +316,7 @@ def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(
     alice = make_user("alice")
     call = arrive("alice")
     assert call.rights_class == Call.RightsClass.ABOVE
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    alice.groups.add(group)
+    group = allow_decisions(alice, tool)
 
     with pytest.raises(DecisionRefused) as refused:
         decide(call, alice, outcome, fingerprint=call.fingerprint)

@@ -19,7 +19,13 @@ from reststroke.models.rights import (
     OwnCallRight,
     RuleRight,
 )
-from reststroke.models.rules import Rule, RuleActivation, RuleVersion
+from reststroke.models.rules import (
+    Rule,
+    RuleActivation,
+    RuleText,
+    RuleVersion,
+    WaitingRuleText,
+)
 from reststroke.models.tools import Tool, ToolMarkEntry, ToolReview
 
 __all__ = [
@@ -36,8 +42,10 @@ __all__ = [
     "Rule",
     "RuleActivation",
     "RuleRight",
+    "RuleText",
     "RuleVersion",
     "Tool",
     "ToolMarkEntry",
     "ToolReview",
+    "WaitingRuleText",
 ]

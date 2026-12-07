@@ -93,8 +93,9 @@ def test_a_call_whose_tool_is_removed_stays_readable(admin_client, call):
     assert "search" in page.content.decode()
 
 
-def test_the_search_of_calls_and_sessions_finds_the_right_row(admin_client, call):
-    other = Call.objects.create(
+@pytest.fixture
+def other(call):
+    return Call.objects.create(
         agent=call.agent,
         requester=call.requester,
         tool=None,
@@ -105,6 +106,11 @@ def test_the_search_of_calls_and_sessions_finds_the_right_row(admin_client, call
         origin_reference="o-2",
         fingerprint="e" * 64,
     )
+
+
+def test_the_search_of_calls_and_sessions_finds_the_right_row(
+    admin_client, call, other
+):
     url = _url("call", "changelist")
     found = admin_client.get(url, {"q": "search"}).context["cl"].result_list
     assert list(found) == [call]
@@ -121,18 +127,7 @@ def test_the_search_of_calls_and_sessions_finds_the_right_row(admin_client, call
     assert list(found) == []
 
 
-def test_the_search_of_calls_finds_a_call_by_its_server_name(admin_client, call):
-    other = Call.objects.create(
-        agent=call.agent,
-        requester=call.requester,
-        tool=None,
-        tool_name="fetch",
-        server_name="web",
-        arguments={},
-        session=call.session,
-        origin_reference="o-2",
-        fingerprint="e" * 64,
-    )
+def test_the_search_of_calls_finds_a_call_by_its_server_name(admin_client, call, other):
     url = _url("call", "changelist")
     found = admin_client.get(url, {"q": "docs"}).context["cl"].result_list
     assert list(found) == [call]

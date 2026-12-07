@@ -4,11 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 from agents import agent_key, make_agent
+from arrival_requests import arrival_body, get_answer, post_body
 from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.urls import reverse
 from requesters import make_requester
+from tools import person
 
 from reststroke.calls.arrivals import DEFAULT_DEADLINE_SECONDS
 from reststroke.calls.decisions import decide
@@ -17,7 +17,6 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
-    DecisionRight,
     Tool,
 )
 from reststroke.statuses import CallStatus
@@ -25,26 +24,20 @@ from reststroke.utils import strict_json
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {
+FULL_BODY = arrival_body(
+    arguments={
         "query": "été",
         "limit": 10,
         "ratio": 1.5,
         "big": 1e16,
         "filters": {"tags": ["a", "b"], "exact": True, "after": None},
     },
-    "requester_message": "text-message-7f3a",
-    "justification": "text-justification-7f3a",
-    "evidence": "text-evidence-7f3a",
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
+    requester_message="text-message-7f3a",
+    justification="text-justification-7f3a",
+    evidence="text-evidence-7f3a",
+)
 REQUIRED = {
-    key: BODY[key]
+    key: FULL_BODY[key]
     for key in (
         "agent_key",
         "requester",
@@ -83,11 +76,7 @@ def tool():
 
 @pytest.fixture
 def decider(tool):
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user = get_user_model().objects.create_user("decider")
-    user.groups.add(group)
-    return user
+    return person("decider", tool)
 
 
 @pytest.fixture
@@ -95,16 +84,8 @@ def known(agent, other_agent, requester, tool):
     return agent
 
 
-def send(gate, url, body):
-    return gate.post(url, body, content_type="application/json")
-
-
 def without(key):
-    return {name: value for name, value in BODY.items() if name != key}
-
-
-def ask(gate, call_id):
-    return gate.get(reverse("reststroke:answer", args=[call_id]))
+    return {name: value for name, value in FULL_BODY.items() if name != key}
 
 
 def assert_stored_as_sent(call):
@@ -113,7 +94,7 @@ def assert_stored_as_sent(call):
     assert call.tool == Tool.objects.get(server="docs", name="search")
     assert call.tool_name == "search"
     assert call.server_name == "docs"
-    assert call.arguments == json.loads(json.dumps(BODY["arguments"]))
+    assert call.arguments == json.loads(json.dumps(FULL_BODY["arguments"]))
     assert call.requester_message == "text-message-7f3a"
     assert call.justification == "text-justification-7f3a"
     assert call.evidence == "text-evidence-7f3a"
@@ -135,8 +116,8 @@ def assert_nothing_stored():
     assert not AuditEntry.objects.exists()
 
 
-def test_a_call_arrives_as_pending_with_all_its_fields(gate, url, known):
-    response = send(gate, url, BODY)
+def test_a_call_arrives_as_pending_with_all_its_fields(gate, known):
+    response = post_body(FULL_BODY, gate)
 
     call = Call.objects.get()
     assert response.status_code == 201
@@ -157,8 +138,8 @@ def test_a_call_arrives_as_pending_with_all_its_fields(gate, url, known):
     assert entry.fingerprint == ""
 
 
-def test_only_the_required_keys_are_enough(gate, url, known):
-    response = send(gate, url, REQUIRED)
+def test_only_the_required_keys_are_enough(gate, known):
+    response = post_body(REQUIRED, gate)
 
     call = Call.objects.get()
     assert response.status_code == 201
@@ -168,31 +149,31 @@ def test_only_the_required_keys_are_enough(gate, url, known):
     assert call.evidence == ""
 
 
-def test_an_unknown_key_is_ignored(gate, url, known):
-    response = send(gate, url, {**BODY, "unknown-key": "value"})
+def test_an_unknown_key_is_ignored(gate, known):
+    response = post_body({**FULL_BODY, "unknown-key": "value"}, gate)
 
     assert response.status_code == 201
     assert response.json()["answer"] == "pending"
 
 
 def test_the_same_agent_and_session_reference_give_one_session(
-    gate, url, known, other_agent
+    gate, known, other_agent
 ):
-    send(gate, url, BODY)
-    send(gate, url, BODY)
+    post_body(FULL_BODY, gate)
+    post_body(FULL_BODY, gate)
 
     session = AgentSession.objects.get()
     assert list(Call.objects.values_list("session", flat=True)) == [session.pk] * 2
 
-    send(gate, url, {**BODY, "agent_key": agent_key("other-agent")})
+    post_body({**FULL_BODY, "agent_key": agent_key("other-agent")}, gate)
 
     assert AgentSession.objects.count() == 2
     assert AgentSession.objects.get(agent=other_agent).reference == "session-1"
 
 
-def test_two_identical_calls_are_two_calls(gate, url, known):
-    first = send(gate, url, BODY).json()["call"]
-    second = send(gate, url, BODY).json()["call"]
+def test_two_identical_calls_are_two_calls(gate, known):
+    first = post_body(FULL_BODY, gate).json()["call"]
+    second = post_body(FULL_BODY, gate).json()["call"]
 
     assert first != second
     calls = Call.objects.all()
@@ -219,10 +200,8 @@ INVALID = (
 
 
 @pytest.mark.parametrize(("key", "value", "code"), NOBODY)
-def test_an_unknown_requester_or_tool_stores_nothing(
-    gate, url, known, key, value, code
-):
-    response = send(gate, url, {**BODY, key: value})
+def test_an_unknown_requester_or_tool_stores_nothing(gate, known, key, value, code):
+    response = post_body({**FULL_BODY, key: value}, gate)
 
     assert response.status_code == 400
     assert response.json() == {"error": code}
@@ -230,33 +209,32 @@ def test_an_unknown_requester_or_tool_stores_nothing(
 
 
 @pytest.mark.parametrize(("key", "value"), INVALID)
-def test_an_invalid_field_stores_nothing(gate, url, known, key, value):
-    body = without(key) if value is None else {**BODY, key: value}
+def test_an_invalid_field_stores_nothing(gate, known, key, value):
+    body = without(key) if value is None else {**FULL_BODY, key: value}
 
-    response = send(gate, url, body)
+    response = post_body(body, gate)
 
     assert response.status_code == 400
     assert response.json() == {"error": "invalid_field", "field": key}
     assert_nothing_stored()
 
 
-def test_a_reference_of_255_characters_is_accepted_and_stored(gate, url, known):
+def test_a_reference_of_255_characters_is_accepted_and_stored(gate, known):
     session, origin = "s" * 255, "o" * 255
 
-    response = send(
-        gate, url, {**BODY, "session_reference": session, "origin_reference": origin}
+    response = post_body(
+        {**FULL_BODY, "session_reference": session, "origin_reference": origin}, gate
     )
-
     assert response.status_code == 201
     call = Call.objects.get()
     assert call.session.reference == session
     assert call.origin_reference == origin
 
 
-def test_the_keys_are_checked_before_the_lookups(gate, url, known):
+def test_the_keys_are_checked_before_the_lookups(gate, known):
     body = {**without("session_reference"), "agent_key": agent_key("nobody")}
 
-    response = send(gate, url, body)
+    response = post_body(body, gate)
 
     assert response.status_code == 400
     assert response.json() == {"error": "invalid_field", "field": "session_reference"}
@@ -272,8 +250,8 @@ def test_the_keys_are_checked_before_the_lookups(gate, url, known):
         '{"agent": "assistant", "arguments": {"ratio": 1e400}}',
     ],
 )
-def test_a_body_that_is_not_strict_json_is_refused(gate, url, known, raw):
-    response = send(gate, url, raw)
+def test_a_body_that_is_not_strict_json_is_refused(gate, known, raw):
+    response = post_body(raw, gate)
 
     assert response.status_code == 400
     assert response.json() == {"error": "invalid_json"}
@@ -281,15 +259,15 @@ def test_a_body_that_is_not_strict_json_is_refused(gate, url, known, raw):
 
 
 def test_another_media_type_is_refused(gate, url, known):
-    response = gate.post(url, json.dumps(BODY), content_type="text/plain")
+    response = gate.post(url, json.dumps(FULL_BODY), content_type="text/plain")
 
     assert response.status_code == 415
     assert response.json() == {"error": "unsupported_media_type"}
     assert_nothing_stored()
 
 
-def test_a_person_accepts_and_the_gate_gets_yes(gate, url, known, decider):
-    assert send(gate, url, BODY).json()["answer"] == "pending"
+def test_a_person_accepts_and_the_gate_gets_yes(gate, known, decider):
+    assert post_body(FULL_BODY, gate).json()["answer"] == "pending"
     call = Call.objects.get()
     assert_stored_as_sent(call)
 
@@ -300,7 +278,7 @@ def test_a_person_accepts_and_the_gate_gets_yes(gate, url, known, decider):
         reason="reason-7f3a",
         fingerprint=call.fingerprint,
     )
-    response = ask(gate, call.pk)
+    response = get_answer(call.pk, gate)
 
     assert response.status_code == 200
     assert response["Content-Type"] == "application/json"
@@ -309,9 +287,9 @@ def test_a_person_accepts_and_the_gate_gets_yes(gate, url, known, decider):
 
 @pytest.mark.parametrize("reason", ["reason-7f3a"])
 def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(
-    gate, url, known, decider, reason
+    gate, known, decider, reason
 ):
-    send(gate, url, BODY)
+    post_body(FULL_BODY, gate)
     call = Call.objects.get()
 
     decide(
@@ -322,19 +300,19 @@ def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(
         fingerprint=call.fingerprint,
     )
 
-    assert ask(gate, call.pk).json() == {
+    assert get_answer(call.pk, gate).json() == {
         "call": str(call.pk),
         "answer": "no",
         "reason": reason,
     }
 
 
-def test_before_any_decision_the_answer_is_pending(gate, url, known):
-    send(gate, url, BODY)
+def test_before_any_decision_the_answer_is_pending(gate, known):
+    post_body(FULL_BODY, gate)
     call = Call.objects.get()
 
     for _ in range(2):
-        response = ask(gate, call.pk)
+        response = get_answer(call.pk, gate)
         assert response.status_code == 200
         assert response.json() == {
             "call": str(call.pk),
@@ -350,26 +328,26 @@ def test_before_any_decision_the_answer_is_pending(gate, url, known):
 
 
 def test_the_decision_on_one_call_leaves_the_identical_call_pending(
-    gate, url, known, decider
+    gate, known, decider
 ):
-    first = send(gate, url, BODY).json()["call"]
-    second = send(gate, url, BODY).json()["call"]
+    first = post_body(FULL_BODY, gate).json()["call"]
+    second = post_body(FULL_BODY, gate).json()["call"]
 
     chosen = Call.objects.get(pk=first)
     decide(chosen, decider, Decision.Outcome.ACCEPTED, fingerprint=chosen.fingerprint)
 
-    assert ask(gate, first).json()["answer"] == "yes"
-    assert ask(gate, second).json()["answer"] == "pending"
+    assert get_answer(first, gate).json()["answer"] == "yes"
+    assert get_answer(second, gate).json()["answer"] == "pending"
     assert Call.objects.get(pk=second).status == CallStatus.PENDING
 
 
 @pytest.mark.parametrize("identifier", ["next", "abc"])
-def test_an_unknown_call_gets_unknown_call(gate, url, known, identifier):
-    send(gate, url, BODY)
+def test_an_unknown_call_gets_unknown_call(gate, known, identifier):
+    post_body(FULL_BODY, gate)
     if identifier == "next":
         identifier = str(Call.objects.get().pk + 1)
 
-    response = ask(gate, identifier)
+    response = get_answer(identifier, gate)
 
     assert response.status_code == 404
     assert response.json() == {"error": "unknown_call"}
@@ -390,16 +368,16 @@ TYPED = {
         ({"query": "x", "other": 1}, "unexpected_argument"),
     ],
 )
-def test_a_malformed_call_is_refused_at_entry(gate, url, known, tool, arguments, code):
+def test_a_malformed_call_is_refused_at_entry(gate, known, tool, arguments, code):
     Tool.objects.filter(pk=tool.pk).update(arguments=TYPED)
 
-    response = send(gate, url, {**BODY, "arguments": arguments})
+    response = post_body({**FULL_BODY, "arguments": arguments}, gate)
 
     call = Call.objects.get()
     expected = {"call": str(call.pk), "answer": "no", "reason": code}
     assert response.status_code == 201
     assert response.json() == expected
-    assert ask(gate, call.pk).json() == expected
+    assert get_answer(call.pk, gate).json() == expected
     assert call.status == CallStatus.REFUSED
     assert call.decisions.count() == 0
     entry = call.audit_entries.get()
@@ -423,10 +401,10 @@ def test_a_malformed_call_is_refused_at_entry(gate, url, known, tool, arguments,
         {"query": {"type": "string", "allow_control": "false"}},
     ],
 )
-def test_a_broken_declaration_refuses_the_call(gate, url, known, tool, declaration):
+def test_a_broken_declaration_refuses_the_call(gate, known, tool, declaration):
     Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
 
-    response = send(gate, url, {**BODY, "arguments": {"query": "x"}})
+    response = post_body({**FULL_BODY, "arguments": {"query": "x"}}, gate)
 
     call = Call.objects.get()
     expected = {"call": str(call.pk), "answer": "no", "reason": "unknown_type"}
@@ -437,10 +415,10 @@ def test_a_broken_declaration_refuses_the_call(gate, url, known, tool, declarati
     assert call.audit_entries.get().reason_code == "unknown_type"
 
 
-def test_a_call_that_matches_the_declaration_goes_on(gate, url, known, tool):
+def test_a_call_that_matches_the_declaration_goes_on(gate, known, tool):
     Tool.objects.filter(pk=tool.pk).update(arguments=TYPED)
 
-    response = send(gate, url, {**BODY, "arguments": {"query": "x"}})
+    response = post_body({**FULL_BODY, "arguments": {"query": "x"}}, gate)
 
     assert response.json()["answer"] == "pending"
     assert Call.objects.get().status == CallStatus.PENDING
@@ -472,11 +450,11 @@ TEXTS = {"query": {"type": "string", "max_length": 5}}
     ],
 )
 def test_a_text_that_breaks_its_declaration_is_refused(
-    gate, url, known, tool, declaration, text, code
+    gate, known, tool, declaration, text, code
 ):
     Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
 
-    response = send(gate, url, {**BODY, "arguments": {"query": text}})
+    response = post_body({**FULL_BODY, "arguments": {"query": text}}, gate)
 
     call = Call.objects.get()
     assert response.json() == {"call": str(call.pk), "answer": "no", "reason": code}
@@ -484,7 +462,7 @@ def test_a_text_that_breaks_its_declaration_is_refused(
     assert call.audit_entries.get().reason_code == code
 
 
-def test_a_text_that_the_declaration_allows_goes_on(gate, url, known, tool):
+def test_a_text_that_the_declaration_allows_goes_on(gate, known, tool):
     declaration = {
         "query": {
             "type": "string",
@@ -496,7 +474,7 @@ def test_a_text_that_the_declaration_allows_goes_on(gate, url, known, tool):
     Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
     text = f"a\nb{LINE_SEPARATOR}{ZWJ}{RLO}c" + "x" * 1000
 
-    response = send(gate, url, {**BODY, "arguments": {"query": text}})
+    response = post_body({**FULL_BODY, "arguments": {"query": text}}, gate)
 
     assert response.json()["answer"] == "pending"
 
@@ -525,23 +503,23 @@ def nested(leaf, depth):
     ],
 )
 def test_a_call_with_an_unstorable_character_is_refused_and_marked(
-    gate, url, known, tool, arguments, marked
+    gate, known, tool, arguments, marked
 ):
     declaration = {"query": {"type": "string", "allow_control": True}}
     Tool.objects.filter(pk=tool.pk).update(arguments=declaration)
 
-    response = send(gate, url, {**BODY, "arguments": arguments})
+    response = post_body({**FULL_BODY, "arguments": arguments}, gate)
 
     call = Call.objects.get()
     expected = {"call": str(call.pk), "answer": "no", "reason": "unstorable_character"}
     assert response.json() == expected
-    assert ask(gate, call.pk).json() == expected
+    assert get_answer(call.pk, gate).json() == expected
     assert call.audit_entries.get().reason_code == "unstorable_character"
     assert call.arguments == marked
 
 
 def deep_body(depth):
-    body = json.dumps({**BODY, "arguments": None})
+    body = json.dumps({**FULL_BODY, "arguments": None})
     return body.replace("null", '{"query": ' + "[" * depth + "]" * depth + "}")
 
 
@@ -582,15 +560,15 @@ def test_a_very_deep_body_never_fails_with_a_server_error(gate, url, known):
         assert response.json()["reason"] == "arguments_too_deep"
 
 
-def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, url, known):
+def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, known):
     body = {
-        **BODY,
+        **FULL_BODY,
         "requester_message": "a\x00b",
         "justification": "c\ud800d",
         "evidence": "e\udfffg\x00",
     }
 
-    response = send(gate, url, body)
+    response = post_body(body, gate)
 
     call = Call.objects.get()
     assert response.json()["answer"] == "pending"
@@ -612,9 +590,9 @@ def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, url, k
     ],
 )
 def test_a_reference_with_an_unstorable_character_is_an_error(
-    gate, url, known, key, character
+    gate, known, key, character
 ):
-    response = send(gate, url, {**BODY, key: BODY[key] + character})
+    response = post_body({**FULL_BODY, key: FULL_BODY[key] + character}, gate)
 
     assert response.status_code == 400
     assert response.json() == {"error": "invalid_character"}

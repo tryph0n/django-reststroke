@@ -1,11 +1,10 @@
 import pytest
-from agents import agent_key, make_agent
-from declarations import OPEN
+from agents import make_agent
+from arrival_requests import arrival_answer, get_answer, post_forward
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.urls import reverse
 from requesters import make_requester
-from tools import reviewed_tool
+from tools import allow_decisions, person, search_tool
 
 from reststroke.calls.arrivals import COARSE_CODES, NOT_ALLOWED, public_reason
 from reststroke.calls.decisions import decide
@@ -20,35 +19,16 @@ from reststroke.models import (
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "arguments-7f3a"},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
-
 
 @pytest.fixture
 def tool():
     make_agent()
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 def arrive(gate):
-    response = gate.post(
-        reverse("reststroke:arrival"), BODY, content_type="application/json"
-    )
-    assert response.status_code == 201
-    return response.json(), Call.objects.get(pk=response.json()["call"])
-
-
-def later(gate, call):
-    return gate.get(reverse("reststroke:answer", args=[call.pk])).json()
+    body = arrival_answer(gate)
+    return body, Call.objects.get(pk=body["call"])
 
 
 def refused_body(call):
@@ -71,7 +51,7 @@ def test_a_refusal_at_entry_gives_the_gate_the_coarse_code(gate, tool, active):
     body, call = arrive(gate)
 
     assert body == refused_body(call)
-    assert later(gate, call) == body
+    assert get_answer(call.pk, gate).json() == body
     assert call.audit_entries.get().reason_code == "inactive_requester"
 
 
@@ -121,20 +101,14 @@ def test_a_refusal_at_the_forward_gives_the_gate_the_coarse_code(
     gate, tool, change, code, own_call
 ):
     requester = make_requester(tool)
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    acceptor = requester if own_call else get_user_model().objects.create_user("other")
-    acceptor.groups.add(group)
+    acceptor = requester if own_call else person("other")
+    allow_decisions(acceptor, tool)
     _, call = arrive(gate)
     decide(call, acceptor, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     change(tool, requester, acceptor)
 
-    response = gate.post(
-        reverse("reststroke:forward", args=[call.pk]),
-        {},
-        content_type="application/json",
-    )
+    response = post_forward(call.pk, gate)
 
     assert response.json() == refused_body(call)
-    assert later(gate, call) == refused_body(call)
+    assert get_answer(call.pk, gate).json() == refused_body(call)
     assert call.audit_entries.order_by("pk").last().reason_code == code

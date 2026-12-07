@@ -1,6 +1,7 @@
 import pytest
 from declarations import OPEN
-from tools import arrive, change_in_admin, ready, reviewed_tool
+from rules import rule_in_force
+from tools import arrive, change_in_admin, ready, reviewed_tool, search_tool
 
 from reststroke.models import Rule, Tool
 from reststroke.statuses import CallStatus
@@ -33,7 +34,7 @@ def test_no_accept_rule_applies_to_a_tool_to_review(
         server="docs", name="search", sends_data_out=sends_data_out, arguments=OPEN
     )
     ready(tool)
-    rule = Rule.objects.create(tool=tool, effect=effect)
+    rule = rule_in_force(tool, effect)
 
     call = arrive()
 
@@ -76,7 +77,7 @@ def test_a_forgotten_tool_stays_to_review_when_the_reviewed_definition_comes_bac
         definition=SERVED,
     )
     ready(tool)
-    rule = Rule.objects.create(tool=tool, effect=ACCEPT)
+    rule = rule_in_force(tool, ACCEPT)
     assert arrive().status == CallStatus.ACCEPTED
 
     forget_definitions("docs", "invalid_field")
@@ -110,15 +111,13 @@ def test_a_tool_read_before_a_new_definition_does_not_bring_back_the_old_one():
 
 
 def test_a_tool_of_the_same_name_on_another_server_is_to_review_on_its_own():
-    docs = reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    docs = search_tool()
     web = Tool.objects.create(
         server="web", name="search", sends_data_out=False, arguments=OPEN
     )
     ready(docs, web)
     for tool in (docs, web):
-        Rule.objects.create(tool=tool, effect=ACCEPT)
+        rule_in_force(tool, ACCEPT)
 
     assert arrive("docs").status == CallStatus.ACCEPTED
     call = arrive("web")

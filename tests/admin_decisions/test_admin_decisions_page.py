@@ -6,11 +6,12 @@ from admin_decisions_helpers import (
     accept_url,
     arrive,
     change_url,
-    client_of,
     page_fingerprint,
     refuse_url,
 )
+from arrival_requests import change_field
 from django.utils.html import escape
+from tools import client_of
 
 from reststroke.models import Call
 from reststroke.statuses import CallStatus
@@ -55,11 +56,9 @@ def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
         justification="justification-9e2b",
         evidence="evidence-5a7f",
     )
-    Call.objects.filter(pk=call.pk).update(
-        deadline=datetime.datetime(2036, 3, 14, 22, 30, tzinfo=datetime.UTC)
+    change_field(
+        call, deadline=datetime.datetime(2036, 3, 14, 22, 30, tzinfo=datetime.UTC)
     )
-    call.refresh_from_db()
-    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
     exact = escape(json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True))
     for url in (accept_url(call), refuse_url(call)):
         response = client_of(decider).get(url)

@@ -1,13 +1,13 @@
 import pytest
 from agents import DEMO_AGENT_KEY, agent_key, make_agent
-from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.test import Client, override_settings
 from django.urls import reverse
 from gate_keys import gate_client
-from tools import reviewed_tool
+from rules import rule_in_force
+from tools import person, search_tool
 
 from reststroke.calls.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED, receive_call
 from reststroke.calls.decisions import DecisionRefused, decide
@@ -29,18 +29,7 @@ KEY = agent_key("assistant")
 @pytest.fixture
 def tool():
     make_agent()
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
-
-
-def make_user(name, tool=None, **fields):
-    user = get_user_model().objects.create_user(name, **fields)
-    if tool is not None:
-        group = Group.objects.create(name=f"deciders-{name}")
-        DecisionRight.objects.create(tool=tool, group=group)
-        user.groups.add(group)
-    return user
+    return search_tool()
 
 
 def arrive(requester, server="docs", tool="search", arguments=None, key=KEY):
@@ -56,7 +45,7 @@ def arrive(requester, server="docs", tool="search", arguments=None, key=KEY):
 
 
 def test_the_call_of_an_inactive_requester_is_refused_at_entry(tool):
-    make_user("gone", tool, is_active=False)
+    person("gone", tool, is_active=False)
 
     call = arrive("gone")
 
@@ -69,7 +58,7 @@ def test_the_call_of_an_inactive_requester_is_refused_at_entry(tool):
 
 
 def test_a_requester_who_only_decides_the_tool_calls_within_their_rights(tool):
-    make_user("decider", tool)
+    person("decider", tool)
 
     call = arrive("decider")
 
@@ -78,8 +67,8 @@ def test_a_requester_who_only_decides_the_tool_calls_within_their_rights(tool):
 
 
 def test_a_call_above_the_rights_waits_even_when_an_accept_rule_matches(tool):
-    make_user("nobody")
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    person("nobody")
+    rule_in_force(tool, Rule.Effect.ACCEPT)
 
     call = arrive("nobody")
 
@@ -94,7 +83,7 @@ def decided_by(user, call):
 
 
 def test_a_requester_decides_their_own_call_when_the_tool_reserves_nothing(tool):
-    requester = make_user("requester", tool)
+    requester = person("requester", tool)
     call = arrive("requester")
 
     decided_by(requester, call)
@@ -104,8 +93,8 @@ def test_a_requester_decides_their_own_call_when_the_tool_reserves_nothing(tool)
 
 
 def test_a_reserved_own_call_needs_the_reserved_right_or_another_person(tool):
-    requester = make_user("requester", tool)
-    other = make_user("other", tool)
+    requester = person("requester", tool)
+    other = person("other", tool)
     reserved = Group.objects.create(name="reserved")
     OwnCallRight.objects.create(tool=tool, group=reserved)
     call = arrive("requester")
@@ -122,7 +111,7 @@ def test_a_reserved_own_call_needs_the_reserved_right_or_another_person(tool):
 
 
 def test_a_requester_with_the_reserved_right_decides_their_own_call(tool):
-    requester = make_user("requester", tool)
+    requester = person("requester", tool)
     reserved = Group.objects.create(name="reserved")
     OwnCallRight.objects.create(tool=tool, group=reserved)
     requester.groups.add(reserved)
@@ -154,7 +143,7 @@ CREDIT_NOTE = {"invoice": "F-2026-001", "amount": "10", "reason": "x"}
 def test_in_the_demo_a_decider_accepts_a_call_above_the_rights_and_sees_the_mark(
     demo,
 ):
-    erin = make_user("erin")
+    erin = person("erin")
     call = arrive(
         "erin",
         server="billing",
@@ -187,7 +176,7 @@ def test_in_the_demo_the_decision_view_marks_only_a_call_above_the_rights(
     demo, requester, marked
 ):
     if requester == "erin":
-        make_user("erin")
+        person("erin")
     call = arrive(
         requester,
         server="billing",
@@ -211,7 +200,7 @@ def test_in_the_demo_the_decision_view_marks_only_a_call_above_the_rights(
     }
 )
 def test_in_the_demo_a_call_above_the_rights_with_no_decider_stays_pending(demo):
-    make_user("erin")
+    person("erin")
     DecisionRight.objects.filter(tool__name="issue_credit_note").delete()
 
     call = arrive(

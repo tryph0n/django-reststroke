@@ -4,7 +4,6 @@ import pytest
 from agents import make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.urls import reverse
 from gate_helpers import (
     ARGUMENTS,
@@ -25,10 +24,11 @@ from gate_helpers import (
     tool_calls,
 )
 from gate_keys import gate_client
+from tools import person
 
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, decide
 from reststroke.gate import pending
-from reststroke.models import AuditEntry, Call, Decision, DecisionRight, Tool
+from reststroke.models import AuditEntry, Call, Decision, Tool
 from reststroke.statuses import CallStatus
 
 
@@ -277,11 +277,7 @@ def real_setup():
     make_agent()
     get_user_model().objects.create_user("requester")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    decider = get_user_model().objects.create_user("decider")
-    decider.groups.add(group)
-    return decider
+    return person("decider", tool)
 
 
 @pytest.mark.django_db(transaction=True)

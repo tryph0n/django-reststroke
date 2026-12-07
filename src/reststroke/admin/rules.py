@@ -1,21 +1,28 @@
+from collections.abc import Callable
+from datetime import date
+from typing import Any
+
 from django import forms
 from django.contrib import admin, messages
-from django.contrib.admin.utils import unquote
-from django.core.exceptions import PermissionDenied
+from django.contrib.admin.utils import display_for_field, unquote
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models.fields.related import ForeignKey
-from django.forms import ModelChoiceField, ModelForm
+from django.forms import ModelChoiceField
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _ReadOnlyAdmin
 from reststroke.models import (
     Rule,
     RuleActivation,
+    RuleText,
     RuleVersion,
+    WaitingRuleText,
 )
 from reststroke.rights import (
     can_write_rules,
@@ -38,37 +45,119 @@ _ACTIVATION_MESSAGES = {
 }
 
 
+def _activation_field(name: str) -> forms.Field:
+    """Return the form field of a field of the text; a free text keeps its spaces."""
+    field = RuleText._meta.get_field(name).formfield()
+    if isinstance(field, forms.CharField):
+        field.strip = False
+    return field
+
+
 class _ActivationForm(forms.Form):
     """The waiting text that the activation page showed, sent back."""
 
-    effect = forms.CharField(strip=False)
-    argument = forms.CharField(strip=False, required=False)
-    value = forms.CharField(strip=False, required=False)
-    daily_budget = forms.IntegerField(min_value=0, required=False)
-    start_date = forms.DateField(required=False)
-    end_date = forms.DateField(required=False)
-    mode = forms.ChoiceField(choices=Rule.Mode.choices)
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        for name in RuleText.text_field_names():
+            self.fields[name] = _activation_field(name)
 
 
-_IN_FORCE_FIELDS = (
-    "version",
-    "effect",
-    "argument",
-    "value",
-    "daily_budget",
-    "start_date",
-    "end_date",
-    "mode",
+def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
+    """Return a row for each field of the text: label, both texts, hidden value."""
+    rows = []
+    for name in RuleText.text_field_names():
+        field = RuleText._meta.get_field(name)
+        waiting = getattr(rule.waiting, name)
+        shown = []
+        for value in (getattr(rule.in_force, name, None), waiting):
+            if field.choices and value:
+                value = dict(field.flatchoices).get(value, value)
+            shown.append("" if value is None else value)
+        if isinstance(waiting, date):
+            waiting = waiting.isoformat()
+        rows.append(
+            {
+                "name": name,
+                "label": field.verbose_name,
+                "in_force": shown[0],
+                "waiting": shown[1],
+                "hidden": "" if waiting is None else waiting,
+            }
+        )
+    return rows
+
+
+_IN_FORCE_PREFIX = "in_force_"
+_IN_FORCE_FIELDS = tuple(
+    f"{_IN_FORCE_PREFIX}{name}" for name in ("version", *RuleText.text_field_names())
 )
-_PROPOSED_FIELDS = (
-    "proposed_effect",
-    "proposed_argument",
-    "proposed_value",
-    "proposed_daily_budget",
-    "proposed_start_date",
-    "proposed_end_date",
-    "proposed_mode",
+_WAITING_PREFIX = "waiting_"
+_WAITING_FIELDS = tuple(
+    f"{_WAITING_PREFIX}{name}" for name in RuleText.text_field_names()
 )
+
+
+class _RuleFormBase(forms.ModelForm):
+    """The form of a rule: the tool, and the fields of its waiting text.
+
+    The fields of the waiting text come from ``RuleText`` and are not fields of
+    ``Rule``, so the form checks them with ``WaitingRuleText.clean()`` and puts
+    each error on its field. They start from the waiting text, else from the
+    text in force.
+    """
+
+    class Meta:
+        model = Rule
+        fields = ("tool",)
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        source = getattr(self.instance, "waiting", None) or self.instance.in_force
+        if source is not None:
+            for name in RuleText.text_field_names():
+                self.initial[f"{_WAITING_PREFIX}{name}"] = getattr(source, name)
+
+    def waiting_text(self) -> dict[str, Any]:
+        """Return the values of the waiting fields that passed their checks."""
+        return {
+            name: self.cleaned_data[f"{_WAITING_PREFIX}{name}"]
+            for name in RuleText.text_field_names()
+            if f"{_WAITING_PREFIX}{name}" in self.cleaned_data
+        }
+
+    def clean(self) -> dict[str, Any]:
+        """Check the waiting text as a whole, on the tool of the rule.
+
+        A rule with no tool yet passes the check of the tool, because the
+        waiting fields are also checked when the tool field failed.
+        """
+        cleaned = super().clean()
+        tool = cleaned.get("tool") or getattr(self.instance, "tool", None)
+        try:
+            WaitingRuleText(rule=Rule(tool=tool), **self.waiting_text()).clean()
+        except ValidationError as error:
+            for name, errors in error.error_dict.items():
+                self.add_error(f"{_WAITING_PREFIX}{name}", errors)
+        return cleaned
+
+
+# One declared field for each field of the text, named with the prefix.
+_RuleForm = type(
+    "_RuleForm",
+    (_RuleFormBase,),
+    {
+        f"{_WAITING_PREFIX}{name}": RuleText._meta.get_field(name).formfield()
+        for name in RuleText.text_field_names()
+    },
+)
+
+
+class _InForceFilter(admin.ChoicesFieldListFilter):
+    """A filter on a field of the version in force, titled as the column is."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.title = format_lazy(_("{field} in force"), field=self.title)
 
 
 @admin.register(Rule)
@@ -77,24 +166,24 @@ class RuleAdmin(admin.ModelAdmin):
 
     The model permissions are not enough: a person also needs a right to write
     rules on the tool of the rule. No bulk action, so each delete checks its tool.
-    The form writes only the waiting text of a rule; the text in force changes
-    by activation.
+    The form writes only the waiting text of a rule, in its own row; the text
+    in force changes by activation, and a change never saves the rule.
     """
 
     actions = None
+    form = _RuleForm
     list_display = (
         "tool",
         "state",
-        "effect",
-        "argument",
-        "value",
-        "daily_budget",
-        "start_date",
-        "end_date",
-        "mode",
+        *_IN_FORCE_FIELDS[1:],
         "created_at",
     )
-    list_filter = ("effect", "mode", "tool")
+    list_filter = (
+        ("in_force__effect", _InForceFilter),
+        ("in_force__mode", _InForceFilter),
+        "tool",
+    )
+    list_select_related = ("tool", "waiting", "in_force")
 
     @admin.display(description=_("state"))
     def state(self, obj: Rule) -> str:
@@ -104,27 +193,37 @@ class RuleAdmin(admin.ModelAdmin):
     def get_fields(self, request: HttpRequest, obj: Rule | None = None) -> list[str]:
         """Show the waiting text; on a change, also the text in force."""
         if obj is None:
-            return ["tool", *_PROPOSED_FIELDS]
+            return ["tool", *_WAITING_FIELDS]
         return [
             "tool",
             *_IN_FORCE_FIELDS,
-            *_PROPOSED_FIELDS,
-            "proposed_by",
+            *_WAITING_FIELDS,
+            "waiting_author",
             "activation",
         ]
 
     def get_readonly_fields(
         self, request: HttpRequest, obj: Rule | None = None
     ) -> list[str]:
-        """Keep the tool and the text in force out of the change form."""
+        """Keep the tool and the text in force out of the change form.
+
+        A person who cannot change the rule sees the waiting text read-only.
+        """
         if obj is None:
             return []
-        return ["tool", *_IN_FORCE_FIELDS, "proposed_by", "activation"]
+        shown = [] if self.has_change_permission(request, obj) else _WAITING_FIELDS
+        return ["tool", *_IN_FORCE_FIELDS, *shown, "waiting_author", "activation"]
+
+    @admin.display(description=_("author of the waiting text"))
+    def waiting_author(self, obj: Rule) -> str:
+        """Show the person who wrote the waiting text, if one waits."""
+        waiting = getattr(obj, "waiting", None)
+        return "" if waiting is None else str(waiting.author)
 
     @admin.display(description=_("activation"))
     def activation(self, obj: Rule) -> SafeString | str:
         """Link to the activation page when a text waits."""
-        if obj.proposed_by_id is None:
+        if getattr(obj, "waiting", None) is None:
             return ""
         url = reverse("admin:reststroke_rule_activate", args=[obj.pk])
         return format_html('<a href="{}">{}</a>', url, _("Activate the waiting text"))
@@ -163,7 +262,7 @@ class RuleAdmin(admin.ModelAdmin):
             try:
                 if not form.is_valid():
                     raise ActivationRefused(TEXT_CHANGED)
-                activate_rule(rule, request.user, **form.cleaned_data)
+                activate_rule(rule, request.user, form.cleaned_data)
             except ActivationRefused as refused:
                 self.message_user(
                     request,
@@ -177,39 +276,55 @@ class RuleAdmin(admin.ModelAdmin):
                     request, str(_("The rule is active.")), messages.SUCCESS
                 )
             return HttpResponseRedirect(change_url)
-        if rule.proposed_by_id is None:
+        waiting = getattr(rule, "waiting", None)
+        if waiting is None:
             self.message_user(
                 request, str(_ACTIVATION_MESSAGES[NOTHING_WAITS]), messages.ERROR
             )
             return HttpResponseRedirect(change_url)
-        is_author = rule.proposed_by_id == request.user.pk
+        is_author = waiting.author_id == request.user.pk
         context = {
             **self.admin_site.each_context(request),
             "title": _("Activate a rule"),
             "opts": self.opts,
             "original": rule,
             "rule": rule,
-            "author": rule.proposed_by,
+            "rows": _activation_rows(rule),
+            "author": waiting.author,
             "alone": is_author and request.user.is_superuser,
             "second_person_needed": is_author and not request.user.is_superuser,
         }
         return TemplateResponse(request, "admin/reststroke/rule/activate.html", context)
 
     def save_model(
-        self, request: HttpRequest, obj: Rule, form: ModelForm, change: bool
+        self, request: HttpRequest, obj: Rule, form: _RuleForm, change: bool
     ) -> None:
-        """Save the waiting text and its author, never the text in force.
+        """Save the waiting text and its author, never the rule on a change.
 
-        A change saves only the waiting fields, so an activation that commits
-        between the read and the save is not overwritten. A change that alters
-        no waiting field saves nothing and keeps the author.
+        A change saves no ``Rule``, so an activation that commits between the
+        read and the save is not overwritten. The waiting row is locked, so an
+        edit waits for an activation of the rule; a row that the activation
+        deleted meanwhile is made again, so the edit waits for the next
+        activation. A change that alters no waiting field writes nothing and
+        keeps the author.
         """
         if not change:
-            obj.proposed_by = request.user
             super().save_model(request, obj, form, change)
-        elif any(name in form.changed_data for name in _PROPOSED_FIELDS):
-            obj.proposed_by = request.user
-            obj.save(update_fields=[*_PROPOSED_FIELDS, "proposed_by"])
+        elif not any(name in form.changed_data for name in _WAITING_FIELDS):
+            return
+        WaitingRuleText.objects.update_or_create(
+            rule=obj, defaults={"author": request.user, **form.waiting_text()}
+        )
+
+    def delete_model(self, request: HttpRequest, obj: Rule) -> None:
+        """Lock the rule row, then delete the rule and its waiting text.
+
+        An activation locks the rule row, then the waiting row, and the delete
+        removes the waiting row first. The lock keeps the order of the
+        activation, so the two cannot deadlock: the delete waits.
+        """
+        Rule.objects.select_for_update().filter(pk=obj.pk).first()
+        super().delete_model(request, obj)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Allow an addition to a person with a right on at least one tool."""
@@ -235,8 +350,11 @@ class RuleAdmin(admin.ModelAdmin):
             return False
         if obj is None:
             return True
-        if obj.effect in (Rule.Effect.REFUSE, Rule.Effect.ASK) and (
-            not request.user.is_superuser
+        in_force = obj.in_force
+        if (
+            in_force is not None
+            and in_force.effect in (Rule.Effect.REFUSE, Rule.Effect.ASK)
+            and not request.user.is_superuser
         ):
             return False
         return can_write_rules(request.user, obj.tool)
@@ -248,6 +366,60 @@ class RuleAdmin(admin.ModelAdmin):
         if db_field.name == "tool":
             kwargs["queryset"] = rule_tools(request.user)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+def _waiting_display(name: str) -> Callable[[RuleAdmin, Rule], str]:
+    """Return the read-only display of a field of the waiting text, with its label."""
+
+    @admin.display(description=RuleText._meta.get_field(name).verbose_name)
+    def display(self: RuleAdmin, obj: Rule) -> str:
+        waiting = getattr(obj, "waiting", None)
+        if waiting is None:
+            return ""
+        return display_for_field(
+            getattr(waiting, name),
+            RuleText._meta.get_field(name),
+            self.get_empty_value_display(),
+        )
+
+    return display
+
+
+for _name in RuleText.text_field_names():
+    setattr(RuleAdmin, f"{_WAITING_PREFIX}{_name}", _waiting_display(_name))
+
+
+def _in_force_display(name: str) -> Callable[[RuleAdmin, Rule], object]:
+    """Return the read-only display of a field of the text in force, with its label.
+
+    A rule never activated shows an empty cell.
+    """
+    field = RuleText._meta.get_field(name)
+
+    @admin.display(
+        description=format_lazy(_("{field} in force"), field=field.verbose_name),
+        ordering=f"in_force__{name}",
+    )
+    def display(self: RuleAdmin, obj: Rule) -> object:
+        text = obj.in_force
+        if text is None:
+            return ""
+        return display_for_field(
+            getattr(text, name), field, self.get_empty_value_display()
+        )
+
+    return display
+
+
+@admin.display(description=_("version in force"))
+def _version_in_force(self: RuleAdmin, obj: Rule) -> int | str:
+    """Show the number of the version in force, empty before the first activation."""
+    return "" if obj.in_force is None else obj.in_force.number
+
+
+setattr(RuleAdmin, f"{_IN_FORCE_PREFIX}version", _version_in_force)
+for _name in RuleText.text_field_names():
+    setattr(RuleAdmin, f"{_IN_FORCE_PREFIX}{_name}", _in_force_display(_name))
 
 
 @admin.register(RuleActivation)
@@ -278,13 +450,7 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         "created_at",
         "rule",
         "number",
-        "effect",
-        "argument",
-        "value",
-        "daily_budget",
-        "start_date",
-        "end_date",
-        "mode",
+        *RuleText.text_field_names(),
         "author",
     )
     list_filter = ("effect", "mode", "created_at")

@@ -1,5 +1,6 @@
 import pytest
-from admin_decisions_helpers import arrive, client_of, refuse_url
+from admin_decisions_helpers import arrive, refuse_url
+from tools import client_of
 
 from reststroke.models import Call, Tool
 from reststroke.pages.decision_view import build_decision_view

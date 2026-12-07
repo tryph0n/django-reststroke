@@ -4,63 +4,42 @@ from io import StringIO
 from types import SimpleNamespace
 
 import pytest
-from agents import agent_key, make_agent
-from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from arrival_requests import arrival_answer, post_forward
 from django.core.management import call_command
 from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
-from requesters import make_requester
-from tools import reviewed_tool
+from requesters import make_known
+from rules import rule_in_force
+from tools import person, search_tool
 
 from reststroke.calls import outcomes
 from reststroke.calls.decisions import decide
-from reststroke.models import Call, Decision, DecisionRight, Rule
+from reststroke.models import Call, Decision, Rule
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "arguments-7f3a"},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
 NOT_OPEN = {"error": "outcome_not_open"}
 
 
 @pytest.fixture
 def tool():
-    tool = reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
-    make_agent()
-    make_requester(tool)
+    tool = search_tool()
+    make_known(tool)
     return tool
 
 
 def arrive(gate):
-    response = gate.post(
-        reverse("reststroke:arrival"), BODY, content_type="application/json"
-    )
-    assert response.status_code == 201
-    return Call.objects.get(pk=response.json()["call"])
+    return Call.objects.get(pk=arrival_answer(gate)["call"])
 
 
 def forwarded(gate, tool):
-    Rule.objects.get_or_create(tool=tool, effect=Rule.Effect.ACCEPT)
+    if not Rule.objects.exists():
+        rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(gate)
-    response = gate.post(
-        reverse("reststroke:forward", args=[call.pk]),
-        {},
-        content_type="application/json",
-    )
+    response = post_forward(call.pk, gate)
     assert response.json()["answer"] == "yes"
     return Call.objects.get(pk=call.pk)
 
@@ -98,10 +77,7 @@ def test_the_reported_outcome_of_a_forwarded_call_is_stored_once(gate, tool):
 
 @pytest.mark.parametrize("decision", [Decision.Outcome.ACCEPTED])
 def test_a_call_that_is_not_forwarded_takes_no_outcome(gate, tool, decision):
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    decider = get_user_model().objects.create_user("decider")
-    decider.groups.add(group)
+    decider = person("decider", tool)
     call = arrive(gate)
     decide(call, decider, decision, fingerprint=call.fingerprint)
     call.refresh_from_db()

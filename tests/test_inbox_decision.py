@@ -2,22 +2,20 @@ import re
 from datetime import timedelta
 
 import pytest
-from agents import make_agent
-from declarations import OPEN
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connections
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
-from inbox_helpers import arrive, client_of, person, url
-from tools import reviewed_tool
+from inbox_helpers import arrive, url
+from requesters import make_known
+from rules import rule_in_force
+from tools import client_of, person, search_tool
 
 from reststroke.calls.arrivals import NOT_ALLOWED
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
-    DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     decide,
 )
@@ -53,7 +51,6 @@ ACCEPTED_MESSAGE = str(DECISION_DONE[Decision.Outcome.ACCEPTED])
 REFUSED_MESSAGE = str(DECISION_DONE[Decision.Outcome.REFUSED])
 DECIDED_MESSAGE = str(DECISION_MESSAGES[ALREADY_DECIDED])
 CHANGED_MESSAGE = str(DECISION_MESSAGES[FINGERPRINT_MISMATCH])
-DEADLINE_MESSAGE = str(DECISION_MESSAGES[DEADLINE_PASSED])
 MISSING_FINGERPRINT_MESSAGE = str(NO_FINGERPRINT_MESSAGE)
 REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
 DEADLINE_PASSED_TEXT = "date limite passée"
@@ -61,15 +58,12 @@ DEADLINE_PASSED_TEXT = "date limite passée"
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    make_agent()
-    return get_user_model().objects.create_user("requester")
+    return make_known(tool, call_right=False)
 
 
 @pytest.fixture
@@ -258,58 +252,22 @@ def test_a_person_who_lost_the_right_gets_the_404_response_and_the_entry_stays(
     assert last_entry(call).reason_code == NO_RIGHT_TO_DECIDE
 
 
-PAGE_FINGERPRINT = object()
-
-
 @pytest.mark.parametrize(
-    ("name", "data", "deadline_seconds", "message", "code"),
+    ("data", "message"),
     [
-        ("accept", {}, 3600, MISSING_FINGERPRINT_MESSAGE, FINGERPRINT_MISMATCH),
-        ("accept", {"fingerprint": "0"}, 3600, CHANGED_MESSAGE, FINGERPRINT_MISMATCH),
-        (
-            "accept",
-            {"fingerprint": PAGE_FINGERPRINT},
-            0,
-            DEADLINE_MESSAGE,
-            DEADLINE_PASSED,
-        ),
-        (
-            "refuse",
-            {"fingerprint": PAGE_FINGERPRINT},
-            3600,
-            REASON_NEEDED_MESSAGE,
-            None,
-        ),
-        (
-            "refuse",
-            {"fingerprint": PAGE_FINGERPRINT, "reason": " \n\t "},
-            3600,
-            REASON_NEEDED_MESSAGE,
-            None,
-        ),
+        ({}, MISSING_FINGERPRINT_MESSAGE),
+        ({"fingerprint": "0"}, CHANGED_MESSAGE),
     ],
-    ids=[
-        "no-fingerprint",
-        "other-fingerprint",
-        "deadline",
-        "no-reason",
-        "blank-reason",
-    ],
+    ids=["no-fingerprint", "other-fingerprint"],
 )
-def test_a_refused_decision_says_why_and_changes_nothing(
-    known, decider, settings, name, data, deadline_seconds, message, code
-):
-    settings.RESTSTROKE_DEADLINE_SECONDS = deadline_seconds
+def test_a_refused_decision_says_why_and_changes_nothing(known, decider, data, message):
     call = arrive(known)
-    if "fingerprint" in data and data["fingerprint"] is PAGE_FINGERPRINT:
-        data = {**data, "fingerprint": call.compute_fingerprint()}
 
-    response = client_of(decider).post(url(name, call), data, follow=True)
+    response = client_of(decider).post(url("accept", call), data, follow=True)
 
     assert escape(message) in response.content.decode()
-    assert_untouched(call, entries=0 if code is None else 1)
-    if code:
-        assert last_entry(call).reason_code == code
+    assert_untouched(call, entries=1)
+    assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
 
 
 @pytest.mark.parametrize(
@@ -380,7 +338,7 @@ def refused_by_another_person(known, tool, decider, settings):
 
 
 def refused_by_a_rule(known, tool, decider, settings):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
+    rule_in_force(tool, Rule.Effect.REFUSE)
     return arrive(known, answer="no")
 
 

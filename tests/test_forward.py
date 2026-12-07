@@ -2,15 +2,18 @@ import threading
 from datetime import timedelta
 
 import pytest
-from agents import agent_key, make_agent
-from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from arrival_requests import (
+    arrival_answer,
+    change_arguments,
+    get_answer,
+    post_forward,
+)
 from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
-from requesters import make_requester
-from tools import reviewed_tool
+from requesters import make_known
+from rules import rule_in_force
+from tools import person, search_tool
 
 from reststroke.calls import forwards
 from reststroke.calls.decisions import (
@@ -24,7 +27,6 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
-    DecisionRight,
     Rule,
     Tool,
 )
@@ -33,53 +35,24 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "arguments-7f3a"},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
-
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    make_agent()
-    make_requester(tool)
+    make_known(tool)
 
 
 @pytest.fixture
 def decider(tool):
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user = get_user_model().objects.create_user("decider")
-    user.groups.add(group)
-    return user
+    return person("decider", tool)
 
 
 def arrive(gate):
-    response = gate.post(
-        reverse("reststroke:arrival"), BODY, content_type="application/json"
-    )
-    assert response.status_code == 201
-    return Call.objects.get(pk=response.json()["call"])
-
-
-def forward(gate, call_id):
-    return gate.post(
-        reverse("reststroke:forward", args=[call_id]),
-        {},
-        content_type="application/json",
-    )
+    return Call.objects.get(pk=arrival_answer(gate)["call"])
 
 
 def answer(call, word, reason=None):
@@ -97,15 +70,11 @@ def accepted_call(gate, decider):
     return Call.objects.get(pk=call.pk)
 
 
-def change_arguments(call):
-    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
-
-
 def test_an_accepted_call_is_forwarded_once(gate, known, decider):
     call = accepted_call(gate, decider)
     entries = AuditEntry.objects.filter(call=call).count()
 
-    first = forward(gate, call.pk)
+    first = post_forward(call.pk, gate)
 
     assert first.status_code == 200
     assert first["Content-Type"] == "application/json"
@@ -120,7 +89,7 @@ def test_an_accepted_call_is_forwarded_once(gate, known, decider):
     assert entry.reason_code == ""
     assert entry.fingerprint == call.fingerprint
 
-    second = forward(gate, call.pk)
+    second = post_forward(call.pk, gate)
 
     assert second.json() == answer(call, "no", "")
     assert AuditEntry.objects.filter(call=call).count() == entries + 1
@@ -134,7 +103,7 @@ def test_a_call_changed_after_acceptance_goes_back_to_waiting(
     settings.RESTSTROKE_DEADLINE_SECONDS = 60
     change_arguments(call)
 
-    response = forward(gate, call.pk)
+    response = post_forward(call.pk, gate)
 
     assert response.status_code == 200
     assert response.json() == answer(call, "pending")
@@ -148,12 +117,12 @@ def test_a_call_changed_after_acceptance_goes_back_to_waiting(
     assert entry.reason_code == FINGERPRINT_MISMATCH
     assert entry.fingerprint == call.compute_fingerprint()
     assert entry.fingerprint != call.fingerprint
-    later = gate.get(reverse("reststroke:answer", args=[call.pk]))
+    later = get_answer(call.pk, gate)
     assert later.json() == answer(call, "pending")
 
 
 def rule_accepted_then_changed(gate, tool):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(gate)
     assert (call.status, call.deadline) == (CallStatus.ACCEPTED, None)
     change_arguments(call)
@@ -167,7 +136,7 @@ def test_a_call_accepted_by_a_rule_gets_a_deadline_when_it_waits_again(
     call = rule_accepted_then_changed(gate, tool)
     found = Call.objects.get(pk=call.pk).compute_fingerprint()
 
-    assert forward(gate, call.pk).json() == answer(call, "pending")
+    assert post_forward(call.pk, gate).json() == answer(call, "pending")
 
     waiting = Call.objects.get(pk=call.pk)
     assert waiting.status == CallStatus.PENDING
@@ -182,12 +151,12 @@ def test_a_call_that_waits_again_expires_after_its_deadline(
 ):
     settings.RESTSTROKE_DEADLINE_SECONDS = 0
     call = rule_accepted_then_changed(gate, tool)
-    forward(gate, call.pk)
+    post_forward(call.pk, gate)
 
     assert expire_calls() == 1
 
     assert Call.objects.get(pk=call.pk).status == CallStatus.EXPIRED
-    later = gate.get(reverse("reststroke:answer", args=[call.pk]))
+    later = get_answer(call.pk, gate)
     assert later.json() == answer(call, "no", DEADLINE_PASSED)
 
 
@@ -195,7 +164,7 @@ def test_a_call_that_waits_again_can_be_refused_but_not_accepted(
     gate, known, tool, decider
 ):
     call = rule_accepted_then_changed(gate, tool)
-    forward(gate, call.pk)
+    post_forward(call.pk, gate)
     waiting = Call.objects.get(pk=call.pk)
     seen = waiting.compute_fingerprint()
 
@@ -213,7 +182,7 @@ def test_the_forward_compares_with_the_fingerprint_of_the_acceptance(
     call = accepted_call(gate, decider)
     Decision.objects.filter(call=call).update(fingerprint="0" * 64)
 
-    assert forward(gate, call.pk).json() == answer(call, "pending")
+    assert post_forward(call.pk, gate).json() == answer(call, "pending")
 
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
@@ -244,7 +213,7 @@ def test_a_removed_tool_or_a_changed_declaration_refuses_the_forward(
     call = accepted_call(gate, decider)
     change(tool)
 
-    response = forward(gate, call.pk)
+    response = post_forward(call.pk, gate)
 
     assert response.status_code == 200
     assert response.json() == answer(call, "no", reason)
@@ -272,7 +241,7 @@ def test_a_pending_call_is_not_forwarded(gate, known):
     status = call.status
     entries = AuditEntry.objects.filter(call=call).count()
 
-    response = forward(gate, call.pk)
+    response = post_forward(call.pk, gate)
 
     assert response.json() == answer(call, "pending")
     call.refresh_from_db()
@@ -301,7 +270,7 @@ def test_an_unknown_call_cannot_be_forwarded(gate, known, decider, identifier):
     if identifier == "next":
         identifier = str(call.pk + 1)
 
-    response = forward(gate, identifier)
+    response = post_forward(identifier, gate)
 
     assert response.status_code == 404
     assert response.json() == {"error": "unknown_call"}
@@ -329,7 +298,9 @@ def test_two_forwards_at_once_forward_once(gate, known, decider, monkeypatch):
     def run():
         try:
             results.append(
-                forward(gate_client(enforce_csrf_checks=True), call.pk).json()["answer"]
+                post_forward(call.pk, gate_client(enforce_csrf_checks=True)).json()[
+                    "answer"
+                ]
             )
         finally:
             connection.close()

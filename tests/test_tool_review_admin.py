@@ -4,6 +4,7 @@ import pytest
 from declarations import OPEN
 from django.urls import reverse
 from gate_keys import gate_client
+from rules import rule_in_force
 from tools import arrive, ready, staff
 
 from reststroke.models import Rule, Tool, ToolReview
@@ -179,7 +180,7 @@ def test_the_review_keeps_the_mark_so_an_accept_rule_still_waits(tool, writer):
     tool.arguments = OPEN
     tool.save()
     tool.refresh_from_db()
-    rule = Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule = rule_in_force(tool, Rule.Effect.ACCEPT)
     ready(tool)
     review_tool(tool, writer, tool.definition_fingerprint())
 
