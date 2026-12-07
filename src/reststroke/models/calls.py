@@ -1,3 +1,6 @@
+from collections.abc import Iterable
+from typing import Any
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -106,6 +109,34 @@ class Call(_StatusModel):
             evidence=self.evidence,
             deadline=self.deadline,
         )
+
+    def move_to(
+        self,
+        new_status: str,
+        *,
+        fingerprint: str,
+        reason_code: str = "",
+        actor: Any = None,
+        also: Iterable[str] = (),
+    ) -> None:
+        """Set the status, save the call and write the audit entry of the change.
+
+        The entry holds the old and the new status, the reason code, the actor
+        and ``fingerprint``, which the caller computed under its row lock. The
+        save writes ``also`` with the status, for a caller that changes other
+        fields in the same step. The caller keeps its transaction and its lock,
+        so the entry and the status change stay or go together.
+        """
+        AuditEntry.objects.create(
+            call=self,
+            actor=actor,
+            old_status=self.status,
+            new_status=new_status,
+            reason_code=reason_code,
+            fingerprint=fingerprint,
+        )
+        self.status = new_status
+        self.save(update_fields=["status", *also])
 
     def deadline_passed(self) -> bool:
         """Return whether the call has a deadline and it is now or in the past."""

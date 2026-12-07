@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from reststroke.calls.decisions import DEADLINE_PASSED
-from reststroke.models import AuditEntry, Call
+from reststroke.models import Call
 from reststroke.statuses import CallStatus
 
 
@@ -28,13 +28,9 @@ def expire_calls() -> int:
             )
         )
         for call in calls:
-            AuditEntry.objects.create(
-                call=call,
-                old_status=call.status,
-                new_status=CallStatus.EXPIRED,
-                reason_code=DEADLINE_PASSED,
+            call.move_to(
+                CallStatus.EXPIRED,
                 fingerprint=call.compute_fingerprint(),
+                reason_code=DEADLINE_PASSED,
             )
-            call.status = CallStatus.EXPIRED
-            call.save(update_fields=["status"])
     return len(calls)

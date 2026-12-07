@@ -76,22 +76,13 @@ def decide(
         elif outcome == Decision.Outcome.ACCEPTED and locked.deadline_passed():
             code = DEADLINE_PASSED
         else:
-            old_status = locked.status
-            locked.status = new_status
-            locked.save(update_fields=["status"])
+            locked.move_to(new_status, fingerprint=computed, actor=user)
             decision = Decision.objects.create(
                 call=locked,
                 outcome=outcome,
                 decided_by=user,
                 reason=reason,
                 fingerprint=computed if outcome == Decision.Outcome.ACCEPTED else "",
-            )
-            AuditEntry.objects.create(
-                call=locked,
-                actor=user,
-                old_status=old_status,
-                new_status=new_status,
-                fingerprint=computed,
             )
             return decision
         AuditEntry.objects.create(
