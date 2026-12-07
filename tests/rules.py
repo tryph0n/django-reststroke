@@ -48,10 +48,10 @@ def rule_in_force(
 ):
     """Create a rule with a text in force, as an activation leaves it.
 
-    The rule has version 1 and the ``RuleVersion`` row number 1 holds its text.
+    The ``RuleVersion`` row number 1 holds its text.
     """
     fields = rule_text(effect, argument, value, **text)
-    rule = Rule.objects.create(pk=pk, tool=tool, version=1, **fields)
+    rule = Rule.objects.create(pk=pk, tool=tool)
     rule.in_force = RuleVersion.objects.create(rule=str(rule.pk), number=1, **fields)
     rule.save(update_fields=["in_force"])
     return rule
@@ -143,7 +143,9 @@ def check_waiting_text(tool, effect, **text):
 
 def text_in_force(rule):
     """Return the text in force of ``rule``, as stored."""
-    stored = Rule.objects.get(pk=rule.pk)
+    stored = Rule.objects.select_related("in_force").get(pk=rule.pk).in_force
+    if stored is None:
+        return rule_text("")
     return {name: getattr(stored, name) for name in TEXT_FIELDS}
 
 
@@ -161,9 +163,9 @@ def waiting_author(rule):
 
 def get_rule_in_force(effect, **where):
     """Return the one rule whose text in force has ``effect``, among ``where``."""
-    return Rule.objects.get(effect=effect, **where)
+    return Rule.objects.get(in_force__effect=effect, **where)
 
 
 def get_rule_never_activated(**where):
     """Return the one rule with a waiting text and no text in force, among ``where``."""
-    return Rule.objects.get(effect="", waiting__isnull=False, **where)
+    return Rule.objects.get(in_force__isnull=True, waiting__isnull=False, **where)

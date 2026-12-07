@@ -95,7 +95,6 @@ def test_each_activation_adds_a_version_and_the_audit_cites_the_one_that_decided
     assert cited == [1, 1, 2]
     assert first_call.decisions.get().rule_version == 1
     assert refused_call.decisions.get().rule_version == 2
-    assert Rule.objects.get().version == 2
     assert Rule.objects.get().in_force == RuleVersion.objects.get(number=2)
 
 

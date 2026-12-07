@@ -273,9 +273,9 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
     rule.refresh_from_db()
     assert text_in_force(rule)["mode"] == OBSERVATION
     assert RuleVersion.objects.get().mode == OBSERVATION
-    for name in ("rule", "ruleversion"):
+    for name, column in (("rule", "in_force_mode"), ("ruleversion", "mode")):
         listing = second.get(reverse(f"admin:reststroke_{name}_changelist")).text
-        assert '<td class="field-mode">Observation</td>' in listing
+        assert f'<td class="field-{column}">Observation</td>' in listing
 
     call = arrive(gate)
     call_page = second.get(reverse("admin:reststroke_call_change", args=[call.pk]))

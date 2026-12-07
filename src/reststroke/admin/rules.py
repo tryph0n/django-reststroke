@@ -4,7 +4,7 @@ from typing import Any
 
 from django import forms
 from django.contrib import admin, messages
-from django.contrib.admin.utils import unquote
+from django.contrib.admin.utils import display_for_field, unquote
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models.fields.related import ForeignKey
 from django.forms import ModelChoiceField
@@ -13,6 +13,7 @@ from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _ReadOnlyAdmin
@@ -68,7 +69,7 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
         field = RuleText._meta.get_field(name)
         waiting = getattr(rule.waiting, name)
         shown = []
-        for value in (getattr(rule, name), waiting):
+        for value in (getattr(rule.in_force, name, None), waiting):
             if field.choices and value:
                 value = dict(field.flatchoices).get(value, value)
             shown.append("" if value is None else value)
@@ -86,15 +87,9 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
     return rows
 
 
-_IN_FORCE_FIELDS = (
-    "version",
-    "effect",
-    "argument",
-    "value",
-    "daily_budget",
-    "start_date",
-    "end_date",
-    "mode",
+_IN_FORCE_PREFIX = "in_force_"
+_IN_FORCE_FIELDS = tuple(
+    f"{_IN_FORCE_PREFIX}{name}" for name in ("version", *RuleText.text_field_names())
 )
 _WAITING_PREFIX = "waiting_"
 _WAITING_FIELDS = tuple(
@@ -157,6 +152,14 @@ _RuleForm = type(
 )
 
 
+class _InForceFilter(admin.ChoicesFieldListFilter):
+    """A filter on a field of the version in force, titled as the column is."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.title = format_lazy(_("{field} in force"), field=self.title)
+
+
 @admin.register(Rule)
 class RuleAdmin(admin.ModelAdmin):
     """Sets the rules on the tools.
@@ -172,17 +175,15 @@ class RuleAdmin(admin.ModelAdmin):
     list_display = (
         "tool",
         "state",
-        "effect",
-        "argument",
-        "value",
-        "daily_budget",
-        "start_date",
-        "end_date",
-        "mode",
+        *_IN_FORCE_FIELDS[1:],
         "created_at",
     )
-    list_filter = ("effect", "mode", "tool")
-    list_select_related = ("tool", "waiting")
+    list_filter = (
+        ("in_force__effect", _InForceFilter),
+        ("in_force__mode", _InForceFilter),
+        "tool",
+    )
+    list_select_related = ("tool", "waiting", "in_force")
 
     @admin.display(description=_("state"))
     def state(self, obj: Rule) -> str:
@@ -339,8 +340,11 @@ class RuleAdmin(admin.ModelAdmin):
             return False
         if obj is None:
             return True
-        if obj.effect in (Rule.Effect.REFUSE, Rule.Effect.ASK) and (
-            not request.user.is_superuser
+        in_force = obj.in_force
+        if (
+            in_force is not None
+            and in_force.effect in (Rule.Effect.REFUSE, Rule.Effect.ASK)
+            and not request.user.is_superuser
         ):
             return False
         return can_write_rules(request.user, obj.tool)
@@ -374,6 +378,39 @@ for _name in RuleText.text_field_names():
     setattr(RuleAdmin, f"{_WAITING_PREFIX}{_name}", _waiting_display(_name))
 
 
+def _in_force_display(name: str) -> Callable[[RuleAdmin, Rule], object]:
+    """Return the read-only display of a field of the text in force, with its label.
+
+    A rule never activated shows an empty cell.
+    """
+    field = RuleText._meta.get_field(name)
+
+    @admin.display(
+        description=format_lazy(_("{field} in force"), field=field.verbose_name),
+        ordering=f"in_force__{name}",
+    )
+    def display(self: RuleAdmin, obj: Rule) -> object:
+        text = obj.in_force
+        if text is None:
+            return ""
+        return display_for_field(
+            getattr(text, name), field, self.get_empty_value_display()
+        )
+
+    return display
+
+
+@admin.display(description=_("version in force"))
+def _version_in_force(self: RuleAdmin, obj: Rule) -> int | str:
+    """Show the number of the version in force, empty before the first activation."""
+    return "" if obj.in_force is None else obj.in_force.number
+
+
+setattr(RuleAdmin, f"{_IN_FORCE_PREFIX}version", _version_in_force)
+for _name in RuleText.text_field_names():
+    setattr(RuleAdmin, f"{_IN_FORCE_PREFIX}{_name}", _in_force_display(_name))
+
+
 @admin.register(RuleActivation)
 class RuleActivationAdmin(_ReadOnlyAdmin):
     """Shows who activated each rule text, with filters."""
@@ -402,13 +439,7 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         "created_at",
         "rule",
         "number",
-        "effect",
-        "argument",
-        "value",
-        "daily_budget",
-        "start_date",
-        "end_date",
-        "mode",
+        *RuleText.text_field_names(),
         "author",
     )
     list_filter = ("effect", "mode", "created_at")

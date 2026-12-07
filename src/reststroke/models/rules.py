@@ -270,13 +270,14 @@ class Rule(models.Model):
 
     def __str__(self) -> str:
         waiting = getattr(self, "waiting", None)
-        effect = self.effect or (waiting.effect if waiting else "")
+        text = self.in_force or waiting
+        effect = text.effect if text else ""
         return f"{dict(Rule.Effect.choices).get(effect, '')}: {self.tool}"
 
     @property
     def state(self) -> str:
         """Return the state of the rule, as a translated label."""
-        if not self.effect:
+        if self.in_force is None:
             return _("Waits for activation")
         if getattr(self, "waiting", None) is not None:
             return _("Active, a change waits")

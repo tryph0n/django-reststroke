@@ -11,6 +11,7 @@ from django.contrib.messages import get_messages
 from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
@@ -19,6 +20,7 @@ from requesters import make_requester
 from rules import (
     MISSING,
     activate,
+    propose,
     rule_form,
     rule_in_force,
     rule_text,
@@ -159,10 +161,13 @@ def test_saving_a_change_never_writes_the_text_in_force(
 ):
     rule = rule_in_force(tool, REFUSE)
     original = RuleAdmin.get_object
+    activated = RuleVersion.objects.create(
+        rule=str(rule.pk), number=2, **rule_text(ASK)
+    )
 
     def read_then_activate(self, request, object_id, from_field=None):
         found = original(self, request, object_id, from_field)
-        Rule.objects.filter(pk=rule.pk).update(effect=ASK, argument="", value="")
+        Rule.objects.filter(pk=rule.pk).update(in_force=activated)
         return found
 
     monkeypatch.setattr(RuleAdmin, "get_object", read_then_activate)
@@ -170,6 +175,7 @@ def test_saving_a_change_never_writes_the_text_in_force(
     response = client.post(admin_url("change", rule.pk), rule_form(tool, "accept"))
     assert response.status_code == 302
     assert text_in_force(rule) == rule_text(ASK)
+    assert Rule.objects.get(pk=rule.pk).in_force == activated
     assert waiting_text(rule)["effect"] == ACCEPT
 
 
@@ -469,7 +475,7 @@ def test_a_rule_with_versions_and_none_in_force_gets_the_next_number(
     record = activate(rule, second_writer)
 
     rule.refresh_from_db()
-    assert (record.rule_version, rule.version, rule.in_force.number) == (3, 3, 3)
+    assert (record.rule_version, rule.in_force.number) == (3, 3)
 
 
 def test_a_post_with_no_waiting_text_on_the_add_page_shows_an_error(tool, writer):
@@ -736,3 +742,98 @@ def test_the_state_column_of_the_rule_list_has_a_french_label(tool, writer):
     header = re.search(r"<th[^>]*column-state[^>]*>.*?</th>", page, re.DOTALL)
     assert header is not None
     assert "État" in header.group(0)
+
+
+def test_the_rule_list_shows_the_text_in_force_and_waits_with_empty_cells(tool, writer):
+    rule_in_force(tool, REFUSE, argument="query", value="needle-in-force")
+    waiting_rule(tool, writer, ACCEPT, argument="query", value="needle-waiting")
+
+    page = login(writer).get(admin_url("changelist")).content.decode()
+
+    assert page.count("needle-in-force") == 1
+    assert "needle-waiting" not in page
+    assert page.count('<td class="field-in_force_effect">-</td>') == 1
+    assert page.count('<td class="field-in_force_mode">-</td>') == 1
+
+
+@pytest.mark.parametrize(
+    ("query", "shown", "hidden"),
+    [
+        ("in_force__effect__exact=refuse", "needle-refuse", "needle-observe"),
+        ("in_force__mode__exact=observation", "needle-observe", "needle-refuse"),
+    ],
+)
+def test_the_rule_list_filters_by_the_effect_and_the_mode_in_force(
+    tool, writer, query, shown, hidden
+):
+    rule_in_force(tool, REFUSE, argument="query", value="needle-refuse")
+    rule_in_force(
+        tool,
+        ACCEPT,
+        argument="query",
+        value="needle-observe",
+        mode=Rule.Mode.OBSERVATION,
+    )
+    waiting_rule(tool, writer, REFUSE, argument="query", value="needle-waiting")
+
+    page = login(writer).get(f"{admin_url('changelist')}?{query}").content.decode()
+
+    assert shown in page
+    assert hidden not in page
+    assert "needle-waiting" not in page
+
+
+def test_the_rule_list_makes_the_same_queries_for_one_rule_and_for_three(tool, writer):
+    client = login(writer)
+    waiting_rule(tool, writer)
+    with CaptureQueriesContext(connection) as one:
+        client.get(admin_url("changelist"))
+
+    rule_in_force(tool, ACCEPT)
+    waiting_rule(tool, writer)
+    with CaptureQueriesContext(connection) as three:
+        client.get(admin_url("changelist"))
+
+    assert len(three) == len(one)
+
+
+def test_the_activation_page_shows_the_text_in_force_next_to_the_waiting_text(
+    tool, writer, second_writer
+):
+    rule = rule_in_force(tool, REFUSE, argument="query", value="needle-in-force")
+    propose(rule, writer, effect=ACCEPT, argument="query", value="needle-waiting")
+
+    page = activation_page(second_writer, rule)
+
+    assert "<td>needle-in-force</td><td>needle-waiting</td>" in page
+
+
+def test_the_change_page_shows_an_empty_value_in_force_as_a_dash_and_a_date_in_french(
+    tool, writer
+):
+    empty = rule_in_force(tool, ACCEPT)
+    dated = rule_in_force(tool, ACCEPT, daily_budget=5, start_date=date(2026, 12, 1))
+
+    empty_page = login(writer).get(admin_url("change", empty.pk)).content.decode()
+    dated_page = login(writer).get(admin_url("change", dated.pk)).content.decode()
+
+    assert "None" not in empty_page
+    assert re.search(
+        r"field-in_force_daily_budget.*?<div class=\"readonly\">-</div>",
+        empty_page,
+        re.DOTALL,
+    )
+    assert re.search(
+        r"field-in_force_start_date.*?<div class=\"readonly\">1 décembre 2026</div>",
+        dated_page,
+        re.DOTALL,
+    )
+
+
+def test_the_filters_of_the_rule_list_are_titled_in_force(tool, writer):
+    rule_in_force(tool, ACCEPT)
+
+    page = login(writer).get(admin_url("changelist")).content.decode()
+
+    assert "Par effet en vigueur" in page
+    assert "Par mode en vigueur" in page

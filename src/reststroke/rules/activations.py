@@ -82,11 +82,8 @@ def activate_rule(
             author_id=waiting.author_id,
             **text,
         )
-        for name, value in text.items():
-            setattr(locked, name, value)
-        locked.version = version.number
         locked.in_force = version
-        locked.save(update_fields=[*names, "version", "in_force"])
+        locked.save(update_fields=["in_force"])
         waiting.delete()
         return RuleActivation.objects.create(
             rule=str(locked.pk),
