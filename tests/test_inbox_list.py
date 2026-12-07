@@ -123,7 +123,7 @@ def test_a_person_who_is_not_logged_in_goes_to_the_login_page(known, decider, lo
     response = client.get(reverse("reststroke_inbox:list"))
 
     assert response.status_code == 302
-    assert response.url.startswith(reverse("admin:login"))
+    assert response.url.startswith(reverse("login"))
 
 
 def test_each_row_links_to_its_call_and_the_oldest_call_comes_first(known, decider):
