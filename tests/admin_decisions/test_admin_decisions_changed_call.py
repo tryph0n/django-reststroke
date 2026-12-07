@@ -39,6 +39,9 @@ def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
     fingerprint = page_fingerprint(page)
     assert fingerprint == call.compute_fingerprint()
     assert fingerprint != call.fingerprint
+    change_page = client.get(change_url(call)).content.decode()
+    assert refuse_url(call) in change_page
+    assert accept_url(call) not in change_page
     response = client.post(accept_url(call), {"fingerprint": fingerprint})
     assert response.status_code == 302
     assert response.url == refuse_url(call)

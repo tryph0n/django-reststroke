@@ -22,6 +22,20 @@ _STATUS_OF_OUTCOME = {
 }
 
 
+def acceptance_refusal(call: Call, computed: str) -> str | None:
+    """Return the code of why the call cannot be accepted, or None.
+
+    ``computed`` is the fingerprint computed from the call now. A call that
+    changed since it arrived gives ``FINGERPRINT_MISMATCH``, before a passed
+    deadline gives ``DEADLINE_PASSED``.
+    """
+    if call.fingerprint != computed:
+        return FINGERPRINT_MISMATCH
+    if call.deadline_passed():
+        return DEADLINE_PASSED
+    return None
+
+
 class DecisionRefused(Exception):
     """A decision that reststroke refuses, with the code of the reason."""
 
@@ -69,12 +83,13 @@ def decide(
             code = refusal
         elif locked.status != CallStatus.PENDING:
             code = ALREADY_DECIDED
-        elif fingerprint != computed or (
-            outcome == Decision.Outcome.ACCEPTED and locked.fingerprint != computed
-        ):
+        elif fingerprint != computed:
             code = FINGERPRINT_MISMATCH
-        elif outcome == Decision.Outcome.ACCEPTED and locked.deadline_passed():
-            code = DEADLINE_PASSED
+        elif (
+            outcome == Decision.Outcome.ACCEPTED
+            and (acceptance := acceptance_refusal(locked, computed)) is not None
+        ):
+            code = acceptance
         else:
             locked.move_to(new_status, fingerprint=computed, actor=user)
             decision = Decision.objects.create(

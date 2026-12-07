@@ -317,6 +317,7 @@ def test_a_refused_decision_says_why_and_changes_nothing(
     [
         ("pending", True, True),
         ("deadline", False, True),
+        ("changed", False, True),
         ("decided", False, False),
     ],
 )
@@ -325,6 +326,8 @@ def test_the_page_offers_only_the_decisions_that_are_open(
 ):
     settings.RESTSTROKE_DEADLINE_SECONDS = 0 if state == "deadline" else 3600
     call = arrive(known)
+    if state == "changed":
+        Call.objects.filter(pk=call.pk).update(justification="changed")
     if state == "decided":
         decide(
             call,
@@ -339,6 +342,7 @@ def test_the_page_offers_only_the_decisions_that_are_open(
     assert (f'action="{url("accept", call)}"' in page) is accept
     assert (f'action="{url("refuse", call)}"' in page) is refuse
     assert (escape(DECIDED_MESSAGE) in page) is (state == "decided")
+    assert (escape(CHANGED_MESSAGE) in page) is (state == "changed")
 
 
 BIDI = chr(0x202E)
