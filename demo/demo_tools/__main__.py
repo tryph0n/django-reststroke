@@ -5,6 +5,7 @@ from pathlib import Path
 
 from psycopg.conninfo import make_conninfo
 
+from demo_tools import DB_ROLE
 from demo_tools.server import build_server
 from reststroke.gate.config import ConfigError, read_key
 
@@ -27,7 +28,7 @@ def main() -> None:
     conninfo = make_conninfo(
         host=os.environ.get("POSTGRES_HOST") or "localhost",
         dbname=os.environ.get("POSTGRES_DB") or "reststroke",
-        user=os.environ.get("DEMO_TOOLS_DB_USER") or "demo_tools",
+        user=DB_ROLE,
         password=os.environ.get("DEMO_TOOLS_DB_PASSWORD") or "",
     )
     build_server(key, conninfo).run(

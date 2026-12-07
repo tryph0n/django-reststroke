@@ -1,4 +1,4 @@
-from billing.management.commands.seed_demo import AGENT_KEY as DEMO_AGENT_KEY
+from billing.demo_data import AGENT_KEY as DEMO_AGENT_KEY
 
 from reststroke.models import Agent
 from reststroke.utils.keys import key_hash
