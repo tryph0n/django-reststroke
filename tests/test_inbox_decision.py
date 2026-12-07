@@ -1,9 +1,8 @@
-import itertools
 import re
 from datetime import timedelta
 
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -12,7 +11,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
-from gate_keys import gate_client
+from inbox_helpers import arrive, client_of, person, url
 from tools import reviewed_tool
 
 from reststroke.calls.arrivals import NOT_ALLOWED
@@ -29,7 +28,6 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
-    DecisionRight,
     OwnCallRight,
     Rule,
     Tool,
@@ -51,14 +49,6 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "arguments-7f3a"},
-    "session_reference": "session-1",
-}
 ACCEPTED_MESSAGE = str(DECISION_DONE[Decision.Outcome.ACCEPTED])
 REFUSED_MESSAGE = str(DECISION_DONE[Decision.Outcome.REFUSED])
 DECIDED_MESSAGE = str(DECISION_MESSAGES[ALREADY_DECIDED])
@@ -67,7 +57,6 @@ DEADLINE_MESSAGE = str(DECISION_MESSAGES[DEADLINE_PASSED])
 MISSING_FINGERPRINT_MESSAGE = str(NO_FINGERPRINT_MESSAGE)
 REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
 DEADLINE_PASSED_TEXT = "date limite passée"
-origins = itertools.count(1)
 
 
 @pytest.fixture
@@ -83,45 +72,14 @@ def known(tool):
     return get_user_model().objects.create_user("requester")
 
 
-def person(name, tool=None):
-    """Create a user, with the right to decide the calls to ``tool`` if given."""
-    user = get_user_model().objects.create_user(name)
-    if tool is not None:
-        group = Group.objects.create(name=f"{name}-group")
-        DecisionRight.objects.create(tool=tool, group=group)
-        user.groups.add(group)
-    return user
-
-
 @pytest.fixture
 def decider(tool):
     return person("decider", tool)
 
 
-def client_of(user, **options):
-    client = Client(**options)
-    client.force_login(user)
-    return client
-
-
-def arrive(known, answer="pending", **changes):
-    response = gate_client().post(
-        reverse("reststroke:arrival"),
-        {**BODY, "origin_reference": f"origin-{next(origins)}", **changes},
-        content_type="application/json",
-    )
-    assert response.status_code == 201
-    assert response.json()["answer"] == answer
-    return Call.objects.get(pk=response.json()["call"])
-
-
 @pytest.fixture
 def call(known):
     return arrive(known)
-
-
-def url(name, call):
-    return reverse(f"reststroke_inbox:{name}", args=[call.pk])
 
 
 def form_value(response, name):
