@@ -168,7 +168,7 @@
   overflow-wrap: anywhere;
 }
 
-.reststroke-inbox .reststroke-above-rights {
+.reststroke-inbox .reststroke-alert {
   color: var(--reststroke-red-text);
 }
 
@@ -243,12 +243,12 @@
 }
 
 .reststroke-admin .reststroke-decision td,
-.reststroke-admin .reststroke-decision pre,
+.reststroke-admin .reststroke-compare pre,
 .reststroke-admin .reststroke-wrap {
   overflow-wrap: anywhere;
 }
 
-.reststroke-admin .reststroke-decision pre,
+.reststroke-admin .reststroke-compare pre,
 .reststroke-admin .reststroke-wrap {
   white-space: pre-wrap;
 }
@@ -314,26 +314,7 @@
   overflow-wrap: anywhere;
 }
 
-.reststroke-inbox .reststroke-message {
-  border-color: var(--reststroke-dotted);
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--reststroke-hatch-dark) 0 5px,
-    var(--reststroke-hatch-light) 5px 10px
-  );
-  font-family: var(--reststroke-serif);
-}
-
-.reststroke-admin .reststroke-message {
-  border-color: var(--border-color);
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--darkened-bg) 0 5px,
-    var(--body-bg) 5px 10px
-  );
-  font-family: Georgia, serif;
-}
-
+.reststroke-inbox .reststroke-message,
 .reststroke-inbox .reststroke-agent-text {
   border: 1px dotted var(--reststroke-dotted);
   background: repeating-linear-gradient(
@@ -343,6 +324,7 @@
   );
 }
 
+.reststroke-admin .reststroke-message,
 .reststroke-admin .reststroke-agent-text {
   border: 1px dotted var(--border-color);
   background: repeating-linear-gradient(
@@ -350,6 +332,14 @@
     var(--darkened-bg) 0 5px,
     var(--body-bg) 5px 10px
   );
+}
+
+.reststroke-inbox .reststroke-message {
+  font-family: var(--reststroke-serif);
+}
+
+.reststroke-admin .reststroke-message {
+  font-family: Georgia, serif;
 }
 
 .reststroke-inbox .reststroke-arguments td {

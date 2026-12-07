@@ -226,7 +226,10 @@ def _agent_rows(call: Call) -> list[tuple[str, str]]:
     """Return the label and the text of each field that the agent wrote."""
     return [
         (_("justification"), _shown(call.justification)),
-        (_("evidence (quoted by the agent, not verified)"), _shown(call.evidence)),
+        (
+            _("evidence (quoted by the agent, not verified)"),
+            _shown(call.evidence) or _("The agent cites no evidence."),
+        ),
     ]
 
 
