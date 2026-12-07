@@ -22,11 +22,9 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, pre_delete
 
-from reststroke.calls.arrivals import REQUESTER_LEFT_LIST
 from reststroke.models import Agent, Call
-from reststroke.statuses import CallStatus
+from reststroke.statuses import OPEN_STATUSES, REQUESTER_LEFT_LIST
 
-OPEN = (CallStatus.PENDING, CallStatus.ACCEPTED)
 LEFT = ("post_remove", "post_clear")
 
 # Inside one_change(): the pk of each agent to check at its end, with the pks of
@@ -97,7 +95,7 @@ def _refuse(agents: dict[Any, set[Any] | None]) -> None:
     with transaction.atomic():
         locked = Agent.objects.select_for_update().filter(pk__in=list(agents))
         for agent in locked.order_by("pk"):
-            calls = Call.objects.filter(agent=agent, status__in=OPEN)
+            calls = Call.objects.filter(agent=agent, status__in=OPEN_STATUSES)
             requester_ids = agents[agent.pk]
             if requester_ids is not None:
                 calls = calls.filter(requester__in=list(requester_ids))

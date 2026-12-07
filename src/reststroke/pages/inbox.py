@@ -22,9 +22,8 @@ from django.views.defaults import page_not_found
 from reststroke.calls.arrivals import refusal_of
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
-    DEADLINE_PASSED,
-    FINGERPRINT_MISMATCH,
     DecisionRefused,
+    acceptance_refusal,
     decide,
 )
 from reststroke.models import Call, Decision
@@ -128,11 +127,8 @@ def _decide(
 
 def _accept_blocked(call: Call, fingerprint: str) -> str:
     """Return why a pending call cannot be accepted, or "" when it can."""
-    if call.fingerprint != fingerprint:
-        return str(DECISION_MESSAGES[FINGERPRINT_MISMATCH])
-    if call.deadline_passed():
-        return str(DECISION_MESSAGES[DEADLINE_PASSED])
-    return ""
+    code = acceptance_refusal(call, fingerprint)
+    return "" if code is None else str(DECISION_MESSAGES[code])
 
 
 @dataclass(frozen=True)

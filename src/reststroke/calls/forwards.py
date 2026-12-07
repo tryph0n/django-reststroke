@@ -4,11 +4,10 @@ from django.db import transaction
 
 from reststroke.calls.arrivals import (
     INACTIVE_REQUESTER,
-    REQUESTER_LEFT_LIST,
     waiting_deadline,
 )
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
-from reststroke.models import AuditEntry, Call, Decision
+from reststroke.models import Call, Decision
 from reststroke.rights import (
     DECLARATION_CHANGED,
     REQUESTER_RIGHT_LOST,
@@ -17,7 +16,7 @@ from reststroke.rights import (
     decision_refusal,
     target_refusal,
 )
-from reststroke.statuses import CallStatus
+from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.declaration import check_arguments
 
 
@@ -100,15 +99,9 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
         else:
             new_status = CallStatus.PENDING
             code = FINGERPRINT_MISMATCH
-        AuditEntry.objects.create(
-            call=locked,
-            old_status=locked.status,
-            new_status=new_status,
-            reason_code=code,
-            fingerprint=computed,
-        )
-        locked.status = new_status
         if new_status == CallStatus.PENDING and locked.deadline is None:
             locked.deadline = waiting_deadline(locked)
-        locked.save(update_fields=["status", "deadline"])
+        locked.move_to(
+            new_status, fingerprint=computed, reason_code=code, also=("deadline",)
+        )
         return locked, new_status == CallStatus.FORWARDED

@@ -14,13 +14,10 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import (
     ABOVE_RIGHTS,
-    AGENT_DISABLED,
-    AGENT_KEY_CHANGED,
     AGENT_WITHOUT_RIGHT,
     ARGUMENTS_TOO_DEEP,
     DAILY_LIMIT_REACHED,
     INACTIVE_REQUESTER,
-    REQUESTER_LEFT_LIST,
     REQUESTER_NOT_ALLOWED,
 )
 from reststroke.calls.decisions import (
@@ -50,6 +47,7 @@ from reststroke.rules.evaluation import (
     SENDS_DATA_OUT,
     TOOL_TO_REVIEW,
 )
+from reststroke.statuses import AGENT_DISABLED, AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
 from reststroke.utils.declaration import (
     CHARACTER_NOT_ALLOWED,
     MISSING_ARGUMENT,

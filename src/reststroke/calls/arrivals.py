@@ -38,7 +38,12 @@ from reststroke.rules.evaluation import (
     evaluate_rules,
     observed_rules,
 )
-from reststroke.statuses import CallStatus
+from reststroke.statuses import (
+    AGENT_DISABLED,
+    AGENT_KEY_CHANGED,
+    REQUESTER_LEFT_LIST,
+    CallStatus,
+)
 from reststroke.utils.days import day_of, start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
 from reststroke.utils.depth import is_too_deep
@@ -58,18 +63,9 @@ INVALID_CHARACTER = "invalid_character"
 ARGUMENTS_TOO_DEEP = "arguments_too_deep"
 # No agent has the key that the call carries (#190).
 UNKNOWN_AGENT = "unknown_agent"
-# The agent of the key is disabled. Its call is refused before the rules (#190).
-AGENT_DISABLED = "agent_disabled"
-# The agent got a new key after the call arrived, or the call carries the old
-# key of an agent that has a new one (#266). The call is refused for good.
-AGENT_KEY_CHANGED = "agent_key_changed"
 # The list of the agent does not name the requester, as a person or through a
 # group, or the agent has no list (#152).
 REQUESTER_NOT_ALLOWED = "requester_not_allowed"
-# The requester left the list of the agent after the call arrived: the list no
-# longer names them, as a person or through a group. The call is refused for good
-# (#267).
-REQUESTER_LEFT_LIST = "requester_left_list"
 # No user has this user name.
 UNKNOWN_REQUESTER = "unknown_requester"
 # No tool has this server and name.

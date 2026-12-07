@@ -8,6 +8,9 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.statuses import (
+    AGENT_DISABLED,
+    AGENT_KEY_CHANGED,
+    OPEN_STATUSES,
     CallStatus,
 )
 from reststroke.utils.keys import key_hash, make_key
@@ -74,8 +77,6 @@ class Agent(models.Model):
         new run of ``seed_demo``) leaves the calls alone. ``QuerySet.update``
         skips this method, as it skips every ``save()``.
         """
-        from reststroke.calls.arrivals import AGENT_DISABLED, AGENT_KEY_CHANGED
-
         fields = kwargs.get("update_fields")
         with transaction.atomic():
             code = None
@@ -108,23 +109,19 @@ class Agent(models.Model):
         the call stays refused when the agent is enabled again, because the key
         may have been in other hands.
         """
-        from reststroke.models.calls import AuditEntry, Call
+        from reststroke.models.calls import Call
 
         open_calls = Call.objects.select_for_update().filter(
-            agent=self, status__in=(CallStatus.PENDING, CallStatus.ACCEPTED)
+            agent=self, status__in=OPEN_STATUSES
         )
         if requester_ids is not None:
             open_calls = open_calls.filter(requester__in=requester_ids)
         for call in open_calls:
-            AuditEntry.objects.create(
-                call=call,
-                old_status=call.status,
-                new_status=CallStatus.REFUSED,
-                reason_code=code,
+            call.move_to(
+                CallStatus.REFUSED,
                 fingerprint=call.compute_fingerprint(),
+                reason_code=code,
             )
-            call.status = CallStatus.REFUSED
-            call.save(update_fields=["status"])
 
     def may_act_for(self, requester: Any) -> bool:
         """Return whether the list of the agent names the requester.
