@@ -1,45 +1,16 @@
-import itertools
 import re
 
-from agents import agent_key
+from arrival_requests import arrived_call
 from django.contrib.messages import get_messages
-from django.test import Client
 from django.urls import reverse
-from gate_keys import gate_client
 
-from reststroke.models import AuditEntry, Call
-
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "arguments-7f3a"},
-    "session_reference": "session-1",
-}
-
+from reststroke.models import AuditEntry
 
 REFUSED_MESSAGE = "L'appel est refusé."
 
 
-origins = itertools.count(1)
-
-
-def client_of(user):
-    client = Client()
-    client.force_login(user)
-    return client
-
-
-def arrive(known, **changes):
-    response = gate_client().post(
-        reverse("reststroke:arrival"),
-        {**BODY, "origin_reference": f"origin-{next(origins)}", **changes},
-        content_type="application/json",
-    )
-    assert response.status_code == 201
-    assert response.json()["answer"] == "pending"
-    return Call.objects.get(pk=response.json()["call"])
+def arrive(known, answer="pending", **changes):
+    return arrived_call(answer, **changes)
 
 
 def page_messages(response):

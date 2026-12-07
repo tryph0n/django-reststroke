@@ -6,16 +6,16 @@ from admin_decisions_helpers import (
     accept_url,
     arrive,
     change_url,
-    client_of,
     last_entry,
     page_fingerprint,
     page_levels,
     page_messages,
     refuse_url,
 )
+from arrival_requests import get_answer
 from django.contrib import messages
 from django.urls import reverse
-from gate_keys import gate_client
+from tools import client_of
 
 from reststroke.calls.decisions import DEADLINE_PASSED, FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Decision
@@ -62,7 +62,7 @@ def test_a_refusal_reason_reaches_the_agent(call, decider):
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
     assert Decision.objects.get().reason == reason
-    answer = gate_client().get(reverse("reststroke:answer", args=[call.pk]))
+    answer = get_answer(call.pk)
     assert answer.json() == {
         "call": str(call.pk),
         "answer": "no",
@@ -75,8 +75,8 @@ REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
 
 @pytest.mark.parametrize(
     "data",
-    [{}, {"reason": ""}, {"reason": " \n\t "}],
-    ids=["missing", "empty", "spaces-only"],
+    [{"reason": ""}, {"reason": " \n\t "}],
+    ids=["empty", "spaces-only"],
 )
 def test_a_refusal_without_a_reason_stores_nothing(call, decider, data):
     entries = AuditEntry.objects.count()

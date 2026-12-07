@@ -1,33 +1,23 @@
 import pytest
 from admin_decisions_helpers import arrive
-from agents import make_agent
-from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
-from tools import reviewed_tool, staff
-
-from reststroke.models import DecisionRight
+from requesters import make_known
+from tools import allow_decisions, search_tool, staff
 
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    make_agent()
-    return get_user_model().objects.create_user("requester")
+    return make_known(tool, call_right=False)
 
 
 @pytest.fixture
 def decider(tool):
     user = staff("decider", ("view_call",))
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
+    allow_decisions(user, tool)
     return user
 
 

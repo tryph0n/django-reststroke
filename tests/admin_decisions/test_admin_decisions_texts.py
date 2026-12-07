@@ -5,13 +5,14 @@ from admin_decisions_helpers import (
     accept_url,
     arrive,
     change_url,
-    client_of,
     refuse_url,
 )
 from agents import agent_key, make_agent
+from arrival_requests import change_field
 from django.utils.html import escape
+from tools import client_of
 
-from reststroke.models import AgentSession, Call
+from reststroke.models import AgentSession
 from reststroke.pages.decision_view import argument_rows, build_decision_view
 
 pytestmark = pytest.mark.django_db
@@ -51,16 +52,16 @@ def test_the_page_escapes_the_references_that_name_the_call(known, decider):
 
 
 def set_text(call, field, text):
+    fields = {}
     if field == "session_reference":
         AgentSession.objects.filter(pk=call.session_id).update(reference=text)
     elif field == "arguments_key":
-        Call.objects.filter(pk=call.pk).update(arguments={text: "v"})
+        fields = {"arguments": {text: "v"}}
     elif field == "arguments_value":
-        Call.objects.filter(pk=call.pk).update(arguments={"k": text})
+        fields = {"arguments": {"k": text}}
     else:
-        Call.objects.filter(pk=call.pk).update(**{field: text})
-    call.refresh_from_db()
-    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
+        fields = {field: text}
+    change_field(call, **fields)
 
 
 TEXT_FIELDS = (
@@ -146,9 +147,7 @@ def test_the_arguments_show_as_rows_and_as_the_same_indented_json_as_before(
 ):
     arguments = {"b": "x\ny", "a": {"z": [1]}, "e": ""}
     call = arrive(known)
-    Call.objects.filter(pk=call.pk).update(arguments=arguments)
-    call.refresh_from_db()
-    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
+    change_field(call, arguments=arguments)
     expected = escape(
         json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
     )

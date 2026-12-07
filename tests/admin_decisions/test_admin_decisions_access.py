@@ -3,7 +3,6 @@ from admin_decisions_helpers import (
     accept_url,
     arrive,
     change_url,
-    client_of,
     last_entry,
     page_levels,
     page_messages,
@@ -15,10 +14,10 @@ from django.contrib.auth.models import Group, Permission
 from django.db import connections
 from django.test import Client
 from django.urls import reverse
-from tools import staff
+from tools import allow_decisions, client_of, staff
 
 from reststroke.calls.decisions import ALREADY_DECIDED
-from reststroke.models import AuditEntry, Call, DecisionRight, OwnCallRight
+from reststroke.models import AuditEntry, Call, OwnCallRight
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
@@ -47,43 +46,42 @@ OWN_CALL_ABOVE_RIGHTS_MESSAGE = (
 )
 
 
-def test_a_reserved_own_call_has_no_link_and_its_post_shows_the_message(
-    known, tool, decider
-):
-    requester = known
+def make_requester_staff(requester, decider):
     requester.is_staff = True
     requester.save()
     requester.user_permissions.set(Permission.objects.filter(codename="view_call"))
     requester.groups.set(decider.groups.all())
+
+
+def reserved_own_call(known, tool, decider):
+    make_requester_staff(known, decider)
     OwnCallRight.objects.create(tool=tool, group=Group.objects.create(name="reserved"))
-    call = arrive(requester)
-    client = client_of(requester)
-
-    page = client.get(change_url(call)).content.decode()
-    assert accept_url(call) not in page
-    assert refuse_url(call) not in page
-    assert client.get(accept_url(call)).status_code == 403
-
-    response = client.post(
-        accept_url(call), {"fingerprint": call.compute_fingerprint()}
-    )
-
-    assert response.status_code == 302
-    assert page_messages(response) == [OWN_CALL_RESERVED_MESSAGE]
-    call.refresh_from_db()
-    assert call.status == CallStatus.PENDING
-    assert last_entry(call).reason_code == OWN_CALL_RESERVED
+    return arrive(known)
 
 
-def test_an_own_call_above_the_rights_has_no_link_and_its_post_shows_the_message(
-    known, tool, decider
-):
+def own_call_above_the_rights(known, tool, decider):
     call = arrive(known)
     assert call.rights_class == Call.RightsClass.ABOVE
-    known.is_staff = True
-    known.save()
-    known.user_permissions.set(Permission.objects.filter(codename="view_call"))
-    known.groups.set(decider.groups.all())
+    make_requester_staff(known, decider)
+    return call
+
+
+@pytest.mark.parametrize(
+    ("make_call", "message", "code"),
+    [
+        (reserved_own_call, OWN_CALL_RESERVED_MESSAGE, OWN_CALL_RESERVED),
+        (
+            own_call_above_the_rights,
+            OWN_CALL_ABOVE_RIGHTS_MESSAGE,
+            OWN_CALL_ABOVE_RIGHTS,
+        ),
+    ],
+    ids=["reserved", "above-the-rights"],
+)
+def test_an_own_call_that_the_requester_may_not_decide_has_no_link_and_its_post_shows_the_message(
+    known, tool, decider, make_call, message, code
+):
+    call = make_call(known, tool, decider)
     client = client_of(known)
 
     page = client.get(change_url(call)).content.decode()
@@ -96,10 +94,10 @@ def test_an_own_call_above_the_rights_has_no_link_and_its_post_shows_the_message
     )
 
     assert response.status_code == 302
-    assert page_messages(response) == [OWN_CALL_ABOVE_RIGHTS_MESSAGE]
+    assert page_messages(response) == [message]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
-    assert last_entry(call).reason_code == OWN_CALL_ABOVE_RIGHTS
+    assert last_entry(call).reason_code == code
 
 
 def test_a_person_without_the_right_cannot_open_the_pages(call, viewer):
@@ -136,9 +134,7 @@ def test_a_refused_decision_stays_audited_with_atomic_requests(
 
 def test_the_pages_need_the_view_permission_of_calls(call, tool):
     user = staff("blind", ())
-    group = Group.objects.create(name="blind-deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
+    allow_decisions(user, tool)
     client = client_of(user)
     before = AuditEntry.objects.count()
     for url in (accept_url(call), refuse_url(call)):
@@ -153,9 +149,7 @@ def test_the_pages_need_the_view_permission_of_calls(call, tool):
 def make_user(kind, tool):
     user = get_user_model().objects.create_user(kind)
     user.user_permissions.set(Permission.objects.filter(codename="view_call"))
-    group = Group.objects.create(name=f"{kind}-group")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
+    allow_decisions(user, tool)
     return user
 
 

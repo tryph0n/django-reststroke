@@ -16,24 +16,15 @@ def _utc(*args):
     [
         pytest.param(_utc(2026, 3, 29, 10), _utc(2026, 3, 28, 23), id="spring"),
         pytest.param(_utc(2026, 10, 25, 10), _utc(2026, 10, 24, 22), id="autumn"),
-    ],
-)
-def test_the_day_of_a_time_change(moment, expected):
-    start = start_of_day(moment)
-    assert timezone.is_aware(start)
-    assert start == expected
-
-
-@pytest.mark.parametrize(
-    ("moment", "expected"),
-    [
         pytest.param(
             _utc(2026, 1, 15, 22, 59, 59), _utc(2026, 1, 14, 23), id="last second"
         ),
         pytest.param(_utc(2026, 1, 15, 23), _utc(2026, 1, 15, 23), id="midnight"),
     ],
 )
-def test_a_moment_near_midnight_stays_in_its_day(moment, expected):
+def test_a_day_starts_at_the_midnight_of_its_time_zone_around_a_time_change_or_midnight(
+    moment, expected
+):
     start = start_of_day(moment)
     assert timezone.is_aware(start)
     assert start == expected

@@ -24,6 +24,7 @@ from gate_helpers import (
 from gate_keys import GATE_KEY
 from gate_servers import FakeToolServer, closed_port
 from requesters import make_requester
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.gate.server import REQUEST_REFUSED_TEXT, build_gate
@@ -316,7 +317,7 @@ def test_a_real_reststroke_forgets_the_tools_after_a_report_over_the_body_limit(
         definition=served_definition(docs, "search"),
     )
     make_requester(tool)
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     # Above the size of the notice, below the size of the report of docs.
     settings.DATA_UPLOAD_MAX_MEMORY_SIZE = 1000
 

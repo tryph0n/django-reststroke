@@ -3,7 +3,6 @@ from admin_decisions_helpers import (
     REFUSED_MESSAGE,
     accept_url,
     change_url,
-    client_of,
     last_entry,
     page_fingerprint,
     page_levels,
@@ -11,6 +10,7 @@ from admin_decisions_helpers import (
     refuse_url,
 )
 from django.contrib import messages
+from tools import client_of
 
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import Call, Decision

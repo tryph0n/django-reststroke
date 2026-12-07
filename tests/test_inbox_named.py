@@ -2,16 +2,16 @@ import re
 from datetime import timedelta
 
 import pytest
-from agents import make_agent
-from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from inbox_helpers import arrive, client_of, person
-from tools import reviewed_tool
+from inbox_helpers import arrive
+from requesters import make_known
+from rules import rule_in_force
+from tools import client_of, person, search_tool
 
 from reststroke.calls.arrivals import NOT_ALLOWED
 from reststroke.calls.decisions import decide
@@ -33,15 +33,12 @@ NONE = ("", "")
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    make_agent()
-    return get_user_model().objects.create_user("requester")
+    return make_known(tool, call_right=False)
 
 
 @pytest.fixture
@@ -65,7 +62,7 @@ def forwarded_by_a_rule(known, tool, decider):
     group = Group.objects.create(name="callers")
     CallRight.objects.create(tool=tool, group=group)
     known.groups.add(group)
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(known, answer="yes")
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call, (RULE, "")
@@ -78,7 +75,7 @@ def refused_by_a_person(known, tool, decider):
 
 
 def refused_by_a_rule(known, tool, decider):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
+    rule_in_force(tool, Rule.Effect.REFUSE)
     return arrive(known, answer="no"), (RULE, reason_label(REFUSED_BY_RULE))
 
 
