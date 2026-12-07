@@ -107,13 +107,20 @@ def rule_form(
     return data
 
 
+MISSING = object()
+
+
 def activate(rule, user, **seen):
     """Activate the waiting text of ``rule`` as ``user``, and return the record.
 
     The person saw the waiting text as stored. ``seen`` gives the fields of the
-    text that the activation page showed, when they differ from it.
+    text that the activation page showed, when they differ from it; a field
+    whose value is ``MISSING`` is left out of the mapping that the activation gets.
     """
-    return activate_rule(rule, user, **{**waiting_text(rule), **seen})
+    text = {**waiting_text(rule), **seen}
+    return activate_rule(
+        rule, user, {name: v for name, v in text.items() if v is not MISSING}
+    )
 
 
 def propose_and_activate(rule, people, effect, **text):

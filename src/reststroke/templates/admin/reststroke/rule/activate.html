@@ -16,25 +16,17 @@
     <tr><th></th><th>{% translate "In force" %}</th><th>{% translate "Waiting" %}</th></tr>
   </thead>
   <tbody>
-    <tr><th>{% translate "effect" %}</th><td>{{ rule.get_effect_display }}</td><td>{{ rule.get_proposed_effect_display }}</td></tr>
-    <tr><th>{% translate "argument name" %}</th><td>{{ rule.argument }}</td><td>{{ rule.proposed_argument }}</td></tr>
-    <tr><th>{% translate "argument value" %}</th><td>{{ rule.value }}</td><td>{{ rule.proposed_value }}</td></tr>
-    <tr><th>{% translate "daily budget" %}</th><td>{{ rule.daily_budget|default_if_none:"" }}</td><td>{{ rule.proposed_daily_budget|default_if_none:"" }}</td></tr>
-    <tr><th>{% translate "start date" %}</th><td>{{ rule.start_date|default_if_none:"" }}</td><td>{{ rule.proposed_start_date|default_if_none:"" }}</td></tr>
-    <tr><th>{% translate "end date" %}</th><td>{{ rule.end_date|default_if_none:"" }}</td><td>{{ rule.proposed_end_date|default_if_none:"" }}</td></tr>
-    <tr><th>{% translate "mode" %}</th><td>{{ rule.get_mode_display }}</td><td>{{ rule.get_proposed_mode_display }}</td></tr>
+    {% for row in rows %}
+    <tr><th>{{ row.label }}</th><td>{{ row.in_force }}</td><td>{{ row.waiting }}</td></tr>
+    {% endfor %}
   </tbody>
 </table>
 {% if not second_person_needed %}
 <form method="post">
   {% csrf_token %}
-  <input type="hidden" name="effect" value="{{ rule.proposed_effect }}">
-  <input type="hidden" name="argument" value="{{ rule.proposed_argument }}">
-  <input type="hidden" name="value" value="{{ rule.proposed_value }}">
-  <input type="hidden" name="daily_budget" value="{{ rule.proposed_daily_budget|default_if_none:'' }}">
-  <input type="hidden" name="start_date" value="{{ rule.proposed_start_date|date:'Y-m-d' }}">
-  <input type="hidden" name="end_date" value="{{ rule.proposed_end_date|date:'Y-m-d' }}">
-  <input type="hidden" name="mode" value="{{ rule.proposed_mode }}">
+  {% for row in rows %}
+  <input type="hidden" name="{{ row.name }}" value="{{ row.hidden }}">
+  {% endfor %}
   <input type="submit" class="default" value="{% translate 'Activate' %}">
 </form>
 {% endif %}

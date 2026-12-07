@@ -13,9 +13,11 @@ from django.db.models import ProtectedError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 from django.utils.translation import gettext
 from requesters import make_requester
 from rules import (
+    MISSING,
     activate,
     rule_form,
     rule_in_force,
@@ -27,7 +29,7 @@ from rules import (
 from tools import reviewed_tool
 
 from reststroke.admin.rules import _ACTIVATION_MESSAGES, RuleAdmin
-from reststroke.models import Call, Rule, RuleActivation, RuleRight, Tool
+from reststroke.models import Call, Rule, RuleActivation, RuleRight, RuleText, Tool
 from reststroke.rules import activations
 from reststroke.rules.activations import (
     AUTHOR_CANNOT_ACTIVATE,
@@ -264,6 +266,8 @@ def test_an_activation_with_nothing_waiting_is_refused(tool, writer, second_writ
         pytest.param({"end_date": date(2026, 7, 13)}, id="end_date"),
         pytest.param({"mode": "observation"}, id="mode"),
         pytest.param({"start_date": None, "end_date": None}, id="dates omitted"),
+        pytest.param({"mode": MISSING}, id="a missing field"),
+        pytest.param({"colour": "red"}, id="an unknown field"),
     ],
 )
 def test_an_activation_of_a_text_that_changed_is_refused(
@@ -279,6 +283,19 @@ def test_an_activation_of_a_text_that_changed_is_refused(
         end_date=date(2026, 7, 12),
     )
     assert_refused(rule, second_writer, TEXT_CHANGED, **seen)
+
+
+def test_the_activation_page_shows_a_row_and_a_hidden_input_for_each_field(
+    tool, writer, admin_user
+):
+    rule = waiting_rule(tool, writer)
+
+    page = login(admin_user).get(admin_url("activate", rule.pk)).content.decode()
+
+    for name in RuleText.text_field_names():
+        assert f'<input type="hidden" name="{name}"' in page
+        label = RuleText._meta.get_field(name).verbose_name
+        assert f"<th>{escape(label)}</th>" in page
 
 
 def test_a_superuser_activates_their_own_rule_alone(tool, admin_user):

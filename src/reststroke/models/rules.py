@@ -93,6 +93,11 @@ class RuleText(models.Model):
     class Meta:
         abstract = True
 
+    @classmethod
+    def text_field_names(cls) -> tuple[str, ...]:
+        """Return the names of the fields of the text, in the order of the class."""
+        return tuple(field.name for field in cls._meta.get_fields())
+
     def clean(self) -> None:
         """Refuse a value with no argument name, and a budget on a rule that does not accept.
 

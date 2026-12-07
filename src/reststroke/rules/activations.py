@@ -1,11 +1,12 @@
 """The activation of the waiting text of a rule by a second person (#133)."""
 
-from datetime import date
+from collections.abc import Mapping
+from typing import Any
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
-from reststroke.models import Rule, RuleActivation, RuleVersion
+from reststroke.models import Rule, RuleActivation, RuleText, RuleVersion
 from reststroke.rights import can_write_rules
 
 # The user has no right to write the rules on the tool of the rule.
@@ -29,24 +30,18 @@ class ActivationRefused(Exception):
 def activate_rule(
     rule: Rule,
     user: AbstractUser,
-    *,
-    effect: str,
-    argument: str,
-    value: str,
-    daily_budget: int | None,
-    start_date: date | None = None,
-    end_date: date | None = None,
-    mode: str = Rule.Mode.ACTIVE,
+    seen: Mapping[str, Any],
 ) -> RuleActivation:
     """Make the waiting text of the rule the text in force, and return the record.
 
     The rule is read again under a row lock, so of two activations at the same
     time only one counts. The right is checked first, then that a text waits,
     then that the user is not its author (a superuser may be), then that the
-    waiting text is the one that the user saw: ``effect``, ``argument``,
-    ``value``, ``daily_budget``, ``start_date``, ``end_date`` and ``mode`` are
-    that text (CWE-367). The change of the rule and its record are in one transaction. A
-    refusal writes nothing and raises ``ActivationRefused``. The text in force
+    waiting text is the one that the user saw (CWE-367): ``seen`` is that text
+    as one mapping, with a key for each field of ``RuleText`` and no other. A
+    difference, a missing field or an unknown field gives ``text_changed``,
+    because a field that the person did not see is never activated. The change
+    of the rule and its record are in one transaction. A refusal writes nothing and raises ``ActivationRefused``. The text in force
     becomes the next version of the rule, kept in a ``RuleVersion``, and the
     record cites that version (#192).
     """
@@ -58,14 +53,9 @@ def activate_rule(
             raise ActivationRefused(NOTHING_WAITS)
         if user.pk == locked.proposed_by_id and not user.is_superuser:
             raise ActivationRefused(AUTHOR_CANNOT_ACTIVATE)
-        if (
-            effect != locked.proposed_effect
-            or argument != locked.proposed_argument
-            or value != locked.proposed_value
-            or daily_budget != locked.proposed_daily_budget
-            or start_date != locked.proposed_start_date
-            or end_date != locked.proposed_end_date
-            or mode != locked.proposed_mode
+        names = RuleText.text_field_names()
+        if set(seen) != set(names) or any(
+            seen[name] != getattr(locked, f"proposed_{name}") for name in names
         ):
             raise ActivationRefused(TEXT_CHANGED)
         author_id = locked.proposed_by_id

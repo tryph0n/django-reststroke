@@ -1,3 +1,6 @@
+from datetime import date
+from typing import Any
+
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
@@ -15,6 +18,7 @@ from reststroke.admin.base import _ReadOnlyAdmin
 from reststroke.models import (
     Rule,
     RuleActivation,
+    RuleText,
     RuleVersion,
 )
 from reststroke.rights import (
@@ -38,16 +42,46 @@ _ACTIVATION_MESSAGES = {
 }
 
 
+def _activation_field(name: str) -> forms.Field:
+    """Return the form field of a field of the text; a free text keeps its spaces."""
+    field = RuleText._meta.get_field(name).formfield()
+    if isinstance(field, forms.CharField):
+        field.strip = False
+    return field
+
+
 class _ActivationForm(forms.Form):
     """The waiting text that the activation page showed, sent back."""
 
-    effect = forms.CharField(strip=False)
-    argument = forms.CharField(strip=False, required=False)
-    value = forms.CharField(strip=False, required=False)
-    daily_budget = forms.IntegerField(min_value=0, required=False)
-    start_date = forms.DateField(required=False)
-    end_date = forms.DateField(required=False)
-    mode = forms.ChoiceField(choices=Rule.Mode.choices)
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        for name in RuleText.text_field_names():
+            self.fields[name] = _activation_field(name)
+
+
+def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
+    """Return a row for each field of the text: label, both texts, hidden value."""
+    rows = []
+    for name in RuleText.text_field_names():
+        field = RuleText._meta.get_field(name)
+        waiting = getattr(rule, f"proposed_{name}")
+        shown = []
+        for value in (getattr(rule, name), waiting):
+            if field.choices and value:
+                value = dict(field.flatchoices).get(value, value)
+            shown.append("" if value is None else value)
+        if isinstance(waiting, date):
+            waiting = waiting.isoformat()
+        rows.append(
+            {
+                "name": name,
+                "label": field.verbose_name,
+                "in_force": shown[0],
+                "waiting": shown[1],
+                "hidden": "" if waiting is None else waiting,
+            }
+        )
+    return rows
 
 
 _IN_FORCE_FIELDS = (
@@ -163,7 +197,7 @@ class RuleAdmin(admin.ModelAdmin):
             try:
                 if not form.is_valid():
                     raise ActivationRefused(TEXT_CHANGED)
-                activate_rule(rule, request.user, **form.cleaned_data)
+                activate_rule(rule, request.user, form.cleaned_data)
             except ActivationRefused as refused:
                 self.message_user(
                     request,
@@ -189,6 +223,7 @@ class RuleAdmin(admin.ModelAdmin):
             "opts": self.opts,
             "original": rule,
             "rule": rule,
+            "rows": _activation_rows(rule),
             "author": rule.proposed_by,
             "alone": is_author and request.user.is_superuser,
             "second_person_needed": is_author and not request.user.is_superuser,
