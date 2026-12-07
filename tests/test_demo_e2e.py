@@ -413,6 +413,9 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
         "value": "",
         "daily_budget": "",
         "mode": "active",
+        "comparison": "exact",
+        "negated": "",
+        "texts": "",
     }
 
     first = agent(run_id("rule-before"), wait_limit=0).result(timeout=30)

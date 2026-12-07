@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -12,11 +14,17 @@ from reststroke.models.tools import Tool
 class RuleText(models.Model):
     """The text of a rule: what it decides, on which calls, and when.
 
-    An abstract model for the seven fields that a version in force
+    An abstract model for the ten fields that a version in force
     (``RuleVersion``) and a waiting text (``WaitingRuleText``) both hold.
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
-    covers the calls whose argument has this name and exactly this text. An
+    covers the calls whose argument has this name and exactly this text
+    (``value``), the default comparison. The comparison "ends with" (#359)
+    covers the calls whose argument ends with one of ``texts``, one text on
+    each line, ignoring the case of the ASCII letters as DNS does (RFC 4343);
+    with ``negated`` it covers the calls whose argument ends with none of them.
+    It needs an argument name and at least one text, no text is empty, its
+    ``value`` is empty and it cannot have the effect "accept". An
     "accept" rule may have a daily budget: past it, each call waits for a
     person. A rule may have a start date and an end date (#193): outside them
     it has no effect. Both dates are included, and a day is a day of the
@@ -38,6 +46,10 @@ class RuleText(models.Model):
         ACTIVE = "active", pgettext_lazy("rule", "Active")
         OBSERVATION = "observation", pgettext_lazy("rule", "Observation")
 
+    class Comparison(models.TextChoices):
+        EXACT = "exact", pgettext_lazy("rule", "Is exactly the value")
+        ENDS_WITH = "ends_with", pgettext_lazy("rule", "Ends with one of the texts")
+
     effect = models.CharField(_("effect"), max_length=16, choices=Effect.choices)
     argument = models.CharField(
         _("argument name"),
@@ -50,6 +62,33 @@ class RuleText(models.Model):
         max_length=255,
         blank=True,
         help_text=_("The rule covers a call whose argument is this exact text."),
+    )
+    comparison = models.CharField(
+        _("comparison"),
+        max_length=16,
+        choices=Comparison.choices,
+        default=Comparison.EXACT,
+        help_text=_(
+            "How the rule compares the argument: with the argument value, or with "
+            "the texts."
+        ),
+    )
+    negated = models.BooleanField(
+        _("does not match"),
+        default=False,
+        help_text=_(
+            'Only for the comparison "ends with": the rule covers a call whose '
+            "argument ends with none of the texts."
+        ),
+    )
+    texts = models.TextField(
+        _("texts"),
+        blank=True,
+        help_text=_(
+            'Only for the comparison "ends with": one text on each line, for '
+            "example @company.example. The case of the ASCII letters does not "
+            "count. No line is empty."
+        ),
     )
     daily_budget = models.PositiveIntegerField(
         _("daily budget"),
@@ -93,6 +132,10 @@ class RuleText(models.Model):
     class Meta:
         abstract = True
 
+    def text_lines(self) -> list[str]:
+        """Return the texts of ``texts``, one for each line."""
+        return self.texts.split("\n") if self.texts else []
+
     @classmethod
     def text_field_names(cls) -> tuple[str, ...]:
         """Return the names of the fields of the text, in the order of the class."""
@@ -103,9 +146,10 @@ class RuleText(models.Model):
 
         Also refuse an end date before the start date.
         """
-        errors = {}
+        errors: dict[str, Any] = {}
         if self.value and not self.argument:
             errors["value"] = _("A value needs the name of an argument.")
+        errors.update(self._comparison_errors())
         if self.daily_budget is not None and self.effect != RuleText.Effect.ACCEPT:
             errors["daily_budget"] = _('Only an "accept" rule has a daily budget.')
         if (
@@ -116,6 +160,33 @@ class RuleText(models.Model):
             errors["end_date"] = _("The end date cannot be before the start date.")
         if errors:
             raise ValidationError(errors)
+
+    def _comparison_errors(self) -> dict[str, Any]:
+        errors: dict[str, Any] = {}
+        if self.comparison == RuleText.Comparison.EXACT:
+            if self.texts:
+                errors["texts"] = _('Only the comparison "ends with" has texts.')
+            if self.negated:
+                errors["negated"] = _(
+                    'Only the comparison "ends with" can be "does not match".'
+                )
+            return errors
+        if not self.argument:
+            errors["argument"] = _('The comparison "ends with" needs an argument name.')
+        if self.value:
+            errors["value"] = _(
+                'The comparison "ends with" uses the texts, not the value.'
+            )
+        if self.effect == RuleText.Effect.ACCEPT:
+            errors["effect"] = _(
+                'The comparison "ends with" cannot have the effect "accept".'
+            )
+        if not self.texts or "" in self.text_lines():
+            errors["texts"] = _(
+                'The comparison "ends with" needs at least one text, and no text '
+                "may be empty."
+            )
+        return errors
 
 
 class Rule(models.Model):
@@ -141,6 +212,7 @@ class Rule(models.Model):
 
     Effect = RuleText.Effect
     Mode = RuleText.Mode
+    Comparison = RuleText.Comparison
 
     tool = models.ForeignKey(
         Tool,

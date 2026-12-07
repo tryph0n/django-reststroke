@@ -125,6 +125,15 @@ class _RuleFormBase(forms.ModelForm):
             if f"{_WAITING_PREFIX}{name}" in self.cleaned_data
         }
 
+    def clean_waiting_texts(self) -> str:
+        """Return the texts with one newline between lines.
+
+        A browser sends each line break as two characters, but an activation
+        page puts the text in an HTML attribute, where the parser reads one.
+        The stored text must be the same on both sides.
+        """
+        return self.cleaned_data["waiting_texts"].replace("\r\n", "\n")
+
     def clean(self) -> dict[str, Any]:
         """Check the waiting text as a whole, on the tool of the rule.
 
