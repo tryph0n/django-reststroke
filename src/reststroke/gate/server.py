@@ -46,6 +46,7 @@ import json
 import logging
 from collections.abc import Sequence
 from importlib.metadata import version
+from typing import Any
 
 import fastmcp
 from fastmcp import Context, FastMCP
@@ -381,6 +382,24 @@ async def _forward(
     return ToolResult(
         content=result.content, structured_content=result.structured_content
     )
+
+
+def host_check_options(config: GateConfig) -> dict[str, Any]:
+    """Return the keyword arguments of FastMCP that check Host and Origin.
+
+    The check is on whatever the bind address, because the FastMCP default is
+    off. A value that the start passes wins over the environment variable
+    ``FASTMCP_HTTP_HOST_ORIGIN_PROTECTION``, and the lists that it passes are
+    not widened by ``FASTMCP_HTTP_ALLOWED_HOSTS`` or
+    ``FASTMCP_HTTP_ALLOWED_ORIGINS``. The list of allowed origins is empty: an
+    agent is not a browser and sends no Origin, and FastMCP lets a request with
+    no Origin pass.
+    """
+    return {
+        "host_origin_protection": True,
+        "allowed_hosts": list(config.allowed_hosts),
+        "allowed_origins": [],
+    }
 
 
 def build_gate(config: GateConfig) -> FastMCP:

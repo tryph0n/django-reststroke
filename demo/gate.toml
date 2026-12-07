@@ -6,6 +6,7 @@ reststroke_key_file = "/run/secrets/gate_key"
 time_limit = 5.0
 host = "0.0.0.0"
 port = 8100
+allowed_hosts = ["gate"]
 
 [servers.billing]
 url = "http://tools:9001/mcp"

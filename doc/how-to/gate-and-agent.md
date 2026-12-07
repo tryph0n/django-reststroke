@@ -36,7 +36,9 @@ The gate reads a TOML file. Its format and its defaults are in the reference of 
 - `reststroke_key_file`: the key file of step 1.
 - one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint (for example `http://127.0.0.1:9001/mcp`) and its `key_file`. The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server. The server must refuse a request without it ({py:func}`reststroke.gate.server.tool_transport`).
 
-Three more keys are optional: `time_limit`, `host` and `port`. The reference gives their defaults.
+Four more keys are optional: `time_limit`, `host`, `port` and `allowed_hosts`. The reference gives their defaults.
+
+The gate checks the Host header of each request, and answers HTTP 421 to a host that is not allowed, so that a web page in a browser cannot reach it by DNS rebinding. It always allows 127.0.0.1, `localhost`, `::1` and the local address of the connection. Set `allowed_hosts` when the gate listens on an address other than 127.0.0.1 or runs behind a proxy: list each host name that the agents or the proxy put in the Host header, without the port and, for an IPv6 address, without brackets (`fd00::1`), for example `allowed_hosts = ["gate"]` for agents that call `http://gate:8100/mcp`. An agent sends no Origin header; the gate answers HTTP 403 to a request whose Origin header is not allowed.
 
 At start, the gate refuses a key file that is not valid UTF-8 or whose key holds a character outside visible ASCII (`!` to `~`), with an error that does not show the key. The same rule holds for the key file of each tool.
 
@@ -51,6 +53,16 @@ python -m reststroke.gate gate.toml
 ```
 
 The log shows `gate starting on http://127.0.0.1:8100/mcp`, with the host and the port of the config. The agents connect to this address. A config that the gate cannot use stops it with `gate not started: <error>`.
+
+### Agents on other machines
+
+When the agents or the tool servers are on other machines:
+
+- Put a reverse proxy in front of the gate for TLS; the gate serves plain HTTP. Set `proxy_buffering off` and a read timeout and a send timeout of at least 300 s, because MCP streams its answers and a tool call can last that long. The host name that the proxy forwards in the Host header (`proxy_set_header Host $host;` in nginx) must be in `allowed_hosts`, else the gate answers 421 to each request.
+- Use an `https://` URL for each tool server on another machine, because the gate sends each tool key as a bearer token.
+- Run one gate process, with a restart policy, because the handles and the MCP sessions live in the memory of one process.
+- Put no secret in a URL (`reststroke_url`, the `url` of a tool server), because the HTTP client of the gate logs each request URL at INFO level, and the gate logs at INFO.
+- The gate puts no bound on the waiting calls that it keeps in memory, with their arguments. An agent that sends many calls that wait, for example on a hidden instruction in a text that it reads, can grow the memory until the gate stops. Then every tool is down until the restart, and the restart loses the handles. No call passes without its decision, because the gate fails closed.
 
 ## 5. Add an agent
 
