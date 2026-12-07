@@ -502,7 +502,9 @@ def test_after_an_activation_no_waiting_text_is_left_and_the_form_starts_from_th
 
 
 def test_a_person_who_cannot_change_a_rule_reads_its_waiting_text(tool, writer):
-    rule = waiting_rule(tool, writer, REFUSE, argument="zzarg", value="zzval")
+    rule = waiting_rule(
+        tool, writer, REFUSE, argument="zzarg", start_date=date(2026, 2, 3)
+    )
     viewer = get_user_model().objects.create_user("viewer", is_staff=True)
     viewer.user_permissions.set(Permission.objects.filter(codename="view_rule"))
 
@@ -511,8 +513,21 @@ def test_a_person_who_cannot_change_a_rule_reads_its_waiting_text(tool, writer):
     page = response.content.decode()
     assert response.status_code == 200
     assert "zzarg" in page
-    assert "zzval" in page
     assert gettext("Refuse") in page
+    assert "None" not in page
+    assert re.search(
+        r"field-waiting_start_date.*?<div class=\"readonly\">3 février 2026</div>",
+        page,
+        re.DOTALL,
+    )
+    assert re.search(
+        r"field-waiting_value.*?<div class=\"readonly\">-</div>", page, re.DOTALL
+    )
+    assert re.search(
+        r"field-waiting_daily_budget.*?<div class=\"readonly\">-</div>",
+        page,
+        re.DOTALL,
+    )
 
 
 def page_messages(response):

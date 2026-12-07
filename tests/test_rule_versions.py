@@ -1,9 +1,6 @@
-import importlib
-
 import pytest
 from agents import agent_key, make_agent
 from declarations import OPEN
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from requesters import make_requester
@@ -16,7 +13,6 @@ from reststroke.models import (
     Call,
     Decision,
     Rule,
-    RuleActivation,
     RuleVersion,
 )
 from reststroke.statuses import CallStatus
@@ -177,39 +173,3 @@ def test_the_versions_stay_unchanged_when_the_rule_is_deleted(tool, people):
     rule.delete()
 
     assert list(RuleVersion.objects.values()) == before
-
-
-def test_a_rule_in_force_before_the_versions_gets_version_one(tool, people):
-    migration = importlib.import_module("reststroke.migrations.0005_rule_versions")
-    active = Rule.objects.create(
-        tool=tool, effect=REFUSE, argument="a", value="b", proposed_effect=REFUSE
-    )
-    unrecorded = Rule.objects.create(
-        tool=tool, effect=ACCEPT, daily_budget=3, proposed_effect=ACCEPT
-    )
-    waiting = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
-    for actor, author in ((people[0], people[1]), (people[1], people[0])):
-        RuleActivation.objects.create(
-            rule=str(active.pk), actor=actor, author=author, by_superuser_alone=False
-        )
-
-    migration.give_a_first_version(apps, None)
-
-    versions = {rule.pk: rule.version for rule in Rule.objects.all()}
-    assert versions == {active.pk: 1, unrecorded.pk: 1, waiting.pk: 0}
-    texts = {
-        version.rule: (
-            version.number,
-            version.effect,
-            version.argument,
-            version.value,
-            version.daily_budget,
-            version.author,
-        )
-        for version in RuleVersion.objects.all()
-    }
-    assert texts == {
-        str(active.pk): (1, REFUSE, "a", "b", None, people[0]),
-        str(unrecorded.pk): (1, ACCEPT, "", "", 3, None),
-    }
-    assert set(RuleActivation.objects.values_list("rule_version", flat=True)) == {None}

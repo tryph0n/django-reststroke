@@ -181,12 +181,6 @@ class Command(BaseCommand):
                 "daily_budget": budget,
             }
             rule = Rule(tool=tools[tool])
-            if active:
-                rule.effect = effect
-                rule.argument = argument
-                rule.value = value
-                rule.daily_budget = budget
-                rule.version = 1
             WaitingRuleText(rule=rule, **text).full_clean(exclude=["rule", "author"])
             rule.save()
             if active:

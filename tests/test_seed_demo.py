@@ -278,10 +278,7 @@ def test_the_seed_gives_each_active_rule_its_version_and_the_waiting_rule_its_ro
     assert waiting.in_force is None
     active = Rule.objects.exclude(pk=waiting.pk)
     assert all(rule.in_force.number == 1 for rule in active)
-    assert all(
-        rule.in_force.effect == rule.effect and rule.in_force.rule == str(rule.pk)
-        for rule in active
-    )
+    assert all(rule.in_force.rule == str(rule.pk) for rule in active)
 
 
 def test_the_seed_creates_the_demo_data():
@@ -322,7 +319,7 @@ def test_the_seed_creates_the_demo_data():
         in_force = [
             (1, text["effect"], text["argument"], text["value"], text["daily_budget"])
         ]
-        assert (rule.version, texts) == ((1, in_force) if text["effect"] else (0, []))
+        assert texts == (in_force if text["effect"] else [])
     assert all(rows == [] for rows in history().values())
 
 
@@ -439,8 +436,8 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
         value="F-2026-004",
     )
     rule_of("read_invoice_note", 0).delete()
-    Rule.objects.filter(pk=rule_of("list_customer_names", 1).pk).update(effect="")
-    Rule.objects.create(tool=credit, effect="accept")
+    Rule.objects.filter(pk=rule_of("list_customer_names", 1).pk).update(in_force=None)
+    rule_in_force(credit, "accept")
     dave.is_active = False
     dave.save()
     Agent.objects.update(key_hash=key_hash("other"), is_active=False)

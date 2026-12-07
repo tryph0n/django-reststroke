@@ -131,14 +131,12 @@ class Rule(models.Model):
     "observation" mode (#194) changes the answer to no call: the audit records
     what it would have given for each call that it matches.
 
-    A rule holds two texts (#133). The text in force (``effect``, ``argument``,
-    ``value``, ``daily_budget``, ``start_date``, ``end_date``, ``mode``) is
-    the only one that decides calls; a rule never activated has an empty
-    ``effect`` and decides nothing. ``version`` is the number of the text in
-    force (#192): 0 before the first activation. The waiting text is the
-    ``waiting`` row (``WaitingRuleText``), which the admin writes and which
-    exists only while a text waits. Only ``activations.activate_rule()``
-    writes the text in force.
+    A rule holds two texts (#133), and the rule itself holds neither. The text
+    in force is the ``RuleVersion`` that ``in_force`` points to (#192); it is
+    the only one that decides calls, and a rule never activated has none, so
+    it decides nothing. The waiting text is the ``waiting`` row
+    (``WaitingRuleText``), which the admin writes and which exists only while
+    a text waits. Only ``activations.activate_rule()`` sets ``in_force``.
     """
 
     Effect = RuleText.Effect
@@ -150,48 +148,6 @@ class Rule(models.Model):
         related_name="rules",
         verbose_name=_("tool"),
     )
-    effect = models.CharField(
-        _("effect in force"),
-        max_length=16,
-        choices=Effect.choices,
-        blank=True,
-        default="",
-        editable=False,
-    )
-    argument = models.CharField(
-        _("argument name in force"),
-        max_length=255,
-        blank=True,
-        editable=False,
-    )
-    value = models.CharField(
-        _("argument value in force"),
-        max_length=255,
-        blank=True,
-        editable=False,
-    )
-    daily_budget = models.PositiveIntegerField(
-        _("daily budget in force"),
-        null=True,
-        blank=True,
-        editable=False,
-    )
-    start_date = models.DateField(
-        _("start date in force"), null=True, blank=True, editable=False
-    )
-    end_date = models.DateField(
-        _("end date in force"), null=True, blank=True, editable=False
-    )
-    mode = models.CharField(
-        _("mode in force"),
-        max_length=16,
-        choices=Mode.choices,
-        default=Mode.ACTIVE,
-        editable=False,
-    )
-    version = models.PositiveIntegerField(
-        _("version in force"), default=0, editable=False
-    )
     in_force = models.ForeignKey(
         "RuleVersion",
         on_delete=models.PROTECT,
@@ -199,67 +155,6 @@ class Rule(models.Model):
         editable=False,
         related_name="+",
         verbose_name=_("version in force"),
-    )
-    proposed_effect = models.CharField(
-        _("effect"), max_length=16, choices=Effect.choices
-    )
-    proposed_argument = models.CharField(
-        _("argument name"),
-        max_length=255,
-        blank=True,
-        help_text=_("Leave empty for a rule on every call to the tool."),
-    )
-    proposed_value = models.CharField(
-        _("argument value"),
-        max_length=255,
-        blank=True,
-        help_text=_("The rule covers a call whose argument is this exact text."),
-    )
-    proposed_daily_budget = models.PositiveIntegerField(
-        _("daily budget"),
-        null=True,
-        blank=True,
-        help_text=_(
-            "Leave empty for no limit. Past this number of calls accepted by this "
-            "rule since midnight (time zone of the host), each call waits for a "
-            "person."
-        ),
-    )
-    proposed_start_date = models.DateField(
-        _("start date"),
-        null=True,
-        blank=True,
-        help_text=_(
-            "Leave empty for no start. The rule has no effect before this day. "
-            "The day is a day of the time zone of the host, and it is included."
-        ),
-    )
-    proposed_end_date = models.DateField(
-        _("end date"),
-        null=True,
-        blank=True,
-        help_text=_(
-            "Leave empty for no end. The rule has no effect after this day. "
-            "The day is a day of the time zone of the host, and it is included."
-        ),
-    )
-    proposed_mode = models.CharField(
-        _("mode"),
-        max_length=16,
-        choices=Mode.choices,
-        default=Mode.ACTIVE,
-        help_text=_(
-            "In observation, the rule changes the answer to no call: the audit "
-            "records what it would have given."
-        ),
-    )
-    proposed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        null=True,
-        editable=False,
-        related_name="reststroke_proposed_rules",
-        verbose_name=_("author of the waiting text"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
@@ -335,7 +230,9 @@ class RuleVersion(RuleText, _AppendOnlyModel):
     """A text of a rule that was in force: one version, kept for the audit (#192).
 
     Versions are only added: the model refuses a change and a deletion, as the
-    audit does. ``activations.activate_rule()`` adds one at each activation. A
+    audit does. ``activations.activate_rule()`` adds one at each activation. The
+    version in force of a rule is the one that ``Rule.in_force`` points to; a
+    waiting text is not a version but its own row (``WaitingRuleText``). A
     version cites its rule by the pk as text, with no foreign key, so it stays
     when a writer deletes the rule: an audit entry may cite it. ``author`` is
     the person who wrote the text; PROTECT keeps the version when a user is

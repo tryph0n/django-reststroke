@@ -366,10 +366,11 @@ def _waiting_display(name: str) -> Callable[[RuleAdmin, Rule], str]:
         waiting = getattr(obj, "waiting", None)
         if waiting is None:
             return ""
-        shown = getattr(
-            waiting, f"get_{name}_display", lambda: getattr(waiting, name)
-        )()
-        return "" if shown is None else str(shown)
+        return display_for_field(
+            getattr(waiting, name),
+            RuleText._meta.get_field(name),
+            self.get_empty_value_display(),
+        )
 
     return display
 

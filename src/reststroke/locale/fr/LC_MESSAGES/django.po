@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 19:51+0000\n"
+"POT-Creation-Date: 2026-12-07 20:19+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -53,6 +53,10 @@ msgstr "Vous avez écrit ce texte : une seconde personne doit l'activer."
 msgid "The waiting text changed. Read it again before you activate it."
 msgstr "Le texte en attente a changé. Relisez-le avant de l'activer."
 
+#, python-brace-format
+msgid "{field} in force"
+msgstr "{field} en vigueur"
+
 msgid "state"
 msgstr "état"
 
@@ -70,10 +74,6 @@ msgstr "La règle est active."
 
 msgid "Activate a rule"
 msgstr "Activer une règle"
-
-#, python-brace-format
-msgid "{field} in force"
-msgstr "{field} en vigueur"
 
 msgid "version in force"
 msgstr "version en vigueur"
@@ -402,27 +402,6 @@ msgstr "Seule une règle « Accepter » a un budget quotidien."
 
 msgid "The end date cannot be before the start date."
 msgstr "La date de fin ne peut pas précéder la date de début."
-
-msgid "effect in force"
-msgstr "effet en vigueur"
-
-msgid "argument name in force"
-msgstr "nom de l'argument en vigueur"
-
-msgid "argument value in force"
-msgstr "valeur de l'argument en vigueur"
-
-msgid "daily budget in force"
-msgstr "budget quotidien en vigueur"
-
-msgid "start date in force"
-msgstr "date de début en vigueur"
-
-msgid "end date in force"
-msgstr "date de fin en vigueur"
-
-msgid "mode in force"
-msgstr "mode en vigueur"
 
 msgid "rules"
 msgstr "règles"
