@@ -316,6 +316,16 @@ class RuleAdmin(admin.ModelAdmin):
             rule=obj, defaults={"author": request.user, **form.waiting_text()}
         )
 
+    def delete_model(self, request: HttpRequest, obj: Rule) -> None:
+        """Lock the rule row, then delete the rule and its waiting text.
+
+        An activation locks the rule row, then the waiting row, and the delete
+        removes the waiting row first. The lock keeps the order of the
+        activation, so the two cannot deadlock: the delete waits.
+        """
+        Rule.objects.select_for_update().filter(pk=obj.pk).first()
+        super().delete_model(request, obj)
+
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Allow an addition to a person with a right on at least one tool."""
         return super().has_add_permission(request) and rule_tools(request.user).exists()

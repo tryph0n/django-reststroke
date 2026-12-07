@@ -120,9 +120,9 @@ def activate(rule, user, **seen):
     """Activate the waiting text of ``rule`` as ``user``, and return the record.
 
     The person saw the waiting text as stored, or the text in force when none
-    waits. ``seen`` gives the fields of the
-    text that the activation page showed, when they differ from it; a field
-    whose value is ``MISSING`` is left out of the mapping that the activation gets.
+    waits. ``seen`` gives the fields of the text that the activation page
+    showed, when they differ from it; a field whose value is ``MISSING`` is
+    left out of the mapping that the activation gets.
     """
     shown = waiting_text if waiting_author(rule) else text_in_force
     text = {**shown(rule), **seen}

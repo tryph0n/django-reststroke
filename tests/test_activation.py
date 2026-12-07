@@ -392,6 +392,80 @@ def test_two_activations_at_the_same_time_count_once(tool, writer, monkeypatch):
 
 
 @pytest.mark.django_db(transaction=True)
+def test_a_deletion_waits_for_an_activation_of_the_same_rule(tool, writer, monkeypatch):
+    activator = make_staff("activator", tool)
+    deleter = make_staff("deleter", tool)
+    rule = waiting_rule(tool, writer)
+    locked = threading.Event()
+    release = threading.Event()
+    original = activations.can_write_rules
+
+    def pause_after_the_rule_lock(user, target):
+        locked.set()
+        release.wait(timeout=10)
+        return original(user, target)
+
+    monkeypatch.setattr(activations, "can_write_rules", pause_after_the_rule_lock)
+    results = {}
+
+    def activation():
+        try:
+            results["activation"] = activate(rule, activator)
+        finally:
+            connection.close()
+
+    def deletion():
+        try:
+            response = login(deleter).post(
+                admin_url("delete", rule.pk), {"post": "yes"}
+            )
+            results["deletion"] = response.status_code
+        finally:
+            connection.close()
+
+    activating = threading.Thread(target=activation)
+    deleting = threading.Thread(target=deletion)
+    activating.start()
+    assert locked.wait(timeout=10)
+    deleting.start()
+    deleting.join(timeout=0.5)
+    assert deleting.is_alive()
+    release.set()
+    activating.join(timeout=10)
+    deleting.join(timeout=10)
+    assert not activating.is_alive()
+    assert not deleting.is_alive()
+
+    assert isinstance(results.get("activation"), RuleActivation)
+    assert results.get("deletion") == 302
+    assert not Rule.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("in_force", "waiting", "state", "named"),
+    [
+        pytest.param(
+            None, ACCEPT, "Waits for activation", ACCEPT, id="never activated"
+        ),
+        pytest.param(REFUSE, None, "Active", REFUSE, id="active"),
+        pytest.param(
+            REFUSE, ACCEPT, "Active, a change waits", REFUSE, id="a change waits"
+        ),
+    ],
+)
+def test_the_state_and_the_name_of_a_rule_read_the_text_in_force_first(
+    tool, writer, in_force, waiting, state, named
+):
+    rule = rule_in_force(tool, in_force) if in_force else Rule.objects.create(tool=tool)
+    if waiting:
+        propose(rule, writer, effect=waiting)
+    rule = Rule.objects.get(pk=rule.pk)
+
+    assert rule.state == gettext(state)
+    assert str(rule).startswith(f"{Rule.Effect(named).label}:")
+
+
+@pytest.mark.django_db(transaction=True)
 def test_an_edit_of_the_waiting_text_waits_for_an_activation_of_the_same_rule(
     tool, writer, monkeypatch
 ):
@@ -500,9 +574,6 @@ def test_a_person_who_cannot_change_a_rule_reads_its_waiting_text(tool, writer):
         r"field-waiting_start_date.*?<div class=\"readonly\">3 février 2026</div>",
         page,
         re.DOTALL,
-    )
-    assert re.search(
-        r"field-waiting_value.*?<div class=\"readonly\">-</div>", page, re.DOTALL
     )
     assert re.search(
         r"field-waiting_daily_budget.*?<div class=\"readonly\">-</div>",

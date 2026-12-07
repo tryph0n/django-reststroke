@@ -52,9 +52,9 @@ def activate_rule(
     compare and the delete. The change of the rule and its record are in one
     transaction. A refusal writes nothing and raises ``ActivationRefused``. The
     waiting text becomes the next version of the rule, kept in a
-    ``RuleVersion``, ``Rule.in_force`` points to it, and the waiting row is deleted. The number is the highest
-    number of the versions of the rule plus one, read under the rule lock. The
-    record cites that version (#192).
+    ``RuleVersion``, ``Rule.in_force`` points to it, and the waiting row is
+    deleted. The number is the highest number of the versions of the rule plus
+    one, read under the rule lock. The record cites that version (#192).
     """
     with transaction.atomic():
         locked = Rule.objects.select_for_update().get(pk=rule.pk)

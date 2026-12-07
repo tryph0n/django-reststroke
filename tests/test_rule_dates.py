@@ -32,7 +32,6 @@ pytestmark = pytest.mark.django_db
 
 ACCEPT = Rule.Effect.ACCEPT
 REFUSE = Rule.Effect.REFUSE
-ASK = Rule.Effect.ASK
 START = date(2026, 7, 10)
 END = date(2026, 7, 12)
 
@@ -101,11 +100,10 @@ def test_a_rule_has_effect_from_midnight_of_its_start_to_midnight_after_its_end(
         pytest.param(END, END, END, True, id="one day"),
     ],
 )
-@pytest.mark.parametrize("effect", [REFUSE])
 def test_a_rule_outside_its_dates_is_as_if_it_were_absent(
-    effect, start, end, today, has_effect
+    start, end, today, has_effect
 ):
-    rule = unsaved_rule(effect, pk=1, start_date=start, end_date=end)
+    rule = unsaved_rule(REFUSE, pk=1, start_date=start, end_date=end)
 
     outcome = evaluate_rules(
         [rule], {}, frozenset(), today, sends_data_out=False, to_review=False
