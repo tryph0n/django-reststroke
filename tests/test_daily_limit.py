@@ -14,9 +14,9 @@ from django.utils import timezone
 from gate_keys import gate_client
 from tools import reviewed_tool
 
-from reststroke import arrivals
-from reststroke.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
-from reststroke.decisions import DecisionRefused, decide
+from reststroke.calls import arrivals
+from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
+from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
     AgentSession,

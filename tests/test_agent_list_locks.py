@@ -14,8 +14,8 @@ from requesters import make_requester
 from tools import reviewed_tool
 
 from reststroke import agent_lists
-from reststroke.arrivals import receive_call
-from reststroke.forwards import forward_call
+from reststroke.calls.arrivals import receive_call
+from reststroke.calls.forwards import forward_call
 from reststroke.models import Agent, Call, Rule
 from reststroke.statuses import CallStatus
 

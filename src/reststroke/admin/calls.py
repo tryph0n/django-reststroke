@@ -1,0 +1,338 @@
+from typing import Any
+
+from django.contrib import admin, messages
+from django.contrib.admin import AdminSite
+from django.contrib.admin.utils import unquote
+from django.core.exceptions import PermissionDenied
+from django.db import models
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.template.response import TemplateResponse
+from django.urls import URLPattern, path, reverse
+from django.utils.html import format_html
+from django.utils.safestring import SafeString
+from django.utils.translation import gettext_lazy as _
+
+from reststroke.admin.base import _coded_label, _ReadOnlyAdmin
+from reststroke.calls.decisions import (
+    ALREADY_DECIDED,
+    DEADLINE_PASSED,
+    FINGERPRINT_MISMATCH,
+    DecisionRefused,
+    decide,
+)
+from reststroke.models import (
+    AuditEntry,
+    Call,
+    Decision,
+    Rule,
+)
+from reststroke.pages.decision_messages import (
+    DECISION_DONE,
+    DECISION_MESSAGES,
+    NO_FINGERPRINT_MESSAGE,
+    fingerprint_was_missing,
+)
+from reststroke.pages.decision_view import RefusalForm, build_decision_view
+from reststroke.rights import (
+    decision_refusal,
+)
+from reststroke.rules.evaluation import (
+    REFUSED_BY_RULE,
+)
+from reststroke.statuses import CallStatus
+from reststroke.utils.characters import show_hidden
+
+
+def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str:
+    """Return the URL of the rule that a decision or an entry cites, or "".
+
+    The citation is the pk of the rule as text. There is no URL when the rule
+    is gone (a writer deleted it) or when the person may not view it: the page
+    never links to a page that the person cannot open.
+    """
+    if not (citation.isascii() and citation.isdecimal()):
+        return ""
+    rule = Rule.objects.filter(pk=int(citation)).first()
+    if rule is None or not admin_site._registry[Rule].has_view_permission(
+        request, rule
+    ):
+        return ""
+    return reverse("admin:reststroke_rule_change", args=[rule.pk])
+
+
+class DecisionInline(admin.TabularInline):
+    """Shows the decisions on the page of a call.
+
+    The inline is read-only because the call admin has no change permission.
+    It follows the view permission of the call, so a person who reads a call
+    reads its decisions.
+    """
+
+    model = Decision
+    fields = (
+        "outcome",
+        "rule",
+        "rule_version",
+        "decided_by",
+        "decided_at",
+        "shown_reason",
+    )
+    readonly_fields = ("rule_version", "shown_reason")
+
+    @admin.display(description=Decision._meta.get_field("reason").verbose_name)
+    def shown_reason(self, decision: Decision) -> SafeString | str:
+        """Return the label of the stored code of a refusal by a rule.
+
+        The text that a person typed shows as written: it is their own words.
+        """
+        if decision.reason == REFUSED_BY_RULE:
+            return _coded_label(decision.reason)
+        return decision.reason
+
+    def _cited_rule(self, request: HttpRequest) -> Any:
+        """Return the read-only column that links the cited rule, once per request."""
+
+        def cited_rule(decision: Decision) -> SafeString | str:
+            url = _rule_url(request, self.admin_site, decision.rule)
+            if url:
+                return format_html('<a href="{}">{}</a>', url, decision.rule)
+            return decision.rule
+
+        if not hasattr(request, "_reststroke_cited_rule"):
+            label = Decision._meta.get_field("rule").verbose_name
+            cited_rule.short_description = label  # type: ignore[attr-defined]
+            request._reststroke_cited_rule = cited_rule  # type: ignore[attr-defined]
+        return request._reststroke_cited_rule  # type: ignore[attr-defined]
+
+    def get_fields(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> list[Any]:
+        """Put the link of the cited rule where the text of the rule was."""
+        column = self._cited_rule(request)
+        return [column if name == "rule" else name for name in self.fields]
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> list[Any]:
+        """Declare the link of the cited rule as read-only."""
+        return [*super().get_readonly_fields(request, obj), self._cited_rule(request)]
+
+    def has_view_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Allow the decisions to a person who may view the calls."""
+        return request.user.has_perm("reststroke.view_call")
+
+
+class AuditEntryInline(admin.TabularInline):
+    """Shows the audit entries on the page of a call, with their reasons readable.
+
+    Nobody adds, changes or deletes an entry. A person who may view the audit
+    entries reads them here.
+    """
+
+    model = AuditEntry
+    fields = (
+        "created_at",
+        "actor",
+        "rule",
+        "rule_version",
+        "old_status",
+        "new_status",
+        "shown_reason_code",
+    )
+    readonly_fields = fields
+
+    @admin.display(description=AuditEntry._meta.get_field("reason_code").verbose_name)
+    def shown_reason_code(self, entry: AuditEntry) -> SafeString | str:
+        """Return the label of the stored code of the entry."""
+        return _coded_label(entry.reason_code)
+
+    def has_add_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Refuse the addition: the services of reststroke write the entries."""
+        return False
+
+    def has_change_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Refuse the change: an entry is never changed."""
+        return False
+
+    def has_delete_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Refuse the deletion: an entry is never deleted."""
+        return False
+
+    def has_view_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
+        """Show the entries to a person who may view the audit entries."""
+        return request.user.has_perm("reststroke.view_auditentry")
+
+
+@admin.register(Call)
+class CallAdmin(_ReadOnlyAdmin):
+    """Shows the calls.
+
+    Only the decision buttons change a call. The names of the tool are copied
+    on the call, so a call whose tool is removed stays readable.
+    """
+
+    inlines = (DecisionInline, AuditEntryInline)
+
+    list_display = (
+        "__str__",
+        "agent",
+        "requester",
+        "status",
+        "created_at",
+    )
+    list_filter = ("status", "agent")
+    search_fields = ("tool_name", "server_name")
+
+    def get_urls(self) -> list[URLPattern]:
+        """Put the decision pages before the patterns of Django.
+
+        The outcome comes from the URL, never from the form. Both pages go
+        through the access control of the admin.
+        """
+        custom = [
+            path(
+                "<path:object_id>/accept/",
+                self.admin_site.admin_view(self.decide_view),
+                {"outcome": Decision.Outcome.ACCEPTED},
+                name="reststroke_call_accept",
+            ),
+            path(
+                "<path:object_id>/refuse/",
+                self.admin_site.admin_view(self.decide_view),
+                {"outcome": Decision.Outcome.REFUSED},
+                name="reststroke_call_refuse",
+            ),
+        ]
+        return [*custom, *super().get_urls()]
+
+    def render_change_form(
+        self,
+        request: HttpRequest,
+        context: dict[str, Any],
+        add: bool = False,
+        change: bool = False,
+        form_url: str = "",
+        obj: Call | None = None,
+    ) -> HttpResponse:
+        """Give the page the two decision links of a call that waits.
+
+        A person who cannot decide the calls to the tool gets no link. A call
+        whose deadline has passed gets only the refusal link (#183).
+        """
+        if (
+            obj is not None
+            and obj.status == CallStatus.PENDING
+            and decision_refusal(request.user, obj) is None
+        ):
+            if not obj.deadline_passed():
+                context["accept_url"] = reverse(
+                    "admin:reststroke_call_accept", args=[obj.pk]
+                )
+            context["refuse_url"] = reverse(
+                "admin:reststroke_call_refuse", args=[obj.pk]
+            )
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def decide_view(
+        self, request: HttpRequest, object_id: str, outcome: str
+    ) -> HttpResponse:
+        """Show the call that waits, and decide it on a POST.
+
+        The decision concerns the call of the URL only. The POST carries the
+        fingerprint of what the page showed, and always goes through
+        ``decide()``, which checks the right, the status and the fingerprint
+        and audits a refusal. The view catches the refusal and redirects, so
+        that a request inside a transaction keeps the audit entry.
+        """
+        call = self.get_object(request, unquote(object_id))
+        if call is None:
+            raise Http404
+        if not self.has_view_permission(request, call):
+            raise PermissionDenied
+        change_url = reverse("admin:reststroke_call_change", args=[call.pk])
+        refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
+        if request.method == "POST":
+            reason = ""
+            if outcome == Decision.Outcome.REFUSED:
+                form = RefusalForm(request.POST)
+                if not form.is_valid():
+                    self.message_user(request, form.errors["reason"][0], messages.ERROR)
+                    return HttpResponseRedirect(refuse_url)
+                reason = form.cleaned_data["reason"]
+            try:
+                decide(
+                    call,
+                    request.user,
+                    outcome,
+                    reason,
+                    fingerprint=request.POST.get("fingerprint", ""),
+                )
+            except DecisionRefused as refused:
+                if fingerprint_was_missing(
+                    refused, call, request.POST.get("fingerprint", "")
+                ):
+                    self.message_user(
+                        request, str(NO_FINGERPRINT_MESSAGE), messages.ERROR
+                    )
+                    return HttpResponseRedirect(change_url)
+                self.message_user(
+                    request,
+                    str(DECISION_MESSAGES[refused.reason_code]),
+                    messages.ERROR,
+                )
+                if refused.reason_code == FINGERPRINT_MISMATCH:
+                    return HttpResponseRedirect(refuse_url)
+            else:
+                self.message_user(
+                    request, str(DECISION_DONE[outcome]), messages.SUCCESS
+                )
+            return HttpResponseRedirect(change_url)
+        if decision_refusal(request.user, call) is not None:
+            raise PermissionDenied
+        if call.status != CallStatus.PENDING:
+            self.message_user(
+                request, str(DECISION_MESSAGES[ALREADY_DECIDED]), messages.ERROR
+            )
+            return HttpResponseRedirect(change_url)
+        accepting = outcome == Decision.Outcome.ACCEPTED
+        fingerprint = call.compute_fingerprint()
+        if accepting and call.fingerprint != fingerprint:
+            self.message_user(
+                request, str(DECISION_MESSAGES[FINGERPRINT_MISMATCH]), messages.ERROR
+            )
+            return HttpResponseRedirect(refuse_url)
+        if accepting and call.deadline_passed():
+            self.message_user(
+                request, str(DECISION_MESSAGES[DEADLINE_PASSED]), messages.ERROR
+            )
+            return HttpResponseRedirect(change_url)
+        decision_view = build_decision_view(call)
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Accept a call") if accepting else _("Refuse a call"),
+            "submit_label": (
+                _("Accept this call") if accepting else _("Refuse this call")
+            ),
+            "opts": self.opts,
+            "original": call,
+            "call_label": show_hidden(str(call)),
+            "accepting": accepting,
+            "decision_view": decision_view,
+            "rule_url": _rule_url(
+                request, self.admin_site, decision_view.rule_citation
+            ),
+            "change_url": change_url,
+            "fingerprint": fingerprint,
+            "refusal_form": None if accepting else RefusalForm(),
+        }
+        return TemplateResponse(request, "admin/reststroke/call/decide.html", context)

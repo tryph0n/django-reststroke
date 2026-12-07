@@ -10,8 +10,8 @@ from django.contrib.auth.models import Group
 from django.urls import reverse
 from requesters import make_requester
 
-from reststroke.arrivals import DEFAULT_DEADLINE_SECONDS
-from reststroke.decisions import decide
+from reststroke.calls.arrivals import DEFAULT_DEADLINE_SECONDS
+from reststroke.calls.decisions import decide
 from reststroke.models import (
     AgentSession,
     AuditEntry,

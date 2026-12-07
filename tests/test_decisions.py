@@ -7,7 +7,7 @@ from django.db import DatabaseError, connection
 from django.utils import timezone
 
 from reststroke import rights
-from reststroke.decisions import (
+from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,

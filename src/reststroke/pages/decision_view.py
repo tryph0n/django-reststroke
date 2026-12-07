@@ -7,10 +7,10 @@ from django.db.models import Q
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.arrivals import ABOVE_RIGHTS, refusal_of
-from reststroke.decisions import FINGERPRINT_MISMATCH
+from reststroke.calls.arrivals import ABOVE_RIGHTS, refusal_of
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Call
-from reststroke.rules import (
+from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,

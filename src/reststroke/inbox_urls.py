@@ -11,7 +11,7 @@ context processor, and a ``LOGIN_URL``.
 
 from django.urls import path
 
-from reststroke import inbox
+from reststroke.pages import inbox
 
 app_name = "reststroke_inbox"
 

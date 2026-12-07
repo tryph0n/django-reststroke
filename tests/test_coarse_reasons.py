@@ -7,8 +7,8 @@ from django.urls import reverse
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke.arrivals import COARSE_CODES, NOT_ALLOWED, public_reason
-from reststroke.decisions import decide
+from reststroke.calls.arrivals import COARSE_CODES, NOT_ALLOWED, public_reason
+from reststroke.calls.decisions import decide
 from reststroke.models import (
     Agent,
     Call,

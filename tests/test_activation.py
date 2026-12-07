@@ -17,8 +17,10 @@ from django.utils.translation import gettext
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke import activations
-from reststroke.activations import (
+from reststroke.admin.rules import _ACTIVATION_MESSAGES, RuleAdmin
+from reststroke.models import Call, Rule, RuleActivation, RuleRight, Tool
+from reststroke.rules import activations
+from reststroke.rules.activations import (
     AUTHOR_CANNOT_ACTIVATE,
     NO_RIGHT_TO_WRITE_RULES,
     NOTHING_WAITS,
@@ -26,8 +28,6 @@ from reststroke.activations import (
     ActivationRefused,
     activate_rule,
 )
-from reststroke.admin import _ACTIVATION_MESSAGES, RuleAdmin
-from reststroke.models import Call, Rule, RuleActivation, RuleRight, Tool
 
 pytestmark = pytest.mark.django_db
 

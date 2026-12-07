@@ -15,9 +15,9 @@ from gate_keys import gate_client
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke import arrivals
-from reststroke.arrivals import receive_call
-from reststroke.decisions import DecisionRefused, decide
+from reststroke.calls import arrivals
+from reststroke.calls.arrivals import receive_call
+from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     AgentSession,
     AgentToolRight,

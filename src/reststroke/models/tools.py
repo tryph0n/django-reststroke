@@ -1,0 +1,209 @@
+from typing import Any
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+
+from reststroke.models.base import _AppendOnlyModel
+from reststroke.utils.declaration import declaration_errors
+from reststroke.utils.fingerprint import tool_fingerprint
+
+
+class Tool(models.Model):
+    """A tool that an agent can call, known by its server and its name.
+
+    ``sends_data_out`` marks a tool that can send data out: no "accept" rule
+    applies to it (#132).
+
+    A tool is "to review" (``to_review``) until a person reviews its current
+    definition: its server, its name, its declaration and the definition that
+    the gate reported. Any change of one of them makes it to review again, also
+    a change back to a reviewed value. While it is to review, no "accept" rule
+    applies to it (#187).
+    """
+
+    server = models.CharField(_("server"), max_length=255)
+    name = models.CharField(_("name"), max_length=255)
+    # The declared arguments, in the shape that utils/declaration.py describes
+    # (#177). An empty declaration is a tool with no argument.
+    arguments = models.JSONField(
+        _("declaration of the arguments"), default=dict, blank=True
+    )
+    sends_data_out = models.BooleanField(
+        _("sends data out"),
+        default=True,
+        help_text=_(
+            'A call to a marked tool never passes by an "accept" rule: a person '
+            'decides it, unless a "refuse" rule refuses it.'
+        ),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # What the tool server serves for the tool, as the gate last reported it,
+    # without the name: its description, its schemas and its annotations, which
+    # stay untrusted. Empty until the gate reports the tool, and after a refused
+    # report of its server (definitions.forget_definitions(), #291).
+    definition = models.JSONField(
+        _("definition served"), default=dict, blank=True, editable=False
+    )
+    # The fingerprint (tool_fingerprint()) of the definition that a person
+    # reviewed; empty when nobody did, since the definition changed, or since a
+    # refused report of its server (#291).
+    reviewed_fingerprint = models.CharField(
+        _("reviewed fingerprint"), max_length=64, blank=True, editable=False
+    )
+
+    # The fields that only their own services write, under a row lock.
+    _GUARDED_FIELDS = frozenset({"definition", "reviewed_fingerprint"})
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("server", "name"),
+                name="reststroke_one_tool_per_server_and_name",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool")
+        verbose_name_plural = _("tools")
+
+    def __str__(self) -> str:
+        return f"{self.server}/{self.name}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the tool, or raise ``ValidationError`` on a broken declaration.
+
+        A save that writes the declaration checks it, so code that saves a tool
+        gets the same refusal as a person in the admin. When the definition
+        differs from the reviewed one, the save empties the reviewed
+        fingerprint: the tool stays to review until a person reviews it again.
+        A save of a stored tool writes the served definition and the reviewed
+        fingerprint only when ``update_fields`` names them, or to empty the
+        fingerprint, so a tool read before a report of the gate does not bring
+        back an older definition. ``QuerySet.update`` skips this method, as it
+        skips every ``save()``.
+        """
+        fields = kwargs.get("update_fields")
+        if fields is None or "arguments" in fields:
+            self.clean()
+        written = set(fields) if fields is not None else None
+        if written is None and not self._state.adding:
+            written = {
+                field.name
+                for field in self._meta.concrete_fields
+                if not field.primary_key and field.name not in self._GUARDED_FIELDS
+            }
+        if self.reviewed_fingerprint and self.to_review:
+            self.reviewed_fingerprint = ""
+            if written is not None:
+                written.add("reviewed_fingerprint")
+        if written is not None:
+            kwargs["update_fields"] = written
+        super().save(*args, **kwargs)
+
+    def definition_view(self) -> dict[str, Any]:
+        """Return what a person reviews: the four parts of the fingerprint."""
+        return {
+            "server": self.server,
+            "name": self.name,
+            "declaration": self.arguments,
+            "definition": self.definition,
+        }
+
+    def definition_fingerprint(self) -> str:
+        """Return the fingerprint of the current definition of the tool."""
+        return tool_fingerprint(
+            server=self.server,
+            name=self.name,
+            declaration=self.arguments,
+            definition=self.definition,
+        )
+
+    @property
+    def to_review(self) -> bool:
+        """Whether no person reviewed the current definition of the tool."""
+        return self.reviewed_fingerprint != self.definition_fingerprint()
+
+    def clean(self) -> None:
+        """Refuse a broken declaration of the arguments, with what breaks it."""
+        errors = declaration_errors(self.arguments)
+        if errors:
+            raise ValidationError({"arguments": errors})
+
+
+class ToolMarkEntry(_AppendOnlyModel):
+    """An entry that records who set or removed the mark "sends data out" (#132).
+
+    Entries are only added: the model refuses a change and a deletion.
+    The entry copies the names of the tool, so it stays readable
+    when the tool is deleted (the tool link empties). PROTECT keeps the
+    entries when a user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="mark_entries",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_tool_mark_entries",
+        verbose_name=_("actor"),
+    )
+    # The new value: true when the mark is set, false when it is removed.
+    sends_data_out = models.BooleanField(_("sends data out"))
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool mark entry")
+        verbose_name_plural = _("tool mark entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class ToolReview(_AppendOnlyModel):
+    """A record of who reviewed which definition of a tool, and when (#188).
+
+    Records are only added: the model refuses a change and a deletion. The
+    record copies the names of the tool and the definition that the person
+    saw (``seen``), so it stays readable when the tool is deleted (the tool
+    link empties) and the next review can show what changed since. PROTECT
+    keeps the records when a user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="reviews",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_tool_reviews",
+        verbose_name=_("person who reviewed"),
+    )
+    # The fingerprint (tool_fingerprint()) of the reviewed definition.
+    fingerprint = models.CharField(_("fingerprint"), max_length=64)
+    # The reviewed definition: server, name, declaration and served definition.
+    seen = models.JSONField(_("definition seen"), default=dict)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool review")
+        verbose_name_plural = _("tool reviews")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

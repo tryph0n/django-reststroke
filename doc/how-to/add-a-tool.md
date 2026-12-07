@@ -54,7 +54,7 @@ Each change of the mark is recorded with its actor, in a {py:class}`reststroke.m
 
 On each `tools/list`, the gate reports the definition of each tool to reststroke. A new or changed definition makes the tool "to review" ({py:attr}`reststroke.models.Tool.to_review`). While it is to review, no "accept" rule applies to it.
 
-A person who may write rules on the tool reviews it on its admin page ({py:func}`reststroke.reviews.review_tool`). The rules of the report are in ADR-004, ["The tool report"](../adr/004-gate-interface.md#the-tool-report).
+A person who may write rules on the tool reviews it on its admin page ({py:func}`reststroke.tools.reviews.review_tool`). The rules of the report are in ADR-004, ["The tool report"](../adr/004-gate-interface.md#the-tool-report).
 
 ## 6. Give the rights
 
@@ -70,7 +70,7 @@ For a first call that a person decides, one row is enough: a `DecisionRight` for
 
 ## 7. Activate the rules with a second person
 
-A rule on the tool does nothing until a second person activates it: the author cannot activate their own text. A superuser may activate a text that they wrote ({py:func}`reststroke.activations.activate_rule`).
+A rule on the tool does nothing until a second person activates it: the author cannot activate their own text. A superuser may activate a text that they wrote ({py:func}`reststroke.rules.activations.activate_rule`).
 
 ## 8. Let a person accept the first call
 

@@ -13,10 +13,10 @@ from django.utils.translation import gettext
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke import arrivals
-from reststroke.activations import activate_rule
+from reststroke.calls import arrivals
 from reststroke.models import AgentToolRight, Call, Rule, RuleRight, RuleVersion
-from reststroke.rules import evaluate_rules
+from reststroke.rules.activations import activate_rule
+from reststroke.rules.evaluation import evaluate_rules
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db

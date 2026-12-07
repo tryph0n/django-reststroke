@@ -11,7 +11,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from test_inbox_decision import arrive, client_of, person, url
+from inbox_helpers import arrive, client_of, person, url
 from tools import reviewed_tool
 
 from reststroke.models import Call, CallRight, OwnCallRight

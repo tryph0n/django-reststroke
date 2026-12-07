@@ -8,7 +8,7 @@
 
 The crossroads gets a tool call from an agent, for a requester. It answers "yes", "no" or "pending" (#18). Later a person decides, the call expires, or the gate forwards it. The rows that keep this must stay readable and provable after the tool, the rule or the user changes. They hold personal data, so a later ticket must be able to empty them (#83).
 
-The schema is in `src/reststroke/models.py`, the statuses in `src/reststroke/statuses.py`. This ADR gives the reason for each choice, with the issue that sets it.
+The schema is in `src/reststroke/models/`, the statuses in `src/reststroke/statuses.py`. This ADR gives the reason for each choice, with the issue that sets it.
 
 ## Decision
 
@@ -79,6 +79,6 @@ The readers are the persons who decide (#24, #29), the users who may view the ad
 
 ## Evidence
 
-- Schema and checks: `src/reststroke/models.py`, `src/reststroke/statuses.py`, the folder `src/reststroke/migrations/`.
-- Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint, the `SET_NULL` of a removed tool). `tests/test_tool_mark.py` (the mark in the admin and its entries, #132). `tests/test_tool_review_admin.py` (the review of a tool in the admin and its records, #188). `tests/test_rule_versions.py` (the versions of a rule, the citation of a version, the budget and the link with versions, #192). `tests/test_rule_dates.py` (the limits of the dates, the activation and the version list with dates, #193). `tests/test_rule_observation.py` (the observation records, the budget, the locked row, the change of the mode and the lists, #194). `tests/test_gate.py` (what the tool gets: `test_the_tool_gets_the_exact_call`, `test_after_an_acceptance_the_come_back_forwards_the_exact_call` and `test_no_meta_value_of_the_agent_reaches_the_tool`, #328).
+- Schema and checks: `src/reststroke/models/`, `src/reststroke/statuses.py`, the folder `src/reststroke/migrations/`.
+- Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint, the `SET_NULL` of a removed tool). `tests/test_tool_mark.py` (the mark in the admin and its entries, #132). `tests/test_tool_review_admin.py` (the review of a tool in the admin and its records, #188). `tests/test_rule_versions.py` (the versions of a rule, the citation of a version, the budget and the link with versions, #192). `tests/test_rule_dates.py` (the limits of the dates, the activation and the version list with dates, #193). `tests/test_rule_observation.py` (the observation records, the budget, the locked row, the change of the mode and the lists, #194). `tests/gate/` (what the tool gets: `test_the_tool_gets_the_exact_call`, `test_after_an_acceptance_the_come_back_forwards_the_exact_call` and `test_no_meta_value_of_the_agent_reaches_the_tool`, #328).
 - Issues: #14, #18, #24, #25, #28, #29, #30, #31, #32, #39, #43, #44, #47, #83, #132, #133, #184, #185, #188, #192, #193, #194, #328.

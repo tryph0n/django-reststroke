@@ -1,0 +1,209 @@
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
+
+from reststroke.models.agents import Agent, AgentSession
+from reststroke.models.base import _AppendOnlyModel, _StatusModel
+from reststroke.models.tools import Tool
+from reststroke.statuses import (
+    CALL_TRANSITIONS,
+    CallStatus,
+)
+from reststroke.utils.fingerprint import compute_fingerprint
+
+
+class Call(_StatusModel):
+    """A call that an agent makes to a tool for its requester.
+
+    ``tool_name`` and ``server_name`` are copies taken when the call arrives:
+    a call whose tool is removed stays readable, and its fingerprint keeps the
+    same input (#25).
+    """
+
+    class RightsClass(models.TextChoices):
+        WITHIN = "within_rights", _("Within the rights of the requester")
+        ABOVE = "above_rights", _("Above the rights of the requester")
+
+    class Outcome(models.TextChoices):
+        SUCCEEDED = "succeeded", pgettext_lazy("call outcome", "Succeeded")
+        FAILED = "failed", pgettext_lazy("call outcome", "Failed")
+        UNKNOWN = "unknown", pgettext_lazy("call outcome", "Unknown")
+
+    agent = models.ForeignKey(
+        Agent,
+        on_delete=models.PROTECT,
+        related_name="calls",
+        verbose_name=_("agent"),
+    )
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_calls",
+        verbose_name=_("requester"),
+    )
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="calls",
+        verbose_name=_("tool"),
+    )
+    tool_name = models.CharField(_("tool name"), max_length=255)
+    server_name = models.CharField(_("server of the tool"), max_length=255)
+    arguments = models.JSONField(_("arguments"), null=True, blank=True)
+    requester_message = models.TextField(_("message from the requester"), blank=True)
+    justification = models.TextField(_("justification"), blank=True)
+    evidence = models.TextField(_("evidence"), blank=True)
+    session = models.ForeignKey(
+        AgentSession,
+        on_delete=models.PROTECT,
+        related_name="calls",
+        verbose_name=_("session"),
+    )
+    origin_reference = models.CharField(_("origin reference"), max_length=255)
+    # Set once at arrival (#179). Empty for a call refused before it is classed.
+    rights_class = models.CharField(
+        _("class of the call"), max_length=16, choices=RightsClass, blank=True
+    )
+    status = models.CharField(
+        _("status"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
+    )
+    # Empty until a forwarded call gets its outcome, once (#185): "succeeded" or
+    # "failed" (a tool error) as the gate reports it, or "unknown" when no
+    # report comes within the delay (``reststroke.calls.outcomes``).
+    outcome = models.CharField(_("outcome"), max_length=16, choices=Outcome, blank=True)
+    # Set at arrival for a call that waits for a person (#183), or by the forward
+    # for a call that a rule accepted and that waits again after a change (#211).
+    # Empty when the call waits for no decision: refused at entry, or answered
+    # at once by a rule.
+    deadline = models.DateTimeField(_("deadline"), null=True, blank=True)
+    # The SHA-256 hex computed when the call arrives.
+    fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
+    created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
+
+    transitions = CALL_TRANSITIONS
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("call")
+        verbose_name_plural = _("calls")
+
+    def __str__(self) -> str:
+        return f"{self.server_name}/{self.tool_name} #{self.pk}"
+
+    def compute_fingerprint(self) -> str:
+        """Return the fingerprint of the stored values that the person sees."""
+        return compute_fingerprint(
+            tool=self.tool_name,
+            server=self.server_name,
+            arguments=self.arguments,
+            requester=str(self.requester_id),
+            message=self.requester_message,
+            justification=self.justification,
+            evidence=self.evidence,
+            deadline=self.deadline,
+        )
+
+    def deadline_passed(self) -> bool:
+        """Return whether the call has a deadline and it is now or in the past."""
+        return self.deadline is not None and self.deadline <= timezone.now()
+
+
+class Decision(models.Model):
+    """A decision on a call, by a rule or by a person.
+
+    A call can have several decisions: after a change, an accepted call goes
+    back to waiting and gets a new decision (#32). The fingerprint of an
+    acceptance is the one of the call as accepted; a refusal leaves it empty.
+    """
+
+    class Outcome(models.TextChoices):
+        ACCEPTED = "accepted", pgettext_lazy("decision", "Accepted")
+        REFUSED = "refused", pgettext_lazy("decision", "Refused")
+
+    call = models.ForeignKey(
+        Call,
+        on_delete=models.PROTECT,
+        related_name="decisions",
+        verbose_name=_("call"),
+    )
+    outcome = models.CharField(_("decision"), max_length=16, choices=Outcome)
+    rule = models.CharField(_("rule"), max_length=255, blank=True)
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reststroke_decisions",
+        verbose_name=_("person who decided"),
+    )
+    reason = models.TextField(_("reason"), blank=True)
+    decided_at = models.DateTimeField(_("decided at"), default=timezone.now)
+    fingerprint = models.CharField(_("accepted fingerprint"), max_length=64, blank=True)
+
+    class Meta:
+        constraints = (
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(rule="") & models.Q(decided_by__isnull=False))
+                    | (~models.Q(rule="") & models.Q(decided_by__isnull=True))
+                ),
+                name="reststroke_decision_by_rule_or_person",
+            ),
+        )
+        ordering = ("decided_at", "pk")
+        verbose_name = _("decision")
+        verbose_name_plural = _("decisions")
+
+    def __str__(self) -> str:
+        return f"{self.get_outcome_display()} #{self.call_id}"
+
+
+class AuditEntry(_AppendOnlyModel):
+    """An entry of the audit: the proof of a status change of a call, or of a refused decision.
+
+    It is also the record of what a rule in observation would have given (#194).
+
+
+    Entries are only added: the model refuses a change and a deletion.
+    An entry cites a call and a user by reference and copies no
+    content. PROTECT keeps the entries when a call or a user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    call = models.ForeignKey(
+        Call,
+        on_delete=models.PROTECT,
+        related_name="audit_entries",
+        verbose_name=_("call"),
+    )
+    # Empty when a rule or reststroke acts.
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reststroke_audit_entries",
+        verbose_name=_("actor"),
+    )
+    rule = models.CharField(_("rule"), max_length=255, blank=True)
+    # The version of the rule that decided or observed the call (#194), None when no version is known.
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
+    # Empty for a new call.
+    old_status = models.CharField(_("old status"), max_length=32, blank=True)
+    new_status = models.CharField(_("new status"), max_length=32)
+    # A code, never a free text.
+    reason_code = models.CharField(_("reason code"), max_length=64, blank=True)
+    fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("audit entry")
+        verbose_name_plural = _("audit entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

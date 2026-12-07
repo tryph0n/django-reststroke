@@ -9,8 +9,7 @@ from django.urls import reverse
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke import arrivals
-from reststroke.activations import activate_rule
+from reststroke.calls import arrivals
 from reststroke.models import (
     AgentToolRight,
     Call,
@@ -19,6 +18,7 @@ from reststroke.models import (
     RuleActivation,
     RuleVersion,
 )
+from reststroke.rules.activations import activate_rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
