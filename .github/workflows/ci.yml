@@ -8,14 +8,6 @@ on:
 
 permissions: {}
 
-env:
-  # The exact uv version of the CI and of the toolchain image, read by
-  # scripts/toolchain.sh. Exact, so that the CI changes uv only with a commit;
-  # on the machines, pyproject.toml (required-version) accepts any 0.13.x.
-  # The uv image digest in docker/toolchain/Dockerfile must give this version;
-  # the image build checks it.
-  UV_VERSION: "0.13.7"
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -33,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: .github/uv-version.txt
       - name: Ruff lint
         run: uv run --locked --only-group lint ruff check
       - name: Ruff format
@@ -59,6 +51,9 @@ jobs:
     timeout-minutes: 15
     # Until Django 6.2 final, a red "latest" cell does not block a merge: it is
     # not in the required checks of the ruleset, and it does not fail the run.
+    # A change of the matrix needs the same change in the required checks of the
+    # ruleset of main, which only the owner of the repository edits: a required
+    # check that no job reports blocks each pull request.
     continue-on-error: ${{ matrix.django == 'latest' }}
     permissions:
       contents: read
@@ -104,7 +99,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: .github/uv-version.txt
           python-version: ${{ matrix.python }}
           cache-suffix: ${{ matrix.django }}
       - name: Install uv.lock, then Django ${{ matrix.django }}
@@ -114,11 +109,10 @@ jobs:
           uv pip install "django~=${DJANGO_VERSION}.0"
         env:
           DJANGO_VERSION: ${{ matrix.django }}
-      - name: Install uv.lock, then the newest Django, pre-releases included
+      - name: Install the newest Django that the bound of pyproject.toml allows, pre-releases included
         if: matrix.django == 'latest'
         run: |
-          uv sync --locked --all-extras
-          uv pip install --upgrade-package django --prerelease=allow "django>=6.1,<6.3"
+          uv sync --all-extras --upgrade-package django --prerelease-package django=allow
           uv pip list | grep -i '^django '
       - name: Install the lower bounds
         if: matrix.django == 'lowest'

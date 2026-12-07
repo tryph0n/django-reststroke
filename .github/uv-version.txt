@@ -1,0 +1,7 @@
+# The exact uv version of the CI, of the toolchain image (scripts/toolchain.sh)
+# and of Read the Docs. Exact, so that they change uv only with a commit; on the
+# machines, pyproject.toml (required-version) accepts any 0.13.x.
+# The uv image digest in docker/toolchain/Dockerfile must give this version;
+# the image build checks it.
+# setup-uv (version-file:) and pip (install -r) skip the lines that start with #.
+uv==0.13.7

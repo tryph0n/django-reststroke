@@ -7,7 +7,7 @@ A pull request that adds or removes a part, a route between parts or a key holde
 ## 1. Prerequisites
 
 - git, with `user.name` and `user.email` set (`git config user.email`), and bash.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.x, required: `uv --version` → `uv 0.13.<n>`. CI version: `UV_VERSION` in `.github/workflows/ci.yml` (standalone install: `uv self update <version>`).
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.x, required: `uv --version` → `uv 0.13.<n>`. CI version: `.github/uv-version.txt` (standalone install: `uv self update <version>`).
 - [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx, [without sudo](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user): `docker version --format '{{.Server.Version}}'`. Before 28.0, the local network can reach the database (`compose.yaml`).
 - [gh](https://cli.github.com/) or an SSH key on GitHub.
 
@@ -85,7 +85,7 @@ Output: `<n> passed`, then `Passed` per check.
 - After a new migration, run `uv run --locked ruff format` once.
 - Documentation site: `uv run --locked --only-group docs sphinx-build -W --keep-going doc doc/_build`, then open `doc/_build/index.html`. The build needs no Django and no extra. Read the Docs builds the same site from `.readthedocs.yaml`. The home page includes the whole `README.md`, which PyPI also shows: put a section for users there, and a section for contributors in this guide. Each docstring in `src/reststroke` follows the Google style (`Args:`, `Returns:`, `Raises:`); `ruff check` enforces it.
 - The newest versions: a host installs the newest versions that the bounds of `pyproject.toml` allow, not `uv.lock`. Before each release, start the run "Newest versions" (step 2 of section 10, "Publish a version"). It installs with `uv sync --upgrade --all-extras`, lists the versions in the run summary, and runs the checks and the tests on Python 3.12 and 3.15. The release waits until both jobs pass. The button "Run workflow" in the Actions tab starts it too. The same commands run locally, in a copy of the checkout, because `--upgrade` rewrites `uv.lock`: `uv sync --upgrade --all-extras`, then `uv pip freeze`.
-- The cells "Django latest" of the CI install the newest Django that the bound allows, pre-releases included (6.1 until the first 6.2 pre-release), on PostgreSQL 16. Until Django 6.2 final, a red cell does not block a merge. The FastMCP bound stays on the minor that the CI tests (`<4.3`): move it only in a release, after the tests pass on the new minor.
+- A change of the test matrix needs the same change in the required checks of the ruleset of `main`, which only the owner of the repository edits, because a required check that no job reports blocks each pull request. The cells "Django latest" of the CI install the newest Django that the bound allows, pre-releases included (6.1 until the first 6.2 pre-release), on PostgreSQL 16. Until Django 6.2 final, a red cell does not block a merge. The FastMCP bound stays on the minor that the CI tests (`<4.3`): move it only in a release, after the tests pass on the new minor.
 - French catalog: header of `scripts/translations.sh`. Architecture decisions: `doc/adr/`.
 
 ## 9. Install the local hooks
