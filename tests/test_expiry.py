@@ -5,21 +5,17 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
-from agents import make_agent
 from arrival_requests import arrival_answer
-from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
-from requesters import make_requester
-from tools import reviewed_tool
+from requesters import make_known
+from tools import person, search_tool
 
 from reststroke.calls.decisions import DEADLINE_PASSED, decide
-from reststroke.models import Call, Decision, DecisionRight
+from reststroke.models import Call, Decision
 from reststroke.statuses import CallStatus
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,24 +23,17 @@ ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    make_agent()
-    make_requester(tool)
+    make_known(tool)
 
 
 @pytest.fixture
 def decider(tool):
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user = get_user_model().objects.create_user("decider")
-    user.groups.add(group)
-    return user
+    return person("decider", tool)
 
 
 def arrive():

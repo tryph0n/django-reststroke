@@ -2,22 +2,18 @@ import threading
 from datetime import timedelta
 
 import pytest
-from agents import make_agent
 from arrival_requests import (
     arrival_answer,
     change_arguments,
     get_answer,
     post_forward,
 )
-from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
-from requesters import make_requester
+from requesters import make_known
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import person, search_tool
 
 from reststroke.calls import forwards
 from reststroke.calls.decisions import (
@@ -31,7 +27,6 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
-    DecisionRight,
     Rule,
     Tool,
 )
@@ -43,24 +38,17 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    make_agent()
-    make_requester(tool)
+    make_known(tool)
 
 
 @pytest.fixture
 def decider(tool):
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user = get_user_model().objects.create_user("decider")
-    user.groups.add(group)
-    return user
+    return person("decider", tool)
 
 
 def arrive(gate):

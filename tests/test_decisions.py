@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, connection
 from django.utils import timezone
+from tools import person
 
 from reststroke import rights
 from reststroke.calls.decisions import (
@@ -82,16 +83,12 @@ def second_decider(deciders):
 
 @pytest.fixture
 def other(write_tool):
-    group = Group.objects.create(name="others")
-    DecisionRight.objects.create(tool=write_tool, group=group)
-    return make_user("other", group)
+    return person("other", write_tool)
 
 
 @pytest.fixture
 def remote(remote_tool):
-    group = Group.objects.create(name="remotes")
-    DecisionRight.objects.create(tool=remote_tool, group=group)
-    return make_user("remote", group)
+    return person("remote", remote_tool)
 
 
 @pytest.fixture

@@ -6,8 +6,11 @@ names them without a prefix, so a change in the way that a rule stores its
 text changes this module, not the tests.
 """
 
+import re
+
 from django.contrib.auth import get_user_model
 
+from reststroke.calls import arrivals
 from reststroke.models import Rule, RuleVersion, WaitingRuleText
 from reststroke.rules.activations import activate_rule
 
@@ -169,3 +172,29 @@ def get_rule_in_force(effect, **where):
 def get_rule_never_activated(**where):
     """Return the one rule with a waiting text and no text in force, among ``where``."""
     return Rule.objects.get(in_force__isnull=True, waiting__isnull=False, **where)
+
+
+def two_authors():
+    """Create two superusers, ``author`` and ``second``, for a text that needs two."""
+    users = get_user_model().objects
+    return users.create_superuser("author"), users.create_superuser("second")
+
+
+def activate_after_the_first_read(monkeypatch, rule, user):
+    """Make ``user`` activate the waiting text of ``rule`` after the gate reads it.
+
+    The arrival has read the rule, and not yet judged the call, when the text
+    comes into force.
+    """
+    original = arrivals.target_refusal
+
+    def activate_after_the_read(*args, **kwargs):
+        activate(rule, user)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(arrivals, "target_refusal", activate_after_the_read)
+
+
+def hidden_inputs(page):
+    """Return the name and the value of each hidden input of an HTML ``page``."""
+    return dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', page))

@@ -2,11 +2,14 @@
 
 import itertools
 
+import pytest
 from agents import agent_key
 from django.urls import reverse
 from gate_keys import gate_client
 
-from reststroke.models import Call
+from reststroke.calls.decisions import DecisionRefused, decide
+from reststroke.models import Call, Decision
+from reststroke.statuses import CallStatus
 
 origins = itertools.count(1)
 
@@ -85,3 +88,24 @@ def change_field(call, **fields):
     call.refresh_from_db()
     Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
     call.refresh_from_db()
+
+
+def check_refused_for_good(call, decider, old_state, answer_reason, audit_code):
+    """Check a call that reststroke refused for good, with no person to undo it.
+
+    The answer and the forward say ``no`` with ``answer_reason``, even after
+    ``decider`` tries to accept the call. The first entry of the refusal in the
+    audit shows the state ``old_state`` and the code ``audit_code``.
+    """
+    expected = {"call": str(call.pk), "answer": "no", "reason": answer_reason}
+    assert get_answer(call.pk).json() == expected
+    assert post_forward(call.pk).json() == expected
+    with pytest.raises(DecisionRefused):
+        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    assert post_forward(call.pk).json() == expected
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    entries = call.audit_entries.filter(new_status=CallStatus.REFUSED)
+    assert [(e.old_status, e.reason_code, e.actor) for e in entries[:1]] == [
+        (old_state, audit_code, None)
+    ]

@@ -9,26 +9,24 @@ import pytest
 from agents import agent_key, make_agent
 from arrival_requests import (
     arrival_body,
+    check_refused_for_good,
     get_answer,
     post_arrival,
     post_body,
-    post_forward,
 )
-from declarations import OPEN
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Permission
 from django.core.signals import got_request_exception
 from django.test import Client
 from django.urls import reverse
 from django.views.debug import ExceptionReporter
 from requesters import make_requester
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import person, search_tool
 
 from reststroke import views
 from reststroke.calls import arrivals
-from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -36,7 +34,6 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
-    DecisionRight,
     Rule,
 )
 from reststroke.statuses import CallStatus
@@ -51,9 +48,7 @@ SHOWN_KEY = re.compile(r"<code>([A-Za-z0-9_-]{43})</code>")
 
 @pytest.fixture
 def tool():
-    tool = reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    tool = search_tool()
     make_requester(tool)
     rule_in_force(tool, Rule.Effect.ACCEPT)
     return tool
@@ -356,25 +351,11 @@ def test_the_open_calls_of_an_agent_are_refused_for_good_by_a_change_of_the_agen
         pk=post_arrival(agent_key=agent_key("other-agent")).json()["call"]
     )
     assert call.status == state
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    decider = get_user_model().objects.create_user("decider")
-    decider.groups.add(group)
+    decider = person("decider", tool)
 
     change(admin_client, agent)
 
-    expected = {"call": str(call.pk), "answer": "no", "reason": code}
-    assert get_answer(call.pk).json() == expected
-    assert post_forward(call.pk).json() == expected
-    with pytest.raises(DecisionRefused):
-        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
-    assert post_forward(call.pk).json() == expected
-    call.refresh_from_db()
-    assert call.status == CallStatus.REFUSED
-    entries = call.audit_entries.filter(new_status=CallStatus.REFUSED)
-    assert [(e.old_status, e.reason_code, e.actor) for e in entries[:1]] == [
-        (state, code, None)
-    ]
+    check_refused_for_good(call, decider, state, code, code)
     assert other.is_active
     untouched.refresh_from_db()
     assert untouched.status == state

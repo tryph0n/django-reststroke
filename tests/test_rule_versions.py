@@ -1,16 +1,17 @@
 import pytest
-from agents import make_agent
 from arrival_requests import arrival_answer
-from declarations import OPEN
-from django.contrib.auth import get_user_model
 from django.urls import reverse
-from requesters import make_requester
-from rules import activate, propose, propose_and_activate, waiting_rule
-from tools import reviewed_tool
+from requesters import make_known
+from rules import (
+    activate_after_the_first_read,
+    propose,
+    propose_and_activate,
+    two_authors,
+    waiting_rule,
+)
+from tools import search_tool
 
-from reststroke.calls import arrivals
 from reststroke.models import (
-    AgentToolRight,
     Call,
     Decision,
     Rule,
@@ -27,25 +28,17 @@ BUDGET = "daily_budget_used_up"
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    agent = make_agent()
-    AgentToolRight.objects.create(agent=agent, tool=tool)
-    make_requester(tool)
+    make_known(tool, agent_right=True)
 
 
 @pytest.fixture
 def people():
-    users = get_user_model().objects
-    return (
-        users.create_superuser("author"),
-        users.create_superuser("second"),
-    )
+    return two_authors()
 
 
 def arrive(gate, n):
@@ -122,13 +115,7 @@ def test_a_text_activated_while_a_call_is_decided_is_the_one_cited(
     arrive(gate, 1)
     arrive(gate, 2)
     propose(rule, people[0], effect=ACCEPT, daily_budget=new_budget)
-    original = arrivals.target_refusal
-
-    def activate_after_the_read(*args, **kwargs):
-        activate(rule, people[1])
-        return original(*args, **kwargs)
-
-    monkeypatch.setattr(arrivals, "target_refusal", activate_after_the_read)
+    activate_after_the_first_read(monkeypatch, rule, people[1])
     call = arrive(gate, 3)
 
     entry = call.audit_entries.get()

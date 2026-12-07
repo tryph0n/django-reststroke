@@ -14,10 +14,10 @@ from django.contrib.auth.models import Group, Permission
 from django.db import connections
 from django.test import Client
 from django.urls import reverse
-from tools import client_of, staff
+from tools import allow_decisions, client_of, staff
 
 from reststroke.calls.decisions import ALREADY_DECIDED
-from reststroke.models import AuditEntry, Call, DecisionRight, OwnCallRight
+from reststroke.models import AuditEntry, Call, OwnCallRight
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
@@ -134,9 +134,7 @@ def test_a_refused_decision_stays_audited_with_atomic_requests(
 
 def test_the_pages_need_the_view_permission_of_calls(call, tool):
     user = staff("blind", ())
-    group = Group.objects.create(name="blind-deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
+    allow_decisions(user, tool)
     client = client_of(user)
     before = AuditEntry.objects.count()
     for url in (accept_url(call), refuse_url(call)):
@@ -151,9 +149,7 @@ def test_the_pages_need_the_view_permission_of_calls(call, tool):
 def make_user(kind, tool):
     user = get_user_model().objects.create_user(kind)
     user.user_permissions.set(Permission.objects.filter(codename="view_call"))
-    group = Group.objects.create(name=f"{kind}-group")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
+    allow_decisions(user, tool)
     return user
 
 

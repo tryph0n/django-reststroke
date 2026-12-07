@@ -4,22 +4,18 @@ from io import StringIO
 from types import SimpleNamespace
 
 import pytest
-from agents import make_agent
 from arrival_requests import arrival_answer, post_forward
-from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
-from requesters import make_requester
+from requesters import make_known
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import person, search_tool
 
 from reststroke.calls import outcomes
 from reststroke.calls.decisions import decide
-from reststroke.models import Call, Decision, DecisionRight, Rule
+from reststroke.models import Call, Decision, Rule
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 
@@ -30,11 +26,8 @@ NOT_OPEN = {"error": "outcome_not_open"}
 
 @pytest.fixture
 def tool():
-    tool = reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
-    make_agent()
-    make_requester(tool)
+    tool = search_tool()
+    make_known(tool)
     return tool
 
 
@@ -84,10 +77,7 @@ def test_the_reported_outcome_of_a_forwarded_call_is_stored_once(gate, tool):
 
 @pytest.mark.parametrize("decision", [Decision.Outcome.ACCEPTED])
 def test_a_call_that_is_not_forwarded_takes_no_outcome(gate, tool, decision):
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    decider = get_user_model().objects.create_user("decider")
-    decider.groups.add(group)
+    decider = person("decider", tool)
     call = arrive(gate)
     decide(call, decider, decision, fingerprint=call.fingerprint)
     call.refresh_from_db()

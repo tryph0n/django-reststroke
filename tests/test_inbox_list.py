@@ -2,17 +2,16 @@ import re
 from datetime import timedelta
 
 import pytest
-from agents import make_agent
 from declarations import OPEN
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from inbox_helpers import arrive, person, url
-from tools import client_of, reviewed_tool
+from inbox_helpers import arrive, url
+from requesters import make_known
+from tools import client_of, person, reviewed_tool, search_tool
 
 from reststroke.models import Call, CallRight, OwnCallRight
 from reststroke.statuses import CallStatus
@@ -22,15 +21,12 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    make_agent()
-    return get_user_model().objects.create_user("requester")
+    return make_known(tool, call_right=False)
 
 
 @pytest.fixture

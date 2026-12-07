@@ -4,30 +4,27 @@ from time import sleep
 from zoneinfo import ZoneInfo
 
 import pytest
-from agents import agent_key, make_agent
+from agents import agent_key
 from arrival_requests import arrival_answer, get_answer, post_arrival
 from declarations import OPEN
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from gate_keys import gate_client
-from requesters import make_requester
-from rules import propose_and_activate, rule_in_force, waiting_rule
-from tools import reviewed_tool
+from requesters import make_known
+from rules import propose_and_activate, rule_in_force, two_authors, waiting_rule
+from tools import person, reviewed_tool, search_tool
 
 from reststroke.calls import arrivals
 from reststroke.calls.arrivals import receive_call
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     AgentSession,
-    AgentToolRight,
     AuditEntry,
     Call,
     CallRight,
     Decision,
-    DecisionRight,
     Rule,
 )
 from reststroke.statuses import CallStatus
@@ -44,9 +41,7 @@ BUDGET = "daily_budget_used_up"
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
@@ -58,15 +53,12 @@ def other_tool():
 
 @pytest.fixture
 def people():
-    users = get_user_model().objects
-    return users.create_superuser("author"), users.create_superuser("second")
+    return two_authors()
 
 
 @pytest.fixture
 def known(tool):
-    agent = make_agent()
-    AgentToolRight.objects.create(agent=agent, tool=tool)
-    make_requester(tool)
+    make_known(tool, agent_right=True)
 
 
 def arrive(gate, **changes):
@@ -122,10 +114,7 @@ def test_a_refuse_rule_gives_no_with_its_reason(gate, known, tool):
 
 def test_an_ask_rule_waits_for_a_person(gate, known, tool):
     rule = rule_in_force(tool, ASK)
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    person = get_user_model().objects.create_user("decider")
-    person.groups.add(group)
+    decider = person("decider", tool)
 
     answer = arrive(gate)
 
@@ -139,7 +128,7 @@ def test_an_ask_rule_waits_for_a_person(gate, known, tool):
     entry = only_entry(call)
     assert entry.rule == str(rule.pk)
     assert entry.reason_code == ""
-    decide(call, person, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     assert get_answer(call.pk, gate).json()["answer"] == "yes"
 
 
@@ -161,11 +150,8 @@ def test_a_refuse_or_ask_rule_wins_over_an_accept_rule(
 
 def test_no_rule_waits_for_a_person_who_has_the_right(gate, known, tool, other_tool):
     rule_in_force(other_tool, ACCEPT)
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    allowed = get_user_model().objects.create_user("allowed")
-    allowed.groups.add(group)
-    stranger = get_user_model().objects.create_user("stranger")
+    allowed = person("allowed", tool)
+    stranger = person("stranger")
 
     assert arrive(gate)["answer"] == "pending"
 
@@ -273,10 +259,7 @@ def test_an_accept_rule_written_before_the_mark_does_not_accept(
 ):
     rule = rule_in_force(tool, ACCEPT, argument, value)
     mark(tool)
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    person = get_user_model().objects.create_user("decider")
-    person.groups.add(group)
+    decider = person("decider", tool)
 
     answer = arrive(gate)
 
@@ -291,7 +274,7 @@ def test_an_accept_rule_written_before_the_mark_does_not_accept(
     entry = only_entry(call)
     assert entry.rule == str(rule.pk)
     assert entry.reason_code == "sends_data_out"
-    decide(call, person, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     assert get_answer(call.pk, gate).json()["answer"] == "yes"
 
 
@@ -330,14 +313,6 @@ def answers(gate, count, **changes):
         arrive(gate, origin_reference=f"origin-{index}-{changes}", **changes)["answer"]
         for index in range(count)
     ]
-
-
-def decider_of(tool):
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    person = get_user_model().objects.create_user("decider")
-    person.groups.add(group)
-    return person
 
 
 def test_the_call_past_the_budget_waits_with_the_budget_code(gate, known, tool):
@@ -397,11 +372,11 @@ def test_the_day_starts_at_midnight_in_the_host_time_zone(
 
 def test_a_call_accepted_by_a_person_does_not_count(gate, known, tool):
     rule_in_force(tool, ACCEPT, "query", "été", daily_budget=1)
-    person = decider_of(tool)
+    decider = person("decider", tool)
 
     assert answers(gate, 1, arguments={"query": "autre"}) == ["pending"]
     call = Call.objects.get()
-    decide(call, person, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
 
     assert answers(gate, 2) == ["yes", "pending"]
 

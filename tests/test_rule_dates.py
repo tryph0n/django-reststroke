@@ -1,31 +1,30 @@
-import re
 from datetime import UTC, date, datetime
 
 import pytest
-from agents import make_agent
 from arrival_requests import arrival_answer
-from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
-from requesters import make_requester
+from requesters import make_known
 from rules import (
     activate,
+    activate_after_the_first_read,
+    hidden_inputs,
     propose,
     rule_form,
     rule_in_force,
     text_in_force,
+    two_authors,
     unsaved_rule,
     waiting_rule,
     waiting_text,
 )
-from tools import reviewed_tool
+from tools import search_tool
 
-from reststroke.calls import arrivals
-from reststroke.models import AgentToolRight, Call, Rule, RuleRight, RuleVersion
+from reststroke.models import Call, Rule, RuleRight, RuleVersion
 from reststroke.rules.evaluation import evaluate_rules
 from reststroke.statuses import CallStatus
 
@@ -40,22 +39,17 @@ END = date(2026, 7, 12)
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    agent = make_agent()
-    AgentToolRight.objects.create(agent=agent, tool=tool)
-    make_requester(tool)
+    make_known(tool, agent_right=True)
 
 
 @pytest.fixture
 def people():
-    users = get_user_model().objects
-    return users.create_superuser("author"), users.create_superuser("second")
+    return two_authors()
 
 
 def at(monkeypatch, moment):
@@ -167,13 +161,7 @@ def test_the_dates_of_the_locked_row_decide(
     activate(rule, people[1])
     rule.refresh_from_db()
     propose(rule, people[0], **locked)
-    original = arrivals.target_refusal
-
-    def activate_after_the_read(*args, **kwargs):
-        activate(rule, people[1])
-        return original(*args, **kwargs)
-
-    monkeypatch.setattr(arrivals, "target_refusal", activate_after_the_read)
+    activate_after_the_first_read(monkeypatch, rule, people[1])
 
     assert arrive(gate) == answer
     assert Call.objects.get().audit_entries.get().rule_version == version
@@ -255,10 +243,6 @@ def test_the_admin_accepts_a_pair_of_dates_that_is_not_reversed(tool, start, end
     assert waiting_text(Rule.objects.get())["end_date"] == (
         date.fromisoformat(end) if end else None
     )
-
-
-def hidden_inputs(page):
-    return dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', page))
 
 
 def test_the_dates_go_from_the_form_through_the_activation_page_to_the_version_list(

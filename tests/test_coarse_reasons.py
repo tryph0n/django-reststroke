@@ -1,11 +1,10 @@
 import pytest
 from agents import make_agent
 from arrival_requests import arrival_answer, get_answer, post_forward
-from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from requesters import make_requester
-from tools import reviewed_tool
+from tools import allow_decisions, person, search_tool
 
 from reststroke.calls.arrivals import COARSE_CODES, NOT_ALLOWED, public_reason
 from reststroke.calls.decisions import decide
@@ -24,9 +23,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def tool():
     make_agent()
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 def arrive(gate):
@@ -104,10 +101,8 @@ def test_a_refusal_at_the_forward_gives_the_gate_the_coarse_code(
     gate, tool, change, code, own_call
 ):
     requester = make_requester(tool)
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    acceptor = requester if own_call else get_user_model().objects.create_user("other")
-    acceptor.groups.add(group)
+    acceptor = requester if own_call else person("other")
+    allow_decisions(acceptor, tool)
     _, call = arrive(gate)
     decide(call, acceptor, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     change(tool, requester, acceptor)

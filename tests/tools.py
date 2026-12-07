@@ -3,13 +3,14 @@
 import json
 
 from agents import agent_key, make_agent
+from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
 
 from reststroke.calls.arrivals import receive_call
-from reststroke.models import AgentToolRight, CallRight, RuleRight, Tool
+from reststroke.models import AgentToolRight, CallRight, DecisionRight, RuleRight, Tool
 
 
 def reviewed_tool(**fields):
@@ -18,6 +19,13 @@ def reviewed_tool(**fields):
     tool.reviewed_fingerprint = tool.definition_fingerprint()
     tool.save()
     return tool
+
+
+def search_tool():
+    """Create the reviewed tool ``search`` of the server ``docs``, with open arguments."""
+    return reviewed_tool(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
 
 
 def change_in_admin(client, tool, declaration, mark):
@@ -75,3 +83,22 @@ def client_of(user, **options):
     client = Client(**options)
     client.force_login(user)
     return client
+
+
+def allow_decisions(user, tool):
+    """Give ``user`` the right to decide the calls to ``tool``; return the new group.
+
+    Call it once for each user: the name of the group comes from the user name.
+    """
+    group = Group.objects.create(name=f"{user.username}-group")
+    DecisionRight.objects.create(tool=tool, group=group)
+    user.groups.add(group)
+    return group
+
+
+def person(name, tool=None, **fields):
+    """Create a user, with the right to decide the calls to ``tool`` if given."""
+    user = get_user_model().objects.create_user(name, **fields)
+    if tool is not None:
+        allow_decisions(user, tool)
+    return user

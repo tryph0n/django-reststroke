@@ -4,7 +4,6 @@ import threading
 
 import pytest
 from agents import agent_key, make_agent
-from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection, connections, transaction
@@ -12,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from requesters import make_requester
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import search_tool
 
 from reststroke import agent_lists
 from reststroke.calls.arrivals import receive_call
@@ -25,9 +24,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 def arrive(origin):

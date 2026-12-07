@@ -3,9 +3,7 @@ import threading
 from datetime import date
 
 import pytest
-from agents import make_agent
 from arrival_requests import arrival_answer
-from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.contrib.messages import get_messages
@@ -17,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.translation import gettext
-from requesters import make_requester
+from requesters import make_known
 from rules import (
     MISSING,
     activate,
@@ -30,7 +28,7 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
-from tools import reviewed_tool
+from tools import search_tool
 
 from reststroke.admin.rules import _ACTIVATION_MESSAGES, RuleAdmin
 from reststroke.models import (
@@ -61,15 +59,12 @@ ASK = Rule.Effect.ASK
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    make_agent()
-    make_requester(tool)
+    make_known(tool)
 
 
 def make_staff(name, tool=None):

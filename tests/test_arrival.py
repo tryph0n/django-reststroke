@@ -6,10 +6,9 @@ import pytest
 from agents import agent_key, make_agent
 from arrival_requests import arrival_body, get_answer, post_body
 from declarations import OPEN
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.urls import reverse
 from requesters import make_requester
+from tools import person
 
 from reststroke.calls.arrivals import DEFAULT_DEADLINE_SECONDS
 from reststroke.calls.decisions import decide
@@ -18,7 +17,6 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
-    DecisionRight,
     Tool,
 )
 from reststroke.statuses import CallStatus
@@ -78,11 +76,7 @@ def tool():
 
 @pytest.fixture
 def decider(tool):
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    user = get_user_model().objects.create_user("decider")
-    user.groups.add(group)
-    return user
+    return person("decider", tool)
 
 
 @pytest.fixture

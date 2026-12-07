@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import allow_decisions, reviewed_tool, search_tool
 
 from reststroke.calls import arrivals
 from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
@@ -24,7 +24,6 @@ from reststroke.models import (
     Call,
     CallRight,
     Decision,
-    DecisionRight,
     Rule,
 )
 from reststroke.rights import OWN_CALL_ABOVE_RIGHTS
@@ -38,9 +37,7 @@ LIMIT = "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT"
 @pytest.fixture
 def tool():
     make_agent()
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 def sees_only_known(user, target):
@@ -319,9 +316,7 @@ def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(
     alice = make_user("alice")
     call = arrive("alice")
     assert call.rights_class == Call.RightsClass.ABOVE
-    group = Group.objects.create(name="deciders")
-    DecisionRight.objects.create(tool=tool, group=group)
-    alice.groups.add(group)
+    group = allow_decisions(alice, tool)
 
     with pytest.raises(DecisionRefused) as refused:
         decide(call, alice, outcome, fingerprint=call.fingerprint)

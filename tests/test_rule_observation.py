@@ -1,24 +1,28 @@
 import html
-import re
 from datetime import UTC, date, datetime
 
 import pytest
-from agents import make_agent
 from arrival_requests import arrival_answer
-from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
-from requesters import make_requester
-from rules import activate, propose, rule_form, rule_in_force, text_in_force
-from tools import reviewed_tool
+from requesters import make_known
+from rules import (
+    activate,
+    activate_after_the_first_read,
+    hidden_inputs,
+    propose,
+    rule_form,
+    rule_in_force,
+    text_in_force,
+    two_authors,
+)
+from tools import search_tool
 
-from reststroke.calls import arrivals
 from reststroke.models import (
-    AgentToolRight,
     Call,
     Decision,
     Rule,
@@ -38,22 +42,17 @@ OBSERVATION = Rule.Mode.OBSERVATION
 
 @pytest.fixture
 def tool():
-    return reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    return search_tool()
 
 
 @pytest.fixture
 def known(tool):
-    agent = make_agent()
-    AgentToolRight.objects.create(agent=agent, tool=tool)
-    make_requester(tool)
+    make_known(tool, agent_right=True)
 
 
 @pytest.fixture
 def people():
-    users = get_user_model().objects
-    return users.create_superuser("author"), users.create_superuser("second")
+    return two_authors()
 
 
 def arrive(gate, n=1, arguments=None):
@@ -172,13 +171,7 @@ def test_the_mode_of_the_locked_row_decides(gate, known, tool, people, monkeypat
     """A rule with a budget is judged as locked, not as first read (#192)."""
     rule = rule_in_force(tool, ACCEPT, daily_budget=5)
     propose(rule, people[0], mode=OBSERVATION)
-    original = arrivals.target_refusal
-
-    def activate_after_the_read(*args, **kwargs):
-        activate(rule, people[1])
-        return original(*args, **kwargs)
-
-    monkeypatch.setattr(arrivals, "target_refusal", activate_after_the_read)
+    activate_after_the_first_read(monkeypatch, rule, people[1])
 
     call = arrive(gate)
 
@@ -253,7 +246,7 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
     page = second.get(url).text
     assert gettext("mode") in page
     assert "Observation" in page
-    sent = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', page))
+    sent = hidden_inputs(page)
     assert sent["mode"] == "observation"
     assert second.post(url, sent).status_code == 302
 

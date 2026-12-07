@@ -1,7 +1,7 @@
 import pytest
 from declarations import OPEN
 from rules import rule_in_force
-from tools import arrive, change_in_admin, ready, reviewed_tool
+from tools import arrive, change_in_admin, ready, reviewed_tool, search_tool
 
 from reststroke.models import Rule, Tool
 from reststroke.statuses import CallStatus
@@ -111,9 +111,7 @@ def test_a_tool_read_before_a_new_definition_does_not_bring_back_the_old_one():
 
 
 def test_a_tool_of_the_same_name_on_another_server_is_to_review_on_its_own():
-    docs = reviewed_tool(
-        server="docs", name="search", sends_data_out=False, arguments=OPEN
-    )
+    docs = search_tool()
     web = Tool.objects.create(
         server="web", name="search", sends_data_out=False, arguments=OPEN
     )
