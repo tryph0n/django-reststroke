@@ -15,9 +15,9 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.admin.base import _coded_label, _ReadOnlyAdmin
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
-    DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
+    acceptance_refusal,
     decide,
 )
 from reststroke.models import (
@@ -227,14 +227,15 @@ class CallAdmin(_ReadOnlyAdmin):
         """Give the page the two decision links of a call that waits.
 
         A person who cannot decide the calls to the tool gets no link. A call
-        whose deadline has passed gets only the refusal link (#183).
+        that cannot be accepted, because it changed or its deadline has
+        passed, gets only the refusal link (#183).
         """
         if (
             obj is not None
             and obj.status == CallStatus.PENDING
             and decision_refusal(request.user, obj) is None
         ):
-            if not obj.deadline_passed():
+            if acceptance_refusal(obj, obj.compute_fingerprint()) is None:
                 context["accept_url"] = reverse(
                     "admin:reststroke_call_accept", args=[obj.pk]
                 )
@@ -306,15 +307,13 @@ class CallAdmin(_ReadOnlyAdmin):
             return HttpResponseRedirect(change_url)
         accepting = outcome == Decision.Outcome.ACCEPTED
         fingerprint = call.compute_fingerprint()
-        if accepting and call.fingerprint != fingerprint:
+        acceptance = acceptance_refusal(call, fingerprint) if accepting else None
+        if acceptance is not None:
             self.message_user(
-                request, str(DECISION_MESSAGES[FINGERPRINT_MISMATCH]), messages.ERROR
+                request, str(DECISION_MESSAGES[acceptance]), messages.ERROR
             )
-            return HttpResponseRedirect(refuse_url)
-        if accepting and call.deadline_passed():
-            self.message_user(
-                request, str(DECISION_MESSAGES[DEADLINE_PASSED]), messages.ERROR
-            )
+            if acceptance == FINGERPRINT_MISMATCH:
+                return HttpResponseRedirect(refuse_url)
             return HttpResponseRedirect(change_url)
         decision_view = build_decision_view(call)
         context = {
@@ -324,9 +323,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 _("Accept this call") if accepting else _("Refuse this call")
             ),
             "opts": self.opts,
-            "original": call,
             "call_label": show_hidden(str(call)),
-            "accepting": accepting,
             "decision_view": decision_view,
             "rule_url": _rule_url(
                 request, self.admin_site, decision_view.rule_citation
