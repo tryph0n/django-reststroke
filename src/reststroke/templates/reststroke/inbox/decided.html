@@ -29,9 +29,7 @@
     {% endfor %}
   </tbody>
 </table>
-{% if page.paginator.num_pages > 1 %}
-<nav>{% for number in page.paginator.page_range %}{% if number == page.number %}<strong aria-current="page">{{ number }}</strong>{% else %}<a href="?page={{ number }}">{{ number }}</a>{% endif %} {% endfor %}</nav>
-{% endif %}
+{% include "reststroke/inbox/_pages.html" %}
 {% else %}
 <p>{% translate "You have not decided any call yet." %}</p>
 {% endif %}

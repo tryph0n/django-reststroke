@@ -1,0 +1,38 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Calls in my name" %}{% endblock %}
+{% block content %}
+<h1>{% translate "Calls in my name" %}</h1>
+<p>{% translate "The calls in which an agent named you as the requester, newest first, and what was decided." %}</p>
+{% if rows %}
+<table class="reststroke-calls">
+  <thead>
+    <tr>
+      <th>{% translate "number" %}</th>
+      <th>{% translate "tool" %}</th>
+      <th>{% translate "agent" %}</th>
+      <th>{% translate "status" %}</th>
+      <th>{% translate "decided by" %}</th>
+      <th>{% translate "reason for the refusal" %}</th>
+      <th>{% translate "arrived at" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.call.pk }}</td>
+      <td>{{ row.tool }}</td>
+      <td>{{ row.call.agent.name }}</td>
+      <td>{{ row.call.get_status_display }}</td>
+      <td>{% if row.decided_by %}{{ row.decided_by }}{% else %}—{% endif %}</td>
+      <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}</td>
+      <td>{{ row.call.created_at }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "No agent has named you as the requester of a call." %}</p>
+{% endif %}
+{% endblock %}

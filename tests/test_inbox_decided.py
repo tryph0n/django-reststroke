@@ -94,7 +94,8 @@ def test_the_tab_shows_to_a_person_who_may_decide_and_is_the_current_page(
         r' aria-current="page">Decided</a>',
         page,
     )
-    assert "reststroke-tab" not in decided_response(person("viewer")).content.decode()
+    viewer = decided_response(person("viewer"), settings).content.decode()
+    assert ">Decided</a>" not in viewer
 
 
 def test_a_person_who_lost_the_right_still_sees_their_past_decisions(known, decider):
