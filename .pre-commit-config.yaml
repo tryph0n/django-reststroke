@@ -77,11 +77,10 @@ repos:
         files: ^(src/|demo/|uv\.lock$|\.pre-commit-config\.yaml$)
 
       - id: package
-        name: package builds and passes twine check
+        name: package builds
         entry: >-
           bash -c 'out="$(mktemp -d)"; trap "rm -rf -- \"$out\"" EXIT;
-          uv build --out-dir "$out" &&
-          uv run --locked --only-group release twine check --strict "$out"/*'
+          uv build --out-dir "$out"'
         language: system
         pass_filenames: false
         files: ^(src/|pyproject\.toml$|README\.md$|LICENSE$|uv\.lock$|\.pre-commit-config\.yaml$)

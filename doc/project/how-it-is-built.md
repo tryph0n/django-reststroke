@@ -13,7 +13,7 @@ This page shows how the project proves that it works. Each fact links to its fil
 
 The workflow [`.github/workflows/ci.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/ci.yml) runs on each pull request, on each push to `main` and on a manual start. It has three jobs.
 
-- Job "Lint and build": ruff lint and format, the build of this site with warnings as errors, the build of the package and `twine check --strict`, the toolchain image, and the French catalog (complete, up to date and in the wheel).
+- Job "Lint and build": ruff lint and format, the build of this site with warnings as errors, the build of the package, the toolchain image, and the French catalog (complete, up to date and in the wheel).
 - Job "Test":
   - Python 3.12 and 3.15, with the versions of `uv.lock` and Django 6.1.
   - Python 3.12, with the lowest versions that the bounds of the direct dependencies allow (`--resolution lowest-direct`).
@@ -33,5 +33,5 @@ The workflow "PR" ([`.github/workflows/pr.yml`](https://github.com/tryph0n/djang
 
 The workflow [`.github/workflows/release.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/release.yml) runs on a published GitHub Release.
 
-- The build job checks that the tag is `v` plus the version, and that its commit is on `main`. It builds the package, runs `twine check --strict`, and searches the runtime dependencies and the extras for known vulnerabilities with `pip-audit`. Then it prints the SHA-256 of each file.
+- The build job checks that the tag is `v` plus the version, and that its commit is on `main`. It builds the package and searches the runtime dependencies and the extras for known vulnerabilities with `pip-audit`. Then it prints the SHA-256 of each file.
 - The publish job publishes the files of the build job to PyPI by Trusted Publishing, with no stored token, in the environment `pypi`. The publish action uploads attestations by default: "Generating signed digital attestations for all the distribution files and uploading them all together is now on by default for all projects using Trusted Publishing." ([`pypa/gh-action-pypi-publish` v1.14.3](https://github.com/pypa/gh-action-pypi-publish/blob/v1.14.3/README.md#generating-and-uploading-attestations)).

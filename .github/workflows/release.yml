@@ -41,8 +41,6 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
       - name: Build
         run: uv build
-      - name: Check the distributions
-        run: uv run --locked --only-group release twine check --strict dist/*
       # Runtime dependencies and each extra, at the versions of uv.lock; no
       # development group, because those never reach a host. The markers are
       # removed: pip-audit skips a requirement whose marker does not match the

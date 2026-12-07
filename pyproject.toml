@@ -100,7 +100,6 @@ docs = [
 release = [
     "git-cliff>=2.14.2",
     "pip-audit>=2.10",
-    "twine>=7.0.0",
 ]
 
 [tool.ruff.lint]

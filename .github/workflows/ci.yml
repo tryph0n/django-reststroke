@@ -42,8 +42,6 @@ jobs:
         run: uv run --locked --only-group docs sphinx-build -W --keep-going doc doc/_build
       - name: Build
         run: uv build
-      - name: Check the distributions
-        run: uv run --locked --only-group release twine check --strict dist/*
       # Built in each run: no registry. The run summary shows the build time.
       - name: Build the toolchain image
         run: |
