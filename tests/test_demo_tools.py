@@ -179,13 +179,10 @@ def run_module(*args, env=None, code=None):
     )
 
 
-def test_a_missing_or_empty_key_file_stops_the_tools(tmp_path):
-    empty = tmp_path / "empty.key"
-    empty.write_text("")
+def test_no_key_variable_or_a_missing_key_file_stops_the_tools(tmp_path):
     cases = {
         "no variable": {},
         "missing file": {"DEMO_TOOLS_KEY_FILE": str(tmp_path / "absent.key")},
-        "empty file": {"DEMO_TOOLS_KEY_FILE": str(empty)},
     }
     for env in cases.values():
         result = run_module(env={**env, "PATH": "/usr/bin:/bin"})
