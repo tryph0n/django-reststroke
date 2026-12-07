@@ -1,22 +1,18 @@
 import pytest
 from admin_decisions_helpers import (
-    BODY,
     arrive,
-    client_of,
     last_entry,
-    origins,
     refuse_url,
 )
+from arrival_requests import get_answer
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import formats, timezone
-from gate_keys import gate_client
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import client_of, reviewed_tool
 
 from reststroke.calls.decisions import decide
 from reststroke.models import Call, Decision, DecisionRight, Rule, Tool
@@ -24,16 +20,6 @@ from reststroke.pages.decision_view import build_decision_view
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
-
-
-def arrival(known, **changes):
-    response = gate_client().post(
-        reverse("reststroke:arrival"),
-        {**BODY, "origin_reference": f"origin-{next(origins)}", **changes},
-        content_type="application/json",
-    )
-    assert response.status_code == 201
-    return Call.objects.get(pk=response.json()["call"])
 
 
 def refuse_by_person(known, decider, **changes):
@@ -50,14 +36,14 @@ def refuse_by_person(known, decider, **changes):
 
 def refuse_by_rule(known, decider, **changes):
     rule = rule_in_force(Tool.objects.get(), Rule.Effect.REFUSE)
-    refused = arrival(known, **changes)
+    refused = arrive(known, answer="no", **changes)
     rule.delete()
     return refused, "refused_by_rule"
 
 
 def refuse_at_entry(known, decider, **changes):
     get_user_model().objects.filter(pk=known.pk).update(is_active=False)
-    refused = arrival(known, **changes)
+    refused = arrive(known, answer="no", **changes)
     get_user_model().objects.filter(pk=known.pk).update(is_active=True)
     return refused, "not_allowed"
 
@@ -77,7 +63,7 @@ def refusal_time(call):
 @pytest.mark.parametrize("kind", REFUSALS)
 def test_a_new_call_shows_the_earlier_refusal_as_the_agent_got_it(kind, known, decider):
     refused, reason = REFUSALS[kind](known, decider)
-    gate_answer = gate_client().get(reverse("reststroke:answer", args=[refused.pk]))
+    gate_answer = get_answer(refused.pk)
     assert gate_answer.json()["reason"] == reason
 
     page = client_of(decider).get(refuse_url(arrive(known))).content.decode()

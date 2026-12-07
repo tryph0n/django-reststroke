@@ -1,5 +1,6 @@
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
+from arrival_requests import arrival_answer
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -19,15 +20,6 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "été"},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
 ACCEPT = Rule.Effect.ACCEPT
 REFUSE = Rule.Effect.REFUSE
 BUDGET = "daily_budget_used_up"
@@ -57,12 +49,7 @@ def people():
 
 
 def arrive(gate, n):
-    response = gate.post(
-        reverse("reststroke:arrival"),
-        {**BODY, "origin_reference": f"origin-{n}"},
-        content_type="application/json",
-    )
-    assert response.status_code == 201
+    arrival_answer(gate, arguments={"query": "été"}, origin_reference=f"origin-{n}")
     return Call.objects.get(origin_reference=f"origin-{n}")
 
 

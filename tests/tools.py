@@ -5,6 +5,7 @@ import json
 from agents import agent_key, make_agent
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.test import Client
 from django.urls import reverse
 
 from reststroke.calls.arrivals import receive_call
@@ -67,3 +68,10 @@ def arrive(server="docs"):
         origin_reference=f"origin-{server}",
         arguments={"q": "x"},
     )
+
+
+def client_of(user, **options):
+    """Return a test client, with the options ``options``, logged in as ``user``."""
+    client = Client(**options)
+    client.force_login(user)
+    return client

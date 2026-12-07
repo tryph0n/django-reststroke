@@ -9,8 +9,8 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from inbox_helpers import arrive, client_of, person
-from tools import reviewed_tool
+from inbox_helpers import arrive, person
+from tools import client_of, reviewed_tool
 
 from reststroke.models import Decision
 

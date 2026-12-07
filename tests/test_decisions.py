@@ -1,6 +1,7 @@
 import threading
 
 import pytest
+from arrival_requests import change_arguments, change_field
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, connection
@@ -304,11 +305,6 @@ def test_two_decisions_at_the_same_time_count_once(
     assert Call.objects.get(pk=call.pk).status == STATUS_OF_OUTCOME[won[0].outcome]
 
 
-def change_arguments(call):
-    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
-    return Call.objects.get(pk=call.pk)
-
-
 def test_an_acceptance_stores_the_accepted_fingerprint(call, decider):
     decision = decide(
         call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint
@@ -356,10 +352,7 @@ def test_a_person_can_refuse_the_changed_call_they_see(call, decider):
 
 
 def test_a_call_past_its_deadline_can_be_refused_but_not_accepted(call, decider):
-    Call.objects.filter(pk=call.pk).update(deadline=timezone.now())
-    call.refresh_from_db()
-    Call.objects.filter(pk=call.pk).update(fingerprint=call.compute_fingerprint())
-    call.refresh_from_db()
+    change_field(call, deadline=timezone.now())
     before = stored(call)
 
     with pytest.raises(DecisionRefused) as refused:

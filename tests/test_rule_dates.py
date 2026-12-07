@@ -2,7 +2,8 @@ import re
 from datetime import UTC, date, datetime
 
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
+from arrival_requests import arrival_answer
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
@@ -30,15 +31,6 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "été"},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
 ACCEPT = Rule.Effect.ACCEPT
 REFUSE = Rule.Effect.REFUSE
 ASK = Rule.Effect.ASK
@@ -71,13 +63,10 @@ def at(monkeypatch, moment):
 
 
 def arrive(gate, n=1):
-    response = gate.post(
-        reverse("reststroke:arrival"),
-        {**BODY, "origin_reference": f"origin-{n}"},
-        content_type="application/json",
+    body = arrival_answer(
+        gate, arguments={"query": "été"}, origin_reference=f"origin-{n}"
     )
-    assert response.status_code == 201
-    return response.json()["answer"]
+    return body["answer"]
 
 
 @pytest.mark.parametrize(

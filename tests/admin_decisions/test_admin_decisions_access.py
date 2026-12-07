@@ -3,7 +3,6 @@ from admin_decisions_helpers import (
     accept_url,
     arrive,
     change_url,
-    client_of,
     last_entry,
     page_levels,
     page_messages,
@@ -15,7 +14,7 @@ from django.contrib.auth.models import Group, Permission
 from django.db import connections
 from django.test import Client
 from django.urls import reverse
-from tools import staff
+from tools import client_of, staff
 
 from reststroke.calls.decisions import ALREADY_DECIDED
 from reststroke.models import AuditEntry, Call, DecisionRight, OwnCallRight

@@ -10,9 +10,9 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from inbox_helpers import arrive, client_of, person
+from inbox_helpers import arrive, person
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import client_of, reviewed_tool
 
 from reststroke.calls.arrivals import NOT_ALLOWED
 from reststroke.calls.decisions import decide

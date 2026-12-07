@@ -4,7 +4,8 @@ from io import StringIO
 from types import SimpleNamespace
 
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
+from arrival_requests import arrival_answer, post_forward
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -24,15 +25,6 @@ from reststroke.utils import strict_json
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "arguments-7f3a"},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
 NOT_OPEN = {"error": "outcome_not_open"}
 
 
@@ -47,22 +39,14 @@ def tool():
 
 
 def arrive(gate):
-    response = gate.post(
-        reverse("reststroke:arrival"), BODY, content_type="application/json"
-    )
-    assert response.status_code == 201
-    return Call.objects.get(pk=response.json()["call"])
+    return Call.objects.get(pk=arrival_answer(gate)["call"])
 
 
 def forwarded(gate, tool):
     if not Rule.objects.exists():
         rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(gate)
-    response = gate.post(
-        reverse("reststroke:forward", args=[call.pk]),
-        {},
-        content_type="application/json",
-    )
+    response = post_forward(call.pk, gate)
     assert response.json()["answer"] == "yes"
     return Call.objects.get(pk=call.pk)
 

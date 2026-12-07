@@ -4,12 +4,12 @@ import pytest
 from admin_decisions_helpers import (
     accept_url,
     change_url,
-    client_of,
     refuse_url,
     set_entries,
 )
 from django.urls import reverse
 from rules import rule_in_force
+from tools import client_of
 
 from reststroke.models import Decision, Rule
 from reststroke.rules.evaluation import SENDS_DATA_OUT

@@ -3,7 +3,8 @@
 import json
 
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
+from arrival_requests import arrival_body, post_arrival, post_forward
 from declarations import OPEN
 from django.test import Client
 from django.urls import reverse
@@ -25,21 +26,14 @@ from reststroke.utils.keys import key_hash
 
 pytestmark = pytest.mark.django_db
 
-ARRIVAL = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "session_reference": "session-1",
-}
 # What a party may send: a call that reststroke would accept, a call for a user
 # name that does not exist, the bodies of the forward and of a report, a new
 # definition of the tool (#187), a tool report and a notice that would make a
 # known gate forget the definitions of the server (#291), no JSON.
 BODIES = [
-    (json.dumps({**ARRIVAL, "origin_reference": "origin-3"}), "application/json"),
+    (json.dumps(arrival_body(origin_reference="origin-3")), "application/json"),
     (
-        json.dumps({**ARRIVAL, "requester": "nobody", "origin_reference": "origin-4"}),
+        json.dumps(arrival_body(requester="nobody", origin_reference="origin-4")),
         "application/json",
     ),
     (json.dumps({}), "application/json"),
@@ -91,18 +85,10 @@ def call_ids():
     rule_in_force(tool, Rule.Effect.ACCEPT)
     gate = gate_client()
     accepted, forwarded = (
-        gate.post(
-            reverse("reststroke:arrival"),
-            {**ARRIVAL, "origin_reference": origin},
-            content_type="application/json",
-        ).json()["call"]
+        post_arrival(gate, origin_reference=origin).json()["call"]
         for origin in ("origin-1", "origin-2")
     )
-    forward = gate.post(
-        reverse("reststroke:forward", args=[forwarded]),
-        {},
-        content_type="application/json",
-    )
+    forward = post_forward(forwarded, gate)
     assert forward.json()["answer"] == "yes"
     return [accepted, forwarded, "0"]
 

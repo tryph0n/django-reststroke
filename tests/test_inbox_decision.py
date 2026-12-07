@@ -11,9 +11,9 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
-from inbox_helpers import arrive, client_of, person, url
+from inbox_helpers import arrive, person, url
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import client_of, reviewed_tool
 
 from reststroke.calls.arrivals import NOT_ALLOWED
 from reststroke.calls.decisions import (

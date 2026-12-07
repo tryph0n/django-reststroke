@@ -5,12 +5,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from agents import agent_key, make_agent
+from arrival_requests import arrival_answer, get_answer, post_arrival
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, connection, transaction
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
 from requesters import make_requester
@@ -34,15 +34,7 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "été", "limit": 10},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
+ARGUMENTS = {"query": "été", "limit": 10}
 ACCEPT = Rule.Effect.ACCEPT
 REFUSE = Rule.Effect.REFUSE
 ASK = Rule.Effect.ASK
@@ -78,16 +70,7 @@ def known(tool):
 
 
 def arrive(gate, **changes):
-    body = {**BODY, **changes}
-    response = gate.post(
-        reverse("reststroke:arrival"), body, content_type="application/json"
-    )
-    assert response.status_code == 201
-    return response.json()
-
-
-def later(gate, call):
-    return gate.get(reverse("reststroke:answer", args=[call.pk])).json()
+    return arrival_answer(gate, **{"arguments": ARGUMENTS, **changes})
 
 
 def only_entry(call):
@@ -101,7 +84,7 @@ def test_an_accept_rule_gives_yes(gate, known, tool):
 
     call = Call.objects.get()
     assert answer == {"call": str(call.pk), "answer": "yes"}
-    assert later(gate, call) == answer
+    assert get_answer(call.pk, gate).json() == answer
     assert call.status == CallStatus.ACCEPTED
     assert call.deadline is None
     decision = call.decisions.get()
@@ -125,7 +108,7 @@ def test_a_refuse_rule_gives_no_with_its_reason(gate, known, tool):
     call = Call.objects.get()
     expected = {"call": str(call.pk), "answer": "no", "reason": "refused_by_rule"}
     assert answer == expected
-    assert later(gate, call) == expected
+    assert get_answer(call.pk, gate).json() == expected
     assert call.status == CallStatus.REFUSED
     decision = call.decisions.get()
     assert decision.outcome == Decision.Outcome.REFUSED
@@ -157,7 +140,7 @@ def test_an_ask_rule_waits_for_a_person(gate, known, tool):
     assert entry.rule == str(rule.pk)
     assert entry.reason_code == ""
     decide(call, person, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
-    assert later(gate, call)["answer"] == "yes"
+    assert get_answer(call.pk, gate).json()["answer"] == "yes"
 
 
 @pytest.mark.parametrize(
@@ -191,7 +174,7 @@ def test_no_rule_waits_for_a_person_who_has_the_right(gate, known, tool, other_t
     with pytest.raises(DecisionRefused):
         decide(call, stranger, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     decide(call, allowed, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
-    assert later(gate, call)["answer"] == "yes"
+    assert get_answer(call.pk, gate).json()["answer"] == "yes"
 
 
 @pytest.mark.parametrize(
@@ -271,9 +254,7 @@ def test_an_audit_failure_cancels_a_rule_decision(gate, known, tool, monkeypatch
     monkeypatch.setattr(AuditEntry, "save", failing)
     gate = gate_client(enforce_csrf_checks=True, raise_request_exception=False)
 
-    response = gate.post(
-        reverse("reststroke:arrival"), BODY, content_type="application/json"
-    )
+    response = post_arrival(gate, arguments=ARGUMENTS)
 
     assert response.status_code == 500
     assert not Call.objects.exists()
@@ -311,7 +292,7 @@ def test_an_accept_rule_written_before_the_mark_does_not_accept(
     assert entry.rule == str(rule.pk)
     assert entry.reason_code == "sends_data_out"
     decide(call, person, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
-    assert later(gate, call)["answer"] == "yes"
+    assert get_answer(call.pk, gate).json()["answer"] == "yes"
 
 
 def test_a_refuse_rule_still_refuses_a_call_to_a_marked_tool(gate, known, tool):
@@ -371,7 +352,7 @@ def test_the_call_past_the_budget_waits_with_the_budget_code(gate, known, tool):
         "answer": "pending",
         "deadline": call.deadline.isoformat(),
     }
-    assert later(gate, call) == answer
+    assert get_answer(call.pk, gate).json() == answer
     assert not call.decisions.exists()
     entry = only_entry(call)
     assert entry.rule == str(rule.pk)

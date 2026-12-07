@@ -5,7 +5,8 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
+from arrival_requests import arrival_answer
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -22,15 +23,6 @@ from reststroke.models import Call, Decision, DecisionRight
 from reststroke.statuses import CallStatus
 
 ROOT = Path(__file__).resolve().parent.parent
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "arguments-7f3a"},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
 
 
 @pytest.fixture
@@ -56,11 +48,9 @@ def decider(tool):
 
 
 def arrive():
-    response = gate_client().post(
-        reverse("reststroke:arrival"), BODY, content_type="application/json"
-    )
-    assert response.json()["answer"] == "pending"
-    return Call.objects.get(pk=response.json()["call"])
+    body = arrival_answer()
+    assert body["answer"] == "pending"
+    return Call.objects.get(pk=body["call"])
 
 
 def expire():

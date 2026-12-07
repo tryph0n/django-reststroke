@@ -3,7 +3,8 @@ import threading
 from datetime import date
 
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
+from arrival_requests import arrival_answer
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
@@ -53,15 +54,6 @@ from reststroke.rules.activations import (
 
 pytestmark = pytest.mark.django_db
 
-BODY = {
-    "agent_key": agent_key("assistant"),
-    "requester": "requester",
-    "server": "docs",
-    "tool": "search",
-    "arguments": {"query": "été"},
-    "session_reference": "session-1",
-    "origin_reference": "origin-1",
-}
 ACCEPT = Rule.Effect.ACCEPT
 REFUSE = Rule.Effect.REFUSE
 ASK = Rule.Effect.ASK
@@ -116,13 +108,7 @@ def login(user):
 
 
 def arrive(gate, **changes):
-    response = gate.post(
-        reverse("reststroke:arrival"),
-        {**BODY, **changes},
-        content_type="application/json",
-    )
-    assert response.status_code == 201
-    return response.json()["answer"]
+    return arrival_answer(gate, arguments={"query": "été"}, **changes)["answer"]
 
 
 def test_a_rule_added_in_the_admin_has_no_effect_on_calls(gate, known, tool, writer):
