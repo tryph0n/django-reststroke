@@ -278,22 +278,24 @@ def test_the_replay_waits_for_web_after_a_failure(replay):
 
 
 def test_the_replay_fails_when_web_never_gets_healthy(replay):
+    replay.env["WEB_WAIT_LIMIT"] = "1"
     replay.set_text("start_delay", "1000000")
 
     result = replay.run()
 
     assert result.returncode == 1
-    assert "web is not healthy after 2 s" in result.stderr
+    assert "web is not healthy after 1 s" in result.stderr
     assert "Replay OK" not in result.stdout
     assert actions(replay)[-1] == "compose start web"
 
 
 def test_the_replay_fails_at_once_when_web_is_not_healthy_at_start(replay):
+    replay.env["WEB_WAIT_LIMIT"] = "1"
     replay.flag("web_never")
 
     result = replay.run()
 
     assert result.returncode == 1
-    assert "web is not healthy after 2 s" in result.stderr
+    assert "web is not healthy after 1 s" in result.stderr
     assert not agent_calls(replay)
     assert "compose stop web" not in replay.calls()

@@ -9,6 +9,16 @@ def gate():
 
 
 @pytest.fixture(autouse=True)
+def _fast_password_hasher(settings):
+    """Hash test passwords with MD5, not with the slow hasher of the demo settings.
+
+    The demo settings keep their hasher. The change of the setting clears the
+    hasher cache of Django, and the ``settings`` fixture undoes it after each test.
+    """
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+@pytest.fixture(autouse=True)
 def _agents_act_for_everyone():
     """List every test user in the list of every test agent, as a default.
 

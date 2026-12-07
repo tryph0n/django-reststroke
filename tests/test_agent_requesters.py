@@ -20,7 +20,7 @@ from reststroke.gate.config import GateConfig
 from reststroke.models import Agent, Call, Decision, DecisionRight, Rule
 from reststroke.statuses import CallStatus
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db
 
 BODY = {
     "agent_key": agent_key("assistant"),

@@ -19,7 +19,9 @@ from fastmcp import Client as MCPClient
 from gate_keys import gate_client
 from gate_servers import closed_port
 from scripted_agent.script import (
+    AGENT_KEY,
     CLEAN_JUSTIFICATION,
+    REQUESTER,
     REQUESTER_MESSAGE,
     find_instruction,
     play,
@@ -354,8 +356,25 @@ def test_refuse_wins_over_accept(agent):
 def test_the_21st_names_call_of_the_day_goes_to_a_person(agent):
     accept = Rule.objects.get(tool__name="list_customer_names", effect=ACCEPT)
     runs = [run_id(f"budget-{number}") for number in range(1, 22)]
+    arrival = gate_client(enforce_csrf_checks=True)
+    answers = []
+    for run in runs[:20]:
+        body = {
+            "agent_key": AGENT_KEY,
+            "requester": REQUESTER,
+            "server": "billing",
+            "tool": "list_customer_names",
+            "arguments": {},
+            "session_reference": f"scripted-agent-{run}",
+            "origin_reference": f"scripted-agent-{run}-1",
+        }
+        response = arrival.post(
+            reverse("reststroke:arrival"), body, content_type="application/json"
+        )
+        assert response.status_code == 201
+        answers.append(response.json()["answer"])
 
-    answers = [agent(run, wait_limit=0).result(timeout=30)[0].answer for run in runs]
+    answers.append(agent(runs[-1], wait_limit=0).result(timeout=30)[0].answer)
 
     assert answers == ["yes"] * 20 + ["pending"]
     last = call_of(runs[-1], 1)
