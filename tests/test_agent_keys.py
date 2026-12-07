@@ -20,7 +20,7 @@ from requesters import make_requester
 from tools import reviewed_tool
 
 from reststroke import admin as reststroke_admin
-from reststroke import arrivals, models, views
+from reststroke import arrivals, views
 from reststroke.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
@@ -294,7 +294,7 @@ def fail_in_the_arrival(monkeypatch, admin_client, agent):
 
 def fail_in_the_key_page(monkeypatch, admin_client, agent):
     made = make_key()
-    monkeypatch.setattr(models, "make_key", lambda: made)
+    monkeypatch.setattr("reststroke.models.agents.make_key", lambda: made)
     monkeypatch.setattr(reststroke_admin, "render", fail)
     url = reverse("admin:reststroke_agent_key", args=[agent.pk])
     return made, lambda: admin_client.post(url)
