@@ -13,14 +13,7 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _coded_label, _ReadOnlyAdmin
-from reststroke.decision_messages import (
-    DECISION_DONE,
-    DECISION_MESSAGES,
-    NO_FINGERPRINT_MESSAGE,
-    fingerprint_was_missing,
-)
-from reststroke.decision_view import RefusalForm, build_decision_view
-from reststroke.decisions import (
+from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
@@ -33,10 +26,17 @@ from reststroke.models import (
     Decision,
     Rule,
 )
+from reststroke.pages.decision_messages import (
+    DECISION_DONE,
+    DECISION_MESSAGES,
+    NO_FINGERPRINT_MESSAGE,
+    fingerprint_was_missing,
+)
+from reststroke.pages.decision_view import RefusalForm, build_decision_view
 from reststroke.rights import (
     decision_refusal,
 )
-from reststroke.rules import (
+from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
 )
 from reststroke.statuses import CallStatus

@@ -2,12 +2,12 @@
 
 from django.db import transaction
 
-from reststroke.arrivals import (
+from reststroke.calls.arrivals import (
     INACTIVE_REQUESTER,
     REQUESTER_LEFT_LIST,
     waiting_deadline,
 )
-from reststroke.decisions import FINGERPRINT_MISMATCH
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import (
     DECLARATION_CHANGED,

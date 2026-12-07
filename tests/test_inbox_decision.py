@@ -15,20 +15,15 @@ from django.utils.html import escape
 from gate_keys import gate_client
 from tools import reviewed_tool
 
-from reststroke.arrivals import NOT_ALLOWED
-from reststroke.decision_messages import (
-    DECISION_DONE,
-    DECISION_MESSAGES,
-    NO_FINGERPRINT_MESSAGE,
-)
-from reststroke.decisions import (
+from reststroke.calls.arrivals import NOT_ALLOWED
+from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     decide,
 )
-from reststroke.expiries import expire_calls
-from reststroke.forwards import forward_call
+from reststroke.calls.expiries import expire_calls
+from reststroke.calls.forwards import forward_call
 from reststroke.models import (
     Agent,
     AuditEntry,
@@ -39,15 +34,20 @@ from reststroke.models import (
     Rule,
     Tool,
 )
+from reststroke.pages.decision_messages import (
+    DECISION_DONE,
+    DECISION_MESSAGES,
+    NO_FINGERPRINT_MESSAGE,
+)
+from reststroke.pages.reasons import reason_label
 from reststroke.rights import (
     DECLARATION_CHANGED,
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
-from reststroke.rules import REFUSED_BY_RULE
+from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
-from reststroke.utils.reasons import reason_label
 
 pytestmark = pytest.mark.django_db
 

@@ -7,9 +7,9 @@ from typing import Any
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
-from reststroke.activations import NO_RIGHT_TO_WRITE_RULES
 from reststroke.models import Tool, ToolReview
 from reststroke.rights import can_write_rules
+from reststroke.rules.activations import NO_RIGHT_TO_WRITE_RULES
 from reststroke.utils.characters import show_lines
 
 # The tool is reviewed already: nothing waits for a review.

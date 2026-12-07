@@ -19,8 +19,7 @@ from django.utils.html import escape
 from gate_keys import gate_client
 from tools import reviewed_tool, staff
 
-from reststroke.decision_view import argument_rows, build_decision_view
-from reststroke.decisions import (
+from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
@@ -36,12 +35,13 @@ from reststroke.models import (
     Rule,
     Tool,
 )
+from reststroke.pages.decision_view import argument_rows, build_decision_view
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
-from reststroke.rules import (
+from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,

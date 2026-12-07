@@ -73,7 +73,7 @@ class Call(_StatusModel):
     )
     # Empty until a forwarded call gets its outcome, once (#185): "succeeded" or
     # "failed" (a tool error) as the gate reports it, or "unknown" when no
-    # report comes within the delay (``reststroke.outcomes``).
+    # report comes within the delay (``reststroke.calls.outcomes``).
     outcome = models.CharField(_("outcome"), max_length=16, choices=Outcome, blank=True)
     # Set at arrival for a call that waits for a person (#183), or by the forward
     # for a call that a rule accepted and that waits again after a change (#211).

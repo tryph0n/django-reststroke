@@ -12,14 +12,14 @@ from gate_keys import gate_client
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke import forwards
-from reststroke.decisions import (
+from reststroke.calls import forwards
+from reststroke.calls.decisions import (
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
     decide,
 )
-from reststroke.expiries import expire_calls
+from reststroke.calls.expiries import expire_calls
 from reststroke.models import (
     AuditEntry,
     Call,

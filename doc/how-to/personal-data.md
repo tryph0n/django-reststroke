@@ -24,8 +24,8 @@ The content fields are `Call.arguments` (set to null), `Call.requester_message`,
 
 Empty only the fields of a final call. A call is final when it is refused, expired, or forwarded with an outcome (`Call.outcome` is not empty): its row no longer changes. A pending or accepted call keeps its content, because:
 
-- A decision computes the fingerprint again from the content (`reststroke.decisions.decide()`), so an emptied pending call can no longer be accepted.
-- The forward computes it again too (`forward_call()` in `reststroke.forwards`), so an emptied accepted call goes back to pending and can no longer be accepted.
+- A decision computes the fingerprint again from the content (`reststroke.calls.decisions.decide()`), so an emptied pending call can no longer be accepted.
+- The forward computes it again too (`forward_call()` in `reststroke.calls.forwards`), so an emptied accepted call goes back to pending and can no longer be accepted.
 
 ## Find the data of a user or a record
 

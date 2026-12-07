@@ -17,7 +17,7 @@ from gate_keys import gate_client
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke.decisions import DEADLINE_PASSED, decide
+from reststroke.calls.decisions import DEADLINE_PASSED, decide
 from reststroke.models import Call, Decision, DecisionRight
 from reststroke.statuses import CallStatus
 

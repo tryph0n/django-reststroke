@@ -74,7 +74,7 @@ class Agent(models.Model):
         new run of ``seed_demo``) leaves the calls alone. ``QuerySet.update``
         skips this method, as it skips every ``save()``.
         """
-        from reststroke.arrivals import AGENT_DISABLED, AGENT_KEY_CHANGED
+        from reststroke.calls.arrivals import AGENT_DISABLED, AGENT_KEY_CHANGED
 
         fields = kwargs.get("update_fields")
         with transaction.atomic():

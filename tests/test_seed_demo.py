@@ -12,8 +12,7 @@ from django.core.management import call_command
 from django.utils import timezone
 from scripted_agent import script
 
-from reststroke.activations import activate_rule
-from reststroke.arrivals import receive_call
+from reststroke.calls.arrivals import receive_call
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -30,6 +29,7 @@ from reststroke.models import (
     Tool,
     ToolMarkEntry,
 )
+from reststroke.rules.activations import activate_rule
 from reststroke.statuses import CallStatus
 from reststroke.utils.keys import key_hash
 

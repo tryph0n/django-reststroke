@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.urls import reverse
 
-from reststroke.arrivals import receive_call
+from reststroke.calls.arrivals import receive_call
 from reststroke.models import AgentToolRight, CallRight, RuleRight, Tool
 
 

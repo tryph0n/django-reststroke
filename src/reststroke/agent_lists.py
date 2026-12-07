@@ -22,7 +22,7 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, pre_delete
 
-from reststroke.arrivals import REQUESTER_LEFT_LIST
+from reststroke.calls.arrivals import REQUESTER_LEFT_LIST
 from reststroke.models import Agent, Call
 from reststroke.statuses import CallStatus
 

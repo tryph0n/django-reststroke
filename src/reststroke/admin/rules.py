@@ -11,14 +11,6 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.activations import (
-    AUTHOR_CANNOT_ACTIVATE,
-    NO_RIGHT_TO_WRITE_RULES,
-    NOTHING_WAITS,
-    TEXT_CHANGED,
-    ActivationRefused,
-    activate_rule,
-)
 from reststroke.admin.base import _ReadOnlyAdmin
 from reststroke.models import (
     Rule,
@@ -28,6 +20,14 @@ from reststroke.models import (
 from reststroke.rights import (
     can_write_rules,
     rule_tools,
+)
+from reststroke.rules.activations import (
+    AUTHOR_CANNOT_ACTIVATE,
+    NO_RIGHT_TO_WRITE_RULES,
+    NOTHING_WAITS,
+    TEXT_CHANGED,
+    ActivationRefused,
+    activate_rule,
 )
 
 _ACTIVATION_MESSAGES = {

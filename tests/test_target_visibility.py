@@ -6,7 +6,7 @@ from gate_keys import gate_client
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke.arrivals import receive_call
+from reststroke.calls.arrivals import receive_call
 from reststroke.models import Tool
 from reststroke.rights import (
     TARGET_NOT_DECLARED,

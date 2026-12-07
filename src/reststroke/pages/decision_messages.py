@@ -6,7 +6,7 @@ same texts, so they live here.
 
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.decisions import (
+from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,

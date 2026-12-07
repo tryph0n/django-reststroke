@@ -7,7 +7,7 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
 from reststroke.agent_lists import one_change
-from reststroke.utils.reasons import reason_label
+from reststroke.pages.reasons import reason_label
 
 
 def _coded_label(code: str) -> SafeString | str:

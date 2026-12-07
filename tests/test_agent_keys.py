@@ -19,8 +19,9 @@ from gate_keys import gate_client
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke import arrivals, views
-from reststroke.decisions import DecisionRefused, decide
+from reststroke import views
+from reststroke.calls import arrivals
+from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -102,6 +103,7 @@ def nested(depth):
     return value
 
 
+ARRIVAL_LOGGERS = {"reststroke.arrivals", "reststroke.views"}
 NO_KEY = {"error": "invalid_field", "field": "agent_key"}
 UNKNOWN = {"error": "unknown_agent"}
 
@@ -133,7 +135,7 @@ def test_a_call_with_no_key_or_an_unknown_key_is_an_error_that_stores_nothing(
         assert (response.status_code, response.json()) == (400, error)
 
     assert stored() == before
-    warnings = [r for r in caplog.records if r.name.startswith("reststroke")]
+    warnings = [r for r in caplog.records if r.name in ARRIVAL_LOGGERS]
     assert [r.getMessage() for r in warnings] == [f"arrival refused: {log}"] * 2
     if isinstance(key, str) and key:
         assert key not in caplog.text

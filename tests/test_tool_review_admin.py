@@ -4,9 +4,11 @@ from django.urls import reverse
 from gate_keys import gate_client
 from tools import arrive, ready, staff
 
-from reststroke.definitions import store_definitions
 from reststroke.models import Rule, Tool, ToolReview
-from reststroke.reviews import (
+from reststroke.rules.evaluation import SENDS_DATA_OUT
+from reststroke.statuses import CallStatus
+from reststroke.tools.definitions import store_definitions
+from reststroke.tools.reviews import (
     DEFINITION_UNKNOWN,
     NO_RIGHT_TO_WRITE_RULES,
     NOT_TO_REVIEW,
@@ -14,8 +16,6 @@ from reststroke.reviews import (
     changes_since_review,
     review_tool,
 )
-from reststroke.rules import SENDS_DATA_OUT
-from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 

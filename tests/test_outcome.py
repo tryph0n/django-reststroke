@@ -15,8 +15,8 @@ from gate_keys import gate_client
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke import outcomes
-from reststroke.decisions import decide
+from reststroke.calls import outcomes
+from reststroke.calls.decisions import decide
 from reststroke.models import Call, Decision, DecisionRight, Rule
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json

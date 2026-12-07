@@ -32,7 +32,7 @@ from reststroke.rights import (
     can_make_call,
     target_refusal,
 )
-from reststroke.rules import (
+from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
     RuleOutcome,
     evaluate_rules,
@@ -45,7 +45,8 @@ from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
 from reststroke.utils.text import has_unstorable, visible, visible_text
 
-logger = logging.getLogger(__name__)
+# The name that Public API publishes, kept when the module moves.
+logger = logging.getLogger("reststroke.arrivals")
 
 # The requester, server, tool, session reference or origin reference holds
 # U+0000 or a surrogate code point. No stored name has one, and a visible mark

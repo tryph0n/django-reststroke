@@ -18,7 +18,8 @@ from django.db import transaction
 
 from reststroke.models import Tool
 
-logger = logging.getLogger(__name__)
+# The name that Public API publishes, kept when the module moves.
+logger = logging.getLogger("reststroke.definitions")
 
 
 def store_definitions(server: str, definitions: Mapping[str, object]) -> None:

@@ -14,9 +14,8 @@ from django.urls import reverse
 from django.utils.html import escape
 from scripted_agent.script import find_instruction
 
-from reststroke.activations import ActivationRefused, activate_rule
-from reststroke.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED
-from reststroke.decisions import DecisionRefused, decide
+from reststroke.calls.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED
+from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import AuditEntry, Call, CallRight, Decision, Rule, Tool
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
@@ -24,6 +23,7 @@ from reststroke.rights import (
     TARGET_NOT_VISIBLE,
     can_make_call,
 )
+from reststroke.rules.activations import ActivationRefused, activate_rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db

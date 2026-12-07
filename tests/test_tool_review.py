@@ -2,9 +2,9 @@ import pytest
 from declarations import OPEN
 from tools import arrive, change_in_admin, ready, reviewed_tool
 
-from reststroke.definitions import forget_definitions, store_definitions
 from reststroke.models import Rule, Tool
 from reststroke.statuses import CallStatus
+from reststroke.tools.definitions import forget_definitions, store_definitions
 
 pytestmark = pytest.mark.django_db
 

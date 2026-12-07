@@ -7,8 +7,9 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.html import escape
 
-from reststroke import arrivals, decisions, rights, rules
-from reststroke.arrivals import receive_call
+from reststroke import rights
+from reststroke.calls import arrivals, decisions
+from reststroke.calls.arrivals import receive_call
 from reststroke.models import (
     AgentSession,
     AuditEntry,
@@ -16,9 +17,10 @@ from reststroke.models import (
     Decision,
     Tool,
 )
+from reststroke.pages.reasons import REASON_LABELS
+from reststroke.rules import evaluation
 from reststroke.statuses import CallStatus
 from reststroke.utils import declaration
-from reststroke.utils.reasons import REASON_LABELS
 
 pytestmark = pytest.mark.django_db
 
@@ -51,7 +53,7 @@ def call():
 
 
 def stored_codes():
-    modules = (arrivals, decisions, rights, rules, declaration)
+    modules = (arrivals, decisions, rights, evaluation, declaration)
     return {
         value
         for module in modules
@@ -125,7 +127,7 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule(admin_client,
         call=call,
         outcome=Decision.Outcome.REFUSED,
         rule="1",
-        reason=rules.REFUSED_BY_RULE,
+        reason=evaluation.REFUSED_BY_RULE,
     )
     Decision.objects.create(
         call=call,
@@ -137,7 +139,7 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule(admin_client,
         call=call,
         outcome=Decision.Outcome.REFUSED,
         decided_by=call.requester,
-        reason=rules.REFUSED_BY_RULE,
+        reason=evaluation.REFUSED_BY_RULE,
     )
 
     content = page(admin_client, PAGE, call.pk).content.decode()

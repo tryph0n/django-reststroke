@@ -5,9 +5,9 @@ reststroke reads these settings from the settings of the Django project. Each on
 | Setting | Unit | Default | Read by |
 | --- | --- | --- | --- |
 | `RESTSTROKE_GATE_KEY_HASHES` | a list of SHA-256 hashes | empty: no gate is known | `reststroke.views` |
-| `RESTSTROKE_DEADLINE_SECONDS` | seconds | 86400 (one day) | `reststroke.arrivals` |
-| `RESTSTROKE_OUTCOME_SECONDS` | seconds | 3600 (one hour) | `reststroke.outcomes` |
-| `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester | 1000 | `reststroke.arrivals` |
+| `RESTSTROKE_DEADLINE_SECONDS` | seconds | 86400 (one day) | `reststroke.calls.arrivals` |
+| `RESTSTROKE_OUTCOME_SECONDS` | seconds | 3600 (one hour) | `reststroke.calls.outcomes` |
+| `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester | 1000 | `reststroke.calls.arrivals` |
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 
 ## `RESTSTROKE_GATE_KEY_HASHES`

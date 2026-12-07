@@ -19,15 +19,8 @@ from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
 
-from reststroke.arrivals import refusal_of
-from reststroke.decision_messages import (
-    DECISION_DONE,
-    DECISION_MESSAGES,
-    NO_FINGERPRINT_MESSAGE,
-    fingerprint_was_missing,
-)
-from reststroke.decision_view import RefusalForm, build_decision_view
-from reststroke.decisions import (
+from reststroke.calls.arrivals import refusal_of
+from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
@@ -35,6 +28,14 @@ from reststroke.decisions import (
     decide,
 )
 from reststroke.models import Call, Decision
+from reststroke.pages.decision_messages import (
+    DECISION_DONE,
+    DECISION_MESSAGES,
+    NO_FINGERPRINT_MESSAGE,
+    fingerprint_was_missing,
+)
+from reststroke.pages.decision_view import RefusalForm, build_decision_view
+from reststroke.pages.reasons import reason_label
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
@@ -44,7 +45,6 @@ from reststroke.rights import (
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
-from reststroke.utils.reasons import reason_label
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED

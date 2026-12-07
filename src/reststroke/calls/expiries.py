@@ -3,7 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
-from reststroke.decisions import DEADLINE_PASSED
+from reststroke.calls.decisions import DEADLINE_PASSED
 from reststroke.models import AuditEntry, Call
 from reststroke.statuses import CallStatus
 

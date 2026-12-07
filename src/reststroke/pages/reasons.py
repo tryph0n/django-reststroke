@@ -12,7 +12,7 @@ text in the catalog.
 
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.arrivals import (
+from reststroke.calls.arrivals import (
     ABOVE_RIGHTS,
     AGENT_DISABLED,
     AGENT_KEY_CHANGED,
@@ -23,7 +23,7 @@ from reststroke.arrivals import (
     REQUESTER_LEFT_LIST,
     REQUESTER_NOT_ALLOWED,
 )
-from reststroke.decisions import (
+from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
@@ -39,7 +39,7 @@ from reststroke.rights import (
     TARGET_NOT_VISIBLE,
     TOOL_REMOVED,
 )
-from reststroke.rules import (
+from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
     OBSERVED_ACCEPT,
     OBSERVED_ASK,

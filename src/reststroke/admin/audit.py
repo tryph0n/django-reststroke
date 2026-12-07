@@ -7,7 +7,7 @@ from reststroke.admin.base import _coded_label, _ReadOnlyAdmin
 from reststroke.models import (
     AuditEntry,
 )
-from reststroke.utils.reasons import reason_label
+from reststroke.pages.reasons import reason_label
 
 
 class ReasonCodeFilter(admin.SimpleListFilter):

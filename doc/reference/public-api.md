@@ -29,13 +29,13 @@ For the use of the first two, see [Run the gate and add an agent](../how-to/gate
 
 ## Logger names
 
-Each module logs under its own name.
+Each module logs under its own name, except two: `reststroke.calls.arrivals` logs as `reststroke.arrivals` and `reststroke.tools.definitions` logs as `reststroke.definitions`, so that a host keeps the names that it already sets.
 
 - A host can set the level or the handler of `reststroke.arrivals`, `reststroke.definitions` and `reststroke.views` in the `LOGGING` setting of its project.
 - The `reststroke.gate.*` loggers belong to the gate, which runs as its own process and never imports Django. Its start command calls `logging.basicConfig(level=logging.INFO)`. These loggers write at the level INFO and above to standard error, in the [default format of Python logging](https://docs.python.org/3/library/logging.html#logging.basicConfig). A host cannot change this today.
 
-- `reststroke.arrivals`: see {doc}`the module </api/reststroke/arrivals/index>`.
-- `reststroke.definitions`: see {doc}`the module </api/reststroke/definitions/index>`.
+- `reststroke.arrivals`: see {doc}`the module </api/reststroke/calls/arrivals/index>`.
+- `reststroke.definitions`: see {doc}`the module </api/reststroke/tools/definitions/index>`.
 - `reststroke.views`: see {doc}`the module </api/reststroke/views/index>`.
 - `reststroke.gate.server`: see {doc}`the module </api/reststroke/gate/server/index>`.
 - `reststroke.gate.client`: see {doc}`the module </api/reststroke/gate/client/index>`.

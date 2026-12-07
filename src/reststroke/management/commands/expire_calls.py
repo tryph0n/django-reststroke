@@ -8,8 +8,8 @@ project" of the documentation (doc/getting-started/install.md).
 
 from django.core.management.base import BaseCommand
 
-from reststroke.expiries import expire_calls
-from reststroke.outcomes import give_unknown_outcomes
+from reststroke.calls.expiries import expire_calls
+from reststroke.calls.outcomes import give_unknown_outcomes
 
 
 class Command(BaseCommand):

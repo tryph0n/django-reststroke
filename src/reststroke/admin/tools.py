@@ -9,16 +9,19 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.activations import (
-    NO_RIGHT_TO_WRITE_RULES,
-)
 from reststroke.admin.base import _ReadOnlyAdmin
 from reststroke.models import (
     Tool,
     ToolMarkEntry,
     ToolReview,
 )
-from reststroke.reviews import (
+from reststroke.rights import (
+    can_write_rules,
+)
+from reststroke.rules.activations import (
+    NO_RIGHT_TO_WRITE_RULES,
+)
+from reststroke.tools.reviews import (
     DEFINITION_CHANGED,
     DEFINITION_UNKNOWN,
     NOT_TO_REVIEW,
@@ -26,9 +29,6 @@ from reststroke.reviews import (
     changes_since_review,
     definition_text,
     review_tool,
-)
-from reststroke.rights import (
-    can_write_rules,
 )
 
 _REVIEW_MESSAGES = {

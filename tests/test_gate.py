@@ -33,7 +33,7 @@ from mcp.types import (
 from requesters import make_requester
 from tools import reviewed_tool
 
-from reststroke.decisions import FINGERPRINT_MISMATCH, decide
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH, decide
 from reststroke.gate import pending
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.pending import KeptCall, PendingStore

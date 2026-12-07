@@ -2,7 +2,7 @@ import pytest
 from agents import agent_key, make_agent
 from django.core.management import call_command
 
-from reststroke.arrivals import receive_call
+from reststroke.calls.arrivals import receive_call
 from reststroke.models import Decision
 from reststroke.statuses import CallStatus
 

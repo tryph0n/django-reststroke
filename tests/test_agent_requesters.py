@@ -13,8 +13,8 @@ from requesters import make_requester
 from tools import reviewed_tool
 
 from reststroke.agent_lists import one_change
-from reststroke.arrivals import REQUESTER_NOT_ALLOWED, receive_call
-from reststroke.decisions import DecisionRefused, decide
+from reststroke.calls.arrivals import REQUESTER_NOT_ALLOWED, receive_call
+from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.gate.client import ask_answer, send_call
 from reststroke.gate.config import GateConfig
 from reststroke.models import Agent, Call, Decision, DecisionRight, Rule
