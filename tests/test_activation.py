@@ -26,7 +26,7 @@ from reststroke.activations import (
     ActivationRefused,
     activate_rule,
 )
-from reststroke.admin import _ACTIVATION_MESSAGES, RuleAdmin
+from reststroke.admin.rules import _ACTIVATION_MESSAGES, RuleAdmin
 from reststroke.models import Call, Rule, RuleActivation, RuleRight, Tool
 
 pytestmark = pytest.mark.django_db
