@@ -9,7 +9,7 @@
   <thead>
     <tr>
       <th>{% translate "number" %}</th>
-      <th>{% translate "tool" %} / {% translate "Request" %}</th>
+      <th>{% translate "tool / Request" %}</th>
       <th>{% translate "agent" %}</th>
       <th>{% translate "requester" %}</th>
       <th>{% translate "arrived at" %}</th>
@@ -26,7 +26,7 @@
       <td>{{ row.call.requester.get_username }}</td>
       <td>{{ row.call.created_at }}</td>
       <td>{% if row.call.deadline %}{{ row.call.deadline }}<br>{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</td>
-      <td>{% if row.above_rights %}<strong class="reststroke-above-rights">{{ row.above_rights }}</strong>{% endif %}</td>
+      <td>{% if row.above_rights %}<strong class="reststroke-alert">{{ row.above_rights }}</strong>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>

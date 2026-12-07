@@ -31,14 +31,17 @@ from reststroke.tools.reviews import (
     review_tool,
 )
 
+_UNKNOWN_DEFINITION = _(
+    "No stored tool list holds the definition of this tool, so it cannot be "
+    "reviewed: no list has reported it yet, or the last report of its server was "
+    "refused (see the log of reststroke). It can be reviewed after a tool list of "
+    "its server is stored."
+)
+
 _REVIEW_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on this tool."),
     NOT_TO_REVIEW: _("This tool does not wait for a review."),
-    DEFINITION_UNKNOWN: _(
-        "No stored tool list holds the definition of this tool: no list has "
-        "reported it yet, or the last report of its server was refused (see the "
-        "log of reststroke). It cannot be reviewed."
-    ),
+    DEFINITION_UNKNOWN: _UNKNOWN_DEFINITION,
     DEFINITION_CHANGED: _(
         "The tool changed since the page showed it. Read it again before you review it."
     ),
@@ -131,11 +134,11 @@ class ToolAdmin(admin.ModelAdmin):
             **self.admin_site.each_context(request),
             "title": _("Review a tool"),
             "opts": self.opts,
-            "original": tool,
             "tool": tool,
             "definition_text": definition_text(tool.definition_view()),
             "changes": changes_since_review(tool),
             "known": bool(tool.definition),
+            "unknown_text": _UNKNOWN_DEFINITION,
             "fingerprint": tool.definition_fingerprint(),
             "change_url": change_url,
         }
@@ -210,6 +213,6 @@ class ToolReviewAdmin(_ReadOnlyAdmin):
     def shown_seen(self, record: ToolReview) -> SafeString:
         """Return the definition that the person saw, as on the review page."""
         return format_html(
-            '<pre style="white-space: pre-wrap; overflow-wrap: anywhere;">{}</pre>',
+            '<pre class="reststroke-wrap">{}</pre>',
             definition_text(record.seen),
         )

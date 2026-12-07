@@ -1,9 +1,9 @@
 {% load i18n %}
 {% if decision_view.sends_data_out %}
-<p class="reststroke-above-rights"><strong>{% translate 'Marked "sends data out"' %}</strong></p>
+<p class="reststroke-alert"><strong>{% translate 'Marked "sends data out"' %}</strong></p>
 {% endif %}
 {% if decision_view.above_rights %}
-<p class="reststroke-above-rights"><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester has no right to call this tool themselves." %}</p>
+<p class="reststroke-alert"><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester has no right to call this tool themselves." %}</p>
 {% endif %}
 <ol class="reststroke-sections">
   {% if decision_view.why_it_waits %}
@@ -49,8 +49,7 @@
     <table class="reststroke-decision reststroke-agent-text">
       <tbody>
         {% for label, text in decision_view.agent_rows %}
-        {# The last row is the evidence: an empty one says so. #}
-        <tr><th>{{ label }}</th><td>{% if text %}{{ text|linebreaksbr }}{% elif forloop.last %}{% translate "The agent cites no evidence." %}{% endif %}</td></tr>
+        <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
