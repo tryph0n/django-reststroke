@@ -1,3 +1,4 @@
+import ast
 import re
 from pathlib import Path
 
@@ -22,6 +23,29 @@ CSP_BLOCKED = {
 }
 
 
+def python_html():
+    """Return the first argument of each format_html and mark_safe call, joined.
+
+    Fails when there is no such call, or when a first argument is not a string
+    literal: markup that the guard cannot read would pass on any markup.
+    """
+    literals = []
+    for source in sorted(PACKAGE.rglob("*.py")):
+        for node in ast.walk(ast.parse(source.read_text())):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", getattr(node.func, "attr", None))
+            if name not in ("format_html", "mark_safe"):
+                continue
+            first = node.args[0] if node.args else None
+            where = f"{source.name} line {node.lineno}"
+            assert isinstance(first, ast.Constant), where
+            assert isinstance(first.value, str), where
+            literals.append(first.value)
+    assert literals, "no call to format_html or mark_safe found"
+    return "\n".join(literals)
+
+
 def inbox_page(**settings):
     user = get_user_model().objects.create_user("decider")
     client = Client()
@@ -30,9 +54,15 @@ def inbox_page(**settings):
         return client.get(reverse("reststroke_inbox:list")).content.decode()
 
 
-@pytest.mark.parametrize("template", TEMPLATES, ids=lambda path: path.name)
+@pytest.mark.parametrize(
+    "template",
+    [*TEMPLATES, PACKAGE],
+    ids=lambda path: (
+        "python" if path == PACKAGE else str(path.relative_to(PACKAGE / "templates"))
+    ),
+)
 def test_no_template_holds_what_a_strict_csp_blocks(template):
-    text = template.read_text()
+    text = python_html() if template == PACKAGE else template.read_text()
     found = [
         name
         for name, pattern in CSP_BLOCKED.items()

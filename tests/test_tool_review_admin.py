@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from declarations import OPEN
 from django.urls import reverse
@@ -166,7 +168,7 @@ def test_after_a_refused_report_the_admin_shows_the_tool_to_review_with_no_form(
     assert f'href="{_url(tool)}"' in change_page
     assert "the last report of its server was refused" in review_page
     assert 'name="fingerprint"' not in review_page
-    assert "No stored tool list holds the definition of this tool:" in (
+    assert "No stored tool list holds the definition of this tool, so it cannot" in (
         stale_post.content.decode()
     )
     assert ToolReview.objects.count() == 1
@@ -242,5 +244,8 @@ def test_the_review_record_shows_a_hidden_character_as_an_escape(
 
     html = admin_client.get(url).content.decode()
 
+    assert '<pre class="reststroke-wrap">' in html
     assert "Finds\\u200ba text." in html
     assert "\u200b" not in html
+    assert 'reststroke/reststroke.css"' in html
+    assert re.search(r'<body class="[^"]*\breststroke-admin\b', html)

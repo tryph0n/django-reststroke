@@ -1,0 +1,6 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'reststroke/reststroke.css' %}">{% endblock %}
+
+{% block bodyclass %}{{ block.super }} reststroke-admin{% endblock %}
