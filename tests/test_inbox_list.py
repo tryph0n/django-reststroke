@@ -57,7 +57,6 @@ def test_a_person_sees_the_pending_calls_of_the_tools_they_may_decide(
     arrive(known, tool="other")
 
     assert listed_pks(decider) == [own.pk]
-    assert listed_pks(person("viewer")) == []
 
 
 @pytest.mark.parametrize(
@@ -234,9 +233,7 @@ def test_the_summary_gives_the_number_of_calls_and_the_empty_state(
     assert ("No call waits for your decision." in page) is (count == 0)
 
 
-def test_the_tab_shows_the_count_to_a_person_who_may_decide_and_not_to_another(
-    known, decider, settings
-):
+def test_the_tab_shows_the_count_to_a_person_who_may_decide(known, decider, settings):
     arrive(known)
     arrive(known)
 
@@ -247,4 +244,3 @@ def test_the_tab_shows_the_count_to_a_person_who_may_decide_and_not_to_another(
         r"Calls to decide \(2\)</a>",
         page,
     )
-    assert "reststroke-tab" not in page_of(person("viewer"), settings)

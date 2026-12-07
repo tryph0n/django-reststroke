@@ -1,0 +1,36 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Decided calls" %}{% endblock %}
+{% block content %}
+<h1>{% translate "Decided calls" %}</h1>
+<p>{% translate "The calls that you decided, newest first." %}</p>
+{% if rows %}
+<table class="reststroke-calls">
+  <thead>
+    <tr>
+      <th>{% translate "number" %}</th>
+      <th>{% translate "tool" %}</th>
+      <th>{% translate "requester" %}</th>
+      <th>{% translate "decision" %}</th>
+      <th>{% translate "Reason sent back to the agent" %}</th>
+      <th>{% translate "decided at" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td><a href="{{ row.url }}">{{ row.decision.call_id }}</a></td>
+      <td>{{ row.tool }}</td>
+      <td>{{ row.decision.call.requester.get_username }}</td>
+      <td>{{ row.decision.get_outcome_display }}</td>
+      <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}</td>
+      <td>{{ row.decision.decided_at }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "You have not decided any call yet." %}</p>
+{% endif %}
+{% endblock %}

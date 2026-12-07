@@ -51,7 +51,7 @@ def inbox_page(**settings):
     client = Client()
     client.force_login(user)
     with override_settings(**settings), translation.override("en"):
-        return client.get(reverse("reststroke_inbox:list")).content.decode()
+        return client.get(reverse("reststroke_inbox:mine")).content.decode()
 
 
 @pytest.mark.parametrize(

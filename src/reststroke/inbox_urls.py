@@ -17,6 +17,8 @@ app_name = "reststroke_inbox"
 
 urlpatterns = [
     path("", inbox.call_list, name="list"),
+    path("decided/", inbox.decided_list, name="decided"),
+    path("mine/", inbox.named_list, name="mine"),
     path("calls/<int:call_id>/", inbox.decision_page, name="decision"),
     path(
         "calls/<int:call_id>/accept/",
