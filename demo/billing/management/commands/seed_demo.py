@@ -180,14 +180,7 @@ class Command(BaseCommand):
                 "value": value,
                 "daily_budget": budget,
             }
-            rule = Rule(
-                tool=tools[tool],
-                proposed_effect=effect,
-                proposed_argument=argument,
-                proposed_value=value,
-                proposed_daily_budget=budget,
-                proposed_by=users[author] if author else None,
-            )
+            rule = Rule(tool=tools[tool])
             if active:
                 rule.effect = effect
                 rule.argument = argument

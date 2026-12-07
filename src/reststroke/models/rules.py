@@ -135,10 +135,10 @@ class Rule(models.Model):
     ``value``, ``daily_budget``, ``start_date``, ``end_date``, ``mode``) is
     the only one that decides calls; a rule never activated has an empty
     ``effect`` and decides nothing. ``version`` is the number of the text in
-    force (#192): 0 before the first activation. The waiting text (the
-    ``proposed_`` fields) is what the admin writes, and ``proposed_by`` is the
-    person who wrote it, or None when nothing waits. Only
-    ``activations.activate_rule()`` writes the text in force.
+    force (#192): 0 before the first activation. The waiting text is the
+    ``waiting`` row (``WaitingRuleText``), which the admin writes and which
+    exists only while a text waits. Only ``activations.activate_rule()``
+    writes the text in force.
     """
 
     Effect = RuleText.Effect
@@ -269,7 +269,8 @@ class Rule(models.Model):
         verbose_name_plural = _("rules")
 
     def __str__(self) -> str:
-        effect = self.effect or self.proposed_effect
+        waiting = getattr(self, "waiting", None)
+        effect = self.effect or (waiting.effect if waiting else "")
         return f"{dict(Rule.Effect.choices).get(effect, '')}: {self.tool}"
 
     @property
@@ -277,44 +278,9 @@ class Rule(models.Model):
         """Return the state of the rule, as a translated label."""
         if not self.effect:
             return _("Waits for activation")
-        if self.proposed_by_id is not None:
+        if getattr(self, "waiting", None) is not None:
             return _("Active, a change waits")
         return _("Active")
-
-    def clean(self) -> None:
-        """Refuse a waiting value with no argument name, "accept" on a marked tool.
-
-        Also refuse a waiting daily budget on a rule that does not accept, and
-        a waiting end date before the waiting start date.
-        """
-        errors = {}
-        if self.proposed_value and not self.proposed_argument:
-            errors["proposed_value"] = _("A value needs the name of an argument.")
-        if (
-            self.proposed_effect == Rule.Effect.ACCEPT
-            and self.tool_id is not None
-            and self.tool.sends_data_out
-        ):
-            errors["proposed_effect"] = _(
-                'A tool marked "sends data out" cannot have an "accept" rule.'
-            )
-        if (
-            self.proposed_daily_budget is not None
-            and self.proposed_effect != Rule.Effect.ACCEPT
-        ):
-            errors["proposed_daily_budget"] = _(
-                'Only an "accept" rule has a daily budget.'
-            )
-        if (
-            self.proposed_start_date is not None
-            and self.proposed_end_date is not None
-            and self.proposed_end_date < self.proposed_start_date
-        ):
-            errors["proposed_end_date"] = _(
-                "The end date cannot be before the start date."
-            )
-        if errors:
-            raise ValidationError(errors)
 
 
 class RuleActivation(_AppendOnlyModel):

@@ -23,13 +23,23 @@ from rules import (
     rule_in_force,
     rule_text,
     text_in_force,
+    waiting_author,
     waiting_rule,
     waiting_text,
 )
 from tools import reviewed_tool
 
 from reststroke.admin.rules import _ACTIVATION_MESSAGES, RuleAdmin
-from reststroke.models import Call, Rule, RuleActivation, RuleRight, RuleText, Tool
+from reststroke.models import (
+    Call,
+    Rule,
+    RuleActivation,
+    RuleRight,
+    RuleText,
+    RuleVersion,
+    Tool,
+    WaitingRuleText,
+)
 from reststroke.rules import activations
 from reststroke.rules.activations import (
     AUTHOR_CANNOT_ACTIVATE,
@@ -126,7 +136,7 @@ def test_a_rule_added_in_the_admin_has_no_effect_on_calls(gate, known, tool, wri
     rule = Rule.objects.get()
     assert text_in_force(rule) == rule_text("")
     assert waiting_text(rule)["effect"] == ACCEPT
-    assert rule.proposed_by == writer
+    assert waiting_author(rule) == writer
     assert arrive(gate) == "pending"
     assert Call.objects.get().audit_entries.get().rule == ""
 
@@ -140,7 +150,7 @@ def test_a_change_in_the_admin_keeps_the_text_in_force(gate, known, tool, writer
     rule.refresh_from_db()
     assert text_in_force(rule)["effect"] == REFUSE
     assert waiting_text(rule)["effect"] == ACCEPT
-    assert rule.proposed_by == writer
+    assert waiting_author(rule) == writer
     assert arrive(gate) == "no"
 
 
@@ -168,10 +178,10 @@ def test_the_author_is_the_last_person_who_changed_the_text(
 ):
     login(writer).post(admin_url("add"), rule_form(tool, "accept"))
     rule = Rule.objects.get()
-    assert rule.proposed_by == writer
+    assert waiting_author(rule) == writer
     login(second_writer).post(admin_url("change", rule.pk), rule_form(tool, "refuse"))
     rule.refresh_from_db()
-    assert rule.proposed_by == second_writer
+    assert waiting_author(rule) == second_writer
     assert waiting_text(rule)["effect"] == REFUSE
 
 
@@ -183,7 +193,7 @@ def test_a_save_with_no_change_keeps_the_author(tool, writer, second_writer):
     )
     assert response.status_code == 302
     rule.refresh_from_db()
-    assert rule.proposed_by == writer
+    assert waiting_author(rule) == writer
 
     active = rule_in_force(tool, ACCEPT)
     response = login(second_writer).post(
@@ -191,17 +201,17 @@ def test_a_save_with_no_change_keeps_the_author(tool, writer, second_writer):
     )
     assert response.status_code == 302
     active.refresh_from_db()
-    assert active.proposed_by is None
+    assert waiting_author(active) is None
 
 
 def assert_refused(rule, user, code, **seen):
     before = text_in_force(rule)
-    author = rule.proposed_by
+    author = waiting_author(rule)
     with pytest.raises(ActivationRefused) as refused:
         activate(rule, user, **seen)
     assert refused.value.reason_code == code
     assert text_in_force(rule) == before
-    assert rule.proposed_by == author
+    assert waiting_author(rule) == author
     assert not RuleActivation.objects.exists()
 
 
@@ -216,7 +226,7 @@ def test_a_second_person_activates_a_rule_and_the_record_names_them(
     after = timezone.now()
     rule.refresh_from_db()
     assert text_in_force(rule) == rule_text(ACCEPT, "query", "été")
-    assert rule.proposed_by is None
+    assert waiting_author(rule) is None
     assert RuleActivation.objects.get() == record
     assert record.rule == str(rule.pk)
     assert record.actor == second_writer
@@ -394,6 +404,111 @@ def test_two_activations_at_the_same_time_count_once(tool, writer, monkeypatch):
     assert RuleActivation.objects.count() == 1
 
 
+@pytest.mark.django_db(transaction=True)
+def test_an_edit_of_the_waiting_text_waits_for_an_activation_of_the_same_rule(
+    tool, writer, monkeypatch
+):
+    activator = make_staff("activator", tool)
+    editor = make_staff("editor", tool)
+    rule = waiting_rule(tool, writer, ACCEPT)
+    compared = threading.Event()
+    release = threading.Event()
+    activating = []
+    original = RuleText.text_field_names
+
+    def pause_in_the_activation():
+        names = original()
+        if threading.current_thread() in activating:
+            compared.set()
+            release.wait(timeout=10)
+        return names
+
+    monkeypatch.setattr(
+        RuleText, "text_field_names", staticmethod(pause_in_the_activation)
+    )
+
+    def activation():
+        try:
+            activate(rule, activator)
+        finally:
+            connection.close()
+
+    def edit():
+        try:
+            login(editor).post(admin_url("change", rule.pk), rule_form(tool, "refuse"))
+        finally:
+            connection.close()
+
+    activating.append(threading.Thread(target=activation))
+    editing = threading.Thread(target=edit)
+    activating[0].start()
+    assert compared.wait(timeout=10)
+    editing.start()
+    editing.join(timeout=0.5)
+    assert editing.is_alive()
+    release.set()
+    activating[0].join(timeout=10)
+    editing.join(timeout=10)
+    assert not activating[0].is_alive()
+    assert not editing.is_alive()
+
+    assert RuleVersion.objects.get().effect == ACCEPT
+    assert waiting_text(rule)["effect"] == REFUSE
+    assert waiting_author(rule) == editor
+
+
+def test_a_rule_with_versions_and_none_in_force_gets_the_next_number(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer, REFUSE)
+    for number in (1, 2):
+        RuleVersion.objects.create(
+            rule=str(rule.pk), number=number, **rule_text(ACCEPT)
+        )
+
+    record = activate(rule, second_writer)
+
+    rule.refresh_from_db()
+    assert (record.rule_version, rule.version, rule.in_force.number) == (3, 3, 3)
+
+
+def test_a_post_with_no_waiting_text_on_the_add_page_shows_an_error(tool, writer):
+    response = login(writer).post(admin_url("add"), {"tool": tool.pk})
+
+    assert response.status_code == 200
+    assert "waiting_effect" in response.context["adminform"].form.errors
+    assert not Rule.objects.exists()
+
+
+def test_after_an_activation_no_waiting_text_is_left_and_the_form_starts_from_the_text_in_force(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer, REFUSE, argument="query", value="été")
+    activate(rule, second_writer)
+
+    response = login(writer).get(admin_url("change", rule.pk))
+
+    form = response.context["adminform"].form
+    assert not WaitingRuleText.objects.exists()
+    assert {
+        name: form[f"waiting_{name}"].value() for name in RuleText.text_field_names()
+    } == text_in_force(rule)
+
+
+def test_a_person_who_cannot_change_a_rule_reads_its_waiting_text(tool, writer):
+    rule = waiting_rule(tool, writer, REFUSE, argument="zzarg", value="zzval")
+    viewer = get_user_model().objects.create_user("viewer", is_staff=True)
+    viewer.user_permissions.set(Permission.objects.filter(codename="view_rule"))
+
+    response = login(viewer).get(admin_url("change", rule.pk))
+
+    page = response.content.decode()
+    assert response.status_code == 200
+    assert "zzarg" in page
+    assert "zzval" in page
+    assert gettext("Refuse") in page
+
+
 def page_messages(response):
     return [str(message) for message in get_messages(response.wsgi_request)]
 
@@ -439,7 +554,7 @@ def test_the_activation_page_refuses_a_person_without_the_right(tool, writer):
         response = client.post(admin_url("activate", rule.pk), hidden_fields(rule))
         assert response.status_code == 403
     rule.refresh_from_db()
-    assert rule.proposed_by == writer
+    assert waiting_author(rule) == writer
     assert text_in_force(rule)["effect"] == ""
     assert not RuleActivation.objects.exists()
 
@@ -459,7 +574,7 @@ def test_the_activation_page_refuses_a_text_that_changed_after_it_opened(
     assert page_messages(response) == [str(_ACTIVATION_MESSAGES[TEXT_CHANGED])]
     rule.refresh_from_db()
     assert waiting_text(rule)["effect"] == REFUSE
-    assert rule.proposed_by == writer
+    assert waiting_author(rule) == writer
     assert text_in_force(rule)["effect"] == ""
     assert not RuleActivation.objects.exists()
 

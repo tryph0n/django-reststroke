@@ -403,9 +403,9 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
         rule_form(names, "refuse"),
     )
     assert added.status_code == 302
-    rule = Rule.objects.get(tool=names, proposed_by__username="bob")
+    rule = Rule.objects.get(tool=names, waiting__author__username="bob")
     assert text_in_force(rule)["effect"] == ""
-    assert rule.proposed_by.username == "bob"
+    assert rule.waiting.author.username == "bob"
     activate = reverse("admin:reststroke_rule_activate", args=[rule.pk])
     fields = {
         "effect": "refuse",

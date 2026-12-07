@@ -6,6 +6,8 @@ names them without a prefix, so a change in the way that a rule stores its
 text changes this module, not the tests.
 """
 
+from django.contrib.auth import get_user_model
+
 from reststroke.models import Rule, RuleVersion, WaitingRuleText
 from reststroke.rules.activations import activate_rule
 
@@ -49,26 +51,24 @@ def rule_in_force(
     The rule has version 1 and the ``RuleVersion`` row number 1 holds its text.
     """
     fields = rule_text(effect, argument, value, **text)
-    rule = Rule.objects.create(
-        pk=pk,
-        tool=tool,
-        version=1,
-        **fields,
-        **{f"proposed_{name}": value for name, value in fields.items()},
-    )
+    rule = Rule.objects.create(pk=pk, tool=tool, version=1, **fields)
     rule.in_force = RuleVersion.objects.create(rule=str(rule.pk), number=1, **fields)
     rule.save(update_fields=["in_force"])
     return rule
 
 
 def waiting_rule(tool, author=None, effect=Rule.Effect.ACCEPT, **text):
-    """Create a rule with no text in force and a waiting text, written by ``author``."""
-    fields = rule_text(effect, **text)
-    return Rule.objects.create(
-        tool=tool,
-        proposed_by=author,
-        **{f"proposed_{name}": value for name, value in fields.items()},
+    """Create a rule with no text in force and a waiting text, written by ``author``.
+
+    With no ``author``, a person made for the purpose writes it.
+    """
+    if author is None:
+        author, _ = get_user_model().objects.get_or_create(username="waiting-author")
+    rule = Rule.objects.create(tool=tool)
+    WaitingRuleText.objects.create(
+        rule=rule, author=author, **rule_text(effect, **text)
     )
+    return rule
 
 
 def unsaved_rule(effect=Rule.Effect.ACCEPT, pk=None, **text):
@@ -80,10 +80,13 @@ def unsaved_rule(effect=Rule.Effect.ACCEPT, pk=None, **text):
 def propose(rule, author, **text):
     """Write the fields of ``text`` in the waiting text of ``rule``, for ``author``."""
     rule.refresh_from_db()
+    row = WaitingRuleText.objects.filter(rule=rule).first() or WaitingRuleText(
+        rule=rule, **rule_text(Rule.Effect.ACCEPT)
+    )
     for name, value in text.items():
-        setattr(rule, f"proposed_{name}", value)
-    rule.proposed_by = author
-    rule.save()
+        setattr(row, name, value)
+    row.author = author
+    row.save()
 
 
 def rule_form(
@@ -101,7 +104,7 @@ def rule_form(
     A change takes no ``tool``: the form shows the tool and does not edit it.
     """
     text = rule_text(effect, argument, value, daily_budget, start_date, end_date, mode)
-    data = {f"proposed_{name}": value for name, value in text.items()}
+    data = {f"waiting_{name}": value for name, value in text.items()}
     if tool is not None:
         data["tool"] = tool.pk
     return data
@@ -113,11 +116,13 @@ MISSING = object()
 def activate(rule, user, **seen):
     """Activate the waiting text of ``rule`` as ``user``, and return the record.
 
-    The person saw the waiting text as stored. ``seen`` gives the fields of the
+    The person saw the waiting text as stored, or the text in force when none
+    waits. ``seen`` gives the fields of the
     text that the activation page showed, when they differ from it; a field
     whose value is ``MISSING`` is left out of the mapping that the activation gets.
     """
-    text = {**waiting_text(rule), **seen}
+    shown = waiting_text if waiting_author(rule) else text_in_force
+    text = {**shown(rule), **seen}
     return activate_rule(
         rule, user, {name: v for name, v in text.items() if v is not MISSING}
     )
@@ -144,8 +149,14 @@ def text_in_force(rule):
 
 def waiting_text(rule):
     """Return the waiting text of ``rule``, as stored."""
-    stored = Rule.objects.get(pk=rule.pk)
-    return {name: getattr(stored, f"proposed_{name}") for name in TEXT_FIELDS}
+    stored = WaitingRuleText.objects.get(rule=rule)
+    return {name: getattr(stored, name) for name in TEXT_FIELDS}
+
+
+def waiting_author(rule):
+    """Return the author of the waiting text of ``rule``, or None if none waits."""
+    row = WaitingRuleText.objects.filter(rule=rule).select_related("author").first()
+    return row.author if row else None
 
 
 def get_rule_in_force(effect, **where):
@@ -155,4 +166,4 @@ def get_rule_in_force(effect, **where):
 
 def get_rule_never_activated(**where):
     """Return the one rule with a waiting text and no text in force, among ``where``."""
-    return Rule.objects.get(effect="", proposed_by__isnull=False, **where)
+    return Rule.objects.get(effect="", waiting__isnull=False, **where)

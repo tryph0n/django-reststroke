@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.utils import timezone
-from rules import activate, rule_in_force, text_in_force, waiting_text
+from rules import activate, rule_in_force, rule_text, text_in_force
 from scripted_agent import script
 
 from reststroke.calls.arrivals import receive_call
@@ -140,21 +140,11 @@ EXPECTED = {
     ],
     "rules": {
         "list_customer_names": [
-            ("accept", "", "", 20, "accept", "", "", 20, None),
-            (
-                "refuse",
-                "include",
-                "contacts",
-                None,
-                "refuse",
-                "include",
-                "contacts",
-                None,
-                None,
-            ),
+            ("accept", "", "", 20, None, None, None, None, None),
+            ("refuse", "include", "contacts", None, None, None, None, None, None),
         ],
         "read_invoice_note": [
-            ("accept", "", "", None, "accept", "", "", None, None),
+            ("accept", "", "", None, None, None, None, None, None),
             ("", "", "", None, "refuse", "invoice", "F-2026-004", None, "bob"),
         ],
         "issue_credit_note": [],
@@ -203,12 +193,13 @@ def demo_state():
     for tool in Tool.objects.order_by("pk"):
         rules[tool.name] = []
         for rule in tool.rules.order_by("pk"):
-            force, waiting = text_in_force(rule), waiting_text(rule)
+            force = text_in_force(rule)
+            row = WaitingRuleText.objects.filter(rule=rule).first()
             rules[tool.name].append(
                 (
                     *(force[name] for name in FIELDS),
-                    *(waiting[name] for name in FIELDS),
-                    rule.proposed_by.username if rule.proposed_by else None,
+                    *(getattr(row, name, None) for name in FIELDS),
+                    row.author.username if row else None,
                 )
             )
     return {
@@ -437,8 +428,8 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     AgentToolRight.objects.filter(tool=credit).delete()
     RuleRight.objects.create(tool=send, group=support)
     rule_1 = rule_of("list_customer_names", 0)
-    Rule.objects.filter(pk=rule_1.pk).update(
-        proposed_daily_budget=1000, proposed_by=bob
+    WaitingRuleText.objects.create(
+        rule=rule_1, author=bob, **rule_text("accept", daily_budget=1000)
     )
     activate(
         rule_of("read_invoice_note", 1),
@@ -449,7 +440,7 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     )
     rule_of("read_invoice_note", 0).delete()
     Rule.objects.filter(pk=rule_of("list_customer_names", 1).pk).update(effect="")
-    Rule.objects.create(tool=credit, effect="accept", proposed_effect="accept")
+    Rule.objects.create(tool=credit, effect="accept")
     dave.is_active = False
     dave.save()
     Agent.objects.update(key_hash=key_hash("other"), is_active=False)

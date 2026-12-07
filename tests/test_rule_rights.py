@@ -15,7 +15,7 @@ from rules import (
     waiting_text,
 )
 
-from reststroke.models import Rule, RuleRight, Tool
+from reststroke.models import Rule, RuleRight, Tool, WaitingRuleText
 from reststroke.rights import can_write_rules, rule_tools
 
 
@@ -196,32 +196,71 @@ def test_who_can_write_rules(db, tool, other_tool, kind, expected):
     assert can_write_rules(user, target) is expected
 
 
-def test_a_value_needs_an_argument_name(client, writer, tool):
+def test_a_value_needs_an_argument_name(tool):
     with pytest.raises(ValidationError):
         check_waiting_text(tool, "accept", value="x")
+
+
+@pytest.mark.parametrize("page", ["add", "change"])
+@pytest.mark.parametrize(
+    ("text", "field", "message"),
+    [
+        pytest.param(
+            {"value": "x"},
+            "value",
+            "A value needs the name of an argument.",
+            id="value without argument",
+        ),
+        pytest.param(
+            {"effect": "refuse", "daily_budget": 5},
+            "daily_budget",
+            'Only an "accept" rule has a daily budget.',
+            id="budget on a rule that does not accept",
+        ),
+        pytest.param(
+            {"effect": "refuse", "start_date": "2026-05-02", "end_date": "2026-05-01"},
+            "end_date",
+            "The end date cannot be before the start date.",
+            id="end before start",
+        ),
+        pytest.param(
+            {"effect": "accept"},
+            "effect",
+            'A tool marked "sends data out" cannot have an "accept" rule.',
+            id="accept on a marked tool",
+        ),
+    ],
+)
+def test_each_check_of_a_waiting_text_gives_its_error_on_its_field(
+    client, writer, tool, page, text, field, message
+):
+    tool.sends_data_out = field == "effect"
+    tool.save()
     client.force_login(writer)
-    response = client.post(_url("add"), rule_form(tool, value="x"))
+    if page == "add":
+        url, data = _url("add"), rule_form(tool, **text)
+    else:
+        rule = rule_in_force(tool, Rule.Effect.REFUSE)
+        url, data = _url("change", rule.pk), rule_form(**text)
+
+    response = client.post(url, data)
+
     assert response.status_code == 200
-    assert not Rule.objects.exists()
+    errors = response.context["adminform"].form.errors
+    assert errors[f"waiting_{field}"] == [gettext(message)]
+    assert not WaitingRuleText.objects.exists()
 
 
 def test_a_new_tool_is_marked_sends_data_out(db):
     assert Tool.objects.create(server="mail", name="send").sends_data_out is True
 
 
-def test_an_accept_rule_on_a_marked_tool_is_not_saved(client, writer, tool):
+def test_an_accept_rule_on_a_marked_tool_is_not_saved(tool):
     tool.sends_data_out = True
     tool.save()
     with pytest.raises(ValidationError) as error:
         check_waiting_text(tool, "accept")
     assert "effect" in error.value.error_dict
-    client.force_login(writer)
-    response = client.post(_url("add"), rule_form(tool))
-    assert response.status_code == 200
-    assert response.context["adminform"].form.errors["proposed_effect"] == [
-        gettext('A tool marked "sends data out" cannot have an "accept" rule.')
-    ]
-    assert not Rule.objects.exists()
 
 
 @pytest.mark.parametrize("effect", ["refuse"])
@@ -239,32 +278,17 @@ def test_without_the_right_the_budget_cannot_be_changed(client, other_writer, to
     client.force_login(other_writer)
     response = client.post(_url("change", rule.pk), rule_form(tool, daily_budget=1000))
     assert response.status_code == 403
-    rule.refresh_from_db()
-    assert waiting_text(rule)["daily_budget"] == 20
+    assert not WaitingRuleText.objects.exists()
     response = client.post(_url("add"), rule_form(tool, daily_budget=5))
     assert response.status_code == 200
     assert Rule.objects.count() == 1
 
 
 @pytest.mark.parametrize("effect", ["refuse"])
-def test_a_budget_needs_an_accept_rule(client, writer, tool, effect):
+def test_a_budget_needs_an_accept_rule(tool, effect):
     with pytest.raises(ValidationError) as error:
         check_waiting_text(tool, effect, daily_budget=5)
     assert "daily_budget" in error.value.error_dict
-    client.force_login(writer)
-    response = client.post(_url("add"), rule_form(tool, effect, daily_budget=5))
-    assert response.status_code == 200
-    assert response.context["adminform"].form.errors["proposed_daily_budget"] == [
-        gettext('Only an "accept" rule has a daily budget.')
-    ]
-    assert not Rule.objects.exists()
-    rule = rule_in_force(tool, Rule.Effect.ACCEPT, daily_budget=5)
-    response = client.post(
-        _url("change", rule.pk), rule_form(tool, effect, daily_budget=5)
-    )
-    assert response.status_code == 200
-    rule.refresh_from_db()
-    assert waiting_text(rule)["effect"] == Rule.Effect.ACCEPT
 
 
 def test_an_end_date_before_the_start_date_is_refused(tool):
