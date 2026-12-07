@@ -73,15 +73,15 @@ def test_no_template_holds_what_a_strict_csp_blocks(template):
 
 @pytest.mark.django_db
 def test_the_header_shows_sign_out_as_a_post_form_when_the_host_has_a_logout_url():
-    page = inbox_page(ROOT_URLCONF="inbox_logout_urls")
+    page = inbox_page()
 
-    assert re.search(r'<form method="post" action="/logout/">', page)
+    assert re.search(r'<form method="post" action="/accounts/logout/">', page)
     assert "Sign out" in page
 
 
 @pytest.mark.django_db
 def test_the_header_shows_no_sign_out_when_the_host_has_no_logout_url():
-    page = inbox_page()
+    page = inbox_page(ROOT_URLCONF="inbox_no_logout_urls")
 
     assert "Sign out" not in page
     assert "Signed in: decider" in page

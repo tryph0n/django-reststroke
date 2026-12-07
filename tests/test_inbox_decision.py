@@ -161,7 +161,7 @@ def test_a_person_who_is_not_logged_in_goes_to_the_login_page(
     )
 
     assert response.status_code == 302
-    assert response.url.startswith(reverse("admin:login"))
+    assert response.url.startswith(reverse("login"))
     assert_untouched(call)
 
 

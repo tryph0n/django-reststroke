@@ -13,7 +13,8 @@ PASSWORD = "demo"
 GROUPS = (SUPPORT, BILLING_MANAGERS)
 
 # The reststroke permissions of each group: the billing managers write the
-# rules and read the tools, the calls and the sessions in the admin.
+# rules and read the tools, the calls, the audit entries and the sessions in
+# the admin.
 GROUP_PERMISSIONS = {
     SUPPORT: (),
     BILLING_MANAGERS: (
@@ -23,6 +24,7 @@ GROUP_PERMISSIONS = {
         "view_rule",
         "view_tool",
         "view_call",
+        "view_auditentry",
         "view_agentsession",
     ),
 }

@@ -1,0 +1,22 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Log in" %}{% endblock %}
+{% block account %}{% endblock %}
+{% block content %}
+<h1>{% translate "Log in" %}</h1>
+<div class="reststroke-panel">
+  <form method="post" action="{% url 'login' %}">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+    <p>
+      {{ field.label_tag }}
+      {% if field.errors %}<span class="reststroke-field-error">{{ field.errors.0 }}</span>{% endif %}
+      {{ field }}
+    </p>
+    {% endfor %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <input type="submit" class="reststroke-button" value="{% translate "Log in" %}">
+  </form>
+</div>
+{% endblock %}

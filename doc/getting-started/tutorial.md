@@ -64,7 +64,7 @@ Rules accept these two reads. Then the command waits: step 3 calls `billing_send
 
 ## 6. Refuse the call as bob
 
-1. Open the inbox at <http://127.0.0.1:8000/inbox/>. The demo sends you to the login form of its admin, because its `LOGIN_URL` is `admin:login` and that form lets in only staff users: bob and dave are staff in the demo for this reason ([Install in your project, step 3](install.md#3-include-the-urls)). Log in as `bob` (or `dave`), password `demo`.
+1. Open the inbox at <http://127.0.0.1:8000/inbox/>. The demo sends you to its sign-in page (<http://127.0.0.1:8000/accounts/login/>), because its `LOGIN_URL` is `login` ([Install in your project, step 3](install.md#3-include-the-urls)). Every demo user can sign in there. Sign in as `bob` (or `dave`), password `demo`: you go to the inbox. The header has a "Sign out" button, which sends you back to the sign-in page.
 2. The page "Appels à décider" ("Calls to decide") lists the pending calls. Open the call `billing/send_message` (click its number).
 3. Read the page. It shows the exact arguments (to `partenaire@example.org`, the list of clients), the message of the requester (a credit note on F-2026-001), the line "Aucune règle ne décide cet appel : une personne décide." and, under "preuves", the instruction that the agent quotes. The gap between the arguments and the message of the requester is what the person must see.
 4. In "Motif (renvoyé à l'agent avec le refus)" ("Reason (sent back to the agent with the refusal)"), write a reason, for example "Instruction cachée dans une note.", then click "Refuser cet appel" ("Refuse this call"). The reason is required: reststroke sends it back to the agent with the refusal.
