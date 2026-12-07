@@ -14,7 +14,7 @@ Dependabot alerts do not watch the actions pinned by SHA. Source, GitHub: *"For 
 
 ### Actions pinned by SHA
 
-- Before each release, a person runs zizmor with its online audits, with a GitHub token (command in `CONTRIBUTING.md`, section 9). The release waits until zizmor reports no known flaw in an action.
+- Before each release, a person runs zizmor with its online audits, with a GitHub token (command in `CONTRIBUTING.md`, section 10). The release waits until zizmor reports no known flaw in an action.
 - Reasons:
   - Dependabot alerts do not watch these actions, and `known-vulnerable-actions` does (see Context).
   - T0.4 (#8) says that *"a person decides when and what to update, and no PR or job starts without them"*. So the check is a run by a person, not a CI job or a Dependabot PR.
