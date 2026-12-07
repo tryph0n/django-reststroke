@@ -15,10 +15,10 @@ if ! error="$(docker info 2>&1 >/dev/null)"; then
   exit 1
 fi
 
-# The exact uv version of the CI, written once in ci.yml.
-uv_version="$(sed -n 's/^  UV_VERSION: "\([0-9][0-9.]*\)"$/\1/p' "$root/.github/workflows/ci.yml")"
+# The exact uv version of the CI, written once in .github/uv-version.txt.
+uv_version="$(sed -n 's/^uv==\([0-9][0-9.]*\)$/\1/p' "$root/.github/uv-version.txt")"
 if [ -z "$uv_version" ]; then
-  echo "No 'UV_VERSION: \"X.Y.Z\"' line in the env of .github/workflows/ci.yml." >&2
+  echo "No 'uv==X.Y.Z' line in .github/uv-version.txt." >&2
   exit 1
 fi
 python_version="$(<"$root/.python-version")"

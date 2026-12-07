@@ -6,10 +6,10 @@ build:
     python: "3.13"
   jobs:
     post_create_environment:
-      # uv 0.13.7 is the UV_VERSION of .github/workflows/ci.yml; pyproject.toml
+      # The uv version of .github/uv-version.txt; pyproject.toml
       # (required-version) accepts only uv 0.13.x, and the default install of
       # Read the Docs takes the latest uv.
-      - python -m pip install uv==0.13.7
+      - python -m pip install -r .github/uv-version.txt
     install:
       - UV_PROJECT_ENVIRONMENT=$READTHEDOCS_VIRTUALENV_PATH uv sync --locked --only-group docs
 

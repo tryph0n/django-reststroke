@@ -7,11 +7,11 @@ A pull request that adds or removes a part, a route between parts or a key holde
 ## 1. Prerequisites
 
 - git, with `user.name` and `user.email` set (`git config user.email`), and bash.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.x, required: `uv --version` → `uv 0.13.<n>`. CI version: `UV_VERSION` in `.github/workflows/ci.yml` (standalone install: `uv self update <version>`).
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.x, required: `uv --version` → `uv 0.13.<n>`. CI version: `.github/uv-version.txt` (standalone install: `uv self update <version>`).
 - [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx, [without sudo](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user): `docker version --format '{{.Server.Version}}'`. Before 28.0, the local network can reach the database (`compose.yaml`).
 - [gh](https://cli.github.com/) or an SSH key on GitHub.
 
-A login is not needed to clone or to run the steps below. It is needed for three actions: a push of a branch (for a pull request), `gh workflow run` (section 8), and the online audits of zizmor (section 9). GitHub refuses a git password, so log in in one of these ways:
+A login is not needed to clone or to run the steps below. It is needed for three actions: a push of a branch (for a pull request), `gh workflow run` (section 10), and the online audits of zizmor (section 10). GitHub refuses a git password, so log in in one of these ways:
 
 - HTTPS: run `gh auth login`, choose HTTPS, answer yes to `Authenticate Git with your GitHub credentials?`.
 - SSH: add an SSH key to your GitHub account, and use the remote `git@github.com:tryph0n/django-reststroke.git`.
@@ -84,8 +84,8 @@ Output: `<n> passed`, then `Passed` per check.
 - The first run is slower: it builds a Docker image.
 - After a new migration, run `uv run --locked ruff format` once.
 - Documentation site: `uv run --locked --only-group docs sphinx-build -W --keep-going doc doc/_build`, then open `doc/_build/index.html`. The build needs no Django and no extra. Read the Docs builds the same site from `.readthedocs.yaml`. The home page includes the whole `README.md`, which PyPI also shows: put a section for users there, and a section for contributors in this guide. Each docstring in `src/reststroke` follows the Google style (`Args:`, `Returns:`, `Raises:`); `ruff check` enforces it.
-- The newest versions: a host installs the newest versions that the bounds of `pyproject.toml` allow, not `uv.lock`. Before each release, start the run "Newest versions": `gh workflow run newest.yml --ref main`, or the button "Run workflow" in the Actions tab. It installs with `uv sync --upgrade --all-extras`, lists the versions in the run summary, and runs the checks and the tests on Python 3.12 and 3.15. The release waits until both jobs pass. The same commands run locally, in a copy of the checkout, because `--upgrade` rewrites `uv.lock`: `uv sync --upgrade --all-extras`, then `uv pip freeze`.
-- The cells "Django latest" of the CI install the newest Django that the bound allows, pre-releases included (6.1 until the first 6.2 pre-release), on PostgreSQL 16. Until Django 6.2 final, a red cell does not block a merge. The FastMCP bound stays on the minor that the CI tests (`<4.3`): move it only in a release, after the tests pass on the new minor.
+- The newest versions: a host installs the newest versions that the bounds of `pyproject.toml` allow, not `uv.lock`. Before each release, start the run "Newest versions" (step 2 of section 10, "Publish a version"). It installs with `uv sync --upgrade --all-extras`, lists the versions in the run summary, and runs the checks and the tests on Python 3.12 and 3.15. The release waits until both jobs pass. The button "Run workflow" in the Actions tab starts it too. The same commands run locally, in a copy of the checkout, because `--upgrade` rewrites `uv.lock`: `uv sync --upgrade --all-extras`, then `uv pip freeze`.
+- A change of the test matrix needs the same change in the required checks of the ruleset of `main`, which only the owner of the repository edits, because a required check that no job reports blocks each pull request. The cells "Django latest" of the CI install the newest Django that the bound allows, pre-releases included (6.1 until the first 6.2 pre-release), on PostgreSQL 16. Until Django 6.2 final, a red cell does not block a merge. The FastMCP bound stays on the minor that the CI tests (`<4.3`): move it only in a release, after the tests pass on the new minor.
 - French catalog: header of `scripts/translations.sh`. Architecture decisions: `doc/adr/`.
 
 ## 9. Install the local hooks
@@ -98,35 +98,51 @@ Output: `` Installed Git hook at `.git/hooks/pre-commit` ``, then the same for `
 
 zizmor runs its online audits only with a GitHub token (`gh auth login` or `GH_TOKEN`). Details: header of `.pre-commit-config.yaml`.
 
-Before each release, run zizmor with its online audits (it needs a GitHub token, see above):
+The release steps, including the online audits of zizmor, are in section 10.
 
-```sh
-GH_TOKEN="$(gh auth token)" uv run --locked --only-group lint zizmor --persona pedantic .
-```
+## 10. Publish a version
 
-The release waits until zizmor reports no known flaw in an action: Dependabot alerts do not watch the actions pinned by SHA. Reasons and the base images left out: `doc/adr/005-actions-and-base-images.md`.
+The owner of the repository runs the steps marked "(owner)", because they publish the package.
 
-In the release PR, generate the section of the new version of `CHANGELOG.md` from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). Other PRs do not edit `CHANGELOG.md`:
+1. The release pull request. It sets the version in `pyproject.toml` and holds the section of the new version of `CHANGELOG.md`, generated from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). Other PRs do not edit `CHANGELOG.md`:
 
-```sh
-uv run --locked --only-group release git-cliff --unreleased --tag v<version> --prepend CHANGELOG.md
-```
+   ```sh
+   uv run --locked --only-group release git-cliff --unreleased --tag v<version> --prepend CHANGELOG.md
+   ```
 
-Output: the new section goes under the heading of `CHANGELOG.md`; the older sections do not change. Each line is the title of one PR with the full URL of that PR, because GitHub does not link `#N` in a file. Only `feat`, `fix`, `perf`, `revert` and each breaking change (`!`) give a line, and the scope `demo` gives none. The command reads the title that each PR had at the merge. Edit the section by hand if needed (for example, remove the line of a PR that a later PR replaced). To preview the section without a change to the file, leave out `--prepend CHANGELOG.md`.
+   Output: the new section goes under the heading of `CHANGELOG.md`; the older sections do not change. Each line is the title of one PR with the full URL of that PR, because GitHub does not link `#N` in a file. Only `feat`, `fix`, `perf`, `revert` and each breaking change (`!`) give a line, and the scope `demo` gives none. The command reads the title that each PR had at the merge. Edit the section by hand if needed (for example, remove the line of a PR that a later PR replaced). To preview the section without a change to the file, leave out `--prepend CHANGELOG.md`.
+2. The run "Newest versions" on the branch of the release pull request, because the pull request names a run of the commit that it releases:
 
-To publish the version, the maintainer sets the version in `pyproject.toml` in the release PR, merges it, then publishes a GitHub Release whose tag is `v<version>` on the merge commit. The publication of a Release starts `.github/workflows/release.yml`, which has two jobs:
+   ```sh
+   gh workflow run newest.yml --ref <branch>
+   ```
 
-- Build job. It fails, and nothing is published, if the tag is not `v` followed by the version of `pyproject.toml`, if the commit of the tag is not on `main`, if `twine check --strict` fails, or if `pip-audit` finds a known vulnerability in the runtime dependencies or in an extra, at the versions of `uv.lock` (the development groups are not searched). Then it prints the SHA-256 of each built file in the run summary, to compare with the files on PyPI, and passes the files to the publish job.
-- Publish job. It builds nothing: it publishes the files of the build job to PyPI, with attestations, by Trusted Publishing (no token), in the `pypi` environment.
+   The release waits until both jobs pass (see section 8).
+3. zizmor with its online audits (it needs a GitHub token, see section 9):
 
-To run the tag and `main` checks locally, from a full clone:
+   ```sh
+   GH_TOKEN="$(gh auth token)" uv run --locked --only-group lint zizmor --persona pedantic .
+   ```
 
-```sh
-git fetch origin main --tags
-git switch --detach v<version>
-scripts/check-release.sh v<version>
-```
+   The release waits until zizmor reports no known flaw in an action: Dependabot alerts do not watch the actions pinned by SHA. Reasons and the base images left out: `doc/adr/005-actions-and-base-images.md`.
+4. The merge of the release pull request.
+5. (owner) The GitHub Release, with the tag `v<version>` on the merge commit. Its publication starts `.github/workflows/release.yml`, which has two jobs:
+   - Build job. It fails, and nothing is published, if the tag is not `v` followed by the version of `pyproject.toml`, if the commit of the tag is not on `main`, or if `pip-audit` finds a known vulnerability in the runtime dependencies or in an extra, at the versions of `uv.lock` (the development groups are not searched). Then it prints the SHA-256 of each built file in the run summary and passes the files to the publish job.
+   - Publish job. It builds nothing: it publishes the files of the build job to PyPI, with attestations, by Trusted Publishing (no token), in the `pypi` environment.
 
-Output: `ok: tag v<version> matches the version, and commit <sha> is on refs/remotes/origin/main.` With a wrong tag or a commit that is not on `main`, it prints `error: ...` and exits with 1.
+   The Actions pins of `release.yml` (full commit SHA, tag in a comment) are updated by hand, as those of `ci.yml`.
+6. (owner) The approval of the publish job in the `pypi` environment.
+7. (owner) The compare of the SHA-256 of the files of the build job, in the run summary, with those that PyPI shows.
+8. Optional, to find the cause of a failed build job: run the tag and `main` checks locally, from a full clone:
 
-The Actions pins of `release.yml` (full commit SHA, tag in a comment) are updated by hand, as those of `ci.yml`. PyPI never accepts a file name twice: after a failed or partial publication, publish the next version number.
+   ```sh
+   git fetch origin main --tags
+   git switch --detach v<version>
+   scripts/check-release.sh v<version>
+   ```
+
+   Output: `ok: tag v<version> matches the version, and commit <sha> is on refs/remotes/origin/main.` With a wrong tag or a commit that is not on `main`, it prints `error: ...` and exits with 1.
+9. The failure rules:
+   - After PyPI received a file, or for a fault in the code, publish the next version number, because PyPI never accepts a file name twice.
+   - After a transient failure before any file is sent, run the failed jobs again for the same tag (`gh run rerun <id> --failed`), because a re-run keeps the commit and the ref of the release.
+   - To withdraw a version, yank it and never delete it, because a yank keeps the files for the hosts that pin them.

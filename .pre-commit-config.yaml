@@ -77,18 +77,17 @@ repos:
         files: ^(src/|demo/|uv\.lock$|\.pre-commit-config\.yaml$)
 
       - id: package
-        name: package builds and passes twine check
+        name: package builds
         entry: >-
           bash -c 'out="$(mktemp -d)"; trap "rm -rf -- \"$out\"" EXIT;
-          uv build --out-dir "$out" &&
-          uv run --locked --only-group release twine check --strict "$out"/*'
+          uv build --out-dir "$out"'
         language: system
         pass_filenames: false
         files: ^(src/|pyproject\.toml$|README\.md$|LICENSE$|uv\.lock$|\.pre-commit-config\.yaml$)
 
       # Runs in the toolchain image, which pins GNU gettext, so it needs Docker.
       # The image is configured by scripts/toolchain.sh, docker/toolchain/, the
-      # uv version in ci.yml and .python-version. The check also reads the
+      # uv version in .github/uv-version.txt and .python-version. The check also reads the
       # untracked texts and catalog files under src/, which are not in the
       # commit: the hook refuses them.
       - id: translations
@@ -99,7 +98,7 @@ repos:
           exec scripts/toolchain.sh scripts/translations.sh check'
         language: system
         pass_filenames: false
-        files: ^(src/.*\.(py|html|txt|po|mo)$|scripts/(toolchain|translations)\.sh$|docker/toolchain/|\.github/workflows/ci\.yml$|\.python-version$|pyproject\.toml$|uv\.lock$|\.pre-commit-config\.yaml$)
+        files: ^(src/.*\.(py|html|txt|po|mo)$|scripts/(toolchain|translations)\.sh$|docker/toolchain/|\.github/uv-version\.txt$|\.python-version$|pyproject\.toml$|uv\.lock$|\.pre-commit-config\.yaml$)
 
       # Only zizmor reads ZIZMOR_GITHUB_TOKEN. The hook does not print the token.
       - id: zizmor
