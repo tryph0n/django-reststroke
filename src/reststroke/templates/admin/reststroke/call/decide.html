@@ -25,7 +25,7 @@
     {{ refusal_form.reason.label_tag }}
     {{ refusal_form.reason }}
   </p>
-  <p class="help">{{ refusal_form.reason.help_text }}</p>
+  <p class="help" id="{{ refusal_form.reason.auto_id }}_helptext">{{ refusal_form.reason.help_text }}</p>
   {% endif %}
   <input type="submit" class="default" value="{{ submit_label }}">
 </form>

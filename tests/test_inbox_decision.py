@@ -460,8 +460,9 @@ def test_a_refusal_with_no_reason_shows_the_error_at_the_field_and_decides_nothi
     assert response.context["fingerprint"] == call.compute_fingerprint()
     assert f'name="fingerprint" value="{call.compute_fingerprint()}"' in page
     assert 'aria-invalid="true"' in page
-    assert 'aria-describedby="reason-help reason-error"' in page
-    assert re.search(rf'<p id="reason-error"[^>]*>{REASON_NEEDED_MESSAGE}</p>', page)
+    assert 'aria-describedby="id_reason_helptext id_reason_error"' in page
+    assert '<p id="id_reason_helptext">' in page
+    assert re.search(rf'<p id="id_reason_error"[^>]*>{REASON_NEEDED_MESSAGE}</p>', page)
     assert_untouched(call)
 
 

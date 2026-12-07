@@ -34,9 +34,9 @@
       {% csrf_token %}
       <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
       {{ refusal_form.reason.label_tag }}
-      <p id="reason-help">{{ refusal_form.reason.help_text }}</p>
+      <p id="{{ refusal_form.reason.auto_id }}_helptext">{{ refusal_form.reason.help_text }}</p>
       {% if refusal_form.reason.errors %}
-      <p id="reason-error" class="reststroke-field-error">{{ refusal_form.reason.errors.0 }}</p>
+      <p id="{{ refusal_form.reason.auto_id }}_error" class="reststroke-field-error">{{ refusal_form.reason.errors.0 }}</p>
       {% endif %}
       {{ refusal_form.reason }}
       <input type="submit" class="reststroke-button" value="{% translate "Refuse this call" %}">
@@ -54,7 +54,7 @@
     {% endif %}
     {% if next_call %}
     <h3>{% translate "Next call" %}</h3>
-    <p><a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% translate "requester" %} {{ next_call.call.requester.get_username }} · {% translate "deadline passed" %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% translate "requester" %} {{ next_call.call.requester.get_username }}{% endif %}</p>
+    <p><a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% blocktranslate with requester=next_call.call.requester.get_username %}requester {{ requester }} · deadline passed{% endblocktranslate %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% blocktranslate with requester=next_call.call.requester.get_username %}requester {{ requester }}{% endblocktranslate %}{% endif %}</p>
     {% endif %}
     <p><a href="{{ list_url }}">{% translate "Back to the calls to decide" %}</a></p>
   </aside>
