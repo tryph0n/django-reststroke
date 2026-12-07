@@ -96,6 +96,7 @@ def test_the_refusal_form_warns_where_the_reason_goes(call, decider):
     page = client_of(decider).get(refuse_url(call)).content.decode()
     assert "Attention : reststroke renvoie ce motif à l&#x27;agent" in page
     assert re.search(r'<textarea[^>]*name="reason"[^>]*required', page)
+    assert re.search(r'<p[^>]*id="id_reason_helptext"', page)
 
 
 def test_a_call_past_its_deadline_has_only_the_refuse_link(known, decider, settings):

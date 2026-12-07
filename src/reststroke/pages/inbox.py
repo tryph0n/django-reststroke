@@ -214,14 +214,6 @@ class NextCall:
     url: str
 
 
-def _refusal_form(form: RefusalForm | None) -> RefusalForm:
-    """Return the form of the page, its field linked to its warning and error."""
-    form = form or RefusalForm()
-    ids = "reason-help reason-error" if form.errors else "reason-help"
-    form.fields["reason"].widget.attrs["aria-describedby"] = ids
-    return form
-
-
 def _show(
     request: HttpRequest, call: Call, form: RefusalForm | None = None
 ) -> HttpResponse:
@@ -252,7 +244,7 @@ def _show(
             "not_pending_message": DECISION_MESSAGES[ALREADY_DECIDED],
             "accept_blocked": _accept_blocked(call, fingerprint),
             "fingerprint": fingerprint,
-            "refusal_form": _refusal_form(form),
+            "refusal_form": form or RefusalForm(),
             "accept_url": reverse("reststroke_inbox:accept", args=[call.pk]),
             "refuse_url": reverse("reststroke_inbox:refuse", args=[call.pk]),
             "list_url": reverse("reststroke_inbox:list"),
