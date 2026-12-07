@@ -9,6 +9,7 @@ from admin_decisions_helpers import (
     set_entries,
 )
 from django.urls import reverse
+from rules import rule_in_force
 
 from reststroke.models import Decision, Rule
 from reststroke.rules.evaluation import SENDS_DATA_OUT
@@ -20,12 +21,6 @@ pytestmark = pytest.mark.django_db
 def cite_rule(call, rule_pk, code=""):
     set_entries(call, ("", CallStatus.PENDING, str(rule_pk), code))
     Decision.objects.create(call=call, outcome=Decision.Outcome.ACCEPTED, rule=rule_pk)
-
-
-def make_rule(tool):
-    return Rule.objects.create(
-        tool=tool, effect=Rule.Effect.ASK, proposed_effect=Rule.Effect.ASK
-    )
 
 
 def rule_link(rule):
@@ -40,7 +35,7 @@ def link_text(url, text):
 def test_a_person_who_may_view_the_rules_reaches_the_cited_rule(
     call, tool, admin_client, page
 ):
-    rule = make_rule(tool)
+    rule = rule_in_force(tool, Rule.Effect.ASK)
     cite_rule(call, rule.pk, SENDS_DATA_OUT)
     url = {"change": change_url, "accept": accept_url, "refuse": refuse_url}[page](call)
     content = admin_client.get(url).content.decode()
@@ -51,7 +46,7 @@ def test_a_person_who_may_view_the_rules_reaches_the_cited_rule(
 
 @pytest.mark.parametrize("page", ["change", "accept"])
 def test_a_person_who_may_not_view_the_rules_gets_no_link(call, tool, decider, page):
-    rule = make_rule(tool)
+    rule = rule_in_force(tool, Rule.Effect.ASK)
     cite_rule(call, rule.pk, SENDS_DATA_OUT)
     url = {"change": change_url, "accept": accept_url}[page](call)
     content = client_of(decider).get(url).content.decode()
@@ -67,7 +62,7 @@ def test_a_person_who_may_not_view_the_rules_gets_no_link(call, tool, decider, p
 def test_the_page_of_a_call_opens_when_the_cited_rule_was_deleted(
     call, tool, admin_client, page
 ):
-    rule = make_rule(tool)
+    rule = rule_in_force(tool, Rule.Effect.ASK)
     cite_rule(call, rule.pk, SENDS_DATA_OUT)
     url = {"change": change_url, "accept": accept_url}[page](call)
     pk = rule.pk
@@ -86,9 +81,7 @@ def test_the_page_of_a_call_opens_when_the_cited_rule_was_deleted(
 def test_a_citation_that_is_not_an_ascii_number_gets_no_link(
     call, tool, admin_client, page
 ):
-    Rule.objects.create(
-        pk=12, tool=tool, effect=Rule.Effect.ASK, proposed_effect=Rule.Effect.ASK
-    )
+    rule_in_force(tool, Rule.Effect.ASK, pk=12)
     citation = "１２"
     cite_rule(call, citation, SENDS_DATA_OUT)
     url = {"change": change_url, "accept": accept_url}[page](call)

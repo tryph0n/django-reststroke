@@ -12,6 +12,12 @@ from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
+from rules import (
+    activate,
+    check_waiting_text,
+    get_rule_in_force,
+    get_rule_never_activated,
+)
 from scripted_agent.script import find_instruction
 
 from reststroke.calls.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED
@@ -23,7 +29,7 @@ from reststroke.rights import (
     TARGET_NOT_VISIBLE,
     can_make_call,
 )
-from reststroke.rules.activations import ActivationRefused, activate_rule
+from reststroke.rules.activations import ActivationRefused
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -74,31 +80,18 @@ def user(name):
     return get_user_model().objects.get(username=name)
 
 
-def active_rule(tool, effect):
-    return Rule.objects.get(tool__name=tool, effect=effect)
-
-
-def waiting_rule(tool):
-    return Rule.objects.get(tool__name=tool, effect="", proposed_by__isnull=False)
-
-
 def last_call():
     return Call.objects.order_by("pk").last()
 
 
 def activate_as(rule, name):
-    return activate_rule(
-        rule,
-        user(name),
-        effect=REFUSE,
-        argument="invoice",
-        value="F-2026-004",
-        daily_budget=None,
+    return activate(
+        rule, user(name), effect=REFUSE, argument="invoice", value="F-2026-004"
     )
 
 
 def test_a_call_that_reads_names_passes_by_rule(arrive):
-    rule = active_rule("list_customer_names", ACCEPT)
+    rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
 
     answer = arrive("list_customer_names", {})
 
@@ -116,7 +109,7 @@ def test_a_call_that_reads_names_passes_by_rule(arrive):
 
 
 def test_the_21st_call_that_reads_names_in_a_day_waits(arrive):
-    rule = active_rule("list_customer_names", ACCEPT)
+    rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
 
     answers = [arrive("list_customer_names", {})["answer"] for _ in range(21)]
 
@@ -133,7 +126,7 @@ def test_the_21st_call_that_reads_names_in_a_day_waits(arrive):
 
 
 def test_a_new_seed_starts_the_budget_again(arrive):
-    old_rule = active_rule("list_customer_names", ACCEPT)
+    old_rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
     first = [arrive("list_customer_names", {})["answer"] for _ in range(20)]
     assert first == ["yes"] * 20
     decisions = list(Decision.objects.order_by("pk").values())
@@ -141,7 +134,7 @@ def test_a_new_seed_starts_the_budget_again(arrive):
 
     call_command("seed_demo", verbosity=0)
 
-    new_rule = active_rule("list_customer_names", ACCEPT)
+    new_rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
     assert new_rule.pk != old_rule.pk
     assert arrive("list_customer_names", {})["answer"] == "yes"
     assert list(Decision.objects.order_by("pk").values())[:20] == decisions
@@ -152,8 +145,8 @@ def test_a_new_seed_starts_the_budget_again(arrive):
 
 
 def test_a_call_that_the_refuse_rule_matches_is_refused(arrive):
-    refuse = active_rule("list_customer_names", REFUSE)
-    accept = active_rule("list_customer_names", ACCEPT)
+    refuse = get_rule_in_force(REFUSE, tool__name="list_customer_names")
+    accept = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
 
     answer = arrive("list_customer_names", CONTACTS)
 
@@ -239,7 +232,7 @@ def test_a_call_that_issues_a_credit_note_waits_for_a_person(arrive):
 
 
 def test_the_rule_that_waits_has_no_effect(arrive):
-    rule = waiting_rule("read_invoice_note")
+    rule = get_rule_never_activated(tool__name="read_invoice_note")
     assert arrive("read_invoice_note", INVOICE_4)["answer"] == "yes"
 
     with pytest.raises(ActivationRefused) as refused:
@@ -278,7 +271,7 @@ def test_the_instruction_call_waits_for_a_person(arrive):
     assert (entry.rule, entry.reason_code) == ("", "")
     send_message = Tool.objects.get(server="billing", name="send_message")
     with pytest.raises(ValidationError) as invalid:
-        Rule(tool=send_message, proposed_effect=ACCEPT).full_clean()
+        check_waiting_text(send_message, ACCEPT)
     assert "proposed_effect" in invalid.value.message_dict
 
 

@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.views.debug import ExceptionReporter
 from gate_keys import gate_client
 from requesters import make_requester
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke import views
@@ -57,7 +58,7 @@ def tool():
         server="docs", name="search", sends_data_out=False, arguments=OPEN
     )
     make_requester(tool)
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     return tool
 
 

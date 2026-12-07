@@ -9,6 +9,7 @@ from django.test import Client
 from django.urls import reverse
 from gate_keys import GATE_KEY, gate_client
 from requesters import make_requester
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.models import (
@@ -87,7 +88,7 @@ def call_ids():
     )
     make_agent()
     make_requester(tool)
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     gate = gate_client()
     accepted, forwarded = (
         gate.post(

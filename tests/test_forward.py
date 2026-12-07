@@ -10,6 +10,7 @@ from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
 from requesters import make_requester
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.calls import forwards
@@ -153,7 +154,7 @@ def test_a_call_changed_after_acceptance_goes_back_to_waiting(
 
 
 def rule_accepted_then_changed(gate, tool):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(gate)
     assert (call.status, call.deadline) == (CallStatus.ACCEPTED, None)
     change_arguments(call)

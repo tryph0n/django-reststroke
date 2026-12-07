@@ -30,6 +30,7 @@ from gate_helpers import (
     tool_calls,
 )
 from requesters import make_requester
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.gate import pending
@@ -469,7 +470,7 @@ def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, 
         definition=served_definition(docs, "search"),
     )
     make_requester(tool)
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     config = make_config(live_server.url + "/reststroke/", docs, web)
 
     result = call_gate(config)
@@ -485,7 +486,7 @@ def test_a_real_reststroke_refuse_rule_gives_its_reason(live_server, docs, web):
     make_agent()
     get_user_model().objects.create_user("requester")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
-    Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
+    rule_in_force(tool, Rule.Effect.REFUSE)
     config = make_config(live_server.url + "/reststroke/", docs, web)
 
     result = call_gate(config)

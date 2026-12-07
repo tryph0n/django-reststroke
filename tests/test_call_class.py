@@ -7,6 +7,7 @@ from django.core.management import call_command
 from django.test import Client, override_settings
 from django.urls import reverse
 from gate_keys import gate_client
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.calls.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED, receive_call
@@ -79,7 +80,7 @@ def test_a_requester_who_only_decides_the_tool_calls_within_their_rights(tool):
 
 def test_a_call_above_the_rights_waits_even_when_an_accept_rule_matches(tool):
     make_user("nobody")
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
 
     call = arrive("nobody")
 

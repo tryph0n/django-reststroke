@@ -7,6 +7,7 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from requesters import make_requester
+from rules import activate, propose, waiting_rule
 from tools import reviewed_tool
 
 from reststroke.calls import arrivals
@@ -18,7 +19,6 @@ from reststroke.models import (
     RuleActivation,
     RuleVersion,
 )
-from reststroke.rules.activations import activate_rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -70,35 +70,20 @@ def arrive(gate, n):
     return Call.objects.get(origin_reference=f"origin-{n}")
 
 
-def propose(rule, people, effect, daily_budget=None):
-    rule.refresh_from_db()
-    rule.proposed_effect = effect
-    rule.proposed_daily_budget = daily_budget
-    rule.proposed_by = people[0]
-    rule.save()
-
-
 def propose_and_activate(rule, people, effect, daily_budget=None):
-    propose(rule, people, effect, daily_budget)
-    return activate_rule(
-        rule,
-        people[1],
-        effect=effect,
-        argument="",
-        value="",
-        daily_budget=daily_budget,
-    )
+    propose(rule, people[0], effect=effect, daily_budget=daily_budget)
+    return activate(rule, people[1])
 
 
 def test_each_activation_adds_a_version_and_the_audit_cites_the_one_that_decided(
     gate, known, tool, people
 ):
-    rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
+    rule = waiting_rule(tool)
     first = propose_and_activate(rule, people, ACCEPT)
     first_call = arrive(gate, 1)
 
     rule.refresh_from_db()
-    propose(rule, people, REFUSE)
+    propose(rule, people[0], effect=REFUSE)
     waiting_call = arrive(gate, 2)
     second = propose_and_activate(rule, people, REFUSE)
     refused_call = arrive(gate, 3)
@@ -129,7 +114,7 @@ def test_a_text_in_force_written_outside_an_activation_is_cited_with_no_version(
 
 
 def test_the_budget_counts_each_version_of_the_rule(gate, known, tool, people):
-    rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
+    rule = waiting_rule(tool)
     propose_and_activate(rule, people, ACCEPT, daily_budget=2)
     arrive(gate, 1)
     arrive(gate, 2)
@@ -164,22 +149,15 @@ def test_a_text_activated_while_a_call_is_decided_is_the_one_cited(
     status,
     reason_code,
 ):
-    rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
+    rule = waiting_rule(tool)
     propose_and_activate(rule, people, ACCEPT, daily_budget=first_budget)
     arrive(gate, 1)
     arrive(gate, 2)
-    propose(rule, people, ACCEPT, daily_budget=new_budget)
+    propose(rule, people[0], effect=ACCEPT, daily_budget=new_budget)
     original = arrivals.target_refusal
 
     def activate_after_the_read(*args, **kwargs):
-        activate_rule(
-            rule,
-            people[1],
-            effect=ACCEPT,
-            argument="",
-            value="",
-            daily_budget=new_budget,
-        )
+        activate(rule, people[1])
         return original(*args, **kwargs)
 
     monkeypatch.setattr(arrivals, "target_refusal", activate_after_the_read)
@@ -194,7 +172,7 @@ def test_a_text_activated_while_a_call_is_decided_is_the_one_cited(
 def test_the_page_of_a_call_still_links_a_rule_cited_with_a_version(
     admin_client, gate, known, tool, people
 ):
-    rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
+    rule = waiting_rule(tool)
     propose_and_activate(rule, people, ACCEPT)
     propose_and_activate(rule, people, ACCEPT)
     call = arrive(gate, 1)
@@ -207,7 +185,7 @@ def test_the_page_of_a_call_still_links_a_rule_cited_with_a_version(
 
 
 def test_the_versions_stay_unchanged_when_the_rule_is_deleted(tool, people):
-    rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
+    rule = waiting_rule(tool)
     propose_and_activate(rule, people, ACCEPT)
     before = list(RuleVersion.objects.values())
 

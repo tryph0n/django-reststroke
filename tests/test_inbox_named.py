@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from inbox_helpers import arrive, client_of, person
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.calls.arrivals import NOT_ALLOWED
@@ -65,7 +66,7 @@ def forwarded_by_a_rule(known, tool, decider):
     group = Group.objects.create(name="callers")
     CallRight.objects.create(tool=tool, group=group)
     known.groups.add(group)
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(known, answer="yes")
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call, (RULE, "")
@@ -78,7 +79,7 @@ def refused_by_a_person(known, tool, decider):
 
 
 def refused_by_a_rule(known, tool, decider):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
+    rule_in_force(tool, Rule.Effect.REFUSE)
     return arrive(known, answer="no"), (RULE, reason_label(REFUSED_BY_RULE))
 
 

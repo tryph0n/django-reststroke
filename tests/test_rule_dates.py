@@ -11,11 +11,20 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 from requesters import make_requester
+from rules import (
+    activate,
+    propose,
+    rule_form,
+    rule_in_force,
+    text_in_force,
+    unsaved_rule,
+    waiting_rule,
+    waiting_text,
+)
 from tools import reviewed_tool
 
 from reststroke.calls import arrivals
 from reststroke.models import AgentToolRight, Call, Rule, RuleRight, RuleVersion
-from reststroke.rules.activations import activate_rule
 from reststroke.rules.evaluation import evaluate_rules
 from reststroke.statuses import CallStatus
 
@@ -71,30 +80,6 @@ def arrive(gate, n=1):
     return response.json()["answer"]
 
 
-def propose(rule, author, **fields):
-    for name, value in fields.items():
-        setattr(rule, f"proposed_{name}", value)
-    rule.proposed_by = author
-    rule.save()
-
-
-def activate(rule, user, **seen):
-    return activate_rule(
-        rule,
-        user,
-        **{
-            "effect": rule.proposed_effect,
-            "argument": rule.proposed_argument,
-            "value": rule.proposed_value,
-            "daily_budget": rule.proposed_daily_budget,
-            "start_date": rule.proposed_start_date,
-            "end_date": rule.proposed_end_date,
-            "mode": rule.proposed_mode,
-            **seen,
-        },
-    )
-
-
 @pytest.mark.parametrize(
     ("moment", "answer"),
     [
@@ -116,13 +101,7 @@ def test_a_rule_has_effect_from_midnight_of_its_start_to_midnight_after_its_end(
     gate, known, tool, monkeypatch, moment, answer
 ):
     """The limits are midnights of Paris, not of UTC (the day of the host)."""
-    Rule.objects.create(
-        tool=tool,
-        effect=ACCEPT,
-        proposed_effect=ACCEPT,
-        start_date=START,
-        end_date=END,
-    )
+    rule_in_force(tool, ACCEPT, start_date=START, end_date=END)
     at(monkeypatch, moment)
 
     assert arrive(gate) == answer
@@ -143,9 +122,7 @@ def test_a_rule_has_effect_from_midnight_of_its_start_to_midnight_after_its_end(
 def test_a_rule_outside_its_dates_is_as_if_it_were_absent(
     effect, start, end, today, has_effect
 ):
-    rule = Rule(
-        pk=1, effect=effect, argument="", start_date=start, end_date=end, version=1
-    )
+    rule = unsaved_rule(effect, pk=1, start_date=start, end_date=end)
 
     outcome = evaluate_rules(
         [rule], {}, frozenset(), today, sends_data_out=False, to_review=False
@@ -157,8 +134,8 @@ def test_a_rule_outside_its_dates_is_as_if_it_were_absent(
 
 
 def test_a_rule_that_fails_outside_its_dates_does_not_stop_an_accept_rule():
-    failing = Rule(pk=1, effect=ACCEPT, argument="query", end_date=END, version=1)
-    accepting = Rule(pk=2, effect=ACCEPT, argument="", version=1)
+    failing = unsaved_rule(ACCEPT, pk=1, argument="query", end_date=END)
+    accepting = unsaved_rule(ACCEPT, pk=2)
 
     outcome = evaluate_rules(
         [failing, accepting],
@@ -196,9 +173,7 @@ def test_the_dates_of_the_locked_row_decide(
 ):
     """A rule with a budget is judged as locked, not as first read (#192)."""
     at(monkeypatch, datetime(2026, 7, 12, 12, tzinfo=UTC))
-    rule = Rule.objects.create(
-        tool=tool, proposed_effect=ACCEPT, proposed_daily_budget=5
-    )
+    rule = waiting_rule(tool, daily_budget=5)
     propose(rule, people[0], **first_read)
     activate(rule, people[1])
     rule.refresh_from_db()
@@ -219,7 +194,7 @@ def test_a_change_of_the_dates_decides_no_call_until_a_second_person_activates_i
     gate, known, tool, people, monkeypatch
 ):
     at(monkeypatch, datetime(2026, 7, 11, 12, tzinfo=UTC))
-    rule = Rule.objects.create(tool=tool, proposed_effect=ACCEPT)
+    rule = waiting_rule(tool)
     propose(rule, people[0])
     activate(rule, people[1])
     rule.refresh_from_db()
@@ -261,28 +236,12 @@ def make_writer(name, tool):
     return client
 
 
-def rule_form(tool, **changes):
-    return {
-        "tool": tool.pk,
-        "proposed_effect": "accept",
-        "proposed_argument": "",
-        "proposed_value": "",
-        "proposed_daily_budget": "",
-        "proposed_start_date": "",
-        "proposed_end_date": "",
-        "proposed_mode": "active",
-        **changes,
-    }
-
-
 def test_the_admin_refuses_an_end_before_the_start_in_french(tool):
     writer = make_writer("writer", tool)
 
     response = writer.post(
         reverse("admin:reststroke_rule_add"),
-        rule_form(
-            tool, proposed_start_date="2026-07-12", proposed_end_date="2026-07-11"
-        ),
+        rule_form(tool, start_date="2026-07-12", end_date="2026-07-11"),
     )
 
     assert response.status_code == 200
@@ -300,11 +259,11 @@ def test_the_admin_accepts_a_pair_of_dates_that_is_not_reversed(tool, start, end
 
     response = writer.post(
         reverse("admin:reststroke_rule_add"),
-        rule_form(tool, proposed_start_date=start, proposed_end_date=end),
+        rule_form(tool, start_date=start, end_date=end),
     )
 
     assert response.status_code == 302
-    assert Rule.objects.get().proposed_end_date == (
+    assert waiting_text(Rule.objects.get())["end_date"] == (
         date.fromisoformat(end) if end else None
     )
 
@@ -320,9 +279,7 @@ def test_the_dates_go_from_the_form_through_the_activation_page_to_the_version_l
     second = make_writer("second", tool)
     writer.post(
         reverse("admin:reststroke_rule_add"),
-        rule_form(
-            tool, proposed_start_date="2026-07-10", proposed_end_date="2026-07-12"
-        ),
+        rule_form(tool, start_date="2026-07-10", end_date="2026-07-12"),
     )
     rule = Rule.objects.get()
     url = reverse("admin:reststroke_rule_activate", args=[rule.pk])
@@ -332,7 +289,8 @@ def test_the_dates_go_from_the_form_through_the_activation_page_to_the_version_l
 
     assert response.status_code == 302
     rule.refresh_from_db()
-    assert (rule.start_date, rule.end_date) == (START, END)
+    stored = text_in_force(rule)
+    assert (stored["start_date"], stored["end_date"]) == (START, END)
     version = RuleVersion.objects.get()
     assert (version.start_date, version.end_date) == (START, END)
     listing = second.get(reverse("admin:reststroke_ruleversion_changelist")).text

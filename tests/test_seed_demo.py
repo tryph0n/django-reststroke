@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.utils import timezone
+from rules import activate, rule_in_force, text_in_force, waiting_text
 from scripted_agent import script
 
 from reststroke.calls.arrivals import receive_call
@@ -29,12 +30,12 @@ from reststroke.models import (
     Tool,
     ToolMarkEntry,
 )
-from reststroke.rules.activations import activate_rule
 from reststroke.statuses import CallStatus
 from reststroke.utils.keys import key_hash
 
 pytestmark = pytest.mark.django_db
 
+FIELDS = ("effect", "argument", "value", "daily_budget")
 GATE_TOML = Path(__file__).parent.parent / "demo" / "gate.toml"
 HISTORY_MODELS = (
     Call,
@@ -199,20 +200,16 @@ def demo_state():
     }
     rules = {}
     for tool in Tool.objects.order_by("pk"):
-        rules[tool.name] = [
-            (
-                rule.effect,
-                rule.argument,
-                rule.value,
-                rule.daily_budget,
-                rule.proposed_effect,
-                rule.proposed_argument,
-                rule.proposed_value,
-                rule.proposed_daily_budget,
-                rule.proposed_by.username if rule.proposed_by else None,
+        rules[tool.name] = []
+        for rule in tool.rules.order_by("pk"):
+            force, waiting = text_in_force(rule), waiting_text(rule)
+            rules[tool.name].append(
+                (
+                    *(force[name] for name in FIELDS),
+                    *(waiting[name] for name in FIELDS),
+                    rule.proposed_by.username if rule.proposed_by else None,
+                )
             )
-            for rule in tool.rules.order_by("pk")
-        ]
     return {
         "users": users,
         "groups": {group.name: permissions_of(group) for group in Group.objects.all()},
@@ -308,8 +305,11 @@ def test_the_seed_creates_the_demo_data():
                 "number", "effect", "argument", "value", "daily_budget"
             )
         )
-        in_force = [(1, rule.effect, rule.argument, rule.value, rule.daily_budget)]
-        assert (rule.version, texts) == ((1, in_force) if rule.effect else (0, []))
+        text = text_in_force(rule)
+        in_force = [
+            (1, text["effect"], text["argument"], text["value"], text["daily_budget"])
+        ]
+        assert (rule.version, texts) == ((1, in_force) if text["effect"] else (0, []))
     assert all(rows == [] for rows in history().values())
 
 
@@ -418,13 +418,12 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     Rule.objects.filter(pk=rule_1.pk).update(
         proposed_daily_budget=1000, proposed_by=bob
     )
-    activate_rule(
+    activate(
         rule_of("read_invoice_note", 1),
         dave,
         effect="refuse",
         argument="invoice",
         value="F-2026-004",
-        daily_budget=None,
     )
     rule_of("read_invoice_note", 0).delete()
     Rule.objects.filter(pk=rule_of("list_customer_names", 1).pk).update(effect="")
@@ -443,19 +442,18 @@ def test_a_seed_keeps_the_other_rows_and_the_history():
     admin = get_user_model().objects.create_superuser("admin", password="x")
     auditors = Group.objects.create(name="auditeurs")
     docs = Tool.objects.create(server="docs", name="search", sends_data_out=False)
-    Rule.objects.create(tool=docs, effect="accept", proposed_effect="accept")
+    rule_in_force(docs, "accept")
     RuleRight.objects.create(tool=docs, group=auditors)
     Agent.objects.create(name="autre")
     call = ask_names("origin-1")
     assert call.status == CallStatus.ACCEPTED
     dave = get_user_model().objects.get(username="dave")
-    activate_rule(
+    activate(
         rule_of("read_invoice_note", 1),
         dave,
         effect="refuse",
         argument="invoice",
         value="F-2026-004",
-        daily_budget=None,
     )
     send = Tool.objects.get(name="send_message")
     ToolMarkEntry.objects.create(

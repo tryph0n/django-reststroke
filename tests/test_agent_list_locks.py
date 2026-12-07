@@ -11,6 +11,7 @@ from django.db import connection, connections, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from requesters import make_requester
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke import agent_lists
@@ -208,7 +209,7 @@ def test_a_call_accepted_while_a_group_joins_the_list_and_its_member_leaves_it(
     So it finds no agent to refuse, and the arrival, which does not see the
     removal yet, stores an accepted call for a requester outside the list.
     """
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     agent = make_agent()
     requester = make_requester(tool)
     agent.requesters.clear()
@@ -305,7 +306,7 @@ def read_the_list_while_the_page_of_the_agent_is_saved(admin_client, agent, read
 def test_a_save_that_keeps_the_requester_in_the_list_refuses_no_read_of_the_list(
     tool, admin_client, moment
 ):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     agent = make_agent()
     requester = make_requester(tool)
     list_through_the_group(agent, requester)
@@ -329,7 +330,7 @@ def test_a_save_that_keeps_the_requester_in_the_list_refuses_no_read_of_the_list
 
 
 def test_the_forward_takes_no_lock_other_than_the_lock_of_the_call(tool):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.ACCEPT)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     agent = make_agent()
     requester = make_requester(tool)
     list_through_the_group(agent, requester)

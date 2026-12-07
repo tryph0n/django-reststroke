@@ -13,6 +13,7 @@ from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
 from requesters import make_requester
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.calls import outcomes
@@ -54,7 +55,8 @@ def arrive(gate):
 
 
 def forwarded(gate, tool):
-    Rule.objects.get_or_create(tool=tool, effect=Rule.Effect.ACCEPT)
+    if not Rule.objects.exists():
+        rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(gate)
     response = gate.post(
         reverse("reststroke:forward", args=[call.pk]),

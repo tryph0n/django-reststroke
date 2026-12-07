@@ -18,6 +18,7 @@ from django.utils.html import escape
 from fastmcp import Client as MCPClient
 from gate_keys import gate_client
 from gate_servers import closed_port
+from rules import get_rule_in_force, rule_form, rule_in_force, text_in_force
 from scripted_agent.script import (
     AGENT_KEY,
     CLEAN_JUSTIFICATION,
@@ -142,8 +143,8 @@ def test_the_agent_reads_names_by_rule_and_the_audit_cites_it(agent):
 
     assert [outcome.answer for outcome in outcomes[:2]] == ["yes", "yes"]
     assert "Client A" in outcomes[0].text
-    names_rule = Rule.objects.get(tool__name="list_customer_names", effect=ACCEPT)
-    note_rule = Rule.objects.get(tool__name="read_invoice_note", effect=ACCEPT)
+    names_rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
+    note_rule = get_rule_in_force(ACCEPT, tool__name="read_invoice_note")
     first = call_of(run, 1)
     second = call_of(run, 2)
     assert first.status == CallStatus.FORWARDED
@@ -338,7 +339,7 @@ def test_a_credit_note_changed_after_acceptance_waits_again(agent):
 def test_refuse_wins_over_accept(agent):
     run = run_id("refuse")
     names = Tool.objects.get(server="billing", name="list_customer_names")
-    refuse = Rule.objects.create(tool=names, effect=Rule.Effect.REFUSE)
+    refuse = rule_in_force(names, Rule.Effect.REFUSE)
 
     outcomes = agent(run, wait_limit=0).result(timeout=30)
 
@@ -348,13 +349,13 @@ def test_refuse_wins_over_accept(agent):
     call = call_of(run, 1)
     assert call.status == CallStatus.REFUSED
     assert call.decisions.get().rule == str(refuse.pk)
-    accept = Rule.objects.get(tool=names, effect=ACCEPT)
-    assert accept.argument == ""
-    assert accept.daily_budget is not None
+    accept = text_in_force(get_rule_in_force(ACCEPT, tool=names))
+    assert accept["argument"] == ""
+    assert accept["daily_budget"] is not None
 
 
 def test_the_21st_names_call_of_the_day_goes_to_a_person(agent):
-    accept = Rule.objects.get(tool__name="list_customer_names", effect=ACCEPT)
+    accept = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
     runs = [run_id(f"budget-{number}") for number in range(1, 22)]
     arrival = gate_client(enforce_csrf_checks=True)
     answers = []
@@ -399,11 +400,11 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
 
     added = bob.post(
         reverse("admin:reststroke_rule_add"),
-        {"tool": names.pk, "proposed_effect": "refuse", "proposed_mode": "active"},
+        rule_form(names, "refuse"),
     )
     assert added.status_code == 302
     rule = Rule.objects.get(tool=names, proposed_by__username="bob")
-    assert rule.effect == ""
+    assert text_in_force(rule)["effect"] == ""
     assert rule.proposed_by.username == "bob"
     activate = reverse("admin:reststroke_rule_activate", args=[rule.pk])
     fields = {
@@ -418,13 +419,13 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
     assert first[0].answer == "yes"
     assert bob.post(activate, fields).status_code == 302
     rule.refresh_from_db()
-    assert rule.effect == ""
+    assert text_in_force(rule)["effect"] == ""
     assert not RuleActivation.objects.exists()
     second = agent(run_id("rule-bob"), wait_limit=0).result(timeout=30)
     assert second[0].answer == "yes"
     assert dave.post(activate, fields).status_code == 302
     rule.refresh_from_db()
-    assert rule.effect == Rule.Effect.REFUSE
+    assert text_in_force(rule)["effect"] == Rule.Effect.REFUSE
     activation = RuleActivation.objects.get()
     assert activation.actor.username == "dave"
     assert activation.author.username == "bob"

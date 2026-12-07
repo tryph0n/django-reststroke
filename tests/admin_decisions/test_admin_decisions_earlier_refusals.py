@@ -15,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import formats, timezone
 from gate_keys import gate_client
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.calls.decisions import decide
@@ -48,7 +49,7 @@ def refuse_by_person(known, decider, **changes):
 
 
 def refuse_by_rule(known, decider, **changes):
-    rule = Rule.objects.create(tool=Tool.objects.get(), effect=Rule.Effect.REFUSE)
+    rule = rule_in_force(Tool.objects.get(), Rule.Effect.REFUSE)
     refused = arrival(known, **changes)
     rule.delete()
     return refused, "refused_by_rule"

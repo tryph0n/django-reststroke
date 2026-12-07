@@ -10,6 +10,7 @@ from django.contrib.auth.models import Group
 from django.urls import reverse
 from gate_keys import GATE_KEY, gate_client
 from requesters import make_requester
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.agent_lists import one_change
@@ -44,7 +45,7 @@ def tools():
     reviewed_tool(
         server="docs", name="read", sends_data_out=False, arguments=TARGET_DECLARATION
     )
-    Rule.objects.create(tool=search, effect=Rule.Effect.ACCEPT)
+    rule_in_force(search, Rule.Effect.ACCEPT)
     return search
 
 

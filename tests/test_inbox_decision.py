@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 from inbox_helpers import arrive, client_of, person, url
+from rules import rule_in_force
 from tools import reviewed_tool
 
 from reststroke.calls.arrivals import NOT_ALLOWED
@@ -380,7 +381,7 @@ def refused_by_another_person(known, tool, decider, settings):
 
 
 def refused_by_a_rule(known, tool, decider, settings):
-    Rule.objects.create(tool=tool, effect=Rule.Effect.REFUSE)
+    rule_in_force(tool, Rule.Effect.REFUSE)
     return arrive(known, answer="no")
 
 

@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 from requesters import make_requester
+from rules import activate, propose, rule_form, rule_in_force, text_in_force
 from tools import reviewed_tool
 
 from reststroke.calls import arrivals
@@ -23,7 +24,6 @@ from reststroke.models import (
     RuleRight,
     RuleVersion,
 )
-from reststroke.rules.activations import activate_rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -75,36 +75,6 @@ def arrive(gate, n=1, arguments=None):
     return Call.objects.get(origin_reference=f"origin-{n}")
 
 
-def propose(rule, author, **fields):
-    rule.refresh_from_db()
-    for name, value in fields.items():
-        setattr(rule, f"proposed_{name}", value)
-    rule.proposed_by = author
-    rule.save()
-
-
-def activate(rule, user):
-    return activate_rule(
-        rule,
-        user,
-        effect=rule.proposed_effect,
-        argument=rule.proposed_argument,
-        value=rule.proposed_value,
-        daily_budget=rule.proposed_daily_budget,
-        start_date=rule.proposed_start_date,
-        end_date=rule.proposed_end_date,
-        mode=rule.proposed_mode,
-    )
-
-
-def in_force(tool, people, effect, mode=ACTIVE, **fields):
-    rule = Rule.objects.create(tool=tool, proposed_effect=effect)
-    propose(rule, people[0], effect=effect, mode=mode, **fields)
-    activate(rule, people[1])
-    rule.refresh_from_db()
-    return rule
-
-
 def observation_records(call):
     return [
         (e.rule, e.rule_version, e.reason_code, e.old_status, e.new_status)
@@ -127,12 +97,12 @@ def observation_records(call):
     ],
 )
 def test_a_rule_in_observation_changes_no_answer_and_the_audit_records_its_effect(
-    gate, known, tool, people, effect, active_rule, answer, code
+    gate, known, tool, effect, active_rule, answer, code
 ):
     """The code is the effect of the observed rule alone, whatever decides."""
     if active_rule is not None:
-        in_force(tool, people, active_rule)
-    observed = in_force(tool, people, effect, OBSERVATION)
+        rule_in_force(tool, active_rule)
+    observed = rule_in_force(tool, effect, mode=OBSERVATION)
 
     call = arrive(gate)
 
@@ -153,10 +123,10 @@ def test_a_rule_in_observation_changes_no_answer_and_the_audit_records_its_effec
     ],
 )
 def test_a_rule_in_observation_that_does_not_match_records_nothing(
-    gate, known, tool, people, monkeypatch, fields, arguments
+    gate, known, tool, monkeypatch, fields, arguments
 ):
     monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 7, 11, 12, tzinfo=UTC))
-    in_force(tool, people, ACCEPT, OBSERVATION, **fields)
+    rule_in_force(tool, ACCEPT, mode=OBSERVATION, **fields)
 
     call = arrive(gate, arguments=arguments)
 
@@ -165,11 +135,13 @@ def test_a_rule_in_observation_that_does_not_match_records_nothing(
 
 
 def test_a_rule_in_observation_that_cannot_compare_records_it_and_changes_no_answer(
-    gate, known, tool, people
+    gate, known, tool
 ):
     """Active, the failed rule would make the call wait; observed, it decides nothing."""
-    in_force(tool, people, ACCEPT)
-    observed = in_force(tool, people, ACCEPT, OBSERVATION, argument="query", value="x")
+    rule_in_force(tool, ACCEPT)
+    observed = rule_in_force(
+        tool, ACCEPT, mode=OBSERVATION, argument="query", value="x"
+    )
 
     call = arrive(gate, arguments={"query": 3})
 
@@ -179,10 +151,8 @@ def test_a_rule_in_observation_that_cannot_compare_records_it_and_changes_no_ans
     ]
 
 
-def test_a_call_refused_before_the_rules_has_no_observation_record(
-    gate, known, tool, people
-):
-    in_force(tool, people, ACCEPT, OBSERVATION)
+def test_a_call_refused_before_the_rules_has_no_observation_record(gate, known, tool):
+    rule_in_force(tool, ACCEPT, mode=OBSERVATION)
 
     tool.arguments = {"query": {"type": "string"}}
     tool.save()
@@ -196,7 +166,7 @@ def test_a_rule_in_observation_takes_no_budget_and_ignores_it(
     gate, known, tool, people
 ):
     """The budget counts acceptances: an observed "accept" has none."""
-    rule = in_force(tool, people, ACCEPT, daily_budget=1)
+    rule = rule_in_force(tool, ACCEPT, daily_budget=1)
     assert arrive(gate, 1).status == CallStatus.ACCEPTED
     propose(rule, people[0], mode=OBSERVATION)
     activate(rule, people[1])
@@ -213,7 +183,7 @@ def test_a_rule_in_observation_takes_no_budget_and_ignores_it(
 
 def test_the_mode_of_the_locked_row_decides(gate, known, tool, people, monkeypatch):
     """A rule with a budget is judged as locked, not as first read (#192)."""
-    rule = in_force(tool, people, ACCEPT, daily_budget=5)
+    rule = rule_in_force(tool, ACCEPT, daily_budget=5)
     propose(rule, people[0], mode=OBSERVATION)
     original = arrivals.target_refusal
 
@@ -234,7 +204,7 @@ def test_the_mode_of_the_locked_row_decides(gate, known, tool, people, monkeypat
 def test_a_change_of_the_mode_waits_for_a_second_person_in_both_directions(
     gate, known, tool, people
 ):
-    rule = in_force(tool, people, ACCEPT)
+    rule = rule_in_force(tool, ACCEPT)
     assert arrive(gate, 1).status == CallStatus.ACCEPTED
 
     propose(rule, people[0], mode=OBSERVATION)
@@ -288,16 +258,7 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
     second = make_writer("second", tool)
     writer.post(
         reverse("admin:reststroke_rule_add"),
-        {
-            "tool": tool.pk,
-            "proposed_effect": "accept",
-            "proposed_argument": "",
-            "proposed_value": "",
-            "proposed_daily_budget": "",
-            "proposed_start_date": "",
-            "proposed_end_date": "",
-            "proposed_mode": "observation",
-        },
+        rule_form(tool, mode="observation"),
     )
     rule = Rule.objects.get()
     url = reverse("admin:reststroke_rule_activate", args=[rule.pk])
@@ -310,7 +271,7 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
     assert second.post(url, sent).status_code == 302
 
     rule.refresh_from_db()
-    assert rule.mode == OBSERVATION
+    assert text_in_force(rule)["mode"] == OBSERVATION
     assert RuleVersion.objects.get().mode == OBSERVATION
     for name in ("rule", "ruleversion"):
         listing = second.get(reverse(f"admin:reststroke_{name}_changelist")).text
