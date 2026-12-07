@@ -2,3 +2,5 @@
 
 It runs outside Django, with its own database account, and imports no Django.
 """
+
+DB_ROLE = "demo_tools"

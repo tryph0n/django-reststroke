@@ -2,6 +2,7 @@ import os
 import re
 from typing import Any
 
+from demo_tools import DB_ROLE
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
@@ -17,7 +18,7 @@ class Command(BaseCommand):
     )
 
     def add_arguments(self, parser: Any) -> None:
-        parser.add_argument("--role", default="demo_tools")
+        parser.add_argument("--role", default=DB_ROLE)
 
     def handle(self, *args: Any, **options: Any) -> None:
         role = options["role"]
@@ -39,4 +40,4 @@ class Command(BaseCommand):
                 "GRANT INSERT (invoice_id, amount, reason, created_at), "
                 f"SELECT (id) ON billing_creditnote TO {name}"
             )
-        self.stdout.write(f"Account {role} ready.")
+        self.stdout.write(f"Compte {role} prêt.")
