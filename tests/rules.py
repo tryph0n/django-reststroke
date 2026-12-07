@@ -73,7 +73,8 @@ def waiting_rule(tool, author=None, effect=Rule.Effect.ACCEPT, **text):
 
 def unsaved_rule(effect=Rule.Effect.ACCEPT, pk=None, **text):
     """Return a rule with a text in force, not saved, for ``evaluate_rules()``."""
-    return Rule(pk=pk, version=1, **rule_text(effect, **text))
+    fields = rule_text(effect, **text)
+    return Rule(pk=pk, in_force=RuleVersion(rule=str(pk), number=1, **fields))
 
 
 def propose(rule, author, **text):
@@ -113,6 +114,12 @@ def activate(rule, user, **seen):
     text that the activation page showed, when they differ from it.
     """
     return activate_rule(rule, user, **{**waiting_text(rule), **seen})
+
+
+def propose_and_activate(rule, people, effect, **text):
+    """Write a text as ``people[0]`` and activate it as ``people[1]``."""
+    propose(rule, people[0], effect=effect, **text)
+    return activate(rule, people[1])
 
 
 def check_waiting_text(tool, effect, **text):

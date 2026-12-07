@@ -37,6 +37,7 @@ from reststroke.models import (
     RuleRight,
     RuleVersion,
     Tool,
+    WaitingRuleText,
 )
 from reststroke.utils.keys import key_hash
 
@@ -173,6 +174,12 @@ class Command(BaseCommand):
 
         Rule.objects.filter(tool__in=tools.values()).delete()
         for tool, effect, argument, value, budget, active, author in RULES:
+            text = {
+                "effect": effect,
+                "argument": argument,
+                "value": value,
+                "daily_budget": budget,
+            }
             rule = Rule(
                 tool=tools[tool],
                 proposed_effect=effect,
@@ -187,17 +194,15 @@ class Command(BaseCommand):
                 rule.value = value
                 rule.daily_budget = budget
                 rule.version = 1
-            rule.full_clean(exclude=["proposed_by"])
+            WaitingRuleText(rule=rule, **text).full_clean(exclude=["rule", "author"])
             rule.save()
             if active:
-                RuleVersion.objects.create(
-                    rule=str(rule.pk),
-                    number=1,
-                    effect=effect,
-                    argument=argument,
-                    value=value,
-                    daily_budget=budget,
+                rule.in_force = RuleVersion.objects.create(
+                    rule=str(rule.pk), number=1, **text
                 )
+                rule.save(update_fields=["in_force"])
+            else:
+                WaitingRuleText.objects.create(rule=rule, author=users[author], **text)
 
         if options["verbosity"]:
             self.stdout.write(

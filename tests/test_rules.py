@@ -1,5 +1,6 @@
 import threading
 from datetime import datetime, time, timedelta
+from time import sleep
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -7,13 +8,13 @@ from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.db import DatabaseError, connection
+from django.db import DatabaseError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
 from requesters import make_requester
-from rules import rule_in_force, waiting_rule
+from rules import propose_and_activate, rule_in_force, waiting_rule
 from tools import reviewed_tool
 
 from reststroke.calls import arrivals
@@ -61,6 +62,12 @@ def other_tool():
     return reviewed_tool(
         server="web", name="fetch", sends_data_out=False, arguments=OPEN
     )
+
+
+@pytest.fixture
+def people():
+    users = get_user_model().objects
+    return users.create_superuser("author"), users.create_superuser("second")
 
 
 @pytest.fixture
@@ -485,14 +492,35 @@ def test_a_used_up_rule_stops_a_wider_accept_rule(gate, known, tool):
     )
 
 
-def test_a_rule_that_lost_its_budget_before_the_lock_is_never_used_up(tool):
-    rule = rule_in_force(tool, ACCEPT, daily_budget=1)
-    stale_rules = list(Rule.objects.filter(tool=tool))
-    Rule.objects.filter(pk=rule.pk).update(daily_budget=None)
+def test_a_rule_that_lost_its_budget_before_the_lock_is_never_used_up(tool, people):
+    rule = waiting_rule(tool)
+    propose_and_activate(rule, people, ACCEPT, daily_budget=1)
+    stale_rules = list(Rule.objects.filter(tool=tool).select_related("in_force"))
+    propose_and_activate(rule, people, ACCEPT, daily_budget=None)
 
     rules, used_up = arrivals._lock_budgets(stale_rules)
 
-    assert ([rule.daily_budget for rule in rules], used_up) == ([None], frozenset())
+    assert ([rule.in_force.daily_budget for rule in rules], used_up) == (
+        [None],
+        frozenset(),
+    )
+
+
+@pytest.mark.parametrize("budget", [None, 100])
+def test_an_arrival_makes_as_many_queries_for_three_rules_as_for_one(
+    gate, known, tool, budget
+):
+    rule_in_force(tool, ACCEPT, "query", "a", daily_budget=budget)
+    arrive(gate, origin_reference="origin-0")
+
+    with CaptureQueriesContext(connection) as one:
+        arrive(gate, origin_reference="origin-1")
+    rule_in_force(tool, ACCEPT, "query", "b", daily_budget=budget)
+    rule_in_force(tool, ACCEPT, "query", "c", daily_budget=budget)
+    with CaptureQueriesContext(connection) as three:
+        arrive(gate, origin_reference="origin-2")
+
+    assert len(three) == len(one)
 
 
 def test_the_budget_counts_only_the_calls_of_its_rule(gate, known, tool, other_tool):
@@ -555,6 +583,71 @@ def test_two_arrivals_at_once_respect_the_budget(known, tool, monkeypatch):
     entry = only_entry(waiting)
     assert (entry.rule, entry.reason_code) == (str(rule.pk), BUDGET)
     assert Decision.objects.filter(rule=str(rule.pk)).count() == 1
+
+
+def _a_connection_waits_for_a_lock():
+    with connection.cursor() as cursor:
+        for _ in range(500):
+            cursor.execute(
+                "SELECT count(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+            )
+            if cursor.fetchone()[0]:
+                return True
+            sleep(0.01)
+    return False
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_arrival_that_waits_for_the_lock_is_decided_by_the_new_version(
+    known, tool, people
+):
+    rule = waiting_rule(tool)
+    propose_and_activate(rule, people, ACCEPT, daily_budget=5)
+    first = receive_call(
+        agent_key=agent_key("assistant"),
+        requester="requester",
+        server="docs",
+        tool="search",
+        session_reference="session-1",
+        origin_reference="origin-0",
+    )
+    assert first.status == CallStatus.ACCEPTED
+    waiting = []
+
+    def arrival():
+        try:
+            waiting.append(
+                receive_call(
+                    agent_key=agent_key("assistant"),
+                    requester="requester",
+                    server="docs",
+                    tool="search",
+                    session_reference="session-1",
+                    origin_reference="origin-1",
+                )
+            )
+        except Exception as error:  # noqa: BLE001
+            waiting.append(error)
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=arrival)
+    with transaction.atomic():
+        Rule.objects.select_for_update().get(pk=rule.pk)
+        thread.start()
+        assert _a_connection_waits_for_a_lock()
+        propose_and_activate(rule, people, ACCEPT, daily_budget=1)
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+
+    [call] = waiting
+    assert isinstance(call, Call)
+    entry = only_entry(call)
+    assert (call.status, entry.reason_code, entry.rule_version) == (
+        CallStatus.PENDING,
+        BUDGET,
+        2,
+    )
 
 
 def test_a_tool_without_budget_locks_nothing(gate, known, tool):

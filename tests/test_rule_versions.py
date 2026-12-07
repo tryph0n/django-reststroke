@@ -7,7 +7,7 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from requesters import make_requester
-from rules import activate, propose, waiting_rule
+from rules import activate, propose, propose_and_activate, waiting_rule
 from tools import reviewed_tool
 
 from reststroke.calls import arrivals
@@ -70,11 +70,6 @@ def arrive(gate, n):
     return Call.objects.get(origin_reference=f"origin-{n}")
 
 
-def propose_and_activate(rule, people, effect, daily_budget=None):
-    propose(rule, people[0], effect=effect, daily_budget=daily_budget)
-    return activate(rule, people[1])
-
-
 def test_each_activation_adds_a_version_and_the_audit_cites_the_one_that_decided(
     gate, known, tool, people
 ):
@@ -102,17 +97,6 @@ def test_each_activation_adds_a_version_and_the_audit_cites_the_one_that_decided
     assert refused_call.decisions.get().rule_version == 2
     assert Rule.objects.get().version == 2
     assert Rule.objects.get().in_force == RuleVersion.objects.get(number=2)
-
-
-def test_a_text_in_force_written_outside_an_activation_is_cited_with_no_version(
-    gate, known, tool
-):
-    Rule.objects.create(tool=tool, effect=ACCEPT, proposed_effect=ACCEPT)
-
-    call = arrive(gate, 1)
-
-    cited = (call.audit_entries.get().rule_version, call.decisions.get().rule_version)
-    assert cited == (None, None)
 
 
 def test_the_budget_counts_each_version_of_the_rule(gate, known, tool, people):

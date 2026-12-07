@@ -29,6 +29,7 @@ from reststroke.models import (
     RuleVersion,
     Tool,
     ToolMarkEntry,
+    WaitingRuleText,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.keys import key_hash
@@ -268,6 +269,27 @@ def ask_names(reference):
         session_reference="session-1",
         origin_reference=reference,
         arguments={},
+    )
+
+
+def test_the_seed_gives_each_active_rule_its_version_and_the_waiting_rule_its_row():
+    seed()
+
+    waiting = rule_of("read_invoice_note", 1)
+    row = WaitingRuleText.objects.get()
+    assert (row.rule, row.author.username, row.effect, row.argument, row.value) == (
+        waiting,
+        "bob",
+        "refuse",
+        "invoice",
+        "F-2026-004",
+    )
+    assert waiting.in_force is None
+    active = Rule.objects.exclude(pk=waiting.pk)
+    assert all(rule.in_force.number == 1 for rule in active)
+    assert all(
+        rule.in_force.effect == rule.effect and rule.in_force.rule == str(rule.pk)
+        for rule in active
     )
 
 

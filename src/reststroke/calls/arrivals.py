@@ -17,6 +17,7 @@ from reststroke.models import (
     Call,
     Decision,
     Rule,
+    RuleVersion,
     Tool,
 )
 from reststroke.rights import (
@@ -157,23 +158,28 @@ def _has_budget(rule: Rule) -> bool:
 
     A rule in observation decides no call, so it takes no lock and has no budget.
     """
+    text = rule.in_force
     return (
-        rule.effect == Rule.Effect.ACCEPT
-        and rule.mode == Rule.Mode.ACTIVE
-        and rule.daily_budget is not None
+        text.effect == Rule.Effect.ACCEPT
+        and text.mode == Rule.Mode.ACTIVE
+        and text.daily_budget is not None
     )
 
 
 def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
     """Lock the "accept" rules that have a daily budget and count their use today.
 
-    Each such rule is read again under the lock, and that row replaces its first
-    read. So the text, the budget, the dates and the version that decide the call
-    come from one row (#192, #193), and the budget is the one in force at the
-    lock (#131).
+    Each such rule is read again under the lock, with no join, and that row
+    replaces its first read. Its version in force is then read in one more query,
+    after the lock: a join in the lock query could pair the rule row from after a
+    concurrent activation with the version row from before it, because under
+    Read Committed a locked row is checked again but the joined rows are not. So
+    the text, the budget, the dates and the version that decide the call come
+    from the version in force at the lock (#192, #193, #131).
 
     Args:
-        rules: The rules of the tool, in pk order, read with no lock.
+        rules: The rules of the tool, in pk order, each with its version in
+            force, read with no lock.
 
     Returns:
         The rules to evaluate, and the pks of those whose budget is used up
@@ -186,8 +192,15 @@ def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
         rule.pk: rule
         for rule in Rule.objects.select_for_update().filter(pk__in=pks).order_by("pk")
     }
+    versions = RuleVersion.objects.in_bulk(
+        [rule.in_force_id for rule in locked.values()]
+    )
+    for rule in locked.values():
+        rule.in_force = versions[rule.in_force_id]
     rules = [locked.get(rule.pk, rule) for rule in rules]
-    budgets = {rule.pk: rule.daily_budget for rule in rules if _has_budget(rule)}
+    budgets = {
+        rule.pk: rule.in_force.daily_budget for rule in rules if _has_budget(rule)
+    }
     counts = {
         row["rule"]: row["n"]
         for row in Decision.objects.filter(
@@ -336,7 +349,11 @@ def receive_call(
     rules = (
         []
         if found_tool is None
-        else list(Rule.objects.filter(tool=found_tool).order_by("pk"))
+        else list(
+            Rule.objects.filter(tool=found_tool, in_force__isnull=False)
+            .select_related("in_force")
+            .order_by("pk")
+        )
     )
     with transaction.atomic():
         if is_too_deep(call_arguments):
@@ -436,7 +453,7 @@ def receive_call(
         call.save()
         cited = "" if outcome.rule is None else str(outcome.rule.pk)
         # The cited rule is the evaluated row, so its version is the text that decided.
-        cited_version = None if outcome.rule is None else outcome.rule.version or None
+        cited_version = None if outcome.rule is None else outcome.rule.in_force.number
         if call.status == CallStatus.ACCEPTED:
             Decision.objects.create(
                 call=call,
@@ -468,7 +485,7 @@ def receive_call(
                 old_status=call.status,
                 new_status=call.status,
                 rule=str(rule.pk),
-                rule_version=rule.version or None,
+                rule_version=rule.in_force.number,
                 reason_code=code,
             )
     return call
