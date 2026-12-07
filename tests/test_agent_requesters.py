@@ -295,20 +295,20 @@ def person_leaves_the_group_from_the_group(agent, requester, listed, admin_clien
 
 
 LEAVING = [
-    (True, leave_the_list_as_person),
-    (True, leave_the_list_in_the_admin),
-    (False, group_leaves_the_list),
-    (False, group_is_deleted),
-    (False, person_leaves_the_group),
-    (False, person_leaves_the_group_from_the_group),
+    ("person", True, leave_the_list_as_person),
+    ("admin-form", True, leave_the_list_in_the_admin),
+    ("group-off", False, group_leaves_the_list),
+    ("group-deleted", False, group_is_deleted),
+    ("leaves", False, person_leaves_the_group),
+    ("reverse", False, person_leaves_the_group_from_the_group),
 ]
-LEAVING_IDS = [
-    "person",
-    "admin-form",
-    "group-off",
-    "group-deleted",
-    "leaves",
-    "reverse",
+LEAVING_CASES = [
+    pytest.param("pending", as_person, leave, id=f"pending-{name}")
+    for name, as_person, leave in LEAVING
+] + [
+    pytest.param(
+        "accepted", True, leave_the_list_in_the_admin, id="accepted-admin-form"
+    )
 ]
 
 
@@ -320,8 +320,7 @@ def list_the_requester(agent, requester, listed, as_person):
         requester.groups.add(listed)
 
 
-@pytest.mark.parametrize(("as_person", "leave"), LEAVING, ids=LEAVING_IDS)
-@pytest.mark.parametrize("state", ["pending", "accepted"])
+@pytest.mark.parametrize(("state", "as_person", "leave"), LEAVING_CASES)
 def test_the_open_calls_of_a_requester_who_leaves_the_list_are_refused_for_good(
     tools, agent, admin_client, state, as_person, leave
 ):
@@ -366,12 +365,9 @@ def test_the_open_calls_of_a_requester_who_leaves_the_list_are_refused_for_good(
         assert untouched.audit_entries.count() == 1
 
 
-@pytest.mark.parametrize("state", ["pending", "accepted"])
 def test_a_requester_who_is_listed_again_does_not_get_the_refused_call_back(
-    tools, agent, state
+    tools, agent
 ):
-    if state == "pending":
-        Rule.objects.all().delete()
     requester = make_requester(tools)
     call = Call.objects.get(pk=arrive().json()["call"])
 

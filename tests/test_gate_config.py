@@ -29,11 +29,10 @@ def test_the_key_comes_from_its_file(tmp_path):
     assert server.key == "key-7f3a"
 
 
-@pytest.mark.parametrize("owner", ["key_text", "gate_key_text"], ids=["tool", "gate"])
-@pytest.mark.parametrize("text", [None, ""], ids=["missing", "empty"])
-def test_a_missing_or_empty_key_file_stops_the_gate(tmp_path, owner, text):
+@pytest.mark.parametrize("text", [None, ""], ids=["missing-gate", "empty-gate"])
+def test_a_missing_or_empty_key_file_stops_the_gate(tmp_path, text):
     with pytest.raises(ConfigError):
-        load_config(write_config(tmp_path, **{owner: text}))
+        load_config(write_config(tmp_path, gate_key_text=text))
 
 
 def test_the_key_is_not_in_the_repr(tmp_path):

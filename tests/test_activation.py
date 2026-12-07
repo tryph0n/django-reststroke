@@ -699,42 +699,33 @@ def written_by_sentence(author):
     ) % {"author": author}
 
 
-def test_the_author_who_is_not_a_superuser_sees_that_a_second_person_activates(
-    tool, writer
+@pytest.mark.parametrize(
+    ("author", "viewer", "second_person", "alone", "sentence", "button"),
+    [
+        ("writer", "writer", True, False, False, False),
+        ("writer", "second_writer", False, False, True, True),
+        ("admin_user", "admin_user", False, True, True, True),
+    ],
+    ids=["author-not-superuser", "second-person", "superuser-author"],
+)
+def test_the_activation_page_tells_each_viewer_who_activates_and_offers_the_button_to_who_may(
+    request, tool, author, viewer, second_person, alone, sentence, button
 ):
-    rule = waiting_rule(tool, writer)
+    author = request.getfixturevalue(author)
+    viewer = request.getfixturevalue(viewer)
+    rule = waiting_rule(tool, author)
 
-    page = activation_page(writer, rule)
+    page = activation_page(viewer, rule)
 
-    assert gettext("You wrote this text: a second person must activate it.") in page
-    assert gettext("You activate this rule alone; the audit records it.") not in page
-    assert "tant que vous ne l" not in page
-    assert written_by_sentence(writer) not in page
-    assert 'class="default"' not in page
-
-
-def test_a_second_person_still_sees_the_activate_button(tool, writer, second_writer):
-    rule = waiting_rule(tool, writer)
-
-    page = activation_page(second_writer, rule)
-
-    assert 'class="default"' in page
-    assert written_by_sentence(writer) in page
-    assert gettext("You wrote this text: a second person must activate it.") not in page
-    assert gettext("You activate this rule alone; the audit records it.") not in page
-
-
-def test_a_superuser_author_sees_that_they_activate_alone_with_the_button(
-    tool, admin_client, admin_user
-):
-    rule = waiting_rule(tool, admin_user)
-
-    page = admin_client.get(admin_url("activate", rule.pk)).content.decode()
-
-    assert gettext("You activate this rule alone; the audit records it.") in page
-    assert written_by_sentence(admin_user) in page
-    assert gettext("You wrote this text: a second person must activate it.") not in page
-    assert 'class="default"' in page
+    second_person_text = gettext(
+        "You wrote this text: a second person must activate it."
+    )
+    alone_text = gettext("You activate this rule alone; the audit records it.")
+    assert (second_person_text in page) is second_person
+    assert (alone_text in page) is alone
+    assert (written_by_sentence(author) in page) is sentence
+    assert ('class="default"' in page) is button
+    assert ("tant que vous ne l" in page) is sentence
 
 
 def test_the_activation_page_shows_the_sentence_on_the_author_once_in_french(

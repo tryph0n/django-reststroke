@@ -94,6 +94,11 @@ def remote(remote_tool):
 
 
 @pytest.fixture
+def inactive(deciders):
+    return make_user("inactive", deciders, is_active=False)
+
+
+@pytest.fixture
 def call(requester, tool):
     agent = Agent.objects.create(name="agent")
     session = AgentSession.objects.create(agent=agent, reference="session-1")
@@ -166,29 +171,18 @@ def test_an_audit_entry_that_cannot_be_written_cancels_the_decision(
     assert not AuditEntry.objects.exists()
 
 
-def test_a_user_with_no_group_is_refused(call, requester):
+@pytest.mark.parametrize(
+    "name",
+    ["requester", "other", "remote", "inactive"],
+    ids=["no-group", "other-tool", "other-server", "inactive-member"],
+)
+def test_a_user_with_no_right_on_the_tool_is_refused(call, request, name):
+    user = request.getfixturevalue(name)
     before = stored(call)
     with pytest.raises(DecisionRefused) as refused:
-        decide(call, requester, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+        decide(call, user, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     assert refused.value.reason_code == NO_RIGHT_TO_DECIDE
-    assert_refused_without_change(call, requester, NO_RIGHT_TO_DECIDE, before)
-
-
-@pytest.mark.parametrize("outcome", [Decision.Outcome.ACCEPTED])
-def test_a_right_on_another_tool_is_refused(call, other, outcome):
-    before = stored(call)
-    with pytest.raises(DecisionRefused) as refused:
-        decide(call, other, outcome, fingerprint=call.fingerprint)
-    assert refused.value.reason_code == NO_RIGHT_TO_DECIDE
-    assert_refused_without_change(call, other, NO_RIGHT_TO_DECIDE, before)
-
-
-def test_a_right_on_the_same_tool_name_of_another_server_is_refused(call, remote):
-    before = stored(call)
-    with pytest.raises(DecisionRefused) as refused:
-        decide(call, remote, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
-    assert refused.value.reason_code == NO_RIGHT_TO_DECIDE
-    assert_refused_without_change(call, remote, NO_RIGHT_TO_DECIDE, before)
+    assert_refused_without_change(call, user, NO_RIGHT_TO_DECIDE, before)
 
 
 def test_a_second_decision_is_already_decided(call, decider, second_decider):
@@ -241,15 +235,6 @@ def test_a_superuser_with_no_group_decides(call):
     )
     assert decision.decided_by == superuser
     assert Call.objects.get(pk=call.pk).status == CallStatus.ACCEPTED
-
-
-def test_an_inactive_member_is_refused(call, deciders):
-    inactive = make_user("inactive", deciders, is_active=False)
-    before = stored(call)
-    with pytest.raises(DecisionRefused) as refused:
-        decide(call, inactive, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
-    assert refused.value.reason_code == NO_RIGHT_TO_DECIDE
-    assert_refused_without_change(call, inactive, NO_RIGHT_TO_DECIDE, before)
 
 
 @pytest.mark.parametrize("who", ["superuser"])

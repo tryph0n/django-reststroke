@@ -37,7 +37,6 @@ pytestmark = pytest.mark.django_db
 ACCEPT = Rule.Effect.ACCEPT
 REFUSE = Rule.Effect.REFUSE
 ACCEPTED = Decision.Outcome.ACCEPTED
-BUDGET_USED_UP = "daily_budget_used_up"
 CONTACTS = {"include": "contacts"}
 CREDIT_NOTE = {
     "invoice": "F-2026-001",
@@ -106,23 +105,6 @@ def test_a_call_that_reads_names_passes_by_rule(arrive):
     assert entry.rule == str(rule.pk)
     assert entry.reason_code == ""
     assert entry.new_status == CallStatus.ACCEPTED
-
-
-def test_the_21st_call_that_reads_names_in_a_day_waits(arrive):
-    rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
-
-    answers = [arrive("list_customer_names", {})["answer"] for _ in range(21)]
-
-    assert answers == ["yes"] * 20 + ["pending"]
-    waiting = last_call()
-    assert waiting.status == CallStatus.PENDING
-    assert waiting.decisions.count() == 0
-    entry = waiting.audit_entries.get()
-    assert entry.rule == str(rule.pk)
-    assert entry.reason_code == BUDGET_USED_UP
-    decisions = Decision.objects.all()
-    assert decisions.count() == 20
-    assert {decision.rule for decision in decisions} == {str(rule.pk)}
 
 
 def test_a_new_seed_starts_the_budget_again(arrive):

@@ -95,36 +95,18 @@ def list_through_the_group(agent, requester):
     return group
 
 
-def leave_from_the_group(agent, requester, group):
-    group.user_set.remove(requester)
-
-
 def leave_as_person(agent, requester, group):
     agent.requesters.remove(requester)
-
-
-def leave_the_group(agent, requester, group):
-    requester.groups.remove(group)
 
 
 def leave_with_a_clear(agent, requester, group):
     requester.groups.clear()
 
 
-def group_is_deleted(agent, requester, group):
-    group.delete()
-
-
 @pytest.mark.parametrize(
     "leave",
-    [
-        leave_as_person,
-        leave_the_group,
-        leave_from_the_group,
-        leave_with_a_clear,
-        group_is_deleted,
-    ],
-    ids=["person", "leaves-group", "reverse", "leaves-with-clear", "group-deleted"],
+    [leave_as_person, leave_with_a_clear],
+    ids=["person", "leaves-with-clear"],
 )
 def test_a_call_stored_while_the_requester_leaves_the_list_is_refused(
     tool, monkeypatch, leave

@@ -160,24 +160,20 @@ def test_an_ask_rule_waits_for_a_person(gate, known, tool):
     assert later(gate, call)["answer"] == "yes"
 
 
-@pytest.mark.parametrize("accept_first", [True])
-def test_refuse_wins_over_accept(gate, known, tool, accept_first):
+@pytest.mark.parametrize(
+    ("effect", "answer"),
+    [(REFUSE, "no"), (ASK, "pending")],
+    ids=["refuse", "ask"],
+)
+def test_a_refuse_or_ask_rule_wins_over_an_accept_rule(
+    gate, known, tool, effect, answer
+):
     rule_in_force(tool, ACCEPT)
-    refuse = rule_in_force(tool, REFUSE)
+    winner = rule_in_force(tool, effect)
 
-    assert arrive(gate)["answer"] == "no"
+    assert arrive(gate)["answer"] == answer
 
-    assert only_entry(Call.objects.get()).rule == str(refuse.pk)
-
-
-@pytest.mark.parametrize("accept_first", [True])
-def test_ask_wins_over_accept(gate, known, tool, accept_first):
-    rule_in_force(tool, ACCEPT)
-    ask = rule_in_force(tool, ASK)
-
-    assert arrive(gate)["answer"] == "pending"
-
-    assert only_entry(Call.objects.get()).rule == str(ask.pk)
+    assert only_entry(Call.objects.get()).rule == str(winner.pk)
 
 
 def test_no_rule_waits_for_a_person_who_has_the_right(gate, known, tool, other_tool):

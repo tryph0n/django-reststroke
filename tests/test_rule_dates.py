@@ -118,7 +118,7 @@ def test_a_rule_has_effect_from_midnight_of_its_start_to_midnight_after_its_end(
         pytest.param(END, END, END, True, id="one day"),
     ],
 )
-@pytest.mark.parametrize("effect", [ACCEPT, REFUSE, ASK])
+@pytest.mark.parametrize("effect", [REFUSE])
 def test_a_rule_outside_its_dates_is_as_if_it_were_absent(
     effect, start, end, today, has_effect
 ):

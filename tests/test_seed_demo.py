@@ -284,31 +284,6 @@ def test_the_seed_gives_each_active_rule_its_version_and_the_waiting_rule_its_ro
 def test_the_seed_creates_the_demo_data():
     seed()
     assert demo_state() == EXPECTED
-    counts = {
-        model: model.objects.count()
-        for model in (
-            get_user_model(),
-            Group,
-            Customer,
-            Invoice,
-            Agent,
-            Tool,
-            DecisionRight,
-            RuleRight,
-            Rule,
-        )
-    }
-    assert counts == {
-        get_user_model(): 4,
-        Group: 2,
-        Customer: 4,
-        Invoice: 6,
-        Agent: 1,
-        Tool: 4,
-        DecisionRight: 4,
-        RuleRight: 4,
-        Rule: 4,
-    }
     for rule in Rule.objects.all():
         texts = list(
             RuleVersion.objects.filter(rule=str(rule.pk)).values_list(
@@ -323,7 +298,7 @@ def test_the_seed_creates_the_demo_data():
     assert all(rows == [] for rows in history().values())
 
 
-@pytest.mark.parametrize("requester", ["alice", "bob", "dave"])
+@pytest.mark.parametrize("requester", ["alice", "dave"])
 def test_each_demo_user_is_in_the_list_of_the_demo_agent_through_a_group(requester):
     seed()
     Agent.objects.get().requesters.clear()

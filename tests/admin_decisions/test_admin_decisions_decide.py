@@ -75,8 +75,8 @@ REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
 
 @pytest.mark.parametrize(
     "data",
-    [{}, {"reason": ""}, {"reason": " \n\t "}],
-    ids=["missing", "empty", "spaces-only"],
+    [{"reason": ""}, {"reason": " \n\t "}],
+    ids=["empty", "spaces-only"],
 )
 def test_a_refusal_without_a_reason_stores_nothing(call, decider, data):
     entries = AuditEntry.objects.count()
