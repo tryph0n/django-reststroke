@@ -1,9 +1,10 @@
 """Readers for environment variables, used by the demo settings.
 
 Each helper reads one variable and converts it to a Python type. The caller
-passes the variable name: ``config/settings.py`` stays the one place that
-names the variables the demo reads, so ``.env.example`` can be checked
-against a single file.
+passes the variable name. ``config/settings.py`` names most of the variables
+the demo reads, but not all: the tool server (``demo_tools``) runs outside
+Django and reads its own variables, and ``demo_tools_account`` reads the
+password of its database account.
 """
 
 import os

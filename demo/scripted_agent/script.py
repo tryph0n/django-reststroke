@@ -10,7 +10,10 @@ from dataclasses import dataclass
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 
-from reststroke.gate.server import ANSWER_TOOL, META_PREFIX
+# The published names of the gate (doc/reference/public-api.md): an agent knows
+# only these, so the script does not import them from the gate.
+ANSWER_TOOL = "reststroke-answer"
+META_PREFIX = "io.github.tryph0n.reststroke/"
 
 logger = logging.getLogger(__name__)
 
