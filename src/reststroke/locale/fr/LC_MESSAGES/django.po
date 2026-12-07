@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 17:43+0000\n"
+"POT-Creation-Date: 2026-12-07 18:25+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -328,30 +328,6 @@ msgctxt "rule"
 msgid "Observation"
 msgstr "Observation"
 
-msgid "effect in force"
-msgstr "effet en vigueur"
-
-msgid "argument name in force"
-msgstr "nom de l'argument en vigueur"
-
-msgid "argument value in force"
-msgstr "valeur de l'argument en vigueur"
-
-msgid "daily budget in force"
-msgstr "budget quotidien en vigueur"
-
-msgid "start date in force"
-msgstr "date de début en vigueur"
-
-msgid "end date in force"
-msgstr "date de fin en vigueur"
-
-msgid "mode in force"
-msgstr "mode en vigueur"
-
-msgid "version in force"
-msgstr "version en vigueur"
-
 msgid "effect"
 msgstr "effet"
 
@@ -408,6 +384,39 @@ msgstr ""
 "En observation, la règle ne change la réponse à aucun appel : l'audit note "
 "ce qu'elle aurait donné."
 
+msgid "A value needs the name of an argument."
+msgstr "Une valeur demande le nom d'un argument."
+
+msgid "Only an \"accept\" rule has a daily budget."
+msgstr "Seule une règle « Accepter » a un budget quotidien."
+
+msgid "The end date cannot be before the start date."
+msgstr "La date de fin ne peut pas précéder la date de début."
+
+msgid "effect in force"
+msgstr "effet en vigueur"
+
+msgid "argument name in force"
+msgstr "nom de l'argument en vigueur"
+
+msgid "argument value in force"
+msgstr "valeur de l'argument en vigueur"
+
+msgid "daily budget in force"
+msgstr "budget quotidien en vigueur"
+
+msgid "start date in force"
+msgstr "date de début en vigueur"
+
+msgid "end date in force"
+msgstr "date de fin en vigueur"
+
+msgid "mode in force"
+msgstr "mode en vigueur"
+
+msgid "version in force"
+msgstr "version en vigueur"
+
 msgid "author of the waiting text"
 msgstr "auteur du texte en attente"
 
@@ -423,19 +432,10 @@ msgstr "Active, une modification attend"
 msgid "Active"
 msgstr "Active"
 
-msgid "A value needs the name of an argument."
-msgstr "Une valeur demande le nom d'un argument."
-
 msgid "A tool marked \"sends data out\" cannot have an \"accept\" rule."
 msgstr ""
 "Un outil marqué « envoie des données à l’extérieur » ne peut pas avoir de "
 "règle « Accepter »."
-
-msgid "Only an \"accept\" rule has a daily budget."
-msgstr "Seule une règle « Accepter » a un budget quotidien."
-
-msgid "The end date cannot be before the start date."
-msgstr "La date de fin ne peut pas précéder la date de début."
 
 msgid "person who activated"
 msgstr "personne qui a activé"
@@ -457,6 +457,12 @@ msgstr "version"
 
 msgid "rule versions"
 msgstr "versions de règle"
+
+msgid "waiting rule text"
+msgstr "texte de règle en attente"
+
+msgid "waiting rule texts"
+msgstr "textes de règle en attente"
 
 msgid "server"
 msgstr "serveur"

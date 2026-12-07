@@ -6,7 +6,7 @@ names them without a prefix, so a change in the way that a rule stores its
 text changes this module, not the tests.
 """
 
-from reststroke.models import Rule, RuleVersion
+from reststroke.models import Rule, RuleVersion, WaitingRuleText
 from reststroke.rules.activations import activate_rule
 
 TEXT_FIELDS = (
@@ -56,7 +56,8 @@ def rule_in_force(
         **fields,
         **{f"proposed_{name}": value for name, value in fields.items()},
     )
-    RuleVersion.objects.create(rule=str(rule.pk), number=1, **fields)
+    rule.in_force = RuleVersion.objects.create(rule=str(rule.pk), number=1, **fields)
+    rule.save(update_fields=["in_force"])
     return rule
 
 
@@ -116,10 +117,9 @@ def activate(rule, user, **seen):
 
 def check_waiting_text(tool, effect, **text):
     """Run the validation of a waiting text on ``tool``; raise ``ValidationError``."""
-    fields = rule_text(effect, **text)
-    Rule(
-        tool=tool, **{f"proposed_{name}": value for name, value in fields.items()}
-    ).full_clean()
+    WaitingRuleText(rule=Rule(tool=tool), **rule_text(effect, **text)).full_clean(
+        exclude=["rule", "author"]
+    )
 
 
 def text_in_force(rule):

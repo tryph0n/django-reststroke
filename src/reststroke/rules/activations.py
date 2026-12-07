@@ -78,6 +78,19 @@ def activate_rule(
         locked.mode = locked.proposed_mode
         locked.proposed_by = None
         locked.version += 1
+        version = RuleVersion.objects.create(
+            rule=str(locked.pk),
+            number=locked.version,
+            effect=locked.effect,
+            argument=locked.argument,
+            value=locked.value,
+            daily_budget=locked.daily_budget,
+            start_date=locked.start_date,
+            end_date=locked.end_date,
+            mode=locked.mode,
+            author_id=author_id,
+        )
+        locked.in_force = version
         locked.save(
             update_fields=[
                 "effect",
@@ -89,19 +102,8 @@ def activate_rule(
                 "mode",
                 "proposed_by",
                 "version",
+                "in_force",
             ]
-        )
-        RuleVersion.objects.create(
-            rule=str(locked.pk),
-            number=locked.version,
-            effect=locked.effect,
-            argument=locked.argument,
-            value=locked.value,
-            daily_budget=locked.daily_budget,
-            start_date=locked.start_date,
-            end_date=locked.end_date,
-            mode=locked.mode,
-            author_id=author_id,
         )
         return RuleActivation.objects.create(
             rule=str(locked.pk),

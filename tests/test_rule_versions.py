@@ -79,6 +79,7 @@ def test_each_activation_adds_a_version_and_the_audit_cites_the_one_that_decided
     gate, known, tool, people
 ):
     rule = waiting_rule(tool)
+    assert Rule.objects.get().in_force is None
     first = propose_and_activate(rule, people, ACCEPT)
     first_call = arrive(gate, 1)
 
@@ -100,6 +101,7 @@ def test_each_activation_adds_a_version_and_the_audit_cites_the_one_that_decided
     assert first_call.decisions.get().rule_version == 1
     assert refused_call.decisions.get().rule_version == 2
     assert Rule.objects.get().version == 2
+    assert Rule.objects.get().in_force == RuleVersion.objects.get(number=2)
 
 
 def test_a_text_in_force_written_outside_an_activation_is_cited_with_no_version(

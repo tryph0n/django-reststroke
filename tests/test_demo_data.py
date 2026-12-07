@@ -272,7 +272,7 @@ def test_the_instruction_call_waits_for_a_person(arrive):
     send_message = Tool.objects.get(server="billing", name="send_message")
     with pytest.raises(ValidationError) as invalid:
         check_waiting_text(send_message, ACCEPT)
-    assert "proposed_effect" in invalid.value.message_dict
+    assert "effect" in invalid.value.message_dict
 
 
 def test_bob_accepts_a_credit_note_in_the_admin_and_it_passes_once(arrive, gate):

@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
@@ -212,7 +214,7 @@ def test_an_accept_rule_on_a_marked_tool_is_not_saved(client, writer, tool):
     tool.save()
     with pytest.raises(ValidationError) as error:
         check_waiting_text(tool, "accept")
-    assert "proposed_effect" in error.value.error_dict
+    assert "effect" in error.value.error_dict
     client.force_login(writer)
     response = client.post(_url("add"), rule_form(tool))
     assert response.status_code == 200
@@ -248,7 +250,7 @@ def test_without_the_right_the_budget_cannot_be_changed(client, other_writer, to
 def test_a_budget_needs_an_accept_rule(client, writer, tool, effect):
     with pytest.raises(ValidationError) as error:
         check_waiting_text(tool, effect, daily_budget=5)
-    assert "proposed_daily_budget" in error.value.error_dict
+    assert "daily_budget" in error.value.error_dict
     client.force_login(writer)
     response = client.post(_url("add"), rule_form(tool, effect, daily_budget=5))
     assert response.status_code == 200
@@ -263,6 +265,17 @@ def test_a_budget_needs_an_accept_rule(client, writer, tool, effect):
     assert response.status_code == 200
     rule.refresh_from_db()
     assert waiting_text(rule)["effect"] == Rule.Effect.ACCEPT
+
+
+def test_an_end_date_before_the_start_date_is_refused(tool):
+    with pytest.raises(ValidationError) as error:
+        check_waiting_text(
+            tool, "refuse", start_date=date(2026, 5, 2), end_date=date(2026, 5, 1)
+        )
+    assert list(error.value.error_dict) == ["end_date"]
+    check_waiting_text(
+        tool, "refuse", start_date=date(2026, 5, 1), end_date=date(2026, 5, 1)
+    )
 
 
 @pytest.mark.parametrize("effect", [Rule.Effect.REFUSE, Rule.Effect.ASK])

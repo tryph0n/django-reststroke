@@ -9,6 +9,110 @@ from reststroke.models.base import _AppendOnlyModel
 from reststroke.models.tools import Tool
 
 
+class RuleText(models.Model):
+    """The text of a rule: what it decides, on which calls, and when.
+
+    An abstract model for the seven fields that a version in force
+    (``RuleVersion``) and a waiting text (``WaitingRuleText``) both hold.
+    "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
+    person. An empty argument covers every call to the tool. Else the rule
+    covers the calls whose argument has this name and exactly this text. An
+    "accept" rule may have a daily budget: past it, each call waits for a
+    person. A rule may have a start date and an end date (#193): outside them
+    it has no effect. Both dates are included, and a day is a day of the
+    default time zone (``TIME_ZONE``), as for the daily budget. A rule in
+    "observation" mode (#194) changes the answer to no call: the audit records
+    what it would have given for each call that it matches.
+
+    This class defines no ``save()``, no ``delete()`` and no manager: with
+    several bases, Django takes such a name from the first base class that
+    has it, and it must not hide the append-only ones of ``RuleVersion``.
+    """
+
+    class Effect(models.TextChoices):
+        ACCEPT = "accept", pgettext_lazy("rule", "Accept")
+        REFUSE = "refuse", pgettext_lazy("rule", "Refuse")
+        ASK = "ask", pgettext_lazy("rule", "Ask a person")
+
+    class Mode(models.TextChoices):
+        ACTIVE = "active", pgettext_lazy("rule", "Active")
+        OBSERVATION = "observation", pgettext_lazy("rule", "Observation")
+
+    effect = models.CharField(_("effect"), max_length=16, choices=Effect.choices)
+    argument = models.CharField(
+        _("argument name"),
+        max_length=255,
+        blank=True,
+        help_text=_("Leave empty for a rule on every call to the tool."),
+    )
+    value = models.CharField(
+        _("argument value"),
+        max_length=255,
+        blank=True,
+        help_text=_("The rule covers a call whose argument is this exact text."),
+    )
+    daily_budget = models.PositiveIntegerField(
+        _("daily budget"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no limit. Past this number of calls accepted by this "
+            "rule since midnight (time zone of the host), each call waits for a "
+            "person."
+        ),
+    )
+    start_date = models.DateField(
+        _("start date"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no start. The rule has no effect before this day. "
+            "The day is a day of the time zone of the host, and it is included."
+        ),
+    )
+    end_date = models.DateField(
+        _("end date"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no end. The rule has no effect after this day. "
+            "The day is a day of the time zone of the host, and it is included."
+        ),
+    )
+    mode = models.CharField(
+        _("mode"),
+        max_length=16,
+        choices=Mode.choices,
+        default=Mode.ACTIVE,
+        help_text=_(
+            "In observation, the rule changes the answer to no call: the audit "
+            "records what it would have given."
+        ),
+    )
+
+    class Meta:
+        abstract = True
+
+    def clean(self) -> None:
+        """Refuse a value with no argument name, and a budget on a rule that does not accept.
+
+        Also refuse an end date before the start date.
+        """
+        errors = {}
+        if self.value and not self.argument:
+            errors["value"] = _("A value needs the name of an argument.")
+        if self.daily_budget is not None and self.effect != RuleText.Effect.ACCEPT:
+            errors["daily_budget"] = _('Only an "accept" rule has a daily budget.')
+        if (
+            self.start_date is not None
+            and self.end_date is not None
+            and self.end_date < self.start_date
+        ):
+            errors["end_date"] = _("The end date cannot be before the start date.")
+        if errors:
+            raise ValidationError(errors)
+
+
 class Rule(models.Model):
     """A rule that answers the calls to one tool with no person.
 
@@ -32,14 +136,8 @@ class Rule(models.Model):
     ``activations.activate_rule()`` writes the text in force.
     """
 
-    class Effect(models.TextChoices):
-        ACCEPT = "accept", pgettext_lazy("rule", "Accept")
-        REFUSE = "refuse", pgettext_lazy("rule", "Refuse")
-        ASK = "ask", pgettext_lazy("rule", "Ask a person")
-
-    class Mode(models.TextChoices):
-        ACTIVE = "active", pgettext_lazy("rule", "Active")
-        OBSERVATION = "observation", pgettext_lazy("rule", "Observation")
+    Effect = RuleText.Effect
+    Mode = RuleText.Mode
 
     tool = models.ForeignKey(
         Tool,
@@ -88,6 +186,14 @@ class Rule(models.Model):
     )
     version = models.PositiveIntegerField(
         _("version in force"), default=0, editable=False
+    )
+    in_force = models.ForeignKey(
+        "RuleVersion",
+        on_delete=models.PROTECT,
+        null=True,
+        editable=False,
+        related_name="+",
+        verbose_name=_("version in force"),
     )
     proposed_effect = models.CharField(
         _("effect"), max_length=16, choices=Effect.choices
@@ -253,7 +359,7 @@ class RuleActivation(_AppendOnlyModel):
         return f"#{self.pk}"
 
 
-class RuleVersion(_AppendOnlyModel):
+class RuleVersion(RuleText, _AppendOnlyModel):
     """A text of a rule that was in force: one version, kept for the audit (#192).
 
     Versions are only added: the model refuses a change and a deletion, as the
@@ -268,15 +374,6 @@ class RuleVersion(_AppendOnlyModel):
     created_at = models.DateTimeField(_("time"), default=timezone.now)
     rule = models.CharField(_("rule"), max_length=255)
     number = models.PositiveIntegerField(_("version"))
-    effect = models.CharField(_("effect"), max_length=16, choices=Rule.Effect.choices)
-    argument = models.CharField(_("argument name"), max_length=255, blank=True)
-    value = models.CharField(_("argument value"), max_length=255, blank=True)
-    daily_budget = models.PositiveIntegerField(_("daily budget"), null=True, blank=True)
-    start_date = models.DateField(_("start date"), null=True, blank=True)
-    end_date = models.DateField(_("end date"), null=True, blank=True)
-    mode = models.CharField(
-        _("mode"), max_length=16, choices=Rule.Mode.choices, default=Rule.Mode.ACTIVE
-    )
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -297,3 +394,57 @@ class RuleVersion(_AppendOnlyModel):
 
     def __str__(self) -> str:
         return f"{self.rule}.{self.number}"
+
+
+class WaitingRuleText(RuleText):
+    """The text of a rule that waits for a second person to activate it (#133).
+
+    A rule has at most one: the row exists while a text waits, and the
+    activation deletes it. ``author`` is the person who wrote it; PROTECT
+    keeps the row when a user is deleted, because the audit names the author
+    of each version.
+    """
+
+    rule = models.OneToOneField(
+        Rule,
+        on_delete=models.CASCADE,
+        related_name="waiting",
+        verbose_name=_("rule"),
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_waiting_rule_texts",
+        verbose_name=_("author of the waiting text"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        verbose_name = _("waiting rule text")
+        verbose_name_plural = _("waiting rule texts")
+
+    def __str__(self) -> str:
+        return f"{self.rule_id}: {self.effect}"
+
+    def clean(self) -> None:
+        """Also refuse "accept" on a tool marked "sends data out".
+
+        A rule with no tool yet passes, as does a text with no rule.
+        """
+        errors = {}
+        try:
+            super().clean()
+        except ValidationError as error:
+            errors = error.update_error_dict(errors)
+        rule = getattr(self, "rule", None)
+        if (
+            self.effect == RuleText.Effect.ACCEPT
+            and rule is not None
+            and rule.tool_id is not None
+            and rule.tool.sends_data_out
+        ):
+            errors["effect"] = [
+                _('A tool marked "sends data out" cannot have an "accept" rule.')
+            ]
+        if errors:
+            raise ValidationError(errors)
