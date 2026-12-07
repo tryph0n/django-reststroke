@@ -15,6 +15,7 @@ _ROUTES = (
     ("calls/<str:call_id>/", views.answer, "answer"),
     ("calls/<str:call_id>/forward/", views.forward, "forward"),
     ("calls/<str:call_id>/outcome/", views.outcome, "outcome"),
+    ("agents/check/", views.agent_check, "agent_check"),
     ("tools/", views.tools, "tools"),
     ("tools/refused/", views.tools_refused, "tools_refused"),
 )

@@ -16,7 +16,9 @@ from django.views.decorators.http import require_GET, require_POST
 
 from reststroke.calls.arrivals import (
     INVALID_CHARACTER,
+    UNKNOWN_AGENT,
     ArrivalError,
+    find_agent,
     public_reason,
     receive_call,
     refusal_of,
@@ -24,7 +26,7 @@ from reststroke.calls.arrivals import (
 from reststroke.calls.forwards import forward_call
 from reststroke.calls.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.models import Call
-from reststroke.statuses import CallStatus
+from reststroke.statuses import AGENT_DISABLED, CallStatus
 from reststroke.tools.definitions import forget_definitions, store_definitions
 from reststroke.utils import strict_json
 from reststroke.utils.codes import SHORT_CODE
@@ -233,6 +235,40 @@ def arrival(request: HttpRequest) -> JsonResponse:
     except ArrivalError as refused:
         return _error(refused.code, 400)
     return JsonResponse(_answer_body(call), status=201)
+
+
+@require_POST
+@sensitive_variables()
+def agent_check(request: HttpRequest) -> JsonResponse:
+    """Tell the gate whether the key of an agent is the key of an active agent.
+
+    The gate asks it on each HTTP request of an agent (#355). The body holds
+    the agent key, so an error report shows no local variable of this view
+    (#190). It stores no call, no session and no audit entry, and an active
+    key writes no log line. A refused key writes one WARNING line that never
+    holds the key. The flag is read with no lock: a check at the moment of the
+    disable can still answer "yes", and the next tool call is refused at
+    arrival.
+    """
+    if request.content_type != "application/json":
+        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+    try:
+        body = strict_json.loads(request.body)
+    except ValueError:
+        return _error(INVALID_JSON, 400)
+    if not isinstance(body, dict):
+        return _error(INVALID_JSON, 400)
+    key = body.get("agent_key")
+    if not isinstance(key, str) or not key:
+        return _error(INVALID_FIELD, 400, field="agent_key")
+    agent = find_agent(key)
+    if agent is None:
+        logger.warning("agent check refused: no agent has the key")
+        return _error(UNKNOWN_AGENT, 400)
+    if not agent.is_active:
+        logger.warning("agent check refused: the agent %r is disabled", agent.name)
+        return JsonResponse({"answer": "no", "reason": AGENT_DISABLED})
+    return JsonResponse({"answer": "yes"})
 
 
 @never_cache

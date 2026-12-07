@@ -224,16 +224,24 @@ class ArrivalError(Exception):
         super().__init__(code)
 
 
-def _agent_of_key(agent_key: str) -> Agent:
-    """Return the agent whose key hash is the hash of ``agent_key``.
+def find_agent(agent_key: str) -> Agent | None:
+    """Return the agent whose key hash is the hash of ``agent_key``, or ``None``.
 
-    Raise ``ArrivalError(UNKNOWN_AGENT)`` when no agent has it, with a log line
-    that names the attempt and not the key. A key with U+0000 or a surrogate
-    code point is unknown too: no key that reststroke makes has one.
+    A key with U+0000 or a surrogate code point is a key of no agent: no key
+    that reststroke makes has one. It writes no log line, so each caller says
+    what it refused.
     """
-    agent = None
-    if not has_unstorable(agent_key):
-        agent = Agent.objects.filter(key_hash=key_hash(agent_key)).first()
+    if has_unstorable(agent_key):
+        return None
+    return Agent.objects.filter(key_hash=key_hash(agent_key)).first()
+
+
+def _agent_of_key(agent_key: str) -> Agent:
+    """Return the agent of ``agent_key``, or raise ``ArrivalError(UNKNOWN_AGENT)``.
+
+    The error comes with a log line that names the attempt and not the key.
+    """
+    agent = find_agent(agent_key)
     if agent is None:
         logger.warning("arrival refused: no agent has the key of the call")
         raise ArrivalError(UNKNOWN_AGENT)
