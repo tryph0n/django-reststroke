@@ -13,7 +13,7 @@ from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
-from django.utils.text import format_lazy
+from django.utils.text import format_lazy, normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _ReadOnlyAdmin
@@ -61,6 +61,16 @@ class _ActivationForm(forms.Form):
         for name in RuleText.text_field_names():
             self.fields[name] = _activation_field(name)
 
+    def clean_texts(self) -> str:
+        """Return the texts with an LF for each line break, as a browser sends them.
+
+        A browser turns each line break of a form field into CR LF, also in a
+        hidden input, while the stored text has LF only. The compare with the
+        stored text then reads the same text on both sides; the stored text is
+        never changed.
+        """
+        return normalize_newlines(self.cleaned_data["texts"])
+
 
 def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
     """Return a row for each field of the text: label, both texts, hidden value."""
@@ -72,6 +82,8 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
         for value in (getattr(rule.in_force, name, None), waiting):
             if field.choices and value:
                 value = dict(field.flatchoices).get(value, value)
+            elif isinstance(value, bool):
+                value = _("Yes") if value else _("No")
             shown.append("" if value is None else value)
         if isinstance(waiting, date):
             waiting = waiting.isoformat()
@@ -124,6 +136,15 @@ class _RuleFormBase(forms.ModelForm):
             for name in RuleText.text_field_names()
             if f"{_WAITING_PREFIX}{name}" in self.cleaned_data
         }
+
+    def clean_waiting_texts(self) -> str:
+        """Return the texts with an LF for each line break.
+
+        A browser sends CR LF for each line break of a field, and a lone CR is
+        also a line break for a person, so the stored text has LF only and
+        the page and the rule read the same lines.
+        """
+        return normalize_newlines(self.cleaned_data["waiting_texts"])
 
     def clean(self) -> dict[str, Any]:
         """Check the waiting text as a whole, on the tool of the rule.

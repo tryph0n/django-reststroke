@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 20:19+0000\n"
+"POT-Creation-Date: 2026-12-08 00:02+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -52,6 +52,12 @@ msgstr "Vous avez écrit ce texte : une seconde personne doit l'activer."
 
 msgid "The waiting text changed. Read it again before you activate it."
 msgstr "Le texte en attente a changé. Relisez-le avant de l'activer."
+
+msgid "Yes"
+msgstr "Oui"
+
+msgid "No"
+msgstr "Non"
 
 #, python-brace-format
 msgid "{field} in force"
@@ -338,6 +344,14 @@ msgctxt "rule"
 msgid "Observation"
 msgstr "Observation"
 
+msgctxt "rule"
+msgid "Is exactly the value"
+msgstr "Est exactement la valeur"
+
+msgctxt "rule"
+msgid "Ends with one of the texts"
+msgstr "Se termine par l’un des textes"
+
 msgid "effect"
 msgstr "effet"
 
@@ -350,8 +364,44 @@ msgstr "Laisser vide pour une règle sur chaque appel de l'outil."
 msgid "argument value"
 msgstr "valeur de l'argument"
 
-msgid "The rule covers a call whose argument is this exact text."
-msgstr "La règle couvre un appel dont l'argument est exactement ce texte."
+msgid ""
+"The rule covers a call whose argument is this exact text. Leave it empty for "
+"the comparison \"ends with\", which uses the texts."
+msgstr ""
+"La règle couvre un appel dont l'argument est exactement ce texte. Laisser "
+"vide pour la comparaison « se termine par », qui utilise les textes."
+
+msgid "comparison"
+msgstr "comparaison"
+
+msgid ""
+"How the rule compares the argument: with the argument value, or with the "
+"texts."
+msgstr ""
+"Comment la règle compare l’argument : avec la valeur de l’argument, ou avec "
+"les textes."
+
+msgid "does not match"
+msgstr "ne correspond pas"
+
+msgid ""
+"Only for the comparison \"ends with\": the rule covers a call whose argument "
+"ends with none of the texts."
+msgstr ""
+"Seulement pour la comparaison « se termine par » : la règle couvre un appel "
+"dont l’argument ne se termine par aucun des textes."
+
+msgid "texts"
+msgstr "textes"
+
+msgid ""
+"Only for the comparison \"ends with\": one text on each line, for example "
+"@company.example. The case of the ASCII letters does not count. No line is "
+"empty."
+msgstr ""
+"Seulement pour la comparaison « se termine par » : un texte par ligne, par "
+"exemple @company.example. La casse des lettres ASCII ne compte pas. Aucune "
+"ligne n’est vide."
 
 msgid "daily budget"
 msgstr "budget quotidien"
@@ -402,6 +452,37 @@ msgstr "Seule une règle « Accepter » a un budget quotidien."
 
 msgid "The end date cannot be before the start date."
 msgstr "La date de fin ne peut pas précéder la date de début."
+
+msgid "Only the comparison \"ends with\" has texts."
+msgstr "Seule la comparaison « se termine par » a des textes."
+
+msgid "Only the comparison \"ends with\" can be \"does not match\"."
+msgstr ""
+"Seule la comparaison « se termine par » peut être « ne correspond pas »."
+
+msgid "The comparison \"ends with\" needs an argument name."
+msgstr "La comparaison « se termine par » a besoin d’un nom d’argument."
+
+msgid "The comparison \"ends with\" uses the texts, not the value."
+msgstr "La comparaison « se termine par » utilise les textes, pas la valeur."
+
+msgid "The comparison \"ends with\" cannot have the effect \"accept\"."
+msgstr ""
+"La comparaison « se termine par » ne peut pas avoir l’effet « Accepter »."
+
+msgid ""
+"The comparison \"ends with\" needs at least one text, and no text may be "
+"empty."
+msgstr ""
+"La comparaison « se termine par » a besoin d’au moins un texte, et aucun "
+"texte ne peut être vide."
+
+msgid ""
+"No text may start or end with a space, or hold a character that is not "
+"printable: a person cannot see it at the activation."
+msgstr ""
+"Aucun texte ne peut commencer ou finir par une espace, ni contenir un "
+"caractère non imprimable : une personne ne le voit pas à l’activation."
 
 msgid "rules"
 msgstr "règles"

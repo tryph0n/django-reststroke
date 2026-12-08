@@ -1,7 +1,8 @@
 """Helpers for the tests of rules: make, activate, check and read the text of a rule.
 
-The text of a rule is its seven fields: ``effect``, ``argument``, ``value``,
-``daily_budget``, ``start_date``, ``end_date`` and ``mode``. Every helper
+The text of a rule is its ten fields: ``effect``, ``argument``, ``value``,
+``daily_budget``, ``start_date``, ``end_date``, ``mode``, ``comparison``,
+``negated`` and ``texts``. Every helper
 names them without a prefix, so a change in the way that a rule stores its
 text changes this module, not the tests.
 """
@@ -22,6 +23,9 @@ TEXT_FIELDS = (
     "start_date",
     "end_date",
     "mode",
+    "comparison",
+    "negated",
+    "texts",
 )
 
 
@@ -33,6 +37,9 @@ def rule_text(
     start_date=None,
     end_date=None,
     mode=Rule.Mode.ACTIVE,
+    comparison=Rule.Comparison.EXACT,
+    negated=False,
+    texts="",
 ):
     """Return a text of a rule, with the defaults of a rule that matches every call."""
     return {
@@ -43,6 +50,9 @@ def rule_text(
         "start_date": start_date,
         "end_date": end_date,
         "mode": mode,
+        "comparison": comparison,
+        "negated": negated,
+        "texts": texts,
     }
 
 
@@ -101,12 +111,26 @@ def rule_form(
     start_date="",
     end_date="",
     mode="active",
+    comparison="exact",
+    negated=False,
+    texts="",
 ):
     """Return the data that the admin form of a rule takes, for an add or a change.
 
     A change takes no ``tool``: the form shows the tool and does not edit it.
     """
-    text = rule_text(effect, argument, value, daily_budget, start_date, end_date, mode)
+    text = rule_text(
+        effect,
+        argument,
+        value,
+        daily_budget,
+        start_date,
+        end_date,
+        mode,
+        comparison,
+        negated,
+        texts,
+    )
     data = {f"waiting_{name}": value for name, value in text.items()}
     if tool is not None:
         data["tool"] = tool.pk

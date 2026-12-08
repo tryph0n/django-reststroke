@@ -1,10 +1,11 @@
 """The answer of the rules of a tool to a call that arrives."""
 
+import string
 from collections.abc import Collection, Sequence
 from datetime import date
 from typing import NamedTuple
 
-from reststroke.models import Rule
+from reststroke.models import Rule, RuleText
 from reststroke.statuses import CallStatus
 
 # The reason that the gate gets when a rule refuses a call.
@@ -48,6 +49,18 @@ class _Result:
     FAILURE = "failure"
 
 
+_ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
+
+
+def _matches(text: RuleText, value: str) -> bool:
+    if text.comparison == RuleText.Comparison.EXACT:
+        return value == text.value
+    ends = value.translate(_ASCII_LOWER).endswith(
+        tuple(line.translate(_ASCII_LOWER) for line in text.text_lines())
+    )
+    return ends != text.negated
+
+
 def _result(rule: Rule, arguments: dict[str, object]) -> str:
     text = rule.in_force
     if not text.argument:
@@ -57,7 +70,7 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
     value = arguments[text.argument]
     if not isinstance(value, str):
         return _Result.FAILURE
-    return _Result.MATCH if value == text.value else _Result.NO_MATCH
+    return _Result.MATCH if _matches(text, value) else _Result.NO_MATCH
 
 
 def _in_dates(rule: Rule, today: date) -> bool:

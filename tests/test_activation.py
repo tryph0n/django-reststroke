@@ -262,6 +262,9 @@ def test_an_activation_with_nothing_waiting_is_refused(tool, writer, second_writ
         pytest.param({"start_date": date(2026, 7, 11)}, id="start_date"),
         pytest.param({"end_date": date(2026, 7, 13)}, id="end_date"),
         pytest.param({"mode": "observation"}, id="mode"),
+        pytest.param({"comparison": "ends_with"}, id="comparison"),
+        pytest.param({"negated": True}, id="negated"),
+        pytest.param({"texts": "@company.example"}, id="texts"),
         pytest.param({"start_date": None, "end_date": None}, id="dates omitted"),
         pytest.param({"mode": MISSING}, id="a missing field"),
         pytest.param({"colour": "red"}, id="an unknown field"),
@@ -588,13 +591,7 @@ def page_messages(response):
 
 def hidden_fields(rule):
     text = waiting_text(rule)
-    return {
-        "effect": text["effect"],
-        "argument": text["argument"],
-        "value": text["value"],
-        "daily_budget": text["daily_budget"] or "",
-        "mode": text["mode"],
-    }
+    return {name: "" if value is None else value for name, value in text.items()}
 
 
 def test_a_new_rule_decides_after_a_second_person_activates_it(
