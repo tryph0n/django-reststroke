@@ -1,6 +1,9 @@
+import json
+import logging
+
 import pytest
 
-from reststroke.gate.config import ConfigError, load_config
+from reststroke.gate.config import ConfigError, SignInConfig, load_config
 
 
 def write_config(tmp_path, key_text="key-7f3a\n", gate_key_text="gate-9c2e\n"):
@@ -107,3 +110,96 @@ def test_a_bad_allowed_hosts_stops_the_gate(tmp_path, value):
     path.write_text(f"allowed_hosts = {value}\n" + path.read_text())
     with pytest.raises(ConfigError, match="config: 'allowed_hosts'"):
         load_config(path)
+
+
+MISSING = object()
+
+SIGN_IN = {
+    "issuer": "https://idp.example/realms/a",
+    "jwks_url": "https://idp.example/realms/a/certs",
+    "audience": "reststroke-gate",
+    "resource_url": "https://gate.example/mcp",
+    "requester_claim": "preferred_username",
+    "client_ids": ["agent-program"],
+}
+
+
+def sign_in_config(tmp_path, **changes):
+    values = {**SIGN_IN, **changes}
+    lines = [
+        f"{key} = {json.dumps(value)}"
+        for key, value in values.items()
+        if value is not MISSING
+    ]
+    path = write_config(tmp_path)
+    path.write_text(path.read_text() + "[sign_in]\n" + "\n".join(lines) + "\n")
+    return path
+
+
+def test_a_full_sign_in_table_is_read(tmp_path):
+    config = load_config(sign_in_config(tmp_path))
+    assert config.sign_in == SignInConfig(
+        issuer="https://idp.example/realms/a",
+        jwks_url="https://idp.example/realms/a/certs",
+        audience="reststroke-gate",
+        resource_url="https://gate.example/mcp",
+        requester_claim="preferred_username",
+        client_ids=("agent-program",),
+    )
+
+
+def test_no_sign_in_table_leaves_sign_in_off(tmp_path):
+    assert load_config(write_config(tmp_path)).sign_in is None
+
+
+@pytest.mark.parametrize("key", list(SIGN_IN))
+def test_a_missing_sign_in_key_stops_the_gate(tmp_path, key):
+    with pytest.raises(ConfigError, match=rf"config: \[sign_in\]: '{key}'"):
+        load_config(sign_in_config(tmp_path, **{key: MISSING}))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"issuer": ""},
+        {"client_ids": []},
+        {"client_ids": "app"},
+        {"client_ids": [""]},
+        {"resource_url": "gate.example/mcp"},
+        {"resource_url": "ftp://gate.example/mcp"},
+        {"resource_url": "https://gate.example/mcp#part"},
+        {"issuer": "http://[::1"},
+        {"issuer": "http://h:99999999/a"},
+    ],
+    ids=[
+        "empty-issuer",
+        "no-client-ids",
+        "client-ids-string",
+        "empty-client-id",
+        "no-scheme",
+        "ftp-scheme",
+        "fragment",
+        "bad-bracket",
+        "port-out-of-range",
+    ],
+)
+def test_a_bad_sign_in_value_stops_the_gate(tmp_path, changes):
+    with pytest.raises(ConfigError, match=r"config: \[sign_in\]"):
+        load_config(sign_in_config(tmp_path, **changes))
+
+
+def test_a_sign_in_that_is_not_a_table_stops_the_gate(tmp_path):
+    path = write_config(tmp_path)
+    path.write_text('sign_in = "yes"\n' + path.read_text())
+    with pytest.raises(ConfigError, match=r"config: \[sign_in\] must be a table"):
+        load_config(path)
+
+
+def test_https_urls_write_no_warning_and_an_http_url_writes_one(tmp_path, caplog):
+    with caplog.at_level(logging.WARNING):
+        load_config(sign_in_config(tmp_path))
+    assert caplog.records == []
+    with caplog.at_level(logging.WARNING):
+        load_config(sign_in_config(tmp_path, jwks_url="http://idp:8080/certs"))
+    (record,) = caplog.records
+    assert "jwks_url" in record.getMessage()
