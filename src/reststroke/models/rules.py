@@ -61,7 +61,10 @@ class RuleText(models.Model):
         _("argument value"),
         max_length=255,
         blank=True,
-        help_text=_("The rule covers a call whose argument is this exact text."),
+        help_text=_(
+            "The rule covers a call whose argument is this exact text. Leave it "
+            'empty for the comparison "ends with", which uses the texts.'
+        ),
     )
     comparison = models.CharField(
         _("comparison"),
@@ -181,10 +184,16 @@ class RuleText(models.Model):
             errors["effect"] = _(
                 'The comparison "ends with" cannot have the effect "accept".'
             )
-        if not self.texts or "" in self.text_lines():
+        lines = self.text_lines()
+        if not lines or "" in lines:
             errors["texts"] = _(
                 'The comparison "ends with" needs at least one text, and no text '
                 "may be empty."
+            )
+        elif any(line != line.strip() or not line.isprintable() for line in lines):
+            errors["texts"] = _(
+                "No text may start or end with a space, or hold a character that "
+                "is not printable: a person cannot see it at the activation."
             )
         return errors
 
@@ -194,7 +203,10 @@ class Rule(models.Model):
 
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
-    covers the calls whose argument has this name and exactly this text. An
+    covers the calls whose argument has this name and exactly this text, or,
+    with the comparison "ends with" (#359), the calls whose argument ends with
+    one of its texts (or with none of them, when it is negated); see
+    ``RuleText``. An
     "accept" rule may have a daily budget: past it, each call waits for a
     person. A rule may have a start date and an end date (#193): outside them
     it has no effect. Both dates are included, and a day is a day of the

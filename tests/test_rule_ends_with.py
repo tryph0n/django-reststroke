@@ -3,15 +3,16 @@ from arrival_requests import arrival_answer
 from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
+from django.utils.translation import gettext
 from requesters import make_known
 from rules import (
-    activate,
     check_waiting_text,
     rule_form,
     rule_in_force,
     rule_text,
     text_in_force,
     two_authors,
+    waiting_text,
 )
 from tools import reviewed_tool
 
@@ -105,17 +106,28 @@ def test_a_refuse_rule_on_what_is_not_an_allowed_address_never_lets_a_call_pass(
 
 
 @pytest.mark.parametrize(
-    ("to", "answer"),
+    ("texts", "to", "answer"),
     [
-        pytest.param("x@outside.example", "no", id="ends with the text"),
-        pytest.param("X@OUTSIDE.Example", "no", id="case 3: the case of the domain"),
-        pytest.param("y@company.example", "pending", id="goes on to other rules"),
+        pytest.param("@outside.example", "x@outside.example", "no", id="ends"),
+        pytest.param(
+            "@outside.example", "X@OUTSIDE.Example", "no", id="case of the value"
+        ),
+        pytest.param(
+            "@OUTSIDE.EXAMPLE", "x@outside.example", "no", id="case of the text"
+        ),
+        pytest.param("@outside.example", "y@company.example", "pending", id="goes on"),
+        pytest.param(
+            "@\u00e9t\u00e9.example",
+            "x@\u00c9T\u00c9.example",
+            "pending",
+            id="only ASCII letters change case",
+        ),
     ],
 )
 def test_a_refuse_rule_on_a_deny_list_refuses_the_addresses_that_end_with_a_text(
-    gate, known, mail, to, answer
+    gate, known, mail, texts, to, answer
 ):
-    rule_in_force(mail, REFUSE, "to", comparison=ENDS_WITH, texts="@outside.example")
+    rule_in_force(mail, REFUSE, "to", comparison=ENDS_WITH, texts=texts)
 
     assert send(gate, to=to)[0] == answer
 
@@ -128,6 +140,10 @@ def test_a_refuse_rule_on_a_deny_list_refuses_the_addresses_that_end_with_a_text
         pytest.param("refuse", {"argument": "to"}, "texts"),
         pytest.param("refuse", {"argument": "to", "texts": "@a\n\n@b"}, "texts"),
         pytest.param("refuse", {"argument": "to", "texts": "@a\n"}, "texts"),
+        pytest.param("refuse", {"argument": "to", "texts": "@a "}, "texts"),
+        pytest.param("refuse", {"argument": "to", "texts": "@a\n @b"}, "texts"),
+        pytest.param("refuse", {"argument": "to", "texts": "@a\n \n@b"}, "texts"),
+        pytest.param("refuse", {"argument": "to", "texts": "@a\u200b"}, "texts"),
         pytest.param(
             "refuse", {"argument": "to", "texts": "@a", "value": "x"}, "value"
         ),
@@ -136,6 +152,7 @@ def test_a_refuse_rule_on_a_deny_list_refuses_the_addresses_that_end_with_a_text
 def test_a_rule_of_the_ends_with_type_that_is_not_complete_is_refused(
     mail, effect, text, field
 ):
+    mail.sends_data_out = False
     with pytest.raises(ValidationError) as error:
         check_waiting_text(mail, effect, comparison=ENDS_WITH, **text)
 
@@ -168,14 +185,24 @@ def test_the_type_the_choice_and_the_texts_go_through_the_form_the_pages_and_the
         "to",
         comparison="ends_with",
         negated=True,
-        texts="@company.example\r\n@partner.example",
+        texts="@company.example\r@partner.example",
     )
     client.post(reverse("admin:reststroke_rule_add"), form)
     rule = Rule.objects.get()
 
     page = client.get(reverse("admin:reststroke_rule_activate", args=[rule.pk]))
-    activate(rule, second)
+    waiting = waiting_text(rule)
+    browser = {name: "" if value is None else value for name, value in waiting.items()}
+    browser["texts"] = browser["texts"].replace("\n", "\r\n")
+    sent = Client()
+    sent.force_login(second)
+    response = sent.post(
+        reverse("admin:reststroke_rule_activate", args=[rule.pk]), browser
+    )
 
+    assert response.status_code == 302
+    assert waiting["texts"] == "@company.example\n@partner.example"
+    assert f"<td>{gettext('Yes')}</td>" in page.content.decode()
     assert LABEL in page.content.decode()
     assert b"@partner.example" in page.content
     assert text_in_force(rule) == rule_text(
