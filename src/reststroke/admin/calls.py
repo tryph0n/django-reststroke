@@ -472,6 +472,7 @@ class CallAdmin(_ReadOnlyAdmin):
             "opts": self.opts,
             "call_label": show_hidden(str(call)),
             "decision_view": decision_view,
+            "call": call,
             "rule_url": _rule_url(
                 request, self.admin_site, decision_view.rule_citation
             ),
