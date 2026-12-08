@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 13:13+0000\n"
+"POT-Creation-Date: 2026-12-08 14:02+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -907,6 +907,12 @@ msgctxt "decision"
 msgid "Refuse"
 msgstr "Refuser"
 
+#, python-format
+msgid ""
+"Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
+msgstr ""
+"Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
+
 msgid "History"
 msgstr "Historique"
 
@@ -1081,12 +1087,6 @@ msgstr "Motif renvoyé à l’agent"
 msgid "You have not decided any call yet."
 msgstr "Vous n’avez encore décidé aucun appel."
 
-#, python-format
-msgid ""
-"Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
-msgstr ""
-"Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
-
 msgid "Your decision"
 msgstr "Votre décision"
 
@@ -1145,10 +1145,9 @@ msgid "No call waits for your decision."
 msgstr "Aucun appel n'attend votre décision."
 
 msgid ""
-"The calls in which an agent named you as the requester, newest first, and "
-"what was decided."
+"The calls that name you as the requester, newest first, and what was decided."
 msgstr ""
-"Les appels où un agent vous a nommé comme demandeur, du plus récent au plus "
+"Les appels qui vous désignent comme demandeur, du plus récent au plus "
 "ancien, et ce qui en a été décidé."
 
 msgid "decided by"
@@ -1157,8 +1156,8 @@ msgstr "décidé par"
 msgid "reason for the refusal"
 msgstr "motif du refus"
 
-msgid "No agent has named you as the requester of a call."
-msgstr "Aucun agent ne vous a nommé comme demandeur d’un appel."
+msgid "No call names you as the requester."
+msgstr "Aucun appel ne vous désigne comme demandeur."
 
 msgid ""
 "The declaration has U+0000 or a surrogate code point, which cannot be stored."

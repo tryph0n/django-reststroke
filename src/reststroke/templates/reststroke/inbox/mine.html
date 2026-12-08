@@ -3,7 +3,7 @@
 {% block title %}{% translate "Calls in my name" %}{% endblock %}
 {% block content %}
 <h1>{% translate "Calls in my name" %}</h1>
-<p>{% translate "The calls in which an agent named you as the requester, newest first, and what was decided." %}</p>
+<p>{% translate "The calls that name you as the requester, newest first, and what was decided." %}</p>
 {% if rows %}
 <table class="reststroke-calls">
   <thead>
@@ -33,6 +33,6 @@
 </table>
 {% include "reststroke/inbox/_pages.html" %}
 {% else %}
-<p>{% translate "No agent has named you as the requester of a call." %}</p>
+<p>{% translate "No call names you as the requester." %}</p>
 {% endif %}
 {% endblock %}
