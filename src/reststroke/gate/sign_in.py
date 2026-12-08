@@ -186,10 +186,22 @@ def sign_in_provider(sign_in: SignInConfig) -> RemoteAuthProvider:
     to ``resource_url`` and ``authorization_servers`` equal to ``[issuer]``, and
     each 401 names that metadata. The provider adds the MCP path of the gate to
     its base URL, so it gets ``resource_url`` without its final ``/mcp``.
+
+    It publishes ``sign_in.scopes`` as ``scopes_supported``. Left out, the
+    provider publishes the required scopes of the verifier, an empty list. RFC
+    9728 (section 3.2) says that a parameter with no value is omitted, so that
+    list is out of the standard, and the MCP client SDK reads it as an empty
+    selection and appends ``offline_access`` to it: the request asks for the
+    scope ``" offline_access"``, with a blank, and the authorization server
+    refuses it. With the field absent, the SDK asks for all the scopes of the
+    server, which Keycloak refuses too. With ``openid``, the client asks for
+    ``openid offline_access``. Sources: RFC 9728 sections 2 and 3.2; MCP
+    2025-11-25, "Scope Selection Strategy".
     """
     base_url = sign_in.resource_url.removesuffix(MCP_SUFFIX)
     return RemoteAuthProvider(
         token_verifier=SignInVerifier(sign_in),
         authorization_servers=[sign_in.issuer],
         base_url=base_url,
+        scopes_supported=list(sign_in.scopes),
     )

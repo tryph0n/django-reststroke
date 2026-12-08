@@ -12,7 +12,8 @@
       "firstName": "Alice",
       "lastName": "Demo",
       "email": "alice@example.org",
-      "credentials": [{"type": "password", "value": "demo", "temporary": false}]
+      "credentials": [{"type": "password", "value": "demo", "temporary": false}],
+      "realmRoles": ["default-roles-demo"]
     },
     {
       "username": "bob",
@@ -21,7 +22,8 @@
       "firstName": "Bob",
       "lastName": "Demo",
       "email": "bob@example.org",
-      "credentials": [{"type": "password", "value": "demo", "temporary": false}]
+      "credentials": [{"type": "password", "value": "demo", "temporary": false}],
+      "realmRoles": ["default-roles-demo"]
     },
     {
       "username": "carol",
@@ -30,7 +32,8 @@
       "firstName": "Carol",
       "lastName": "Demo",
       "email": "carol@example.org",
-      "credentials": [{"type": "password", "value": "demo", "temporary": false}]
+      "credentials": [{"type": "password", "value": "demo", "temporary": false}],
+      "realmRoles": ["default-roles-demo"]
     },
     {
       "username": "dave",
@@ -39,7 +42,8 @@
       "firstName": "Dave",
       "lastName": "Demo",
       "email": "dave@example.org",
-      "credentials": [{"type": "password", "value": "demo", "temporary": false}]
+      "credentials": [{"type": "password", "value": "demo", "temporary": false}],
+      "realmRoles": ["default-roles-demo"]
     },
     {
       "username": "eve",
@@ -48,7 +52,8 @@
       "firstName": "Eve",
       "lastName": "Demo",
       "email": "eve@example.org",
-      "credentials": [{"type": "password", "value": "demo", "temporary": false}]
+      "credentials": [{"type": "password", "value": "demo", "temporary": false}],
+      "realmRoles": ["default-roles-demo"]
     }
   ],
   "clients": [

@@ -145,7 +145,55 @@ def test_a_full_sign_in_table_is_read(tmp_path):
         resource_url="https://gate.example/mcp",
         requester_claim="preferred_username",
         client_ids=("agent-program",),
+        scopes=("openid",),
     )
+
+
+@pytest.mark.parametrize(
+    ("scopes", "expected"),
+    [
+        (MISSING, ("openid",)),
+        (["openid", "email"], ("openid", "email")),
+    ],
+    ids=["default", "given"],
+)
+def test_the_scopes_default_to_openid(tmp_path, scopes, expected):
+    config = load_config(sign_in_config(tmp_path, scopes=scopes))
+    assert config.sign_in.scopes == expected
+
+
+@pytest.mark.parametrize(
+    "scopes",
+    [
+        "openid",
+        [],
+        [""],
+        ["open id"],
+        ['a"b'],
+        ["a\\b"],
+        ["a\tb"],
+        ["é"],
+        ["a\x7f"],
+        [1],
+        ["openid", ""],
+    ],
+    ids=[
+        "string",
+        "empty-list",
+        "empty-item",
+        "space",
+        "quote",
+        "backslash",
+        "tab",
+        "non-ascii",
+        "delete-character",
+        "not-str",
+        "one-bad",
+    ],
+)
+def test_a_bad_scopes_value_stops_the_gate(tmp_path, scopes):
+    with pytest.raises(ConfigError, match=r"config: \[sign_in\]: 'scopes'"):
+        load_config(sign_in_config(tmp_path, scopes=scopes))
 
 
 def test_no_sign_in_table_leaves_sign_in_off(tmp_path):

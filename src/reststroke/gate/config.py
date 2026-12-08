@@ -20,6 +20,7 @@ Format::
     resource_url = "http://127.0.0.1:8100/mcp"
     requester_claim = "preferred_username"
     client_ids = ["agent-program"]
+    scopes = ["openid"]
 
 ``reststroke_url`` is the prefix where the host includes ``reststroke.urls``.
 ``reststroke_key_file`` is the file that holds the key of the gate, which the
@@ -73,6 +74,16 @@ no safe default exists for an issuer or an audience:
     A non-empty list of the client IDs of the agent programs that may send
     tokens, so that a token that another app got for the same user does not
     open the gate.
+``scopes``
+    Optional. A non-empty list of scope tokens that the gate publishes as
+    ``scopes_supported`` in its protected resource metadata. The default is
+    ``["openid"]``, which OpenID Connect servers such as Keycloak accept; another
+    authorization server can need its own scope. The list is never empty: RFC
+    9728 (section 3.2) omits a parameter that has no value, and an empty list
+    makes the MCP client SDK ask for the scope ``" offline_access"``, with a
+    blank, which the server refuses. A token is not empty and holds only
+    printable ASCII characters other than space, the double quote and the
+    backslash (RFC 6749, section 3.3).
 
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
@@ -93,6 +104,10 @@ logger = logging.getLogger(__name__)
 # (fnmatch), so no "*", "?" or "[", and a blank entry or one that starts with a
 # colon (an empty name before the port) would allow an empty Host.
 HOST_ENTRY = re.compile(r"[^\s:*?\[][^\s*?\[]*")
+
+# A scope token (RFC 6749, section 3.3): printable ASCII characters other than
+# space, the double quote and the backslash.
+SCOPE_TOKEN = re.compile(r"[\x21\x23-\x5b\x5d-\x7e]+")
 
 
 class ConfigError(Exception):
@@ -118,6 +133,7 @@ class SignInConfig:
     resource_url: str
     requester_claim: str
     client_ids: tuple[str, ...]
+    scopes: tuple[str, ...] = ("openid",)
 
 
 @dataclass(frozen=True)
@@ -221,6 +237,18 @@ def _sign_in(data: dict[str, object]) -> SignInConfig | None:
         raise ConfigError(
             "config: [sign_in]: 'client_ids' must be a non-empty list of non-empty str"
         )
+    scopes = table.get("scopes", ["openid"])
+    if (
+        not isinstance(scopes, list)
+        or not scopes
+        or not all(
+            isinstance(item, str) and SCOPE_TOKEN.fullmatch(item) for item in scopes
+        )
+    ):
+        raise ConfigError(
+            "config: [sign_in]: 'scopes' must be a non-empty list of scope tokens "
+            "(printable ASCII, no space, no quote, no backslash)"
+        )
     return SignInConfig(
         issuer=issuer,
         jwks_url=jwks_url,
@@ -228,6 +256,7 @@ def _sign_in(data: dict[str, object]) -> SignInConfig | None:
         resource_url=resource_url,
         requester_claim=requester_claim,
         client_ids=tuple(client_ids),
+        scopes=tuple(scopes),
     )
 
 

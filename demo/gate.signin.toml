@@ -21,3 +21,5 @@ audience = "http://gate:8100/mcp"
 resource_url = "http://gate:8100/mcp"
 requester_claim = "preferred_username"
 client_ids = ["demo-agent"]
+# Published as scopes_supported: Keycloak accepts openid.
+scopes = ["openid"]

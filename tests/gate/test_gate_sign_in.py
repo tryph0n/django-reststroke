@@ -84,6 +84,7 @@ def sign_in_config(idp, stub, docs, web, **options):
         resource_url=RESOURCE,
         requester_claim="preferred_username",
         client_ids=("agent-program",),
+        scopes=("openid", "email"),
     )
     return make_config(stub.url, docs, web, sign_in=sign_in, **options)
 
@@ -229,6 +230,7 @@ def test_the_metadata_that_a_401_names_describes_the_gate(idp, stub, docs, web):
     assert metadata.status_code == 200
     assert metadata.json()["resource"] == RESOURCE
     assert metadata.json()["authorization_servers"] == [ISSUER]
+    assert metadata.json()["scopes_supported"] == ["openid", "email"]
 
 
 def test_a_come_back_with_no_token_gets_401_and_reaches_no_handle(idp, stub, docs, web):
