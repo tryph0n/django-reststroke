@@ -1,8 +1,10 @@
+import json
 from typing import Any
 
 from django.contrib import admin, messages
 from django.contrib.admin import AdminSite
 from django.contrib.admin.utils import unquote
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
@@ -40,7 +42,7 @@ from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
 )
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden
+from reststroke.utils.characters import show_hidden, show_lines
 
 
 def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str:
@@ -173,6 +175,33 @@ class AuditEntryInline(admin.TabularInline):
         return request.user.has_perm("reststroke.view_auditentry")
 
 
+class ServerFilter(admin.SimpleListFilter):
+    """Filters the calls by the server of the tool, names with hidden characters shown."""
+
+    title = _("server of the tool")
+    parameter_name = "server"
+
+    def lookups(
+        self, request: HttpRequest, model_admin: admin.ModelAdmin
+    ) -> list[tuple[str, str]]:
+        """Return each server name that a call holds."""
+        names = (
+            model_admin.get_queryset(request)
+            .order_by("server_name")
+            .values_list("server_name", flat=True)
+            .distinct()
+        )
+        return [(name, show_hidden(name)) for name in names]
+
+    def queryset(
+        self, request: HttpRequest, queryset: models.QuerySet
+    ) -> models.QuerySet:
+        """Keep the calls of the chosen server."""
+        if self.value() is None:
+            return queryset
+        return queryset.filter(server_name=self.value())
+
+
 @admin.register(Call)
 class CallAdmin(_ReadOnlyAdmin):
     """Shows the calls.
@@ -184,14 +213,121 @@ class CallAdmin(_ReadOnlyAdmin):
     inlines = (DecisionInline, AuditEntryInline)
 
     list_display = (
-        "__str__",
+        "shown_call",
         "agent",
         "requester",
         "status",
+        "rights_class",
+        "outcome",
         "created_at",
+        "deadline",
     )
-    list_filter = ("status", "agent")
-    search_fields = ("tool_name", "server_name")
+    list_select_related = ("agent", "requester")
+    list_filter = ("status", "rights_class", "outcome", "agent", ServerFilter)
+    date_hierarchy = "created_at"
+    search_fields = (
+        "tool_name",
+        "server_name",
+        f"requester__{get_user_model().USERNAME_FIELD}",
+        "origin_reference",
+        "session__reference",
+    )
+    fieldsets = (
+        (
+            _("Call"),
+            {"fields": ("shown_call", "status", "outcome", "rights_class")},
+        ),
+        (
+            _("Requester and agent"),
+            {
+                "fields": (
+                    "requester",
+                    "agent",
+                    "shown_session",
+                    "shown_origin_reference",
+                )
+            },
+        ),
+        (
+            _("Texts sent by the agent (not verified)"),
+            {
+                "fields": (
+                    "shown_requester_message",
+                    "shown_justification",
+                    "shown_evidence",
+                )
+            },
+        ),
+        (_("Arguments"), {"fields": ("shown_arguments",)}),
+        (
+            _("Time and integrity"),
+            {"fields": ("created_at", "deadline", "fingerprint")},
+        ),
+    )
+    readonly_fields = (
+        "shown_call",
+        "shown_session",
+        "shown_origin_reference",
+        "shown_requester_message",
+        "shown_justification",
+        "shown_evidence",
+        "shown_arguments",
+    )
+
+    @admin.display(description=_("call"), ordering="created_at")
+    def shown_call(self, call: Call) -> str:
+        """Return the server, the tool and the number, hidden characters shown."""
+        return show_hidden(str(call))
+
+    @admin.display(description=Call._meta.get_field("session").verbose_name)
+    def shown_session(self, call: Call) -> str:
+        """Return the reference of the session, hidden characters shown."""
+        return show_hidden(call.session.reference)
+
+    @admin.display(description=Call._meta.get_field("origin_reference").verbose_name)
+    def shown_origin_reference(self, call: Call) -> str:
+        """Return the origin reference, hidden characters shown."""
+        return show_hidden(call.origin_reference)
+
+    @admin.display(description=Call._meta.get_field("requester_message").verbose_name)
+    def shown_requester_message(self, call: Call) -> str:
+        """Return the message of the requester, hidden characters shown."""
+        return "\n".join(show_lines(call.requester_message))
+
+    @admin.display(description=Call._meta.get_field("justification").verbose_name)
+    def shown_justification(self, call: Call) -> str:
+        """Return the justification, hidden characters shown."""
+        return "\n".join(show_lines(call.justification))
+
+    @admin.display(description=Call._meta.get_field("evidence").verbose_name)
+    def shown_evidence(self, call: Call) -> str:
+        """Return the evidence, hidden characters shown."""
+        return "\n".join(show_lines(call.evidence))
+
+    @admin.display(description=Call._meta.get_field("arguments").verbose_name)
+    def shown_arguments(self, call: Call) -> SafeString | str:
+        """Return the arguments as indented JSON, hidden characters shown."""
+        if call.arguments is None:
+            return ""
+        text = json.dumps(call.arguments, indent=2, ensure_ascii=False, sort_keys=True)
+        return format_html("<pre>{}</pre>", "\n".join(show_lines(text)))
+
+    def history_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
+        """Show the call in the title and the breadcrumb, hidden characters shown."""
+        call = self.get_object(request, unquote(object_id))
+        if call is not None and self.has_view_or_change_permission(request, call):
+            label = show_hidden(str(call))
+            extra_context = {
+                "title": _("Change history: %s") % label,
+                "call_label": label,
+                **(extra_context or {}),
+            }
+        return super().history_view(request, object_id, extra_context)
 
     def get_urls(self) -> list[URLPattern]:
         """Put the decision pages before the patterns of Django.
@@ -224,12 +360,19 @@ class CallAdmin(_ReadOnlyAdmin):
         form_url: str = "",
         obj: Call | None = None,
     ) -> HttpResponse:
-        """Give the page the two decision links of a call that waits.
+        """Name the call with its hidden characters shown, and add the decision links.
+
+        The title, the subtitle and the breadcrumb take the name from the context
+        instead of the text of the object.
+
+        A call that waits gets the two decision links.
 
         A person who cannot decide the calls to the tool gets no link. A call
         that cannot be accepted, because it changed or its deadline has
         passed, gets only the refusal link (#183).
         """
+        if obj is not None:
+            context["call_label"] = context["subtitle"] = show_hidden(str(obj))
         if (
             obj is not None
             and obj.status == CallStatus.PENDING
