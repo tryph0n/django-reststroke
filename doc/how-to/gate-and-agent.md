@@ -99,7 +99,7 @@ A person with the change permission on agents sees every user name and group nam
 
 ## 8. Disable an agent
 
-To stop an agent, clear "Active" ("Actif" in French) on its page. Its HTTP requests then get 403 `agent_disabled` at the gate, and no call is stored. In sign-in mode the gate does not check the key at the header, so the request passes. Each call of a requester in the list of the agent is refused at the arrival with the reason `agent_disabled` and is stored as a refusal; a requester outside the list gets `not_allowed` and is stored as a refusal, and a name with no account also gets `not_allowed` at the gate but nothing is stored, because reststroke answers `unknown_requester` (400) (ADR-004, "The identity of the agent"). A call that passed the check before the disable is refused with the reason `agent_disabled`, and so are its calls that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
+To stop an agent, clear "Active" ("Actif" in French) on its page. In key mode, its HTTP requests then get 403 `agent_disabled` at the gate, and no call is stored. In sign-in mode the gate does not check the key at the header, so the request passes. Each call of a requester in the list of the agent is refused at the arrival with the reason `agent_disabled` and is stored as a refusal; a requester outside the list gets `not_allowed` and is stored as a refusal, and a name with no account also gets `not_allowed` at the gate but nothing is stored, because reststroke answers `unknown_requester` (400) (ADR-004, "The identity of the agent"). In key mode, a call whose request passed the check before the disable is also refused with the reason `agent_disabled`. In both modes, so are the calls of the agent that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
 
 Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
 
@@ -107,7 +107,7 @@ Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
 
 The program of the agent speaks MCP to the gate, at the address that the gate logs at start (step 4).
 
-- **The header.** The program sends `Authorization: Bearer <agent key>` on each HTTP request (step 6). With FastMCP, `StreamableHttpTransport(url, auth="<agent key>")` does it. In sign-in mode it sends the token of the user instead (step 12).
+- **The header.** In key mode, the program sends `Authorization: Bearer <agent key>` on each HTTP request (step 6). With FastMCP, `StreamableHttpTransport(url, auth="<agent key>")` does it. In sign-in mode it sends the token of the user instead (step 12).
 - **MCP revisions.** The gate accepts the revisions in {py:data}`reststroke.gate.revisions.ACCEPTED_REVISIONS`. A request whose `MCP-Protocol-Version` header names another revision is refused. An `initialize` that offers another revision gets {py:data}`reststroke.gate.revisions.SESSION_REVISION` instead.
 - **Tool names.** The agent sees each tool as `<server>_<tool>`, where `<server>` is the name of the table `[servers.<name>]` of step 3.
 - **The `_meta` of each `tools/call`.** Each field is a key of the `_meta`, under the prefix `io.github.tryph0n.reststroke/`.

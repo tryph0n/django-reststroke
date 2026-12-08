@@ -1,11 +1,12 @@
 """The check of the agent key on each HTTP request to the gate (#356).
 
-The program of the agent sends its key in ``Authorization: Bearer <key>`` on
-each HTTP request. ``AgentKeyMiddleware`` asks reststroke on each request, with
-no cache, so that a disable or a new key acts at once (ADR-004, "The identity
-of the agent"). A request passes only when reststroke says that the key is the
-key of an active agent; each other answer refuses it, so that the gate fails
-closed and the refused request reaches no MCP session and no tool server.
+In key mode (no ``[sign_in]`` table in the config), the program of the agent
+sends its key in ``Authorization: Bearer <key>`` on each HTTP request.
+``AgentKeyMiddleware`` asks reststroke on each request, with no cache, so that
+a disable or a new key acts at once (ADR-004, "The identity of the agent"). A
+request passes only when reststroke says that the key is the key of an active
+agent; each other answer refuses it, so that the gate fails closed and the
+refused request reaches no MCP session and no tool server.
 """
 
 import json
