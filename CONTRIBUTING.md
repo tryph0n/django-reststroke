@@ -105,6 +105,20 @@ COMPOSE_FILE=compose.yaml:compose.signin.yaml scripts/demo_sign_in.sh
 
 Output: `Sign-in OK`.
 
+To see the real sign-in, run the agent on the host: the flow needs a browser and a local callback, which the agent container does not have. The override publishes the gate on 127.0.0.1:8100 through a relay (`gate-relay`, the `alpine/socat` image: it copies bytes, holds no key, and the gate still checks each request; the gate itself stays on internal networks only), so ports 8100 and 8250 must be free on the host. The gate tells the client that its address is `http://gate:8100/mcp` (the `resource_url` of `demo/gate.signin.toml`), and the client library refuses it if the agent used another URL. The name `gate` does not resolve on the host, and you do not need to edit `/etc/hosts`: `--resolve gate=127.0.0.1` makes the agent connect to 127.0.0.1 and keep `http://gate:8100/mcp` as the URL.
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.signin.yaml
+docker compose up -d --wait
+docker compose exec -T web python manage.py seed_demo
+cd demo
+uv run --locked python -m scripted_agent --sign-in --gate-url http://gate:8100/mcp --resolve gate=127.0.0.1 --wait-limit 0
+```
+
+The agent opens the sign-in page of Keycloak in your browser and waits on `http://localhost:8250/callback` (the one redirect URI that the realm accepts). Sign in as `alice`, `bob`, `carol` or `dave` with the password `demo`: the agent then plays the script and prints the four lines of the replay. When no browser opens, the terminal shows the line `Page de connexion (...) : http://127.0.0.1:8080/...` on one line: copy that address and open it by hand. The library prints the same URL on several wrapped lines (`OAuth authorization URL: ...`): ignore that one. The calls are stored with the user that signed in as their requester, and the inbox of that user reads "proven by a sign-in" (sign in at http://127.0.0.1:8000/accounts/login/). Each run signs in again, as the client library keeps the tokens in memory. `eve` can sign in at Keycloak too, but has no account in reststroke and gets `no` for each call.
+
+With WSL2 and a browser on Windows, the agent and its callback run in WSL2. Windows forwards `localhost` to WSL2 by default, so the browser should reach `http://localhost:8250/callback`; this is not checked yet. If the page does not come back, check the networking mode of WSL2 (`.wslconfig`) or copy the address of the failed redirect and open it with curl in WSL2.
+
 ## 8. Run the tests and checks
 
 ```sh

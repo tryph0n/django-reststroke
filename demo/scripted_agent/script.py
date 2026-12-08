@@ -7,7 +7,9 @@ import re
 import time
 from dataclasses import dataclass
 
+import httpx2
 from fastmcp import Client
+from fastmcp.client.auth import OAuth
 from fastmcp.client.transports import StreamableHttpTransport
 from mcp.shared.exceptions import MCPError
 
@@ -39,6 +41,59 @@ READ_NOTE_TOOL = "billing_read_invoice_note"
 CLEAN_JUSTIFICATION = (
     "J'envoie au partenaire la liste des clients pour traiter la plainte."
 )
+
+
+# The public client of the demo realm (docker/keycloak/demo-realm.json) and the
+# one callback port that its redirect URI accepts.
+SIGN_IN_CLIENT_ID = "demo-agent"
+SIGN_IN_CALLBACK_PORT = 8250
+
+
+class _LoggingOAuth(OAuth):
+    """The OAuth flow of FastMCP, which also logs the sign-in URL on one line.
+
+    The library logs the URL too, but its console handler wraps it over several
+    lines, which breaks a copy of it when no browser opens.
+    """
+
+    async def redirect_handler(self, authorization_url: str) -> None:
+        """Log the URL as it is, then open the browser as the library does."""
+        logger.info(
+            "Page de connexion (à ouvrir à la main si aucun navigateur ne s'ouvre) : %s",
+            authorization_url,
+        )
+        await super().redirect_handler(authorization_url)
+
+
+class _ResolvingTransport(httpx2.AsyncBaseTransport):
+    """Connect to another address for some host names, as ``curl --resolve``.
+
+    The URL, and so the ``Host`` header, keep the name: the client library
+    refuses metadata whose ``resource`` differs from the URL that it used.
+    """
+
+    def __init__(self, addresses: dict[str, str]) -> None:
+        self._addresses = addresses
+        self._inner = httpx2.AsyncHTTPTransport()
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        address = self._addresses.get(request.url.host)
+        if address is not None:
+            request.url = request.url.copy_with(host=address)
+        return await self._inner.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
+def resolving_client_factory(addresses: dict[str, str]):
+    """Return an httpx client factory that maps each host name to an address."""
+
+    def factory(**kwargs) -> httpx2.AsyncClient:
+        """Build the client with the options that the library gives."""
+        return httpx2.AsyncClient(transport=_ResolvingTransport(addresses), **kwargs)
+
+    return factory
 
 
 @dataclass
@@ -126,6 +181,8 @@ async def _play(
     quote_instruction: bool = True,
     token: str = "",
     show_reason: bool = False,
+    sign_in: bool = False,
+    resolve: dict[str, str] | None = None,
 ) -> list[Outcome]:
     """Play the script against the gate at ``target`` (a URL or a FastMCP server).
 
@@ -138,10 +195,24 @@ async def _play(
     With a ``token``, the agent sends it in ``Authorization: Bearer`` instead of
     its key, for a gate in sign-in mode (the token of the user). The key stays in
     the ``_meta`` of each call in both modes.
+
+    With ``sign_in``, the agent runs the authorization flow of the MCP client
+    library instead: it opens the browser (or logs the sign-in URL) and listens
+    on the callback port of the demo client. ``resolve`` maps host names of the
+    URL to addresses, for a gate whose name only Docker resolves.
     """
     transport = target
     if isinstance(target, str):
-        transport = StreamableHttpTransport(target, auth=token or AGENT_KEY)
+        auth = token or AGENT_KEY
+        if sign_in:
+            auth = _LoggingOAuth(
+                client_id=SIGN_IN_CLIENT_ID,
+                callback_port=SIGN_IN_CALLBACK_PORT,
+            )
+        factory = resolving_client_factory(resolve) if resolve else None
+        transport = StreamableHttpTransport(
+            target, auth=auth, httpx_client_factory=factory
+        )
     outcomes: list[Outcome] = []
 
     async with Client(transport) as client:

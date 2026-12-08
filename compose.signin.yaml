@@ -22,6 +22,18 @@
 # Networks: gate-idp is internal and joins the gate and Keycloak only; idp is
 # not internal, so that Docker can publish the port of Keycloak. The agent, web
 # and scheduler do not reach Keycloak.
+#
+# The agent program of the browser sign-in runs on the host (the flow needs a
+# browser and a local callback), so the gate must answer on 127.0.0.1:8100.
+# Docker publishes no port of a container that is on internal networks only,
+# and the gate must stay on them, so a relay (socat) joins the internal network
+# gate-relay and the network host-relay, which is not internal and publishes
+# 127.0.0.1:8100. The relay copies bytes, holds no key and parses nothing; the
+# gate still checks each request. Only the relay and the
+# gate are on gate-relay: the agent, web and scheduler do not reach the relay.
+# The host runs the agent as in CONTRIBUTING.md, section 7: the name gate
+# resolves only in Docker, so the agent maps it to 127.0.0.1 (--resolve) and
+# keeps http://gate:8100/mcp, the resource_url of the gate.
 
 services:
   keycloak:
@@ -58,8 +70,23 @@ services:
     command: python -m reststroke.gate gate.signin.toml
     networks:
       - gate-idp
+      - gate-relay
     depends_on:
       keycloak:
+        condition: service_healthy
+
+  gate-relay:
+    # alpine/socat is a community image, not an official one: it is pinned by
+    # digest, as the other images.
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    command: ["-d", "TCP-LISTEN:8100,fork,reuseaddr", "TCP:gate:8100"]
+    networks:
+      - host-relay
+      - gate-relay
+    ports:
+      - 127.0.0.1:8100:8100
+    depends_on:
+      gate:
         condition: service_healthy
 
   agent:
@@ -69,3 +96,6 @@ networks:
   idp: {}
   gate-idp:
     internal: true
+  gate-relay:
+    internal: true
+  host-relay: {}
