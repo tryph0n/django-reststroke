@@ -2,6 +2,8 @@
 
 The gate is the process that holds the tool keys: it reaches the tool servers, and it asks reststroke about each call before it forwards the call. This guide connects a gate to reststroke, then adds an agent whose calls pass through the gate. reststroke must be installed first ([Install in your project](../getting-started/install.md)).
 
+Step 12 is optional: it turns on the sign-in mode, where the end user signs in and the gate takes the requester from the token. In that mode, the gate asks reststroke nothing at the HTTP request, and steps 4 to 6 and 8 to 10 change as they say.
+
 The rules behind each step are in ADR-004, sections ["The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate) and ["The identity of the agent"](../adr/004-gate-interface.md#the-identity-of-the-agent).
 
 ## 1. Make the key of the gate
@@ -62,21 +64,23 @@ When the agents or the tool servers are on other machines:
 - The protection of each link between machines is the one of the proxy or the VPN. Its public-key key exchange may fall to a future quantum computer or to new cryptanalysis, and traffic recorded today could then be read. The agent also sends the tool arguments and results to its model provider, on a link that reststroke does not control.
 - Use an `https://` URL for each tool server on another machine, because the gate sends each tool key as a bearer token.
 - Run one gate process, with a restart policy, because the handles and the MCP sessions live in the memory of one process.
-- Each HTTP request with an agent key costs one request to reststroke, and a tool call costs two. A proxy in front of the gate can limit the request rate.
+- In key mode, each HTTP request with an agent key costs one request to reststroke, and a tool call costs two. In sign-in mode (step 12) the gate checks no key at the header, so a tool call costs one. A proxy in front of the gate can limit the request rate.
 - Put no secret in a URL (`reststroke_url`, the `url` of a tool server), because the HTTP client of the gate logs each request URL at INFO level, and the gate logs at INFO.
 - The gate puts no bound on the waiting calls that it keeps in memory, with their arguments. An agent that sends many calls that wait, for example on a hidden instruction in a text that it reads, can grow the memory until the gate stops. Then every tool is down until the restart, and the restart loses the handles. No call passes without its decision, because the gate fails closed.
 
 ## 5. Add an agent
 
-Each agent sends its own key in each HTTP request and in each call, so that the gate and reststroke know which agent calls. In the admin, add the agent under "Agents". It has no key yet.
+Each agent sends its own key in each call (and, in key mode, in each HTTP request), so that the gate and reststroke know which agent calls. In the admin, add the agent under "Agents". It has no key yet.
 
 ## 6. Make the key of the agent
 
 Open the agent, click "Make a new key" ("Créer une nouvelle clé" in French), then confirm. The page shows the key once, because reststroke keeps only its hash: copy it to the config of the agent program.
 
-The program sends the key in the header `Authorization: Bearer <key>` of each HTTP request to the gate, `tools/list` and the come back included. A request with no key, with a scheme other than `Bearer`, or with an unknown key gets HTTP 401 at the gate, and the gate asks the tool servers nothing. If reststroke does not answer, the request gets 503 and the program can send it again later.
+In sign-in mode (step 12), the header holds the token of the user, not this key: the program sends the key only in the `_meta`, as below.
 
-The program also sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. With a valid key in the header, a call with no key in the `_meta` still gets `missing_field`, and a call with an unknown key in the `_meta` still gets `no_answer`; neither is stored.
+Otherwise the program sends the key in the header `Authorization: Bearer <key>` of each HTTP request to the gate, `tools/list` and the come back included. A request with no key, with a scheme other than `Bearer`, or with an unknown key gets HTTP 401 at the gate, and the gate asks the tool servers nothing. If reststroke does not answer, the request gets 503 and the program can send it again later.
+
+The program also sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. In key mode, with a valid key in the header, a call with no key in the `_meta` still gets `missing_field`, and a call with an unknown key in the `_meta` still gets `no_answer`; neither is stored.
 
 A new key stops the old one at once. The calls of the agent that wait, or that a person accepted and that the gate did not forward yet, are refused for good, with the reason `agent_key_changed`: the agent program sends them again with the new key.
 
@@ -95,7 +99,7 @@ A person with the change permission on agents sees every user name and group nam
 
 ## 8. Disable an agent
 
-To stop an agent, clear "Active" ("Actif" in French) on its page. Its HTTP requests then get 403 `agent_disabled` at the gate, and no call is stored. A call that passed the check before the disable is refused with the reason `agent_disabled`, and so are its calls that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
+To stop an agent, clear "Active" ("Actif" in French) on its page. Its HTTP requests then get 403 `agent_disabled` at the gate, and no call is stored. In sign-in mode the gate does not check the key at the header, so the request passes. Each call of a requester in the list of the agent is refused at the arrival with the reason `agent_disabled` and is stored as a refusal; a requester outside the list gets `not_allowed` and is stored as a refusal, and a name with no account also gets `not_allowed` at the gate but nothing is stored, because reststroke answers `unknown_requester` (400) (ADR-004, "The identity of the agent"). A call that passed the check before the disable is refused with the reason `agent_disabled`, and so are its calls that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
 
 Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
 
@@ -103,11 +107,11 @@ Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
 
 The program of the agent speaks MCP to the gate, at the address that the gate logs at start (step 4).
 
-- **The header.** The program sends `Authorization: Bearer <agent key>` on each HTTP request (step 6). With FastMCP, `StreamableHttpTransport(url, auth="<agent key>")` does it.
+- **The header.** The program sends `Authorization: Bearer <agent key>` on each HTTP request (step 6). With FastMCP, `StreamableHttpTransport(url, auth="<agent key>")` does it. In sign-in mode it sends the token of the user instead (step 12).
 - **MCP revisions.** The gate accepts the revisions in {py:data}`reststroke.gate.revisions.ACCEPTED_REVISIONS`. A request whose `MCP-Protocol-Version` header names another revision is refused. An `initialize` that offers another revision gets {py:data}`reststroke.gate.revisions.SESSION_REVISION` instead.
 - **Tool names.** The agent sees each tool as `<server>_<tool>`, where `<server>` is the name of the table `[servers.<name>]` of step 3.
 - **The `_meta` of each `tools/call`.** Each field is a key of the `_meta`, under the prefix `io.github.tryph0n.reststroke/`.
-  - Required: `agent_key`, `requester` (the user name of a Django user, the `USERNAME_FIELD`), `session_reference` and `origin_reference`. A call with no value for one of them is refused with `missing_field` and is not stored.
+  - Required: `agent_key`, `requester` (the user name of a Django user, the `USERNAME_FIELD`), `session_reference` and `origin_reference`. A call with no value for one of them is refused with `missing_field` and is not stored. In sign-in mode `requester` is not required, and the gate ignores it: the requester is the value of the claim `requester_claim` of the token.
   - Optional: `requester_message`, `justification` and `evidence`.
 
   [The request of the arrival](../adr/004-gate-interface.md#the-request-of-the-arrival) gives the rule of each field. The names are listed in {py:data}`reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`reststroke.gate.server.OPTIONAL_FIELDS`. Step 6 gives `agent_key`, and its use at the come back.
@@ -127,7 +131,42 @@ The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.
 - It lives until the deadline. After the deadline, the come back gets `call_expired`.
 - It works once: when the call goes to its tool, or reststroke answers `no`, the handle is used up.
 - It is lost when the gate restarts. The agent program then sends the call again.
+- In sign-in mode it also belongs to the user of the call. A come back with the key of the call and the token of another user (another `iss` and `sub`) gets `unknown_handle`, also while a first come back runs, not `pending`. A refreshed token of the same user gets the call.
 
 ## 11. What each tool server gets
 
 The gate sends a tool server the call and the requester that reststroke recorded, in the `_meta` key `io.github.tryph0n.reststroke/requester`. It sends no `_meta` value of the agent. Only the gate can set this key, so a tool server trusts it as it trusts its tool key. See [The forward](../adr/004-gate-interface.md#the-forward). What a read tool returns is the subject of another page of this guide.
+
+## 12. Connect an authorization server
+
+Skip this step to keep the agent key mode. In sign-in mode, the end user signs in at an authorization server, the agent program sends the token of the user in the header `Authorization: Bearer <token>` of each HTTP request, and the gate takes the requester from the token. The mode covers the whole gate: with it on, the header holds the token, not the agent key. The decisions and their reasons are in [ADR-007](../adr/007-gate-sign-in.md); what the mode proves, and what it does not, is in the [Security model](../explanation/security-model.md). This version runs on one machine, on plain HTTP; the production setup is not written yet (#380).
+
+Add the table `[sign_in]` to the config file of step 3. Each key is required, except `scopes`; a missing key or a bad value stops the gate at start. The rule of each key is in the reference of {py:mod}`reststroke.gate.config`.
+
+```toml
+[sign_in]
+issuer = "http://idp.example/realms/a"
+jwks_url = "http://idp:8080/realms/a/protocol/openid-connect/certs"
+audience = "http://127.0.0.1:8100/mcp"
+resource_url = "http://127.0.0.1:8100/mcp"
+requester_claim = "preferred_username"
+client_ids = ["agent-program"]
+scopes = ["openid"]
+```
+
+- `issuer`, `jwks_url`: the issuer (`iss`) and the URL of the signing keys of the authorization server.
+- `audience`: the value that the authorization server puts in `aud` for this gate.
+- `resource_url`: the address of the gate as the agent programs use it. It must end with `/mcp`.
+- `requester_claim`: the claim that holds the user name of the requester in reststroke.
+- `client_ids`: the client IDs of the agent programs that may send tokens.
+- `scopes`: the scopes that the gate publishes as `scopes_supported`, `["openid"]` by default. Set another list when your authorization server does not use `openid`. The list is never empty.
+
+Ask the team of the authorization server for:
+
+- its issuer, and the URL of its signing keys that the gate can reach;
+- a scope, or a mapper, that gives a token with the gate URL in `aud`, the value of `audience`;
+- one client for each agent program, so that `client_ids` lists only those clients;
+- a user name claim that the user cannot change, because reststroke finds the requester by this name;
+- the right to offline tokens for the users: a stock MCP client (FastMCP 4.2.6 with MCP SDK 2.3.0) also asks for the scope `offline_access` when the authorization server lists it, and a server such as Keycloak then refuses the token step for a user that has no right to offline tokens.
+
+The agent program sends the token in the header of each HTTP request, and its agent key in the `_meta` of each call and of each come back (step 6). The gate refuses a request with no valid token with HTTP 401 and a pointer to its protected resource metadata, which a client reads to find the authorization server. A person is a requester only when the list of the agent names them (step 7), and when they have an account in reststroke.
