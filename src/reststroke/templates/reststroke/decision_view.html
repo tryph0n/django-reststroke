@@ -44,6 +44,37 @@
     </div>
   </li>
   <li>
+    <h2>{% translate "Earlier calls in this session" %}</h2>
+    <p>{% translate "The agent names the session. A call that it sent under another session reference does not show here." %}</p>
+    {% if decision_view.more_earlier_calls %}
+    <p>{% translate "Older calls of this session are not shown." %}</p>
+    {% endif %}
+    {% if decision_view.earlier_calls %}
+    <table class="reststroke-decision reststroke-earlier-calls">
+      <thead>
+        <tr><th>{% translate "time" %}</th><th>{% translate "tool" %}</th><th>{% translate "status" %}</th><th>{% translate "person who decided" %}</th></tr>
+      </thead>
+      <tbody>
+        {% for earlier in decision_view.earlier_calls %}
+        {% if earlier.visible %}
+        <tr>
+          <td>{{ earlier.time }}</td>
+          <td>{{ earlier.name }}{% if earlier.requester %}<br>{% blocktranslate with requester=earlier.requester %}requester {{ requester }}{% endblocktranslate %}{% endif %}</td>
+          <td>{{ earlier.status }}</td>
+          <td>{{ earlier.decided_by }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">{% translate "A call that you may not see." %}</td></tr>
+        {% endif %}
+        {% endfor %}
+        <tr><td colspan="4">{{ decision_view.call_name }} · {% translate "this call" %}</td></tr>
+      </tbody>
+    </table>
+    {% else %}
+    <p>{% translate "No earlier call in this session." %}</p>
+    {% endif %}
+  </li>
+  <li>
     <h2>{% translate "Text of the agent" %}</h2>
     <p><span class="reststroke-tag">{% translate "Written by the agent · not verified" %}</span> {% translate "The agent claims what follows. This text may be false or empty." %}</p>
     <table class="reststroke-decision reststroke-agent-text">

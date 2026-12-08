@@ -158,7 +158,7 @@ def test_the_arguments_show_as_rows_and_as_the_same_indented_json_as_before(
         assert f"<pre>{expected}</pre>" in details
         assert "<tr><th>b</th><td>x<br>y</td></tr>" in page
         assert "<tr><th>e</th><td>&quot;&quot;</td></tr>" in page
-    assert build_decision_view(call).arguments == json.dumps(
+    assert build_decision_view(call, decider).arguments == json.dumps(
         arguments, ensure_ascii=False, indent=2, sort_keys=True
     )
 

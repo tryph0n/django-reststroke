@@ -3,13 +3,16 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from django import forms
-from django.db.models import Q
+from django.contrib.auth.models import AbstractUser
+from django.db.models import Prefetch, Q
 from django.utils import formats, timezone
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ABOVE_RIGHTS, refusal_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
-from reststroke.models import AuditEntry, Call
+from reststroke.models import AuditEntry, Call, Decision
+from reststroke.rights import call_visibility
 from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
@@ -17,7 +20,9 @@ from reststroke.rules.evaluation import (
     TOOL_TO_REVIEW,
 )
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_lines
+from reststroke.utils.characters import show_hidden, show_lines
+
+EARLIER_CALLS_SHOWN = 20
 
 _NO_RULE_TEXT = _("No rule decides this call, so a person decides.")
 _ASKED_TEXT = _("Rule %(rule)s asks a person to decide.")
@@ -85,6 +90,31 @@ class RefusalForm(forms.Form):
 
 
 @dataclass(frozen=True)
+class EarlierCall:
+    """One earlier call of the session, as a row of the decision view.
+
+    Attributes:
+        visible: False when the reader may not see the call: every other field
+            is then "".
+        time: The time of arrival.
+        name: The server and the tool, as ``server/tool``, as copied on the
+            call.
+        status: The label of the status of the call.
+        decided_by: Who decided, when the last decision gave the status of the
+            call, else "" (see ``decided_by_text``).
+        requester: The requester, only when it differs from that of the viewed
+            call, else "".
+    """
+
+    visible: bool
+    time: str = ""
+    name: str = ""
+    status: str = ""
+    decided_by: str = ""
+    requester: str = ""
+
+
+@dataclass(frozen=True)
 class DecisionView:
     """The content of the decision view of one call.
 
@@ -110,6 +140,10 @@ class DecisionView:
         argument_rows: The key and the text of each top-level argument, in
             sorted order of the keys (see ``argument_rows``).
         arguments: The arguments of the call as indented JSON.
+        earlier_calls: The calls of the same session that arrived before this
+            call, oldest first, at most ``EARLIER_CALLS_SHOWN`` of them (the
+            latest ones).
+        more_earlier_calls: True when older calls of the session exist.
         earlier_refusals: The time and the reason of each earlier refusal of a
             call to the same tool in the same session, newest first. The
             reason is the one that the agent received with "no": the text of a
@@ -130,6 +164,8 @@ class DecisionView:
     agent_rows: list[tuple[str, str]]
     argument_rows: list[tuple[str, str]]
     arguments: str
+    earlier_calls: list[EarlierCall]
+    more_earlier_calls: bool
     earlier_refusals: list[tuple[str, str]]
 
 
@@ -284,12 +320,108 @@ def _earlier_refusals(call: Call) -> list[tuple[str, str]]:
     return [(_time_text(moment), _shown(reason)) for reason, moment, _pk in refusals]
 
 
-def build_decision_view(call: Call) -> DecisionView:
+_CLOSING_OUTCOME = {
+    CallStatus.ACCEPTED: Decision.Outcome.ACCEPTED,
+    CallStatus.FORWARDED: Decision.Outcome.ACCEPTED,
+    CallStatus.REFUSED: Decision.Outcome.REFUSED,
+}
+
+
+def closing_decision(call: Call) -> Decision | None:
+    """Return the decision that gave the status of the call, or None.
+
+    It is the last decision of the call when its outcome gave the status: an
+    acceptance for an accepted or forwarded call, a refusal for a refused call.
+    A pending or expired call has none. Nor has a call refused at arrival or
+    before the forward, which no rule and no person decided: an accepted call
+    that changes waits again and keeps its acceptance, so the last decision of
+    such a call can be an acceptance that did not close it.
+
+    Args:
+        call: The call, with its ``decisions`` readable.
+    """
+    decisions = list(call.decisions.all())
+    last = decisions[-1] if decisions else None
+    if last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status):
+        return last
+    return None
+
+
+def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
+    """Return who made the decision: the user name, or "rule <number>".
+
+    Args:
+        decision: The decision, with ``decided_by`` readable.
+        user: The reader, whose own name is followed by "(you)"; None for the
+            plain user name.
+    """
+    if decision.decided_by_id is None:
+        return gettext("rule %(rule)s") % {"rule": decision.rule}
+    name = show_hidden(decision.decided_by.get_username())
+    if user is not None and decision.decided_by_id == user.pk:
+        return gettext("%(name)s (you)") % {"name": name}
+    return name
+
+
+def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall], bool]:
+    """Return the calls of the session that arrived before the call, oldest first.
+
+    They arrived before: an earlier ``created_at``, or the same one and a lower
+    pk. At most ``EARLIER_CALLS_SHOWN`` are returned, the latest ones, and the
+    flag tells whether older ones exist (the query asks for one more). The
+    queries do not grow with the number of calls or of their tools: the calls
+    with their tool and requester, then their decisions with the person who
+    decided, then what ``call_visibility`` reads once.
+    """
+    found = list(
+        Call.objects.filter(session=call.session_id)
+        .filter(
+            Q(created_at__lt=call.created_at)
+            | Q(created_at=call.created_at, pk__lt=call.pk)
+        )
+        .select_related("tool", "requester")
+        .prefetch_related(
+            Prefetch("decisions", Decision.objects.select_related("decided_by"))
+        )
+        .order_by("-created_at", "-pk")[: EARLIER_CALLS_SHOWN + 1]
+    )
+    more = len(found) > EARLIER_CALLS_SHOWN
+    can_see = call_visibility(reader)
+    rows = []
+    for earlier in reversed(found[:EARLIER_CALLS_SHOWN]):
+        if not can_see(earlier):
+            rows.append(EarlierCall(visible=False))
+            continue
+        closing = closing_decision(earlier)
+        rows.append(
+            EarlierCall(
+                visible=True,
+                time=_time_text(earlier.created_at),
+                name=f"{_shown(earlier.server_name)}/{_shown(earlier.tool_name)}",
+                status=str(earlier.get_status_display()),
+                decided_by=(
+                    "" if closing is None else decided_by_text(closing, reader)
+                ),
+                requester=(
+                    ""
+                    if earlier.requester_id == call.requester_id
+                    else _shown(earlier.requester.get_username())
+                ),
+            )
+        )
+    return rows, more
+
+
+def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     """Return the content of the decision view of a call.
 
     Args:
         call: The call to show.
+        reader: The person who reads the page, for the earlier calls that they
+            may see and the "(you)" after their name. It has no default value,
+            so that a caller that forgets it fails at once.
     """
+    earlier_calls, more_earlier_calls = _earlier_calls(call, reader)
     entry = _waiting_entry(call)
     return DecisionView(
         sends_data_out=call.tool is None or call.tool.sends_data_out,
@@ -309,5 +441,7 @@ def build_decision_view(call: Call) -> DecisionView:
         arguments=_shown(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),
+        earlier_calls=earlier_calls,
+        more_earlier_calls=more_earlier_calls,
         earlier_refusals=_earlier_refusals(call),
     )
