@@ -12,11 +12,13 @@ whether a token was revoked: a token stays valid until its ``exp``.
 
 import logging
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Any
 
 import httpx2
 from fastmcp.server.auth import RemoteAuthProvider
 from fastmcp.server.auth.providers.jwt import JWTVerifier
+from fastmcp.server.dependencies import get_access_token
 from mcp.server.auth.provider import AccessToken
 
 from reststroke.gate.config import SignInConfig
@@ -144,6 +146,37 @@ class SignInVerifier(JWTVerifier):
         if _text(client_id) not in self.sign_in.client_ids:
             return "a client ID that is not allowed"
         return ""
+
+
+@dataclass(frozen=True)
+class SignedIn:
+    """The person that the checked token of the request names.
+
+    ``user`` is the pair ``iss`` and ``sub``, which bounds a waiting call to
+    its user; ``requester`` is the value of the claim ``requester_claim``.
+    """
+
+    user: tuple[str, str]
+    requester: str
+
+
+def signed_in(sign_in: SignInConfig) -> SignedIn | None:
+    """Return the person of the checked token of this request, or None.
+
+    None when no checked token reaches the request (the in-memory client sends
+    no HTTP request) or when a claim is not a non-empty string: the caller then
+    refuses, because the requester and the pair come only from the token.
+    """
+    access = get_access_token()
+    if access is None:
+        return None
+    claims = access.claims
+    issuer = _text(claims.get("iss"))
+    subject = _text(claims.get("sub"))
+    requester = _text(claims.get(sign_in.requester_claim))
+    if not (issuer and subject and requester):
+        return None
+    return SignedIn((issuer, subject), requester)
 
 
 def sign_in_provider(sign_in: SignInConfig) -> RemoteAuthProvider:
