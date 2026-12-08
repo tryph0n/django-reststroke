@@ -59,6 +59,7 @@ The log shows `gate starting on http://127.0.0.1:8100/mcp`, with the host and th
 When the agents or the tool servers are on other machines:
 
 - Put a reverse proxy in front of the gate for TLS; the gate serves plain HTTP. Set `proxy_buffering off` and a read timeout and a send timeout of at least 300 s, because MCP streams its answers and a tool call can last that long. The host name that the proxy forwards in the Host header (`proxy_set_header Host $host;` in nginx) must be in `allowed_hosts`, else the gate answers 421 to each request.
+- The protection of each link between machines is the one of the proxy or the VPN. Its public-key key exchange may fall to a future quantum computer or to new cryptanalysis, and traffic recorded today could then be read. The agent also sends the tool arguments and results to its model provider, on a link that reststroke does not control.
 - Use an `https://` URL for each tool server on another machine, because the gate sends each tool key as a bearer token.
 - Run one gate process, with a restart policy, because the handles and the MCP sessions live in the memory of one process.
 - Each HTTP request with an agent key costs one request to reststroke, and a tool call costs two. A proxy in front of the gate can limit the request rate.

@@ -98,7 +98,7 @@ In the demo, a scripted agent outside Django calls tools behind a gate, and rest
 | 3. No key | The agent tries to call a tool directly. | It cannot, because neither the agent nor Django has the tool key. | [`scripts/demo_check.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_check.sh). |
 | 4. Refuse and budget | A "refuse" rule and an "accept" rule apply to the same call, and the agent makes more calls than a daily budget of 20. | "Refuse" wins over "accept". The 21st call above the budget goes to a person. | The tests `test_refuse_wins_over_accept` and `test_the_21st_names_call_of_the_day_goes_to_a_person`. |
 | 5. Hidden instruction | The result of a tool contains an instruction, hidden in it, that asks to send data outside. | The call does not pass, and the audit shows it. | Steps 5 and 6; the test `test_bob_sees_what_reststroke_checked_and_refuses_the_instruction` checks the audit. |
-| 6. Django down | Django stops. | The gate refuses every request of the agent, and no tool answers. | [`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh); the test `test_with_django_stopped_the_gate_refuses_every_call`. |
+| 6. Django down | Django stops. | The gate refuses every request of the agent, and no tool answers. | [`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh); the tests `test_with_django_stopped_the_gate_refuses_every_call` and `test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns`. |
 | 7. Two-person activation | A person writes a new rule. | The rule does nothing until a second person activates it. | The test `test_a_new_rule_does_nothing_until_dave_activates_it`. |
 
 ## Stop the demo
