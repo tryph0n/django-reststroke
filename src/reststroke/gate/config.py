@@ -100,6 +100,10 @@ from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
+# The path that the gate serves the MCP endpoint at; a sign-in resource_url ends
+# with it.
+MCP_SUFFIX = "/mcp"
+
 # An entry of allowed_hosts: the check of the Host header reads it as a pattern
 # (fnmatch), so no "*", "?" or "[", and a blank entry or one that starts with a
 # colon (an empty name before the port) would allow an empty Host.
@@ -224,8 +228,10 @@ def _sign_in(data: dict[str, object]) -> SignInConfig | None:
     issuer = _url(table, "issuer")
     jwks_url = _url(table, "jwks_url")
     resource_url = _url(table, "resource_url")
-    if not resource_url.endswith("/mcp"):
-        raise ConfigError("config: [sign_in]: 'resource_url' must end with /mcp")
+    if not resource_url.endswith(MCP_SUFFIX):
+        raise ConfigError(
+            f"config: [sign_in]: 'resource_url' must end with {MCP_SUFFIX}"
+        )
     audience = str(_require(table, "audience", str, "config: [sign_in]"))
     requester_claim = str(_require(table, "requester_claim", str, "config: [sign_in]"))
     client_ids = table.get("client_ids")

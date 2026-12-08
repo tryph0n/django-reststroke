@@ -21,11 +21,10 @@ from fastmcp.server.auth.providers.jwt import JWTVerifier
 from fastmcp.server.dependencies import get_access_token
 from mcp.server.auth.provider import AccessToken
 
-from reststroke.gate.config import SignInConfig
+from reststroke.gate.config import MCP_SUFFIX, SignInConfig
 
 logger = logging.getLogger(__name__)
 
-MCP_SUFFIX = "/mcp"
 JWKS_REFRESH_SECONDS = 30.0
 
 # Set by the fetch of the keys when it fails, in the task of the request that
