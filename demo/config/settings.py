@@ -143,7 +143,12 @@ LANGUAGE_CODE = "fr-fr"
 
 TIME_ZONE = "Europe/Paris"
 
-LOGIN_URL = "admin:login"
+# Every demo user signs in at the page of the project: the admin login lets in
+# only staff users, and the staff users keep it for the admin. Without
+# LOGOUT_REDIRECT_URL, the logout view shows the logged-out page of the admin.
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "reststroke_inbox:list"
+LOGOUT_REDIRECT_URL = "login"
 
 USE_I18N = True
 

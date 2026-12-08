@@ -75,10 +75,12 @@ TEMPLATES = [
     },
 ]
 
-LOGIN_URL = "admin:login"
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "reststroke_inbox:list"
+LOGOUT_REDIRECT_URL = "login"
 ```
 
-The admin login lets in only users with `is_staff` ([Django, `is_staff`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_staff)), so a person who decides gets the form again, with an error that asks for the user name and password of a staff account. Choose one:
+The demo sets `LOGIN_URL` to the login view of the project (`django.contrib.auth.views.LoginView`, URL name `login`), so every demo user signs in there, and `LOGOUT_REDIRECT_URL` sends a person who signs out back to it. The admin login would not do: it lets in only users with `is_staff` ([Django, `is_staff`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_staff)), so a person who decides would get the form again, with an error that asks for the user name and password of a staff account. Choose one:
 
 - Give `LOGIN_URL` the login view of your project ([Django, `LoginView`](https://docs.djangoproject.com/en/6.1/topics/auth/default/#django.contrib.auth.views.LoginView)). The persons who decide then need no admin right.
 - Or set `is_staff` on each person who decides. It gives no permission on any admin page, but the admin is for the technical team ([Advice to the host](../how-to/host-advice.md#the-admin-is-for-the-technical-team)), so prefer the login view.

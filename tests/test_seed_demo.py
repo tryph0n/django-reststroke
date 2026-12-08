@@ -65,6 +65,7 @@ RULE_PERMISSIONS = [
     "reststroke.change_rule",
     "reststroke.delete_rule",
     "reststroke.view_agentsession",
+    "reststroke.view_auditentry",
     "reststroke.view_call",
     "reststroke.view_rule",
     "reststroke.view_tool",
