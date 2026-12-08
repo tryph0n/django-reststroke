@@ -8,6 +8,13 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from inbox_calls import (
+    accepted_by,
+    expired_after_an_acceptance,
+    refused_at_arrival,
+    refused_before_the_forward,
+    waiting_again,
+)
 from inbox_helpers import arrive
 from requesters import make_known
 from rules import rule_in_force
@@ -17,7 +24,7 @@ from reststroke.calls.arrivals import NOT_ALLOWED
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
-from reststroke.models import Agent, Call, CallRight, Decision, Rule, Tool
+from reststroke.models import Agent, Call, CallRight, Decision, Rule
 from reststroke.pages.reasons import reason_label
 from reststroke.rights import DECLARATION_CHANGED
 from reststroke.rules.evaluation import REFUSED_BY_RULE
@@ -25,7 +32,6 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-ACCEPT = Decision.Outcome.ACCEPTED
 REFUSE = Decision.Outcome.REFUSED
 RULE = object()
 NONE = ("", "")
@@ -54,10 +60,6 @@ def named_response(user, settings=None):
     return response
 
 
-def accepted_by(call, user):
-    decide(call, user, ACCEPT, fingerprint=call.compute_fingerprint())
-
-
 def forwarded_by_a_rule(known, tool, decider):
     group = Group.objects.create(name="callers")
     CallRight.objects.create(tool=tool, group=group)
@@ -65,84 +67,58 @@ def forwarded_by_a_rule(known, tool, decider):
     rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(known, answer="yes")
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
-    return call, (RULE, "")
+    return call
 
 
 def refused_by_a_person(known, tool, decider):
     call = arrive(known)
     decide(call, decider, REFUSE, "Too late", fingerprint=call.compute_fingerprint())
-    return call, ("decider", "Too late")
+    return call
 
 
 def refused_by_a_rule(known, tool, decider):
     rule_in_force(tool, Rule.Effect.REFUSE)
-    return arrive(known, answer="no"), (RULE, reason_label(REFUSED_BY_RULE))
-
-
-def refused_at_arrival(known, tool, decider):
-    Agent.objects.get().requesters.set([person("elsewhere")])
-    return arrive(known, answer="no"), ("", NOT_ALLOWED)
+    return arrive(known, answer="no")
 
 
 def pending(known, tool, decider):
-    return arrive(known), NONE
+    return arrive(known)
 
 
 def expired(known, tool, decider):
     call = arrive(known)
     Call.objects.filter(pk=call.pk).update(deadline=timezone.now() - timedelta(1))
     assert expire_calls() == 1
-    return call, NONE
-
-
-def refused_before_the_forward(known, tool, decider):
-    call = arrive(known)
-    accepted_by(call, decider)
-    Tool.objects.filter(pk=tool.pk).update(arguments={})
-    assert forward_call(call.pk)[0].status == CallStatus.REFUSED
-    return call, ("", reason_label(DECLARATION_CHANGED))
-
-
-def waiting_again(call):
-    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
-    assert forward_call(call.pk)[0].status == CallStatus.PENDING
-
-
-def expired_after_an_acceptance(known, tool, decider):
-    call = arrive(known)
-    accepted_by(call, decider)
-    waiting_again(call)
-    Call.objects.filter(pk=call.pk).update(deadline=timezone.now() - timedelta(1))
-    assert expire_calls() == 1
-    return call, NONE
+    return call
 
 
 def pending_again_after_a_change(known, tool, decider):
     call = arrive(known)
     accepted_by(call, decider)
     waiting_again(call)
-    return call, NONE
+    return call
 
 
 @pytest.mark.parametrize(
-    "build",
+    ("build", "expected"),
     [
-        forwarded_by_a_rule,
-        refused_by_a_person,
-        refused_by_a_rule,
-        refused_at_arrival,
-        pending,
-        expired,
-        refused_before_the_forward,
-        expired_after_an_acceptance,
-        pending_again_after_a_change,
+        (forwarded_by_a_rule, (RULE, "")),
+        (refused_by_a_person, ("decider", "Too late")),
+        (refused_by_a_rule, (RULE, reason_label(REFUSED_BY_RULE))),
+        (refused_at_arrival, ("", NOT_ALLOWED)),
+        (pending, NONE),
+        (expired, NONE),
+        (refused_before_the_forward, ("", reason_label(DECLARATION_CHANGED))),
+        (expired_after_an_acceptance, NONE),
+        (pending_again_after_a_change, NONE),
     ],
-    ids=lambda case: case.__name__,
+    ids=lambda case: getattr(case, "__name__", None),
 )
 def test_decided_by_and_the_reason_are_right_for_each_way_a_call_can_end(
-    known, tool, decider, build
+    known, tool, decider, build, expected
 ):
-    call, (by, reason) = build(known, tool, decider)
+    call = build(known, tool, decider)
+    by, reason = expected
 
     (row,) = named_response(known).context["rows"]
 

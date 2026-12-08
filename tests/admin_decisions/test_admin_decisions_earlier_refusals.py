@@ -179,3 +179,23 @@ def test_the_view_makes_no_query_per_earlier_refusal(known, decider):
         assert len(build_decision_view(viewed, decider).earlier_refusals) == 4
 
     assert len(four) == len(one)
+
+
+def test_a_staff_reader_with_view_call_sees_the_refusal_of_a_call_whose_tool_was_removed(
+    known, tool, decider
+):
+    refused, reason = refuse_by_person(known, decider)
+    Tool.objects.filter(pk=tool.pk).delete()
+    new_tool = reviewed_tool(
+        server="docs", name="search", sends_data_out=False, arguments=OPEN
+    )
+    DecisionRight.objects.create(tool=new_tool, group=Group.objects.get())
+
+    page = client_of(decider).get(refuse_url(arrive(known))).content.decode()
+
+    assert "Refus précédents de cet outil dans cette session" in page
+    assert f"<td>{reason}</td>" in page
+    moment = formats.date_format(
+        timezone.localtime(refusal_time(refused)), "DATETIME_FORMAT"
+    )
+    assert f"<td>{moment}</td>" in page
