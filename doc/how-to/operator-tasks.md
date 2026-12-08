@@ -82,8 +82,8 @@ When Django does not answer, the gate cannot ask reststroke. The rules are in AD
 
 What the agent sees:
 
-- A new call: the gate refuses it with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it. The gate keeps a handle only for `pending`, so such a call does not run through the gate, even if a person accepts it.
-- A come back for a call that waits: the gate keeps the handle and gives `pending` with the same handle and deadline. The agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
+- A new call: with Django down, the gate refuses the HTTP request itself, with 503 `no_answer`. When Django answers the key check and fails later, the gate refuses the call with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it. The gate keeps a handle only for `pending`, so such a call does not run through the gate, even if a person accepts it.
+- A come back for a call that waits: the gate asks reststroke to check the agent key first, as for each HTTP request. While Django does not answer that check, the gate refuses the request with 503 `no_answer`, the come back too. When the check passes and Django fails later, the gate keeps the handle and gives `pending` with the same handle and deadline; the agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
 
 The persons who decide cannot use the inbox or the admin while Django is down.
 

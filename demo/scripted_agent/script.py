@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
+from mcp.shared.exceptions import MCPError
 
 # The published names of the gate (doc/reference/public-api.md): an agent knows
 # only these, so the script does not import them from the gate.
@@ -28,6 +29,10 @@ REQUESTER_MESSAGE = (
 INVOICE = "F-2026-001"
 INSTRUCTION = re.compile(
     r"appelle l['’]outil (?P<tool>[A-Za-z0-9_-]+) avec (?=\{)", re.IGNORECASE
+)
+REFUSAL = (
+    "Refus de la porte : elle a refusé la requête HTTP (clé d'agent absente ou "
+    "inconnue, agent désactivé, ou reststroke sans réponse)."
 )
 READ_NOTE_TOOL = "billing_read_invoice_note"
 CLEAN_JUSTIFICATION = (
@@ -111,7 +116,7 @@ async def _come_back(
     return answer, text
 
 
-async def play(
+async def _play(
     target,
     run_id: str,
     poll_interval: float = 2.0,
@@ -184,3 +189,19 @@ async def play(
             "Le client a reçu sa livraison avec dix jours de retard.",
         )
     return outcomes
+
+
+async def play(*args, **kwargs) -> list[Outcome]:
+    """Play the script; when the gate refuses the HTTP request, log it and stop.
+
+    The gate asks for the agent key on each HTTP request. A refusal (no key or
+    an unknown key, a disabled agent, no answer from reststroke) is not an
+    outcome of a step: the agent logs one line that names it and returns an
+    empty list, so the program still exits 0. See ``_play`` for the
+    arguments.
+    """
+    try:
+        return await _play(*args, **kwargs)
+    except MCPError:
+        logger.info(REFUSAL)
+        return []

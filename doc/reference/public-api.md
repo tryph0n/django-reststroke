@@ -38,6 +38,7 @@ Each module logs under its own name, except two: `reststroke.calls.arrivals` log
 - `reststroke.definitions`: see {doc}`the module </api/reststroke/tools/definitions/index>`.
 - `reststroke.views`: see {doc}`the module </api/reststroke/views/index>`.
 - `reststroke.gate.server`: see {doc}`the module </api/reststroke/gate/server/index>`.
+- `reststroke.gate.agent_key`: see {doc}`the module </api/reststroke/gate/agent_key/index>`.
 - `reststroke.gate.client`: see {doc}`the module </api/reststroke/gate/client/index>`.
 - `reststroke.gate.__main__`: see {doc}`the module </api/reststroke/gate/__main__/index>`.
 

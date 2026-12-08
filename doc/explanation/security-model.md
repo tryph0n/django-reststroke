@@ -26,7 +26,7 @@ This page lists what reststroke does not protect. Read it before you use reststr
 
 **Scheduled command.** Without its cron line, a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: a person can no longer accept the call, and the gate answers `call_expired` to the agent that comes back. The guide makes the cron line a mandatory step of the installation ([install, step 6](../getting-started/install.md#6-expire-the-calls-every-minute)).
 
-**Django down.** While Django is down, no tool behind the gate is available, because nothing passes without an answer of reststroke. The gate refuses a new call. A call that already waits keeps waiting, and the agent that comes back gets `pending` until the deadline of the call.
+**Django down.** While Django is down, no tool behind the gate is available, because nothing passes without an answer of reststroke. The gate asks reststroke to check the agent key on each HTTP request, so it refuses every request with 503 `no_answer`, the come back too, until Django answers. A call that already waits keeps waiting: the gate keeps its handle, and the agent gets the handle's answer once a request passes the key check again, `pending`, or `call_expired` past the deadline of the call.
 
 **Access to the admin.** The admin shows all the calls, with no filter by object. It is reserved to the technical team. The people who decide use the inbox. The [Django docs](https://docs.djangoproject.com/en/6.1/ref/contrib/admin/) say: "Object-level view permissions don't prevent information about an object from appearing elsewhere in the admin, including in the admin changelist".
 

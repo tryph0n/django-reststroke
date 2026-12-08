@@ -7,6 +7,7 @@ import pytest
 from fastmcp import FastMCP
 from gate_helpers import AGENT_AUTH, FIELDS, make_config
 from gate_keys import GATE_KEY
+from scripted_agent.script import play
 from test_gate_config import write_config
 from test_gate_host_check import MODERN, TOOL_LIST, post, reached_nothing
 
@@ -181,3 +182,20 @@ def test_the_start_passes_the_key_check_before_the_revision_check(
     first, second = kwargs["middleware"]
     assert first[0] is AgentKeyMiddleware
     assert second[0] is RevisionMiddleware
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(400, {"error": "unknown_agent"}), (500, {})],
+)
+def test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns(
+    stub, gate_url, caplog, status, body
+):
+    stub.set_route(*CHECK, status, body)
+
+    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+        outcomes = asyncio.run(play(gate_url, "run", 0.1, 0))
+
+    assert outcomes == []
+    assert len(caplog.records) == 1
+    assert "Refus de la porte" in caplog.text
