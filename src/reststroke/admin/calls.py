@@ -37,6 +37,7 @@ from reststroke.pages.decision_messages import (
 from reststroke.pages.decision_view import RefusalForm, build_decision_view
 from reststroke.rights import (
     decision_refusal,
+    may_view_calls,
 )
 from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
@@ -66,7 +67,8 @@ class DecisionInline(admin.TabularInline):
     """Shows the decisions on the page of a call.
 
     The inline is read-only because the call admin has no change permission.
-    It follows the view permission of the call, so a person who reads a call
+    It follows the view rule of the call admin (``may_view_calls()``: the
+    permission ``view_call`` or ``change_call``), so a person who reads a call
     reads its decisions.
     """
 
@@ -123,7 +125,7 @@ class DecisionInline(admin.TabularInline):
         self, request: HttpRequest, obj: models.Model | None = None
     ) -> bool:
         """Allow the decisions to a person who may view the calls."""
-        return request.user.has_perm("reststroke.view_call")
+        return may_view_calls(request.user)
 
 
 class AuditEntryInline(admin.TabularInline):

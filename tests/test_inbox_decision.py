@@ -8,6 +8,12 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
+from inbox_calls import (
+    accepted_by,
+    expired_after_an_acceptance,
+    refused_at_arrival,
+    refused_before_the_forward,
+)
 from inbox_helpers import arrive, url
 from requesters import make_known
 from rules import rule_in_force
@@ -22,13 +28,11 @@ from reststroke.calls.decisions import (
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
 from reststroke.models import (
-    Agent,
     AuditEntry,
     Call,
     Decision,
     OwnCallRight,
     Rule,
-    Tool,
 )
 from reststroke.pages.decision_messages import (
     DECISION_DONE,
@@ -309,23 +313,14 @@ REFUSE = Decision.Outcome.REFUSED
 RULE = object()
 
 
-def accepted_by(call, user):
-    decide(call, user, ACCEPT, fingerprint=call.compute_fingerprint())
-
-
-def waiting_again(call):
-    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
-    assert forward_call(call.pk)[0].status == CallStatus.PENDING
-
-
-def accepted_by_the_reader(known, tool, decider, settings):
+def accepted_by_the_reader(known, tool, decider):
     call = arrive(known)
     accepted_by(call, decider)
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call
 
 
-def refused_by_another_person(known, tool, decider, settings):
+def refused_by_another_person(known, tool, decider):
     call = arrive(known)
     decide(
         call,
@@ -337,37 +332,16 @@ def refused_by_another_person(known, tool, decider, settings):
     return call
 
 
-def refused_by_a_rule(known, tool, decider, settings):
+def refused_by_a_rule(known, tool, decider):
     rule_in_force(tool, Rule.Effect.REFUSE)
     return arrive(known, answer="no")
 
 
-def refused_at_arrival(known, tool, decider, settings):
-    Agent.objects.get().requesters.set([person("elsewhere")])
-    return arrive(known, answer="no")
-
-
-def expired_with_no_decision(known, tool, decider, settings):
-    settings.RESTSTROKE_DEADLINE_SECONDS = 0
+def expired_with_no_decision(known, tool, decider):
     call = arrive(known)
-    assert expire_calls() == 1
-    return call
-
-
-def refused_before_the_forward(known, tool, decider, settings):
-    call = arrive(known)
-    accepted_by(call, decider)
-    Tool.objects.filter(pk=tool.pk).update(arguments={})
-    assert forward_call(call.pk)[0].status == CallStatus.REFUSED
-    return call
-
-
-def expired_after_an_acceptance(known, tool, decider, settings):
-    call = arrive(known)
-    accepted_by(call, decider)
-    waiting_again(call)
-    past = timezone.now() - timedelta(seconds=1)
-    Call.objects.filter(pk=call.pk).update(deadline=past)
+    Call.objects.filter(pk=call.pk).update(
+        deadline=timezone.now() - timedelta(seconds=1)
+    )
     assert expire_calls() == 1
     return call
 
@@ -386,9 +360,9 @@ def expired_after_an_acceptance(known, tool, decider, settings):
     ids=lambda case: getattr(case, "__name__", None),
 )
 def test_a_closed_call_shows_the_decision_that_closed_it(
-    known, tool, decider, settings, build, expected
+    known, tool, decider, build, expected
 ):
-    call = build(known, tool, decider, settings)
+    call = build(known, tool, decider)
 
     closing = client_of(decider).get(url("decision", call)).context["closing"]
 

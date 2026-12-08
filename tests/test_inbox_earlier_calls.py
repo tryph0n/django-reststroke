@@ -6,13 +6,19 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from inbox_calls import (
+    accepted_by,
+    expired_after_an_acceptance,
+    refused_at_arrival,
+    refused_before_the_forward,
+    waiting_again,
+)
 from inbox_helpers import arrive, url
 from requesters import make_known
 from rules import rule_in_force
 from tools import allow_decisions, client_of, person, reviewed_tool, search_tool, staff
 
 from reststroke.calls.decisions import decide
-from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
 from reststroke.models import (
     Agent,
@@ -28,8 +34,8 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-ACCEPT = Decision.Outcome.ACCEPTED
 REFUSE = Decision.Outcome.REFUSED
+RULE = object()
 HIDDEN_ROW = "Un appel que vous ne pouvez pas voir."
 
 
@@ -48,15 +54,6 @@ def decider(tool):
     return person("decider", tool)
 
 
-def accepted_by(call, user):
-    decide(call, user, ACCEPT, fingerprint=call.compute_fingerprint())
-
-
-def waiting_again(call):
-    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
-    assert forward_call(call.pk)[0].status == CallStatus.PENDING
-
-
 def forwarded_by_a_rule(known, tool, decider):
     group = Group.objects.create(name="callers")
     CallRight.objects.create(tool=tool, group=group)
@@ -65,14 +62,14 @@ def forwarded_by_a_rule(known, tool, decider):
     rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(known, answer="yes")
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
-    return call, Rule.objects.get()
+    return call
 
 
 def forwarded_by_the_reader(known, tool, decider):
     call = arrive(known)
     accepted_by(call, decider)
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
-    return call, None
+    return call
 
 
 def refused_by_another_person(known, tool, decider):
@@ -84,38 +81,14 @@ def refused_by_another_person(known, tool, decider):
         "Too late",
         fingerprint=call.compute_fingerprint(),
     )
-    return call, None
-
-
-def refused_at_arrival(known, tool, decider):
-    Agent.objects.get().requesters.set([person("elsewhere")])
-    return arrive(known, answer="no"), None
-
-
-def refused_before_the_forward(known, tool, decider):
-    call = arrive(known)
-    accepted_by(call, decider)
-    Tool.objects.filter(pk=tool.pk).update(arguments={})
-    assert forward_call(call.pk)[0].status == CallStatus.REFUSED
-    return call, None
-
-
-def expired_after_an_acceptance(known, tool, decider):
-    call = arrive(known)
-    accepted_by(call, decider)
-    waiting_again(call)
-    Call.objects.filter(pk=call.pk).update(
-        deadline=timezone.now() - timedelta(seconds=1)
-    )
-    assert expire_calls() == 1
-    return call, None
+    return call
 
 
 def pending_again_after_a_change(known, tool, decider):
     call = arrive(known)
     accepted_by(call, decider)
     waiting_again(call)
-    return call, None
+    return call
 
 
 def earlier_calls_of(reader, call):
@@ -126,7 +99,7 @@ def earlier_calls_of(reader, call):
 @pytest.mark.parametrize(
     ("build", "status", "by"),
     [
-        (forwarded_by_a_rule, "Transmis", "règle"),
+        (forwarded_by_a_rule, "Transmis", RULE),
         (forwarded_by_the_reader, "Transmis", "decider (vous)"),
         (refused_by_another_person, "Refusé", "other"),
         (refused_at_arrival, "Refusé", ""),
@@ -140,12 +113,12 @@ def test_a_row_gives_the_status_and_who_decided_only_when_a_decision_gave_the_st
     known, tool, decider, build, status, by
 ):
     viewed = arrive(known)
-    earlier, rule = build(known, tool, decider)
+    earlier = build(known, tool, decider)
     Call.objects.filter(pk=earlier.pk).update(
         created_at=viewed.created_at - timedelta(seconds=1)
     )
-    if rule is not None:
-        by = f"règle {rule.pk}"
+    if by is RULE:
+        by = f"règle {Rule.objects.get().pk}"
 
     [row] = earlier_calls_of(decider, viewed)
 
@@ -236,6 +209,28 @@ def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
         "2001",
     ):
         assert leaked not in page
+
+
+def test_a_refusal_of_a_call_that_the_reader_may_not_see_gives_no_earlier_refusal(
+    known, tool
+):
+    hidden = arrive(known)
+    decide(
+        hidden,
+        person("refuser-9e2b", tool),
+        REFUSE,
+        "reason-9e2b",
+        fingerprint=hidden.compute_fingerprint(),
+    )
+    Tool.objects.filter(pk=tool.pk).delete()
+    new_tool = search_tool()
+    reader = person("reader", new_tool)
+
+    page = client_of(reader).get(url("decision", arrive(known))).content.decode()
+
+    assert HIDDEN_ROW in page
+    assert "Refus précédents de cet outil dans cette session" not in page
+    assert "reason-9e2b" not in page
 
 
 @pytest.mark.parametrize(
