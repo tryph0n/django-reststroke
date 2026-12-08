@@ -35,7 +35,12 @@ from reststroke.pages.decision_messages import (
     NO_FINGERPRINT_MESSAGE,
     fingerprint_was_missing,
 )
-from reststroke.pages.decision_view import RefusalForm, build_decision_view
+from reststroke.pages.decision_view import (
+    RefusalForm,
+    build_decision_view,
+    closing_decision,
+    decided_by_text,
+)
 from reststroke.pages.reasons import reason_label
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
@@ -154,13 +159,6 @@ class Closing:
     reason: str | None
 
 
-_CLOSING_OUTCOME = {
-    CallStatus.ACCEPTED: ACCEPTED,
-    CallStatus.FORWARDED: ACCEPTED,
-    CallStatus.REFUSED: REFUSED,
-}
-
-
 def closing_of(call: Call, user: AbstractUser | None) -> Closing:
     """Return how a closed call was closed, as the page of the call shows it.
 
@@ -182,26 +180,20 @@ def closing_of(call: Call, user: AbstractUser | None) -> Closing:
         user: The person who reads the page, who sees "(you)" after their own
             name; None for a page that shows the plain user name.
     """
-    decisions = list(call.decisions.all())
-    last = decisions[-1] if decisions else None
-    closing = last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status)
+    last = closing_decision(call)
     reason = None
     if call.status == CallStatus.REFUSED:
         text, _moment = refusal_of(call)
-        by_person = closing and last.decided_by_id is not None
+        by_person = last is not None and last.decided_by_id is not None
         reason = "\n".join(show_lines(text if by_person else reason_label(text)))
-    if not closing:
+    if last is None:
         return Closing(outcome="", by="", at=None, reason=reason)
-    if last.decided_by_id is None:
-        by = gettext("rule %(rule)s") % {"rule": last.rule}
-    else:
-        name = show_hidden(last.decided_by.get_username())
-        by = (
-            gettext("%(name)s (you)") % {"name": name}
-            if user is not None and last.decided_by_id == user.pk
-            else name
-        )
-    return Closing(outcome=last.outcome, by=by, at=last.decided_at, reason=reason)
+    return Closing(
+        outcome=last.outcome,
+        by=decided_by_text(last, user),
+        at=last.decided_at,
+        reason=reason,
+    )
 
 
 @dataclass(frozen=True)
@@ -232,7 +224,7 @@ def _show(
         {
             "call": call,
             "call_label": show_hidden(str(call)),
-            "decision_view": build_decision_view(call),
+            "decision_view": build_decision_view(call, request.user),
             "pending": pending,
             "status": call.get_status_display(),
             "closing": None if pending else closing_of(call, request.user),

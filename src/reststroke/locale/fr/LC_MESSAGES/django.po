@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 00:02+0000\n"
+"POT-Creation-Date: 2026-12-08 11:18+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -28,6 +28,31 @@ msgstr "Pas encore de clé."
 
 msgid "Make a new key"
 msgstr "Créer une nouvelle clé"
+
+msgid "server of the tool"
+msgstr "serveur de l’outil"
+
+msgid "Call"
+msgstr "Appel"
+
+msgid "Requester and agent"
+msgstr "Demandeur et agent"
+
+msgid "Texts sent by the agent (not verified)"
+msgstr "Textes envoyés par l’agent (non vérifiés)"
+
+msgid "Arguments"
+msgstr "Arguments"
+
+msgid "Time and integrity"
+msgstr "Heure et intégrité"
+
+msgid "call"
+msgstr "appel"
+
+#, python-format
+msgid "Change history: %s"
+msgstr "Historique des changements : %s"
 
 msgid "Accept a call"
 msgstr "Accepter un appel"
@@ -196,9 +221,6 @@ msgstr "outil"
 msgid "tool name"
 msgstr "nom de l’outil"
 
-msgid "server of the tool"
-msgstr "serveur de l’outil"
-
 msgid "arguments"
 msgstr "arguments"
 
@@ -231,9 +253,6 @@ msgstr "empreinte"
 
 msgid "arrived at"
 msgstr "date d’arrivée"
-
-msgid "call"
-msgstr "appel"
 
 msgid "calls"
 msgstr "appels"
@@ -868,6 +887,9 @@ msgstr ""
 "n'a pas la nouvelle clé. Ses appels en attente et acceptés sont refusés "
 "définitivement : son programme peut les renvoyer avec la nouvelle clé."
 
+msgid "Home"
+msgstr "Accueil"
+
 msgctxt "decision"
 msgid "Accept"
 msgstr "Accepter"
@@ -876,8 +898,8 @@ msgctxt "decision"
 msgid "Refuse"
 msgstr "Refuser"
 
-msgid "Home"
-msgstr "Accueil"
+msgid "History"
+msgstr "Historique"
 
 #, python-format
 msgid ""
@@ -997,6 +1019,32 @@ msgstr "Aucun argument."
 msgid "Arguments as indented JSON"
 msgstr "Arguments en JSON indenté"
 
+msgid "Earlier calls in this session"
+msgstr "Appels précédents de cette session"
+
+msgid ""
+"The agent names the session. A call that it sent under another session "
+"reference does not show here."
+msgstr ""
+"L’agent nomme la session. Un appel qu’il a envoyé sous une autre référence "
+"de session n’apparaît pas ici."
+
+msgid "Older calls of this session are not shown."
+msgstr "Les appels plus anciens de cette session ne sont pas affichés."
+
+#, python-format
+msgid "requester %(requester)s"
+msgstr "demandeur %(requester)s"
+
+msgid "A call that you may not see."
+msgstr "Un appel que vous ne pouvez pas voir."
+
+msgid "this call"
+msgstr "cet appel"
+
+msgid "No earlier call in this session."
+msgstr "Aucun appel précédent dans cette session."
+
 msgid "Text of the agent"
 msgstr "Texte de l’agent"
 
@@ -1055,10 +1103,6 @@ msgstr "demandeur %(requester)s · date limite passée"
 #, python-format
 msgid "requester %(requester)s · %(time)s left"
 msgstr "demandeur %(requester)s · reste %(time)s"
-
-#, python-format
-msgid "requester %(requester)s"
-msgstr "demandeur %(requester)s"
 
 msgid "Back to the calls to decide"
 msgstr "Retour aux appels à décider"

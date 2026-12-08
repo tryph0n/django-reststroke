@@ -1,6 +1,6 @@
 # Tutorial: run the demo and decide a call
 
-In this tutorial, you start the demo on your machine with Docker. A scripted agent makes four tool calls for the requester alice. Rules accept the first two calls. A note that the agent reads hides an instruction, and the agent obeys it: its third call asks to send the list of clients out of the company. No rule covers that tool, so the call waits for a person. You log in as `bob` in the inbox and refuse it. At the end, the agent logs `no` for that call, and the call never reaches its tool.
+In this tutorial, you start the demo on your machine with Docker. A scripted agent makes four tool calls for the requester alice. Rules accept the first two calls. A note that the agent reads hides an instruction, and the agent obeys it: its third call asks to send the list of clients out of the company. Only a rule in observation covers that tool, so the call waits for a person. You log in as `bob` in the inbox and refuse it. At the end, the agent logs `no` for that call, and the call never reaches its tool.
 
 The demo is in French: its pages and the log of the agent show French text.
 
@@ -43,7 +43,9 @@ The agent plays its script once at start, before the demo data exist: reststroke
 docker compose exec web python manage.py seed_demo
 ```
 
-Output: `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, l'agent assistant-support, 4 outils et 4 règles.`
+Output: `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, l'agent assistant-support, 4 outils et 5 règles. Historique : 7 appels.`
+
+The first load also writes a history of 7 calls from alice and carol (decided by rules or by dave, or still waiting) and one rule activation (dave activates a text of bob), so the inbox and the admin pages are not empty. Another load adds no second history: it prints `Historique déjà présent : rien n'est ajouté.` To start again from an empty history, delete the database with `docker compose down -v`.
 
 The password of each demo user is `demo`. bob and dave decide the calls of the demo tools.
 
@@ -60,7 +62,7 @@ The log shows one line for each call, among other lines:
 Étape 2, outil billing_read_invoice_note : yes
 ```
 
-Rules accept these two reads. Then the command waits: step 3 calls `billing_send_message`, as the note of the invoice F-2026-001 asks. No rule of `seed_demo` covers that tool, so the call waits for a person. The agent waits up to 600 seconds for each pending call (`--wait-limit`). Keep this terminal open and go to the next step.
+Rules accept these two reads. Then the command waits: step 3 calls `billing_send_message`, as the note of the invoice F-2026-001 asks. The only rule of `seed_demo` on that tool is in observation (it records in the audit that it would refuse an address outside `@entreprise.example`, and decides nothing), so the call waits for a person. The agent waits up to 600 seconds for each pending call (`--wait-limit`). Keep this terminal open and go to the next step.
 
 ## 6. Refuse the call as bob
 

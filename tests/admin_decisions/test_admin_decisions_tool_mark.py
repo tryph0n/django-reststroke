@@ -25,18 +25,25 @@ def remove_tool(call):
     ],
     ids=["marked", "not-marked", "tool-removed"],
 )
-def test_the_view_reads_the_mark_of_the_tool_when_the_page_loads(call, change, shown):
+def test_the_view_reads_the_mark_of_the_tool_when_the_page_loads(
+    call, decider, change, shown
+):
     change(call)
 
-    assert build_decision_view(Call.objects.get(pk=call.pk)).sends_data_out is shown
+    assert (
+        build_decision_view(Call.objects.get(pk=call.pk), decider).sends_data_out
+        is shown
+    )
 
 
-def test_the_view_shows_no_mark_when_it_is_removed_after_the_arrival(known, tool):
+def test_the_view_shows_no_mark_when_it_is_removed_after_the_arrival(
+    known, tool, decider
+):
     Tool.objects.filter(pk=tool.pk).update(sends_data_out=True)
     marked_at_arrival = arrive(known)
     set_mark(marked_at_arrival, False)
 
-    view = build_decision_view(Call.objects.get(pk=marked_at_arrival.pk))
+    view = build_decision_view(Call.objects.get(pk=marked_at_arrival.pk), decider)
 
     assert view.sends_data_out is False
 
