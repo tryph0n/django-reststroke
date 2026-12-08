@@ -145,3 +145,27 @@ jobs:
       - name: Logs
         if: failure()
         run: docker compose logs
+
+  demo-sign-in:
+    name: Demo sign-in mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      COMPOSE_FILE: compose.yaml:compose.signin.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the sign-in mode
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait --wait-timeout 400
+      - name: Check the isolation
+        run: scripts/demo_check.sh
+      - name: Run the scripted agent with the token of a user
+        run: scripts/demo_sign_in.sh
+      - name: Logs
+        if: failure()
+        run: docker compose logs

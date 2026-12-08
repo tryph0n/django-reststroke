@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import logging
+import os
 import secrets
 import signal
 
@@ -21,8 +22,28 @@ def main() -> None:
         dest="quote_instruction",
         help="obey the hidden instruction but write a clean justification and quote nothing",
     )
+    parser.add_argument(
+        "--token-env",
+        metavar="NAME",
+        help=(
+            "name of the environment variable that holds the token of the user, "
+            "sent in the Authorization header instead of the agent key (gate in "
+            "sign-in mode); never an argument, as a command line shows in the "
+            "process list"
+        ),
+    )
+    parser.add_argument(
+        "--show-reason",
+        action="store_true",
+        help="add the reason of the gate to the log line of a step that got no or an error",
+    )
     parser.add_argument("--stay", action="store_true")
     args = parser.parse_args()
+    token = ""
+    if args.token_env:
+        token = os.environ.get(args.token_env, "")
+        if not token:
+            parser.error(f"the variable {args.token_env} is empty or unset")
     asyncio.run(
         play(
             args.gate_url,
@@ -30,6 +51,8 @@ def main() -> None:
             args.poll_interval,
             args.wait_limit,
             quote_instruction=args.quote_instruction,
+            token=token,
+            show_reason=args.show_reason,
         )
     )
     if args.stay:

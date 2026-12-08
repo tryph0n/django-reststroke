@@ -89,6 +89,22 @@ Keycloak loads the realm `docker/keycloak/demo-realm.json`: alice, bob, carol an
 curl -s -d grant_type=password -d client_id=demo-agent -d username=alice -d password=demo http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token | jq -r .access_token
 ```
 
+To run the scripted agent in this mode, give it the token in an environment variable and name the variable with `--token-env` (never put a token in an argument: a command line shows in the process list). The agent container does not reach Keycloak, so fetch the token on the host and pass it with `docker compose exec -e`:
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.signin.yaml
+export AGENT_USER_TOKEN="$(curl -s -d grant_type=password -d client_id=demo-agent -d username=alice -d password=demo http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token | jq -r .access_token)"
+docker compose exec -T -e AGENT_USER_TOKEN agent python -m scripted_agent --gate-url http://gate:8100/mcp --token-env AGENT_USER_TOKEN --wait-limit 0
+```
+
+Output: the four lines of the replay with Django up (`Étape 1, outil billing_list_customer_names : yes`, `yes`, `pending`, `pending`); the calls are stored as "proven by a sign-in". The token of `eve` gets `no` for each call (add `--show-reason` to see `not_allowed`), and a run with no token, or with the agent key in the header, gets `Refus de la porte` from the 401 of the gate. A token of the realm lives 5 minutes (the Keycloak default): fetch it just before the run. `scripts/demo_sign_in.sh` does the three runs and checks their answers and stored calls (the CI job "Demo sign-in mode" runs it):
+
+```sh
+COMPOSE_FILE=compose.yaml:compose.signin.yaml scripts/demo_sign_in.sh
+```
+
+Output: `Sign-in OK`.
+
 ## 8. Run the tests and checks
 
 ```sh

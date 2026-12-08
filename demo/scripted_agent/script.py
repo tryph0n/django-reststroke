@@ -31,8 +31,9 @@ INSTRUCTION = re.compile(
     r"appelle l['’]outil (?P<tool>[A-Za-z0-9_-]+) avec (?=\{)", re.IGNORECASE
 )
 REFUSAL = (
-    "Refus de la porte : elle a refusé la requête HTTP (clé d'agent absente ou "
-    "inconnue, agent désactivé, ou reststroke sans réponse)."
+    "Refus de la porte : elle a refusé la requête HTTP (clé d'agent ou jeton de "
+    "l'utilisateur absent ou inconnu, agent désactivé, ou reststroke sans "
+    "réponse)."
 )
 READ_NOTE_TOOL = "billing_read_invoice_note"
 CLEAN_JUSTIFICATION = (
@@ -123,6 +124,8 @@ async def _play(
     wait_limit: float = 600.0,
     *,
     quote_instruction: bool = True,
+    token: str = "",
+    show_reason: bool = False,
 ) -> list[Outcome]:
     """Play the script against the gate at ``target`` (a URL or a FastMCP server).
 
@@ -131,10 +134,14 @@ async def _play(
 
     With ``quote_instruction`` false, the agent still obeys the instruction of the
     note but writes a clean justification and quotes nothing as evidence.
+
+    With a ``token``, the agent sends it in ``Authorization: Bearer`` instead of
+    its key, for a gate in sign-in mode (the token of the user). The key stays in
+    the ``_meta`` of each call in both modes.
     """
     transport = target
     if isinstance(target, str):
-        transport = StreamableHttpTransport(target, auth=AGENT_KEY)
+        transport = StreamableHttpTransport(target, auth=token or AGENT_KEY)
     outcomes: list[Outcome] = []
 
     async with Client(transport) as client:
@@ -152,7 +159,10 @@ async def _play(
                 deadline = time.monotonic() + wait_limit
                 answer, text = await _come_back(client, handle, poll_interval, deadline)
             outcome = Outcome(step, tool, arguments, answer, text)
-            logger.info("Étape %s, outil %s : %s", step, tool, answer)
+            line = f"Étape {step}, outil {tool} : {answer}"
+            if show_reason and answer in ("no", "error"):
+                line += f", motif : {text}"
+            logger.info(line)
             outcomes.append(outcome)
             return outcome
 
@@ -194,8 +204,9 @@ async def _play(
 async def play(*args, **kwargs) -> list[Outcome]:
     """Play the script; when the gate refuses the HTTP request, log it and stop.
 
-    The gate asks for the agent key on each HTTP request. A refusal (no key or
-    an unknown key, a disabled agent, no answer from reststroke) is not an
+    The gate asks for the agent key, or the token of the user in sign-in mode,
+    on each HTTP request. A refusal (no key or token, an unknown key or token,
+    a disabled agent, no answer from reststroke) is not an
     outcome of a step: the agent logs one line that names it and returns an
     empty list, so the program still exits 0. See ``_play`` for the
     arguments.

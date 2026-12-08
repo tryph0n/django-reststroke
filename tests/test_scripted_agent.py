@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import sys
 
 import pytest
@@ -7,7 +8,9 @@ from demo_servers import demo_gate, running_tools
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from gate_servers import StubReststroke
+from mcp.shared.exceptions import MCPError
 from scripted_agent import __main__ as scripted_main
+from scripted_agent import script
 from scripted_agent.script import (
     AGENT_KEY,
     CLEAN_JUSTIFICATION,
@@ -260,4 +263,83 @@ def test_the_command_line_passes_the_variant_to_the_script(monkeypatch, extra, q
     scripted_main.main()
 
     assert seen["args"][:2] == ("http://gate.test/mcp", "r1")
-    assert seen["options"] == {"quote_instruction": quote}
+    assert seen["options"] == {
+        "quote_instruction": quote,
+        "token": "",
+        "show_reason": False,
+    }
+
+
+@pytest.mark.parametrize(
+    ("token", "sent"), [("", AGENT_KEY), ("user-token", "user-token")]
+)
+def test_the_header_carries_the_token_when_there_is_one_else_the_key(
+    monkeypatch, token, sent
+):
+    seen = []
+
+    def refuse(url, auth):
+        seen.append(auth)
+        raise MCPError(-1, "refused")
+
+    monkeypatch.setattr(script, "StreamableHttpTransport", refuse)
+
+    outcomes = asyncio.run(play("http://gate.test/mcp", "r1", token=token))
+
+    assert outcomes == []
+    assert seen == [sent]
+
+
+def test_the_command_line_reads_the_token_from_the_named_variable(monkeypatch):
+    seen = {}
+
+    async def fake_play(*args, **options):
+        seen.update(options)
+        return []
+
+    monkeypatch.setattr(scripted_main, "play", fake_play)
+    monkeypatch.setenv("DEMO_USER_TOKEN", "user-token")
+    monkeypatch.setattr(
+        sys, "argv", ["python -m scripted_agent", "--token-env", "DEMO_USER_TOKEN"]
+    )
+
+    scripted_main.main()
+
+    assert seen["token"] == "user-token"
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_the_command_line_stops_when_the_token_variable_is_empty(
+    monkeypatch, capsys, value
+):
+    monkeypatch.delenv("DEMO_USER_TOKEN", raising=False)
+    if value is not None:
+        monkeypatch.setenv("DEMO_USER_TOKEN", value)
+    monkeypatch.setattr(
+        sys, "argv", ["python -m scripted_agent", "--token-env", "DEMO_USER_TOKEN"]
+    )
+
+    with pytest.raises(SystemExit) as stopped:
+        scripted_main.main()
+
+    assert stopped.value.code == 2
+    assert "DEMO_USER_TOKEN" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("show_reason", "line"),
+    [
+        (False, "Étape 1, outil billing_list_customer_names : no"),
+        (True, "Étape 1, outil billing_list_customer_names : no, motif : not_allowed"),
+    ],
+)
+def test_the_reason_of_a_no_shows_in_the_log_only_when_asked(
+    stub, tools, make_tools, caplog, show_reason, line
+):
+    make_tools("note")
+    stub.set_route("POST", "/calls/", 400, {"error": "unknown_requester"})
+
+    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+        run(stub.url, tools, show_reason=show_reason)
+
+    assert line in caplog.messages
