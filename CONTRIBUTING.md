@@ -35,6 +35,8 @@ uv sync --locked --all-extras
 
 Output: `Installed <n> packages in <time>`, then `+ <package>==<version>` lines.
 
+This installs the package, the extra `gate` and the group `dev` (which holds `demo` and `lint`). It removes from `.venv` the packages of the other groups (`docs`, `release`, `hooks`, `spikes`), because `uv sync` is exact: it removes each package that it does not select. A command that needs one of these groups installs it again with `uv run --locked --only-group <group>` (`uv run --locked --group spikes` for the spikes), because `uv run` adds packages and removes none. The commands of sections 8 and 10 and the local hooks (`.pre-commit-config.yaml`) already do so.
+
 ## 4. Create `.env`
 
 ```sh
@@ -106,7 +108,7 @@ The release steps, including the online audits of zizmor, are in section 10.
 
 The owner of the repository runs the steps marked "(owner)", because they publish the package.
 
-1. The release pull request. It sets the version in `pyproject.toml` and holds the section of the new version of `CHANGELOG.md`, generated from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). Other PRs do not edit `CHANGELOG.md`:
+1. The release pull request. It names the passing run of "Newest versions" on its branch (step 2) and the result of the online audit of zizmor (step 3), because the release waits until both pass. It sets the version in `pyproject.toml` and holds the section of the new version of `CHANGELOG.md`, generated from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). Other PRs do not edit `CHANGELOG.md`:
 
    ```sh
    uv run --locked --only-group release git-cliff --unreleased --tag v<version> --prepend CHANGELOG.md
@@ -128,7 +130,18 @@ The owner of the repository runs the steps marked "(owner)", because they publis
 
    The release waits until zizmor reports no known flaw in an action: Dependabot alerts do not watch the actions pinned by SHA. Reasons and the base images left out: `doc/adr/005-actions-and-base-images.md`.
 4. The merge of the release pull request.
-5. (owner) The GitHub Release, with the tag `v<version>` on the merge commit. Its publication starts `.github/workflows/release.yml`, which has two jobs:
+5. (owner) The GitHub Release, with the tag `v<version>` on the merge commit. Create it in one of two ways:
+   - With the command, which gives the target as the full SHA of the merge commit:
+
+     ```sh
+     gh release create v<version> --target <full SHA of the merge commit> --title v<version> --notes-file <file>
+     ```
+
+   - On the web page of the repository (Releases, "Draft a new release"), with a tag that already points to the merge commit.
+
+   The text of the release is the section of the version in `CHANGELOG.md`, with the edits of the review of the release pull request: copy it into `<file>` or into the description. Do not let the tool create the tag from a branch: a new tag goes on the newest commit of the branch, and if `main` moved after the merge, the checks of `release.yml` still pass (the commit is on `main`, and the version stays the same until the next release pull request), but PyPI gets a commit that the release pull request did not hold.
+
+   The publication of the release starts `.github/workflows/release.yml`, which has two jobs:
    - Build job. It fails, and nothing is published, if the tag is not `v` followed by the version of `pyproject.toml`, if the commit of the tag is not on `main`, or if `pip-audit` finds a known vulnerability in the runtime dependencies or in an extra, at the versions of `uv.lock` (the development groups are not searched). Then it prints the SHA-256 of each built file in the run summary and passes the files to the publish job.
    - Publish job. It builds nothing: it publishes the files of the build job to PyPI, with attestations, by Trusted Publishing (no token), in the `pypi` environment.
 
