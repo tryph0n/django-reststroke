@@ -187,7 +187,7 @@ def test_with_the_demo_data_the_script_reads_then_waits(live_server, tools):
         "pending",
     ]
     assert "Client A" in outcomes[0].text
-    calls = Call.objects.order_by("id")
+    calls = Call.objects.exclude(session__reference="demo-history").order_by("id")
     assert [call.status for call in calls] == [
         CallStatus.FORWARDED,
         CallStatus.FORWARDED,
