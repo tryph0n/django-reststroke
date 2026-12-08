@@ -16,6 +16,7 @@ from reststroke.gate.client import (
     KEY_ACTIVE,
     KEY_DISABLED,
     KEY_UNKNOWN,
+    NO_ANSWER,
     check_agent_key,
 )
 from reststroke.gate.config import GateConfig
@@ -31,7 +32,6 @@ from reststroke.gate.revisions import (
 logger = logging.getLogger(__name__)
 
 UNAUTHORIZED = "unauthorized"
-NO_ANSWER = "no_answer"
 
 
 def bearer_key(headers: Headers) -> str:

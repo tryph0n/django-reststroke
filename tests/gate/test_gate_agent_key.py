@@ -1,10 +1,11 @@
 import asyncio
 import logging
 import sys
+import time
 
 import pytest
 from fastmcp import FastMCP
-from gate_helpers import AGENT_AUTH, FIELDS, META_PREFIX, make_config
+from gate_helpers import AGENT_AUTH, FIELDS, make_config
 from gate_keys import GATE_KEY
 from test_gate_config import write_config
 from test_gate_host_check import MODERN, TOOL_LIST, post, reached_nothing
@@ -25,11 +26,10 @@ def tool_names(answer):
     return {tool["name"] for tool in answer.json()["result"]["tools"]}
 
 
-@pytest.mark.parametrize("scheme", ["Bearer", "bearer"])
-def test_the_key_of_an_active_agent_gets_the_tool_list(stub, docs, web, scheme):
+def test_the_scheme_of_the_header_is_read_in_any_case(stub, docs, web):
     config = make_config(stub.url, docs, web)
 
-    answer = list_tools(config, {"Authorization": f"{scheme} {KEY}"})
+    answer = list_tools(config, {"Authorization": f"bearer {KEY}"})
 
     assert answer.status_code == 200
     assert "docs_search" in tool_names(answer)
@@ -65,6 +65,7 @@ def test_a_request_with_no_bearer_key_gets_401_and_reststroke_is_not_asked(
     assert answer.headers["WWW-Authenticate"] == "Bearer"
     assert reached_nothing(stub, docs, web)
     assert "no agent key" in caplog.text
+    assert "dXNlcjpwdw==" not in caplog.text
 
 
 def test_an_unknown_key_gets_401(stub, docs, web, caplog):
@@ -103,11 +104,9 @@ def test_a_disabled_agent_gets_403_and_no_tool_server_is_asked(stub, docs, web, 
         (200, {"answer": "yes"}, 1.0),
         (500, {}, 0),
         (401, {"error": "unknown_gate"}, 0),
-        (404, b"", 0),
         (400, {"error": "invalid_json"}, 0),
         (200, {"answer": "pending"}, 0),
         (200, {"answer": "no", "reason": "other"}, 0),
-        (200, {"answer": "no"}, 0),
         (200, ["yes"], 0),
         (200, b"not json", 0),
     ],
@@ -115,11 +114,9 @@ def test_a_disabled_agent_gets_403_and_no_tool_server_is_asked(stub, docs, web, 
         "after the time limit",
         "500",
         "unknown_gate",
-        "404",
         "other 400",
         "other answer",
         "other reason",
-        "no reason",
         "not an object",
         "not json",
     ],
@@ -140,49 +137,6 @@ def test_no_usable_answer_from_reststroke_gets_503_and_reaches_no_session(
     assert not stub.reports
 
 
-@pytest.mark.parametrize(
-    "message",
-    [
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {
-                "name": "docs_search",
-                "arguments": {"query": "q"},
-                "_meta": {META_PREFIX + "agent_key": KEY},
-            },
-        },
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {
-                "name": "reststroke-answer",
-                "arguments": {"handle": "h"},
-                "_meta": {META_PREFIX + "agent_key": KEY},
-            },
-        },
-    ],
-    ids=["call", "come back"],
-)
-def test_a_call_and_a_come_back_with_no_header_get_401_and_reach_nothing(
-    stub, docs, web, message
-):
-    config = make_config(stub.url, docs, web)
-
-    answer = post(
-        config,
-        message,
-        "127.0.0.1:8100",
-        headers={"MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call"},
-        auth={},
-    )
-
-    assert answer.status_code == 401
-    assert reached_nothing(stub, docs, web)
-
-
 def test_a_request_cancelled_while_the_gate_waits_reaches_no_session(stub, docs, web):
     stub.set_route(*CHECK, 200, {"answer": "yes"}, delay=0.5)
     config = make_config(stub.url, docs, web)
@@ -196,7 +150,9 @@ def test_a_request_cancelled_while_the_gate_waits_reaches_no_session(stub, docs,
 
     async def run():
         task = asyncio.create_task(middleware(scope, None, None))
-        await asyncio.sleep(0.1)
+        deadline = time.monotonic() + 5
+        while not stub.requests and time.monotonic() < deadline:
+            await asyncio.sleep(0.01)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task

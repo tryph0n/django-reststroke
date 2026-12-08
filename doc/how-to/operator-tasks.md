@@ -13,8 +13,7 @@ What the persons who decide see: the open calls of the agent are refused, with `
 
 What the agent program sees after a new key:
 
-- A new call with the old key gets `no_answer`, the same answer as when Django is down. Nothing is stored: reststroke answers `unknown_agent` (400, `arrivals.py`), and the gate turns each answer that it cannot use into `no_answer` ({py:mod}`reststroke.gate.client`). So this answer does not tell the program that its key is the cause.
-- A come back with the old key for an open call gets `no` with the reason `agent_key_changed`, once. The handle is then used up, and the next come back gets `unknown_handle`.
+- A new call, and a come back, with the old key in the header `Authorization` get HTTP 401 with `WWW-Authenticate: Bearer` at the gate, before any call is stored: reststroke answers `unknown_agent` to the check of the gate (see [the identity of the agent](../adr/004-gate-interface.md#the-identity-of-the-agent)). A program that sends the old key only in the `_meta` and a valid key in the header gets, for a new call, `no_answer`, and for a come back with an open call, `no` with the reason `agent_key_changed`, once; the handle is then used up, and the next come back gets `unknown_handle`.
 - With the new key, an old handle gets `unknown_handle`, and a new call is stored and goes on as usual. The program sends the refused calls again.
 
 ## A leaked gate key
