@@ -42,6 +42,16 @@ def view_call_but_not_staff(tool, known):
     return get_user_model().objects.get(pk=user.pk)
 
 
+def staff_with_change_call(tool, known):
+    return staff("changer", ("change_call",))
+
+
+def change_call_but_not_staff(tool, known):
+    user = staff("changer", ("change_call",))
+    get_user_model().objects.filter(pk=user.pk).update(is_staff=False)
+    return get_user_model().objects.get(pk=user.pk)
+
+
 def staff_without_view_call(tool, known):
     return staff("viewer", ("view_tool",))
 
@@ -54,6 +64,8 @@ def staff_without_view_call(tool, known):
         (the_requester, True),
         (staff_with_view_call, True),
         (view_call_but_not_staff, False),
+        (staff_with_change_call, True),
+        (change_call_but_not_staff, False),
         (staff_without_view_call, False),
     ],
     ids=lambda case: getattr(case, "__name__", None),

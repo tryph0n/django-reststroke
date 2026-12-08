@@ -288,15 +288,18 @@ def _identity_rows(call: Call) -> list[tuple[str, str]]:
     ]
 
 
-def _earlier_refusals(call: Call) -> list[tuple[str, str]]:
+def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]:
     """Return the time and the reason of each earlier refusal, newest first.
 
     They are the refused calls of the same session to the same server name and
     tool name that arrived before the call: an earlier ``created_at``, or the
     same one and a lower pk. An expired call, or an arrival that was refused
-    before it was stored, is not among them. The sort key is the time of the
-    refusal that the page shows, then the pk of the call, newest first. It runs
-    three queries, whatever the number of refusals.
+    before it was stored, is not among them. A refusal of a call that the reader
+    may not see in detail (``call_visibility``) is left out, as the section of
+    the earlier calls hides that call. The sort key is the time of the refusal
+    that the page shows, then the pk of the call, newest first. It runs three
+    queries, then what ``call_visibility`` reads once, whatever the number of
+    refusals.
     """
     calls = (
         Call.objects.filter(
@@ -312,8 +315,9 @@ def _earlier_refusals(call: Call) -> list[tuple[str, str]]:
         .select_related("tool")
         .prefetch_related("decisions", "audit_entries")
     )
+    can_see = call_visibility(reader)
     refusals = sorted(
-        ((*refusal_of(earlier), earlier.pk) for earlier in calls),
+        ((*refusal_of(earlier), earlier.pk) for earlier in calls if can_see(earlier)),
         key=lambda refusal: (refusal[1], refusal[2]),
         reverse=True,
     )
@@ -443,5 +447,5 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         ),
         earlier_calls=earlier_calls,
         more_earlier_calls=more_earlier_calls,
-        earlier_refusals=_earlier_refusals(call),
+        earlier_refusals=_earlier_refusals(call, reader),
     )

@@ -74,6 +74,24 @@ def can_decide_any(user: AbstractUser) -> bool:
     return DecisionRight.objects.filter(group__in=user.groups.all()).exists()
 
 
+def may_view_calls(user: AbstractUser) -> bool:
+    """Return whether the user may view the calls in the call admin.
+
+    An active staff user with the permission ``reststroke.view_call`` or
+    ``reststroke.change_call`` may, the rule of Django's
+    ``ModelAdmin.has_view_permission``. The permission alone opens no page,
+    because the admin lets in only staff users.
+    """
+    return (
+        user.is_active
+        and user.is_staff
+        and (
+            user.has_perm("reststroke.view_call")
+            or user.has_perm("reststroke.change_call")
+        )
+    )
+
+
 def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     """Return a test that tells whether the user may see an earlier call in detail.
 
@@ -81,8 +99,8 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     the calls to its tool (``can_decide()``: the call opens for them in the
     inbox), or when they are its requester (the inbox page "in my name" shows
     it to them), or when they are staff with the permission
-    ``reststroke.view_call`` (the admin shows them every call). The permission
-    alone opens no page, because the admin lets in only staff users.
+    ``reststroke.view_call`` or ``reststroke.change_call``
+    (``may_view_calls()``: the admin shows them every call).
 
     The tools that the user may decide are read once, with one query, and the
     staff test once, so that the returned test makes no query for a call.
@@ -95,7 +113,7 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     """
     if not user.is_active:
         return lambda call: False
-    if user.is_staff and user.has_perm("reststroke.view_call"):
+    if may_view_calls(user):
         return lambda call: True
     if user.is_superuser:
         return lambda call: call.requester_id == user.pk or call.tool_id is not None

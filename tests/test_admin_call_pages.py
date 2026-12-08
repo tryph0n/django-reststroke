@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from tools import staff
 
 from reststroke.models import Agent, AgentSession, Call, Decision
 
@@ -171,3 +172,19 @@ def test_the_number_of_queries_of_the_list_does_not_grow_with_the_rows(admin_cli
             admin_client.get(url)
         counts.append(len(queries))
     assert counts[0] == counts[1]
+
+
+def test_a_staff_person_with_change_call_only_sees_the_decisions_of_a_call(client):
+    call = make_call()
+    Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        decided_by=call.requester,
+        reason="a reason typed by a person",
+    )
+    client.force_login(staff("changer", ("change_call",)))
+
+    response = client.get(pages(call)[1])
+
+    assert response.status_code == 200
+    assert "a reason typed by a person" in response.content.decode()
