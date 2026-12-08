@@ -127,7 +127,9 @@ async def play(
     With ``quote_instruction`` false, the agent still obeys the instruction of the
     note but writes a clean justification and quotes nothing as evidence.
     """
-    transport = StreamableHttpTransport(target) if isinstance(target, str) else target
+    transport = target
+    if isinstance(target, str):
+        transport = StreamableHttpTransport(target, auth=AGENT_KEY)
     outcomes: list[Outcome] = []
 
     async with Client(transport) as client:

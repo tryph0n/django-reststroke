@@ -2,11 +2,12 @@ import sys
 
 import fastmcp
 from fastmcp import FastMCP
-from gate_helpers import initialize_message, make_config
+from gate_helpers import AGENT_AUTH, initialize_message, make_config
 from starlette.testclient import TestClient
 from test_gate_config import write_config
 
 from reststroke.gate.__main__ import main
+from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.server import build_gate, host_check_options
 
 MCP_HEADERS = {
@@ -30,12 +31,14 @@ TOOL_LIST = {
 }
 
 
-def post(config, message, host, origin=None, headers=None):
+def post(config, message, host, origin=None, headers=None, auth=AGENT_AUTH):
     """Send one MCP request to the HTTP app that the start builds; return the answer."""
-    headers = {**MCP_HEADERS, **(headers or {}), "Host": host}
+    headers = {**MCP_HEADERS, **auth, **(headers or {}), "Host": host}
     if origin is not None:
         headers["Origin"] = origin
-    app = build_gate(config).http_app(**host_check_options(config))
+    app = build_gate(config).http_app(
+        **host_check_options(config), middleware=http_middleware(config)
+    )
     with TestClient(app) as client:
         return client.post("/mcp", json=message, headers=headers)
 

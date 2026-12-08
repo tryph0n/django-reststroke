@@ -286,7 +286,9 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
 
     async def run():
         transport = StreamableHttpTransport(
-            f"http://127.0.0.1:{port}/mcp", headers={"X-Probe": "agent"}
+            f"http://127.0.0.1:{port}/mcp",
+            headers={"X-Probe": "agent"},
+            auth=FIELDS["agent_key"],
         )
         deadline = time.monotonic() + 30
         while True:

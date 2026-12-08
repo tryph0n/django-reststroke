@@ -61,18 +61,21 @@ When the agents or the tool servers are on other machines:
 - Put a reverse proxy in front of the gate for TLS; the gate serves plain HTTP. Set `proxy_buffering off` and a read timeout and a send timeout of at least 300 s, because MCP streams its answers and a tool call can last that long. The host name that the proxy forwards in the Host header (`proxy_set_header Host $host;` in nginx) must be in `allowed_hosts`, else the gate answers 421 to each request.
 - Use an `https://` URL for each tool server on another machine, because the gate sends each tool key as a bearer token.
 - Run one gate process, with a restart policy, because the handles and the MCP sessions live in the memory of one process.
+- Each HTTP request with an agent key costs one request to reststroke, and a tool call costs two. A proxy in front of the gate can limit the request rate.
 - Put no secret in a URL (`reststroke_url`, the `url` of a tool server), because the HTTP client of the gate logs each request URL at INFO level, and the gate logs at INFO.
 - The gate puts no bound on the waiting calls that it keeps in memory, with their arguments. An agent that sends many calls that wait, for example on a hidden instruction in a text that it reads, can grow the memory until the gate stops. Then every tool is down until the restart, and the restart loses the handles. No call passes without its decision, because the gate fails closed.
 
 ## 5. Add an agent
 
-Each agent sends its own key in each call, so that reststroke knows which agent calls. In the admin, add the agent under "Agents". It has no key yet.
+Each agent sends its own key in each HTTP request and in each call, so that the gate and reststroke know which agent calls. In the admin, add the agent under "Agents". It has no key yet.
 
 ## 6. Make the key of the agent
 
 Open the agent, click "Make a new key" ("Créer une nouvelle clé" in French), then confirm. The page shows the key once, because reststroke keeps only its hash: copy it to the config of the agent program.
 
-The program sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. A call with no key gets `missing_field`, and a call with an unknown key gets `no_answer`; neither is stored.
+The program sends the key in the header `Authorization: Bearer <key>` of each HTTP request to the gate, `tools/list` and the come back included. A request with no key, with a scheme other than `Bearer`, or with an unknown key gets HTTP 401 at the gate, and the gate asks the tool servers nothing. If reststroke does not answer, the request gets 503 and the program can send it again later.
+
+The program also sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. With a valid key in the header, a call with no key in the `_meta` still gets `missing_field`, and a call with an unknown key in the `_meta` still gets `no_answer`; neither is stored.
 
 A new key stops the old one at once. The calls of the agent that wait, or that a person accepted and that the gate did not forward yet, are refused for good, with the reason `agent_key_changed`: the agent program sends them again with the new key.
 
@@ -91,7 +94,7 @@ A person with the change permission on agents sees every user name and group nam
 
 ## 8. Disable an agent
 
-To stop an agent, clear "Active" ("Actif" in French) on its page. Its calls are then refused with the reason `agent_disabled`, and so are its calls that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
+To stop an agent, clear "Active" ("Actif" in French) on its page. Its HTTP requests then get 403 `agent_disabled` at the gate, and no call is stored. A call that passed the check before the disable is refused with the reason `agent_disabled`, and so are its calls that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
 
 Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
 
@@ -99,6 +102,7 @@ Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
 
 The program of the agent speaks MCP to the gate, at the address that the gate logs at start (step 4).
 
+- **The header.** The program sends `Authorization: Bearer <agent key>` on each HTTP request (step 6). With FastMCP, `StreamableHttpTransport(url, auth="<agent key>")` does it.
 - **MCP revisions.** The gate accepts the revisions in {py:data}`reststroke.gate.revisions.ACCEPTED_REVISIONS`. A request whose `MCP-Protocol-Version` header names another revision is refused. An `initialize` that offers another revision gets {py:data}`reststroke.gate.revisions.SESSION_REVISION` instead.
 - **Tool names.** The agent sees each tool as `<server>_<tool>`, where `<server>` is the name of the table `[servers.<name>]` of step 3.
 - **The `_meta` of each `tools/call`.** Each field is a key of the `_meta`, under the prefix `io.github.tryph0n.reststroke/`.

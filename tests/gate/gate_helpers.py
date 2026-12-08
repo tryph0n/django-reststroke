@@ -32,6 +32,10 @@ FIELDS = {
 }
 
 
+# What the program of an agent sends on each HTTP request (#356).
+AGENT_AUTH = {"Authorization": f"Bearer {FIELDS['agent_key']}"}
+
+
 META = {META_PREFIX + name: value for name, value in FIELDS.items()}
 
 

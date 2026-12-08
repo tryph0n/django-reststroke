@@ -289,3 +289,60 @@ async def report_outcome(config: GateConfig, call_id: str, outcome: str) -> None
         logger.warning(
             "reststroke did not store the outcome: status=%s", response.status_code
         )
+
+
+# The verdicts of ``check_agent_key``.
+KEY_ACTIVE = "active"
+KEY_DISABLED = "disabled"
+KEY_UNKNOWN = "unknown"
+KEY_NO_ANSWER = "no_answer"
+
+AGENT_DISABLED = "agent_disabled"
+UNKNOWN_AGENT = "unknown_agent"
+
+
+def _key_verdict(response: httpx2.Response) -> str:
+    """Return the verdict of the answer of reststroke to a key check (#356).
+
+    Only the documented answers count; any other answer is ``KEY_NO_ANSWER``.
+    """
+    try:
+        body = response.json()
+    except (ValueError, RecursionError):
+        return KEY_NO_ANSWER
+    if not isinstance(body, dict):
+        return KEY_NO_ANSWER
+    if response.status_code == 200:
+        if body.get("answer") == "yes":
+            return KEY_ACTIVE
+        if body.get("answer") == "no" and body.get("reason") == AGENT_DISABLED:
+            return KEY_DISABLED
+    if response.status_code == 400 and body.get("error") == UNKNOWN_AGENT:
+        return KEY_UNKNOWN
+    return KEY_NO_ANSWER
+
+
+async def check_agent_key(config: GateConfig, key: str) -> str:
+    """Ask reststroke whether ``key`` is the key of an active agent (#356).
+
+    Args:
+        config: The configuration of the gate.
+        key: The agent key from the ``Authorization`` header.
+
+    Returns:
+        ``KEY_ACTIVE``, ``KEY_DISABLED`` or ``KEY_UNKNOWN`` when reststroke
+        gave one of its documented answers, else ``KEY_NO_ANSWER`` (an error,
+        another answer or the time limit): the gate fails closed.
+    """
+    try:
+        response = await _send(
+            config,
+            "POST",
+            "/agents/check/",
+            content=json.dumps({"agent_key": key}),
+            headers={"Content-Type": "application/json"},
+        )
+    # Any failure, a timeout or a closed port included, is no answer.
+    except Exception:  # noqa: BLE001
+        return KEY_NO_ANSWER
+    return _key_verdict(response)

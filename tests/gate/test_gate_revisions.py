@@ -9,6 +9,7 @@ from importlib.metadata import version
 
 import pytest
 from gate_helpers import (
+    AGENT_AUTH,
     AGENTS,
     DOCS_KEY,
     WEB_KEY,
@@ -24,6 +25,7 @@ from reststroke.gate.revisions import MODERN_REVISION, SESSION_REVISION
 from reststroke.gate.server import REQUEST_REFUSED_TEXT
 
 JSON_HEADERS = {
+    **AGENT_AUTH,
     "Content-Type": "application/json",
     "Accept": "application/json, text/event-stream",
 }
