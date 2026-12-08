@@ -76,6 +76,19 @@ Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: htt
 
 The other steps of the demo are on the documentation site: the demo in Docker, with the gate, the tools and the scripted agent ([Tutorial: run the demo and decide a call](https://django-reststroke.readthedocs.io/page/getting-started/tutorial.html)); the deadline of the calls and the cron line of `expire_calls` ([Install in your project](https://django-reststroke.readthedocs.io/page/getting-started/install.html)); the key of the gate, its config and the agents ([Run the gate and add an agent](https://django-reststroke.readthedocs.io/page/how-to/gate-and-agent.html)).
 
+To run the sign-in mode of the gate in Docker, add the override file `compose.signin.yaml`. It starts Keycloak 26.8.2 as the dev authorization server, and the gate with `demo/gate.signin.toml`:
+
+```sh
+docker compose -f compose.yaml -f compose.signin.yaml up -d --wait
+COMPOSE_FILE=compose.yaml:compose.signin.yaml scripts/demo_check.sh
+```
+
+Keycloak loads the realm `docker/keycloak/demo-realm.json`: alice, bob, carol and dave with the password `demo`, `eve` who has no account in reststroke, and the public client `demo-agent` (password grant on; one redirect URI, `http://localhost:8250/callback`). Its address on the host is http://127.0.0.1:8080, so port 8080 must be free; its admin account is `admin`, with the `KEYCLOAK_ADMIN_PASSWORD` of `.env`. Plain `docker compose up` does not start it. In this mode the gate refuses the agent key, so the `agent` service only waits. A token of alice, for a gate request that sends it in `Authorization: Bearer`:
+
+```sh
+curl -s -d grant_type=password -d client_id=demo-agent -d username=alice -d password=demo http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token | jq -r .access_token
+```
+
 ## 8. Run the tests and checks
 
 ```sh
