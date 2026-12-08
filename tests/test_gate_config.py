@@ -68,3 +68,42 @@ def test_a_bad_key_file_stops_the_gate_without_showing_the_key(tmp_path, case):
     with pytest.raises(ConfigError) as error:
         load_config(path)
     assert "secret" not in str(error.value)
+
+
+def test_allowed_hosts_defaults_to_empty_and_is_read_as_a_list(tmp_path):
+    assert load_config(write_config(tmp_path)).allowed_hosts == ()
+    path = write_config(tmp_path)
+    path.write_text(
+        'allowed_hosts = ["gate", "gate.example", "fd00::1"]\n' + path.read_text()
+    )
+    assert load_config(path).allowed_hosts == ("gate", "gate.example", "fd00::1")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        '"gate"',
+        '["gate", 1]',
+        '[""]',
+        '["*"]',
+        '["g?te"]',
+        '["[ab]"]',
+        '[" "]',
+        '[":8100"]',
+    ],
+    ids=[
+        "string",
+        "number",
+        "empty",
+        "star",
+        "question",
+        "bracket",
+        "blank",
+        "colon-first",
+    ],
+)
+def test_a_bad_allowed_hosts_stops_the_gate(tmp_path, value):
+    path = write_config(tmp_path)
+    path.write_text(f"allowed_hosts = {value}\n" + path.read_text())
+    with pytest.raises(ConfigError, match="config: 'allowed_hosts'"):
+        load_config(path)

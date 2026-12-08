@@ -38,19 +38,21 @@ Each module logs under its own name, except two: `reststroke.calls.arrivals` log
 - `reststroke.definitions`: see {doc}`the module </api/reststroke/tools/definitions/index>`.
 - `reststroke.views`: see {doc}`the module </api/reststroke/views/index>`.
 - `reststroke.gate.server`: see {doc}`the module </api/reststroke/gate/server/index>`.
+- `reststroke.gate.agent_key`: see {doc}`the module </api/reststroke/gate/agent_key/index>`.
 - `reststroke.gate.client`: see {doc}`the module </api/reststroke/gate/client/index>`.
 - `reststroke.gate.__main__`: see {doc}`the module </api/reststroke/gate/__main__/index>`.
 
 ## The interface of a gate
 
-The six routes of the gate interface, each with its URL name:
+The seven routes of the gate interface, each with its URL name:
 
 - the arrival of a call (`reststroke:arrival`);
 - its later answer (`reststroke:answer`);
 - the forward of an accepted call (`reststroke:forward`);
 - the outcome of a forwarded call (`reststroke:outcome`);
 - the report of the tools that a tool server serves (`reststroke:tools`);
-- the notice of a refused tool report (`reststroke:tools_refused`).
+- the notice of a refused tool report (`reststroke:tools_refused`);
+- the check of an agent key (`reststroke:agent_check`).
 
 Their paths, bodies and answers are in [Transport and URLs](../adr/004-gate-interface.md#transport-and-urls).
 

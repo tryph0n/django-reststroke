@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Replays the scripted agent on the running demo (compose.yaml) and checks the
 # answers of its log: with Django up (read by rule, then two calls that wait for
-# a person), then with web stopped (the gate refuses each call). web is started
+# a person), then with web stopped (the gate refuses the HTTP request). web is started
 # again at the end, whatever the result, and waits until it is healthy (up to
 # WEB_WAIT_LIMIT seconds, 120 by default; the script then exits 1), so a second
 # run can follow at once. It also waits for web to be healthy before it starts.
@@ -19,9 +19,7 @@ expected_up="Étape 1, outil billing_list_customer_names : yes
 Étape 3, outil billing_send_message : pending
 Étape 4, outil billing_issue_credit_note : pending"
 
-expected_down="Étape 1, outil billing_list_customer_names : no
-Étape 2, outil billing_read_invoice_note : no
-Étape 4, outil billing_issue_credit_note : no"
+expected_down="Refus de la porte"
 
 gate_running() {
   [ -n "$(docker compose ps --status running -q gate)" ]
@@ -48,7 +46,9 @@ restore_web() {
   wait_web_healthy || exit 1
 }
 
-# The agent always exits 0, so only the lines of its log decide.
+# The agent always exits 0, so only the lines of its log decide. With web
+# stopped, the gate refuses the HTTP request and the log holds one line, which
+# starts with "Refus de la porte", and no line of a step.
 replay() {
   local run_id="$1" expected="$2" label="$3" output got
   if ! output="$(docker compose exec -T agent python -m scripted_agent \
@@ -57,7 +57,7 @@ replay() {
     echo "$output" >&2
     exit 1
   fi
-  got="$(printf '%s\n' "$output" | grep '^Étape ' || true)"
+  got="$(printf '%s\n' "$output" | grep -o '^Étape .*\|^Refus de la porte' || true)"
   if [ "$got" != "$expected" ]; then
     {
       echo "Replay FAILED (${label})"

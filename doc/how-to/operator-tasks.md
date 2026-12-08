@@ -13,8 +13,7 @@ What the persons who decide see: the open calls of the agent are refused, with `
 
 What the agent program sees after a new key:
 
-- A new call with the old key gets `no_answer`, the same answer as when Django is down. Nothing is stored: reststroke answers `unknown_agent` (400, `arrivals.py`), and the gate turns each answer that it cannot use into `no_answer` ({py:mod}`reststroke.gate.client`). So this answer does not tell the program that its key is the cause.
-- A come back with the old key for an open call gets `no` with the reason `agent_key_changed`, once. The handle is then used up, and the next come back gets `unknown_handle`.
+- A new call, and a come back, with the old key in the header `Authorization` get HTTP 401 with `WWW-Authenticate: Bearer` at the gate, before any call is stored: reststroke answers `unknown_agent` to the check of the gate (see [the identity of the agent](../adr/004-gate-interface.md#the-identity-of-the-agent)). A program that sends the old key only in the `_meta` and a valid key in the header gets, for a new call, `no_answer`, and for a come back with an open call, `no` with the reason `agent_key_changed`, once; the handle is then used up, and the next come back gets `unknown_handle`.
 - With the new key, an old handle gets `unknown_handle`, and a new call is stored and goes on as usual. The program sends the refused calls again.
 
 ## A leaked gate key
@@ -83,8 +82,8 @@ When Django does not answer, the gate cannot ask reststroke. The rules are in AD
 
 What the agent sees:
 
-- A new call: the gate refuses it with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it. The gate keeps a handle only for `pending`, so such a call does not run through the gate, even if a person accepts it.
-- A come back for a call that waits: the gate keeps the handle and gives `pending` with the same handle and deadline. The agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
+- A new call: with Django down, the gate refuses the HTTP request itself, with 503 `no_answer`. When Django answers the key check and fails later, the gate refuses the call with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it. The gate keeps a handle only for `pending`, so such a call does not run through the gate, even if a person accepts it.
+- A come back for a call that waits: the gate asks reststroke to check the agent key first, as for each HTTP request. While Django does not answer that check, the gate refuses the request with 503 `no_answer`, the come back too. When the check passes and Django fails later, the gate keeps the handle and gives `pending` with the same handle and deadline; the agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
 
 The persons who decide cannot use the inbox or the admin while Django is down.
 

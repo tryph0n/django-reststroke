@@ -1,29 +1,23 @@
 import json
-import socket
-import subprocess
-import sys
-import time
 import urllib.error
 import urllib.request
 from importlib.metadata import version
 
 import pytest
 from gate_helpers import (
+    AGENT_AUTH,
     AGENTS,
-    DOCS_KEY,
-    WEB_KEY,
     initialize_message,
     make_config,
     reach_tool,
     texts,
 )
-from gate_keys import GATE_KEY
-from gate_servers import closed_port
 
 from reststroke.gate.revisions import MODERN_REVISION, SESSION_REVISION
 from reststroke.gate.server import REQUEST_REFUSED_TEXT
 
 JSON_HEADERS = {
+    **AGENT_AUTH,
     "Content-Type": "application/json",
     "Accept": "application/json, text/event-stream",
 }
@@ -32,38 +26,6 @@ MODERN_META = {
     "io.modelcontextprotocol/clientInfo": {"name": "probe", "version": "1"},
     "io.modelcontextprotocol/clientCapabilities": {},
 }
-
-
-@pytest.fixture
-def gate_url(stub, docs, web, tmp_path):
-    port = closed_port()
-    (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
-    (tmp_path / "web_key").write_text(WEB_KEY + "\n")
-    (tmp_path / "gate_key").write_text(GATE_KEY + "\n")
-    (tmp_path / "gate.toml").write_text(
-        f'reststroke_url = "{stub.url}"\n'
-        'reststroke_key_file = "gate_key"\n'
-        f"port = {port}\n"
-        f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
-        f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'
-    )
-    with (tmp_path / "gate.log").open("w") as log:
-        process = subprocess.Popen(
-            [sys.executable, "-m", "reststroke.gate", str(tmp_path / "gate.toml")],
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
-        try:
-            deadline = time.monotonic() + 30
-            while process.poll() is None and time.monotonic() < deadline:
-                with socket.socket() as sock:
-                    if sock.connect_ex(("127.0.0.1", port)) == 0:
-                        break
-                time.sleep(0.1)
-            yield f"http://127.0.0.1:{port}/mcp"
-        finally:
-            process.terminate()
-            process.wait(timeout=15)
 
 
 def post(url, message, headers=None):

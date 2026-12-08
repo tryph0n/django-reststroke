@@ -50,11 +50,7 @@ UP = [
     "Étape 3, outil billing_send_message : pending",
     "Étape 4, outil billing_issue_credit_note : pending",
 ]
-DOWN = [
-    "Étape 1, outil billing_list_customer_names : no",
-    "Étape 2, outil billing_read_invoice_note : no",
-    "Étape 4, outil billing_issue_credit_note : no",
-]
+DOWN = ["Refus de la porte : elle a refusé la requête HTTP (agent inconnu)."]
 NOISE = 'HTTP Request: POST http://gate:8100/mcp "HTTP/1.1 200 OK"'
 
 
@@ -187,14 +183,14 @@ def test_the_replay_fails_on_a_wrong_line_with_web_up(replay, position):
 
 
 def test_the_replay_fails_on_a_wrong_answer_with_web_stopped(replay):
-    wrong = [DOWN[0].replace(": no", ": yes"), *DOWN[1:]]
+    wrong = ["Étape 1, outil billing_list_customer_names : yes"]
     replay.set_lines("down", wrong)
 
     result = replay.run()
 
     assert result.returncode == 1
     assert "Replay FAILED (with web stopped)" in result.stderr
-    assert "\n".join(DOWN) in result.stderr
+    assert "Expected:\nRefus de la porte\n" in result.stderr
     assert "\n".join(wrong) in result.stderr
     assert "Replay OK" not in result.stdout
 
@@ -266,7 +262,7 @@ def test_the_replay_waits_for_web_before_it_starts(replay):
 
 
 def test_the_replay_waits_for_web_after_a_failure(replay):
-    replay.set_lines("down", [DOWN[0].replace(": no", ": yes"), *DOWN[1:]])
+    replay.set_lines("down", ["Étape 1, outil billing_list_customer_names : yes"])
     replay.set_text("start_delay", "2")
 
     result = replay.run()
