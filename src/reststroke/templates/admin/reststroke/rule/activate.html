@@ -17,7 +17,7 @@
   </thead>
   <tbody>
     {% for row in rows %}
-    <tr><th>{{ row.label }}</th><td>{{ row.in_force }}</td><td>{{ row.waiting }}</td></tr>
+    <tr><th>{{ row.label }}</th><td>{{ row.in_force|linebreaksbr }}</td><td>{{ row.waiting|linebreaksbr }}</td></tr>
     {% endfor %}
   </tbody>
 </table>
