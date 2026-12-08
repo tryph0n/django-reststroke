@@ -163,19 +163,19 @@ def test_two_calls_with_the_same_time_count_by_their_pk(known, decider):
     Call.objects.filter(pk=second.pk).update(created_at=first.created_at)
     second.refresh_from_db()
 
-    assert len(build_decision_view(second).earlier_refusals) == 1
-    assert build_decision_view(first).earlier_refusals == []
+    assert len(build_decision_view(second, decider).earlier_refusals) == 1
+    assert build_decision_view(first, decider).earlier_refusals == []
 
 
 def test_the_view_makes_no_query_per_earlier_refusal(known, decider):
     refuse_by_person(known, decider)
     viewed = arrive(known)
     with CaptureQueriesContext(connection) as one:
-        build_decision_view(viewed)
+        build_decision_view(viewed, decider)
     for _ in range(3):
         refuse_by_person(known, decider)
     viewed = arrive(known)
     with CaptureQueriesContext(connection) as four:
-        assert len(build_decision_view(viewed).earlier_refusals) == 4
+        assert len(build_decision_view(viewed, decider).earlier_refusals) == 4
 
     assert len(four) == len(one)

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 00:02+0000\n"
+"POT-Creation-Date: 2026-12-08 10:33+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -997,6 +997,32 @@ msgstr "Aucun argument."
 msgid "Arguments as indented JSON"
 msgstr "Arguments en JSON indenté"
 
+msgid "Earlier calls in this session"
+msgstr "Appels précédents de cette session"
+
+msgid ""
+"The agent names the session. A call that it sent under another session "
+"reference does not show here."
+msgstr ""
+"L’agent nomme la session. Un appel qu’il a envoyé sous une autre référence "
+"de session n’apparaît pas ici."
+
+msgid "Older calls of this session are not shown."
+msgstr "Les appels plus anciens de cette session ne sont pas affichés."
+
+#, python-format
+msgid "requester %(requester)s"
+msgstr "demandeur %(requester)s"
+
+msgid "A call that you may not see."
+msgstr "Un appel que vous ne pouvez pas voir."
+
+msgid "this call"
+msgstr "cet appel"
+
+msgid "No earlier call in this session."
+msgstr "Aucun appel précédent dans cette session."
+
 msgid "Text of the agent"
 msgstr "Texte de l’agent"
 
@@ -1055,10 +1081,6 @@ msgstr "demandeur %(requester)s · date limite passée"
 #, python-format
 msgid "requester %(requester)s · %(time)s left"
 msgstr "demandeur %(requester)s · reste %(time)s"
-
-#, python-format
-msgid "requester %(requester)s"
-msgstr "demandeur %(requester)s"
 
 msgid "Back to the calls to decide"
 msgstr "Retour aux appels à décider"

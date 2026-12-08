@@ -78,3 +78,11 @@ def test_an_active_superuser_who_is_not_staff_does_not_see_a_call_of_a_removed_t
     Tool.objects.filter(pk=tool.pk).delete()
 
     assert call_visibility(reader)(Call.objects.get(pk=call.pk)) is False
+
+
+def test_a_staff_person_with_view_call_sees_a_call_of_a_removed_tool(known, tool):
+    reader = staff("viewer", ("view_call",))
+    call = arrive(known)
+    Tool.objects.filter(pk=tool.pk).delete()
+
+    assert call_visibility(reader)(Call.objects.get(pk=call.pk)) is True

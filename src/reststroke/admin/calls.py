@@ -315,7 +315,7 @@ class CallAdmin(_ReadOnlyAdmin):
             if acceptance == FINGERPRINT_MISMATCH:
                 return HttpResponseRedirect(refuse_url)
             return HttpResponseRedirect(change_url)
-        decision_view = build_decision_view(call)
+        decision_view = build_decision_view(call, request.user)
         context = {
             **self.admin_site.each_context(request),
             "title": _("Accept a call") if accepting else _("Refuse a call"),
