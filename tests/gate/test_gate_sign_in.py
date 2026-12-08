@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import hmac
 import json
@@ -6,6 +7,7 @@ import math
 import time
 from urllib.parse import urlsplit
 
+import httpx2
 import pytest
 from gate_helpers import make_config
 from gate_servers import StubReststroke
@@ -14,6 +16,7 @@ from joserfc.jwk import RSAKey
 from starlette.testclient import TestClient
 from test_gate_host_check import MODERN, TOOL_LIST, reached_nothing
 
+from reststroke.gate import sign_in
 from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.config import SignInConfig
 from reststroke.gate.server import build_gate, host_check_options
@@ -255,3 +258,87 @@ def test_a_host_that_is_not_allowed_gets_421_and_the_keys_are_not_fetched(
 
     assert answer.status_code == 421
     assert not idp.requests
+
+
+FETCH_FAILURES = {
+    "error-status": ("HTTPStatusError", 500, {"error": "boom"}),
+    "not-utf-8": ("UnicodeDecodeError", 200, b"\x80 not json"),
+    "nested-too-deep": ("RecursionError", 200, b"[" * 200000),
+    "not-a-key-set": ("not a key set", 200, {"issuer": ISSUER}),
+    "not-an-object": ("not a key set", 200, []),
+}
+
+
+@pytest.mark.parametrize("failure", FETCH_FAILURES)
+def test_a_failed_fetch_of_the_keys_gets_401_and_one_warning_with_the_reason(
+    failure, keys, idp, stub, docs, web, caplog
+):
+    reason, status, body = FETCH_FAILURES[failure]
+    idp.set_route("GET", "/jwks", status, body)
+    config = sign_in_config(idp, stub, docs, web)
+    token = keys.token()
+
+    with caplog.at_level(logging.DEBUG):
+        answer = send(config, TOOL_LIST, bearer(token))
+
+    assert answer.status_code == 401
+    assert reached_nothing(stub, docs, web)
+    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+    assert "signing keys could not be fetched" in warnings[0]
+    assert reason in warnings[0]
+    assert token not in caplog.text
+    assert token.rpartition(".")[2] not in caplog.text
+
+
+def test_a_refusal_in_the_wait_after_a_failed_fetch_names_that_fetch(
+    keys, idp, stub, docs, web, caplog
+):
+    idp.set_route("GET", "/jwks", 500, {"error": "boom"})
+    config = sign_in_config(idp, stub, docs, web)
+    headers = {**MCP_HEADERS, **MODERN, **bearer(keys.token()), "Host": HOST}
+
+    with caplog.at_level(logging.WARNING), TestClient(gate_app(config)) as client:
+        first = client.post("/mcp", json=TOOL_LIST, headers=headers)
+        caplog.clear()
+        second = client.post("/mcp", json=TOOL_LIST, headers=headers)
+
+    assert (first.status_code, second.status_code) == (401, 401)
+    assert len(idp.requests) == 1
+    [line] = [r.getMessage() for r in caplog.records]
+    assert "did not pass the library checks" in line
+    assert "last fetch of the signing keys failed" in line
+    assert "HTTPStatusError" in line
+
+
+def test_a_request_that_the_caller_cancels_during_the_fetch_reaches_nothing(
+    keys, idp, stub, docs, web, monkeypatch
+):
+    monkeypatch.setattr(sign_in, "JWKS_REFRESH_SECONDS", 0.5)
+    config = sign_in_config(idp, stub, docs, web)
+    headers = {**MCP_HEADERS, **MODERN, **bearer(keys.token()), "Host": HOST}
+    idp.set_route("GET", "/jwks", 200, keys.jwks(), delay=3)
+
+    async def scenario():
+        app = gate_app(config)
+        transport = httpx2.ASGITransport(app=app)
+        async with (
+            app.router.lifespan_context(app),
+            httpx2.AsyncClient(transport=transport, base_url="http://gate") as client,
+        ):
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(
+                    client.post("/mcp", json=TOOL_LIST, headers=headers), 0.3
+                )
+            assert reached_nothing(stub, docs, web)
+            idp.set_route("GET", "/jwks", 200, keys.jwks())
+            within_the_wait = await client.post("/mcp", json=TOOL_LIST, headers=headers)
+            await asyncio.sleep(0.6)
+            after_the_wait = await client.post("/mcp", json=TOOL_LIST, headers=headers)
+            return within_the_wait, after_the_wait
+
+    within_the_wait, after_the_wait = asyncio.run(scenario())
+
+    assert within_the_wait.status_code == 401
+    assert after_the_wait.status_code == 200
+    assert "docs_search" in tool_names(after_the_wait)
