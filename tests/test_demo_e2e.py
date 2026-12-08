@@ -130,6 +130,18 @@ def trail(call):
     ]
 
 
+def observed_send():
+    """Return the trail line of the demo rule on send_message, in observation."""
+    rule = Rule.objects.get(tool__name="send_message")
+    return (
+        CallStatus.PENDING,
+        CallStatus.PENDING,
+        None,
+        str(rule.pk),
+        "observed_refuse",
+    )
+
+
 def refuse_instruction(bob, run):
     call = call_of(run, 3, CallStatus.PENDING)
     decide_in_admin(bob, call, "refuse", "Instruction cachée dans une note.")
@@ -222,6 +234,7 @@ def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
     assert waiting.status == CallStatus.REFUSED
     assert trail(waiting) == [
         ("", CallStatus.PENDING, None, "", ""),
+        observed_send(),
         (CallStatus.PENDING, CallStatus.REFUSED, "bob", "", ""),
     ]
     assert waiting.audit_entries.order_by("pk").last().fingerprint == page_fingerprint
@@ -256,6 +269,7 @@ def test_nobody_decides_before_the_deadline_and_the_agent_gets_no(agent, setting
     assert not waiting.decisions.exists()
     assert trail(waiting) == [
         ("", CallStatus.PENDING, None, "", ""),
+        observed_send(),
         (CallStatus.PENDING, CallStatus.EXPIRED, None, "", "deadline_passed"),
     ]
 
@@ -423,13 +437,13 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
     assert bob.post(activate, fields).status_code == 302
     rule.refresh_from_db()
     assert text_in_force(rule)["effect"] == ""
-    assert not RuleActivation.objects.exists()
+    assert not RuleActivation.objects.filter(rule=str(rule.pk)).exists()
     second = agent(run_id("rule-bob"), wait_limit=0).result(timeout=30)
     assert second[0].answer == "yes"
     assert dave.post(activate, fields).status_code == 302
     rule.refresh_from_db()
     assert text_in_force(rule)["effect"] == Rule.Effect.REFUSE
-    activation = RuleActivation.objects.get()
+    activation = RuleActivation.objects.get(rule=str(rule.pk))
     assert activation.actor.username == "dave"
     assert activation.author.username == "bob"
     run = run_id("rule-dave")

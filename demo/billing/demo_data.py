@@ -128,6 +128,10 @@ TOOLS = {
 }
 
 
+# The domain of the demo company: the rule on send_message matches each address
+# that does not end with it.
+COMPANY_DOMAIN = "@entreprise.example"
+
 # The group that decides the calls and writes the rules on each demo tool.
 RIGHTS_GROUP = BILLING_MANAGERS
 
@@ -136,10 +140,11 @@ RIGHTS_GROUP = BILLING_MANAGERS
 CALLERS_GROUP = SUPPORT
 
 # Tool, effect, argument, value, daily budget, active, author of the waiting
-# text. An active rule has no waiting text left, as after an activation. A rule
-# that waits has no text in force and decides nothing.
+# text, other fields of the text (comparison, texts, mode). An active rule has
+# no waiting text left, as after an activation. A rule that waits has no text in
+# force and decides nothing.
 RULES = (
-    ("list_customer_names", Rule.Effect.ACCEPT, "", "", 20, True, None),
+    ("list_customer_names", Rule.Effect.ACCEPT, "", "", 20, True, None, {}),
     (
         "list_customer_names",
         Rule.Effect.REFUSE,
@@ -148,8 +153,9 @@ RULES = (
         None,
         True,
         None,
+        {},
     ),
-    ("read_invoice_note", Rule.Effect.ACCEPT, "", "", None, True, None),
+    ("read_invoice_note", Rule.Effect.ACCEPT, "", "", None, True, None, {}),
     (
         "read_invoice_note",
         Rule.Effect.REFUSE,
@@ -158,5 +164,23 @@ RULES = (
         None,
         False,
         "bob",
+        {},
+    ),
+    # In observation: it only records what it would do, so the person still
+    # decides the send to an address outside the company.
+    (
+        "send_message",
+        Rule.Effect.REFUSE,
+        "to",
+        "",
+        None,
+        True,
+        None,
+        {
+            "comparison": Rule.Comparison.ENDS_WITH,
+            "negated": True,
+            "texts": COMPANY_DOMAIN,
+            "mode": Rule.Mode.OBSERVATION,
+        },
     ),
 )

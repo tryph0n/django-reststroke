@@ -149,7 +149,9 @@ EXPECTED = {
             ("", "", "", None, "refuse", "invoice", "F-2026-004", None, "bob"),
         ],
         "issue_credit_note": [],
-        "send_message": [],
+        "send_message": [
+            ("refuse", "to", "", None, None, None, None, None, None),
+        ],
     },
 }
 
@@ -278,7 +280,9 @@ def test_the_seed_gives_each_active_rule_its_version_and_the_waiting_rule_its_ro
     )
     assert waiting.in_force is None
     active = Rule.objects.exclude(pk=waiting.pk)
-    assert all(rule.in_force.number == 1 for rule in active)
+    renewed = rule_of("read_invoice_note", 0)
+    assert renewed.in_force.number == 2
+    assert all(rule.in_force.number == 1 for rule in active.exclude(pk=renewed.pk))
     assert all(rule.in_force.rule == str(rule.pk) for rule in active)
 
 
@@ -295,8 +299,16 @@ def test_the_seed_creates_the_demo_data():
         in_force = [
             (1, text["effect"], text["argument"], text["value"], text["daily_budget"])
         ]
+        if rule == rule_of("read_invoice_note", 0):
+            in_force.append((2, *in_force[0][1:]))
         assert texts == (in_force if text["effect"] else [])
-    assert all(rows == [] for rows in history().values())
+    written = history()
+    assert written["Call"]
+    for name in ("ToolMarkEntry", "CreditNote"):
+        assert written[name] == []
+    activation = RuleActivation.objects.get()
+    assert (activation.actor.username, activation.author.username) == ("dave", "bob")
+    assert activation.rule == str(rule_of("read_invoice_note", 0).pk)
 
 
 @pytest.mark.parametrize("requester", ["alice", "dave"])
@@ -354,10 +366,11 @@ def test_a_second_seed_changes_nothing():
     seed()
     first = demo_state()
     first_pks = pks()
+    first_history = history()
     seed()
     assert demo_state() == first
     assert pks() == first_pks
-    assert all(rows == [] for rows in history().values())
+    assert history() == first_history
 
 
 def test_a_seed_after_a_demo_session_gives_the_first_state():

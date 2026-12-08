@@ -58,9 +58,11 @@ uv run --locked --env-file .env python demo/manage.py migrate
 uv run --locked --env-file .env python demo/manage.py seed_demo
 ```
 
-Output: `Applying <app>.<migration>... OK` (`No migrations to apply.` on a second run), then `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, l'agent assistant-support, 4 outils et 4 règles.`
+Output: `Applying <app>.<migration>... OK` (`No migrations to apply.` on a second run), then `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, l'agent assistant-support, 4 outils et 5 règles. Historique : 7 appels.` (`Historique déjà présent : rien n'est ajouté.` on a second run)
 
 Run `seed_demo` again to reset the demo data: the users alice, bob, carol and dave, the customers, the invoices, the agent `assistant-support` and its list of requesters (the groups `support` and `billing_managers`), its four tools, their rights and their rules. The calls and the credit notes stay. The "accept" rule of `list_customer_names` is created again, so its budget of 20 calls a day starts again.
+
+The first load also writes a history of 7 calls from alice and carol, in the session `demo-history`, so that the inbox and the admin pages show calls at once: reads that a rule accepts, a read of the names that a rule refuses, a credit note that dave refuses, one that dave accepts, and a credit note and a message that wait. After the calls, bob writes the text of the rule that accepts note reads again and dave activates it, so that the rule has a second version and the audit has one activation. The calls come through the services of reststroke (the arrival and the decision), with their fingerprints and audit entries. A call that is accepted stays "accepted": the gate asks the forward just before it runs a tool, and the load does not. A new load adds no second history, and it cannot remove the first, because audit entries refuse a deletion: to start from an empty history, delete the database with `docker compose down -v` (section 5). The history is dated from the first load. The rule on `send_message` (comparison "ends with", does not match `@entreprise.example`) is in observation: it records what it would refuse in the audit and leaves the decision to a person.
 
 ## 7. Run the demo
 

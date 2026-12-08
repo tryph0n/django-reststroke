@@ -26,6 +26,7 @@ from billing.demo_data import (
     TOOLS,
     USERS,
 )
+from billing.demo_history import write_history
 from billing.models import Customer, Invoice
 from reststroke.agent_lists import one_change
 from reststroke.models import (
@@ -63,7 +64,9 @@ class Command(BaseCommand):
         "clientèle, les factures, les outils (avec leur marque « envoie des "
         "données à l'extérieur », leurs arguments déclarés et leur définition "
         "examinée), leurs droits et leurs règles. Elle garde les "
-        "appels, les décisions, l'historique et les avoirs. La règle « accepter » "
+        "appels, les décisions, l'historique et les avoirs. Une première "
+        "exécution écrit aussi un historique d'appels et une activation de règle (session « demo-history »), "
+        "qu'une exécution suivante n'augmente pas. La règle « accepter » "
         "avec un budget est créée de nouveau : son budget repart de zéro."
     )
 
@@ -173,12 +176,13 @@ class Command(BaseCommand):
             AgentToolRight.objects.get_or_create(agent=agent, tool=tool)
 
         Rule.objects.filter(tool__in=tools.values()).delete()
-        for tool, effect, argument, value, budget, active, author in RULES:
+        for tool, effect, argument, value, budget, active, author, other in RULES:
             text = {
                 "effect": effect,
                 "argument": argument,
                 "value": value,
                 "daily_budget": budget,
+                **other,
             }
             rule = Rule(tool=tools[tool])
             WaitingRuleText(rule=rule, **text).full_clean(exclude=["rule", "author"])
@@ -191,12 +195,19 @@ class Command(BaseCommand):
             else:
                 WaitingRuleText.objects.create(rule=rule, author=users[author], **text)
 
+        written = write_history()
+
         if options["verbosity"]:
             self.stdout.write(
                 self.style.SUCCESS(
                     f"Démo prête : {len(USERS)} utilisateurs (mot de passe : "
                     f"{PASSWORD}), {len(CUSTOMERS)} clients, {len(INVOICES)} "
                     f"factures, l'agent {AGENT}, {len(TOOLS)} outils et "
-                    f"{len(RULES)} règles."
+                    f"{len(RULES)} règles. "
+                    + (
+                        f"Historique : {written} appels."
+                        if written
+                        else "Historique déjà présent : rien n'est ajouté."
+                    )
                 )
             )

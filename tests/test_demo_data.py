@@ -22,7 +22,15 @@ from scripted_agent.script import find_instruction
 
 from reststroke.calls.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED
 from reststroke.calls.decisions import DecisionRefused, decide
-from reststroke.models import AuditEntry, Call, CallRight, Decision, Rule, Tool
+from reststroke.models import (
+    AuditEntry,
+    Call,
+    CallRight,
+    Decision,
+    Rule,
+    RuleVersion,
+    Tool,
+)
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     REQUESTER_RIGHT_LOST,
@@ -79,6 +87,18 @@ def user(name):
     return get_user_model().objects.get(username=name)
 
 
+def demo_decisions():
+    return Decision.objects.filter(call__session__reference="session-demo").order_by(
+        "pk"
+    )
+
+
+def demo_entries():
+    return AuditEntry.objects.filter(call__session__reference="session-demo").order_by(
+        "pk"
+    )
+
+
 def last_call():
     return Call.objects.order_by("pk").last()
 
@@ -94,7 +114,7 @@ def test_a_call_that_reads_names_passes_by_rule(arrive):
 
     answer = arrive("list_customer_names", {})
 
-    call = Call.objects.get()
+    call = Call.objects.get(session__reference="session-demo")
     assert answer == {"call": str(call.pk), "answer": "yes"}
     assert call.status == CallStatus.ACCEPTED
     decision = call.decisions.get()
@@ -111,16 +131,16 @@ def test_a_new_seed_starts_the_budget_again(arrive):
     old_rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
     first = [arrive("list_customer_names", {})["answer"] for _ in range(20)]
     assert first == ["yes"] * 20
-    decisions = list(Decision.objects.order_by("pk").values())
-    entries = list(AuditEntry.objects.order_by("pk").values())
+    decisions = list(demo_decisions().values())
+    entries = list(demo_entries().values())
 
     call_command("seed_demo", verbosity=0)
 
     new_rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
     assert new_rule.pk != old_rule.pk
     assert arrive("list_customer_names", {})["answer"] == "yes"
-    assert list(Decision.objects.order_by("pk").values())[:20] == decisions
-    assert list(AuditEntry.objects.order_by("pk").values())[:20] == entries
+    assert list(demo_decisions().values())[:20] == decisions
+    assert list(demo_entries().values())[:20] == entries
     assert last_call().decisions.get().rule == str(new_rule.pk)
     more = [arrive("list_customer_names", {})["answer"] for _ in range(20)]
     assert more == ["yes"] * 19 + ["pending"]
@@ -249,8 +269,12 @@ def test_the_instruction_call_waits_for_a_person(arrive):
         "deadline": call.deadline.isoformat(),
     }
     assert call.decisions.count() == 0
-    entry = call.audit_entries.get()
-    assert (entry.rule, entry.reason_code) == ("", "")
+    observed = Rule.objects.get(tool__name="send_message")
+    version = RuleVersion.objects.get(rule=str(observed.pk))
+    assert {
+        (entry.rule, entry.rule_version, entry.reason_code)
+        for entry in call.audit_entries.all()
+    } == {("", None, ""), (str(observed.pk), version.number, "observed_refuse")}
     send_message = Tool.objects.get(server="billing", name="send_message")
     with pytest.raises(ValidationError) as invalid:
         check_waiting_text(send_message, ACCEPT)
