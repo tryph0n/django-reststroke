@@ -84,6 +84,7 @@ _KEYS = (
     _Key("evidence", str, False, "", None),
     _Key("session_reference", str, True, None, _MAX_REFERENCE),
     _Key("origin_reference", str, True, None, _MAX_REFERENCE),
+    _Key("requester_proven", bool, False, False, None),
 )
 
 

@@ -288,6 +288,7 @@ def receive_call(
     requester_message: str = "",
     justification: str = "",
     evidence: str = "",
+    requester_proven: bool = False,
 ) -> Call:
     """Store a call with the answer of its rules and return it.
 
@@ -338,7 +339,9 @@ def receive_call(
     replaced by a mark before the fingerprint and the save. A call that waits
     for a person gets its deadline, its arrival time plus
     ``RESTSTROKE_DEADLINE_SECONDS``, before the fingerprint, which covers it
-    (#183); the other calls have no deadline.
+    (#183); the other calls have no deadline. ``requester_proven`` is the word of
+    the gate that a sign-in proved the requester: the call stores it, a refusal
+    included, and no check reads it (#373).
     """
     found_agent = _agent_of_key(agent_key)
     names = (requester, server, tool, session_reference, origin_reference)
@@ -452,6 +455,11 @@ def receive_call(
             evidence=visible_text(evidence),
             session=session,
             origin_reference=origin_reference,
+            requester_proof=(
+                Call.RequesterProof.PROVEN
+                if requester_proven
+                else Call.RequesterProof.NAMED
+            ),
             rights_class=rights_class,
             status=outcome.status,
         )

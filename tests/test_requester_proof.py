@@ -1,12 +1,19 @@
+import asyncio
 import html
 
 import pytest
+from arrival_requests import arrival_body, arrived_call, post_arrival
 from django.urls import reverse
+from gate_keys import GATE_KEY
 from inbox_helpers import arrive, url
 from requesters import make_known
 from tools import client_of, person, search_tool
 
-from reststroke.models import Call
+from reststroke.calls.arrivals import REQUESTER_NOT_ALLOWED
+from reststroke.gate.client import send_call
+from reststroke.gate.config import GateConfig
+from reststroke.models import Agent, AgentSession, AuditEntry, Call
+from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -59,3 +66,59 @@ def test_two_calls_that_differ_only_in_the_proof_have_the_same_fingerprint(
     with_proof(call, Call.RequesterProof.PROVEN)
     call.refresh_from_db()
     assert call.compute_fingerprint() == named == call.fingerprint
+
+
+@pytest.mark.parametrize(
+    ("changes", "proof"),
+    [
+        ({"requester_proven": True}, Call.RequesterProof.PROVEN),
+        ({"requester_proven": False}, Call.RequesterProof.NAMED),
+        ({}, Call.RequesterProof.NAMED),
+    ],
+    ids=["true", "false", "no key"],
+)
+def test_the_arrival_stores_the_proof_that_the_gate_says(pending_call, changes, proof):
+    arrived_call(**changes)
+
+    assert Call.objects.latest("pk").requester_proof == proof
+
+
+@pytest.mark.parametrize("value", ["true", 1, None, []])
+def test_a_proven_flag_that_is_not_a_boolean_stores_nothing(pending_call, value):
+    models = (Call, AgentSession, AuditEntry)
+    before = [model.objects.count() for model in models]
+
+    response = post_arrival(requester_proven=value, origin_reference="origin-2")
+
+    assert response.status_code == 400
+    assert response.json() == {"error": "invalid_field", "field": "requester_proven"}
+    assert [model.objects.count() for model in models] == before
+
+
+def test_a_proven_requester_outside_the_list_or_unknown_gets_not_allowed(
+    pending_call, live_server
+):
+    Agent.objects.get().requesters.clear()
+    config = GateConfig(
+        reststroke_url=live_server.url + "/reststroke/",
+        reststroke_key=GATE_KEY,
+        time_limit=10.0,
+    )
+
+    answers = {
+        name: asyncio.run(
+            send_call(config, arrival_body(requester=name, requester_proven=True))
+        )
+        for name in ("requester", "ghost")
+    }
+
+    assert [(a.answer, a.reason) for a in answers.values()] == [
+        ("no", "not_allowed")
+    ] * 2
+    call = Call.objects.get(
+        requester__username="requester", origin_reference="origin-1"
+    )
+    assert call.status == CallStatus.REFUSED
+    assert call.requester_proof == Call.RequesterProof.PROVEN
+    assert call.audit_entries.get().reason_code == REQUESTER_NOT_ALLOWED
+    assert not Call.objects.filter(requester__username="ghost").exists()

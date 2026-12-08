@@ -102,9 +102,11 @@ The body is one JSON object:
 | `evidence` | string | no; absent means `""` | | `Call.evidence` |
 | `session_reference` | string | yes | 1 to 255 characters | `AgentSession.reference` |
 | `origin_reference` | string | yes | 1 to 255 characters | `Call.origin_reference` |
+| `requester_proven` | boolean | no; absent means `false` | `true` or `false`; any other value is `invalid_field` | `Call.requester_proof`: `true` is "proven by a sign-in", `false` is "named by the agent" (#373) |
 
 - These are the fields of #18: agent (by its key, #190), requester, tool, exact arguments, requester message, the texts of the agent, session and origin reference. The names follow the model fields.
 - `arguments` is an object and may be absent.
+- `requester_proven` is the word of the gate that a sign-in proved the requester (#373). A gate with no sign-in sends no key, so the call is "named by the agent", and a reststroke that does not know the key ignores it, so the mark never claims a proof that no gate made. reststroke trusts the value because only a known gate reaches the arrival (`gate_only`), as for the other keys. No check reads it: a proven requester outside the list of the agent gets the stored refusal `requester_not_allowed` and the gate gets `not_allowed`, as for an unknown requester.
 - reststroke ignores the keys that it does not know.
 - The numbers `NaN`, `Infinity`, `-Infinity`, and a number out of the range of a float, are invalid JSON. (Python `json.loads` accepts them; PostgreSQL `jsonb` and the fingerprint refuse them.)
 - Lookups: the agent by the hash of its key (`Agent.key_hash`, #190); the requester with `get_user_model()._default_manager.get_by_natural_key(value)`; the tool by `(server, name)`. The session is found or created by `(agent, session_reference)`: the first call of a session creates it.
