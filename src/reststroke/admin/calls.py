@@ -218,6 +218,7 @@ class CallAdmin(_ReadOnlyAdmin):
         "shown_call",
         "agent",
         "requester",
+        "requester_proof",
         "status",
         "rights_class",
         "outcome",
@@ -244,6 +245,7 @@ class CallAdmin(_ReadOnlyAdmin):
             {
                 "fields": (
                     "requester",
+                    "requester_proof",
                     "agent",
                     "shown_session",
                     "shown_origin_reference",

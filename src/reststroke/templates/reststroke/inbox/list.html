@@ -23,7 +23,7 @@
       <td><a href="{{ row.url }}">{{ row.call.pk }}</a></td>
       <td>{{ row.tool }}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
       <td>{{ row.call.agent.name }}</td>
-      <td>{{ row.call.requester.get_username }}</td>
+      <td>{{ row.call.requester.get_username }}<br>{{ row.call.get_requester_proof_display }}</td>
       <td>{{ row.call.created_at }}</td>
       <td>{% if row.call.deadline %}{{ row.call.deadline }}<br>{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</td>
       <td>{% if row.above_rights %}<strong class="reststroke-alert">{{ row.above_rights }}</strong>{% endif %}</td>

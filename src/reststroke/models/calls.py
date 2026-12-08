@@ -34,6 +34,10 @@ class Call(_StatusModel):
         FAILED = "failed", pgettext_lazy("call outcome", "Failed")
         UNKNOWN = "unknown", pgettext_lazy("call outcome", "Unknown")
 
+    class RequesterProof(models.TextChoices):
+        NAMED = "named", _("named by the agent")
+        PROVEN = "proven", _("proven by a sign-in")
+
     agent = models.ForeignKey(
         Agent,
         on_delete=models.PROTECT,
@@ -45,6 +49,15 @@ class Call(_StatusModel):
         on_delete=models.PROTECT,
         related_name="reststroke_calls",
         verbose_name=_("requester"),
+    )
+    # Written once at arrival (#373), never changed. The fingerprint does not
+    # cover it: it never changes after arrival, and a new input would change the
+    # fingerprint of each call stored before.
+    requester_proof = models.CharField(
+        _("requester proof"),
+        max_length=16,
+        choices=RequesterProof,
+        default=RequesterProof.NAMED,
     )
     tool = models.ForeignKey(
         Tool,

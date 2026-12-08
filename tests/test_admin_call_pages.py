@@ -148,7 +148,7 @@ def test_the_list_and_its_filters_hold_the_columns_of_the_ticket(admin_client):
     Call.objects.filter(pk=call.pk).update(outcome=Call.Outcome.SUCCEEDED)
     response = admin_client.get(pages(call)[0])
     cl = response.context["cl"]
-    assert len(cl.list_display) == 8
+    assert len(cl.list_display) == 9
     assert cl.date_hierarchy == "created_at"
     assert [str(spec.title) for spec in cl.filter_specs] == [
         str(Call._meta.get_field(name).verbose_name)

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 11:18+0000\n"
+"POT-Creation-Date: 2026-12-08 13:13+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -212,8 +212,17 @@ msgctxt "call outcome"
 msgid "Unknown"
 msgstr "Inconnu"
 
+msgid "named by the agent"
+msgstr "nommé par l'agent"
+
+msgid "proven by a sign-in"
+msgstr "prouvé par une connexion"
+
 msgid "requester"
 msgstr "demandeur"
+
+msgid "requester proof"
+msgstr "preuve du demandeur"
 
 msgid "tool"
 msgstr "outil"
@@ -1073,8 +1082,10 @@ msgid "You have not decided any call yet."
 msgstr "Vous n’avez encore décidé aucun appel."
 
 #, python-format
-msgid "Agent %(agent)s · requester %(requester)s · arrived on %(time)s"
-msgstr "Agent %(agent)s · demandeur %(requester)s · arrivé le %(time)s"
+msgid ""
+"Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
+msgstr ""
+"Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
 
 msgid "Your decision"
 msgstr "Votre décision"

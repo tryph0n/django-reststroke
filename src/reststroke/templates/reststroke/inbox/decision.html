@@ -9,7 +9,7 @@
   </ol>
 </nav>
 <h1>{{ call_label }} <span class="reststroke-status reststroke-status-{{ call.status }}">{{ status }}</span></h1>
-<p>{% blocktranslate with agent=call.agent.name requester=call.requester.get_username time=call.created_at %}Agent {{ agent }} · requester {{ requester }} · arrived on {{ time }}{% endblocktranslate %}</p>
+<p>{% blocktranslate with agent=call.agent.name requester=call.requester.get_username proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
 <div class="reststroke-decision-layout">
   <div class="reststroke-decision-main">
     {% include "reststroke/decision_view.html" %}
