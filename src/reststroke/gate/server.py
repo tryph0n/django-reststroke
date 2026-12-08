@@ -85,6 +85,7 @@ from reststroke.gate.pending import (
     is_past,
 )
 from reststroke.gate.revisions import MODERN_REVISION
+from reststroke.gate.sign_in import sign_in_provider
 from reststroke.utils.keys import key_hash
 
 logger = logging.getLogger(__name__)
@@ -409,7 +410,12 @@ def build_gate(config: GateConfig) -> FastMCP:
     link to a tool server carries the trace context of the agent in ``_meta``.
     """
     fastmcp.settings.telemetry_mode = "off"
-    gate = FastMCP("reststroke-gate", version=version("django-reststroke"))
+    sign_in = config.sign_in
+    gate = FastMCP(
+        "reststroke-gate",
+        version=version("django-reststroke"),
+        auth=sign_in_provider(sign_in) if sign_in else None,
+    )
     gate.add_middleware(RequestListMiddleware())
     gate.add_middleware(AnnouncementMiddleware())
     store = PendingStore()

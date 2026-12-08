@@ -99,10 +99,13 @@ def http_middleware(config: GateConfig) -> list[tuple[type, tuple, dict]]:
     """Return the middleware list that the start passes to FastMCP.
 
     The key check comes first, so that a request with no valid key is read no
-    further. The Starlette app of FastMCP reads each middleware as (class,
-    args, kwargs), so the gate needs no import of Starlette.
+    further. In sign-in mode it does not run: the same header holds the token of
+    the user, which the auth provider of the gate checks (#370), and the check
+    would refuse each token as an unknown agent key. The Starlette app of
+    FastMCP reads each middleware as (class, args, kwargs), so the gate needs no
+    import of Starlette.
     """
-    return [
-        (AgentKeyMiddleware, (), {"config": config}),
-        (RevisionMiddleware, (), {}),
-    ]
+    middleware: list[tuple[type, tuple, dict]] = [(RevisionMiddleware, (), {})]
+    if config.sign_in is None:
+        middleware.insert(0, (AgentKeyMiddleware, (), {"config": config}))
+    return middleware
