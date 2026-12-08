@@ -1,6 +1,6 @@
 """The rights of the people to decide the calls to a tool and to write its rules."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -72,6 +72,39 @@ def can_decide_any(user: AbstractUser) -> bool:
     if user.is_superuser:
         return True
     return DecisionRight.objects.filter(group__in=user.groups.all()).exists()
+
+
+def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
+    """Return a test that tells whether the user may see an earlier call in detail.
+
+    An inactive user sees none. An active user sees a call when they may decide
+    the calls to its tool (``can_decide()``: the call opens for them in the
+    inbox), or when they are its requester (the inbox page "in my name" shows
+    it to them), or when they are staff with the permission
+    ``reststroke.view_call`` (the admin shows them every call). The permission
+    alone opens no page, because the admin lets in only staff users.
+
+    The tools that the user may decide are read once, with one query, and the
+    staff test once, so that the returned test makes no query for a call.
+
+    Args:
+        user: The reader.
+
+    Returns:
+        A function from a call to True when the user may see it.
+    """
+    if not user.is_active:
+        return lambda call: False
+    if user.is_staff and user.has_perm("reststroke.view_call"):
+        return lambda call: True
+    if user.is_superuser:
+        return lambda call: call.requester_id == user.pk or call.tool_id is not None
+    tool_ids = set(
+        DecisionRight.objects.filter(group__in=user.groups.all()).values_list(
+            "tool_id", flat=True
+        )
+    )
+    return lambda call: call.requester_id == user.pk or call.tool_id in tool_ids
 
 
 def can_make_call(user: AbstractUser, tool: Tool) -> bool:
