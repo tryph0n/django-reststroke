@@ -60,9 +60,12 @@ no safe default exists for an issuer or an audience:
     not empty, because the token library skips the audience check when it is
     empty, and MCP requires the check.
 ``resource_url``
-    The URL of the gate as the agent programs use it, path included. The gate
-    gives it as ``resource`` in its metadata, and a client refuses metadata
-    whose ``resource`` differs from the URL that it used.
+    The URL of the gate as the agent programs use it, path included. It must
+    end with ``/mcp``, with no query and no final slash: the gate gives it as
+    ``resource`` in its metadata, and a client refuses metadata whose
+    ``resource`` differs from the URL that it used (RFC 9728). The gate does not
+    change the value. A gate that a proxy serves at another path cannot use the
+    sign-in mode.
 ``requester_claim``
     The claim whose value is the user name of the requester in reststroke,
     because reststroke finds a person by user name.
@@ -205,6 +208,8 @@ def _sign_in(data: dict[str, object]) -> SignInConfig | None:
     issuer = _url(table, "issuer")
     jwks_url = _url(table, "jwks_url")
     resource_url = _url(table, "resource_url")
+    if not resource_url.endswith("/mcp"):
+        raise ConfigError("config: [sign_in]: 'resource_url' must end with /mcp")
     audience = str(_require(table, "audience", str, "config: [sign_in]"))
     requester_claim = str(_require(table, "requester_claim", str, "config: [sign_in]"))
     client_ids = table.get("client_ids")
