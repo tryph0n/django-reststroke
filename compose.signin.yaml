@@ -1,0 +1,101 @@
+# The sign-in mode of the gate, with a dev authorization server (Keycloak).
+#   cp .env.example .env
+#   docker compose -f compose.yaml -f compose.signin.yaml up -d --wait
+# or, for each command of the project (scripts/demo_check.sh reads it too):
+#   export COMPOSE_FILE=compose.yaml:compose.signin.yaml
+# Plain `docker compose up` does not read this file and starts no Keycloak: its
+# image is large and only this mode needs it.
+#
+# The gate checks the token of the user (demo/gate.signin.toml) and refuses the
+# agent key, so the scripted agent of compose.yaml does not play: the agent
+# service only waits, as a host for the commands of scripts/demo_check.sh.
+#
+# Keycloak loads the realm "demo" at start (docker/keycloak/demo-realm.json):
+# the four demo users and eve, who has no account in reststroke, all with the
+# password of seed_demo; and the public client "demo-agent". It is a dev server
+# (start-dev, plain HTTP, its data in the container): never expose it.
+#
+# One issuer for all: KC_HOSTNAME fixes it to http://127.0.0.1:8080, the port
+# published on 127.0.0.1 only. The gate reads the keys on keycloak:8080, as
+# 127.0.0.1 in a container is that container.
+#
+# Networks: gate-idp is internal and joins the gate and Keycloak only; idp is
+# not internal, so that Docker can publish the port of Keycloak. The agent, web
+# and scheduler do not reach Keycloak.
+#
+# The agent program of the browser sign-in runs on the host (the flow needs a
+# browser and a local callback), so the gate must answer on 127.0.0.1:8100.
+# Docker publishes no port of a container that is on internal networks only,
+# and the gate must stay on them, so a relay (socat) joins the internal network
+# gate-relay and the network host-relay, which is not internal and publishes
+# 127.0.0.1:8100. The relay copies bytes, holds no key and parses nothing; the
+# gate still checks each request. Only the relay and the
+# gate are on gate-relay: the agent, web and scheduler do not reach the relay.
+# The host runs the agent as in CONTRIBUTING.md, section 7: the name gate
+# resolves only in Docker, so the agent maps it to 127.0.0.1 (--resolve) and
+# keeps http://gate:8100/mcp, the resource_url of the gate.
+
+services:
+  keycloak:
+    # Version and digest, as db: a tag can move. 26.8.2 is the version of the
+    # Keycloak guides that the sign-in mode follows.
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    command: start-dev --import-realm
+    environment:
+      KC_HOSTNAME: http://127.0.0.1:8080
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set it in .env}
+    volumes:
+      - ./docker/keycloak/demo-realm.json:/opt/keycloak/data/import/demo-realm.json:ro
+    ports:
+      - 127.0.0.1:8080:8080
+    networks:
+      - idp
+      - gate-idp
+    healthcheck:
+      # The image has no curl: read the readiness of the management port (9000)
+      # with bash.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000
+          && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3
+          && grep -q '"status": "UP"' <&3
+      interval: 10s
+      start_period: 120s
+      start_interval: 2s
+
+  gate:
+    command: python -m reststroke.gate gate.signin.toml
+    networks:
+      - gate-idp
+      - gate-relay
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  gate-relay:
+    # alpine/socat is a community image, not an official one: it is pinned by
+    # digest, as the other images.
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    command: ["-d", "TCP-LISTEN:8100,fork,reuseaddr", "TCP:gate:8100"]
+    networks:
+      - host-relay
+      - gate-relay
+    ports:
+      - 127.0.0.1:8100:8100
+    depends_on:
+      gate:
+        condition: service_healthy
+
+  agent:
+    command: sleep infinity
+
+networks:
+  idp: {}
+  gate-idp:
+    internal: true
+  gate-relay:
+    internal: true
+  host-relay: {}

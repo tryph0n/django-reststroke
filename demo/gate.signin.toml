@@ -1,0 +1,25 @@
+# The gate of the sign-in mode (compose.signin.yaml): the same config as
+# gate.toml, plus the table that makes the gate check the token of the user.
+# The issuer is the address of Keycloak on the host, so that the browser, an
+# agent program on the host and the gate see the same iss; the gate reads the
+# keys by the name of the container, which resolves only inside Docker.
+reststroke_url = "http://web:8000/reststroke/"
+reststroke_key_file = "/run/secrets/gate_key"
+time_limit = 5.0
+host = "0.0.0.0"
+port = 8100
+allowed_hosts = ["gate"]
+
+[servers.billing]
+url = "http://tools:9001/mcp"
+key_file = "/run/secrets/billing_key"
+
+[sign_in]
+issuer = "http://127.0.0.1:8080/realms/demo"
+jwks_url = "http://keycloak:8080/realms/demo/protocol/openid-connect/certs"
+audience = "http://gate:8100/mcp"
+resource_url = "http://gate:8100/mcp"
+requester_claim = "preferred_username"
+client_ids = ["demo-agent"]
+# Published as scopes_supported: Keycloak accepts openid.
+scopes = ["openid"]

@@ -1,11 +1,12 @@
 """The check of the agent key on each HTTP request to the gate (#356).
 
-The program of the agent sends its key in ``Authorization: Bearer <key>`` on
-each HTTP request. ``AgentKeyMiddleware`` asks reststroke on each request, with
-no cache, so that a disable or a new key acts at once (ADR-004, "The identity
-of the agent"). A request passes only when reststroke says that the key is the
-key of an active agent; each other answer refuses it, so that the gate fails
-closed and the refused request reaches no MCP session and no tool server.
+In key mode (no ``[sign_in]`` table in the config), the program of the agent
+sends its key in ``Authorization: Bearer <key>`` on each HTTP request.
+``AgentKeyMiddleware`` asks reststroke on each request, with no cache, so that
+a disable or a new key acts at once (ADR-004, "The identity of the agent"). A
+request passes only when reststroke says that the key is the key of an active
+agent; each other answer refuses it, so that the gate fails closed and the
+refused request reaches no MCP session and no tool server.
 """
 
 import json
@@ -99,10 +100,13 @@ def http_middleware(config: GateConfig) -> list[tuple[type, tuple, dict]]:
     """Return the middleware list that the start passes to FastMCP.
 
     The key check comes first, so that a request with no valid key is read no
-    further. The Starlette app of FastMCP reads each middleware as (class,
-    args, kwargs), so the gate needs no import of Starlette.
+    further. In sign-in mode it does not run: the same header holds the token of
+    the user, which the auth provider of the gate checks (#370), and the check
+    would refuse each token as an unknown agent key. The Starlette app of
+    FastMCP reads each middleware as (class, args, kwargs), so the gate needs no
+    import of Starlette.
     """
-    return [
-        (AgentKeyMiddleware, (), {"config": config}),
-        (RevisionMiddleware, (), {}),
-    ]
+    middleware: list[tuple[type, tuple, dict]] = [(RevisionMiddleware, (), {})]
+    if config.sign_in is None:
+        middleware.insert(0, (AgentKeyMiddleware, (), {"config": config}))
+    return middleware

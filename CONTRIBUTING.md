@@ -76,6 +76,49 @@ Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: htt
 
 The other steps of the demo are on the documentation site: the demo in Docker, with the gate, the tools and the scripted agent ([Tutorial: run the demo and decide a call](https://django-reststroke.readthedocs.io/page/getting-started/tutorial.html)); the deadline of the calls and the cron line of `expire_calls` ([Install in your project](https://django-reststroke.readthedocs.io/page/getting-started/install.html)); the key of the gate, its config and the agents ([Run the gate and add an agent](https://django-reststroke.readthedocs.io/page/how-to/gate-and-agent.html)).
 
+To run the sign-in mode of the gate in Docker, add the override file `compose.signin.yaml`. It starts Keycloak 26.8.2 as the dev authorization server, and the gate with `demo/gate.signin.toml`:
+
+```sh
+docker compose -f compose.yaml -f compose.signin.yaml up -d --wait
+COMPOSE_FILE=compose.yaml:compose.signin.yaml scripts/demo_check.sh
+```
+
+Keycloak loads the realm `docker/keycloak/demo-realm.json`: alice, bob, carol and dave with the password `demo`, `eve` who has no account in reststroke, and the public client `demo-agent` (password grant on; one redirect URI, `http://localhost:8250/callback`). Its address on the host is http://127.0.0.1:8080, so port 8080 must be free; its admin account is `admin`, with the `KEYCLOAK_ADMIN_PASSWORD` of `.env`. Plain `docker compose up` does not start it. In this mode the gate refuses the agent key, so the `agent` service only waits. A token of alice, for a gate request that sends it in `Authorization: Bearer`:
+
+```sh
+curl -s -d grant_type=password -d client_id=demo-agent -d username=alice -d password=demo http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token | jq -r .access_token
+```
+
+To run the scripted agent in this mode, give it the token in an environment variable and name the variable with `--token-env` (never put a token in an argument: a command line shows in the process list). The agent container does not reach Keycloak, so fetch the token on the host and pass it with `docker compose exec -e`:
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.signin.yaml
+export AGENT_USER_TOKEN="$(curl -s -d grant_type=password -d client_id=demo-agent -d username=alice -d password=demo http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token | jq -r .access_token)"
+docker compose exec -T -e AGENT_USER_TOKEN agent python -m scripted_agent --gate-url http://gate:8100/mcp --token-env AGENT_USER_TOKEN --wait-limit 0
+```
+
+Output: the four lines of the replay with Django up (`Étape 1, outil billing_list_customer_names : yes`, `yes`, `pending`, `pending`); the calls are stored as "proven by a sign-in". The token of `eve` gets `no` for each call (add `--show-reason` to see `not_allowed`), and a run with no token, or with the agent key in the header, gets `Refus de la porte` from the 401 of the gate. A token of the realm lives 5 minutes (the Keycloak default): fetch it just before the run. `scripts/demo_sign_in.sh` does the three runs and checks their answers and stored calls (the CI job "Demo sign-in mode" runs it):
+
+```sh
+COMPOSE_FILE=compose.yaml:compose.signin.yaml scripts/demo_sign_in.sh
+```
+
+Output: `Sign-in OK`.
+
+To see the real sign-in, run the agent on the host: the flow needs a browser and a local callback, which the agent container does not have. The override publishes the gate on 127.0.0.1:8100 through a relay (`gate-relay`, the `alpine/socat` image: it copies bytes, holds no key, and the gate still checks each request; the gate itself stays on internal networks only), so ports 8100 and 8250 must be free on the host. The gate tells the client that its address is `http://gate:8100/mcp` (the `resource_url` of `demo/gate.signin.toml`), and the client library refuses it if the agent used another URL. The name `gate` does not resolve on the host, and you do not need to edit `/etc/hosts`: `--resolve gate=127.0.0.1` makes the agent connect to 127.0.0.1 and keep `http://gate:8100/mcp` as the URL.
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.signin.yaml
+docker compose up -d --wait
+docker compose exec -T web python manage.py seed_demo
+cd demo
+uv run --locked python -m scripted_agent --sign-in --gate-url http://gate:8100/mcp --resolve gate=127.0.0.1 --wait-limit 0
+```
+
+The agent opens the sign-in page of Keycloak in your browser and waits on `http://localhost:8250/callback` (the one redirect URI that the realm accepts). Sign in as `alice`, `bob`, `carol` or `dave` with the password `demo`: the agent then plays the script and prints the four lines of the replay. When no browser opens, the terminal shows the line `Page de connexion (...) : http://127.0.0.1:8080/...` on one line: copy that address and open it by hand. The library prints the same URL on several wrapped lines (`OAuth authorization URL: ...`): ignore that one. The calls are stored with the user that signed in as their requester. When the agent signed in as `alice`, sign in to the inbox as `bob`, who may decide the calls (http://127.0.0.1:8000/accounts/login/): the list shows "prouvé par une connexion" ("proven by a sign-in"; the demo is in French only) under the requester of each waiting call. Each run signs in again, as the client library keeps the tokens in memory. `eve` can sign in at Keycloak too, but has no account in reststroke and gets `no` for each call.
+
+With WSL2 and a browser on Windows, the agent and its callback run in WSL2. Windows forwards `localhost` to WSL2 by default, so the browser should reach `http://localhost:8250/callback`; this is not checked yet. If the page does not come back, check the networking mode of WSL2 (`.wslconfig`) or copy the address of the failed redirect and open it with curl in WSL2.
+
 ## 8. Run the tests and checks
 
 ```sh

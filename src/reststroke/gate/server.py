@@ -24,6 +24,12 @@ the tool ``reststroke-answer``, with its key in the same ``_meta`` key. The gate
 gives the call only to the agent whose key sent it (#191). A handle lives until
 that deadline (#186).
 
+In sign-in mode (#374), the token of the request names the person: the arrival
+gets ``requester`` from the claim ``requester_claim`` of the token and
+``requester_proven: true``, whatever the ``_meta`` says, and a handle is bound
+to the pair ``iss`` and ``sub`` of the token as well as to the key. A call or a
+come back with no checked token is refused before any arrival and any handle.
+
 On each ``tools/list``, the gate reports the tools that each tool server serves
 to reststroke, which stores their definitions: a changed definition makes its
 tool to review (#187). When reststroke does not store them, the list leaves the
@@ -85,6 +91,7 @@ from reststroke.gate.pending import (
     is_past,
 )
 from reststroke.gate.revisions import MODERN_REVISION
+from reststroke.gate.sign_in import sign_in_provider, signed_in
 from reststroke.utils.keys import key_hash
 
 logger = logging.getLogger(__name__)
@@ -304,9 +311,20 @@ class GateMiddleware(Middleware):
         meta = request_context.meta
         if meta is None:
             meta = {}
+        person = None
+        if self.config.sign_in:
+            person = signed_in(self.config.sign_in)
+            if person is None:
+                raise _refuse(error=NO_ANSWER)
         body: dict[str, object] = {}
         for field in REQUIRED_FIELDS:
-            body[field] = _agent_field(meta, field)
+            if person is None or field != "requester":
+                body[field] = _agent_field(meta, field)
+        if person:
+            # The token names the person: the agent program cannot, and no
+            # value of its _meta sets the proof.
+            body["requester"] = person.requester
+            body["requester_proven"] = True
         for field in OPTIONAL_FIELDS:
             value = meta.get(META_PREFIX + field)
             if isinstance(value, str):
@@ -343,6 +361,7 @@ class GateMiddleware(Middleware):
                 call_id,
                 answer.deadline,
                 key_hash(str(body["agent_key"])),
+                person.user if person else None,
             )
             raise _pending(self.store.keep(kept), kept)
         if answer.error:
@@ -409,7 +428,12 @@ def build_gate(config: GateConfig) -> FastMCP:
     link to a tool server carries the trace context of the agent in ``_meta``.
     """
     fastmcp.settings.telemetry_mode = "off"
-    gate = FastMCP("reststroke-gate", version=version("django-reststroke"))
+    sign_in = config.sign_in
+    gate = FastMCP(
+        "reststroke-gate",
+        version=version("django-reststroke"),
+        auth=sign_in_provider(sign_in) if sign_in else None,
+    )
     gate.add_middleware(RequestListMiddleware())
     gate.add_middleware(AnnouncementMiddleware())
     store = PendingStore()
@@ -453,8 +477,13 @@ def build_gate(config: GateConfig) -> FastMCP:
         ),
     )
     async def reststroke_answer(handle: str, ctx: Context) -> ToolResult:
+        person = None
+        if sign_in:
+            person = signed_in(sign_in)
+            if person is None:
+                raise _refuse(error=NO_ANSWER)
         agent_key = _agent_field(ctx.request_context.meta, "agent_key")
-        kept = store.take(handle, agent_key)
+        kept = store.take(handle, agent_key, person.user if person else None)
         if kept is None:
             expired = handle_expired(handle)
             raise _refuse(error=CALL_EXPIRED if expired else UNKNOWN_HANDLE)

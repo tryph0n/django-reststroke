@@ -43,6 +43,11 @@ class KeptCall:
     The fields are the tool server, the tool, the arguments, the call id, the
     deadline (an aware datetime in UTC) and the hash of the key of the agent
     that sent the call: only that agent may come back for it (#191).
+
+    In sign-in mode, ``user`` is the pair ``iss`` and ``sub`` of the token of the
+    call: only that user may come back for it. The pair is kept, not the token,
+    because a call can wait up to a day and the agent program refreshes its
+    token meanwhile. Without sign-in, ``user`` is None.
     """
 
     server: str
@@ -51,6 +56,7 @@ class KeptCall:
     call: str
     deadline: datetime
     agent_key_hash: str
+    user: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -86,7 +92,9 @@ class PendingStore:
         self._kept[handle] = kept
         return handle
 
-    def take(self, handle: str, agent_key: str) -> KeptCall | InUse | None:
+    def take(
+        self, handle: str, agent_key: str, user: tuple[str, str] | None = None
+    ) -> KeptCall | InUse | None:
         """Mark the handle in use and return its call, or None if it is not kept.
 
         A come back that takes a handle already in use gets ``InUse`` and changes
@@ -95,6 +103,10 @@ class PendingStore:
         holder of the handle cannot use it up or learn that it is in use. A key
         that cannot be encoded (U+0000 or a surrogate code point) is such a key:
         no key that reststroke makes has one, and the hash is not tried on it.
+        The same holds for a ``user`` other than the user of the call: all the
+        users of one agent program share its key, so the key alone does not say
+        who may take the call. The check comes before the check of a handle in
+        use, so another user never learns that the call is held.
         """
         self._drop_past()
         kept = self._kept.get(handle)
@@ -102,6 +114,7 @@ class PendingStore:
             kept is None
             or has_unstorable(agent_key)
             or not hmac.compare_digest(kept.agent_key_hash, key_hash(agent_key))
+            or kept.user != user
         ):
             return None
         if handle in self._in_use:

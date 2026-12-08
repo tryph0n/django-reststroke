@@ -39,9 +39,9 @@ An agent framework gives a pause and a yes or no. It does not check the rights o
 The agent sends each tool call to the gate, an MCP gateway that runs apart from Django and holds the keys of your tools. The gate asks your Django project if the call may pass, and sends only an accepted call to its tool ([how it works](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html)).
 
 <details>
-<summary><strong>Diagram:</strong> the path of one tool call, and the key that each part holds</summary>
+<summary><strong>Diagram:</strong> the path of one tool call, in key mode and in sign-in mode, and the key that each part holds</summary>
 
-![Activity diagram of the path of one tool call, with one lane for each part and the key that each part holds](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-activity.drawio.png)
+![Activity diagram of the path of one tool call, in key mode and in sign-in mode, with one lane for each part and the key that each part holds](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-activity.drawio.png)
 
 </details>
 

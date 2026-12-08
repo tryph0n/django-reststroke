@@ -13,6 +13,15 @@ Format::
     url = "http://127.0.0.1:9001/mcp"
     key_file = "/run/secrets/docs_key"
 
+    [sign_in]
+    issuer = "http://idp.example/realms/a"
+    jwks_url = "http://idp:8080/realms/a/protocol/openid-connect/certs"
+    audience = "reststroke-gate"
+    resource_url = "http://127.0.0.1:8100/mcp"
+    requester_claim = "preferred_username"
+    client_ids = ["agent-program"]
+    scopes = ["openid"]
+
 ``reststroke_url`` is the prefix where the host includes ``reststroke.urls``.
 ``reststroke_key_file`` is the file that holds the key of the gate, which the
 gate sends to reststroke in each request (ADR-004, "The identity of the gate").
@@ -33,17 +42,76 @@ character outside visible ASCII (`!` to `~`) stop the gate at start, for the
 key of the gate and for the key of each tool alike, so that no call goes to a
 tool without its key and no request goes to reststroke without the key of the
 gate.
+
+The table ``[sign_in]`` is optional. Without it, the gate works with the agent
+key only. When it is present, each key is required, and a missing key or a bad
+value stops the gate at start with ``gate not started: config: ...``, because
+no safe default exists for an issuer or an audience:
+
+``issuer``
+    The ``iss`` of the tokens, as an exact string. The gate compares the string
+    as it is and does not change it, so ``http://idp.example/realms/a`` and
+    ``http://idp.example/realms/a/`` differ.
+``jwks_url``
+    The URL of the signing keys of the authorization server. It can use another
+    host than ``issuer``, so that a gate in a container reaches the server by
+    an internal name.
+``audience``
+    The value that the authorization server puts in ``aud`` for this gate. It is
+    not empty, because the token library skips the audience check when it is
+    empty, and MCP requires the check.
+``resource_url``
+    The URL of the gate as the agent programs use it, path included. It must
+    end with ``/mcp``, with no query and no final slash: the gate gives it as
+    ``resource`` in its metadata, and a client refuses metadata whose
+    ``resource`` differs from the URL that it used (RFC 9728). The gate does not
+    change the value. A gate that a proxy serves at another path cannot use the
+    sign-in mode.
+``requester_claim``
+    The claim whose value is the user name of the requester in reststroke,
+    because reststroke finds a person by user name.
+``client_ids``
+    A non-empty list of the client IDs of the agent programs that may send
+    tokens, so that a token that another app got for the same user does not
+    open the gate.
+``scopes``
+    Optional. A non-empty list of scope tokens that the gate publishes as
+    ``scopes_supported`` in its protected resource metadata. The default is
+    ``["openid"]``, which OpenID Connect servers such as Keycloak accept; another
+    authorization server can need its own scope. The list is never empty: RFC
+    9728 (section 3.2) omits a parameter that has no value, and an empty list
+    makes the MCP client SDK ask for the scope ``" offline_access"``, with a
+    blank, which the server refuses. A token is not empty and holds only
+    printable ASCII characters other than space, the double quote and the
+    backslash (RFC 6749, section 3.3).
+
+``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
+URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
+fragment). Each ``http`` URL writes one WARNING at start, because MCP requires
+HTTPS for the authorization server, and plain HTTP is for one machine only.
 """
 
+import logging
 import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
+
+logger = logging.getLogger(__name__)
+
+# The path that the gate serves the MCP endpoint at; a sign-in resource_url ends
+# with it.
+MCP_SUFFIX = "/mcp"
 
 # An entry of allowed_hosts: the check of the Host header reads it as a pattern
 # (fnmatch), so no "*", "?" or "[", and a blank entry or one that starts with a
 # colon (an empty name before the port) would allow an empty Host.
 HOST_ENTRY = re.compile(r"[^\s:*?\[][^\s*?\[]*")
+
+# A scope token (RFC 6749, section 3.3): printable ASCII characters other than
+# space, the double quote and the backslash.
+SCOPE_TOKEN = re.compile(r"[\x21\x23-\x5b\x5d-\x7e]+")
 
 
 class ConfigError(Exception):
@@ -60,6 +128,19 @@ class ToolServer:
 
 
 @dataclass(frozen=True)
+class SignInConfig:
+    """The settings of the sign-in mode: who signs the tokens and who may send them."""
+
+    issuer: str
+    jwks_url: str
+    audience: str
+    resource_url: str
+    requester_claim: str
+    client_ids: tuple[str, ...]
+    scopes: tuple[str, ...] = ("openid",)
+
+
+@dataclass(frozen=True)
 class GateConfig:
     """The settings of the gate."""
 
@@ -70,6 +151,7 @@ class GateConfig:
     port: int = 8100
     allowed_hosts: tuple[str, ...] = ()
     servers: tuple[ToolServer, ...] = ()
+    sign_in: SignInConfig | None = None
 
 
 def read_key(path: Path) -> str:
@@ -112,6 +194,76 @@ def _require(table: dict[str, object], name: str, kind: type, where: str) -> obj
     if not isinstance(value, kind) or isinstance(value, bool) or value == "":
         raise ConfigError(f"{where}: {name!r} must be a non-empty {kind.__name__}")
     return value
+
+
+def _url(table: dict[str, object], name: str) -> str:
+    value = str(_require(table, name, str, "config: [sign_in]"))
+    message = (
+        f"config: [sign_in]: {name!r} must be an absolute http or https URL "
+        "with a host and no fragment"
+    )
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname
+        _ = parts.port
+    except ValueError:
+        raise ConfigError(message) from None
+    if parts.scheme not in ("http", "https") or not host or "#" in value:
+        raise ConfigError(message)
+    if parts.scheme == "http":
+        logger.warning(
+            "[sign_in] %s uses plain http: MCP requires HTTPS for the "
+            "authorization server; use http on one machine only",
+            name,
+        )
+    return value
+
+
+def _sign_in(data: dict[str, object]) -> SignInConfig | None:
+    if "sign_in" not in data:
+        return None
+    table = data["sign_in"]
+    if not isinstance(table, dict):
+        raise ConfigError("config: [sign_in] must be a table")
+    issuer = _url(table, "issuer")
+    jwks_url = _url(table, "jwks_url")
+    resource_url = _url(table, "resource_url")
+    if not resource_url.endswith(MCP_SUFFIX):
+        raise ConfigError(
+            f"config: [sign_in]: 'resource_url' must end with {MCP_SUFFIX}"
+        )
+    audience = str(_require(table, "audience", str, "config: [sign_in]"))
+    requester_claim = str(_require(table, "requester_claim", str, "config: [sign_in]"))
+    client_ids = table.get("client_ids")
+    if (
+        not isinstance(client_ids, list)
+        or not client_ids
+        or not all(isinstance(item, str) and item for item in client_ids)
+    ):
+        raise ConfigError(
+            "config: [sign_in]: 'client_ids' must be a non-empty list of non-empty str"
+        )
+    scopes = table.get("scopes", ["openid"])
+    if (
+        not isinstance(scopes, list)
+        or not scopes
+        or not all(
+            isinstance(item, str) and SCOPE_TOKEN.fullmatch(item) for item in scopes
+        )
+    ):
+        raise ConfigError(
+            "config: [sign_in]: 'scopes' must be a non-empty list of scope tokens "
+            "(printable ASCII, no space, no quote, no backslash)"
+        )
+    return SignInConfig(
+        issuer=issuer,
+        jwks_url=jwks_url,
+        audience=audience,
+        resource_url=resource_url,
+        requester_claim=requester_claim,
+        client_ids=tuple(client_ids),
+        scopes=tuple(scopes),
+    )
 
 
 def load_config(path: str | Path) -> GateConfig:
@@ -162,6 +314,7 @@ def load_config(path: str | Path) -> GateConfig:
         key_file = _require(table, "key_file", str, where)
         key = read_key(config_path.parent / str(key_file))
         servers.append(ToolServer(name=name, url=str(url), key=key))
+    sign_in = _sign_in(data)
     return GateConfig(
         reststroke_url=str(reststroke_url),
         reststroke_key=reststroke_key,
@@ -170,4 +323,5 @@ def load_config(path: str | Path) -> GateConfig:
         port=port,
         allowed_hosts=tuple(allowed_hosts),
         servers=tuple(servers),
+        sign_in=sign_in,
     )

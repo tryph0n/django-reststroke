@@ -16,6 +16,7 @@
 {% endblock %}
 
 {% block content %}
+<p>{% blocktranslate with agent=call.agent.name requester=call.requester.get_username proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
 {% include "reststroke/decision_view.html" %}
 <form method="post">
   {% csrf_token %}

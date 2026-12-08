@@ -128,6 +128,31 @@ def test_decided_by_and_the_reason_are_right_for_each_way_a_call_can_end(
     assert (row.decided_by, row.reason) == (by, reason)
 
 
+@pytest.mark.parametrize("calls", [1, 0])
+@pytest.mark.parametrize("language", ["en", "fr"])
+def test_the_page_shows_the_list_text_or_the_empty_text_in_each_language(
+    known, settings, language, calls
+):
+    settings.LANGUAGE_CODE = language
+    for _ in range(calls):
+        arrive(known)
+    texts = {
+        "en": (
+            "The calls that name you as the requester, newest first, and what was decided.",
+            "No call names you as the requester.",
+        ),
+        "fr": (
+            "Les appels qui vous désignent comme demandeur, du plus récent au plus ancien, et ce qui en a été décidé.",
+            "Aucun appel ne vous désigne comme demandeur.",
+        ),
+    }[language]
+
+    page = client_of(known).get(reverse("reststroke_inbox:mine")).content.decode()
+
+    assert texts[0] in page
+    assert (texts[1] in page) is (calls == 0)
+
+
 def test_the_page_lists_the_calls_of_the_reader_newest_first(known, decider):
     other = get_user_model().objects.create_user("other")
     Agent.objects.get().requesters.add(other)

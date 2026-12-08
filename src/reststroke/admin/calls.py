@@ -218,6 +218,7 @@ class CallAdmin(_ReadOnlyAdmin):
         "shown_call",
         "agent",
         "requester",
+        "requester_proof",
         "status",
         "rights_class",
         "outcome",
@@ -244,6 +245,7 @@ class CallAdmin(_ReadOnlyAdmin):
             {
                 "fields": (
                     "requester",
+                    "requester_proof",
                     "agent",
                     "shown_session",
                     "shown_origin_reference",
@@ -470,6 +472,7 @@ class CallAdmin(_ReadOnlyAdmin):
             "opts": self.opts,
             "call_label": show_hidden(str(call)),
             "decision_view": decision_view,
+            "call": call,
             "rule_url": _rule_url(
                 request, self.admin_site, decision_view.rule_citation
             ),

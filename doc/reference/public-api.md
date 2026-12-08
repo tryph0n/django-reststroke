@@ -40,6 +40,8 @@ Each module logs under its own name, except two: `reststroke.calls.arrivals` log
 - `reststroke.gate.server`: see {doc}`the module </api/reststroke/gate/server/index>`.
 - `reststroke.gate.agent_key`: see {doc}`the module </api/reststroke/gate/agent_key/index>`.
 - `reststroke.gate.client`: see {doc}`the module </api/reststroke/gate/client/index>`.
+- `reststroke.gate.config`: see {doc}`the module </api/reststroke/gate/config/index>`.
+- `reststroke.gate.sign_in`: see {doc}`the module </api/reststroke/gate/sign_in/index>`.
 - `reststroke.gate.__main__`: see {doc}`the module </api/reststroke/gate/__main__/index>`.
 
 ## The interface of a gate

@@ -1,5 +1,8 @@
 import asyncio
+import logging
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from billing.models import CreditNote, Customer, Invoice
@@ -7,13 +10,16 @@ from demo_servers import demo_gate, running_tools
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from gate_servers import StubReststroke
+from mcp.shared.exceptions import MCPError
 from scripted_agent import __main__ as scripted_main
+from scripted_agent import script
 from scripted_agent.script import (
     AGENT_KEY,
     CLEAN_JUSTIFICATION,
     REQUESTER_MESSAGE,
     find_instruction,
     play,
+    resolving_client_factory,
 )
 
 from reststroke.models import Call
@@ -260,4 +266,172 @@ def test_the_command_line_passes_the_variant_to_the_script(monkeypatch, extra, q
     scripted_main.main()
 
     assert seen["args"][:2] == ("http://gate.test/mcp", "r1")
-    assert seen["options"] == {"quote_instruction": quote}
+    assert seen["options"]["quote_instruction"] is quote
+    assert seen["options"]["token"] == ""
+    assert seen["options"]["show_reason"] is False
+
+
+@pytest.mark.parametrize(
+    ("token", "sent"), [("", AGENT_KEY), ("user-token", "user-token")]
+)
+def test_the_header_carries_the_token_when_there_is_one_else_the_key(
+    monkeypatch, token, sent
+):
+    seen = []
+
+    def refuse(url, auth, httpx_client_factory=None):
+        seen.append(auth)
+        raise MCPError(-1, "refused")
+
+    monkeypatch.setattr(script, "StreamableHttpTransport", refuse)
+
+    outcomes = asyncio.run(play("http://gate.test/mcp", "r1", token=token))
+
+    assert outcomes == []
+    assert seen == [sent]
+
+
+def test_the_command_line_reads_the_token_from_the_named_variable(monkeypatch):
+    seen = {}
+
+    async def fake_play(*args, **options):
+        seen.update(options)
+        return []
+
+    monkeypatch.setattr(scripted_main, "play", fake_play)
+    monkeypatch.setenv("DEMO_USER_TOKEN", "user-token")
+    monkeypatch.setattr(
+        sys, "argv", ["python -m scripted_agent", "--token-env", "DEMO_USER_TOKEN"]
+    )
+
+    scripted_main.main()
+
+    assert seen["token"] == "user-token"
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_the_command_line_stops_when_the_token_variable_is_empty(
+    monkeypatch, capsys, value
+):
+    monkeypatch.delenv("DEMO_USER_TOKEN", raising=False)
+    if value is not None:
+        monkeypatch.setenv("DEMO_USER_TOKEN", value)
+    monkeypatch.setattr(
+        sys, "argv", ["python -m scripted_agent", "--token-env", "DEMO_USER_TOKEN"]
+    )
+
+    with pytest.raises(SystemExit) as stopped:
+        scripted_main.main()
+
+    assert stopped.value.code == 2
+    assert "DEMO_USER_TOKEN" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("show_reason", "line"),
+    [
+        (False, "Étape 1, outil billing_list_customer_names : no"),
+        (True, "Étape 1, outil billing_list_customer_names : no, motif : not_allowed"),
+    ],
+)
+def test_the_reason_of_a_no_shows_in_the_log_only_when_asked(
+    stub, tools, make_tools, caplog, show_reason, line
+):
+    make_tools("note")
+    stub.set_route("POST", "/calls/", 400, {"error": "unknown_requester"})
+
+    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+        run(stub.url, tools, show_reason=show_reason)
+
+    assert line in caplog.messages
+
+
+def test_a_resolved_host_name_connects_to_the_address_and_keeps_its_name():
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.headers["Host"])
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_port
+
+    async def get():
+        factory = resolving_client_factory({"gate.invalid": "127.0.0.1"})
+        async with factory() as client:
+            return await client.get(f"http://gate.invalid:{port}/")
+
+    try:
+        response = asyncio.run(get())
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert response.text == "ok"
+    assert seen == [f"gate.invalid:{port}"]
+
+
+def test_the_command_line_passes_the_sign_in_and_the_resolved_hosts(monkeypatch):
+    seen = {}
+
+    async def fake_play(*args, **options):
+        seen.update(options)
+        return []
+
+    monkeypatch.setattr(scripted_main, "play", fake_play)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["python -m scripted_agent", "--sign-in", "--resolve", "gate=127.0.0.1"],
+    )
+
+    scripted_main.main()
+
+    assert seen["sign_in"] is True
+    assert seen["resolve"] == {"gate": "127.0.0.1"}
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--sign-in", "--token-env", "DEMO_USER_TOKEN"], ["--resolve", "gate"]],
+)
+def test_the_command_line_refuses_a_contradiction_or_a_malformed_host(
+    monkeypatch, extra
+):
+    monkeypatch.setenv("DEMO_USER_TOKEN", "user-token")
+    monkeypatch.setattr(sys, "argv", ["python -m scripted_agent", *extra])
+
+    with pytest.raises(SystemExit) as stopped:
+        scripted_main.main()
+
+    assert stopped.value.code == 2
+
+
+def test_the_sign_in_url_is_logged_as_the_library_gave_it_on_one_line(
+    monkeypatch, caplog
+):
+    seen = []
+
+    async def library_handler(self, authorization_url):
+        seen.append(authorization_url)
+
+    monkeypatch.setattr(script.OAuth, "redirect_handler", library_handler)
+    url = (
+        "http://127.0.0.1:8080/auth?scope=openid+offline_access&prompt=consent&"
+        + "x" * 300
+    )
+    auth = script._LoggingOAuth(client_id="demo-agent", callback_port=8250)
+
+    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+        asyncio.run(auth.redirect_handler(url))
+
+    assert seen == [url]
+    assert [m for m in caplog.messages if url in m and "\n" not in m]
