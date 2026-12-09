@@ -30,7 +30,7 @@ Before this ADR, the agent names the requester of each call, and no token proves
 
 ### The mode
 
-- Sign-in is a setting of the whole gate: the optional table `[sign_in]` of the gate config (`GateConfig.sign_in`, `src/reststroke/gate/config.py`). Without the table, the gate works with the agent key only, as before. With it, each key is required, and a bad value stops the start with `gate not started: config: ...`.
+- Sign-in is a setting of the whole gate: the optional table `[sign_in]` of the gate config (`GateConfig.sign_in`, `src/reststroke/gate/config.py`). Without the table, the gate works with the agent key only, as before. With it, each key is required, and a bad value stops the start with `gate not started: config: ...`. So does a name that the gate does not know, at the top of the file or inside `[sign_in]` (`config: unknown table or key 'signin'`, #452): the table is optional, so without this check a misspelt `[sign_in]` would start the gate in key mode and show only at the first refusal. The start line names the mode (`in key mode` or `in sign-in mode`).
 - When the table is present, `http_middleware` (`src/reststroke/gate/agent_key.py`) leaves out the check of the agent key at the header, and `build_gate` gives FastMCP the auth provider of the token check.
 - Reasons:
   - The header `Authorization` carries either the token of the user or the agent key of ADR-004 (#356), not both (#368).

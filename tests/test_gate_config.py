@@ -1,5 +1,6 @@
 import json
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -249,6 +250,34 @@ def test_a_sign_in_that_is_not_a_table_stops_the_gate(tmp_path):
     path.write_text('sign_in = "yes"\n' + path.read_text())
     with pytest.raises(ConfigError, match=r"config: \[sign_in\] must be a table"):
         load_config(path)
+
+
+@pytest.mark.parametrize("name", ["signin", "sign-in", "port_number"])
+def test_an_unknown_top_level_name_stops_the_gate(tmp_path, name):
+    path = write_config(tmp_path)
+    path.write_text(f"[{name}]\nissuer = 'x'\n" + path.read_text())
+    with pytest.raises(ConfigError, match=f"config: unknown table or key '{name}'"):
+        load_config(path)
+
+
+def test_an_unknown_sign_in_key_stops_the_gate_without_showing_its_value(tmp_path):
+    path = sign_in_config(tmp_path, scope="secret-value")
+    with pytest.raises(ConfigError) as error:
+        load_config(path)
+    assert "config: [sign_in]: unknown table or key 'scope'" in str(error.value)
+    assert "secret-value" not in str(error.value)
+
+
+@pytest.mark.parametrize("name", ["gate.toml", "gate.signin.toml"])
+def test_a_demo_gate_config_has_only_known_names(tmp_path, name):
+    text = (Path(__file__).parent.parent / "demo" / name).read_text()
+    (tmp_path / "gate.key").write_text("gate-9c2e")
+    (tmp_path / "billing.key").write_text("key-7f3a")
+    text = text.replace("/run/secrets/gate_key", "gate.key")
+    text = text.replace("/run/secrets/billing_key", "billing.key")
+    path = tmp_path / name
+    path.write_text(text)
+    assert (load_config(path).sign_in is None) == (name == "gate.toml")
 
 
 def test_https_urls_write_no_warning_and_an_http_url_writes_one(tmp_path, caplog):

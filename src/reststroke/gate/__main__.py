@@ -18,7 +18,10 @@ def main() -> None:
         config = load_config(sys.argv[1])
     except ConfigError as error:
         sys.exit(f"gate not started: {error}")
-    logger.info("gate starting on http://%s:%s/mcp", config.host, config.port)
+    mode = "key mode" if config.sign_in is None else "sign-in mode"
+    logger.info(
+        "gate starting on http://%s:%s/mcp in %s", config.host, config.port, mode
+    )
     build_gate(config).run(
         transport="http",
         show_banner=False,

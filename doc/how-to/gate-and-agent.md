@@ -54,7 +54,7 @@ On the machine where the extra `gate` is installed:
 python -m reststroke.gate gate.toml
 ```
 
-The log shows `gate starting on http://127.0.0.1:8100/mcp`, with the host and the port of the config. The agents connect to this address. A config that the gate cannot use stops it with `gate not started: <error>`.
+The log shows `gate starting on http://127.0.0.1:8100/mcp in key mode`, with the host and the port of the config; with a `[sign_in]` table, the line ends with `in sign-in mode`. The agents connect to this address. A config that the gate cannot use stops it with `gate not started: <error>`.
 
 ### Agents on other machines
 
@@ -141,7 +141,7 @@ The gate sends a tool server the call and the requester that reststroke recorded
 
 Skip this step to keep the agent key mode. In sign-in mode, the end user signs in at an authorization server, the agent program sends the token of the user in the header `Authorization: Bearer <token>` of each HTTP request, and the gate takes the requester from the token. The mode covers the whole gate: with it on, the header holds the token, not the agent key. The decisions and their reasons are in [ADR-007](../adr/007-gate-sign-in.md); what the mode proves, and what it does not, is in the [Security model](../explanation/security-model.md). This version runs on one machine, on plain HTTP; the production setup is not written yet (#380).
 
-Add the table `[sign_in]` to the config file of step 3. Each key is required, except `scopes`; a missing key or a bad value stops the gate at start. The rule of each key is in the reference of {py:mod}`reststroke.gate.config`.
+Add the table `[sign_in]` to the config file of step 3. Each key is required, except `scopes`; a missing key or a bad value stops the gate at start. A name that the gate does not know also stops it, in the file and inside `[sign_in]`: a misspelt `[signin]` gives `gate not started: config: unknown table or key 'signin'`, not a silent start in key mode. The start line says `in key mode` or `in sign-in mode`. The rule of each key is in the reference of {py:mod}`reststroke.gate.config`.
 
 ```toml
 [sign_in]
