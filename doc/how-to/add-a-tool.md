@@ -27,7 +27,7 @@ def add_tool(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("reststroke", "0008_agent_requesters")]
+    dependencies = [("reststroke", "0001_schema")]
     operations = [migrations.RunPython(add_tool, migrations.RunPython.noop)]
 ```
 
