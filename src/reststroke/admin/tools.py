@@ -64,7 +64,7 @@ class KindOfWorkAdmin(admin.ModelAdmin):
     """Adds, renames and deletes the kinds of work, with the model permissions.
 
     A kind gives no right, so the model permissions are enough. A kind that a
-    tool has is not deleted: the delete page lists those tools.
+    tool, a rule text or a call has is not deleted: the delete page refuses it.
     """
 
     actions = None
