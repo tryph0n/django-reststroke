@@ -85,6 +85,14 @@ no safe default exists for an issuer or an audience:
     printable ASCII characters other than space, the double quote and the
     backslash (RFC 6749, section 3.3).
 
+A name that the gate does not know stops the gate at start, at the top of the
+file and inside ``[sign_in]``, with ``gate not started: config: unknown table
+or key 'signin'``. The table ``[sign_in]`` is optional, so the gate cannot tell
+a file with no sign-in from a misspelt table, and a gate that started in key
+mode by mistake would refuse each agent program only at its first request.
+The message holds the name, never a value. A new key of the config needs its
+name in ``TOP_LEVEL_NAMES`` or ``SIGN_IN_NAMES``.
+
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
 fragment). Each ``http`` URL writes one WARNING at start, because MCP requires
@@ -112,6 +120,32 @@ HOST_ENTRY = re.compile(r"[^\s:*?\[][^\s*?\[]*")
 # A scope token (RFC 6749, section 3.3): printable ASCII characters other than
 # space, the double quote and the backslash.
 SCOPE_TOKEN = re.compile(r"[\x21\x23-\x5b\x5d-\x7e]+")
+
+
+# The names of the config that the gate reads; any other name stops the start.
+TOP_LEVEL_NAMES = frozenset(
+    {
+        "reststroke_url",
+        "reststroke_key_file",
+        "time_limit",
+        "host",
+        "port",
+        "allowed_hosts",
+        "servers",
+        "sign_in",
+    }
+)
+SIGN_IN_NAMES = frozenset(
+    {
+        "issuer",
+        "jwks_url",
+        "audience",
+        "resource_url",
+        "requester_claim",
+        "client_ids",
+        "scopes",
+    }
+)
 
 
 class ConfigError(Exception):
@@ -219,12 +253,21 @@ def _url(table: dict[str, object], name: str) -> str:
     return value
 
 
+def _reject_unknown(
+    table: dict[str, object], known: frozenset[str], where: str
+) -> None:
+    for name in table:
+        if name not in known:
+            raise ConfigError(f"config: {where}unknown table or key {name!r}")
+
+
 def _sign_in(data: dict[str, object]) -> SignInConfig | None:
     if "sign_in" not in data:
         return None
     table = data["sign_in"]
     if not isinstance(table, dict):
         raise ConfigError("config: [sign_in] must be a table")
+    _reject_unknown(table, SIGN_IN_NAMES, "[sign_in]: ")
     issuer = _url(table, "issuer")
     jwks_url = _url(table, "jwks_url")
     resource_url = _url(table, "resource_url")
@@ -276,6 +319,7 @@ def load_config(path: str | Path) -> GateConfig:
         raise ConfigError(f"cannot read {config_path}: {error.strerror}") from None
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{config_path} is not valid TOML: {error}") from None
+    _reject_unknown(data, TOP_LEVEL_NAMES, "")
     reststroke_url = _require(data, "reststroke_url", str, "config")
     reststroke_key_file = _require(data, "reststroke_key_file", str, "config")
     reststroke_key = read_key(config_path.parent / str(reststroke_key_file))
