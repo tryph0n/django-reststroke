@@ -92,3 +92,19 @@ def test_the_decision_page_of_that_call_shows_the_wait_text_and_the_alert(
 
     assert "l'agent n'a pas le droit" in page.replace("&#x27;", "'")
     assert "Hors de la liste d’outils de l’agent" in page
+
+
+def test_bob_sees_no_kind_first_with_the_send_then_the_credit_note_in_french(loaded):
+    client = Client(headers={"Accept-Language": "fr"})
+    client.login(username="bob", password="demo")
+
+    page = client.get(reverse("reststroke_inbox:list")).content.decode()
+
+    assert "Sans type de travail" in page
+    assert page.index("Sans type de travail") < page.index("Avoirs")
+    assert page.index("send_message") < page.index("Avoirs")
+    assert page.index("Avoirs") < page.index("issue_credit_note")
+
+
+def test_the_held_call_has_the_kind_of_its_tool(waiting_call):
+    assert waiting_call.kind.name == "Lecture de données"

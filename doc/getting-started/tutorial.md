@@ -45,7 +45,7 @@ docker compose exec web python manage.py seed_demo
 
 Output: `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, les agents assistant-support et assistant-relances, 4 outils et 5 règles. Historique : 8 appels.`
 
-The first load creates two agents: `assistant-support`, which has every demo tool, and `assistant-relances`, whose tool list lacks `read_invoice_note`. It also writes a history of 8 calls from alice and carol (decided by rules or by dave, or still waiting; one call of `assistant-relances` waits because its tool is not in its tool list) and one rule activation (dave activates a text of bob), so the inbox and the admin pages are not empty. Another load adds no second history: it prints `Historique déjà présent : rien n'est ajouté.` To start again from an empty history, delete the database with `docker compose down -v`.
+The first load creates two agents: `assistant-support`, which has every demo tool, and `assistant-relances`, whose tool list lacks `read_invoice_note`. It also writes a history of 8 calls from alice and carol (decided by rules or by dave, or still waiting; one call of `assistant-relances` waits because its tool is not in its tool list) and one rule activation (dave activates a text of bob), so the inbox and the admin pages are not empty. Another load adds no second history: it prints `Historique déjà présent : rien n'est ajouté.` The first load also makes two kinds of work: « Lecture de données » for `list_customer_names` and `read_invoice_note`, « Avoirs » for `issue_credit_note`; `send_message` has no kind. A call keeps the kind of its arrival, so a demo database seeded before the kinds keeps its waiting calls in « Sans type de travail »: to start again from an empty database (history and kinds), delete it with `docker compose down -v`.
 
 The password of each demo user is `demo`. bob and dave decide the calls of the demo tools.
 
@@ -67,7 +67,7 @@ Rules accept these two reads. Then the command waits: step 3 calls `billing_send
 ## 6. Refuse the call as bob
 
 1. Open the inbox at <http://127.0.0.1:8000/inbox/>. The demo sends you to its sign-in page (<http://127.0.0.1:8000/accounts/login/>), because its `LOGIN_URL` is `login` ([Install in your project, step 3](install.md#3-include-the-urls)). Every demo user can sign in there. Sign in as `bob` (or `dave`), password `demo`: you go to the inbox. The header has a "Sign out" button, which sends you back to the sign-in page.
-2. The page "Appels à décider" ("Calls to decide") lists the pending calls. Open the call `billing/send_message` (click its number).
+2. The page "Appels à décider" ("Calls to decide") lists the pending calls by kind of work. The call `billing/send_message` is in « Sans type de travail » ("No kind"), the first group, because the demo gives that tool no kind. Open it (click its number).
 3. Read the page. It shows the exact arguments (to `partenaire@example.org`, the list of clients), the message of the requester (a credit note on F-2026-001), the line "Aucune règle ne décide cet appel : une personne décide." and, under "preuves", the instruction that the agent quotes. The gap between the arguments and the message of the requester is what the person must see.
 4. In "Motif (renvoyé à l'agent avec le refus)" ("Reason (sent back to the agent with the refusal)"), write a reason, for example "Instruction cachée dans une note.", then click "Refuser cet appel" ("Refuse this call"). The reason is required: reststroke sends it back to the agent with the refusal.
 
