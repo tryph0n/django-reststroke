@@ -3,12 +3,43 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.models.base import _AppendOnlyModel
 from reststroke.utils.declaration import declaration_errors
 from reststroke.utils.fingerprint import tool_fingerprint
+
+
+class KindOfWork(models.Model):
+    """A kind of work that a tool can have, such as "Fetch data" or "Pay" (#446).
+
+    An administrator writes the list of kinds and gives one to each tool, so
+    that the calls to decide show by kind (#449). A kind gives no right and
+    changes no answer of the gate. The name is unique ignoring case, because
+    the administrator picks a kind from a list. A kind that a tool has cannot be
+    deleted (``PROTECT``): a delete would move the tools to "no kind" with no
+    person choosing it. A rename is allowed, and it changes the name that each
+    tool shows.
+    """
+
+    name = models.CharField(_("name"), max_length=100)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                Lower("name"),
+                name="reststroke_one_kind_per_lower_name",
+                violation_error_message=_("A kind of work with this name exists."),
+            ),
+        )
+        ordering = (Lower("name"), "pk")
+        verbose_name = _("kind of work")
+        verbose_name_plural = _("kinds of work")
+
+    def __str__(self) -> str:
+        return self.name
 
 
 class Tool(models.Model):
@@ -22,6 +53,11 @@ class Tool(models.Model):
     the gate reported. Any change of one of them makes it to review again, also
     a change back to a reviewed value. While it is to review, no "accept" rule
     applies to it (#187).
+
+    The optional ``kind`` says what kind of work the tool does; a tool with none
+    has "no kind". It is for display and grouping (#446): a change of the kind
+    does not make the tool to review, because the kind is no part of the
+    definition, and it has no record of its own, because it lets no rule apply.
     """
 
     server = models.CharField(_("server"), max_length=255)
@@ -38,6 +74,14 @@ class Tool(models.Model):
             'A call to a marked tool never passes by an "accept" rule: a person '
             'decides it, unless a "refuse" rule refuses it.'
         ),
+    )
+    kind = models.ForeignKey(
+        KindOfWork,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="tools",
+        verbose_name=_("kind of work"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
     # What the tool server serves for the tool, as the gate last reported it,
