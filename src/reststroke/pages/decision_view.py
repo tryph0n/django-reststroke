@@ -129,8 +129,11 @@ class DecisionView:
         sends_data_out: True when the tool of the call has the mark "sends data
             out" as it is now, or when the tool is gone (a tool with no known
             mark counts as marked, as the default of the field does).
-        why_it_waits: The text that says why the call waits, or "".
+        why_it_waits: The text that says why the call waits, or "" (always ""
+            for a call that is not pending: its wait is over).
         rule_citation: The pk of the rule that holds the call, as text, or "".
+        offers_acceptance: True when the call is pending, so that a person can
+            still accept it and the page tells what goes out then.
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         identity_rows: The label and the text of each field that names the call.
@@ -160,6 +163,7 @@ class DecisionView:
     sends_data_out: bool
     why_it_waits: str
     rule_citation: str
+    offers_acceptance: bool
     above_rights: str
     identity_rows: list[tuple[str, str]]
     rows: list[tuple[str, str]]
@@ -430,11 +434,13 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
             so that a caller that forgets it fails at once.
     """
     earlier_calls, more_earlier_calls = _earlier_calls(call, reader)
-    entry = _waiting_entry(call)
+    pending = call.status == CallStatus.PENDING
+    entry = _waiting_entry(call) if pending else None
     return DecisionView(
         sends_data_out=call.tool is None or call.tool.sends_data_out,
         why_it_waits=_why_it_waits(entry),
         rule_citation=entry.rule if entry else "",
+        offers_acceptance=pending,
         above_rights=(
             str(Call.RightsClass.ABOVE.label)
             if call.rights_class == Call.RightsClass.ABOVE

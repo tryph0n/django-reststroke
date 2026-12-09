@@ -24,7 +24,7 @@
         <p class="reststroke-message">{{ decision_view.requester_message|linebreaksbr }}</p>
       </section>
       <section class="reststroke-compare-side">
-        <h3>{% blocktranslate with tool=decision_view.call_name %}Call of the agent · {{ tool }}{% endblocktranslate %} <span class="reststroke-tag">{% translate "What goes out if you accept" %}</span></h3>
+        <h3>{% blocktranslate with tool=decision_view.call_name %}Call of the agent · {{ tool }}{% endblocktranslate %}{% if decision_view.offers_acceptance %} <span class="reststroke-tag">{% translate "What goes out if you accept" %}</span>{% endif %}</h3>
         {% if decision_view.argument_rows %}
         <table class="reststroke-decision reststroke-arguments">
           <tbody>
