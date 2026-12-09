@@ -23,7 +23,7 @@ from reststroke.agent_lists import one_change
 from reststroke.calls.arrivals import REQUESTER_NOT_ALLOWED, receive_call
 from reststroke.gate.client import ask_answer, send_call
 from reststroke.gate.config import GateConfig
-from reststroke.models import Agent, Call, Decision, Rule
+from reststroke.models import Agent, AgentToolRight, Call, Decision, Rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -44,8 +44,10 @@ def tools():
 
 
 @pytest.fixture
-def agent():
-    return make_agent()
+def agent(tools):
+    agent = make_agent()
+    AgentToolRight.objects.create(agent=agent, tool=tools)
+    return agent
 
 
 def list_none(agent, requester):
@@ -301,7 +303,8 @@ def test_the_open_calls_of_a_requester_who_leaves_the_list_are_refused_for_good(
 ):
     if state == "pending":
         Rule.objects.all().delete()
-    make_agent("other-agent")
+    other_agent = make_agent("other-agent")
+    AgentToolRight.objects.create(agent=other_agent, tool=tools)
     bystander = make_requester(tools, "bystander")
     requester = make_requester(tools)
     listed = Group.objects.create(name="listed")

@@ -21,8 +21,6 @@ from tools import allow_decisions, client_of, person, reviewed_tool, search_tool
 from reststroke.calls.decisions import decide
 from reststroke.calls.forwards import forward_call
 from reststroke.models import (
-    Agent,
-    AgentToolRight,
     Call,
     CallRight,
     Decision,
@@ -57,7 +55,6 @@ def decider(tool):
 def forwarded_by_a_rule(known, tool, decider):
     group = Group.objects.create(name="callers")
     CallRight.objects.create(tool=tool, group=group)
-    AgentToolRight.objects.create(agent=Agent.objects.get(), tool=tool)
     known.groups.add(group)
     rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(known, answer="yes")

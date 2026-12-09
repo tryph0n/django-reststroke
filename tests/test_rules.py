@@ -20,7 +20,9 @@ from reststroke.calls import arrivals
 from reststroke.calls.arrivals import receive_call
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
+    Agent,
     AgentSession,
+    AgentToolRight,
     AuditEntry,
     Call,
     CallRight,
@@ -480,6 +482,7 @@ def test_the_budget_counts_only_the_calls_of_its_rule(gate, known, tool, other_t
     rule_in_force(tool, ACCEPT, "query", "hiver")
     rule_in_force(other_tool, ACCEPT)
     CallRight.objects.create(tool=other_tool, group=Group.objects.get(name="callers"))
+    AgentToolRight.objects.create(agent=Agent.objects.get(), tool=other_tool)
 
     assert answers(gate, 2, arguments={"query": "hiver"}) == ["yes", "yes"]
     assert answers(gate, 1, server="web", tool="fetch") == ["yes"]

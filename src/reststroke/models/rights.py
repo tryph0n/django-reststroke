@@ -120,8 +120,8 @@ class AgentToolRight(models.Model):
     """The right of an agent to call a tool (#180).
 
     One row per agent and tool. A call from an agent with no row for the tool
-    that it names can still pass by an "accept" rule, and then its audit entry
-    says that the agent had no right to the tool.
+    that it names is not passed by an "accept" rule: it waits for a person, and
+    its audit entry says that the agent had no right to the tool.
     """
 
     agent = models.ForeignKey(

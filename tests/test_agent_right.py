@@ -3,7 +3,7 @@ from agents import agent_key, make_agent
 from django.core.management import call_command
 
 from reststroke.calls.arrivals import receive_call
-from reststroke.models import Decision
+from reststroke.models import Agent, AgentToolRight, Decision, Rule, Tool
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -50,7 +50,25 @@ def test_an_agent_without_the_right_waits_when_no_rule_applies(demo):
     assert call.audit_entries.get().reason_code == ""
 
 
-def test_an_accept_rule_passes_an_agent_without_the_right_and_the_audit_says_it(demo):
+def test_an_accept_rule_does_not_pass_an_agent_without_the_right_and_the_call_waits(
+    demo,
+):
+    rule = Rule.objects.get(
+        tool__name="list_customer_names", in_force__effect=Rule.Effect.ACCEPT
+    )
+
+    call = arrive("list_customer_names")
+
+    assert call.status == CallStatus.PENDING
+    assert not call.decisions.exists()
+    entry = call.audit_entries.get()
+    assert (entry.rule, entry.reason_code) == (str(rule.pk), "agent_without_right")
+
+
+def test_an_accept_rule_passes_an_agent_with_the_right(demo):
+    tool = Tool.objects.get(name="list_customer_names")
+    AgentToolRight.objects.create(agent=Agent.objects.get(name=STRANGER), tool=tool)
+
     call = arrive("list_customer_names")
 
     assert call.status == CallStatus.ACCEPTED
@@ -59,4 +77,4 @@ def test_an_accept_rule_passes_an_agent_without_the_right_and_the_audit_says_it(
         Decision.Outcome.ACCEPTED,
         None,
     )
-    assert call.audit_entries.get().reason_code == "agent_without_right"
+    assert call.audit_entries.get().reason_code == ""

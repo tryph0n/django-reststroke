@@ -16,7 +16,7 @@ def make_requester(tool, name="requester"):
     return user
 
 
-def make_known(tool, agent_right=False, call_right=True):
+def make_known(tool, agent_right=True, call_right=True):
     """Create the agent and the requester that the gate knows, and return the requester.
 
     ``call_right`` gives the requester the right to make calls to ``tool``;
