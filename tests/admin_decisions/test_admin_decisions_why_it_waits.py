@@ -2,6 +2,7 @@ import pytest
 from admin_decisions_helpers import refuse_url, set_entries
 from django.utils.html import escape
 
+from reststroke.calls.arrivals import AGENT_WITHOUT_RIGHT
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.rights import NO_RIGHT_TO_DECIDE
 from reststroke.rules.evaluation import (
@@ -42,6 +43,12 @@ WHY_TO_REVIEW = (
 )
 
 
+WHY_AGENT = (
+    "La règle 48213 accepte cet appel, mais l'agent n'a pas le droit d'utiliser "
+    "cet outil : une personne décide."
+)
+
+
 WHY_NO_RULE = "Aucune règle ne décide cet appel : une personne décide."
 
 
@@ -57,6 +64,7 @@ WHY_CHANGED = "L'appel a changé après son acceptation : il attend de nouveau."
         ("48213", SENDS_DATA_OUT, WHY_DATA_OUT),
         ("48213", DAILY_BUDGET_USED_UP, WHY_BUDGET),
         ("48213", TOOL_TO_REVIEW, WHY_TO_REVIEW),
+        ("48213", AGENT_WITHOUT_RIGHT, WHY_AGENT),
         ("", FINGERPRINT_MISMATCH, WHY_CHANGED),
         ("", "other_code", "other_code"),
     ],

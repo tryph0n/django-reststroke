@@ -60,7 +60,7 @@ def people():
 
 @pytest.fixture
 def known(tool):
-    make_known(tool, agent_right=True)
+    make_known(tool)
 
 
 def arrive(gate, **changes):
@@ -624,3 +624,12 @@ def test_a_rule_never_activated_decides_nothing(gate, known, tool, effect):
     entry = only_entry(Call.objects.get())
     assert entry.rule == ""
     assert entry.reason_code == ""
+
+
+def test_a_call_held_for_the_tool_list_does_not_use_the_budget(gate, tool):
+    make_known(tool, agent_right=False)
+    rule_in_force(tool, ACCEPT, daily_budget=1)
+    assert answers(gate, 1) == ["pending"]
+    AgentToolRight.objects.create(agent=Agent.objects.get(), tool=tool)
+
+    assert answers(gate, 1, arguments={"query": "bis"}) == ["yes"]

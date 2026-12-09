@@ -39,7 +39,7 @@ def mail():
 
 @pytest.fixture
 def known(mail):
-    make_known(mail, agent_right=True)
+    make_known(mail)
 
 
 def send(gate, **arguments):

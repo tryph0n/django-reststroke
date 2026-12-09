@@ -9,7 +9,7 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.calls.arrivals import ABOVE_RIGHTS, refusal_of
+from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusal_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import call_visibility
@@ -48,6 +48,10 @@ _WAIT_TEXTS = {
     ABOVE_RIGHTS: _(
         "Rule %(rule)s accepts this call, but the requester has no right to "
         "make calls to this tool, so a person decides."
+    ),
+    AGENT_WITHOUT_RIGHT: _(
+        "Rule %(rule)s accepts this call, but the agent has no right to use "
+        "this tool, so a person decides."
     ),
 }
 
