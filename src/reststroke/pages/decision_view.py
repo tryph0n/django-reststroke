@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusal_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
-from reststroke.models import AuditEntry, Call, Decision
+from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, DecisionRight
 from reststroke.rights import call_visibility
 from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
@@ -151,6 +151,17 @@ class DecisionView:
             call, oldest first, at most ``EARLIER_CALLS_SHOWN`` of them (the
             latest ones).
         more_earlier_calls: True when older calls of the session exist.
+        agent_purpose: The purpose that an administrator wrote for the agent,
+            or "".
+        agent_contact: The name of the contact group of the agent, or "".
+        agent_tools: The tool list of the agent, as ``server/name``, in sorted
+            order.
+        tool_outside_list: True when the tool of the call is not in the tool
+            list of the agent, as it is now. False when the tool was removed:
+            nothing remains to compare.
+        tool_removed: True when the tool of the call was removed.
+        deciding_groups: The names of the groups with a ``DecisionRight`` on the
+            tool, in sorted order; empty when the tool was removed.
         earlier_refusals: The time and the reason of each earlier refusal of a
             call to the same tool in the same session, newest first. The
             reason is the one that the agent received with "no": the text of a
@@ -174,6 +185,12 @@ class DecisionView:
     arguments: str
     earlier_calls: list[EarlierCall]
     more_earlier_calls: bool
+    agent_purpose: str
+    agent_contact: str
+    agent_tools: list[str]
+    tool_outside_list: bool
+    tool_removed: bool
+    deciding_groups: list[str]
     earlier_refusals: list[tuple[str, str]]
 
 
@@ -375,6 +392,32 @@ def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
     return name
 
 
+def _agent_tools(call: Call) -> tuple[list[str], bool]:
+    """Return the tool list of the agent, and whether the tool is outside it.
+
+    The list is read now, because it may change while the call waits. The names
+    come from the tool servers, so each shows its hidden characters. The flag is
+    False when the tool was removed.
+    """
+    rights = AgentToolRight.objects.filter(agent=call.agent_id).select_related("tool")
+    tools = [right.tool for right in rights]
+    names = sorted(f"{tool.server}/{tool.name}" for tool in tools)
+    outside = call.tool_id is not None and all(
+        tool.pk != call.tool_id for tool in tools
+    )
+    return [_shown(name) for name in names], outside
+
+
+def _deciding_groups(call: Call) -> list[str]:
+    """Return the names of the groups that may decide the call, sorted."""
+    if call.tool_id is None:
+        return []
+    names = DecisionRight.objects.filter(tool=call.tool_id).values_list(
+        "group__name", flat=True
+    )
+    return [_shown(name) for name in sorted(names)]
+
+
 def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall], bool]:
     """Return the calls of the session that arrived before the call, oldest first.
 
@@ -435,6 +478,8 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     """
     earlier_calls, more_earlier_calls = _earlier_calls(call, reader)
     pending = call.status == CallStatus.PENDING
+    agent_tools, tool_outside_list = _agent_tools(call)
+    contact = call.agent.contact
     entry = _waiting_entry(call) if pending else None
     return DecisionView(
         sends_data_out=call.tool is None or call.tool.sends_data_out,
@@ -457,5 +502,11 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         ),
         earlier_calls=earlier_calls,
         more_earlier_calls=more_earlier_calls,
+        agent_purpose=_shown(call.agent.purpose),
+        agent_contact=_shown(contact.name) if contact else "",
+        agent_tools=agent_tools,
+        tool_outside_list=tool_outside_list,
+        tool_removed=call.tool_id is None,
+        deciding_groups=_deciding_groups(call),
         earlier_refusals=_earlier_refusals(call, reader),
     )

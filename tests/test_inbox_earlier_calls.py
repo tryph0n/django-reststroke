@@ -144,7 +144,7 @@ def test_both_pages_list_the_earlier_calls_oldest_first_then_this_call(known, to
         rows = response.context["decision_view"].earlier_calls
 
         assert [row.status for row in rows] == ["Refusé", "En attente"]
-        assert len(sections) == 6
+        assert len(sections) == 7
         assert "Appels précédents de cette session" in sections[2]
         assert (
             sections[2].index("Refusé")
@@ -185,6 +185,9 @@ def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
         "reason-4c1d",
         fingerprint=secret.compute_fingerprint(),
     )
+    # The groups that may decide are listed on the page by design: rename the
+    # group of the refuser so that its name does not stand for the person.
+    Group.objects.filter(name="refuser-4c1d-group").update(name="deciders")
     Call.objects.filter(pk=secret.pk).update(
         tool=other_tool,
         tool_name="send-4c1d",
