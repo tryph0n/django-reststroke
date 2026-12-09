@@ -2,9 +2,10 @@
 {% load i18n %}
 {% block title %}{% translate "Calls in my name" %}{% endblock %}
 {% block content %}
-<h1>{% translate "Calls in my name" %}</h1>
+<h1 id="mine-title">{% translate "Calls in my name" %}</h1>
 <p>{% translate "The calls that name you as the requester, newest first, and what was decided." %}</p>
 {% if rows %}
+<div class="reststroke-table-box" role="region" aria-labelledby="mine-title" tabindex="0">
 <table class="reststroke-calls">
   <thead>
     <tr>
@@ -31,6 +32,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% include "reststroke/inbox/_pages.html" %}
 {% else %}
 <p>{% translate "No call names you as the requester." %}</p>

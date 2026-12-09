@@ -8,8 +8,12 @@ from django.template import engines
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import translation
+from inbox_helpers import arrive
+from requesters import make_known
+from tools import client_of, person, search_tool
 
 import reststroke
+from reststroke.models import Decision
 
 PACKAGE = Path(reststroke.__file__).parent
 TEMPLATES = sorted((PACKAGE / "templates").rglob("*.html"))
@@ -120,3 +124,27 @@ def test_the_sheet_keeps_its_names_and_scopes():
         ), body
         if all(s.startswith(".reststroke-admin") for s in selectors):
             assert not re.search(r"oklch\(|#[0-9a-f]{3}|rgb|--reststroke-", body), body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["list", "decided", "mine"])
+def test_each_list_table_scrolls_in_a_named_box_that_the_keyboard_reaches(page):
+    tool = search_tool()
+    known = make_known(tool, call_right=False)
+    decider = person("decider", tool)
+    call = arrive(known)
+    Decision.objects.create(
+        call=call, outcome=Decision.Outcome.ACCEPTED, decided_by=decider
+    )
+    arrive(known)
+    user = known if page == "mine" else decider
+    with translation.override("en"):
+        html = client_of(user).get(reverse(f"reststroke_inbox:{page}")).content.decode()
+
+    boxes = re.findall(
+        r'<div class="reststroke-table-box" role="region" aria-labelledby="([^"]+)" tabindex="0">\s*<table',
+        html,
+    )
+    assert len(boxes) == html.count("<table")
+    assert boxes
+    assert all(f'id="{name}"' in html for name in boxes)
