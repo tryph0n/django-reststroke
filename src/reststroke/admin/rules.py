@@ -87,6 +87,8 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
             shown.append("" if value is None else value)
         if isinstance(waiting, date):
             waiting = waiting.isoformat()
+        elif isinstance(field, ForeignKey):
+            waiting = field.value_from_object(rule.waiting)
         rows.append(
             {
                 "name": name,
@@ -204,7 +206,13 @@ class RuleAdmin(admin.ModelAdmin):
         ("in_force__mode", _InForceFilter),
         "tool",
     )
-    list_select_related = ("tool", "waiting", "in_force")
+    list_select_related = (
+        "tool",
+        "waiting",
+        "waiting__kind",
+        "in_force",
+        "in_force__kind",
+    )
 
     @admin.display(description=_("state"))
     def state(self, obj: Rule) -> str:
@@ -475,4 +483,4 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         "author",
     )
     list_filter = ("effect", "mode", "created_at")
-    list_select_related = ("author",)
+    list_select_related = ("author", "kind")
