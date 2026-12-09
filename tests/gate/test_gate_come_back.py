@@ -36,7 +36,7 @@ from tools import reviewed_tool
 from reststroke.gate import pending
 from reststroke.gate.pending import KeptCall, PendingStore
 from reststroke.gate.server import META_PREFIX, build_gate
-from reststroke.models import Call, Rule, Tool
+from reststroke.models import AgentToolRight, Call, Rule, Tool
 
 
 def test_after_an_acceptance_the_come_back_forwards_the_exact_call(stub, docs, web):
@@ -461,7 +461,7 @@ def test_a_come_back_while_the_handle_is_held_leaves_it_to_the_first(
 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, web):
-    make_agent()
+    agent = make_agent()
     tool = reviewed_tool(
         server="docs",
         name="search",
@@ -469,6 +469,7 @@ def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, 
         arguments=OPEN,
         definition=served_definition(docs, "search"),
     )
+    AgentToolRight.objects.create(agent=agent, tool=tool)
     make_requester(tool)
     rule_in_force(tool, Rule.Effect.ACCEPT)
     config = make_config(live_server.url + "/reststroke/", docs, web)

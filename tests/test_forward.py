@@ -13,7 +13,7 @@ from django.urls import reverse
 from gate_keys import gate_client
 from requesters import make_known
 from rules import rule_in_force
-from tools import person, search_tool
+from tools import allow_decisions, person, search_tool
 
 from reststroke.calls import forwards
 from reststroke.calls.decisions import (
@@ -315,3 +315,26 @@ def test_two_forwards_at_once_forward_once(gate, known, decider, monkeypatch):
     assert sorted(results) == ["no", "yes"]
     entries = AuditEntry.objects.filter(call=call, new_status=CallStatus.FORWARDED)
     assert entries.count() == 1
+
+
+@pytest.mark.parametrize(
+    "by_requester", [False, True], ids=["other person", "requester"]
+)
+def test_a_call_held_for_the_tool_list_is_accepted_and_forwarded(
+    gate, tool, by_requester
+):
+    requester = make_known(tool, agent_right=False)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
+    if by_requester:
+        acceptor = requester
+        allow_decisions(requester, tool)
+    else:
+        acceptor = person("decider", tool)
+    call = arrive(gate)
+    assert call.status == CallStatus.PENDING
+
+    decide(call, acceptor, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+
+    assert post_forward(call.pk, gate).json()["answer"] == "yes"
+    call.refresh_from_db()
+    assert call.status == CallStatus.FORWARDED

@@ -64,7 +64,7 @@ Each right is one row for a tool and a group, except the right of an agent. Add 
 - {py:class}`reststroke.models.DecisionRight`: the members of the group may decide the calls to the tool.
 - {py:class}`reststroke.models.RuleRight`: the members of the group may write the rules on the tool.
 - {py:class}`reststroke.models.OwnCallRight`: the members of the group may decide their own calls to the tool. With no row, a requester who may decide the calls decides their own. With at least one row, only these groups decide their own calls.
-- {py:class}`reststroke.models.AgentToolRight`: an agent may call the tool. One row for each agent and tool. A call from an agent with no row can still pass by an "accept" rule, and its audit entry then says so.
+- {py:class}`reststroke.models.AgentToolRight`: an agent may call the tool. One row for each agent and tool. A call from an agent with no row does not pass by an "accept" rule: it waits for a person, and its audit entry cites the rule and says so.
 
 For a first call that a person decides, one row is enough: a `DecisionRight` for the group of that person ({py:func}`reststroke.rights.can_decide`). A requester with no `CallRight` or `DecisionRight` still makes the call, but it is then "above their rights": another person decides it, and a daily limit applies ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)). Give the requester's group a `DecisionRight` too, or a `CallRight`, to avoid that. A call that a person decides needs no `AgentToolRight`.
 

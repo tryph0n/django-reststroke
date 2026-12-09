@@ -20,7 +20,7 @@ A new tool is marked "sends data out" by default.
 
 ## Rules and requester rights
 
-Routine calls do not wait for a person. A rule accepts at once the calls to a read tool that the requester has the right to use, up to the daily budget that you give it; past the budget, the next calls of the day wait for a person.
+Routine calls do not wait for a person. A rule accepts at once the calls to a read tool that the requester has the right to use and that is on the tool list of the agent, up to the daily budget that you give it; past the budget, the next calls of the day wait for a person.
 
 A rule covers every call to its tool, or the calls whose argument has exactly a given text, or ends with one of a list of texts. For example, a "refuse" rule on the argument `to` with the comparison "ends with", the choice "does not match" and the texts `@company.example` and `@partner.example` (one on each line) refuses each call that sends a message to another domain. A rule of that comparison cannot have the effect "accept".
 

@@ -76,7 +76,8 @@ INACTIVE_REQUESTER = "inactive_requester"
 # The requester has no right to make calls to the tool, so a person with the
 # right to decide must accept the call, even when an "accept" rule matches.
 ABOVE_RIGHTS = "above_rights"
-# An "accept" rule passed a call from an agent that has no right to the tool.
+# An "accept" rule matched a call from an agent that has no right to the tool,
+# so the call waits for a person.
 AGENT_WITHOUT_RIGHT = "agent_without_right"
 # The requester made as many calls above their rights today as the host allows.
 DAILY_LIMIT_REACHED = "daily_limit_reached"
@@ -315,9 +316,11 @@ def receive_call(
     classed, within the
     rights of the requester or above them; an "accept" rule never passes a call
     above them, which waits for a person (#179). A call that an "accept" rule
-    passes from an agent with no right to the tool keeps that status, and its
-    audit entry holds the code ``agent_without_right``: a "refuse" rule still
-    refuses it and no rule leaves it waiting (#180). A call above the rights of
+    would accept from an agent with no right to the tool waits for a person
+    instead, and its audit entry cites the rule and holds the code
+    ``agent_without_right``; a call above the rights keeps ``above_rights``.
+    A "refuse" rule still refuses such a call and no rule leaves it waiting
+    (#180, #442). A call above the rights of
     a requester who already made the daily limit of such calls is refused with
     the code ``daily_limit_reached``, after the check of the target and before
     the rules, and it has no class (#124). The session, the call, the decision
@@ -435,7 +438,7 @@ def receive_call(
                 found_agent, found_tool
             ):
                 outcome = RuleOutcome(
-                    CallStatus.ACCEPTED, outcome.rule, AGENT_WITHOUT_RIGHT
+                    CallStatus.PENDING, outcome.rule, AGENT_WITHOUT_RIGHT
                 )
         else:
             outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)

@@ -130,7 +130,7 @@ def test_the_call_is_the_call_of_the_agent_of_its_key_whatever_name_it_carries(t
 
     call = Call.objects.get(pk=response.json()["call"])
     assert (call.agent, call.session.agent) == (assistant, assistant)
-    assert call.status == CallStatus.ACCEPTED
+    assert call.status == CallStatus.PENDING
     assert call.audit_entries.get().reason_code == "agent_without_right"
 
 
@@ -183,6 +183,7 @@ def test_an_administrator_adds_disables_and_enables_an_agent_again(tool, admin_c
     change_url = reverse("admin:reststroke_agent_change", args=[agent.pk])
     key_url = reverse("admin:reststroke_agent_key", args=[agent.pk])
     assert f'href="{key_url}"' in admin_client.get(change_url).content.decode()
+    AgentToolRight.objects.create(agent=agent, tool=tool)
     _, key = new_key(admin_client, agent)
     enabled = list(Agent.objects.values())
 
@@ -344,6 +345,8 @@ def test_the_open_calls_of_an_agent_are_refused_for_good_by_a_change_of_the_agen
 ):
     agent = make_agent()
     other = make_agent("other-agent")
+    AgentToolRight.objects.create(agent=agent, tool=tool)
+    AgentToolRight.objects.create(agent=other, tool=tool)
     if state == "pending":
         Rule.objects.all().delete()
     call = Call.objects.get(pk=post_arrival().json()["call"])

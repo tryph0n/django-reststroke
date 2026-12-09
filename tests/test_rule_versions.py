@@ -33,7 +33,7 @@ def tool():
 
 @pytest.fixture
 def known(tool):
-    make_known(tool, agent_right=True)
+    make_known(tool)
 
 
 @pytest.fixture
