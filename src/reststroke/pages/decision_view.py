@@ -295,9 +295,10 @@ def _agent_rows(call: Call) -> list[tuple[str, str]]:
 
 
 def _identity_rows(call: Call) -> list[tuple[str, str]]:
-    """Return the label and the text that name the call on a decision page.
+    """Return the label and the text that place the call on a decision page.
 
-    The fingerprint does not cover them: they tell two calls apart.
+    They name the call and say its kind of work. The fingerprint does not cover
+    them: they tell two calls apart or say where the call belongs.
     """
     return [
         (_("number"), str(call.pk)),
@@ -309,6 +310,10 @@ def _identity_rows(call: Call) -> list[tuple[str, str]]:
         (
             Call._meta.get_field("origin_reference").verbose_name,
             _shown(call.origin_reference),
+        ),
+        (
+            Call._meta.get_field("kind").verbose_name,
+            _shown(call.kind.name) if call.kind else _("No kind"),
         ),
     ]
 
