@@ -1,10 +1,11 @@
+import logging
 import sys
 
 import fastmcp
 from fastmcp import FastMCP
 from gate_helpers import AGENT_AUTH, initialize_message, make_config
 from starlette.testclient import TestClient
-from test_gate_config import write_config
+from test_gate_config import sign_in_config, write_config
 
 from reststroke.gate.__main__ import main
 from reststroke.gate.agent_key import http_middleware
@@ -128,3 +129,17 @@ def test_the_start_passes_the_check_to_fastmcp(tmp_path, monkeypatch):
     assert kwargs["host_origin_protection"] is True
     assert kwargs["allowed_hosts"] == ["gate"]
     assert kwargs["allowed_origins"] == []
+
+
+def test_the_start_line_names_the_mode(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(FastMCP, "run", lambda self, **kwargs: None)
+    for make_path, text in (
+        (write_config, "in key mode"),
+        (sign_in_config, "in sign-in mode"),
+    ):
+        path = make_path(tmp_path)
+        monkeypatch.setattr(sys, "argv", ["reststroke.gate", str(path)])
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="reststroke.gate.__main__"):
+            main()
+        assert text in caplog.text
