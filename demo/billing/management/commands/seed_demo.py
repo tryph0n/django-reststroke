@@ -12,15 +12,23 @@ from django.utils import timezone
 
 from billing.demo_data import (
     AGENT,
+    AGENT_CONTACT,
     AGENT_KEY,
+    AGENT_PURPOSE,
     CALLERS_GROUP,
     CUSTOMERS,
     GROUP_PERMISSIONS,
     GROUPS,
     INVOICES,
     PASSWORD,
+    REQUESTER_GROUPS,
     RIGHTS_GROUP,
     RULES,
+    SECOND_AGENT,
+    SECOND_AGENT_CONTACT,
+    SECOND_AGENT_KEY,
+    SECOND_AGENT_MISSING_TOOL,
+    SECOND_AGENT_PURPOSE,
     SERVER,
     STAFF,
     TOOLS,
@@ -56,16 +64,19 @@ async def _read_definitions() -> dict[str, dict[str, Any]]:
 
 class Command(BaseCommand):
     help = (
-        "Crée les utilisateurs, les groupes, les clients, les factures, l'agent "
-        "assistant-support, ses quatre outils, leurs droits et leurs règles. Une "
+        "Crée les utilisateurs, les groupes, les clients, les factures, les agents "
+        "assistant-support (les quatre outils) et assistant-relances (trois "
+        "outils sur quatre), leur but et leur groupe de contact, les droits des "
+        "outils et leurs règles. Une "
         "nouvelle exécution ne crée aucun doublon. Elle remet dans leur état "
         "initial le mot de passe, les groupes, le statut et les permissions de "
         "chaque utilisateur, les permissions des groupes, les chargés de "
-        "clientèle, les factures, les outils (avec leur marque « envoie des "
+        "clientèle, les factures, les agents (but, contact, demandeurs), les outils (avec leur marque « envoie des "
         "données à l'extérieur », leurs arguments déclarés et leur définition "
         "examinée), leurs droits et leurs règles. Elle garde les "
         "appels, les décisions, l'historique et les avoirs. Une première "
         "exécution écrit aussi un historique d'appels et une activation de règle (session « demo-history »), "
+        "dont un appel d'assistant-relances qui attend, faute de droit sur l'outil, "
         "qu'une exécution suivante n'augmente pas. La règle « accepter » "
         "avec un budget est créée de nouveau : son budget repart de zéro."
     )
@@ -130,10 +141,26 @@ class Command(BaseCommand):
                 },
             )
 
-        agent, _ = Agent.objects.update_or_create(
-            name=AGENT, defaults={"key_hash": key_hash(AGENT_KEY), "is_active": True}
-        )
-        agent.requester_groups.set(groups.values())
+        agents = {}
+        for name, key, purpose, contact in (
+            (AGENT, AGENT_KEY, AGENT_PURPOSE, AGENT_CONTACT),
+            (
+                SECOND_AGENT,
+                SECOND_AGENT_KEY,
+                SECOND_AGENT_PURPOSE,
+                SECOND_AGENT_CONTACT,
+            ),
+        ):
+            agents[name], _ = Agent.objects.update_or_create(
+                name=name,
+                defaults={
+                    "key_hash": key_hash(key),
+                    "is_active": True,
+                    "purpose": purpose,
+                    "contact": groups[contact],
+                },
+            )
+            agents[name].requester_groups.set(groups[g] for g in REQUESTER_GROUPS)
 
         # The marks come before the rules: a rule "accept" on a marked tool is
         # refused. A mark set here writes no ToolMarkEntry, and each tool is
@@ -170,10 +197,19 @@ class Command(BaseCommand):
             CallRight.objects.get_or_create(tool=tool, group=groups[CALLERS_GROUP])
 
         AgentToolRight.objects.filter(tool__in=tools.values()).exclude(
-            agent=agent
+            agent__in=agents.values()
         ).delete()
-        for tool in tools.values():
-            AgentToolRight.objects.get_or_create(agent=agent, tool=tool)
+        for name, agent in agents.items():
+            listed = {
+                tool_name: tool
+                for tool_name, tool in tools.items()
+                if name != SECOND_AGENT or tool_name != SECOND_AGENT_MISSING_TOOL
+            }
+            AgentToolRight.objects.filter(agent=agent).exclude(
+                tool__in=listed.values()
+            ).delete()
+            for tool in listed.values():
+                AgentToolRight.objects.get_or_create(agent=agent, tool=tool)
 
         Rule.objects.filter(tool__in=tools.values()).delete()
         for tool, effect, argument, value, budget, active, author, other in RULES:
@@ -202,7 +238,7 @@ class Command(BaseCommand):
                 self.style.SUCCESS(
                     f"Démo prête : {len(USERS)} utilisateurs (mot de passe : "
                     f"{PASSWORD}), {len(CUSTOMERS)} clients, {len(INVOICES)} "
-                    f"factures, l'agent {AGENT}, {len(TOOLS)} outils et "
+                    f"factures, les agents {AGENT} et {SECOND_AGENT}, {len(TOOLS)} outils et "
                     f"{len(RULES)} règles. "
                     + (
                         f"Historique : {written} appels."
