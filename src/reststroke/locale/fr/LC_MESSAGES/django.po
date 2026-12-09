@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 10:52+0000\n"
+"POT-Creation-Date: 2026-12-09 12:21+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -175,6 +175,18 @@ msgstr "groupes de demandeurs"
 
 msgid "The agent may act for each member of these groups."
 msgstr "L'agent peut agir pour chaque membre de ces groupes."
+
+msgid "purpose"
+msgstr "rôle"
+
+msgid "What the agent is for. The person who decides a call reads it."
+msgstr "Ce à quoi sert l'agent. La personne qui décide d'un appel le lit."
+
+msgid "contact group"
+msgstr "groupe de contact"
+
+msgid "The group to ask about the agent. It gives no right."
+msgstr "Le groupe à interroger au sujet de l'agent. Il ne donne aucun droit."
 
 msgid "created at"
 msgstr "date de création"
@@ -1010,6 +1022,12 @@ msgstr "Marqué « envoie des données à l’extérieur »"
 msgid "The requester has no right to call this tool themselves."
 msgstr "Le demandeur n’a pas le droit d’appeler cet outil lui-même."
 
+msgid "Outside the tool list of the agent"
+msgstr "Hors de la liste d’outils de l’agent"
+
+msgid "The tool list of the agent does not hold this tool."
+msgstr "La liste d’outils de l’agent ne contient pas cet outil."
+
 msgid "Why the call waits"
 msgstr "Pourquoi l'appel attend"
 
@@ -1076,6 +1094,36 @@ msgstr "Écrit par l’agent · non vérifié"
 
 msgid "The agent claims what follows. This text may be false or empty."
 msgstr "L’agent affirme ce qui suit. Ce texte peut être faux ou vide."
+
+msgid "The agent and who may decide"
+msgstr "L’agent et qui peut décider"
+
+msgid "Written by an administrator"
+msgstr "Écrit par un administrateur"
+
+msgid "No purpose is written for this agent."
+msgstr "Aucun rôle n’est écrit pour cet agent."
+
+msgid "This agent has no contact group."
+msgstr "Cet agent n’a pas de groupe de contact."
+
+msgid "Tool list of the agent"
+msgstr "Liste d’outils de l’agent"
+
+msgid "The tool list of this agent is empty."
+msgstr "La liste d’outils de cet agent est vide."
+
+msgid "Groups that may decide"
+msgstr "Groupes qui peuvent décider"
+
+msgid "The tool was removed, so nobody may decide this call."
+msgstr "L’outil a été supprimé : personne ne peut décider de cet appel."
+
+msgid "An active superuser may also decide."
+msgstr "Un superutilisateur actif peut aussi décider."
+
+msgid "Only a superuser may decide."
+msgstr "Seul un superutilisateur peut décider."
 
 msgid "Details of the call"
 msgstr "Détails de l’appel"

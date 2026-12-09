@@ -27,6 +27,12 @@ class Agent(models.Model):
     ``requester_groups`` (#152): with both empty it acts for nobody. A requester
     who leaves that list loses the open calls of the agent
     (``reststroke.agent_lists``, #267).
+
+    The ``purpose`` says what the agent is for, and the optional ``contact``
+    group says whom to ask about it (#443). Both are for display: a change of
+    either leaves the open calls open, and the contact gives no right. An
+    administrator writes them in the admin, and no route of the gate sets them,
+    because reststroke does not trust what an agent sends.
     """
 
     name = models.CharField(_("name"), max_length=255, unique=True)
@@ -47,6 +53,20 @@ class Agent(models.Model):
         related_name="+",
         verbose_name=_("requester groups"),
         help_text=_("The agent may act for each member of these groups."),
+    )
+    purpose = models.TextField(
+        _("purpose"),
+        blank=True,
+        help_text=_("What the agent is for. The person who decides a call reads it."),
+    )
+    contact = models.ForeignKey(
+        "auth.Group",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name=_("contact group"),
+        help_text=_("The group to ask about the agent. It gives no right."),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 

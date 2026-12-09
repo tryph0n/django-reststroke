@@ -5,6 +5,9 @@
 {% if decision_view.above_rights %}
 <p class="reststroke-alert"><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester has no right to call this tool themselves." %}</p>
 {% endif %}
+{% if decision_view.tool_outside_list %}
+<p class="reststroke-alert"><strong>{% translate "Outside the tool list of the agent" %}</strong> {% translate "The tool list of the agent does not hold this tool." %}</p>
+{% endif %}
 <ol class="reststroke-sections">
   {% if decision_view.why_it_waits %}
   <li>
@@ -24,7 +27,7 @@
         <p class="reststroke-message">{{ decision_view.requester_message|linebreaksbr }}</p>
       </section>
       <section class="reststroke-compare-side">
-        <h3>{% blocktranslate with tool=decision_view.call_name %}Call of the agent · {{ tool }}{% endblocktranslate %} <span class="reststroke-tag">{% translate "What goes out if you accept" %}</span></h3>
+        <h3>{% blocktranslate with tool=decision_view.call_name %}Call of the agent · {{ tool }}{% endblocktranslate %}{% if decision_view.offers_acceptance %} <span class="reststroke-tag">{% translate "What goes out if you accept" %}</span>{% endif %}</h3>
         {% if decision_view.argument_rows %}
         <table class="reststroke-decision reststroke-arguments">
           <tbody>
@@ -82,6 +85,17 @@
         {% for label, text in decision_view.agent_rows %}
         <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
         {% endfor %}
+      </tbody>
+    </table>
+  </li>
+  <li>
+    <h2>{% translate "The agent and who may decide" %}</h2>
+    <table class="reststroke-decision reststroke-agent-info">
+      <tbody>
+        <tr><th>{% translate "purpose" %}</th><td>{% if decision_view.agent_purpose %}<span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.agent_purpose|linebreaksbr }}{% else %}{% translate "No purpose is written for this agent." %}{% endif %}</td></tr>
+        <tr><th>{% translate "contact group" %}</th><td>{% if decision_view.agent_contact %}{{ decision_view.agent_contact|linebreaksbr }}{% else %}{% translate "This agent has no contact group." %}{% endif %}</td></tr>
+        <tr><th>{% translate "Tool list of the agent" %}</th><td>{% if decision_view.agent_tools %}{% for name in decision_view.agent_tools %}{{ name|linebreaksbr }}<br>{% endfor %}{% else %}{% translate "The tool list of this agent is empty." %}{% endif %}</td></tr>
+        <tr><th>{% translate "Groups that may decide" %}</th><td>{% if decision_view.tool_removed %}{% translate "The tool was removed, so nobody may decide this call." %}{% else %}{% if decision_view.deciding_groups %}{% for name in decision_view.deciding_groups %}{{ name|linebreaksbr }}<br>{% endfor %}{% translate "An active superuser may also decide." %}{% else %}{% translate "Only a superuser may decide." %}{% endif %}{% endif %}</td></tr>
       </tbody>
     </table>
   </li>

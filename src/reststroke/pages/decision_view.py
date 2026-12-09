@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusal_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
-from reststroke.models import AuditEntry, Call, Decision
+from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, DecisionRight
 from reststroke.rights import call_visibility
 from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
@@ -129,8 +129,11 @@ class DecisionView:
         sends_data_out: True when the tool of the call has the mark "sends data
             out" as it is now, or when the tool is gone (a tool with no known
             mark counts as marked, as the default of the field does).
-        why_it_waits: The text that says why the call waits, or "".
+        why_it_waits: The text that says why the call waits, or "" (always ""
+            for a call that is not pending: its wait is over).
         rule_citation: The pk of the rule that holds the call, as text, or "".
+        offers_acceptance: True when the call is pending, so that a person can
+            still accept it and the page tells what goes out then.
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         identity_rows: The label and the text of each field that names the call.
@@ -148,6 +151,17 @@ class DecisionView:
             call, oldest first, at most ``EARLIER_CALLS_SHOWN`` of them (the
             latest ones).
         more_earlier_calls: True when older calls of the session exist.
+        agent_purpose: The purpose that an administrator wrote for the agent,
+            or "".
+        agent_contact: The name of the contact group of the agent, or "".
+        agent_tools: The tool list of the agent, as ``server/name``, in sorted
+            order.
+        tool_outside_list: True when the tool of the call is not in the tool
+            list of the agent, as it is now. False when the tool was removed:
+            nothing remains to compare.
+        tool_removed: True when the tool of the call was removed.
+        deciding_groups: The names of the groups with a ``DecisionRight`` on the
+            tool, in sorted order; empty when the tool was removed.
         earlier_refusals: The time and the reason of each earlier refusal of a
             call to the same tool in the same session, newest first. The
             reason is the one that the agent received with "no": the text of a
@@ -160,6 +174,7 @@ class DecisionView:
     sends_data_out: bool
     why_it_waits: str
     rule_citation: str
+    offers_acceptance: bool
     above_rights: str
     identity_rows: list[tuple[str, str]]
     rows: list[tuple[str, str]]
@@ -170,6 +185,12 @@ class DecisionView:
     arguments: str
     earlier_calls: list[EarlierCall]
     more_earlier_calls: bool
+    agent_purpose: str
+    agent_contact: str
+    agent_tools: list[str]
+    tool_outside_list: bool
+    tool_removed: bool
+    deciding_groups: list[str]
     earlier_refusals: list[tuple[str, str]]
 
 
@@ -371,6 +392,32 @@ def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
     return name
 
 
+def _agent_tools(call: Call) -> tuple[list[str], bool]:
+    """Return the tool list of the agent, and whether the tool is outside it.
+
+    The list is read now, because it may change while the call waits. The names
+    come from the tool servers, so each shows its hidden characters. The flag is
+    False when the tool was removed.
+    """
+    rights = AgentToolRight.objects.filter(agent=call.agent_id).select_related("tool")
+    tools = [right.tool for right in rights]
+    names = sorted(f"{tool.server}/{tool.name}" for tool in tools)
+    outside = call.tool_id is not None and all(
+        tool.pk != call.tool_id for tool in tools
+    )
+    return [_shown(name) for name in names], outside
+
+
+def _deciding_groups(call: Call) -> list[str]:
+    """Return the names of the groups that may decide the call, sorted."""
+    if call.tool_id is None:
+        return []
+    names = DecisionRight.objects.filter(tool=call.tool_id).values_list(
+        "group__name", flat=True
+    )
+    return [_shown(name) for name in sorted(names)]
+
+
 def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall], bool]:
     """Return the calls of the session that arrived before the call, oldest first.
 
@@ -430,11 +477,15 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
             so that a caller that forgets it fails at once.
     """
     earlier_calls, more_earlier_calls = _earlier_calls(call, reader)
-    entry = _waiting_entry(call)
+    pending = call.status == CallStatus.PENDING
+    agent_tools, tool_outside_list = _agent_tools(call)
+    contact = call.agent.contact
+    entry = _waiting_entry(call) if pending else None
     return DecisionView(
         sends_data_out=call.tool is None or call.tool.sends_data_out,
         why_it_waits=_why_it_waits(entry),
         rule_citation=entry.rule if entry else "",
+        offers_acceptance=pending,
         above_rights=(
             str(Call.RightsClass.ABOVE.label)
             if call.rights_class == Call.RightsClass.ABOVE
@@ -451,5 +502,11 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         ),
         earlier_calls=earlier_calls,
         more_earlier_calls=more_earlier_calls,
+        agent_purpose=_shown(call.agent.purpose),
+        agent_contact=_shown(contact.name) if contact else "",
+        agent_tools=agent_tools,
+        tool_outside_list=tool_outside_list,
+        tool_removed=call.tool_id is None,
+        deciding_groups=_deciding_groups(call),
         earlier_refusals=_earlier_refusals(call, reader),
     )

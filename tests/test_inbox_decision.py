@@ -13,6 +13,7 @@ from inbox_calls import (
     expired_after_an_acceptance,
     refused_at_arrival,
     refused_before_the_forward,
+    waiting_again,
 )
 from inbox_helpers import arrive, url
 from requesters import make_known
@@ -371,6 +372,66 @@ def test_a_closed_call_shows_the_decision_that_closed_it(
         by = f"règle {Rule.objects.get().pk}"
     assert (closing.outcome, closing.by, closing.reason) == (outcome, by, reason)
     assert (closing.at is not None) is bool(outcome)
+
+
+def accepted_not_forwarded(known, tool, decider):
+    call = arrive(known)
+    accepted_by(call, decider)
+    return call
+
+
+def waiting_at_arrival(known, tool, decider):
+    return arrive(known)
+
+
+def waiting_again_after_an_acceptance(known, tool, decider):
+    call = arrive(known)
+    accepted_by(call, decider)
+    waiting_again(call)
+    return call
+
+
+WAIT_HEADING = "Pourquoi l'appel attend"
+ACCEPT_TAG = "Ce qui part si vous acceptez"
+
+
+@pytest.mark.parametrize(
+    ("build", "shown"),
+    [
+        (accepted_by_the_reader, False),
+        (refused_by_another_person, False),
+        (refused_by_a_rule, False),
+        (refused_at_arrival, False),
+        (expired_with_no_decision, False),
+        (refused_before_the_forward, False),
+        (expired_after_an_acceptance, False),
+        (accepted_not_forwarded, False),
+        (waiting_at_arrival, True),
+        (waiting_again_after_an_acceptance, True),
+    ],
+    ids=lambda case: getattr(case, "__name__", None),
+)
+def test_only_a_pending_call_says_that_it_waits_and_what_goes_out_if_accepted(
+    known, tool, decider, build, shown
+):
+    call = build(known, tool, decider)
+
+    page = client_of(decider).get(url("decision", call)).content.decode()
+
+    assert (WAIT_HEADING in page) is shown
+    assert (ACCEPT_TAG in page) is shown
+
+
+def test_the_first_section_of_a_call_that_waited_then_was_refused_is_the_comparison(
+    known, tool, decider
+):
+    call = refused_by_another_person(known, tool, decider)
+
+    page = client_of(decider).get(url("decision", call)).content.decode()
+
+    assert (
+        re.search(r"<h2>(.*?)</h2>", page).group(1) == "Comparez la demande et l’appel"
+    )
 
 
 def test_the_title_and_the_heading_show_a_hidden_character_as_an_escape(call, decider):

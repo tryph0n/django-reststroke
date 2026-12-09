@@ -1,6 +1,9 @@
+from typing import Any
+
 from django.contrib import admin
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied
+from django.forms import ModelForm
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import URLPattern, path, reverse
@@ -24,15 +27,34 @@ class AgentAdmin(OneListChangeAdmin):
     so no page shows it again. The standard model permissions control who does
     this; making a key needs the change permission. The lists of persons and
     groups are the requesters for whom the agent may act (#152): an agent with
-    no list makes no call.
+    no list makes no call. The purpose and the contact group say what the agent
+    is for and whom to ask (#443): the add form requires the purpose, but the
+    change form does not, so that a disable never waits for a text.
     """
 
     actions = None
-    fields = ("name", "is_active", "requesters", "requester_groups", "key")
+    fields = (
+        "name",
+        "purpose",
+        "contact",
+        "is_active",
+        "requesters",
+        "requester_groups",
+        "key",
+    )
     filter_horizontal = ("requesters", "requester_groups")
     readonly_fields = ("key",)
     list_display = ("name", "is_active", "created_at")
     list_filter = ("is_active",)
+
+    def get_form(
+        self, request: HttpRequest, obj: Agent | None = None, **kwargs: Any
+    ) -> type[ModelForm]:
+        """Require the purpose when the agent is added."""
+        form = super().get_form(request, obj, **kwargs)
+        if obj is None:
+            form.base_fields["purpose"].required = True
+        return form
 
     @admin.display(description=_("key"))
     def key(self, obj: Agent) -> SafeString | str:

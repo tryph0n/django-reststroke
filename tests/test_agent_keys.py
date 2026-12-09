@@ -176,7 +176,8 @@ def test_an_administrator_adds_disables_and_enables_an_agent_again(tool, admin_c
     add_url = reverse("admin:reststroke_agent_add")
     listed = [get_user_model().objects.get(username="requester").pk]
     admin_client.post(
-        add_url, {"name": "helper", "is_active": "on", "requesters": listed}
+        add_url,
+        {"name": "helper", "is_active": "on", "purpose": "Helps", "requesters": listed},
     )
     agent = Agent.objects.get(name="helper")
     assert agent.key_hash == ""
@@ -187,11 +188,10 @@ def test_an_administrator_adds_disables_and_enables_an_agent_again(tool, admin_c
     _, key = new_key(admin_client, agent)
     enabled = list(Agent.objects.values())
 
-    admin_client.post(change_url, {"name": "helper", "requesters": listed})
+    keep = {"name": "helper", "purpose": "Helps", "requesters": listed}
+    admin_client.post(change_url, keep)
     disabled = post_arrival(agent_key=key).json()
-    admin_client.post(
-        change_url, {"name": "helper", "is_active": "on", "requesters": listed}
-    )
+    admin_client.post(change_url, {**keep, "is_active": "on"})
     again = post_arrival(agent_key=key, origin_reference="origin-2").json()
 
     assert (disabled["answer"], disabled["reason"]) == ("no", "agent_disabled")

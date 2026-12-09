@@ -70,7 +70,7 @@ When the agents or the tool servers are on other machines:
 
 ## 5. Add an agent
 
-Each agent sends its own key in each call (and, in key mode, in each HTTP request), so that the gate and reststroke know which agent calls. In the admin, add the agent under "Agents". It has no key yet.
+Each agent sends its own key in each call (and, in key mode, in each HTTP request), so that the gate and reststroke know which agent calls. In the admin, add the agent under "Agents". Write its purpose, a text that says what the agent is for: the person who decides a call reads it, so the form requires it. You may also choose a contact group, the team to ask about the agent; the contact gives no right. It has no key yet.
 
 ## 6. Make the key of the agent
 
