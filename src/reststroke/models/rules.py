@@ -8,13 +8,13 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
 from reststroke.models.base import _AppendOnlyModel
-from reststroke.models.tools import Tool
+from reststroke.models.tools import KindOfWork, Tool
 
 
 class RuleText(models.Model):
     """The text of a rule: what it decides, on which calls, and when.
 
-    An abstract model for the ten fields that a version in force
+    An abstract model for the eleven fields that a version in force
     (``RuleVersion``) and a waiting text (``WaitingRuleText``) both hold.
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
@@ -30,7 +30,14 @@ class RuleText(models.Model):
     it has no effect. Both dates are included, and a day is a day of the
     default time zone (``TIME_ZONE``), as for the daily budget. A rule in
     "observation" mode (#194) changes the answer to no call: the audit records
-    what it would have given for each call that it matches.
+    what it would have given for each call that it matches. An optional kind of
+    work (#447) says what job the calls that cite this rule are: a call takes
+    the kind of the version that its decision cites (#448). The kind belongs to
+    the text, so a change of the kind alone is a change of the text.
+    The foreign key names the model by its class, not by a string: Django
+    resolves a string only on a concrete model, and the admin builds form
+    fields from this abstract one. ``related_name="+"`` avoids a clash between
+    the two concrete models, and ``PROTECT`` keeps a kind that a text has.
 
     This class defines no ``save()``, no ``delete()`` and no manager: with
     several bases, Django takes such a name from the first base class that
@@ -129,6 +136,19 @@ class RuleText(models.Model):
         help_text=_(
             "In observation, the rule changes the answer to no call: the audit "
             "records what it would have given."
+        ),
+    )
+
+    kind = models.ForeignKey(
+        KindOfWork,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("kind of work"),
+        help_text=_(
+            "Leave empty for the kind of the tool. The kind of the calls that cite "
+            "this rule. A change of the kind waits for a second person."
         ),
     )
 

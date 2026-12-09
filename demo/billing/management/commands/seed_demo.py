@@ -31,6 +31,7 @@ from billing.demo_data import (
     SECOND_AGENT_PURPOSE,
     SERVER,
     STAFF,
+    TOOL_KINDS,
     TOOLS,
     USERS,
 )
@@ -42,6 +43,7 @@ from reststroke.models import (
     AgentToolRight,
     CallRight,
     DecisionRight,
+    KindOfWork,
     Rule,
     RuleRight,
     RuleVersion,
@@ -71,7 +73,7 @@ class Command(BaseCommand):
         "nouvelle exécution ne crée aucun doublon. Elle remet dans leur état "
         "initial le mot de passe, les groupes, le statut et les permissions de "
         "chaque utilisateur, les permissions des groupes, les chargés de "
-        "clientèle, les factures, les agents (but, contact, demandeurs), les outils (avec leur marque « envoie des "
+        "clientèle, les factures, les agents (but, contact, demandeurs), les outils (avec leur type de travail, leur marque « envoie des "
         "données à l'extérieur », leurs arguments déclarés et leur définition "
         "examinée), leurs droits et leurs règles. Elle garde les "
         "appels, les décisions, l'historique et les avoirs. Une première "
@@ -166,6 +168,13 @@ class Command(BaseCommand):
         # refused. A mark set here writes no ToolMarkEntry, and each tool is
         # reviewed with no review by a person: it is data loading, not a
         # decision of a person. A reviewed tool lets its "accept" rule apply.
+        # A demo kind is found by its name, ignoring case, like the unique name.
+        kinds = {}
+        for kind_name in dict.fromkeys(TOOL_KINDS.values()):
+            kinds[kind_name] = KindOfWork.objects.filter(
+                name__iexact=kind_name
+            ).first() or KindOfWork.objects.create(name=kind_name)
+
         tools = {}
         for name, (sends_data_out, arguments) in TOOLS.items():
             definition = definitions[name]
@@ -178,6 +187,7 @@ class Command(BaseCommand):
                 defaults={
                     "arguments": arguments,
                     "sends_data_out": sends_data_out,
+                    "kind": kinds[TOOL_KINDS[name]] if name in TOOL_KINDS else None,
                     "definition": definition,
                     "reviewed_fingerprint": reviewed,
                 },

@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied
@@ -11,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _ReadOnlyAdmin
 from reststroke.models import (
+    KindOfWork,
     Tool,
     ToolMarkEntry,
     ToolReview,
@@ -48,16 +51,39 @@ _REVIEW_MESSAGES = {
 }
 
 
+class _KindFilter(admin.RelatedFieldListFilter):
+    """Filter by kind, with the empty choice "No kind" (Django labels it "-")."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.empty_value_display = _("No kind")
+
+
+@admin.register(KindOfWork)
+class KindOfWorkAdmin(admin.ModelAdmin):
+    """Adds, renames and deletes the kinds of work, with the model permissions.
+
+    A kind gives no right, so the model permissions are enough. A kind that a
+    tool, a rule text or a call has is not deleted: the delete page refuses it.
+    """
+
+    actions = None
+    list_display = ("name",)
+    search_fields = ("name",)
+
+
 @admin.register(Tool)
 class ToolAdmin(admin.ModelAdmin):
-    """Sets the mark "sends data out" and the declaration of the arguments.
+    """Sets the mark "sends data out", the declaration and the kind of work.
 
     The model permissions are not enough: a person also needs the right to
     write rules on the tool, because removing the mark lets an "accept" rule
     apply. A broken declaration is refused with what breaks it
     (``Tool.clean()``), and a new declaration makes the tool to review (#187).
-    No tool is added or deleted here, and each change of the mark is recorded
-    with its actor. No bulk action.
+    The kind of work (#446) needs the same right, because it is on the same
+    page; a change of it does not make the tool to review and has no record of
+    its own, because it lets no rule apply. No tool is added or deleted here,
+    and each change of the mark is recorded with its actor. No bulk action.
     """
 
     actions = None
@@ -66,12 +92,28 @@ class ToolAdmin(admin.ModelAdmin):
         "name",
         "arguments",
         "sends_data_out",
+        "kind",
         "created_at",
         "review",
     )
     readonly_fields = ("server", "name", "created_at", "review")
-    list_display = ("server", "name", "sends_data_out", "to_review", "created_at")
-    list_filter = ("sends_data_out", "server")
+    list_display = (
+        "server",
+        "name",
+        "kind_of_work",
+        "sends_data_out",
+        "to_review",
+        "created_at",
+    )
+    list_filter = ("sends_data_out", "server", ("kind", _KindFilter))
+    list_select_related = ("kind",)
+
+    @admin.display(
+        description=_("kind of work"), ordering="kind__name", empty_value=_("No kind")
+    )
+    def kind_of_work(self, obj: Tool) -> KindOfWork | None:
+        """Show the kind of the tool, or "No kind"."""
+        return obj.kind
 
     @admin.display(description=_("to review"), boolean=True)
     def to_review(self, obj: Tool) -> bool:

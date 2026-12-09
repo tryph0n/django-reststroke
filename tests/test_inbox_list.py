@@ -213,8 +213,8 @@ def test_the_time_left_shows_under_the_deadline_of_a_call_that_has_one(
     ("count", "summary"),
     [
         (0, "The pending calls that you may decide."),
-        (1, "1 call waits for your decision · oldest first."),
-        (3, "3 calls wait for your decision · oldest first."),
+        (1, "1 call waits for your decision, by kind of work, oldest first in each."),
+        (3, "3 calls wait for your decision, by kind of work, oldest first in each."),
     ],
 )
 def test_the_summary_gives_the_number_of_calls_and_the_empty_state(

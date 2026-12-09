@@ -50,6 +50,10 @@ A person can remove the mark on the admin page of the tool when they have both:
 
 Each change of the mark is recorded with its actor, in a {py:class}`reststroke.models.ToolMarkEntry` (written by {py:meth}`reststroke.admin.ToolAdmin.save_model`).
 
+### Give the tool a kind of work
+
+An administrator writes the kinds of work (for example "Fetch data" or "Pay") in the admin, with the model permissions on {py:class}`reststroke.models.KindOfWork`, and sets the kind of the tool on its admin page, under the same two conditions as the mark. A kind gives no right and changes no answer of the gate, and a change of the kind does not make the tool "to review". A tool with no kind shows under "No kind": the filter "No kind" of the tool list finds the tools that nobody sorted yet, such as a new action of a tool server. A kind that a tool has cannot be deleted.
+
 ## 5. Review the tool
 
 On each `tools/list`, the gate reports the definition of each tool to reststroke. A new or changed definition makes the tool "to review" ({py:attr}`reststroke.models.Tool.to_review`). While it is to review, no "accept" rule applies to it.

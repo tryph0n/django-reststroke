@@ -154,6 +154,15 @@ TOOLS = {
     ),
 }
 
+# The kind of work of each demo tool (#450). send_message has none, so the demo
+# shows the group "no kind" next to two kinds. No rule of the demo has a kind:
+# each tool does one job, so the kind of the tool is enough.
+TOOL_KINDS = {
+    "list_customer_names": "Lecture de données",
+    "read_invoice_note": "Lecture de données",
+    "issue_credit_note": "Avoirs",
+}
+
 
 # The domain of the demo company: the rule on send_message matches each address
 # that does not end with it.

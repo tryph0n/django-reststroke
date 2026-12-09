@@ -28,6 +28,7 @@ from reststroke.models import (
     CallRight,
     Decision,
     DecisionRight,
+    KindOfWork,
     Rule,
     RuleActivation,
     RuleRight,
@@ -123,10 +124,12 @@ EXPECTED = {
         ("billing", "list_customer_names"): (
             {"include": {"type": "string", "required": False}},
             False,
+            "Lecture de données",
         ),
         ("billing", "read_invoice_note"): (
             {"invoice": {"type": "string", "target": True}},
             False,
+            "Lecture de données",
         ),
         ("billing", "issue_credit_note"): (
             {
@@ -135,6 +138,7 @@ EXPECTED = {
                 "reason": {"type": "string"},
             },
             False,
+            "Avoirs",
         ),
         ("billing", "send_message"): (
             {
@@ -143,8 +147,10 @@ EXPECTED = {
                 "body": {"type": "string", "allow_control": True},
             },
             True,
+            None,
         ),
     },
+    "kinds": ["Avoirs", "Lecture de données"],
     "decision_rights": [
         ("billing", name, "billing_managers") for name in sorted(DEMO_TOOLS)
     ],
@@ -246,9 +252,14 @@ def demo_state():
             for agent in Agent.objects.select_related("contact")
         ),
         "tools": {
-            (tool.server, tool.name): (tool.arguments, tool.sends_data_out)
-            for tool in Tool.objects.all()
+            (tool.server, tool.name): (
+                tool.arguments,
+                tool.sends_data_out,
+                tool.kind.name if tool.kind else None,
+            )
+            for tool in Tool.objects.select_related("kind")
         },
+        "kinds": sorted(KindOfWork.objects.values_list("name", flat=True)),
         "decision_rights": sorted(
             (right.tool.server, right.tool.name, right.group.name)
             for right in DecisionRight.objects.select_related("tool", "group")
@@ -475,6 +486,28 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
 
     seed()
     assert demo_state() == first
+
+
+def test_a_seed_gives_each_demo_tool_its_kind_again_and_makes_no_second_kind():
+    seed()
+    names = Tool.objects.get(name="list_customer_names")
+    send = Tool.objects.get(name="send_message")
+    other = KindOfWork.objects.create(name="Autre")
+    Tool.objects.filter(pk=names.pk).update(kind=other)
+    Tool.objects.filter(pk=send.pk).update(kind=other)
+    KindOfWork.objects.filter(name="Avoirs").update(name="avoirs")
+
+    seed()
+
+    kinds = {t.name: t.kind.name if t.kind else None for t in Tool.objects.all()}
+    assert kinds["list_customer_names"] == "Lecture de données"
+    assert kinds["send_message"] is None
+    assert sorted(KindOfWork.objects.values_list("name", flat=True)) == [
+        "Autre",
+        "Lecture de données",
+        "avoirs",
+    ]
+    assert kinds["issue_credit_note"] == "avoirs"
 
 
 def test_a_seed_keeps_the_other_rows_and_the_history():

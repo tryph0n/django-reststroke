@@ -257,7 +257,8 @@ class ListedCall:
     """One row of the list of the calls that a person can decide.
 
     Attributes:
-        call: The call, with its agent, requester and tool already loaded.
+        call: The call, with its agent, requester, tool and kind already
+            loaded.
         tool: The server and the name of the tool, with each hidden character
             shown as a visible escape.
         message: The message of the requester, with each hidden character shown
@@ -274,6 +275,45 @@ class ListedCall:
     url: str
 
 
+@dataclass(frozen=True)
+class KindGroup:
+    """The calls of one kind of work in the list of the calls to decide.
+
+    Attributes:
+        name: The name of the kind in its visible form, or "No kind".
+        rows: The rows of the group, oldest call first.
+    """
+
+    name: str
+    rows: list[ListedCall]
+
+
+def group_by_kind(rows: list[ListedCall]) -> list[KindGroup]:
+    """Group the rows by kind of work: "No kind" first, then the names in order.
+
+    The names come in the order of their lower-case form, so the order is
+    stable. A row keeps its place among the rows of its kind, so the calls of a
+    group stay in the order of ``rows``. A kind with no row has no group.
+
+    Args:
+        rows: The rows, oldest call first.
+    """
+    by_kind: dict[int | None, list[ListedCall]] = {}
+    for row in rows:
+        by_kind.setdefault(row.call.kind_id, []).append(row)
+    groups = []
+    if None in by_kind:
+        groups.append(KindGroup(name=gettext("No kind"), rows=by_kind.pop(None)))
+    named = sorted(
+        by_kind.values(), key=lambda group: group[0].call.kind.name.casefold()
+    )
+    groups.extend(
+        KindGroup(name=show_hidden(group[0].call.kind.name), rows=group)
+        for group in named
+    )
+    return groups
+
+
 def decidable_calls(user: AbstractUser) -> list[Call]:
     """Return the pending calls that the user may decide, oldest first.
 
@@ -287,7 +327,7 @@ def decidable_calls(user: AbstractUser) -> list[Call]:
         user: The logged-in person.
     """
     calls = Call.objects.filter(status=CallStatus.PENDING).select_related(
-        "tool", "agent", "requester"
+        "tool", "agent", "requester", "kind"
     )
     answers: dict[tuple[int | None, bool, str], bool] = {}
     decidable = []
@@ -359,7 +399,7 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
 @login_required
 @require_http_methods(["GET", "HEAD"])
 def call_list(request: HttpRequest) -> HttpResponse:
-    """List the pending calls that the logged-in person may decide.
+    """List the pending calls that the logged-in person may decide, by kind.
 
     The list shows the calls as they were when the page loaded: a call that is
     decided or expires afterwards says so on its decision page. A person who may
@@ -387,7 +427,11 @@ def call_list(request: HttpRequest) -> HttpResponse:
         for call in calls
     ]
     tabs = inbox_tabs(request.user, "reststroke_inbox:list", len(calls))
-    return render(request, "reststroke/inbox/list.html", {"rows": rows, "tabs": tabs})
+    return render(
+        request,
+        "reststroke/inbox/list.html",
+        {"rows": rows, "groups": group_by_kind(rows), "tabs": tabs},
+    )
 
 
 ROWS_PER_PAGE = 100
