@@ -2,9 +2,10 @@
 {% load i18n %}
 {% block title %}{% translate "Decided calls" %}{% endblock %}
 {% block content %}
-<h1>{% translate "Decided calls" %}</h1>
+<h1 id="decided-title">{% translate "Decided calls" %}</h1>
 <p>{% translate "The calls that you decided, newest first." %}</p>
 {% if rows %}
+<div class="reststroke-table-box" role="region" aria-labelledby="decided-title" tabindex="0">
 <table class="reststroke-calls">
   <thead>
     <tr>
@@ -29,6 +30,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% include "reststroke/inbox/_pages.html" %}
 {% else %}
 <p>{% translate "You have not decided any call yet." %}</p>

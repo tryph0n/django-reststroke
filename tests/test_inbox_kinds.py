@@ -80,7 +80,7 @@ def test_each_heading_gives_the_number_of_calls_of_its_group(known, decider, set
 
     page = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()
 
-    headings = re.findall(r"<h2>(.*?)</h2>", page)
+    headings = re.findall(r"<h2[^>]*>(.*?)</h2>", page)
     assert headings == ["Fetch data · 1 call", "Pay · 2 calls"]
 
 

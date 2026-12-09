@@ -484,3 +484,15 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.reststroke-inbox .reststroke-table-box {
+  overflow-x: auto;
+}
+
+.reststroke-inbox .reststroke-calls {
+  min-width: 840px;
+}
+
+.reststroke-inbox .reststroke-calls thead th {
+  overflow-wrap: normal;
+}

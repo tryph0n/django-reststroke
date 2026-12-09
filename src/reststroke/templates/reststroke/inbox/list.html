@@ -6,7 +6,8 @@
 <p>{% if rows %}{% blocktranslate count counter=rows|length %}{{ counter }} call waits for your decision, by kind of work, oldest first in each.{% plural %}{{ counter }} calls wait for your decision, by kind of work, oldest first in each.{% endblocktranslate %}{% else %}{% translate "The pending calls that you may decide." %}{% endif %}</p>
 {% if rows %}
 {% for group in groups %}
-<h2>{% blocktranslate count counter=group.rows|length with name=group.name %}{{ name }} · {{ counter }} call{% plural %}{{ name }} · {{ counter }} calls{% endblocktranslate %}</h2>
+<h2 id="kind-{{ forloop.counter }}">{% blocktranslate count counter=group.rows|length with name=group.name %}{{ name }} · {{ counter }} call{% plural %}{{ name }} · {{ counter }} calls{% endblocktranslate %}</h2>
+<div class="reststroke-table-box" role="region" aria-labelledby="kind-{{ forloop.counter }}" tabindex="0">
 <table class="reststroke-calls">
   <thead>
     <tr>
@@ -33,6 +34,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% endfor %}
 {% else %}
 <p>{% translate "No call waits for your decision." %}</p>
