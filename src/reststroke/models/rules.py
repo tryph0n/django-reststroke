@@ -340,8 +340,7 @@ class RuleVersion(RuleText, _AppendOnlyModel):
     version cites its rule by the pk as text, with no foreign key, so it stays
     when a writer deletes the rule: an audit entry may cite it. ``author`` is
     the person who wrote the text; PROTECT keeps the version when a user is
-    deleted. A rule that was in force before the versions came has a first
-    version with no author when no activation record names one.
+    deleted.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
