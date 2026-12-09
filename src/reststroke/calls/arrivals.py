@@ -167,6 +167,19 @@ def _has_budget(rule: Rule) -> bool:
     )
 
 
+def _kind_id_of(tool: Tool | None, cited: Rule | None) -> int | None:
+    """Return the pk of the kind of work that a new call gets, or ``None``.
+
+    It is the kind of the version that the call cites, else the kind of the
+    tool. The cited rule is the evaluated row, so its version is the text that
+    decided, and no new read of the rule is made. A rule in observation is never
+    cited, and a waiting text is no version, so neither gives a kind.
+    """
+    if cited is not None and cited.in_force.kind_id is not None:
+        return cited.in_force.kind_id
+    return None if tool is None else tool.kind_id
+
+
 def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
     """Lock the "accept" rules that have a daily budget and count their use today.
 
@@ -344,7 +357,10 @@ def receive_call(
     ``RESTSTROKE_DEADLINE_SECONDS``, before the fingerprint, which covers it
     (#183); the other calls have no deadline. ``requester_proven`` is the word of
     the gate that a sign-in proved the requester: the call stores it, a refusal
-    included, and no check reads it (#373).
+    included, and no check reads it (#373). Each stored call gets its kind of
+    work at arrival (#448): the kind of the version that its decision cites, else
+    the kind of its tool, else none. It never changes after, and the fingerprint
+    does not cover it.
     """
     found_agent = _agent_of_key(agent_key)
     names = (requester, server, tool, session_reference, origin_reference)
@@ -464,6 +480,7 @@ def receive_call(
                 else Call.RequesterProof.NAMED
             ),
             rights_class=rights_class,
+            kind_id=_kind_id_of(found_tool, outcome.rule),
             status=outcome.status,
         )
         if call.status == CallStatus.PENDING:

@@ -31,8 +31,9 @@ class RuleText(models.Model):
     default time zone (``TIME_ZONE``), as for the daily budget. A rule in
     "observation" mode (#194) changes the answer to no call: the audit records
     what it would have given for each call that it matches. An optional kind of
-    work (#447) says what job a call that this rule makes wait is: the kind
-    belongs to the text, so a change of the kind alone is a change of the text.
+    work (#447) says what job the calls that cite this rule are: a call takes
+    the kind of the version that its decision cites (#448). The kind belongs to
+    the text, so a change of the kind alone is a change of the text.
     The foreign key names the model by its class, not by a string: Django
     resolves a string only on a concrete model, and the admin builds form
     fields from this abstract one. ``related_name="+"`` avoids a clash between
@@ -146,8 +147,8 @@ class RuleText(models.Model):
         related_name="+",
         verbose_name=_("kind of work"),
         help_text=_(
-            "Leave empty for no kind. The kind of a call that this rule makes "
-            "wait. A change of the kind waits for a second person."
+            "Leave empty for the kind of the tool. The kind of the calls that cite "
+            "this rule. A change of the kind waits for a second person."
         ),
     )
 

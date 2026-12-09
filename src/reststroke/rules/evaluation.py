@@ -150,7 +150,7 @@ def evaluate_rules(
     call to a marked tool. A matching "accept" on a tool to review does the
     same with the code ``tool_to_review``, which comes first: the change of the
     tool is what the person must read (#187). The cited rule is the first of
-    its kind in ``rules``. No database access.
+    its effect in ``rules``. No database access.
     """
     results = [
         (rule, _result(rule, arguments)) for rule in rules if _decides(rule, today)

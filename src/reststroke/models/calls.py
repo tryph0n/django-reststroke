@@ -9,7 +9,7 @@ from django.utils.translation import pgettext_lazy
 
 from reststroke.models.agents import Agent, AgentSession
 from reststroke.models.base import _AppendOnlyModel, _StatusModel
-from reststroke.models.tools import Tool
+from reststroke.models.tools import KindOfWork, Tool
 from reststroke.statuses import (
     CALL_TRANSITIONS,
     CallStatus,
@@ -66,6 +66,18 @@ class Call(_StatusModel):
         blank=True,
         related_name="calls",
         verbose_name=_("tool"),
+    )
+    # Set once at arrival (#448), never changed: the kind of the version that the
+    # decision cites, else the kind of the tool, else none. The fingerprint does
+    # not cover it, for the reason given for ``requester_proof``. ``PROTECT``
+    # keeps a kind that a call has.
+    kind = models.ForeignKey(
+        KindOfWork,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="calls",
+        verbose_name=_("kind of work"),
     )
     tool_name = models.CharField(_("tool name"), max_length=255)
     server_name = models.CharField(_("server of the tool"), max_length=255)
