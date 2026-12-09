@@ -2,10 +2,12 @@ from itertools import pairwise
 
 import pytest
 from django.core.management import call_command
+from django.test import Client
+from django.urls import reverse
 from scripted_agent import script
 
 from reststroke.calls.arrivals import receive_call
-from reststroke.models import Call, Decision
+from reststroke.models import Agent, Call, Decision
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -64,3 +66,29 @@ def test_a_send_to_the_company_domain_records_no_observation(loaded):
     )
 
     assert not call.audit_entries.filter(reason_code="observed_refuse").exists()
+
+
+@pytest.fixture
+def waiting_call(loaded):
+    return Call.objects.get(agent=Agent.objects.get(name="assistant-relances"))
+
+
+def test_the_call_of_the_second_agent_waits_because_its_tool_is_not_in_its_list(
+    waiting_call,
+):
+    assert waiting_call.status == CallStatus.PENDING
+    assert waiting_call.audit_entries.get(reason_code="agent_without_right")
+
+
+def test_the_decision_page_of_that_call_shows_the_wait_text_and_the_alert(
+    waiting_call,
+):
+    client = Client()
+    client.login(username="dave", password="demo")
+
+    page = client.get(
+        reverse("reststroke_inbox:decision", args=[waiting_call.pk])
+    ).content.decode()
+
+    assert "l'agent n'a pas le droit" in page.replace("&#x27;", "'")
+    assert "Hors de la liste d’outils de l’agent" in page
