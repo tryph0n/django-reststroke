@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 10:52+0000\n"
+"POT-Creation-Date: 2026-12-09 11:55+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -175,6 +175,18 @@ msgstr "groupes de demandeurs"
 
 msgid "The agent may act for each member of these groups."
 msgstr "L'agent peut agir pour chaque membre de ces groupes."
+
+msgid "purpose"
+msgstr "rôle"
+
+msgid "What the agent is for. The person who decides a call reads it."
+msgstr "Ce à quoi sert l'agent. La personne qui décide d'un appel le lit."
+
+msgid "contact group"
+msgstr "groupe de contact"
+
+msgid "The group to ask about the agent. It gives no right."
+msgstr "Le groupe à interroger au sujet de l'agent. Il ne donne aucun droit."
 
 msgid "created at"
 msgstr "date de création"
