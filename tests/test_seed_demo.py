@@ -5,6 +5,11 @@ from pathlib import Path
 
 import django.utils.timezone
 import pytest
+from billing.demo_data import (
+    AGENT_PURPOSE,
+    SECOND_AGENT_KEY,
+    SECOND_AGENT_PURPOSE,
+)
 from billing.models import CreditNote, Customer, Invoice
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
@@ -77,7 +82,7 @@ EXPECTED = {
         "carol": (True, False, False, ["support"], [], True),
         "dave": (True, True, False, ["billing_managers"], [], True),
     },
-    "groups": {"support": [], "billing_managers": RULE_PERMISSIONS},
+    "groups": {"support": [], "billing_managers": RULE_PERMISSIONS, "it_service": []},
     "customers": {
         "Client A": "alice",
         "Client B": "alice",
@@ -98,7 +103,22 @@ EXPECTED = {
         "F-2026-005": ("Client C", "890.00", "open", 20, ""),
         "F-2026-006": ("Client D", "3100.00", "open", 60, ""),
     },
-    "agents": [("assistant-support", key_hash(script.AGENT_KEY), True)],
+    "agents": [
+        (
+            "assistant-relances",
+            key_hash(SECOND_AGENT_KEY),
+            True,
+            SECOND_AGENT_PURPOSE,
+            "it_service",
+        ),
+        (
+            "assistant-support",
+            key_hash(script.AGENT_KEY),
+            True,
+            AGENT_PURPOSE,
+            "billing_managers",
+        ),
+    ],
     "tools": {
         ("billing", "list_customer_names"): (
             {"include": {"type": "string", "required": False}},
@@ -133,11 +153,18 @@ EXPECTED = {
     ],
     "call_rights": [("billing", name, "support") for name in sorted(DEMO_TOOLS)],
     "agent_requester_groups": [
+        ("assistant-relances", "billing_managers"),
+        ("assistant-relances", "support"),
         ("assistant-support", "billing_managers"),
         ("assistant-support", "support"),
     ],
     "agent_rights": [
-        ("assistant-support", "billing", name) for name in sorted(DEMO_TOOLS)
+        *(
+            ("assistant-relances", "billing", name)
+            for name in sorted(DEMO_TOOLS)
+            if name != "read_invoice_note"
+        ),
+        *(("assistant-support", "billing", name) for name in sorted(DEMO_TOOLS)),
     ],
     "rules": {
         "list_customer_names": [
@@ -213,7 +240,11 @@ def demo_state():
             for customer in Customer.objects.select_related("account_manager")
         },
         "invoices": invoices,
-        "agents": sorted(Agent.objects.values_list("name", "key_hash", "is_active")),
+        "agents": sorted(
+            (agent.name, agent.key_hash, agent.is_active, agent.purpose)
+            + (agent.contact.name if agent.contact else None,)
+            for agent in Agent.objects.select_related("contact")
+        ),
         "tools": {
             (tool.server, tool.name): (tool.arguments, tool.sends_data_out)
             for tool in Tool.objects.all()
@@ -314,7 +345,7 @@ def test_the_seed_creates_the_demo_data():
 @pytest.mark.parametrize("requester", ["alice", "dave"])
 def test_each_demo_user_is_in_the_list_of_the_demo_agent_through_a_group(requester):
     seed()
-    Agent.objects.get().requesters.clear()
+    Agent.objects.get(name="assistant-support").requesters.clear()
 
     call = receive_call(
         agent_key=script.AGENT_KEY,
@@ -331,7 +362,7 @@ def test_each_demo_user_is_in_the_list_of_the_demo_agent_through_a_group(request
 
 def test_a_seed_that_moves_a_person_to_another_group_of_the_list_keeps_the_call():
     seed()
-    Agent.objects.get().requesters.clear()
+    Agent.objects.get(name="assistant-support").requesters.clear()
     alice = get_user_model().objects.get(username="alice")
     alice.groups.set([Group.objects.get(name="billing_managers")])
     call = ask_names("origin-1")
@@ -429,7 +460,17 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     rule_in_force(credit, "accept")
     dave.is_active = False
     dave.save()
-    Agent.objects.update(key_hash=key_hash("other"), is_active=False)
+    for number, agent in enumerate(Agent.objects.all()):
+        Agent.objects.filter(pk=agent.pk).update(
+            key_hash=key_hash(f"other-{number}"),
+            is_active=False,
+            purpose="",
+            contact=None,
+        )
+    AgentToolRight.objects.create(
+        agent=Agent.objects.get(name="assistant-relances"),
+        tool=Tool.objects.get(name="read_invoice_note"),
+    )
     assert demo_state() != first
 
     seed()

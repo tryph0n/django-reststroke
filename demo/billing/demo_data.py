@@ -9,14 +9,23 @@ from reststroke.models import Rule
 # machine (header of compose.yaml). It is not a secret.
 PASSWORD = "demo"
 
-# The groups of the demo: one group for each role (billing/roles.py).
-GROUPS = (SUPPORT, BILLING_MANAGERS)
+# The group that the seed makes only as the contact of the second agent: it has
+# no member, no permission, no right on a tool and is in no requester list.
+IT_SERVICE = "it_service"
+
+# The groups of the demo: one group for each role (billing/roles.py), and the
+# contact group of the second agent.
+GROUPS = (SUPPORT, BILLING_MANAGERS, IT_SERVICE)
+
+# The groups that may be requesters of the demo agents.
+REQUESTER_GROUPS = (SUPPORT, BILLING_MANAGERS)
 
 # The reststroke permissions of each group: the billing managers write the
 # rules and read the tools, the calls, the audit entries and the sessions in
 # the admin.
 GROUP_PERMISSIONS = {
     SUPPORT: (),
+    IT_SERVICE: (),
     BILLING_MANAGERS: (
         "add_rule",
         "change_rule",
@@ -83,11 +92,29 @@ INVOICES = (
     ("F-2026-006", "Client D", Decimal("3100.00"), Invoice.Status.OPEN, 60, ""),
 )
 
-# The agent that makes the calls of the demo, and its key, which the scripted
-# agent sends (demo/scripted_agent/script.py). Like the password, the key is
-# not a secret: the demo runs only on this machine.
+# The agent that makes the calls of the scripted agent, and its key, which the
+# scripted agent sends (demo/scripted_agent/script.py). Like the password, the
+# key is not a secret: the demo runs only on this machine. It has every demo
+# tool, because the script reads a note before its next step.
 AGENT = "assistant-support"
 AGENT_KEY = "demo-agent-key-not-a-secret"
+AGENT_PURPOSE = (
+    "Répond aux demandes des clients à la place du support : il lit les "
+    "factures, prépare les avoirs et envoie les messages."
+)
+# The group to ask about the agent (display only, it gives no right).
+AGENT_CONTACT = BILLING_MANAGERS
+
+# The second agent, whose tool list lacks a tool that an "accept" rule covers:
+# a call of that tool waits for a person (code agent_without_right).
+SECOND_AGENT = "assistant-relances"
+SECOND_AGENT_KEY = "demo-second-agent-key-not-a-secret"
+SECOND_AGENT_PURPOSE = (
+    "Prépare les relances des factures en retard : il liste les clients et "
+    "écrit aux débiteurs, sans lire les notes des factures."
+)
+SECOND_AGENT_CONTACT = IT_SERVICE
+SECOND_AGENT_MISSING_TOOL = "read_invoice_note"
 
 # The server of the demo tools, as named in demo/gate.toml.
 SERVER = "billing"

@@ -43,9 +43,9 @@ The agent plays its script once at start, before the demo data exist: reststroke
 docker compose exec web python manage.py seed_demo
 ```
 
-Output: `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, l'agent assistant-support, 4 outils et 5 règles. Historique : 7 appels.`
+Output: `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 6 factures, les agents assistant-support et assistant-relances, 4 outils et 5 règles. Historique : 8 appels.`
 
-The first load also writes a history of 7 calls from alice and carol (decided by rules or by dave, or still waiting) and one rule activation (dave activates a text of bob), so the inbox and the admin pages are not empty. Another load adds no second history: it prints `Historique déjà présent : rien n'est ajouté.` To start again from an empty history, delete the database with `docker compose down -v`.
+The first load creates two agents: `assistant-support`, which has every demo tool, and `assistant-relances`, whose tool list lacks `read_invoice_note`. It also writes a history of 8 calls from alice and carol (decided by rules or by dave, or still waiting; one call of `assistant-relances` waits because its tool is not in its tool list) and one rule activation (dave activates a text of bob), so the inbox and the admin pages are not empty. Another load adds no second history: it prints `Historique déjà présent : rien n'est ajouté.` To start again from an empty history, delete the database with `docker compose down -v`.
 
 The password of each demo user is `demo`. bob and dave decide the calls of the demo tools.
 

@@ -10,7 +10,13 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 
-from billing.demo_data import AGENT, AGENT_KEY
+from billing.demo_data import (
+    AGENT,
+    AGENT_KEY,
+    SECOND_AGENT,
+    SECOND_AGENT_KEY,
+    SECOND_AGENT_MISSING_TOOL,
+)
 from reststroke.calls.arrivals import receive_call
 from reststroke.calls.decisions import decide
 from reststroke.models import Call, Decision, Rule, RuleText, WaitingRuleText
@@ -77,14 +83,19 @@ HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
 
 
 def write_history() -> int:
-    """Write the history of calls, unless its session already has a call.
+    """Write the history of calls, unless the session of each agent has a call.
+
+    The call of the second agent has its own guard, so a database that holds
+    the history of the first agent still gets it.
 
     Returns:
         The number of calls written, 0 when the history exists.
     """
-    if Call.objects.filter(
-        session__agent__name=AGENT, session__reference=HISTORY_SESSION
-    ).exists():
+    return _write_first_agent_history() + _write_second_agent_call()
+
+
+def _write_first_agent_history() -> int:
+    if _has_call(AGENT):
         return 0
     people = {user.username: user for user in get_user_model().objects.all()}
     for number, (requester, tool, arguments, decision) in enumerate(HISTORY, 1):
@@ -110,6 +121,35 @@ def write_history() -> int:
             )
     _renew_rule(people["bob"], people["dave"])
     return len(HISTORY)
+
+
+def _write_second_agent_call() -> int:
+    """Write the call of the second agent to the tool that its list lacks.
+
+    The requester has every right on the tool and may see the invoice, so the
+    "accept" rule of the tool would accept the call, but the agent has no right
+    to the tool: the call waits for a person (``agent_without_right``).
+    """
+    if _has_call(SECOND_AGENT):
+        return 0
+    receive_call(
+        agent_key=SECOND_AGENT_KEY,
+        requester="alice",
+        server="billing",
+        tool=SECOND_AGENT_MISSING_TOOL,
+        session_reference=HISTORY_SESSION,
+        origin_reference=f"{HISTORY_SESSION}-second-agent",
+        arguments={"invoice": "F-2026-001"},
+        requester_message="Relance du client : lire la note de la facture.",
+        justification="La relance cite la note de la facture.",
+    )
+    return 1
+
+
+def _has_call(agent: str) -> bool:
+    return Call.objects.filter(
+        session__agent__name=agent, session__reference=HISTORY_SESSION
+    ).exists()
 
 
 def _renew_rule(author: Any, activator: Any) -> None:
