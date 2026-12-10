@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 10:59+0000\n"
+"POT-Creation-Date: 2026-12-10 19:17+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -907,6 +907,15 @@ msgstr ""
 
 msgid "The requester lost the right to make calls to the tool"
 msgstr "Le demandeur a perdu le droit de faire des appels à l'outil"
+
+msgid "Outcome reported by the gate: succeeded"
+msgstr "Résultat signalé par le portail : réussi"
+
+msgid "Outcome reported by the gate: failed"
+msgstr "Résultat signalé par le portail : échoué"
+
+msgid "No outcome reported within the delay: unknown"
+msgstr "Aucun résultat signalé dans le délai : inconnu"
 
 msgctxt "call status"
 msgid "Pending"

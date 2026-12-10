@@ -166,6 +166,7 @@ def test_the_agent_reads_names_by_rule_and_the_audit_cites_it(agent):
     assert trail(first) == [
         ("", CallStatus.ACCEPTED, None, str(names_rule.pk), ""),
         (CallStatus.ACCEPTED, CallStatus.FORWARDED, None, "", ""),
+        (CallStatus.FORWARDED, CallStatus.FORWARDED, None, "", "outcome_succeeded"),
     ]
     assert second.decisions.get().rule == str(note_rule.pk)
 
@@ -298,9 +299,10 @@ def test_bob_accepts_the_credit_note_and_it_passes_once(agent):
     )
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
-    assert trail(call)[-2:] == [
+    assert trail(call)[-3:] == [
         (CallStatus.PENDING, CallStatus.ACCEPTED, "bob", "", ""),
         (CallStatus.ACCEPTED, CallStatus.FORWARDED, None, "", ""),
+        (CallStatus.FORWARDED, CallStatus.FORWARDED, None, "", "outcome_succeeded"),
     ]
     again = gate_client().post(
         reverse("reststroke:forward", args=[call.pk]),

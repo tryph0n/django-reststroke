@@ -25,6 +25,11 @@ from reststroke.calls.decisions import (
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
 )
+from reststroke.calls.outcomes import (
+    OUTCOME_FAILED,
+    OUTCOME_SUCCEEDED,
+    OUTCOME_UNKNOWN,
+)
 from reststroke.rights import (
     DECLARATION_CHANGED,
     NO_RIGHT_TO_DECIDE,
@@ -105,6 +110,9 @@ REASON_LABELS = {
         "The arguments of the call no longer match the declaration of the tool"
     ),
     REQUESTER_RIGHT_LOST: _("The requester lost the right to make calls to the tool"),
+    OUTCOME_SUCCEEDED: _("Outcome reported by the gate: succeeded"),
+    OUTCOME_FAILED: _("Outcome reported by the gate: failed"),
+    OUTCOME_UNKNOWN: _("No outcome reported within the delay: unknown"),
 }
 
 

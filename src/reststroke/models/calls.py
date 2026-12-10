@@ -222,7 +222,9 @@ class Decision(models.Model):
 class AuditEntry(_AppendOnlyModel):
     """An entry of the audit: the proof of a status change of a call, or of a refused decision.
 
-    It is also the record of what a rule in observation would have given (#194).
+    It is also the record of what a rule in observation would have given (#194),
+    and of the outcome of a forwarded call (#44): the status stays "forwarded" and
+    the reason code names the outcome.
 
 
     Entries are only added: the model refuses a change and a deletion.
