@@ -228,6 +228,12 @@ class AuditEntry(_AppendOnlyModel):
     Entries are only added: the model refuses a change and a deletion.
     An entry cites a call and a user by reference and copies no
     content. PROTECT keeps the entries when a call or a user is deleted.
+
+    ``requester``, ``origin_reference`` and ``rights_class`` are copies of the
+    values of the call, taken when the entry is added (#44): they stay true if
+    the call changes, and they let the entries answer who requested, which
+    request in the AI tool, and whether the call was within the rights of the
+    requester, without reading the call.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
@@ -236,6 +242,22 @@ class AuditEntry(_AppendOnlyModel):
         on_delete=models.PROTECT,
         related_name="audit_entries",
         verbose_name=_("call"),
+    )
+    # The next three are set from the call when the entry is added, never given
+    # by the caller (``save()``).
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_audit_entries_as_requester",
+        verbose_name=_("requester"),
+    )
+    origin_reference = models.CharField(_("origin reference"), max_length=255)
+    # Empty for a call refused before it is classed, as ``Call.rights_class``.
+    rights_class = models.CharField(
+        _("class of the call"),
+        max_length=16,
+        choices=Call.RightsClass,
+        blank=True,
     )
     # Empty when a rule or reststroke acts.
     actor = models.ForeignKey(
@@ -263,3 +285,11 @@ class AuditEntry(_AppendOnlyModel):
 
     def __str__(self) -> str:
         return f"#{self.pk}"
+
+    def save(self, **kwargs: Any) -> None:
+        """Copy the requester, origin reference and class from the call, then insert."""
+        if self._state.adding:
+            self.requester_id = self.call.requester_id
+            self.origin_reference = self.call.origin_reference
+            self.rights_class = self.call.rights_class
+        super().save(**kwargs)

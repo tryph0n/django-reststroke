@@ -7,16 +7,17 @@ reststroke keeps personal data in its database. The host is the data controller.
 | Field | Origin | Leaves? | Erase |
 |---|---|---|---|
 | `Call.requester` | the gate, from the AI tool | Yes. The gate sends it to the tool server in the `_meta` of the call ([step 11 of "Run the gate and add an agent"](gate-and-agent.md#11-what-each-tool-server-gets)). | Anonymize the user. |
+| `AuditEntry.requester` | reststroke, copied from the call when the entry is added | No. | Anonymize the user. The audit keeps the link to prove who requested. |
 | `Call.arguments` | the agent; can name any person | Yes. The arguments of an accepted call go to the tool. | Empty it. |
 | `Call.requester_message`, `Call.justification`, `Call.evidence` | the requester, the agent | No. | Empty them. |
 | `Decision.reason` | the person who refused | Yes. It goes back to the requester and the AI provider through the agent. | Empty it. |
-| `Call.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | No. | The audit keeps them. |
+| `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | No. | The audit keeps them. |
 | `Agent.requesters` | an administrator, in the admin of the agent | No. | Remove the user from the list, or anonymize the user. |
 | `Decision.decided_by`, `AuditEntry.actor`, `WaitingRuleText.author`, `RuleActivation.actor`, `RuleActivation.author`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor` | reststroke, when a person acts | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 
 ## Erase a user
 
-reststroke does not delete a user. Each foreign key to the user model is `PROTECT`: `Call.requester` and the fields of the last row of the table. So the audit keeps its proof. To erase a person, deactivate the user, or anonymize the user row (name, email and the other personal fields of your user model).
+reststroke does not delete a user. Each foreign key to the user model is `PROTECT`: `Call.requester`, `AuditEntry.requester` and the fields of the last row of the table. So the audit keeps its proof. To erase a person, deactivate the user, or anonymize the user row (name, email and the other personal fields of your user model).
 
 ## Empty the content fields
 
