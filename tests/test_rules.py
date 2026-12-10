@@ -12,6 +12,7 @@ from django.db import DatabaseError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from gate_keys import gate_client
+from race_threads import run_threads, start_threads
 from requesters import make_known
 from rules import propose_and_activate, rule_in_force, two_authors, waiting_rule
 from tools import person, reviewed_tool, search_tool
@@ -503,31 +504,18 @@ def test_two_arrivals_at_once_respect_the_budget(known, tool, monkeypatch):
         return original(*args, **kwargs)
 
     monkeypatch.setattr(arrivals, "evaluate_rules", evaluate_then_wait)
-    calls = []
 
     def run(reference):
-        try:
-            calls.append(
-                receive_call(
-                    agent_key=agent_key("assistant"),
-                    requester="requester",
-                    server="docs",
-                    tool="search",
-                    session_reference="session-1",
-                    origin_reference=reference,
-                )
-            )
-        except Exception as error:  # noqa: BLE001
-            calls.append(error)
-        finally:
-            connection.close()
+        return receive_call(
+            agent_key=agent_key("assistant"),
+            requester="requester",
+            server="docs",
+            tool="search",
+            session_reference="session-1",
+            origin_reference=reference,
+        )
 
-    threads = [threading.Thread(target=run, args=(f"origin-{n}",)) for n in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=10)
-    assert not any(thread.is_alive() for thread in threads)
+    calls = run_threads(lambda: run("origin-0"), lambda: run("origin-1"))
 
     assert all(isinstance(call, Call) for call in calls)
     assert sorted(call.status for call in calls) == [
@@ -567,35 +555,23 @@ def test_an_arrival_that_waits_for_the_lock_is_decided_by_the_new_version(
         origin_reference="origin-0",
     )
     assert first.status == CallStatus.ACCEPTED
-    waiting = []
 
     def arrival():
-        try:
-            waiting.append(
-                receive_call(
-                    agent_key=agent_key("assistant"),
-                    requester="requester",
-                    server="docs",
-                    tool="search",
-                    session_reference="session-1",
-                    origin_reference="origin-1",
-                )
-            )
-        except Exception as error:  # noqa: BLE001
-            waiting.append(error)
-        finally:
-            connection.close()
+        return receive_call(
+            agent_key=agent_key("assistant"),
+            requester="requester",
+            server="docs",
+            tool="search",
+            session_reference="session-1",
+            origin_reference="origin-1",
+        )
 
-    thread = threading.Thread(target=arrival)
     with transaction.atomic():
         Rule.objects.select_for_update().get(pk=rule.pk)
-        thread.start()
+        workers = start_threads(arrival)
         assert _a_connection_waits_for_a_lock()
         propose_and_activate(rule, people, ACCEPT, daily_budget=1)
-    thread.join(timeout=10)
-    assert not thread.is_alive()
-
-    [call] = waiting
+    [call] = workers.join()
     assert isinstance(call, Call)
     entry = only_entry(call)
     assert (call.status, entry.reason_code, entry.rule_version) == (

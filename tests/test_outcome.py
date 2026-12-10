@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pytest
 from arrival_requests import arrival_answer, post_forward
 from django.core.management import call_command
-from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
+from race_threads import start_threads
 from requesters import make_known
 from rules import rule_in_force
 from tools import person, search_tool
@@ -224,24 +224,16 @@ def test_a_report_that_holds_the_call_is_not_overwritten_by_the_pass(
         return result
 
     monkeypatch.setattr(outcomes, "_end_of_reports", check_then_wait)
-    responses = []
 
     def run():
-        try:
-            responses.append(
-                report(gate_client(enforce_csrf_checks=True), call.pk, "failed")
-            )
-        finally:
-            connection.close()
+        return report(gate_client(enforce_csrf_checks=True), call.pk, "failed")
 
-    thread = threading.Thread(target=run)
-    thread.start()
+    workers = start_threads(run)
     assert checked.wait(timeout=5)
     settings.RESTSTROKE_OUTCOME_SECONDS = 0
     unknown_while_held = run_pass()
     go_on.set()
-    thread.join(timeout=10)
-    assert not thread.is_alive()
+    responses = workers.join()
 
     assert released == [True]
     assert unknown_while_held == "Expired calls: 0, unknown outcomes: 0\n"

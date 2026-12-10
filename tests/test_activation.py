@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.translation import gettext
+from race_threads import run_threads
 from requesters import make_known
 from rules import (
     MISSING,
@@ -368,22 +369,11 @@ def test_two_activations_at_the_same_time_count_once(tool, writer, monkeypatch):
         return result
 
     monkeypatch.setattr(activations, "can_write_rules", check_then_wait)
-    results = []
-
-    def run(user):
-        try:
-            results.append(activate(rule, user))
-        except Exception as error:  # noqa: BLE001
-            results.append(error)
-        finally:
-            connection.close()
-
-    threads = [threading.Thread(target=run, args=(user,)) for user in (first, second)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=10)
-    assert not any(thread.is_alive() for thread in threads)
+    results = run_threads(
+        lambda: activate(rule, first),
+        lambda: activate(rule, second),
+        expected=(ActivationRefused,),
+    )
 
     won = [item for item in results if isinstance(item, RuleActivation)]
     lost = [item for item in results if isinstance(item, ActivationRefused)]

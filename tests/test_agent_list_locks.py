@@ -6,9 +6,10 @@ import pytest
 from agents import agent_key, make_agent
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.db import connection, connections, transaction
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from race_threads import run_threads, start_threads
 from requesters import make_requester
 from rules import rule_in_force
 from tools import person, search_tool
@@ -43,7 +44,7 @@ def run_together(monkeypatch, pause, change):
 
     The arrival stops after its second read of the list, inside its transaction,
     for ``pause`` seconds, and ``change()`` starts then. Return the call of the
-    arrival and the errors of both threads.
+    arrival.
     """
     second_read = threading.Event()
     read = Agent.may_act_for
@@ -59,29 +60,15 @@ def run_together(monkeypatch, pause, change):
         return allowed
 
     monkeypatch.setattr(Agent, "may_act_for", pause_after_the_second_read)
-    result = {}
 
-    def guarded(name, function):
-        try:
-            if name == "change":
-                assert second_read.wait(timeout=10)
-            result[name] = function()
-        except Exception as error:  # noqa: BLE001
-            result[f"{name}-error"] = repr(error)[:200]
-        finally:
-            connections.close_all()
+    def changing():
+        assert second_read.wait(timeout=10)
+        change()
 
-    threads = [
-        threading.Thread(
-            target=guarded, args=("arrival", lambda: arrive("o-2")), name="arrival"
-        ),
-        threading.Thread(target=guarded, args=("change", change), name="change"),
-    ]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=30)
-    return result
+    arrived, _ = run_threads(
+        lambda: arrive("o-2"), changing, timeout=30, names=("arrival", "change")
+    )
+    return arrived
 
 
 def list_through_the_group(agent, requester):
@@ -122,10 +109,9 @@ def test_a_call_stored_while_the_requester_leaves_the_list_is_refused(
             group,
         )
 
-    result = run_together(monkeypatch, 1, change)
+    arrived = run_together(monkeypatch, 1, change)
 
-    assert [key for key in result if key.endswith("error")] == []
-    call = Call.objects.get(pk=result["arrival"].pk)
+    call = Call.objects.get(pk=arrived.pk)
     assert call.status == CallStatus.REFUSED
     assert call.audit_entries.last().reason_code == "requester_left_list"
     assert not agent.may_act_for(requester)
@@ -145,10 +131,9 @@ def test_the_page_of_a_person_and_an_arrival_above_rights_do_not_deadlock(
             user.save()
             user.groups.remove(group)
 
-    result = run_together(monkeypatch, 1.5, user_page)
+    arrived = run_together(monkeypatch, 1.5, user_page)
 
-    assert [key for key in result if key.endswith("error")] == []
-    call = Call.objects.get(pk=result["arrival"].pk)
+    call = Call.objects.get(pk=arrived.pk)
     assert call.rights_class == Call.RightsClass.ABOVE
     assert call.status == CallStatus.REFUSED
 
@@ -207,26 +192,18 @@ def test_a_call_accepted_while_a_group_joins_the_list_and_its_member_leaves_it(
         return found
 
     monkeypatch.setattr(agent_lists, "_listing", pause_after_the_listing)
-    errors = []
 
     def leave_the_group():
-        try:
-            with transaction.atomic():
-                get_user_model().objects.get(pk=requester.pk).groups.remove(group)
-        except Exception as error:  # noqa: BLE001
-            errors.append(repr(error)[:200])
-        finally:
-            connections.close_all()
+        with transaction.atomic():
+            get_user_model().objects.get(pk=requester.pk).groups.remove(group)
 
-    change = threading.Thread(target=leave_the_group, name="change")
-    change.start()
+    change = start_threads(leave_the_group, timeout=30, names=("change",))
     assert listed.wait(timeout=10)
     agent.requester_groups.add(group)
     call = arrive("o-1")
     go_on.set()
-    change.join(timeout=30)
+    change.join()
 
-    assert errors == []
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
     assert not agent.may_act_for(requester)
@@ -246,7 +223,6 @@ def read_the_list_while_the_page_of_the_agent_is_saved(admin_client, agent, read
     """
     first_read = threading.Event()
     go_on = threading.Event()
-    result = {}
 
     def stop_after_the_first_read(execute, sql, params, many, context):
         output = execute(sql, params, many, context)
@@ -256,16 +232,10 @@ def read_the_list_while_the_page_of_the_agent_is_saved(admin_client, agent, read
         return output
 
     def read():
-        try:
-            with connection.execute_wrapper(stop_after_the_first_read):
-                result["value"] = reader()
-        except Exception as error:  # noqa: BLE001
-            result["error"] = repr(error)[:200]
-        finally:
-            connections.close_all()
+        with connection.execute_wrapper(stop_after_the_first_read):
+            return reader()
 
-    thread = threading.Thread(target=read, name="reader")
-    thread.start()
+    reading = start_threads(read, timeout=30, names=("reader",))
     assert first_read.wait(timeout=10)
     requester = get_user_model().objects.get(username="requester")
     try:
@@ -275,11 +245,9 @@ def read_the_list_while_the_page_of_the_agent_is_saved(admin_client, agent, read
         )
     finally:
         go_on.set()
-    thread.join(timeout=30)
-    assert not thread.is_alive()
+    [value] = reading.join()
     assert response.status_code == 302
-    assert "error" not in result, result
-    return result["value"]
+    return value
 
 
 @pytest.mark.parametrize("moment", ["arrival", "forward"])

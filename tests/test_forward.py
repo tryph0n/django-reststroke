@@ -8,9 +8,9 @@ from arrival_requests import (
     get_answer,
     post_forward,
 )
-from django.db import connection
 from django.urls import reverse
 from gate_keys import gate_client
+from race_threads import run_threads
 from requesters import make_known
 from rules import rule_in_force
 from tools import allow_decisions, person, search_tool
@@ -293,24 +293,12 @@ def test_two_forwards_at_once_forward_once(gate, known, decider, monkeypatch):
         return result
 
     monkeypatch.setattr(forwards.Call, "compute_fingerprint", compute_then_wait)
-    results = []
 
     def run():
-        try:
-            results.append(
-                post_forward(call.pk, gate_client(enforce_csrf_checks=True)).json()[
-                    "answer"
-                ]
-            )
-        finally:
-            connection.close()
+        client = gate_client(enforce_csrf_checks=True)
+        return post_forward(call.pk, client).json()["answer"]
 
-    threads = [threading.Thread(target=run) for _ in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=10)
-    assert not any(thread.is_alive() for thread in threads)
+    results = run_threads(run, run)
 
     assert sorted(results) == ["no", "yes"]
     entries = AuditEntry.objects.filter(call=call, new_status=CallStatus.FORWARDED)

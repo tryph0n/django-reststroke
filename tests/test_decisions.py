@@ -3,8 +3,9 @@ import threading
 import pytest
 from arrival_requests import change_arguments, change_field
 from django.contrib.auth.models import Group
-from django.db import DatabaseError, connection
+from django.db import DatabaseError
 from django.utils import timezone
+from race_threads import run_threads
 from tools import person
 
 from reststroke import rights
@@ -266,27 +267,13 @@ def test_two_decisions_at_the_same_time_count_once(
         return result
 
     monkeypatch.setattr(rights, "can_decide", can_decide_then_wait)
-    results = []
-
-    def run(user, user_outcome):
-        try:
-            results.append(
-                decide(call, user, user_outcome, fingerprint=call.fingerprint)
-            )
-        except Exception as error:  # noqa: BLE001
-            results.append(error)
-        finally:
-            connection.close()
-
-    threads = [
-        threading.Thread(target=run, args=(decider, Decision.Outcome.ACCEPTED)),
-        threading.Thread(target=run, args=(second_decider, outcome)),
-    ]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=10)
-    assert not any(thread.is_alive() for thread in threads)
+    results = run_threads(
+        lambda: decide(
+            call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint
+        ),
+        lambda: decide(call, second_decider, outcome, fingerprint=call.fingerprint),
+        expected=(DecisionRefused,),
+    )
 
     won = [item for item in results if isinstance(item, Decision)]
     lost = [item for item in results if isinstance(item, DecisionRefused)]
