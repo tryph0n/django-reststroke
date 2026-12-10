@@ -66,6 +66,16 @@ demo = [
 spikes = [
     "pydantic-ai-slim>=2.68,<3",
 ]
+# The runnable LangGraph agent example (examples/langgraph_agent/). The CI jobs
+# install this group and run its test (tests/test_langgraph_example.py). A
+# group, not an extra and not in dev: the package does not publish it, and the
+# core imports no agent framework. No `langchain`: the MCP tools of LangChain
+# send no `_meta`, which the gate requires. Run the example or its test with
+# `uv run --locked --extra gate --group example` (`fastmcp`, which the example needs, is in the extra `gate`).
+example = [
+    "langgraph>=1.3,<2",
+    "langchain-core>=1.8,<2",
+]
 dev = [
     { include-group = "demo" },
     "pytest>=9.2.0",
@@ -128,7 +138,7 @@ convention = "google"
 [tool.pytest]
 DJANGO_SETTINGS_MODULE = "config.settings"
 django_find_project = false
-pythonpath = ["demo"]
+pythonpath = ["demo", "examples"]
 testpaths = ["tests"]
 strict = true
 # A warning fails the test, so that the removal of a deprecated feature does

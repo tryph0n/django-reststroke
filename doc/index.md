@@ -16,6 +16,7 @@ getting-started/install
 
 how-to/gate-and-agent
 how-to/add-a-tool
+how-to/langgraph-agent
 how-to/host-advice
 how-to/personal-data
 how-to/operator-tasks
