@@ -28,7 +28,7 @@ inbox
   The pages where a person who decides accepts or refuses a call that waits; see [Add a tool, step 8](../how-to/add-a-tool.md#8-let-a-person-accept-the-first-call).
 
 kind of work
-  A name from one list that an administrator writes, such as "Fetch data" or "Pay", given to each tool so that the calls to decide show by kind. It gives no right and changes no answer of the gate; a tool with none has "no kind". A rule text can give the calls that cite it another kind; a call keeps the kind that it had at its arrival. See [Add a tool, step 4](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
+  A name from one list that an administrator writes, such as "Fetch data" or "Pay", given to each tool so that the calls to decide show by kind. It gives no right and changes no answer of the gate; a tool with none has "no kind". A rule text can give the calls that cite it another kind; a call keeps the kind that it had at its arrival. A kind and a tool each have a text "what to check", written by an administrator, that the decision view shows to the person who decides. See [Add a tool, step 4](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
 
 MCP
   The Model Context Protocol. The gate speaks it to an agent and to each tool server; see [Limits of the gate and of the interface](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).

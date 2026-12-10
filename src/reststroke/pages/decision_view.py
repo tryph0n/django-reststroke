@@ -154,6 +154,12 @@ class DecisionView:
         agent_purpose: The purpose that an administrator wrote for the agent,
             or "".
         agent_contact: The name of the contact group of the agent, or "".
+        tool_what_to_check: The text "what to check" of the tool of the call,
+            written by an administrator, or "" when none is written or the tool
+            was removed.
+        kind_what_to_check: The text "what to check" of the kind of the call
+            (``Call.kind``, fixed at arrival), or "" when none is written or the
+            call has no kind.
         agent_tools: The tool list of the agent, as ``server/name``, in sorted
             order.
         tool_outside_list: True when the tool of the call is not in the tool
@@ -187,6 +193,8 @@ class DecisionView:
     more_earlier_calls: bool
     agent_purpose: str
     agent_contact: str
+    tool_what_to_check: str
+    kind_what_to_check: str
     agent_tools: list[str]
     tool_outside_list: bool
     tool_removed: bool
@@ -509,6 +517,8 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         more_earlier_calls=more_earlier_calls,
         agent_purpose=_shown(call.agent.purpose),
         agent_contact=_shown(contact.name) if contact else "",
+        tool_what_to_check=_shown(call.tool.what_to_check) if call.tool else "",
+        kind_what_to_check=_shown(call.kind.what_to_check) if call.kind else "",
         agent_tools=agent_tools,
         tool_outside_list=tool_outside_list,
         tool_removed=call.tool_id is None,

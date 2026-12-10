@@ -65,9 +65,12 @@ class KindOfWorkAdmin(admin.ModelAdmin):
 
     A kind gives no right, so the model permissions are enough. A kind that a
     tool, a rule text or a call has is not deleted: the delete page refuses it.
+    The text "what to check" (#467) is written here under the same permissions:
+    the decision view shows it for each call of a tool of this kind.
     """
 
     actions = None
+    fields = ("name", "what_to_check")
     list_display = ("name",)
     search_fields = ("name",)
 
@@ -82,7 +85,8 @@ class ToolAdmin(admin.ModelAdmin):
     (``Tool.clean()``), and a new declaration makes the tool to review (#187).
     The kind of work (#446) needs the same right, because it is on the same
     page; a change of it does not make the tool to review and has no record of
-    its own, because it lets no rule apply. No tool is added or deleted here,
+    its own, because it lets no rule apply. The text "what to check" (#467) is
+    on the same page under the same right, and has the same rules. No tool is added or deleted here,
     and each change of the mark is recorded with its actor. No bulk action.
     """
 
@@ -93,6 +97,7 @@ class ToolAdmin(admin.ModelAdmin):
         "arguments",
         "sends_data_out",
         "kind",
+        "what_to_check",
         "created_at",
         "review",
     )
