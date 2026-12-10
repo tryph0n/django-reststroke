@@ -42,5 +42,6 @@ The rules of the function (`reststroke.rights.target_refusal()`):
 - It returns True when the user can see the record, False when the record exists and the user cannot see it, and None when the record does not exist.
 - It takes the same path and the same time for False and None, because the timing must not show that a record exists.
 - It does not raise: an error would give an HTTP 500 for one case and a refusal for the other, and so show which case it is.
+- For a superuser whom it lets see each target, reststroke calls it once more with a copy of the user without the superuser status, and the audit keeps `superuser_only_target` when this second call refuses or raises (`reststroke.rights.target_fact()`). This second call does not change the answer; an error in it writes a warning to the logger `reststroke.rights`.
 
 A call refused here gets `no` with the reason `target_not_visible`, whether the record is not visible, does not exist, or the tool has no function in this setting. A call that names no record is not checked. The database is read at each call: no cache.

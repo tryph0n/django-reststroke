@@ -224,8 +224,12 @@ class AuditEntry(_AppendOnlyModel):
 
     It is also the record of what a rule in observation would have given (#194),
     and of the outcome of a forwarded call (#44): the status stays "forwarded" and
-    the reason code names the outcome.
-
+    the reason code names the outcome. It also keeps a fact about the rights of
+    a step that the rights of a later day cannot give again (#44): its status
+    stays the one of the step, and its reason code says that only the superuser
+    status allowed a check of the step (the right to make or to decide the
+    call, or the sight of its targets), or that the requester had the right to
+    make the call only from the right to decide (``reststroke.rights``).
 
     Entries are only added: the model refuses a change and a deletion.
     An entry cites a call and a user by reference and copies no

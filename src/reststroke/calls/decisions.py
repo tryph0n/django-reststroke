@@ -4,7 +4,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
 from reststroke.models import AuditEntry, Call, Decision
-from reststroke.rights import decision_refusal
+from reststroke.rights import decision_fact, decision_refusal
 from reststroke.statuses import CallStatus
 
 # The call does not wait for a decision any more.
@@ -62,7 +62,9 @@ def decide(
     it like any other person, unless the call arrived above their rights (#124)
     or the tool reserves the decision of one's own call to a right that they
     lack (#179); ``decision_refusal()`` gives the code. The status change, the
-    decision and its audit entry are in one transaction (#18).
+    decision and its audit entry are in one transaction (#18). A decision that
+    only the superuser status allowed gets a second entry in it, with the code
+    of ``decision_fact()`` (#44).
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal
     the fingerprint computed again from the locked call; an acceptance also
@@ -99,6 +101,16 @@ def decide(
                 reason=reason,
                 fingerprint=computed if outcome == Decision.Outcome.ACCEPTED else "",
             )
+            fact = decision_fact(user, locked)
+            if fact is not None:
+                AuditEntry.objects.create(
+                    call=locked,
+                    actor=user,
+                    old_status=new_status,
+                    new_status=new_status,
+                    reason_code=fact,
+                    fingerprint=computed,
+                )
             return decision
         AuditEntry.objects.create(
             call=locked,

@@ -30,7 +30,9 @@ from reststroke.rights import (
     TARGET_NOT_FOUND,
     TARGET_NOT_VISIBLE,
     agent_has_right,
+    call_right_and_fact,
     can_make_call,
+    target_fact,
     target_refusal,
 )
 from reststroke.rules.evaluation import (
@@ -346,9 +348,15 @@ def receive_call(
     cited with its version, so the cited version is the text that decided
     (#192). A rule outside its dates has no effect (#193): the day is the day of
     the arrival in the default time zone, and the dates are those of the locked
-    row. A rule in observation decides nothing and takes no budget; for each
-    one that matches or fails, an audit entry after the first one holds its
-    pk, its version and the code of the effect it would have given (#194). An
+    row. The audit entry of the arrival is followed by one entry for each fact
+    of the checks (#44), in their order: ``target_fact()`` for a superuser whom
+    the function of the host lets see the targets only with this status, then
+    ``call_right_and_fact()`` for a call within the rights whose requester has
+    no ``CallRight`` on the tool (the right came from the right to decide, or
+    from the superuser status alone; the rights class and this fact come from
+    the same reads). A rule in observation decides nothing and takes no budget;
+    for each one that matches or fails, a later audit entry holds its pk, its
+    version and the code of the effect it would have given (#194). An
     ``ArrivalError`` stores nothing: it is also the answer to a name or a
     reference with U+0000 or a surrogate code point (#178). The same characters
     in an argument refuse the call, which is stored with a visible mark in
@@ -423,12 +431,17 @@ def receive_call(
             refusal = REQUESTER_NOT_ALLOWED
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER
+        facts = []
         if refusal is None:
             refusal = target_refusal(found_requester, found_tool, call_arguments)
+            if refusal is None:
+                facts.append(target_fact(found_requester, found_tool, call_arguments))
         rights_class = ""
         above_rights = False
         if refusal is None:
-            above_rights = not can_make_call(found_requester, found_tool)
+            may_call, call_fact = call_right_and_fact(found_requester, found_tool)
+            facts.append(call_fact)
+            above_rights = not may_call
             if above_rights and _daily_limit_reached(found_requester):
                 refusal = DAILY_LIMIT_REACHED
         if refusal is None:
@@ -509,6 +522,7 @@ def receive_call(
                 rule_version=cited_version,
                 reason=REFUSED_BY_RULE,
             )
+        fingerprint = call.fingerprint if call.status == CallStatus.ACCEPTED else ""
         AuditEntry.objects.create(
             call=call,
             old_status="",
@@ -516,8 +530,16 @@ def receive_call(
             rule=cited,
             rule_version=cited_version,
             reason_code=outcome.reason_code,
-            fingerprint=call.fingerprint if call.status == CallStatus.ACCEPTED else "",
+            fingerprint=fingerprint,
         )
+        for fact in filter(None, facts):
+            AuditEntry.objects.create(
+                call=call,
+                old_status=call.status,
+                new_status=call.status,
+                reason_code=fact,
+                fingerprint=fingerprint,
+            )
         for rule, code in observed:
             AuditEntry.objects.create(
                 call=call,
