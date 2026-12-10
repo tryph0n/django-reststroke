@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 import pytest
 from agents import make_agent
 from declarations import OPEN
-from django.contrib.auth import get_user_model
 from fastmcp import Client
 from gate_helpers import (
     AT_DEADLINE,
@@ -31,7 +30,7 @@ from gate_helpers import (
 )
 from requesters import make_requester
 from rules import rule_in_force
-from tools import reviewed_tool
+from tools import person, reviewed_tool
 
 from reststroke.gate import pending
 from reststroke.gate.pending import KeptCall, PendingStore
@@ -485,7 +484,7 @@ def test_a_real_reststroke_accept_rule_reaches_the_tool_once(live_server, docs, 
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_refuse_rule_gives_its_reason(live_server, docs, web):
     make_agent()
-    get_user_model().objects.create_user("requester")
+    person("requester")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     rule_in_force(tool, Rule.Effect.REFUSE)
     config = make_config(live_server.url + "/reststroke/", docs, web)

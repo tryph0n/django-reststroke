@@ -1,5 +1,16 @@
 import pytest
 from gate_keys import gate_client
+from tools import superuser
+
+
+@pytest.fixture
+def admin_user(db):
+    """The superuser of ``admin_client``, made through the shared helpers.
+
+    It takes the place of the fixture of pytest-django, which makes the user with
+    the user manager, and keeps its name, email and password.
+    """
+    return superuser("admin", email="admin@example.com", password="password")
 
 
 @pytest.fixture

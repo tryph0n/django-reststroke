@@ -3,7 +3,6 @@ import time
 import pytest
 from agents import make_agent
 from declarations import OPEN
-from django.contrib.auth import get_user_model
 from django.urls import reverse
 from gate_helpers import (
     ARGUMENTS,
@@ -275,7 +274,7 @@ def test_a_come_back_after_a_recorded_forward_with_no_reply_gets_no(stub, docs, 
 
 def real_setup():
     make_agent()
-    get_user_model().objects.create_user("requester")
+    person("requester")
     tool = Tool.objects.create(server="docs", name="search", arguments=OPEN)
     return person("decider", tool)
 

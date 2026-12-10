@@ -4,7 +4,6 @@ from datetime import date
 
 import pytest
 from arrival_requests import arrival_answer
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.contrib.messages import get_messages
 from django.db import IntegrityError, connection, transaction
@@ -29,7 +28,7 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
-from tools import search_tool
+from tools import person, search_tool
 
 from reststroke.admin.rules import _ACTIVATION_MESSAGES, RuleAdmin
 from reststroke.models import (
@@ -69,7 +68,7 @@ def known(tool):
 
 
 def make_staff(name, tool=None):
-    user = get_user_model().objects.create_user(name, is_staff=True)
+    user = person(name, is_staff=True)
     user.user_permissions.set(
         Permission.objects.filter(
             codename__in=["add_rule", "change_rule", "delete_rule", "view_rule"],
@@ -553,7 +552,7 @@ def test_a_person_who_cannot_change_a_rule_reads_its_waiting_text(tool, writer):
     rule = waiting_rule(
         tool, writer, REFUSE, argument="zzarg", start_date=date(2026, 2, 3)
     )
-    viewer = get_user_model().objects.create_user("viewer", is_staff=True)
+    viewer = person("viewer", is_staff=True)
     viewer.user_permissions.set(Permission.objects.filter(codename="view_rule"))
 
     response = login(viewer).get(admin_url("change", rule.pk))
@@ -606,7 +605,7 @@ def test_a_new_rule_decides_after_a_second_person_activates_it(
 def test_the_activation_page_refuses_a_person_without_the_right(tool, writer):
     rule = waiting_rule(tool, writer)
     elsewhere = make_staff("elsewhere", Tool.objects.create(server="web", name="f"))
-    viewer = get_user_model().objects.create_user("viewer", is_staff=True)
+    viewer = person("viewer", is_staff=True)
     viewer.user_permissions.set(Permission.objects.filter(codename="view_rule"))
     for user in (elsewhere, viewer):
         client = login(user)

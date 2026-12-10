@@ -8,11 +8,11 @@ import psycopg
 import pytest
 from billing.models import CreditNote, Customer, Invoice
 from demo_servers import KEY, running_tools, tools_account
-from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
+from tools import person
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -21,7 +21,7 @@ DEMO_DIR = Path(__file__).resolve().parent.parent / "demo"
 
 @pytest.fixture
 def invoice():
-    user = get_user_model().objects.create_user("alice", password="x")
+    user = person("alice", password="x")
     customer = Customer.objects.create(name="Client A", account_manager=user)
     Customer.objects.create(name="Alpha", account_manager=user)
     return Invoice.objects.create(

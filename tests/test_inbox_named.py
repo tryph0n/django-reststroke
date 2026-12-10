@@ -2,7 +2,6 @@ import re
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -154,7 +153,7 @@ def test_the_page_shows_the_list_text_or_the_empty_text_in_each_language(
 
 
 def test_the_page_lists_the_calls_of_the_reader_newest_first(known, decider):
-    other = get_user_model().objects.create_user("other")
+    other = person("other")
     Agent.objects.get().requesters.add(other)
     older, newer = arrive(known), arrive(known)
     arrive(known, requester="other")

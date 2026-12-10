@@ -1,9 +1,9 @@
 import re
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.urls import reverse
+from tools import person
 
 from reststroke.models import Agent, AgentSession, Call, Decision, Tool
 from reststroke.statuses import CallStatus
@@ -13,7 +13,7 @@ from reststroke.statuses import CallStatus
 def call(db):
     agent = Agent.objects.create(name="helper")
     tool = Tool.objects.create(server="docs", name="search")
-    requester = get_user_model().objects.create_user("requester")
+    requester = person("requester")
     session = AgentSession.objects.create(agent=agent, reference="s-1")
     return Call.objects.create(
         agent=agent,
@@ -34,7 +34,7 @@ def _url(model, action, *args):
 
 @pytest.fixture
 def viewer_client(client, db):
-    viewer = get_user_model().objects.create_user("viewer", is_staff=True)
+    viewer = person("viewer", is_staff=True)
     viewer.user_permissions.set(
         Permission.objects.filter(
             codename__in=["view_call", "view_agentsession"],
@@ -136,11 +136,11 @@ def test_the_search_of_calls_finds_a_call_by_its_server_name(admin_client, call,
 
 
 def test_the_page_of_a_call_shows_its_decisions_to_a_viewer(viewer_client, call):
-    person = get_user_model().objects.create_user("person")
+    decider = person("person")
     Decision.objects.create(
         call=call,
         outcome=Decision.Outcome.REFUSED,
-        decided_by=person,
+        decided_by=decider,
         reason="Out of scope",
     )
     Decision.objects.create(call=call, outcome=Decision.Outcome.ACCEPTED, rule="48213")

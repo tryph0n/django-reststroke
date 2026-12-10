@@ -5,7 +5,6 @@ from zoneinfo import ZoneInfo
 import pytest
 from agents import agent_key, make_agent
 from declarations import OPEN
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import override_settings
 from django.urls import reverse
@@ -13,7 +12,7 @@ from django.utils import timezone
 from gate_keys import gate_client
 from race_threads import run_threads
 from rules import rule_in_force
-from tools import allow_decisions, reviewed_tool, search_tool
+from tools import allow_decisions, person, reviewed_tool, search_tool
 
 from reststroke.calls import arrivals
 from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
@@ -45,7 +44,7 @@ def sees_only_known(user, target):
 
 
 def make_user(name, group=None):
-    user = get_user_model().objects.create_user(name)
+    user = person(name)
     if group is not None:
         user.groups.add(group)
     return user

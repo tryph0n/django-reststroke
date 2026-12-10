@@ -1,7 +1,6 @@
 from datetime import date
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -14,6 +13,7 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
+from tools import person
 
 from reststroke.models import Rule, RuleRight, Tool, WaitingRuleText
 from reststroke.rights import can_write_rules, rule_tools
@@ -30,7 +30,7 @@ def other_tool(db):
 
 
 def _staff(name, tool=None):
-    user = get_user_model().objects.create_user(name, is_staff=True)
+    user = person(name, is_staff=True)
     user.user_permissions.set(
         Permission.objects.filter(
             codename__in=["add_rule", "change_rule", "delete_rule", "view_rule"],
@@ -107,7 +107,7 @@ def test_without_the_right_a_rule_cannot_be_changed_or_deleted(
 def test_the_right_to_write_rules_is_not_enough_without_the_model_permission(
     client, tool, rule
 ):
-    user = get_user_model().objects.create_user("no-permission", is_staff=True)
+    user = person("no-permission", is_staff=True)
     group = Group.objects.create(name="no-permission-group")
     RuleRight.objects.create(tool=tool, group=group)
     user.groups.add(group)
@@ -175,7 +175,7 @@ def test_a_superuser_writes_a_rule_on_any_tool(admin_client, other_tool):
     ],
 )
 def test_who_can_write_rules(db, tool, other_tool, kind, expected):
-    user = get_user_model().objects.create_user("u", is_staff=True)
+    user = person("u", is_staff=True)
     target = tool
     if kind == "inactive":
         group = Group.objects.create(name="g")

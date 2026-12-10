@@ -2,7 +2,6 @@ import threading
 
 import pytest
 from arrival_requests import change_arguments, change_field
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError
 from django.utils import timezone
@@ -39,7 +38,7 @@ STATUS_OF_OUTCOME = dict(OUTCOMES)
 
 
 def make_user(name, group=None, **fields):
-    user = get_user_model().objects.create_user(name, **fields)
+    user = person(name, **fields)
     if group is not None:
         user.groups.add(group)
     return user

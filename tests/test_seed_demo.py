@@ -17,6 +17,7 @@ from django.core.management import call_command
 from django.utils import timezone
 from rules import activate, rule_in_force, rule_text, text_in_force
 from scripted_agent import script
+from tools import superuser
 
 from reststroke.calls.arrivals import receive_call
 from reststroke.models import (
@@ -512,7 +513,7 @@ def test_a_seed_gives_each_demo_tool_its_kind_again_and_makes_no_second_kind():
 
 def test_a_seed_keeps_the_other_rows_and_the_history():
     seed()
-    admin = get_user_model().objects.create_superuser("admin", password="x")
+    admin = superuser("admin", password="x")
     auditors = Group.objects.create(name="auditeurs")
     docs = Tool.objects.create(server="docs", name="search", sends_data_out=False)
     rule_in_force(docs, "accept")

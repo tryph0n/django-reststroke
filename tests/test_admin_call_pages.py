@@ -1,11 +1,10 @@
 import re
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from tools import staff
+from tools import person, staff
 
 from reststroke.models import Agent, AgentSession, Call, Decision
 
@@ -18,7 +17,7 @@ RAW = re.compile(
 
 def make_call(n=1, **fields):
     agent = Agent.objects.create(name=f"agent-{n}")
-    requester = get_user_model().objects.create_user(f"requester-{n}")
+    requester = person(f"requester-{n}")
     session = AgentSession.objects.create(
         agent=agent, reference=fields.pop("session_reference", f"session-{n}")
     )

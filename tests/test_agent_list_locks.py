@@ -12,7 +12,7 @@ from django.urls import reverse
 from race_threads import run_threads, start_threads
 from requesters import make_requester
 from rules import rule_in_force
-from tools import search_tool
+from tools import person, search_tool
 
 from reststroke import agent_lists
 from reststroke.calls.arrivals import receive_call
@@ -121,7 +121,7 @@ def test_the_page_of_a_person_and_an_arrival_above_rights_do_not_deadlock(
     tool, monkeypatch
 ):
     agent = make_agent()
-    requester = get_user_model().objects.create_user("requester")
+    requester = person("requester")
     group = list_through_the_group(agent, requester)
     assert arrive("o-1").status == CallStatus.PENDING
 
@@ -141,7 +141,7 @@ def test_the_page_of_a_person_and_an_arrival_above_rights_do_not_deadlock(
 def test_a_call_outside_the_list_reads_no_right_and_locks_no_row_of_the_person(tool):
     agent = make_agent()
     make_requester(tool, "with-right")
-    get_user_model().objects.create_user("without-right")
+    person("without-right")
     inactive = make_requester(tool, "inactive")
     inactive.is_active = False
     inactive.save()

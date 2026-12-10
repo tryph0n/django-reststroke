@@ -44,7 +44,7 @@ def test_the_codes_about_a_named_person_become_one_and_the_others_stay():
 
 @pytest.mark.parametrize("active", [False], ids=["inactive"])
 def test_a_refusal_at_entry_gives_the_gate_the_coarse_code(gate, tool, active):
-    requester = get_user_model().objects.create_user("requester")
+    requester = person("requester")
     requester.is_active = active
     requester.save()
 
