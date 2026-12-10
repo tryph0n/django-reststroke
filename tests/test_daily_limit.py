@@ -7,11 +7,11 @@ from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.db import connection
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
+from race_threads import run_threads
 from rules import rule_in_force
 from tools import allow_decisions, reviewed_tool, search_tool
 
@@ -226,22 +226,9 @@ def test_two_arrivals_at_once_cannot_both_pass_the_last_call(tool, monkeypatch):
         return result
 
     monkeypatch.setattr(arrivals, "can_make_call", check_then_wait)
-    calls = []
-
-    def run(reference):
-        try:
-            calls.append(arrive("alice", reference))
-        except Exception as error:  # noqa: BLE001
-            calls.append(error)
-        finally:
-            connection.close()
-
-    threads = [threading.Thread(target=run, args=(f"origin-{n}",)) for n in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=10)
-    assert not any(thread.is_alive() for thread in threads)
+    calls = run_threads(
+        lambda: arrive("alice", "origin-0"), lambda: arrive("alice", "origin-1")
+    )
 
     assert all(isinstance(call, Call) for call in calls)
     assert sorted(call.status for call in calls) == [
@@ -278,27 +265,16 @@ def test_an_arrival_within_the_rights_does_not_deadlock_with_one_above_them(
 
     monkeypatch.setattr(arrivals, "_daily_limit_reached", hold_the_lock)
     monkeypatch.setattr(Call, "compute_fingerprint", mark_inserted)
-    calls = {}
 
     def run(name, tool_name):
-        try:
-            if name == "within":
-                assert locked.wait(timeout=10)
-            calls[name] = arrive("alice", name, tool_name)
-        except Exception as error:  # noqa: BLE001
-            calls[name] = error
-        finally:
-            connection.close()
+        if name == "within":
+            assert locked.wait(timeout=10)
+        return arrive("alice", name, tool_name)
 
-    threads = [
-        threading.Thread(target=run, args=("above", "search")),
-        threading.Thread(target=run, args=("within", "lookup")),
-    ]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=20)
-    assert not any(thread.is_alive() for thread in threads)
+    above, within = run_threads(
+        lambda: run("above", "search"), lambda: run("within", "lookup"), timeout=20
+    )
+    calls = {"above": above, "within": within}
 
     assert {name: type(call) for name, call in calls.items()} == {
         "above": Call,
