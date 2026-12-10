@@ -16,6 +16,7 @@ from reststroke.rights import (
     decision_refusal,
     target_refusal,
 )
+from reststroke.signals import send_call_waiting
 from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.declaration import check_arguments
 
@@ -104,4 +105,6 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
         locked.move_to(
             new_status, fingerprint=computed, reason_code=code, also=("deadline",)
         )
+        if new_status == CallStatus.PENDING:
+            send_call_waiting(locked)
         return locked, new_status == CallStatus.FORWARDED

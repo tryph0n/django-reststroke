@@ -3,6 +3,7 @@
 from collections.abc import Callable, Mapping
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
 from django.utils.module_loading import import_string
@@ -216,6 +217,41 @@ def decision_refusal(user: AbstractUser, call: Call) -> str | None:
         if not can_decide_own_call(user, call.tool):
             return OWN_CALL_RESERVED
     return None
+
+
+def deciders_of(call_id: str) -> list[AbstractUser]:
+    """Return the persons who may decide the call, as of now.
+
+    They are the active members of the groups with a ``DecisionRight`` on the
+    tool of the call, except a requester whom ``decision_refusal()`` bars from
+    their own call. A superuser counts only as a member of such a group: the
+    decision view names superusers apart, so an empty list means that only a
+    superuser may decide. A call whose tool was removed, or that does not
+    exist, has none. The database is read at each call: no cache, and the check
+    is the one of the decision.
+
+    Args:
+        call_id: The identifier of the call, as ``call_waiting`` gives it.
+
+    Returns:
+        The users, in the order of their keys.
+    """
+    try:
+        call = Call.objects.select_related("tool").get(pk=call_id)
+    except (Call.DoesNotExist, ValueError):
+        return []
+    if call.tool is None:
+        return []
+    members = (
+        get_user_model()
+        ._default_manager.filter(
+            is_active=True,
+            groups__reststroke_decision_rights__tool=call.tool,
+        )
+        .distinct()
+        .order_by("pk")
+    )
+    return [user for user in members if decision_refusal(user, call) is None]
 
 
 def can_write_rules(user: AbstractUser, tool: Tool | None) -> bool:

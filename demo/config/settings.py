@@ -157,8 +157,8 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 # The console backend is for development only (check --deploy, mail.E001).
-# Outside debug, sending email fails (no SMTP host) until the SMTP server
-# settings come with the email notifications: no email content goes to logs.
+# Outside debug, sending email fails (no SMTP host): the receivers of
+# billing/notifications.py then fail, and reststroke logs the error.
 MAILERS = {
     "default": {
         "BACKEND": (
@@ -168,3 +168,10 @@ MAILERS = {
         ),
     },
 }
+
+# The address of the demo site, for the link in the email that tells a person
+# that a call waits (compose.yaml publishes the app there).
+DEMO_SITE_URL = "http://127.0.0.1:8000"
+
+# Who gets the notice when no person with a right can accept a call.
+DEMO_NOTICE_RECIPIENTS = ["support-technique@entreprise.example"]

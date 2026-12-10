@@ -1,0 +1,94 @@
+"""The messages of the demo when a call starts to wait for a person.
+
+Two receivers of ``reststroke.signals.call_waiting``, connected in
+``BillingConfig.ready()``. An email leaves the system, so each message holds
+only data of reststroke (the server, the tool, the deadline) and the link to the
+decision view of the call: no argument value and no text of the agent. The demo
+uses the console backend, so the email appears in the terminal of the server.
+"""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.urls import reverse
+from django.utils import timezone
+
+from reststroke.rights import deciders_of
+from reststroke.signals import call_waiting
+
+TELL_UID = "billing.tell_the_deciders"
+NOTICE_UID = "billing.warn_when_nobody_decides"
+
+
+def connect() -> None:
+    """Connect the two receivers to ``call_waiting``."""
+    call_waiting.connect(tell_the_deciders, dispatch_uid=TELL_UID)
+    call_waiting.connect(warn_when_nobody_decides, dispatch_uid=NOTICE_UID)
+
+
+@contextmanager
+def muted() -> Iterator[None]:
+    """Disconnect the receivers in the block, then connect them again.
+
+    The load of the demo uses it: its history of calls is not news, so it sends
+    no message.
+    """
+    call_waiting.disconnect(dispatch_uid=TELL_UID)
+    call_waiting.disconnect(dispatch_uid=NOTICE_UID)
+    try:
+        yield
+    finally:
+        connect()
+
+
+def tell_the_deciders(
+    sender: object,
+    call_id: str,
+    server: str,
+    tool: str,
+    deadline: datetime,
+    **kwargs: object,
+) -> None:
+    """Send an email with the link of the call to each person who may decide it."""
+    for user in deciders_of(call_id):
+        if user.email:
+            send_mail(
+                f"Un appel à {server}/{tool} attend une décision",
+                _text(call_id, server, tool, deadline),
+                None,
+                [user.email],
+            )
+
+
+def warn_when_nobody_decides(
+    sender: object,
+    call_id: str,
+    server: str,
+    tool: str,
+    deadline: datetime,
+    **kwargs: object,
+) -> None:
+    """Send a notice to the demo recipients when no person may decide the call."""
+    if deciders_of(call_id):
+        return
+    send_mail(
+        f"Aucune personne ne peut accepter l'appel à {server}/{tool}",
+        "Aucune personne qui a le droit de décider cet outil ne peut accepter "
+        "cet appel : seul un superutilisateur peut le décider.\n\n"
+        + _text(call_id, server, tool, deadline),
+        None,
+        list(settings.DEMO_NOTICE_RECIPIENTS),
+    )
+
+
+def _text(call_id: str, server: str, tool: str, deadline: datetime) -> str:
+    link = settings.DEMO_SITE_URL + reverse("reststroke_inbox:decision", args=[call_id])
+    local = timezone.localtime(deadline)
+    return (
+        f"Un appel à l'outil {server}/{tool} attend une décision.\n"
+        f"Sans décision avant le {local:%d/%m/%Y à %H:%M}, il sera refusé.\n"
+        f"Page de décision : {link}\n"
+    )
