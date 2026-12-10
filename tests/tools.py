@@ -42,7 +42,7 @@ def staff(name, codenames=("change_tool", "view_tool"), right_on=None):
 
     With ``right_on``, the user also gets the right to write rules on that tool.
     """
-    user = get_user_model().objects.create_user(name, is_staff=True)
+    user = person(name, is_staff=True)
     user.user_permissions.set(
         Permission.objects.filter(
             codename__in=codenames, content_type__app_label="reststroke"
@@ -59,7 +59,7 @@ def ready(*tools):
     """Let the agent and the requester make calls to each tool."""
     agent = make_agent()
     group = Group.objects.create(name="callers")
-    get_user_model().objects.create_user("requester").groups.add(group)
+    person("requester", groups=[group])
     for tool in tools:
         AgentToolRight.objects.create(agent=agent, tool=tool)
         CallRight.objects.create(tool=tool, group=group)
@@ -96,9 +96,20 @@ def allow_decisions(user, tool):
     return group
 
 
-def person(name, tool=None, **fields):
-    """Create a user, with the right to decide the calls to ``tool`` if given."""
+def person(name, tool=None, groups=(), **fields):
+    """Create a user: the one place where the tests make a user with the manager.
+
+    With ``tool``, the user gets the right to decide the calls to it; with
+    ``groups``, the user joins them. ``fields`` go to the manager.
+    """
     user = get_user_model().objects.create_user(name, **fields)
+    if groups:
+        user.groups.add(*groups)
     if tool is not None:
         allow_decisions(user, tool)
     return user
+
+
+def superuser(name, **fields):
+    """Create a staff user with every permission, as the manager does."""
+    return person(name, is_staff=True, is_superuser=True, **fields)

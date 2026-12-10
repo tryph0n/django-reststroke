@@ -7,7 +7,6 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from billing.models import CreditNote, Customer, Invoice
 from demo_servers import demo_gate, running_tools
-from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from gate_servers import StubReststroke
 from mcp.shared.exceptions import MCPError
@@ -21,6 +20,7 @@ from scripted_agent.script import (
     play,
     resolving_client_factory,
 )
+from tools import person
 
 from reststroke.models import Call
 from reststroke.statuses import CallStatus
@@ -44,7 +44,7 @@ def stub():
 @pytest.fixture
 def make_tools():
     def make(note):
-        user = get_user_model().objects.create_user("alice", password="x")
+        user = person("alice", password="x")
         customer = Customer.objects.create(name="Client A", account_manager=user)
         Invoice.objects.create(
             number="F-2026-001",

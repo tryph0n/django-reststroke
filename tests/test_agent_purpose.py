@@ -3,12 +3,11 @@
 import pytest
 from agents import make_agent
 from arrival_requests import arrived_call
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import Client
 from django.urls import reverse
 from requesters import make_requester
-from tools import search_tool
+from tools import person, search_tool, superuser
 
 from reststroke.models import Agent, AgentToolRight
 from reststroke.rights import can_decide
@@ -19,7 +18,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def admin_client():
-    user = get_user_model().objects.create_superuser("admin")
+    user = superuser("admin")
     client = Client()
     client.force_login(user)
     return client
@@ -54,7 +53,7 @@ def test_the_add_form_requires_a_purpose_and_needs_no_contact(admin_client):
 def test_a_member_of_the_contact_group_gets_no_right(waiting):
     agent, tool, _ = waiting
     group = Group.objects.create(name="team")
-    member = get_user_model().objects.create_user("member")
+    member = person("member")
     member.groups.add(group)
     agent.requesters.clear()
 

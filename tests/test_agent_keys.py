@@ -23,7 +23,7 @@ from django.urls import reverse
 from django.views.debug import ExceptionReporter
 from requesters import make_requester
 from rules import rule_in_force
-from tools import person, search_tool
+from tools import person, search_tool, superuser
 
 from reststroke import views
 from reststroke.calls import arrivals
@@ -56,7 +56,7 @@ def tool():
 
 @pytest.fixture
 def admin_client():
-    user = get_user_model().objects.create_superuser("admin")
+    user = superuser("admin")
     client = Client()
     client.force_login(user)
     return client
@@ -146,7 +146,7 @@ def test_the_call_is_the_call_of_the_agent_of_its_key_whatever_name_it_carries(t
 )
 def test_a_disabled_agent_gets_no_with_its_reason_at_arrival_and_later(tool, changes):
     make_agent(is_active=False)
-    get_user_model().objects.create_user("inactive", is_active=False)
+    person("inactive", is_active=False)
 
     response = post_arrival(**changes)
 
@@ -253,7 +253,7 @@ def test_the_page_of_a_new_key_says_in_french_that_the_open_calls_are_refused(
 )
 def test_making_a_key_needs_the_change_permission(codename, status):
     agent = make_agent()
-    user = get_user_model().objects.create_user("staff", is_staff=True)
+    user = person("staff", is_staff=True)
     user.user_permissions.add(Permission.objects.get(codename=codename))
     client = Client()
     client.force_login(user)

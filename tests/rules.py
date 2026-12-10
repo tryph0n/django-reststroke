@@ -10,6 +10,7 @@ text changes this module, not the tests.
 import re
 
 from django.contrib.auth import get_user_model
+from tools import person, superuser
 
 from reststroke.calls import arrivals
 from reststroke.models import Rule, RuleVersion, WaitingRuleText
@@ -79,7 +80,8 @@ def waiting_rule(tool, author=None, effect=Rule.Effect.ACCEPT, **text):
     With no ``author``, a person made for the purpose writes it.
     """
     if author is None:
-        author, _ = get_user_model().objects.get_or_create(username="waiting-author")
+        author = get_user_model().objects.filter(username="waiting-author").first()
+        author = author or person("waiting-author")
     rule = Rule.objects.create(tool=tool)
     WaitingRuleText.objects.create(
         rule=rule, author=author, **rule_text(effect, **text)
@@ -205,8 +207,7 @@ def get_rule_never_activated(**where):
 
 def two_authors():
     """Create two superusers, ``author`` and ``second``, for a text that needs two."""
-    users = get_user_model().objects
-    return users.create_superuser("author"), users.create_superuser("second")
+    return superuser("author"), superuser("second")
 
 
 def activate_after_the_first_read(monkeypatch, rule, user):

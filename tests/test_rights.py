@@ -1,7 +1,7 @@
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.urls import reverse
+from tools import person
 
 from reststroke.models import DecisionRight, Tool
 from reststroke.rights import can_decide_any
@@ -41,7 +41,7 @@ def test_a_superuser_gives_a_right_in_the_admin(admin_client, add_url, tool, gro
 def test_a_person_may_decide_some_tool_only_when_active_with_a_right(
     tool, group, who, may
 ):
-    user = get_user_model().objects.create_user(
+    user = person(
         who,
         is_superuser=who.endswith("superuser"),
         is_active=not who.startswith("inactive"),

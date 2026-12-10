@@ -1,7 +1,6 @@
 """The kind of work on the text of a rule (#447)."""
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.db import connection
 from django.db.models import ProtectedError
@@ -18,7 +17,7 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
-from tools import search_tool
+from tools import person, search_tool
 
 from reststroke.admin.rules import _ACTIVATION_MESSAGES
 from reststroke.models import (
@@ -51,7 +50,7 @@ def tool():
 
 
 def _staff(name, tool):
-    user = get_user_model().objects.create_user(name, is_staff=True)
+    user = person(name, is_staff=True)
     user.user_permissions.set(
         Permission.objects.filter(
             codename__in=["add_rule", "change_rule", "delete_rule", "view_rule"],

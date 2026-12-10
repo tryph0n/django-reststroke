@@ -11,7 +11,6 @@ from arrival_requests import (
     post_arrival,
     post_forward,
 )
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.urls import reverse
 from gate_keys import GATE_KEY
@@ -68,7 +67,7 @@ def test_a_requester_in_the_list_goes_on_to_the_rules(tools, agent):
 
 
 def list_other_person(agent, requester):
-    agent.requesters.set([get_user_model().objects.create_user("other")])
+    agent.requesters.set([person("other")])
 
 
 @pytest.mark.parametrize(
@@ -160,9 +159,9 @@ def test_the_agent_gets_one_answer_for_an_unknown_requester_and_one_outside_the_
     if options.pop("disabled", False):
         agent.is_active = False
         agent.save()
-    get_user_model().objects.create_user("outsider")
-    get_user_model().objects.create_user("inactive-outsider", is_active=False)
-    agent.requesters.set([get_user_model().objects.create_user("listed")])
+    person("outsider")
+    person("inactive-outsider", is_active=False)
+    agent.requesters.set([person("listed")])
     url = live_server.url + "/reststroke/"
 
     answers = {

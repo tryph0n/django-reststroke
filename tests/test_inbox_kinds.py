@@ -5,13 +5,12 @@ from datetime import timedelta
 
 import pytest
 from declarations import OPEN
-from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from inbox_helpers import arrive
 from requesters import make_known
-from tools import client_of, person, reviewed_tool, search_tool
+from tools import client_of, person, reviewed_tool, search_tool, superuser
 
 from reststroke.models import Call, KindOfWork
 
@@ -130,7 +129,7 @@ def test_the_decision_view_shows_the_kind_of_the_call_or_no_kind(
 ):
     settings.LANGUAGE_CODE = "en"
     call = arrive_with(known, kind)
-    reader = get_user_model().objects.create_superuser("reader")
+    reader = superuser("reader")
 
     html = client_of(reader).get(reverse(page, args=[call.pk])).content.decode()
 
@@ -144,7 +143,7 @@ def test_a_kind_name_with_a_format_character_shows_as_a_visible_escape_on_each_p
     known, decider, page
 ):
     call = arrive_with(known, "Pa" + RLO + "y")
-    reader = get_user_model().objects.create_superuser("reader")
+    reader = superuser("reader")
 
     html = client_of(reader).get(reverse(page, args=[call.pk])).content.decode()
     listing = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()

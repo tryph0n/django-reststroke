@@ -7,7 +7,6 @@ import time
 import pytest
 from agents import make_agent
 from declarations import OPEN
-from django.contrib.auth import get_user_model
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from gate_helpers import (
@@ -32,6 +31,7 @@ from gate_helpers import (
 )
 from gate_keys import GATE_KEY
 from gate_servers import closed_port
+from tools import person
 
 from reststroke.gate.server import META_PREFIX, PENDING_NEXT, REQUESTER_KEY, build_gate
 from reststroke.models import Call, Tool
@@ -322,7 +322,7 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
 @pytest.mark.django_db(transaction=True)
 def test_a_real_reststroke_stores_the_call_with_its_origin(live_server, docs, web):
     make_agent()
-    get_user_model().objects.create_user("requester")
+    person("requester")
     Tool.objects.create(server="docs", name="search", arguments=OPEN)
     arguments = {"query": "été", "ratio": 1.5, "filters": {"after": None}}
     config = make_config(live_server.url + "/reststroke/", docs, web)

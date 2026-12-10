@@ -2,10 +2,9 @@
 
 import pytest
 from arrival_requests import arrived_call
-from django.contrib.auth import get_user_model
 from django.urls import reverse
 from requesters import make_known
-from tools import client_of, reviewed_tool, search_tool, staff
+from tools import client_of, reviewed_tool, search_tool, staff, superuser
 
 from reststroke.models import Call, KindOfWork, Tool, ToolMarkEntry
 from reststroke.pages.decision_view import build_decision_view
@@ -31,7 +30,7 @@ def call(tool):
 
 @pytest.fixture
 def reader():
-    return get_user_model().objects.create_superuser("reader")
+    return superuser("reader")
 
 
 def page(call, reader, name):

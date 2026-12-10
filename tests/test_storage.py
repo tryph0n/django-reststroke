@@ -1,6 +1,6 @@
 import pytest
-from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from tools import person
 
 from reststroke.models import (
     Agent,
@@ -21,12 +21,12 @@ TEXTS = {
 
 @pytest.fixture
 def requester(db):
-    return get_user_model().objects.create_user("requester")
+    return person("requester")
 
 
 @pytest.fixture
 def decider(db):
-    return get_user_model().objects.create_user("decider")
+    return person("decider")
 
 
 @pytest.fixture

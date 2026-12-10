@@ -3,7 +3,6 @@ import re
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.template import engines
 from django.test import Client, override_settings
 from django.urls import reverse
@@ -51,7 +50,7 @@ def python_html():
 
 
 def inbox_page(**settings):
-    user = get_user_model().objects.create_user("decider")
+    user = person("decider")
     client = Client()
     client.force_login(user)
     with override_settings(**settings), translation.override("en"):
