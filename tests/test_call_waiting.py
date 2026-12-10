@@ -157,12 +157,18 @@ def test_an_arrival_in_a_transaction_that_rolls_back_sends_no_signal(
 
 
 def test_a_receiver_that_raises_changes_nothing(
-    known, received, caplog, django_capture_on_commit_callbacks
+    known, caplog, django_capture_on_commit_callbacks
 ):
+    received = []
+
     def broken(sender, **values):
         raise RuntimeError("receiver-failure-7f3a")
 
+    def after(sender, **values):
+        received.append(values)
+
     call_waiting.connect(broken, weak=False)
+    call_waiting.connect(after, weak=False)
     try:
         with (
             caplog.at_level(logging.ERROR, logger="django.dispatch"),
@@ -171,6 +177,7 @@ def test_a_receiver_that_raises_changes_nothing(
             response = post_arrival(gate_client())
     finally:
         call_waiting.disconnect(broken)
+        call_waiting.disconnect(after)
 
     body = response.json()
     call = Call.objects.get(pk=body["call"])
