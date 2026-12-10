@@ -1,6 +1,5 @@
 import threading
 from datetime import datetime, time, timedelta
-from time import sleep
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -12,7 +11,7 @@ from django.db import DatabaseError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from gate_keys import gate_client
-from race_threads import run_threads, start_threads
+from race_threads import a_connection_waits_for_a_lock, run_threads, start_threads
 from requesters import make_known
 from rules import propose_and_activate, rule_in_force, two_authors, waiting_rule
 from tools import person, reviewed_tool, search_tool
@@ -528,18 +527,6 @@ def test_two_arrivals_at_once_respect_the_budget(known, tool, monkeypatch):
     assert Decision.objects.filter(rule=str(rule.pk)).count() == 1
 
 
-def _a_connection_waits_for_a_lock():
-    with connection.cursor() as cursor:
-        for _ in range(500):
-            cursor.execute(
-                "SELECT count(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
-            )
-            if cursor.fetchone()[0]:
-                return True
-            sleep(0.01)
-    return False
-
-
 @pytest.mark.django_db(transaction=True)
 def test_an_arrival_that_waits_for_the_lock_is_decided_by_the_new_version(
     known, tool, people
@@ -569,7 +556,7 @@ def test_an_arrival_that_waits_for_the_lock_is_decided_by_the_new_version(
     with transaction.atomic():
         Rule.objects.select_for_update().get(pk=rule.pk)
         workers = start_threads(arrival)
-        assert _a_connection_waits_for_a_lock()
+        assert a_connection_waits_for_a_lock()
         propose_and_activate(rule, people, ACCEPT, daily_budget=1)
     [call] = workers.join()
     assert isinstance(call, Call)
