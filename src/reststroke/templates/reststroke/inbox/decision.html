@@ -1,5 +1,5 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n reststroke_text %}
 {% block title %}{{ call_label }}{% endblock %}
 {% block content %}
 <nav>
@@ -9,7 +9,7 @@
   </ol>
 </nav>
 <h1>{{ call_label }} <span class="reststroke-status reststroke-status-{{ call.status }}">{{ status }}</span></h1>
-<p>{% blocktranslate with agent=call.agent.name requester=call.requester.get_username proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
+<p>{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
 <div class="reststroke-decision-layout">
   <div class="reststroke-decision-main">
     {% include "reststroke/decision_view.html" with scroll_boxes=True %}
@@ -54,7 +54,7 @@
     {% endif %}
     {% if next_call %}
     <h3>{% translate "Next call" %}</h3>
-    <p><a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% blocktranslate with requester=next_call.call.requester.get_username %}requester {{ requester }} · deadline passed{% endblocktranslate %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% blocktranslate with requester=next_call.call.requester.get_username %}requester {{ requester }}{% endblocktranslate %}{% endif %}</p>
+    <p><a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }} · deadline passed{% endblocktranslate %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username|visible time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }}{% endblocktranslate %}{% endif %}</p>
     {% endif %}
     <p><a href="{{ list_url }}">{% translate "Back to the calls to decide" %}</a></p>
   </aside>

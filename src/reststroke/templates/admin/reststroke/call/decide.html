@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static reststroke_text %}
 
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'reststroke/reststroke.css' %}">{% endblock %}
 
@@ -16,7 +16,7 @@
 {% endblock %}
 
 {% block content %}
-<p>{% blocktranslate with agent=call.agent.name requester=call.requester.get_username proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
+<p>{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
 {% include "reststroke/decision_view.html" with scroll_boxes=True %}
 <form method="post">
   {% csrf_token %}

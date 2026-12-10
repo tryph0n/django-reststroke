@@ -310,7 +310,7 @@ def _identity_rows(call: Call) -> list[tuple[str, str]]:
     """
     return [
         (_("number"), str(call.pk)),
-        (Call._meta.get_field("agent").verbose_name, call.agent.name),
+        (Call._meta.get_field("agent").verbose_name, show_hidden(call.agent.name)),
         (
             Call._meta.get_field("session").verbose_name,
             _shown(call.session.reference),

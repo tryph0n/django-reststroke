@@ -1,5 +1,5 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n reststroke_text %}
 {% block title %}{% translate "Decided calls" %}{% endblock %}
 {% block content %}
 <h1 id="decided-title">{% translate "Decided calls" %}</h1>
@@ -22,7 +22,7 @@
     <tr>
       <td><a href="{{ row.url }}">{{ row.decision.call_id }}</a></td>
       <td>{{ row.tool }}</td>
-      <td>{{ row.decision.call.requester.get_username }}</td>
+      <td>{{ row.decision.call.requester.get_username|visible }}</td>
       <td>{{ row.decision.get_outcome_display }}</td>
       <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}</td>
       <td>{{ row.decision.decided_at }}</td>
