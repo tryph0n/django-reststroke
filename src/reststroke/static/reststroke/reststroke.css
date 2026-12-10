@@ -98,6 +98,10 @@
   color: var(--reststroke-muted);
 }
 
+.reststroke-inbox .reststroke-account-name {
+  overflow-wrap: anywhere;
+}
+
 .reststroke-inbox .reststroke-account form {
   margin: 0;
 }
@@ -124,6 +128,7 @@
 
 .reststroke-inbox main > p {
   max-width: var(--reststroke-text-width);
+  overflow-wrap: anywhere;
 }
 
 .reststroke-inbox h1,
@@ -485,7 +490,8 @@
   overflow-wrap: anywhere;
 }
 
-.reststroke-inbox .reststroke-table-box {
+.reststroke-inbox .reststroke-table-box,
+.reststroke-admin .reststroke-table-box {
   overflow-x: auto;
 }
 
@@ -495,4 +501,46 @@
 
 .reststroke-inbox .reststroke-calls thead th {
   overflow-wrap: normal;
+}
+
+.reststroke-inbox .reststroke-earlier-calls,
+.reststroke-admin .reststroke-earlier-calls {
+  min-width: 600px;
+}
+
+.reststroke-inbox .reststroke-earlier-refusals,
+.reststroke-admin .reststroke-earlier-refusals {
+  min-width: 480px;
+}
+
+.reststroke-inbox .reststroke-earlier-calls th,
+.reststroke-inbox .reststroke-earlier-calls td,
+.reststroke-inbox .reststroke-earlier-refusals th,
+.reststroke-inbox .reststroke-earlier-refusals td:first-child,
+.reststroke-inbox .reststroke-facts th,
+.reststroke-admin .reststroke-earlier-calls th,
+.reststroke-admin .reststroke-earlier-calls td,
+.reststroke-admin .reststroke-earlier-refusals th,
+.reststroke-admin .reststroke-earlier-refusals td:first-child {
+  overflow-wrap: break-word;
+}
+
+.reststroke-admin textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+@media (max-width: 40rem) {
+  .reststroke-inbox .reststroke-facts,
+  .reststroke-inbox .reststroke-facts tbody,
+  .reststroke-inbox .reststroke-facts tr,
+  .reststroke-inbox .reststroke-facts th,
+  .reststroke-inbox .reststroke-facts td {
+    display: block;
+  }
+
+  .reststroke-inbox .reststroke-facts th {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
 }

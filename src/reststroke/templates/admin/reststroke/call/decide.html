@@ -17,7 +17,7 @@
 
 {% block content %}
 <p>{% blocktranslate with agent=call.agent.name requester=call.requester.get_username proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
-{% include "reststroke/decision_view.html" %}
+{% include "reststroke/decision_view.html" with scroll_boxes=True %}
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="fingerprint" value="{{ fingerprint }}">

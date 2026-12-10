@@ -47,12 +47,13 @@
     </div>
   </li>
   <li>
-    <h2>{% translate "Earlier calls in this session" %}</h2>
+    <h2 id="earlier-calls-title">{% translate "Earlier calls in this session" %}</h2>
     <p>{% translate "The agent names the session. A call that it sent under another session reference does not show here." %}</p>
     {% if decision_view.more_earlier_calls %}
     <p>{% translate "Older calls of this session are not shown." %}</p>
     {% endif %}
     {% if decision_view.earlier_calls %}
+    <div class="reststroke-table-box"{% if scroll_boxes %} role="region" aria-labelledby="earlier-calls-title" tabindex="0"{% endif %}>
     <table class="reststroke-decision reststroke-earlier-calls">
       <thead>
         <tr><th>{% translate "time" %}</th><th>{% translate "tool" %}</th><th>{% translate "status" %}</th><th>{% translate "person who decided" %}</th></tr>
@@ -73,6 +74,7 @@
         <tr><td colspan="4">{{ decision_view.call_name }} · {% translate "this call" %}</td></tr>
       </tbody>
     </table>
+    </div>
     {% else %}
     <p>{% translate "No earlier call in this session." %}</p>
     {% endif %}
@@ -80,7 +82,7 @@
   <li>
     <h2>{% translate "Text of the agent" %}</h2>
     <p><span class="reststroke-tag">{% translate "Written by the agent · not verified" %}</span> {% translate "The agent claims what follows. This text may be false or empty." %}</p>
-    <table class="reststroke-decision reststroke-agent-text">
+    <table class="reststroke-decision reststroke-facts reststroke-agent-text">
       <tbody>
         {% for label, text in decision_view.agent_rows %}
         <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
@@ -90,7 +92,7 @@
   </li>
   <li>
     <h2>{% translate "The agent and who may decide" %}</h2>
-    <table class="reststroke-decision reststroke-agent-info">
+    <table class="reststroke-decision reststroke-facts reststroke-agent-info">
       <tbody>
         <tr><th>{% translate "purpose" %}</th><td>{% if decision_view.agent_purpose %}<span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.agent_purpose|linebreaksbr }}{% else %}{% translate "No purpose is written for this agent." %}{% endif %}</td></tr>
         <tr><th>{% translate "contact group" %}</th><td>{% if decision_view.agent_contact %}{{ decision_view.agent_contact|linebreaksbr }}{% else %}{% translate "This agent has no contact group." %}{% endif %}</td></tr>
@@ -101,7 +103,7 @@
   </li>
   <li>
     <h2>{% translate "Details of the call" %}</h2>
-    <table class="reststroke-decision">
+    <table class="reststroke-decision reststroke-facts">
       <tbody>
         {% for label, text in decision_view.identity_rows %}
         <tr><th>{{ label }}</th><td>{{ text|linebreaksbr }}</td></tr>
@@ -114,8 +116,9 @@
   </li>
   {% if decision_view.earlier_refusals %}
   <li>
-    <h2>{% translate "Earlier refusals of this tool in this session" %}</h2>
-    <table class="reststroke-decision">
+    <h2 id="earlier-refusals-title">{% translate "Earlier refusals of this tool in this session" %}</h2>
+    <div class="reststroke-table-box"{% if scroll_boxes %} role="region" aria-labelledby="earlier-refusals-title" tabindex="0"{% endif %}>
+    <table class="reststroke-decision reststroke-earlier-refusals">
       <thead>
         <tr><th>{% translate "time" %}</th><th>{% translate "reason" %}</th></tr>
       </thead>
@@ -125,6 +128,7 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   </li>
   {% endif %}
 </ol>

@@ -16,7 +16,7 @@
   <div class="reststroke-account">
   {% block account %}
     {% if request.user.is_authenticated %}
-    <span>{% blocktranslate with name=request.user.get_username %}Signed in: {{ name }}{% endblocktranslate %}</span>
+    <span class="reststroke-account-name">{% blocktranslate with name=request.user.get_username %}Signed in: {{ name }}{% endblocktranslate %}</span>
     {% endif %}
     {% url 'logout' as logout_url %}
     {% if logout_url %}

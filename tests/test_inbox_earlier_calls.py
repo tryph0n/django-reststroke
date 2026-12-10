@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -274,3 +275,31 @@ def test_the_view_makes_no_query_per_earlier_call_or_per_tool(known, tool, decid
         assert len(build_decision_view(viewed, decider).earlier_calls) == 5
 
     assert len(four) == len(one)
+
+
+def test_the_boxes_of_the_earlier_tables_are_named_on_the_inbox_and_the_admin_page(
+    known, tool
+):
+    reader = staff("reader", ("view_call",))
+    allow_decisions(reader, tool)
+    other = person("other", tool)
+    first = arrive(known)
+    decide(first, other, REFUSE, "no", fingerprint=first.fingerprint)
+    second = arrive(known)
+    decide(second, other, REFUSE, "no again", fingerprint=second.fingerprint)
+    viewed = arrive(known)
+
+    inbox = client_of(reader).get(url("decision", viewed)).content.decode()
+    admin = (
+        client_of(reader)
+        .get(reverse("admin:reststroke_call_refuse", args=[viewed.pk]))
+        .content.decode()
+    )
+
+    for page in (inbox, admin):
+        boxes = re.findall(
+            r'<div class="reststroke-table-box" role="region" aria-labelledby="([^"]+)" tabindex="0">',
+            page,
+        )
+        assert sorted(boxes) == ["earlier-calls-title", "earlier-refusals-title"]
+        assert all(f'<h2 id="{name}">' in page for name in boxes)
