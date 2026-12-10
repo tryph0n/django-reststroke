@@ -71,7 +71,7 @@ spikes = [
 # group, not an extra and not in dev: the package does not publish it, and the
 # core imports no agent framework. No `langchain`: the MCP tools of LangChain
 # send no `_meta`, which the gate requires. Run the example or its test with
-# `uv run --locked --group example`.
+# `uv run --locked --extra gate --group example` (`fastmcp`, which the example needs, is in the extra `gate`).
 example = [
     "langgraph>=1.3,<2",
     "langchain-core>=1.8,<2",
