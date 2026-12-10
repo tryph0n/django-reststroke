@@ -124,6 +124,7 @@
 
 .reststroke-inbox main > p {
   max-width: var(--reststroke-text-width);
+  overflow-wrap: anywhere;
 }
 
 .reststroke-inbox h1,

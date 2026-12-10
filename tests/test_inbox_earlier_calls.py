@@ -285,7 +285,6 @@ def test_the_inbox_boxes_of_the_earlier_tables_are_named_and_the_admin_has_no_ta
     other = person("other", tool)
     first = arrive(known)
     decide(first, other, REFUSE, "no", fingerprint=first.fingerprint)
-    viewed = arrive(known)
     second = arrive(known)
     decide(second, other, REFUSE, "no again", fingerprint=second.fingerprint)
     viewed = arrive(known)
