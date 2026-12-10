@@ -1,5 +1,5 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n reststroke_text %}
 {% block title %}{% translate "Calls to decide" %}{% endblock %}
 {% block content %}
 <h1>{% translate "Calls to decide" %}</h1>
@@ -25,8 +25,8 @@
     <tr>
       <td><a href="{{ row.url }}">{{ row.call.pk }}</a></td>
       <td>{{ row.tool }}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
-      <td>{{ row.call.agent.name }}</td>
-      <td>{{ row.call.requester.get_username }}<br>{{ row.call.get_requester_proof_display }}</td>
+      <td>{{ row.call.agent.name|visible }}</td>
+      <td>{{ row.call.requester.get_username|visible }}<br>{{ row.call.get_requester_proof_display }}</td>
       <td>{{ row.call.created_at }}</td>
       <td>{% if row.call.deadline %}{{ row.call.deadline }}<br>{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</td>
       <td>{% if row.above_rights %}<strong class="reststroke-alert">{{ row.above_rights }}</strong>{% endif %}</td>

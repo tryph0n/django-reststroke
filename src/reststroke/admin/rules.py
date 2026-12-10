@@ -346,13 +346,22 @@ class RuleAdmin(admin.ModelAdmin):
         )
 
     def delete_model(self, request: HttpRequest, obj: Rule) -> None:
-        """Lock the rule row, then delete the rule and its waiting text.
+        """Lock the rule row, check the delete right on it, then delete the rule.
 
         An activation locks the rule row, then the waiting row, and the delete
         removes the waiting row first. The lock keeps the order of the
-        activation, so the two cannot deadlock: the delete waits.
+        activation, so the two cannot deadlock: the delete waits. The admin
+        checked the right on the rule as read before the lock, so an activation
+        that committed meanwhile can have put a "refuse" or "ask" text in force:
+        the right is checked again on the locked rule. A refusal raises, so that
+        the transaction of the delete view also rolls back the deletion log.
+
+        Raises:
+            PermissionDenied: The rule as stored refuses the delete to this person.
         """
-        Rule.objects.select_for_update().filter(pk=obj.pk).first()
+        locked = Rule.objects.select_for_update().filter(pk=obj.pk).first()
+        if locked is not None and not self.has_delete_permission(request, locked):
+            raise PermissionDenied
         super().delete_model(request, obj)
 
     def has_add_permission(self, request: HttpRequest) -> bool:

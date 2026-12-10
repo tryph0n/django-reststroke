@@ -7,8 +7,9 @@ did.
 """
 
 import threading
+from time import sleep
 
-from django.db import connections
+from django.db import connection, connections
 
 
 class Workers:
@@ -89,3 +90,20 @@ def run_threads(*targets, timeout=10, names=None, expected=()):
     return start_threads(
         *targets, timeout=timeout, names=names, expected=expected
     ).join()
+
+
+def a_connection_waits_for_a_lock():
+    """Return whether another connection waits for a lock that this one holds.
+
+    Polls for up to 5 s, so a test proves the wait before it frees the lock.
+    """
+    with connection.cursor() as cursor:
+        for _ in range(500):
+            cursor.execute(
+                "SELECT count(*) FROM pg_locks WHERE NOT granted"
+                " AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+            )
+            if cursor.fetchone()[0]:
+                return True
+            sleep(0.01)
+    return False

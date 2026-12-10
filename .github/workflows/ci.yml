@@ -105,18 +105,18 @@ jobs:
       - name: Install uv.lock, then Django ${{ matrix.django }}
         if: matrix.django != 'lowest' && matrix.django != 'latest'
         run: |
-          uv sync --locked --all-extras
+          uv sync --locked --all-extras --group example
           uv pip install "django~=${DJANGO_VERSION}.0"
         env:
           DJANGO_VERSION: ${{ matrix.django }}
       - name: Install the newest Django that the bound of pyproject.toml allows, pre-releases included
         if: matrix.django == 'latest'
         run: |
-          uv sync --all-extras --upgrade-package django --prerelease-package django=allow
+          uv sync --all-extras --group example --upgrade-package django --prerelease-package django=allow
           uv pip list | grep -i '^django '
       - name: Install the lower bounds
         if: matrix.django == 'lowest'
-        run: uv sync --resolution lowest-direct --all-extras
+        run: uv sync --resolution lowest-direct --all-extras --group example
       - name: Migrations are up to date
         run: uv run --no-sync demo/manage.py makemigrations --check --dry-run
       - name: Deployment checks
