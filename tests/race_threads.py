@@ -27,7 +27,7 @@ class Workers:
     def _work(self, index, target):
         try:
             self._outcomes[index] = target()
-        except Exception as error:  # noqa: BLE001
+        except BaseException as error:  # noqa: BLE001
             self._outcomes[index] = error
         finally:
             connections.close_all()
