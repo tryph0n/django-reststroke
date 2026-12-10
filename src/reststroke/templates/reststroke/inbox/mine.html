@@ -1,5 +1,5 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n reststroke_text %}
 {% block title %}{% translate "Calls in my name" %}{% endblock %}
 {% block content %}
 <h1 id="mine-title">{% translate "Calls in my name" %}</h1>
@@ -23,7 +23,7 @@
     <tr>
       <td>{{ row.call.pk }}</td>
       <td>{{ row.tool }}</td>
-      <td>{{ row.call.agent.name }}</td>
+      <td>{{ row.call.agent.name|visible }}</td>
       <td>{{ row.call.get_status_display }}</td>
       <td>{% if row.decided_by %}{{ row.decided_by }}{% else %}—{% endif %}</td>
       <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}</td>
