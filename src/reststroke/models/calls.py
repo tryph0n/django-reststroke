@@ -1,8 +1,9 @@
+import logging
 from collections.abc import Iterable
 from typing import Any
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -15,6 +16,8 @@ from reststroke.statuses import (
     CallStatus,
 )
 from reststroke.utils.fingerprint import compute_fingerprint
+
+logger = logging.getLogger("reststroke.transitions")
 
 
 class Call(_StatusModel):
@@ -240,6 +243,12 @@ class AuditEntry(_AppendOnlyModel):
     the call changes, and they let the entries answer who requested, which
     request in the AI tool, and whether the call was within the rights of the
     requester, without reading the call.
+
+    An entry whose status changes (the arrival, the decision, the forward, the
+    expiry, the stop of an agent) also writes one log line on the logger
+    ``reststroke.transitions`` (#45), only when the transaction that holds the
+    entry is stored: a step that is cancelled writes no line. The line holds
+    identifiers and codes only.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
@@ -298,4 +307,20 @@ class AuditEntry(_AppendOnlyModel):
             self.requester_id = self.call.requester_id
             self.origin_reference = self.call.origin_reference
             self.rights_class = self.call.rights_class
+        adding = self._state.adding
         super().save(**kwargs)
+        if adding and self.old_status != self.new_status:
+            transaction.on_commit(self._log_transition)
+
+    def _log_transition(self) -> None:
+        """Write the log line of the transition: identifiers and codes only."""
+        logger.info(
+            "call %s: %s -> %s, reason=%s actor=%s rule=%s rule_version=%s",
+            self.call_id,
+            self.old_status or "(new)",
+            self.new_status,
+            self.reason_code or "-",
+            self.actor_id or "-",
+            self.rule or "-",
+            self.rule_version if self.rule_version is not None else "-",
+        )

@@ -70,8 +70,8 @@ def test_a_call_that_waits_at_arrival_sends_the_signal_once_after_the_commit(
     call = Call.objects.get(pk=response.json()["call"])
 
     assert received == []
-    assert len(callbacks) == 1
-    callbacks[0]()
+    for callback in callbacks:
+        callback()
     assert received == [
         {
             "sender": Call,

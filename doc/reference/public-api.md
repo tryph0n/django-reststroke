@@ -32,14 +32,15 @@ For the use of the first two, see [Run the gate and add an agent](../how-to/gate
 
 ## Logger names
 
-Each module logs under its own name, except two: `reststroke.calls.arrivals` logs as `reststroke.arrivals` and `reststroke.tools.definitions` logs as `reststroke.definitions`, so that a host keeps the names that it already sets.
+Each module logs under its own name, except three: `reststroke.calls.arrivals` logs as `reststroke.arrivals`, `reststroke.tools.definitions` logs as `reststroke.definitions`, and `reststroke.models.calls` logs as `reststroke.transitions`, so that a host keeps the names that it already sets or sets one name for the line of each transition.
 
-- A host can set the level or the handler of `reststroke.arrivals`, `reststroke.definitions`, `reststroke.rights` and `reststroke.views` in the `LOGGING` setting of its project.
+- A host can set the level or the handler of `reststroke.arrivals`, `reststroke.definitions`, `reststroke.rights`, `reststroke.transitions` and `reststroke.views` in the `LOGGING` setting of its project.
 - The `reststroke.gate.*` loggers belong to the gate, which runs as its own process and never imports Django. Its start command calls `logging.basicConfig(level=logging.INFO)`. These loggers write at the level INFO and above to standard error, in the [default format of Python logging](https://docs.python.org/3/library/logging.html#logging.basicConfig). A host cannot change this today.
 
 - `reststroke.arrivals`: see {doc}`the module </api/reststroke/calls/arrivals/index>`.
 - `reststroke.definitions`: see {doc}`the module </api/reststroke/tools/definitions/index>`.
 - `reststroke.rights`: see {doc}`the module </api/reststroke/rights/index>`.
+- `reststroke.transitions`: one line at the level INFO for each change of the status of a call (the arrival, the decision, the forward, the expiry, the stop of an agent). The line has the form `call <id>: <old status> -> <new status>, reason=<code> actor=<user id> rule=<rule id> rule_version=<number>`, where an empty value shows as `-` and the old status of a new call as `(new)`. It holds identifiers and codes only: never the arguments, the message of the requester or the text of the agent. It is written when the change is stored, so a change that is cancelled writes no line. An entry that does not change the status (a fact, an outcome, a refused decision, an observation) writes none. See {py:class}`reststroke.models.AuditEntry`.
 - `reststroke.views`: see {doc}`the module </api/reststroke/views/index>`.
 - `reststroke.gate.server`: see {doc}`the module </api/reststroke/gate/server/index>`.
 - `reststroke.gate.agent_key`: see {doc}`the module </api/reststroke/gate/agent_key/index>`.
