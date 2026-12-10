@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 from arrival_requests import arrival_answer
+from django.contrib.admin.models import DELETION, LogEntry
 from django.contrib.auth.models import Group, Permission
 from django.contrib.messages import get_messages
 from django.db import IntegrityError, connection, transaction
@@ -14,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.translation import gettext
-from race_threads import run_threads
+from race_threads import a_connection_waits_for_a_lock, run_threads, start_threads
 from requesters import make_known
 from rules import (
     MISSING,
@@ -431,6 +432,33 @@ def test_a_deletion_waits_for_an_activation_of_the_same_rule(tool, writer, monke
     assert isinstance(results.get("activation"), RuleActivation)
     assert results.get("deletion") == 302
     assert not Rule.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_deletion_that_waited_for_an_activation_checks_the_text_now_in_force(
+    tool, writer
+):
+    activator = make_staff("activator", tool)
+    deleter = make_staff("deleter", tool)
+    rule = waiting_rule(tool, writer, effect=Rule.Effect.REFUSE)
+
+    with transaction.atomic():
+        Rule.objects.select_for_update().get(pk=rule.pk)
+        workers = start_threads(
+            lambda: (
+                login(deleter)
+                .post(admin_url("delete", rule.pk), {"post": "yes"})
+                .status_code
+            )
+        )
+        assert a_connection_waits_for_a_lock()
+        activation = activate(rule, activator)
+    [status] = workers.join()
+
+    assert isinstance(activation, RuleActivation)
+    assert status == 403
+    assert Rule.objects.get().in_force.effect == Rule.Effect.REFUSE
+    assert not LogEntry.objects.filter(action_flag=DELETION).exists()
 
 
 @pytest.mark.parametrize(
