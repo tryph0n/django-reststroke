@@ -2,7 +2,6 @@ from datetime import UTC, date, datetime
 
 import pytest
 from arrival_requests import arrival_answer
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
@@ -22,7 +21,7 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
-from tools import search_tool
+from tools import person, search_tool
 
 from reststroke.models import Call, Rule, RuleRight, RuleVersion
 from reststroke.rules.evaluation import evaluate_rules
@@ -196,7 +195,7 @@ def test_a_change_of_the_dates_decides_no_call_until_a_second_person_activates_i
 
 
 def make_writer(name, tool):
-    user = get_user_model().objects.create_user(name, is_staff=True)
+    user = person(name, is_staff=True)
     user.user_permissions.set(
         Permission.objects.filter(
             codename__in=["add_rule", "change_rule", "view_rule", "view_ruleversion"],

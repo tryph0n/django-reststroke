@@ -1,8 +1,8 @@
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.utils import timezone
+from tools import person
 
 from reststroke.models import Agent, AgentSession, Call
 from reststroke.statuses import CALL_TRANSITIONS, CallStatus, TransitionNotAllowed
@@ -10,7 +10,7 @@ from reststroke.statuses import CALL_TRANSITIONS, CallStatus, TransitionNotAllow
 
 @pytest.fixture
 def requester(db):
-    return get_user_model().objects.create_user("requester")
+    return person("requester")
 
 
 def new_call(requester):

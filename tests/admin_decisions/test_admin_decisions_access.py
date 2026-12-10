@@ -9,12 +9,11 @@ from admin_decisions_helpers import (
     refuse_url,
 )
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.db import connections
 from django.test import Client
 from django.urls import reverse
-from tools import allow_decisions, client_of, staff
+from tools import allow_decisions, client_of, person, staff
 
 from reststroke.calls.decisions import ALREADY_DECIDED
 from reststroke.models import AuditEntry, Call, OwnCallRight
@@ -147,7 +146,7 @@ def test_the_pages_need_the_view_permission_of_calls(call, tool):
 
 
 def make_user(kind, tool):
-    user = get_user_model().objects.create_user(kind)
+    user = person(kind)
     user.user_permissions.set(Permission.objects.filter(codename="view_call"))
     allow_decisions(user, tool)
     return user

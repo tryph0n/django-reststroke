@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth import get_user_model
+from tools import person
 
 from reststroke.models import Agent, AgentSession, Call
 from reststroke.utils.fingerprint import compute_fingerprint
@@ -125,7 +125,7 @@ def test_lone_surrogate_gives_a_result():
 
 
 def test_fingerprint_survives_a_database_round_trip(db):
-    requester = get_user_model().objects.create_user("requester")
+    requester = person("requester")
     agent = Agent.objects.create(name="agent")
     session = AgentSession.objects.create(agent=agent, reference="session-1")
     call = Call.objects.create(

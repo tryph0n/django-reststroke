@@ -4,6 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.urls import reverse
+from tools import person
 
 from reststroke.models import (
     Agent,
@@ -30,13 +31,10 @@ MODELS = (
 
 @pytest.fixture
 def rows(db):
-    users = get_user_model().objects
-    alice = users.create_user(
+    alice = person(
         "alice", first_name="Alice", last_name="A", email="alice@example.test"
     )
-    bob = users.create_user(
-        "bob", first_name="Bob", last_name="B", email="bob@example.test"
-    )
+    bob = person("bob", first_name="Bob", last_name="B", email="bob@example.test")
     agent = Agent.objects.create(name="helper")
     tool = Tool.objects.create(server="docs", name="search")
     call = Call.objects.create(

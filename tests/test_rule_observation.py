@@ -3,7 +3,6 @@ from datetime import UTC, date, datetime
 
 import pytest
 from arrival_requests import arrival_answer
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
@@ -20,7 +19,7 @@ from rules import (
     text_in_force,
     two_authors,
 )
-from tools import search_tool
+from tools import person, search_tool
 
 from reststroke.models import (
     Call,
@@ -209,7 +208,7 @@ def test_a_change_of_the_mode_waits_for_a_second_person_in_both_directions(
 
 
 def make_writer(name, tool):
-    user = get_user_model().objects.create_user(name, is_staff=True)
+    user = person(name, is_staff=True)
     user.user_permissions.set(
         Permission.objects.filter(
             codename__in=[
