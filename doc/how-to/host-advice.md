@@ -92,3 +92,38 @@ A host that has real data chooses its AI provider by its own rules.
 ### One gate for each trust level
 
 Run one gate for each trust level of your agents. Give each gate only the tool keys that its agents need: a gate that holds fewer tool keys limits the harm if it is compromised. For example, the agents that read text from outside the host use a gate that holds only the keys of read tools. The agents that change records use another gate. reststroke knows each gate by the hash of its key in `RESTSTROKE_GATE_KEY_HASHES` ([Settings](../reference/settings.md#reststroke_gate_key_hashes); ADR-004, ["The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate)).
+
+### Tell the persons who decide when a call waits
+
+A call that waits for a person is seen only when a person opens the inbox. If nobody opens it, the call gets "no" at its deadline, one day by default, and nobody is told. reststroke sends the Django signal {py:data}`reststroke.signals.call_waiting` when a call starts to wait, so a receiver of the host can send its own message (email, chat, ticket). The signal goes after the commit, at the arrival of a call that waits and when a forward finds an accepted call changed and the call waits again. It goes for no call that a rule accepts or refuses, and for none that the transaction rolls back.
+
+The receiver gets `call_id`, `server`, `tool` and `deadline`, and no argument and no text of the agent. {py:func}`reststroke.rights.deciders_of` gives the persons who may decide the call, read at that time from the check of the decision itself. An empty list means that only a superuser may decide.
+
+```python
+from django.core.mail import send_mail
+from django.dispatch import receiver
+
+from reststroke.rights import deciders_of
+from reststroke.signals import call_waiting
+
+
+@receiver(call_waiting)
+def tell_the_deciders(sender, call_id, server, tool, deadline, **kwargs):
+    addresses = [user.email for user in deciders_of(call_id) if user.email]
+    if addresses:
+        send_mail(
+            f"A call to {server}/{tool} waits for a decision",
+            f"Decide it before {deadline:%Y-%m-%d %H:%M} in the inbox.",
+            None,
+            addresses,
+        )
+```
+
+Advice:
+
+- Send to the persons who may decide the call, as `deciders_of()` gives them.
+- Put no argument and no text of the agent in a message. They stay in the database ([Other paths of content](#other-paths-of-content)).
+- Move slow work out of the receiver. It runs in the request of the gate, before reststroke answers. The gate waits at most `time_limit` seconds (5 by default) and takes a timeout as "no", while reststroke keeps the call pending. Hand the message to a queue, or send it in a thread.
+- An error in a receiver changes nothing: the call stays stored, the other receivers still run, and the error goes to the log `django.dispatch`.
+- A process that stops between the commit and the receivers sends no message. The call still waits in the inbox and ends in "no" at its deadline.
+- In a Django `TestCase`, nothing commits, so the callbacks of `transaction.on_commit()` never run. Use `captureOnCommitCallbacks(execute=True)` to test a receiver.

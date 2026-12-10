@@ -25,6 +25,9 @@ The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTS
 - `reststroke.agent_lists.one_change()`: see {py:func}`reststroke.agent_lists.one_change`.
 - `reststroke.models.AuditEntry` and its fields `created_at`, `call`, `actor`, `rule`, `rule_version`, `old_status`, `new_status`, `reason_code` and `fingerprint`: see {py:class}`reststroke.models.AuditEntry`.
 
+- `reststroke.signals.call_waiting`, the signal that a call starts to wait for a person, with its values `call_id`, `server`, `tool` and `deadline`: see {py:data}`reststroke.signals.call_waiting` and [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+- `reststroke.rights.deciders_of()`, the persons who may decide a call: see {py:func}`reststroke.rights.deciders_of`.
+
 For the use of the first two, see [Run the gate and add an agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent).
 
 ## Logger names
