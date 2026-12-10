@@ -277,7 +277,7 @@ def test_the_view_makes_no_query_per_earlier_call_or_per_tool(known, tool, decid
     assert len(four) == len(one)
 
 
-def test_the_inbox_boxes_of_the_earlier_tables_are_named_and_the_admin_has_no_tab_stop(
+def test_the_boxes_of_the_earlier_tables_are_named_on_the_inbox_and_the_admin_page(
     known, tool
 ):
     reader = staff("reader", ("view_call",))
@@ -296,11 +296,10 @@ def test_the_inbox_boxes_of_the_earlier_tables_are_named_and_the_admin_has_no_ta
         .content.decode()
     )
 
-    boxes = re.findall(
-        r'<div class="reststroke-table-box" role="region" aria-labelledby="([^"]+)" tabindex="0">',
-        inbox,
-    )
-    assert sorted(boxes) == ["earlier-calls-title", "earlier-refusals-title"]
-    assert all(f'<h2 id="{name}">' in inbox for name in boxes)
-    assert "reststroke-table-box" in admin
-    assert 'tabindex="0"' not in admin
+    for page in (inbox, admin):
+        boxes = re.findall(
+            r'<div class="reststroke-table-box" role="region" aria-labelledby="([^"]+)" tabindex="0">',
+            page,
+        )
+        assert sorted(boxes) == ["earlier-calls-title", "earlier-refusals-title"]
+        assert all(f'<h2 id="{name}">' in page for name in boxes)

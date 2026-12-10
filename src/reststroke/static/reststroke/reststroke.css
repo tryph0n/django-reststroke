@@ -486,7 +486,8 @@
   overflow-wrap: anywhere;
 }
 
-.reststroke-inbox .reststroke-table-box {
+.reststroke-inbox .reststroke-table-box,
+.reststroke-admin .reststroke-table-box {
   overflow-x: auto;
 }
 
@@ -498,11 +499,13 @@
   overflow-wrap: normal;
 }
 
-.reststroke-inbox .reststroke-earlier-calls {
+.reststroke-inbox .reststroke-earlier-calls,
+.reststroke-admin .reststroke-earlier-calls {
   min-width: 600px;
 }
 
-.reststroke-inbox .reststroke-earlier-refusals {
+.reststroke-inbox .reststroke-earlier-refusals,
+.reststroke-admin .reststroke-earlier-refusals {
   min-width: 480px;
 }
 
@@ -510,8 +513,17 @@
 .reststroke-inbox .reststroke-earlier-calls td,
 .reststroke-inbox .reststroke-earlier-refusals th,
 .reststroke-inbox .reststroke-earlier-refusals td:first-child,
-.reststroke-inbox .reststroke-facts th {
+.reststroke-inbox .reststroke-facts th,
+.reststroke-admin .reststroke-earlier-calls th,
+.reststroke-admin .reststroke-earlier-calls td,
+.reststroke-admin .reststroke-earlier-refusals th,
+.reststroke-admin .reststroke-earlier-refusals td:first-child {
   overflow-wrap: break-word;
+}
+
+.reststroke-admin textarea {
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 @media (max-width: 40rem) {
