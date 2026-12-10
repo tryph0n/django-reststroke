@@ -66,6 +66,15 @@ demo = [
 spikes = [
     "pydantic-ai-slim>=2.68,<3",
 ]
+# The runnable LangGraph agent example (examples/, tested in the CI). A group,
+# not an extra and not in dev: the package does not publish it, and the core
+# imports no agent framework. No `langchain`: the MCP tools of LangChain send
+# no `_meta`, which the gate requires. Run the example with
+# `uv run --group example`.
+example = [
+    "langgraph>=1.3,<2",
+    "langchain-core>=1.8,<2",
+]
 dev = [
     { include-group = "demo" },
     "pytest>=9.2.0",
