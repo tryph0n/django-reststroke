@@ -496,3 +496,34 @@
 .reststroke-inbox .reststroke-calls thead th {
   overflow-wrap: normal;
 }
+
+.reststroke-inbox .reststroke-earlier-calls {
+  min-width: 600px;
+}
+
+.reststroke-inbox .reststroke-earlier-refusals {
+  min-width: 480px;
+}
+
+.reststroke-inbox .reststroke-earlier-calls th,
+.reststroke-inbox .reststroke-earlier-calls td,
+.reststroke-inbox .reststroke-earlier-refusals th,
+.reststroke-inbox .reststroke-earlier-refusals td:first-child,
+.reststroke-inbox .reststroke-facts th {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 40rem) {
+  .reststroke-inbox .reststroke-facts,
+  .reststroke-inbox .reststroke-facts tbody,
+  .reststroke-inbox .reststroke-facts tr,
+  .reststroke-inbox .reststroke-facts th,
+  .reststroke-inbox .reststroke-facts td {
+    display: block;
+  }
+
+  .reststroke-inbox .reststroke-facts th {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
