@@ -57,7 +57,7 @@ class Workers:
         unexpected = [
             (thread.name, outcome)
             for thread, outcome in zip(self._threads, self._outcomes, strict=True)
-            if isinstance(outcome, Exception)
+            if isinstance(outcome, BaseException)
             and not isinstance(outcome, self._expected)
         ]
         if unexpected:

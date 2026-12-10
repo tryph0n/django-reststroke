@@ -20,10 +20,16 @@ def test_a_worker_that_hangs_past_the_timeout_fails_the_helper():
     assert ended.wait(timeout=10)
 
 
-def test_a_worker_that_raises_fails_the_helper():
-    def fail():
-        raise ValueError("no race")
+def raise_value_error():
+    raise ValueError("no race")
 
+
+def call_pytest_fail():
+    pytest.fail("no race")
+
+
+@pytest.mark.parametrize("fail", [raise_value_error, call_pytest_fail])
+def test_a_worker_that_raises_fails_the_helper(fail):
     with pytest.raises(AssertionError, match="no race"):
         run_threads(lambda: 1, fail)
 
