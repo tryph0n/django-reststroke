@@ -98,6 +98,10 @@
   color: var(--reststroke-muted);
 }
 
+.reststroke-inbox .reststroke-account-name {
+  overflow-wrap: anywhere;
+}
+
 .reststroke-inbox .reststroke-account form {
   margin: 0;
 }
