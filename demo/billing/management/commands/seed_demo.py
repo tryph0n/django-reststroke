@@ -16,6 +16,7 @@ from billing.demo_data import (
     AGENT_KEY,
     AGENT_PURPOSE,
     CALLERS_GROUP,
+    COMPANY_DOMAIN,
     CUSTOMERS,
     GROUP_PERMISSIONS,
     GROUPS,
@@ -37,6 +38,7 @@ from billing.demo_data import (
 )
 from billing.demo_history import write_history
 from billing.models import Customer, Invoice
+from billing.notifications import muted
 from reststroke.agent_lists import one_change
 from reststroke.models import (
     Agent,
@@ -83,11 +85,17 @@ class Command(BaseCommand):
         "avec un budget est créée de nouveau : son budget repart de zéro."
     )
 
+    def handle(self, *args: Any, **options: Any) -> None:
+        # The history of calls is not news: the load sends no message. The
+        # commit of the load runs the receivers, so they stay off until it ends.
+        with muted():
+            self.load(**options)
+
     # One change of the agent lists: a person whom a new run puts back in
     # another group of the list keeps their open calls (#267).
     @transaction.atomic
     @one_change()
-    def handle(self, *args: Any, **options: Any) -> None:
+    def load(self, **options: Any) -> None:
         # All the definitions are read before the writes: asyncio.run() fails
         # in a thread that runs an event loop, and the ORM refuses calls from
         # an async context.
@@ -115,6 +123,7 @@ class Command(BaseCommand):
                 username=username,
                 defaults={
                     "password": password,
+                    "email": f"{username}{COMPANY_DOMAIN}",
                     "is_active": True,
                     "is_staff": username in STAFF,
                     "is_superuser": False,
