@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 14:21+0000\n"
+"POT-Creation-Date: 2026-12-10 10:59+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -581,6 +581,16 @@ msgstr ""
 "Un outil marqué « envoie des données à l’extérieur » ne peut pas avoir de "
 "règle « Accepter »."
 
+msgid "what to check"
+msgstr "à vérifier"
+
+msgid ""
+"What to check before you accept a call to a tool of this kind. The person "
+"who decides a call reads it."
+msgstr ""
+"Ce qu’il faut vérifier avant d’accepter un appel à un outil de ce type. La "
+"personne qui décide d’un appel le lit."
+
 msgid "A kind of work with this name exists."
 msgstr "Un type de travail porte déjà ce nom."
 
@@ -602,6 +612,13 @@ msgid ""
 msgstr ""
 "Un appel à un outil marqué ne passe jamais par une règle « Accepter » : une "
 "personne le décide, sauf si une règle « Refuser » le refuse."
+
+msgid ""
+"What to check before you accept a call to this tool. The person who decides "
+"a call reads it."
+msgstr ""
+"Ce qu’il faut vérifier avant d’accepter un appel à cet outil. La personne "
+"qui décide d’un appel le lit."
 
 msgid "definition served"
 msgstr "définition servie"
@@ -1125,6 +1142,18 @@ msgstr "Aucun rôle n’est écrit pour cet agent."
 
 msgid "This agent has no contact group."
 msgstr "Cet agent n’a pas de groupe de contact."
+
+msgid "what to check for the tool"
+msgstr "à vérifier pour l’outil"
+
+msgid "No text says what to check for this tool."
+msgstr "Aucun texte ne dit quoi vérifier pour cet outil."
+
+msgid "what to check for the kind of work"
+msgstr "à vérifier pour le type de travail"
+
+msgid "No text says what to check for this kind of work."
+msgstr "Aucun texte ne dit quoi vérifier pour ce type de travail."
 
 msgid "Tool list of the agent"
 msgstr "Liste d’outils de l’agent"

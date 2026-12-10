@@ -436,6 +436,14 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("name", models.CharField(max_length=100, verbose_name="name")),
+                (
+                    "what_to_check",
+                    models.TextField(
+                        blank=True,
+                        help_text="What to check before you accept a call to a tool of this kind. The person who decides a call reads it.",
+                        verbose_name="what to check",
+                    ),
+                ),
             ],
             options={
                 "verbose_name": "kind of work",
@@ -724,6 +732,14 @@ class Migration(migrations.Migration):
                         related_name="tools",
                         to="reststroke.kindofwork",
                         verbose_name="kind of work",
+                    ),
+                ),
+                (
+                    "what_to_check",
+                    models.TextField(
+                        blank=True,
+                        help_text="What to check before you accept a call to this tool. The person who decides a call reads it.",
+                        verbose_name="what to check",
                     ),
                 ),
             ],

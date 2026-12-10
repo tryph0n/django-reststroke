@@ -22,9 +22,22 @@ class KindOfWork(models.Model):
     deleted (``PROTECT``): a delete would move the tools to "no kind" with no
     person choosing it. A rename is allowed, and it changes the name that each
     tool shows.
+
+    The optional ``what_to_check`` says what to check before accepting a call to
+    a tool of this kind (#467). An administrator writes it in the admin and no
+    route of the gate sets it. It is for display: a change of it lets no rule
+    apply and has no record of its own.
     """
 
     name = models.CharField(_("name"), max_length=100)
+    what_to_check = models.TextField(
+        _("what to check"),
+        blank=True,
+        help_text=_(
+            "What to check before you accept a call to a tool of this kind. "
+            "The person who decides a call reads it."
+        ),
+    )
 
     class Meta:
         constraints = (
@@ -58,6 +71,11 @@ class Tool(models.Model):
     has "no kind". It is for display and grouping (#446): a change of the kind
     does not make the tool to review, because the kind is no part of the
     definition, and it has no record of its own, because it lets no rule apply.
+
+    The optional ``what_to_check`` says what to check before accepting a call to
+    this tool (#467). It is for display, with the same rules as the kind: an
+    administrator writes it, no route of the gate sets it, and a change of it
+    does not make the tool to review.
     """
 
     server = models.CharField(_("server"), max_length=255)
@@ -82,6 +100,14 @@ class Tool(models.Model):
         on_delete=models.PROTECT,
         related_name="tools",
         verbose_name=_("kind of work"),
+    )
+    what_to_check = models.TextField(
+        _("what to check"),
+        blank=True,
+        help_text=_(
+            "What to check before you accept a call to this tool. "
+            "The person who decides a call reads it."
+        ),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
     # What the tool server serves for the tool, as the gate last reported it,

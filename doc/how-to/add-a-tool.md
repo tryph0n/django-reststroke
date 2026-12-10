@@ -54,6 +54,8 @@ Each change of the mark is recorded with its actor, in a {py:class}`reststroke.m
 
 An administrator writes the kinds of work (for example "Fetch data" or "Pay") in the admin, with the model permissions on {py:class}`reststroke.models.KindOfWork`, and sets the kind of the tool on its admin page, under the same two conditions as the mark. A kind gives no right and changes no answer of the gate, and a change of the kind does not make the tool "to review". A tool with no kind shows under "No kind": the filter "No kind" of the tool list finds the tools that nobody sorted yet, such as a new action of a tool server. A kind that a tool has cannot be deleted.
 
+Each of the tool and the kind also has a text "What to check", for the person who decides a call: the criteria to apply before accepting a call to this tool or to a tool of this kind. An administrator writes the text of a tool on its admin page, under the same two conditions as the mark, and the text of a kind on the page of the kind, with the model permissions on kinds. The decision view shows the text of the tool of the call and the text of the kind that the call has (not the current kind of the tool), each tagged "Written by an administrator". No route of the gate sets them, and nothing fills them from the definition that the tool server serves, because that definition is untrusted. A change of a text does not make the tool "to review".
+
 ## 5. Review the tool
 
 On each `tools/list`, the gate reports the definition of each tool to reststroke. A new or changed definition makes the tool "to review" ({py:attr}`reststroke.models.Tool.to_review`). While it is to review, no "accept" rule applies to it.
