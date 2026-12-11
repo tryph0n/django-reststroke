@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from arrival_requests import arrival_answer, post_forward
 from django.core.management import call_command
+from django.db import DatabaseError
 from django.urls import reverse
 from gate_keys import gate_client
 from race_threads import start_threads
@@ -15,7 +16,7 @@ from tools import person, search_tool
 
 from reststroke.calls import outcomes
 from reststroke.calls.decisions import decide
-from reststroke.models import Call, Decision, Rule
+from reststroke.models import AuditEntry, Call, Decision, Rule
 from reststroke.statuses import CallStatus
 from reststroke.utils import strict_json
 
@@ -72,7 +73,61 @@ def test_the_reported_outcome_of_a_forwarded_call_is_stored_once(gate, tool):
     assert again.json() == NOT_OPEN
     call.refresh_from_db()
     assert (call.status, call.outcome) == (CallStatus.FORWARDED, "succeeded")
+    assert call.audit_entries.count() == entries + 1
+
+
+@pytest.mark.parametrize("outcome", ["succeeded", "failed"])
+def test_a_reported_outcome_writes_one_entry_that_names_it(gate, tool, outcome):
+    call = forwarded(gate, tool)
+    forward = call.audit_entries.get(old_status=CallStatus.ACCEPTED)
+
+    assert report(gate, call.pk, outcome).status_code == 200
+
+    entry = call.audit_entries.get(reason_code=f"outcome_{outcome}")
+    assert (entry.old_status, entry.new_status) == ("forwarded", "forwarded")
+    assert entry.actor is None
+    assert entry.fingerprint == forward.fingerprint
+
+
+def test_an_audit_entry_that_cannot_be_written_cancels_the_reported_outcome(
+    gate, tool, monkeypatch
+):
+    call = forwarded(gate, tool)
+    entries = call.audit_entries.count()
+
+    def failing(self, *args, **kwargs):
+        raise DatabaseError("audit entry refused")
+
+    monkeypatch.setattr(AuditEntry, "save", failing)
+    with pytest.raises(DatabaseError):
+        report(gate, call.pk, "succeeded")
+    monkeypatch.undo()
+
+    call.refresh_from_db()
+    assert call.outcome == ""
     assert call.audit_entries.count() == entries
+    assert report(gate, call.pk, "succeeded").status_code == 200
+
+
+def test_an_audit_entry_that_cannot_be_written_cancels_the_unknown_outcomes(
+    gate, tool, settings, monkeypatch
+):
+    settings.RESTSTROKE_OUTCOME_SECONDS = 0
+    call = forwarded(gate, tool)
+    entries = call.audit_entries.count()
+
+    def failing(self, *args, **kwargs):
+        raise DatabaseError("audit entry refused")
+
+    monkeypatch.setattr(AuditEntry, "save", failing)
+    with pytest.raises(DatabaseError):
+        outcomes.give_unknown_outcomes()
+    monkeypatch.undo()
+
+    call.refresh_from_db()
+    assert call.outcome == ""
+    assert call.audit_entries.count() == entries
+    assert outcomes.give_unknown_outcomes() == 1
 
 
 @pytest.mark.parametrize("decision", [Decision.Outcome.ACCEPTED])
@@ -114,12 +169,16 @@ def test_a_forwarded_call_with_no_report_within_the_delay_gets_unknown(
     on_time.refresh_from_db()
     assert (late.status, late.outcome) == (CallStatus.FORWARDED, "unknown")
     assert on_time.outcome == ""
+    entry = late.audit_entries.get(reason_code="outcome_unknown")
+    assert (entry.old_status, entry.new_status) == ("forwarded", "forwarded")
+    assert not on_time.audit_entries.filter(reason_code="outcome_unknown").exists()
     assert report(gate, late.pk, "failed").json() == NOT_OPEN
     assert report(gate, on_time.pk, "failed").status_code == 200
     assert run_pass() == "Expired calls: 0, unknown outcomes: 0\n"
     late.refresh_from_db()
     on_time.refresh_from_db()
     assert (late.outcome, on_time.outcome) == ("unknown", "failed")
+    assert late.audit_entries.filter(reason_code="outcome_unknown").count() == 1
 
 
 REFUSED_REPORTS = {

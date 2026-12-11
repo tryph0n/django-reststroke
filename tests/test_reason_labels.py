@@ -8,7 +8,7 @@ from django.utils.html import escape
 from tools import person
 
 from reststroke import rights
-from reststroke.calls import arrivals, decisions
+from reststroke.calls import arrivals, decisions, outcomes
 from reststroke.calls.arrivals import receive_call
 from reststroke.models import (
     AgentSession,
@@ -53,7 +53,7 @@ def call():
 
 
 def stored_codes():
-    modules = (arrivals, decisions, rights, evaluation, declaration)
+    modules = (arrivals, decisions, outcomes, rights, evaluation, declaration)
     return {
         value
         for module in modules

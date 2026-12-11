@@ -25,12 +25,21 @@ from reststroke.calls.decisions import (
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
 )
+from reststroke.calls.outcomes import (
+    OUTCOME_FAILED,
+    OUTCOME_SUCCEEDED,
+    OUTCOME_UNKNOWN,
+)
 from reststroke.rights import (
+    CALL_RIGHT_FROM_DECISION_RIGHT,
     DECLARATION_CHANGED,
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
     REQUESTER_RIGHT_LOST,
+    SUPERUSER_ONLY_CALL_RIGHT,
+    SUPERUSER_ONLY_DECISION,
+    SUPERUSER_ONLY_TARGET,
     TARGET_NOT_DECLARED,
     TARGET_NOT_FOUND,
     TARGET_NOT_VISIBLE,
@@ -105,6 +114,24 @@ REASON_LABELS = {
         "The arguments of the call no longer match the declaration of the tool"
     ),
     REQUESTER_RIGHT_LOST: _("The requester lost the right to make calls to the tool"),
+    OUTCOME_SUCCEEDED: _("Outcome reported by the gate: succeeded"),
+    OUTCOME_FAILED: _("Outcome reported by the gate: failed"),
+    OUTCOME_UNKNOWN: _("No outcome reported within the delay: unknown"),
+    SUPERUSER_ONLY_CALL_RIGHT: _(
+        "Only the superuser status gave the requester the right to make calls to "
+        "the tool"
+    ),
+    CALL_RIGHT_FROM_DECISION_RIGHT: _(
+        "The requester had the right to make calls to the tool only from the right "
+        "to decide them"
+    ),
+    SUPERUSER_ONLY_DECISION: _(
+        "Only the superuser status gave the person who decided the right to decide "
+        "the call"
+    ),
+    SUPERUSER_ONLY_TARGET: _(
+        "Only the superuser status let the requester see the targets of the call"
+    ),
 }
 
 

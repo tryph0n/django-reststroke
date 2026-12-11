@@ -1,10 +1,13 @@
 """The rights of the people to decide the calls to a tool and to write its rules."""
 
+import copy
+import logging
 from collections.abc import Callable, Mapping
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
+from django.db import transaction
 from django.db.models import QuerySet
 from django.utils.module_loading import import_string
 
@@ -19,6 +22,8 @@ from reststroke.models import (
     Tool,
 )
 from reststroke.utils.declaration import target_values
+
+logger = logging.getLogger(__name__)
 
 # A call names a record that exists and that the requester cannot see.
 TARGET_NOT_VISIBLE = "target_not_visible"
@@ -40,6 +45,22 @@ DECLARATION_CHANGED = "declaration_changed"
 # The requester of a call within their rights lost the right to make calls to
 # the tool after the acceptance.
 REQUESTER_RIGHT_LOST = "requester_right_lost"
+
+# The codes below are facts that an audit entry keeps, not refusals: the rights
+# and the superuser status of a user can change later, so the facts of a step
+# cannot be found again from the rights of today (#44).
+# Only the superuser status gave the requester the right to make calls to the
+# tool: without it, the call was above their rights.
+SUPERUSER_ONLY_CALL_RIGHT = "superuser_only_call_right"
+# The requester had the right to make calls to the tool only from the right to
+# decide them (``can_make_call()``), with no ``CallRight``.
+CALL_RIGHT_FROM_DECISION_RIGHT = "call_right_from_decision_right"
+# Only the superuser status gave the person who decided the call the right to
+# decide it.
+SUPERUSER_ONLY_DECISION = "superuser_only_decision"
+# Only the superuser status let the requester see the targets of the call: the
+# function of the host refuses them to the requester without it.
+SUPERUSER_ONLY_TARGET = "superuser_only_target"
 
 
 def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
@@ -140,6 +161,55 @@ def can_make_call(user: AbstractUser, tool: Tool) -> bool:
     return CallRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
 
 
+def _without_superuser(user: AbstractUser) -> AbstractUser:
+    """Return a copy of the user without the superuser status, for a check.
+
+    The copy is shallow (``copy.copy()``): the user object and the database do
+    not change. Its methods, such as ``has_perm()``, and a function of the host
+    that filters a query by it see ``is_superuser`` False. The caches of the
+    user that a superuser fills, the permissions (the ``_perm_cache``
+    attributes of Django's ``ModelBackend``) and the prefetched relations, are
+    not copied, so the copy reads them again.
+    """
+    without = copy.copy(user)
+    without.is_superuser = False
+    for name in list(vars(without)):
+        if name.endswith("_perm_cache") or name == "_prefetched_objects_cache":
+            delattr(without, name)
+    return without
+
+
+def call_right_and_fact(user: AbstractUser, tool: Tool) -> tuple[bool, str | None]:
+    """Return whether the user can make calls to the tool, and the audit fact.
+
+    The answer is the one of ``can_make_call()``. The fact comes from the same
+    reads, so a right that changes between two reads cannot give a fact that
+    the answer does not hold (#44). A ``CallRight`` of one of the groups of the
+    user gives no fact. Else the same check for the user without the superuser
+    status tells where the right came from: ``CALL_RIGHT_FROM_DECISION_RIGHT``
+    when the right to decide gives it, ``SUPERUSER_ONLY_CALL_RIGHT`` when only
+    the superuser status does. A user with no right gets no fact. The database
+    is read at each call: no cache.
+
+    Args:
+        user: The requester.
+        tool: The tool of the call.
+
+    Returns:
+        True and the fact code or None when the user can make calls to the
+        tool, else False and None.
+    """
+    if not user.is_active:
+        return False, None
+    if CallRight.objects.filter(tool=tool, group__in=user.groups.all()).exists():
+        return True, None
+    if can_decide(_without_superuser(user), tool):
+        return True, CALL_RIGHT_FROM_DECISION_RIGHT
+    if user.is_superuser:
+        return True, SUPERUSER_ONLY_CALL_RIGHT
+    return False, None
+
+
 def agent_has_right(agent: Agent, tool: Tool) -> bool:
     """Return whether the agent has the right to call the tool."""
     return AgentToolRight.objects.filter(agent=agent, tool=tool).exists()
@@ -182,6 +252,38 @@ def target_refusal(
     return None
 
 
+def target_fact(
+    user: AbstractUser, tool: Tool, arguments: Mapping[str, object]
+) -> str | None:
+    """Return the fact that the audit keeps about the targets that the user sees.
+
+    The user must see each target (``target_refusal()`` gives None). For a
+    superuser, the same check runs again for a copy of the user without the
+    superuser status, so the function of the host runs twice:
+    ``SUPERUSER_ONLY_TARGET`` when this check refuses, else None. An error of
+    the function in this second run counts as a refusal, because the same
+    error for a user without the status stops the step. It does not change the
+    answer of the first check: it runs in a savepoint, and a log line gives the
+    tool and the type of the error.
+    """
+    if not user.is_superuser:
+        return None
+    try:
+        with transaction.atomic():
+            refusal = target_refusal(_without_superuser(user), tool, arguments)
+    # Any error of the function of the host is a refusal.
+    except Exception as error:  # noqa: BLE001
+        logger.warning(
+            "the target function of %s raised %s for the requester without the "
+            "superuser status: the audit keeps %s",
+            tool,
+            type(error).__name__,
+            SUPERUSER_ONLY_TARGET,
+        )
+        return SUPERUSER_ONLY_TARGET
+    return None if refusal is None else SUPERUSER_ONLY_TARGET
+
+
 def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:
     """Return whether the user may decide their own call to the tool.
 
@@ -216,6 +318,22 @@ def decision_refusal(user: AbstractUser, call: Call) -> str | None:
             return OWN_CALL_ABOVE_RIGHTS
         if not can_decide_own_call(user, call.tool):
             return OWN_CALL_RESERVED
+    return None
+
+
+def decision_fact(user: AbstractUser, call: Call) -> str | None:
+    """Return the fact that the audit keeps about the right of the user to decide.
+
+    The user must be allowed to decide the call (``decision_refusal()`` gives
+    None). ``SUPERUSER_ONLY_DECISION`` when the same check for the user without
+    the superuser status bars them, else None. The database is read at each
+    call: no cache.
+    """
+    if (
+        user.is_superuser
+        and decision_refusal(_without_superuser(user), call) is not None
+    ):
+        return SUPERUSER_ONLY_DECISION
     return None
 
 

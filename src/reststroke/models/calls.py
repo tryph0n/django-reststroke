@@ -1,8 +1,9 @@
+import logging
 from collections.abc import Iterable
 from typing import Any
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -15,6 +16,8 @@ from reststroke.statuses import (
     CallStatus,
 )
 from reststroke.utils.fingerprint import compute_fingerprint
+
+logger = logging.getLogger("reststroke.transitions")
 
 
 class Call(_StatusModel):
@@ -222,12 +225,30 @@ class Decision(models.Model):
 class AuditEntry(_AppendOnlyModel):
     """An entry of the audit: the proof of a status change of a call, or of a refused decision.
 
-    It is also the record of what a rule in observation would have given (#194).
-
+    It is also the record of what a rule in observation would have given (#194),
+    and of the outcome of a forwarded call (#44): the status stays "forwarded" and
+    the reason code names the outcome. It also keeps a fact about the rights of
+    a step that the rights of a later day cannot give again (#44): its status
+    stays the one of the step, and its reason code says that only the superuser
+    status allowed a check of the step (the right to make or to decide the
+    call, or the sight of its targets), or that the requester had the right to
+    make the call only from the right to decide (``reststroke.rights``).
 
     Entries are only added: the model refuses a change and a deletion.
     An entry cites a call and a user by reference and copies no
     content. PROTECT keeps the entries when a call or a user is deleted.
+
+    ``requester``, ``origin_reference`` and ``rights_class`` are copies of the
+    values of the call, taken when the entry is added (#44): they stay true if
+    the call changes, and they let the entries answer who requested, which
+    request in the AI tool, and whether the call was within the rights of the
+    requester, without reading the call.
+
+    An entry whose status changes (the arrival, the decision, the forward, the
+    expiry, the stop of an agent) also writes one log line on the logger
+    ``reststroke.transitions`` (#45), only when the transaction that holds the
+    entry is stored: a step that is cancelled writes no line. The line holds
+    identifiers and codes only.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
@@ -236,6 +257,22 @@ class AuditEntry(_AppendOnlyModel):
         on_delete=models.PROTECT,
         related_name="audit_entries",
         verbose_name=_("call"),
+    )
+    # The next three are set from the call when the entry is added, never given
+    # by the caller (``save()``).
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_audit_entries_as_requester",
+        verbose_name=_("requester"),
+    )
+    origin_reference = models.CharField(_("origin reference"), max_length=255)
+    # Empty for a call refused before it is classed, as ``Call.rights_class``.
+    rights_class = models.CharField(
+        _("class of the call"),
+        max_length=16,
+        choices=Call.RightsClass,
+        blank=True,
     )
     # Empty when a rule or reststroke acts.
     actor = models.ForeignKey(
@@ -263,3 +300,27 @@ class AuditEntry(_AppendOnlyModel):
 
     def __str__(self) -> str:
         return f"#{self.pk}"
+
+    def save(self, **kwargs: Any) -> None:
+        """Copy the requester, origin reference and class from the call, then insert."""
+        if self._state.adding:
+            self.requester_id = self.call.requester_id
+            self.origin_reference = self.call.origin_reference
+            self.rights_class = self.call.rights_class
+        adding = self._state.adding
+        super().save(**kwargs)
+        if adding and self.old_status != self.new_status:
+            transaction.on_commit(self._log_transition)
+
+    def _log_transition(self) -> None:
+        """Write the log line of the transition: identifiers and codes only."""
+        logger.info(
+            "call %s: %s -> %s, reason=%s actor=%s rule=%s rule_version=%s",
+            self.call_id,
+            self.old_status or "(new)",
+            self.new_status,
+            self.reason_code or "-",
+            self.actor_id or "-",
+            self.rule or "-",
+            self.rule_version if self.rule_version is not None else "-",
+        )

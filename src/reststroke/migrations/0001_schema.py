@@ -327,6 +327,22 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "origin_reference",
+                    models.CharField(max_length=255, verbose_name="origin reference"),
+                ),
+                (
+                    "rights_class",
+                    models.CharField(
+                        blank=True,
+                        choices=[
+                            ("within_rights", "Within the rights of the requester"),
+                            ("above_rights", "Above the rights of the requester"),
+                        ],
+                        max_length=16,
+                        verbose_name="class of the call",
+                    ),
+                ),
+                (
                     "actor",
                     models.ForeignKey(
                         blank=True,
@@ -344,6 +360,15 @@ class Migration(migrations.Migration):
                         related_name="audit_entries",
                         to="reststroke.call",
                         verbose_name="call",
+                    ),
+                ),
+                (
+                    "requester",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_audit_entries_as_requester",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="requester",
                     ),
                 ),
             ],

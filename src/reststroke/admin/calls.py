@@ -138,6 +138,9 @@ class AuditEntryInline(admin.TabularInline):
     model = AuditEntry
     fields = (
         "created_at",
+        "requester",
+        "origin_reference",
+        "rights_class",
         "actor",
         "rule",
         "rule_version",

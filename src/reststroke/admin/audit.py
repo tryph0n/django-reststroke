@@ -48,6 +48,9 @@ class AuditEntryAdmin(_ReadOnlyAdmin):
         "__str__",
         "created_at",
         "call",
+        "requester",
+        "origin_reference",
+        "rights_class",
         "actor",
         "rule",
         "rule_version",
@@ -55,8 +58,8 @@ class AuditEntryAdmin(_ReadOnlyAdmin):
         "new_status",
         "shown_reason_code",
     )
-    list_filter = ("new_status", ReasonCodeFilter, "created_at")
-    list_select_related = ("call", "actor")
+    list_filter = ("new_status", ReasonCodeFilter, "rights_class", "created_at")
+    list_select_related = ("call", "requester", "actor")
     exclude = ("reason_code",)
     readonly_fields = ("shown_reason_code",)
 
