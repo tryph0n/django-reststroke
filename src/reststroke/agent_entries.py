@@ -16,7 +16,8 @@ def save_agent(agent: Agent, actor: AbstractBaseUser) -> None:
     The stored flag is read under a lock on the row, in the transaction of the
     save: two persons who stop the same agent at the same time read it one
     after the other, so only the first one changes it and writes a record. The
-    form cannot tell, because it compares with the page that the person loaded.
+    form cannot tell, because it compares with a read of the row that takes no
+    lock, so two saves at the same time would both see a change.
     The record and the refusal of the open calls (``Agent.save()``) are in the
     same transaction, so a failed record cancels the stop. A new agent has no
     stored row and writes no record.

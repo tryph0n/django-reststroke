@@ -5,7 +5,8 @@ The admin of a right writes the records of an addition and of a change itself
 right, the action "delete selected", and a cascade (the right goes with its
 group or its tool). They all end in a ``post_delete`` signal of the right, so
 one receiver writes the record of each removal, and no path writes a second
-one. The admin paths tell the receiver who acts with ``acting_as()``; a cascade
+one. A ``pre_delete`` receiver locks the row first, so two deletes of one right
+at the same time write one record. The admin paths tell the receiver who acts with ``acting_as()``; a cascade
 has no person, because reststroke does not know who deleted the group or the
 tool.
 """
@@ -16,7 +17,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from django.contrib.auth.models import AbstractBaseUser
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, pre_delete
 
 from reststroke.models import DecisionRight, DecisionRightEntry, OwnCallRight
 
@@ -69,15 +70,35 @@ def record_right(
     )
 
 
+def _right_locked(
+    sender: type, instance: DecisionRight | OwnCallRight, **kwargs: Any
+) -> None:
+    """Lock the row of a right before its delete, and note whether it still exists.
+
+    The Collector sends ``post_delete`` even when the DELETE removed no row, so
+    two deletes of one right at the same time would both write a record. The
+    second one waits here for the first one, finds no row and writes none.
+    """
+    rows = sender.objects.select_for_update().filter(pk=instance.pk)
+    instance.still_stored = bool(list(rows.values_list("pk", flat=True)))
+
+
 def _right_removed(
     sender: type, instance: DecisionRight | OwnCallRight, origin: Any, **kwargs: Any
 ) -> None:
     """Record the removal of a right, with the person of ``acting_as()`` if any."""
+    if not instance.still_stored:
+        return
     direct = isinstance(origin, sender) or getattr(origin, "model", None) is sender
     record_right(instance, granted=False, actor=current_actor(), keep_links=direct)
 
 
 for _model in _KINDS:
+    pre_delete.connect(
+        _right_locked,
+        sender=_model,
+        dispatch_uid=f"reststroke_right_locked_{_model.__name__}",
+    )
     post_delete.connect(
         _right_removed,
         sender=_model,

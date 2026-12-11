@@ -92,18 +92,24 @@ def run_threads(*targets, timeout=10, names=None, expected=()):
     ).join()
 
 
-def a_connection_waits_for_a_lock():
-    """Return whether another connection waits for a lock that this one holds.
+def a_connection_waits_for_a_lock(connections_waiting=1):
+    """Return whether other connections wait for a lock.
+
+    The test database has no other user, so each wait is for the lock that this
+    connection holds, or for a connection that waits for it.
+
+    Args:
+        connections_waiting: How many connections must wait.
 
     Polls for up to 5 s, so a test proves the wait before it frees the lock.
     """
     with connection.cursor() as cursor:
         for _ in range(500):
             cursor.execute(
-                "SELECT count(*) FROM pg_locks WHERE NOT granted"
-                " AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+                "SELECT count(DISTINCT pid) FROM pg_locks"
+                " WHERE NOT granted AND pid <> pg_backend_pid()"
             )
-            if cursor.fetchone()[0]:
+            if cursor.fetchone()[0] >= connections_waiting:
                 return True
             sleep(0.01)
     return False

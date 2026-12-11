@@ -34,11 +34,21 @@ class _RecordedRightAdmin(admin.ModelAdmin):
     def save_model(
         self, request: HttpRequest, obj: Any, form: ModelForm, change: bool
     ) -> None:
-        """Save the right, and record the grant, or the move to a new pair."""
+        """Save the right, and record the grant, or the move to a new pair.
+
+        The stored pair is read under a lock on the row, on every change, and a
+        record is written when it differs from the saved one: two requests on
+        the same right at the same time read the pair one after the other, so
+        the second one removes the pair that the first one granted. The read has no
+        join: after a wait, PostgreSQL would check a join again with the row that
+        the first request changed, and would drop the row.
+        """
         with transaction.atomic():
             old = None
-            if change and {"tool", "group"} & set(form.changed_data):
-                old = type(obj).objects.select_related("tool", "group").get(pk=obj.pk)
+            if change:
+                stored = type(obj).objects.select_for_update(no_key=True).get(pk=obj.pk)
+                if (stored.tool_id, stored.group_id) != (obj.tool_id, obj.group_id):
+                    old = stored
             super().save_model(request, obj, form, change)
             if old is not None:
                 record_right(old, granted=False, actor=request.user)
