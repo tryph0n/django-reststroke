@@ -39,9 +39,11 @@ An agent framework gives a pause and a yes or no. It does not check the rights o
 The agent sends each tool call to the gate, an MCP gateway that runs apart from Django and holds the keys of your tools. The gate asks your Django project if the call may pass, and sends only an accepted call to its tool ([how it works](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html)).
 
 <details>
-<summary><strong>Diagram:</strong> the path of one tool call, in key mode and in sign-in mode, and the key that each part holds</summary>
+<summary><strong>Diagram:</strong> the path of one tool call, in key mode: a rule decides at once, or the call waits for a person; the key that each part holds</summary>
 
-![Activity diagram of the path of one tool call, in key mode and in sign-in mode, with one lane for each part and the key that each part holds](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-activity.drawio.png)
+![Sequence diagram of the path of one tool call in key mode, with five lifelines (the agent program, the gate, reststroke, the person who decides, the tool server), the key that each part holds, a call that a rule accepts at once and a call that waits for a person, then the call to the tool with the tool key and the result](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-readme.drawio.png)
+
+The [full diagram](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html), with each choice, each error case and sign-in mode, is on the page "How it works".
 
 </details>
 
@@ -55,6 +57,8 @@ Read the [security model](https://django-reststroke.readthedocs.io/en/latest/exp
 <summary>The workflow</summary>
 
 The maintainer sets the plan and shapes each issue with an AI agent, which writes it. The maintainer reads each issue, and each pull request before its merge. One agent builds each issue, a separate agent checks each commit against its issue, and the CI runs the tests and the scans before each merge.
+
+![Activity diagram of the workflow, with one lane for each actor: the maintainer, the agent that writes the issues, the agent that builds, the agent that checks each commit and the CI, and the loops when a check or the CI fails](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/workflow.drawio.png)
 
 </details>
 

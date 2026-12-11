@@ -2,7 +2,7 @@
 
 A pull request that changes how to install, run or check the project also updates this guide and the pages of the documentation site that describe it: the tutorial (`doc/getting-started/tutorial.md`), the install steps (`doc/getting-started/install.md`), the gate how-to (`doc/how-to/gate-and-agent.md`) and the settings (`doc/reference/settings.md`).
 
-A pull request that adds or removes a part, a route between parts or a key holder also updates the diagrams of the path of a tool call: `doc/diagrams/call-path-activity.drawio.png` (`README.md`) and `doc/diagrams/call-path-sequence.drawio.png` (ADR-004, section "Decision"). Each file holds its image and its editable source: open it in draw.io, edit it, and export it as PNG with the option to include a copy of the diagram. Use draw.io 30.2.4 or later: older versions write that copy in a form that strict PNG readers refuse, or cannot read it back.
+A pull request that adds or removes a part, a route between parts or a key holder, or that adds a new key of a part, also updates the diagrams of the path of a tool call: `doc/diagrams/call-path-readme.drawio.png` (`README.md`, section "How a tool call passes"), `doc/diagrams/call-path-activity.drawio.png` (`doc/explanation/how-it-works.md`) and `doc/diagrams/call-path-sequence.drawio.png` (ADR-004, section "Decision"). A pull request that changes the steps of "The workflow" in `README.md` updates `doc/diagrams/workflow.drawio.png`. Each file holds its image and its editable source: open it in draw.io, edit it, and export it as PNG with the option to include a copy of the diagram. Use draw.io 30.2.4 or later: older versions write that copy in a form that strict PNG readers refuse, or cannot read it back.
 
 ## 1. Prerequisites
 
