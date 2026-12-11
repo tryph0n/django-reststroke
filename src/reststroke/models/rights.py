@@ -295,3 +295,48 @@ class GroupMembershipEntry(_AppendOnlyModel):
 
     def __str__(self) -> str:
         return f"#{self.pk}"
+
+
+class PersonStatusEntry(_AppendOnlyModel):
+    """A record that the superuser or active flag of a person was set or cleared (#473).
+
+    An active superuser may decide the calls to every tool, and an inactive
+    person may decide none, so the two flags change who may decide as much as a
+    group does. Records are only added: the model refuses a change and a
+    deletion. ``person`` is the user whose flag changed: PROTECT keeps the
+    record of a user, so the host deactivates or anonymizes the user and does
+    not delete them. ``actor`` is empty when reststroke does not know who acted,
+    as for a change made in code.
+    """
+
+    class Flag(models.TextChoices):
+        """The flag that the record is about."""
+
+        SUPERUSER = "superuser", _("superuser")
+        ACTIVE = "active", _("active")
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_status_entries",
+        verbose_name=_("person"),
+    )
+    flag = models.CharField(_("flag"), max_length=16, choices=Flag.choices)
+    # True when the flag is set, false when it is cleared.
+    is_set = models.BooleanField(_("set"))
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_status_entries_made",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("status entry")
+        verbose_name_plural = _("status entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

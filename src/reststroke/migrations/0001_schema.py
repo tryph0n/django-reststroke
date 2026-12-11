@@ -1487,6 +1487,59 @@ class Migration(migrations.Migration):
                 "ordering": ("created_at", "pk"),
             },
         ),
+        migrations.CreateModel(
+            name="PersonStatusEntry",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="time"
+                    ),
+                ),
+                (
+                    "flag",
+                    models.CharField(
+                        choices=[("superuser", "superuser"), ("active", "active")],
+                        max_length=16,
+                        verbose_name="flag",
+                    ),
+                ),
+                ("is_set", models.BooleanField(verbose_name="set")),
+                (
+                    "actor",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_status_entries_made",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="actor",
+                    ),
+                ),
+                (
+                    "person",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_status_entries",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="person",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "status entry",
+                "verbose_name_plural": "status entries",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
         migrations.AddConstraint(
             model_name="agent",
             constraint=models.UniqueConstraint(

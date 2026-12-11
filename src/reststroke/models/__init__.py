@@ -19,6 +19,7 @@ from reststroke.models.rights import (
     DecisionRightEntry,
     GroupMembershipEntry,
     OwnCallRight,
+    PersonStatusEntry,
     RuleRight,
 )
 from reststroke.models.rules import (
@@ -45,6 +46,7 @@ __all__ = [
     "GroupMembershipEntry",
     "KindOfWork",
     "OwnCallRight",
+    "PersonStatusEntry",
     "Rule",
     "RuleActivation",
     "RuleRight",

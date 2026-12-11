@@ -32,8 +32,17 @@ class OneListChangeAdmin(admin.ModelAdmin):
     (#267). ``one_change()`` checks the lists once, after the last field. The
     page of the agents uses it, and so can the page of the users of a host,
     which changes the groups of a person: the records of the persons added to or
-    removed from a group then hold the person who saved the page (#472).
+    removed from a group (#472), and of the superuser and active flags (#473),
+    then hold the person who saved the page. The flags are saved by
+    ``save_model()``, before the groups, so both methods name the person.
     """
+
+    def save_model(
+        self, request: HttpRequest, obj: Any, form: Any, change: bool
+    ) -> None:
+        """Save the object, with the person who saves named for its records."""
+        with acting_as(request.user):
+            super().save_model(request, obj, form, change)
 
     def save_related(
         self, request: HttpRequest, form: Any, formsets: Any, change: bool

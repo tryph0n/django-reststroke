@@ -13,6 +13,7 @@ from reststroke.models import (
     DecisionRightEntry,
     GroupMembershipEntry,
     OwnCallRight,
+    PersonStatusEntry,
     RuleRight,
 )
 from reststroke.right_entries import acting_as, record_right
@@ -142,4 +143,14 @@ class GroupMembershipEntryAdmin(_ReadOnlyAdmin):
     actions = None
     list_display = ("__str__", "created_at", "person", "group_name", "added", "actor")
     list_filter = ("added", "created_at")
+    list_select_related = ("person", "actor")
+
+
+@admin.register(PersonStatusEntry)
+class PersonStatusEntryAdmin(_ReadOnlyAdmin):
+    """Shows who set or cleared the superuser or active flag of a person."""
+
+    actions = None
+    list_display = ("__str__", "created_at", "person", "flag", "is_set", "actor")
+    list_filter = ("flag", "is_set", "created_at")
     list_select_related = ("person", "actor")

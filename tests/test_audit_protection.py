@@ -16,6 +16,7 @@ from reststroke.models import (
     Call,
     DecisionRightEntry,
     GroupMembershipEntry,
+    PersonStatusEntry,
     RuleActivation,
     RuleVersion,
     Tool,
@@ -32,6 +33,7 @@ MODELS = (
     "toolreview",
     "decisionrightentry",
     "groupmembershipentry",
+    "personstatusentry",
     "agentstateentry",
 )
 
@@ -87,6 +89,9 @@ def rows(db):
         ),
         "groupmembershipentry": GroupMembershipEntry.objects.create(
             person=alice, group=None, group_name="deciders", added=True, actor=bob
+        ),
+        "personstatusentry": PersonStatusEntry.objects.create(
+            person=alice, flag=PersonStatusEntry.Flag.ACTIVE, is_set=False, actor=bob
         ),
         "agentstateentry": AgentStateEntry.objects.create(
             agent=agent, agent_name="helper", is_active=False, actor=alice
