@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 07:58+0000\n"
+"POT-Creation-Date: 2026-12-11 08:41+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -212,6 +212,21 @@ msgstr "session"
 msgid "sessions"
 msgstr "sessions"
 
+msgid "time"
+msgstr "date et heure"
+
+msgid "agent name"
+msgstr "nom de l'agent"
+
+msgid "actor"
+msgstr "acteur"
+
+msgid "agent state entry"
+msgstr "entrée d'état d'agent"
+
+msgid "agent state entries"
+msgstr "entrées d'état d'agent"
+
 msgid "Within the rights of the requester"
 msgstr "Dans les droits du demandeur"
 
@@ -315,12 +330,6 @@ msgstr "empreinte acceptée"
 
 msgid "decisions"
 msgstr "décisions"
-
-msgid "time"
-msgstr "date et heure"
-
-msgid "actor"
-msgstr "acteur"
 
 msgid "old status"
 msgstr "ancien statut"

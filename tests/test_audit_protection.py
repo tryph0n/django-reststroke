@@ -10,6 +10,7 @@ from tools import person
 from reststroke.models import (
     Agent,
     AgentSession,
+    AgentStateEntry,
     AppendOnlyError,
     AuditEntry,
     Call,
@@ -29,6 +30,7 @@ MODELS = (
     "ruleversion",
     "toolreview",
     "decisionrightentry",
+    "agentstateentry",
 )
 
 
@@ -80,6 +82,9 @@ def rows(db):
             group=Group.objects.create(name="deciders"),
             group_name="deciders",
             actor=bob,
+        ),
+        "agentstateentry": AgentStateEntry.objects.create(
+            agent=agent, agent_name="helper", is_active=False, actor=alice
         ),
         "ruleversion": RuleVersion.objects.create(
             rule="1", number=1, effect="accept", author=alice

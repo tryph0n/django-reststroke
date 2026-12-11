@@ -9,7 +9,7 @@ PostgreSQL refuses U+0000 in text and jsonb, and UTF-8 cannot encode a lone
 surrogate: the code that saves text from the model or a tool handles them first.
 """
 
-from reststroke.models.agents import Agent, AgentSession
+from reststroke.models.agents import Agent, AgentSession, AgentStateEntry
 from reststroke.models.base import AppendOnlyError
 from reststroke.models.calls import AuditEntry, Call, Decision
 from reststroke.models.rights import (
@@ -32,6 +32,7 @@ from reststroke.models.tools import KindOfWork, Tool, ToolMarkEntry, ToolReview
 __all__ = [
     "Agent",
     "AgentSession",
+    "AgentStateEntry",
     "AgentToolRight",
     "AppendOnlyError",
     "AuditEntry",

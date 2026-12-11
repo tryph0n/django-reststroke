@@ -1379,6 +1379,55 @@ class Migration(migrations.Migration):
                 "ordering": ("created_at", "pk"),
             },
         ),
+        migrations.CreateModel(
+            name="AgentStateEntry",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="time"
+                    ),
+                ),
+                (
+                    "agent_name",
+                    models.CharField(max_length=255, verbose_name="agent name"),
+                ),
+                ("is_active", models.BooleanField(verbose_name="active")),
+                (
+                    "actor",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_agent_state_entries",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="actor",
+                    ),
+                ),
+                (
+                    "agent",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="state_entries",
+                        to="reststroke.agent",
+                        verbose_name="agent",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "agent state entry",
+                "verbose_name_plural": "agent state entries",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
         migrations.AddConstraint(
             model_name="agent",
             constraint=models.UniqueConstraint(
