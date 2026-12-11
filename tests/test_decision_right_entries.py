@@ -1,6 +1,7 @@
 import pytest
 from django.contrib.auth.models import Group
 from django.db import DatabaseError
+from django.db.models import ProtectedError
 from django.urls import reverse
 
 from reststroke.models import (
@@ -131,3 +132,51 @@ def test_an_error_while_writing_a_record_leaves_the_rights(
         )
     assert DecisionRight.objects.count() == 2
     assert not DecisionRightEntry.objects.exists()
+
+
+def test_a_group_deleted_in_the_admin_removes_its_rights_with_no_person(
+    admin_client, tool, deciders, auditors
+):
+    other = Tool.objects.create(server="docs", name="write")
+    DecisionRight.objects.create(tool=tool, group=deciders)
+    DecisionRight.objects.create(tool=other, group=deciders)
+    OwnCallRight.objects.create(tool=tool, group=deciders)
+    DecisionRight.objects.create(tool=tool, group=auditors)
+
+    admin_client.post(
+        reverse("admin:auth_group_delete", args=[deciders.pk]), {"post": "yes"}
+    )
+
+    assert sorted(entries()) == [
+        ("decide", False, "docs", "search", "deciders", None),
+        ("decide", False, "docs", "write", "deciders", None),
+        ("decide_own", False, "docs", "search", "deciders", None),
+    ]
+    assert [e.group_id for e in DecisionRightEntry.objects.all()] == [None] * 3
+    assert DecisionRight.objects.get().group == auditors
+
+
+def test_a_tool_deleted_takes_its_rights_with_a_record_that_keeps_the_names(
+    tool, deciders
+):
+    DecisionRight.objects.create(tool=tool, group=deciders)
+    OwnCallRight.objects.create(tool=tool, group=deciders)
+
+    tool.delete()
+
+    assert sorted(entries()) == [
+        ("decide", False, "docs", "search", "deciders", None),
+        ("decide_own", False, "docs", "search", "deciders", None),
+    ]
+    assert [e.tool_id for e in DecisionRightEntry.objects.all()] == [None, None]
+
+
+def test_a_user_who_acted_cannot_be_deleted(admin_client, admin_user, tool, deciders):
+    admin_client.post(
+        url(DecisionRight, "add"), {"tool": tool.pk, "group": deciders.pk}
+    )
+
+    with pytest.raises(ProtectedError):
+        admin_user.delete()
+
+    assert DecisionRightEntry.objects.get().actor == admin_user

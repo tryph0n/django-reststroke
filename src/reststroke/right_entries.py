@@ -1,0 +1,80 @@
+"""Write the records of the removals of a right to decide (#470).
+
+The admin of a right writes the records of an addition and of a change itself
+(``reststroke.admin.rights``). A removal has three paths: the delete page of a
+right, the action "delete selected", and a cascade (the right goes with its
+group or its tool). They all end in a ``post_delete`` signal of the right, so
+one receiver writes the record of each removal, and no path writes a second
+one. The admin paths tell the receiver who acts with ``acting_as()``; a cascade
+has no person, because reststroke does not know who deleted the group or the
+tool.
+"""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any
+
+from django.contrib.auth.models import AbstractBaseUser
+from django.db.models.signals import post_delete
+
+from reststroke.models import DecisionRight, DecisionRightEntry, OwnCallRight
+
+_KINDS = {
+    DecisionRight: DecisionRightEntry.Kind.DECIDE,
+    OwnCallRight: DecisionRightEntry.Kind.DECIDE_OWN,
+}
+
+_actor: ContextVar[AbstractBaseUser | None] = ContextVar(
+    "reststroke_right_actor", default=None
+)
+
+
+@contextmanager
+def acting_as(user: AbstractBaseUser) -> Iterator[None]:
+    """Name the person who acts, for the records of the removals inside the block."""
+    token = _actor.set(user)
+    try:
+        yield
+    finally:
+        _actor.reset(token)
+
+
+def record_right(
+    right: DecisionRight | OwnCallRight,
+    granted: bool,
+    actor: AbstractBaseUser | None,
+    keep_links: bool = True,
+) -> None:
+    """Write the record that a right was granted or removed.
+
+    The record copies the names of the tool and the group. ``keep_links`` is
+    false when the tool or the group goes in the same delete: a link to a row
+    that the delete removes would break the foreign key at the commit.
+    """
+    DecisionRightEntry.objects.create(
+        kind=_KINDS[type(right)],
+        granted=granted,
+        tool=right.tool if keep_links else None,
+        server_name=right.tool.server,
+        tool_name=right.tool.name,
+        group=right.group if keep_links else None,
+        group_name=right.group.name,
+        actor=actor,
+    )
+
+
+def _right_removed(
+    sender: type, instance: DecisionRight | OwnCallRight, origin: Any, **kwargs: Any
+) -> None:
+    """Record the removal of a right, with the person of ``acting_as()`` if any."""
+    direct = isinstance(origin, sender) or getattr(origin, "model", None) is sender
+    record_right(instance, granted=False, actor=_actor.get(), keep_links=direct)
+
+
+for _model in _KINDS:
+    post_delete.connect(
+        _right_removed,
+        sender=_model,
+        dispatch_uid=f"reststroke_right_removed_{_model.__name__}",
+    )

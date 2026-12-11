@@ -14,32 +14,20 @@ from reststroke.models import (
     OwnCallRight,
     RuleRight,
 )
+from reststroke.right_entries import acting_as, record_right
 
 
 class _RecordedRightAdmin(admin.ModelAdmin):
     """Write a record for each grant and removal of a right to decide (#470).
 
-    The page of a right saves and deletes through ``save_model()`` and
-    ``delete_model()``, and the action "delete selected" through
-    ``delete_queryset()``, which does not call ``delete()`` of each right. Each
-    path writes its records in the transaction of the change, so an error
-    leaves the right as it was, and each right gets one record. A right that
-    goes with its group or its tool is not on these paths.
+    The page of a right saves through ``save_model()``, which writes the records
+    of an addition and of a change. A removal, on the delete page, in the action
+    "delete selected" (its ``delete_queryset()`` does not call ``delete()`` of
+    each right) or as a cascade, is recorded by the ``post_delete`` receiver of
+    ``reststroke.right_entries``, so no path writes a second record. These paths
+    only name the person with ``acting_as()``. Each record is written in the
+    transaction of the change, so an error leaves the right as it was.
     """
-
-    entry_kind: DecisionRightEntry.Kind
-
-    def _record(self, request: HttpRequest, right: Any, granted: bool) -> None:
-        DecisionRightEntry.objects.create(
-            kind=self.entry_kind,
-            granted=granted,
-            tool=right.tool,
-            server_name=right.tool.server,
-            tool_name=right.tool.name,
-            group=right.group,
-            group_name=right.group.name,
-            actor=request.user,
-        )
 
     def save_model(
         self, request: HttpRequest, obj: Any, form: ModelForm, change: bool
@@ -51,21 +39,18 @@ class _RecordedRightAdmin(admin.ModelAdmin):
                 old = type(obj).objects.select_related("tool", "group").get(pk=obj.pk)
             super().save_model(request, obj, form, change)
             if old is not None:
-                self._record(request, old, granted=False)
+                record_right(old, granted=False, actor=request.user)
             if old is not None or not change:
-                self._record(request, obj, granted=True)
+                record_right(obj, granted=True, actor=request.user)
 
     def delete_model(self, request: HttpRequest, obj: Any) -> None:
-        """Record the removal, then delete the right."""
-        with transaction.atomic():
-            self._record(request, obj, granted=False)
+        """Delete the right; the receiver records the removal with the person."""
+        with transaction.atomic(), acting_as(request.user):
             super().delete_model(request, obj)
 
     def delete_queryset(self, request: HttpRequest, queryset: models.QuerySet) -> None:
-        """Record the removal of each right, then delete them."""
-        with transaction.atomic():
-            for right in queryset.select_related("tool", "group"):
-                self._record(request, right, granted=False)
+        """Delete the rights; the receiver records each removal with the person."""
+        with transaction.atomic(), acting_as(request.user):
             super().delete_queryset(request, queryset)
 
 
@@ -75,8 +60,6 @@ class DecisionRightAdmin(_RecordedRightAdmin):
 
     The standard model permissions control who sets the rights.
     """
-
-    entry_kind = DecisionRightEntry.Kind.DECIDE
 
     fields = ("tool", "group")
     list_display = ("tool", "group", "created_at")
@@ -114,8 +97,6 @@ class OwnCallRightAdmin(_RecordedRightAdmin):
     A tool with at least one row reserves the decision of one's own call to
     these groups. The standard model permissions control who sets the rights.
     """
-
-    entry_kind = DecisionRightEntry.Kind.DECIDE_OWN
 
     fields = ("tool", "group")
     list_display = ("tool", "group", "created_at")
