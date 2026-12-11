@@ -6,9 +6,9 @@ right, the action "delete selected", and a cascade (the right goes with its
 group or its tool). They all end in a ``post_delete`` signal of the right, so
 one receiver writes the record of each removal, and no path writes a second
 one. A ``pre_delete`` receiver locks the row first, so two deletes of one right
-at the same time write one record. The admin paths tell the receiver who acts with ``acting_as()``; a cascade
-has no person, because reststroke does not know who deleted the group or the
-tool.
+at the same time write one record. The admin paths tell the receiver who acts
+with ``acting_as()``; a cascade has no person, because reststroke does not know
+who deleted the group or the tool.
 """
 
 from collections.abc import Iterator

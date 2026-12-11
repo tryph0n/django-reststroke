@@ -30,11 +30,19 @@ def removed_and_granted():
     ]
 
 
+@pytest.mark.parametrize(
+    "second_target",
+    [
+        pytest.param("third", id="another_group"),
+        pytest.param("first", id="the_pair_that_the_page_loaded"),
+    ],
+)
 def test_two_moves_of_one_right_at_the_same_time_remove_the_pair_that_the_other_granted(
-    admin_user, right
+    admin_user, right, second_target
 ):
     second = Group.objects.create(name="second")
     third = Group.objects.create(name="third")
+    targets = {"first": right.group, "third": third}
     url = reverse("admin:reststroke_decisionright_change", args=[right.pk])
 
     first_client = logged_in(admin_user)
@@ -45,19 +53,21 @@ def test_two_moves_of_one_right_at_the_same_time_remove_the_pair_that_the_other_
 
     with transaction.atomic():
         DecisionRight.objects.select_for_update().get(pk=right.pk)
-        workers = start_threads(
-            move_to(first_client, second), move_to(second_client, third), timeout=30
+        first_move = start_threads(move_to(first_client, second), timeout=30)
+        assert a_connection_waits_for_a_lock(connections_waiting=1)
+        second_move = start_threads(
+            move_to(second_client, targets[second_target]), timeout=30
         )
         assert a_connection_waits_for_a_lock(connections_waiting=2)
-    workers.join()
+    first_move.join()
+    second_move.join()
 
-    final = DecisionRight.objects.get().group.name
-    middle = "second" if final == "third" else "third"
+    assert DecisionRight.objects.get().group.name == second_target
     assert removed_and_granted() == [
         (False, "first"),
-        (True, middle),
-        (False, middle),
-        (True, final),
+        (True, "second"),
+        (False, "second"),
+        (True, second_target),
     ]
 
 
