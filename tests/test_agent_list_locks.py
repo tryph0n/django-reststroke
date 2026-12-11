@@ -9,7 +9,7 @@ from django.contrib.auth.models import Group
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from race_threads import run_threads, start_threads
+from race_threads import a_connection_waits_for_a_lock, run_threads, start_threads
 from requesters import make_requester
 from rules import rule_in_force
 from tools import person, search_tool
@@ -332,53 +332,51 @@ def test_two_additions_whose_actors_are_each_other_do_not_deadlock():
     ) == [("bob", "carol"), ("carol", "bob")]
 
 
-def move_on_the_user_page(admin_client, requester, second):
-    response = admin_client.post(
-        reverse("admin:accounts_user_change", args=[requester.pk]),
-        {
-            "username": requester.username,
-            "is_active": "on",
-            "date_joined_0": "2026-01-01",
-            "date_joined_1": "00:00:00",
-            "groups": [second.pk],
-        },
+def leave_and_join_from_the_person(requester, first, second):
+    return (lambda: requester.groups.remove(first)), (
+        lambda: requester.groups.add(second)
     )
-    assert response.status_code == 302
 
 
-def move_with_set_in_a_transaction(admin_client, requester, second):
-    with transaction.atomic():
-        get_user_model().objects.get(pk=requester.pk).groups.set([second])
+def leave_and_join_from_the_group(requester, first, second):
+    return (lambda: first.user_set.clear()), (lambda: second.user_set.add(requester))
 
 
 @pytest.mark.parametrize(
-    ("move", "status"),
-    [
-        (move_on_the_user_page, CallStatus.PENDING),
-        # Outside one_change(), the removal of set() refuses the open call at once.
-        (move_with_set_in_a_transaction, CallStatus.REFUSED),
-    ],
-    ids=["user-page", "set-in-a-transaction"],
+    "steps",
+    [leave_and_join_from_the_person, leave_and_join_from_the_group],
+    ids=["from-the-person", "from-the-group"],
 )
 def test_a_move_between_two_listed_groups_and_an_arrival_above_rights_do_not_deadlock(
-    tool, admin_client, monkeypatch, move, status
+    tool, steps
 ):
-    """The move removes, which locks the agents, and then adds (#472, #267).
+    """The removal locks the agents, and the addition then needs the person (#472).
 
-    The arrival locks the requester, then the agent, so the move has to lock the
-    requester first, and in a mode that the checks of the arrival do not block.
+    The change removes the person from a listed group, then waits until an
+    arrival above the rights has met a lock, then adds the person to another
+    listed group. The arrival locks the person and then the agent, so the change
+    has to lock the person at its removal, before the agent: with the lock
+    taken only at the addition, each waits for the row that the other holds.
     """
     agent = make_agent()
     requester = person("requester")
     first = list_through_the_group(agent, requester)
     second = Group.objects.create(name="second")
     agent.requester_groups.add(second)
-    assert arrive("o-1").status == CallStatus.PENDING
+    leave, join = steps(requester, first, second)
+    left = threading.Event()
 
-    arrived = run_together(
-        monkeypatch, 1.5, lambda: move(admin_client, requester, second)
-    )
+    def change():
+        with transaction.atomic():
+            leave()
+            left.set()
+            assert a_connection_waits_for_a_lock()
+            join()
 
-    assert Call.objects.get(pk=arrived.pk).status == status
+    def arrival():
+        assert left.wait(timeout=10)
+        arrive("o-1")
+
+    run_threads(change, arrival, timeout=30, names=("change", "arrival"))
+
     assert list(requester.groups.all()) == [second]
-    assert first not in requester.groups.all()
