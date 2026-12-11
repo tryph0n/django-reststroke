@@ -13,7 +13,7 @@ from gate_keys import gate_client
 from race_threads import run_threads
 from requesters import make_known
 from rules import rule_in_force
-from tools import allow_decisions, person, search_tool
+from tools import allow_decisions, person, reviewed_tool, search_tool
 
 from reststroke.calls import forwards
 from reststroke.calls.decisions import (
@@ -32,6 +32,7 @@ from reststroke.models import (
 )
 from reststroke.rights import DECLARATION_CHANGED, TARGET_NOT_VISIBLE, TOOL_REMOVED
 from reststroke.statuses import CallStatus
+from reststroke.tools.definitions import store_definitions
 
 pytestmark = pytest.mark.django_db
 
@@ -326,3 +327,111 @@ def test_a_call_held_for_the_tool_list_is_accepted_and_forwarded(
     assert post_forward(call.pk, gate).json()["answer"] == "yes"
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
+
+
+SERVED = {"description": "Finds a text.", "inputSchema": {"type": "object"}}
+TO_REVIEW = "tool_to_review"
+
+
+def rule_accepted_call(gate):
+    rule_in_force(Tool.objects.get(name="search"), Rule.Effect.ACCEPT)
+    call = arrive(gate)
+    assert call.status == CallStatus.ACCEPTED
+    return call
+
+
+def test_a_tool_to_review_refuses_the_forward_of_a_call_that_a_rule_accepted(
+    gate, known
+):
+    call = rule_accepted_call(gate)
+    store_definitions("docs", {"search": SERVED})
+    assert Tool.objects.get(name="search").to_review
+    decisions = call.decisions.count()
+
+    response = post_forward(call.pk, gate)
+
+    assert response.json() == answer(call, "no", TO_REVIEW)
+    assert get_answer(call.pk, gate).json() == answer(call, "no", TO_REVIEW)
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    entry = call.audit_entries.order_by("pk").last()
+    assert (entry.old_status, entry.new_status) == (
+        CallStatus.ACCEPTED,
+        CallStatus.REFUSED,
+    )
+    assert (entry.actor, entry.reason_code) == (None, TO_REVIEW)
+    assert entry.fingerprint == call.compute_fingerprint()
+    assert call.decisions.count() == decisions
+
+
+@pytest.mark.parametrize(
+    ("by_rule", "to_review", "status"),
+    [
+        (False, True, CallStatus.FORWARDED),
+        (True, False, CallStatus.FORWARDED),
+    ],
+    ids=["accepted-by-a-person", "tool-not-to-review"],
+)
+def test_the_review_stops_only_a_call_that_a_rule_accepted(
+    gate, known, decider, by_rule, to_review, status
+):
+    call = rule_accepted_call(gate) if by_rule else accepted_call(gate, decider)
+    if to_review:
+        store_definitions("docs", {"search": SERVED})
+
+    post_forward(call.pk, gate)
+
+    call.refresh_from_db()
+    assert call.status == status
+
+
+visible = {"to": True, "calls": 0}
+
+
+def sees_by_switch(user, target):
+    visible["calls"] += 1
+    return visible["to"]
+
+
+def deactivate_requester(requester):
+    requester.is_active = False
+    requester.save()
+
+
+def hide_the_target(requester):
+    visible["to"] = False
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "host_calls"),
+    [
+        (deactivate_requester, "inactive_requester", 0),
+        (hide_the_target, TO_REVIEW, 0),
+    ],
+    ids=["inactive-requester-first", "review-before-the-target"],
+)
+def test_the_review_check_runs_after_the_requester_and_before_the_targets(
+    gate, settings, change, code, host_calls
+):
+    settings.RESTSTROKE_TARGET_VISIBILITY = {"docs/read": f"{__name__}.sees_by_switch"}
+    visible.update({"to": True, "calls": 0})
+    read = reviewed_tool(
+        server="docs",
+        name="read",
+        sends_data_out=False,
+        arguments={"query": {"type": "string", "target": True}},
+    )
+    requester = make_known(read)
+    rule_in_force(read, Rule.Effect.ACCEPT)
+    call = Call.objects.get(pk=arrival_answer(gate, tool="read")["call"])
+    assert call.status == CallStatus.ACCEPTED
+    store_definitions("docs", {"read": SERVED})
+    change(requester)
+    visible["calls"] = 0
+
+    post_forward(call.pk, gate)
+
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    assert call.audit_entries.order_by("pk").last().reason_code == code
+    assert visible["calls"] == host_calls

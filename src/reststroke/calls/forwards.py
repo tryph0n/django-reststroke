@@ -18,6 +18,7 @@ from reststroke.rights import (
     target_fact,
     target_refusal,
 )
+from reststroke.rules.evaluation import TOOL_TO_REVIEW
 from reststroke.signals import send_call_waiting
 from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.declaration import check_arguments
@@ -32,14 +33,21 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
     (``DECLARATION_CHANGED``), the requester is active (``INACTIVE_REQUESTER``),
     the requester of a call that is not above their rights can still make calls
     to the tool (``REQUESTER_RIGHT_LOST``), the person who accepted can still
-    decide the call (``decision_refusal()``), and last the requester can still
-    see each target (``target_refusal()``). The list comes first, as at the
-    arrival, so the answer for a requester whom the list no longer names
-    depends on no other check. It catches a change of the list that
+    decide the call (``decision_refusal()``), a call that a rule accepted goes
+    to a tool that a person reviewed (``TOOL_TO_REVIEW``, #292), and last the
+    requester can still see each target (``target_refusal()``). The list comes
+    first, as at the arrival, so the answer for a requester whom the list no
+    longer names depends on no other check. It catches a change of the list that
     ``reststroke.agent_lists`` did not refuse: a write that skips its signals,
     or a race with an arrival (#267). The tool and the declaration come next,
-    because the other checks need them. The function of the host runs last,
-    only when all the rights hold. Each check reads the database: no cache.
+    because the other checks need them. The review check applies only to a call
+    that a rule accepted, because a person who accepted decided that call, and
+    the review guards only the "accept" rules (#187). It refuses the call and
+    does not make it wait again: a call that a rule accepted has no deadline,
+    and a call that waits again gets one, which the fingerprint covers, so a
+    person could refuse it but not accept it. The function of the host runs
+    last, only when all the rights hold. Each check reads the database: no
+    cache.
 
     When all the rights hold, the code is None and the list holds the facts
     that the audit keeps about them (#44): the fact of ``call_right_and_fact()``
@@ -72,6 +80,8 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
         if refusal is not None:
             return refusal, []
         facts.append(decision_fact(accepted.decided_by, call))
+    elif tool.to_review:
+        return TOOL_TO_REVIEW, []
     refusal = target_refusal(requester, tool, call.arguments)
     if refusal is not None:
         return refusal, []
