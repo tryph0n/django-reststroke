@@ -21,6 +21,7 @@ from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
 
+from reststroke.agent_entries import stop_agent
 from reststroke.calls.arrivals import refusal_of
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
@@ -48,6 +49,7 @@ from reststroke.rights import (
     OWN_CALL_RESERVED,
     can_decide_any,
     decision_refusal,
+    may_stop_agent,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
@@ -92,7 +94,7 @@ def decision_page(
     Returns:
         The page, a redirect to it, or the 404 response.
     """
-    call = Call.objects.select_related("tool").filter(pk=call_id).first()
+    call = Call.objects.select_related("tool", "agent").filter(pk=call_id).first()
     if call is None:
         return _not_found(request)
     page_url = reverse("reststroke_inbox:decision", args=[call.pk])
@@ -105,6 +107,52 @@ def decision_page(
     if outcome is not None:
         return HttpResponseRedirect(page_url)
     return _show(request, call)
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def stop_agent_page(request: HttpRequest, call_id: int) -> HttpResponse:
+    """Ask to confirm the stop of the agent of a call, and stop it on a POST.
+
+    The agent is the one of the call of the URL, never one that the form names.
+    A call that does not exist, a call that the person may not decide and a
+    person with no right to stop agents all get the not-found response, so the
+    page does not show that the call exists; the view returns it and never
+    raises it (see ``_not_found()``). A GET changes nothing. For an agent that
+    is already stopped, neither method offers the stop: both redirect to the
+    decision page.
+
+    Args:
+        request: The request of a logged-in person.
+        call_id: The pk of the call.
+
+    Returns:
+        The confirm page, a redirect to the decision page, or the 404 response.
+    """
+    call = Call.objects.select_related("tool", "agent").filter(pk=call_id).first()
+    if call is None or not may_stop_agent(request.user, call):
+        return _not_found(request)
+    page_url = reverse("reststroke_inbox:decision", args=[call.pk])
+    if not call.agent.is_active:
+        return HttpResponseRedirect(page_url)
+    if request.method == "POST":
+        stop_agent(call.agent, request.user)
+        messages.success(
+            request,
+            gettext("The agent %(name)s is stopped. Its open calls are refused.")
+            % {"name": show_hidden(call.agent.name)},
+        )
+        return HttpResponseRedirect(page_url)
+    return render(
+        request,
+        "reststroke/inbox/stop_agent.html",
+        {
+            "call": call,
+            "agent_name": show_hidden(call.agent.name),
+            "stop_url": reverse("reststroke_inbox:stop_agent", args=[call.pk]),
+            "page_url": page_url,
+        },
+    )
 
 
 def _decide(
@@ -245,6 +293,11 @@ def _show(
             "accept_url": reverse("reststroke_inbox:accept", args=[call.pk]),
             "refuse_url": reverse("reststroke_inbox:refuse", args=[call.pk]),
             "list_url": reverse("reststroke_inbox:list"),
+            "stop_agent_url": (
+                reverse("reststroke_inbox:stop_agent", args=[call.pk])
+                if call.agent.is_active and may_stop_agent(request.user, call)
+                else None
+            ),
             "tabs": inbox_tabs(
                 request.user, "reststroke_inbox:decision", len(decidable)
             ),

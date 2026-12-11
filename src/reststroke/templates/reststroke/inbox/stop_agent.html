@@ -1,0 +1,18 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Stop the agent" %}{% endblock %}
+{% block content %}
+<nav>
+  <ol class="reststroke-breadcrumb">
+    <li><a href="{{ page_url }}">{{ call.pk }}</a></li>
+    <li aria-current="page">{% translate "Stop the agent" %}</li>
+  </ol>
+</nav>
+<h1>{% blocktranslate with agent=agent_name %}Stop the agent {{ agent }}{% endblocktranslate %}</h1>
+<p>{% translate "The agent stops at once: its next calls are refused at entry. All its open calls are refused for good, also the calls that you cannot see, and the agent cannot send them again until it is restarted. Only the technical team restarts an agent." %}</p>
+<form method="post" action="{{ stop_url }}">
+  {% csrf_token %}
+  <input type="submit" class="reststroke-button" value="{% translate "Stop the agent" %}">
+</form>
+<p><a href="{{ page_url }}">{% translate "Back to the call" %}</a></p>
+{% endblock %}

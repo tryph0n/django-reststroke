@@ -93,6 +93,7 @@ class Migration(migrations.Migration):
                 "verbose_name": "agent",
                 "verbose_name_plural": "agents",
                 "ordering": ("created_at", "pk"),
+                "permissions": (("stop_agent", "Can stop an agent from the inbox"),),
             },
         ),
         migrations.CreateModel(

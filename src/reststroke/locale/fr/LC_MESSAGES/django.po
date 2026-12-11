@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 09:44+0000\n"
+"POT-Creation-Date: 2026-12-11 13:49+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -196,6 +196,9 @@ msgstr "Le groupe à interroger au sujet de l'agent. Il ne donne aucun droit."
 
 msgid "created at"
 msgstr "date de création"
+
+msgid "Can stop an agent from the inbox"
+msgstr "Peut arrêter un agent depuis la boîte de réception"
 
 msgid "agent"
 msgstr "agent"
@@ -831,6 +834,10 @@ msgstr "règle %(rule)s"
 msgid "%(name)s (you)"
 msgstr "%(name)s (vous)"
 
+#, python-format
+msgid "The agent %(name)s is stopped. Its open calls are refused."
+msgstr "L’agent %(name)s est arrêté. Ses appels ouverts sont refusés."
+
 msgid "Calls to decide"
 msgstr "Appels à décider"
 
@@ -1305,6 +1312,13 @@ msgstr "demandeur %(requester)s · date limite passée"
 msgid "requester %(requester)s · %(time)s left"
 msgstr "demandeur %(requester)s · reste %(time)s"
 
+msgid "Stop the agent"
+msgstr "Arrêter l’agent"
+
+#, python-format
+msgid "Stop the agent %(agent)s"
+msgstr "Arrêter l’agent %(agent)s"
+
 msgid "Back to the calls to decide"
 msgstr "Retour aux appels à décider"
 
@@ -1361,6 +1375,20 @@ msgstr "motif du refus"
 
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous désigne comme demandeur."
+
+msgid ""
+"The agent stops at once: its next calls are refused at entry. All its open "
+"calls are refused for good, also the calls that you cannot see, and the "
+"agent cannot send them again until it is restarted. Only the technical team "
+"restarts an agent."
+msgstr ""
+"L’agent s’arrête aussitôt : ses prochains appels sont refusés à l’entrée. "
+"Tous ses appels ouverts sont refusés pour de bon, y compris les appels que "
+"vous ne voyez pas, et l’agent ne peut pas les renvoyer tant qu’il n’est pas "
+"redémarré. Seule l’équipe technique redémarre un agent."
+
+msgid "Back to the call"
+msgstr "Retour à l’appel"
 
 msgid ""
 "The declaration has U+0000 or a surrogate code point, which cannot be stored."

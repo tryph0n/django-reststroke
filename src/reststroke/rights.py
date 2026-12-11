@@ -321,6 +321,20 @@ def decision_refusal(user: AbstractUser, call: Call) -> str | None:
     return None
 
 
+def may_stop_agent(user: AbstractUser, call: Call) -> bool:
+    """Return whether the user may stop the agent of the call from the inbox.
+
+    The user must hold the permission ``reststroke.stop_agent`` and be allowed
+    to decide the call (``decision_refusal()`` gives None), so the right counts
+    for each agent whose call the user may decide, and for no other. The
+    permission is Django's own, with its cache on the user object. The state of
+    the agent plays no part here.
+    """
+    return (
+        user.has_perm("reststroke.stop_agent") and decision_refusal(user, call) is None
+    )
+
+
 def decision_fact(user: AbstractUser, call: Call) -> str | None:
     """Return the fact that the audit keeps about the right of the user to decide.
 
