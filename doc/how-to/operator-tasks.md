@@ -50,7 +50,7 @@ What the agent and the persons who decide see:
 
 - While the tool is to review, no "accept" rule applies. A call that such a rule would accept waits for a person, with the code `tool_to_review`: the agent gets `pending`, and the decision view says that no person reviewed the current definition of the tool. The other rules keep their order ("Reasons" of [ADR-004](../adr/004-gate-interface.md#reasons) gives it: the strictest rule wins).
 - A call that was accepted before a change of the declaration is refused at the forward, when its arguments no longer match. The agent gets `declaration_changed`, or `target_not_visible` when the tool declares a `target` argument. The audit entry keeps `declaration_changed`. ([The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets) gives the rule.)
-- A change of the definition alone does not stop a call that a person or a rule already accepted: the forward does not check the review state (ADR-004, "The tool report", the paragraph "Limits").
+- A change of the definition does not stop a call that a person already accepted: the person decided that call. It stops a call that a rule accepted, when the tool is to review at the forward: the agent gets `tool_to_review`, and it can make the call again, which then waits for a person. A change that commits while the forward runs can still let the call pass (ADR-004, "The tool report", the paragraph "Limits").
 
 ## A tool that leaves a tool server
 
