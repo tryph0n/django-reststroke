@@ -56,6 +56,10 @@
     <h3>{% translate "Next call" %}</h3>
     <p><a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }} · deadline passed{% endblocktranslate %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username|visible time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }}{% endblocktranslate %}{% endif %}</p>
     {% endif %}
+    {% if stop_agent_url %}
+    <h3>{% translate "Stop the agent" %}</h3>
+    <p><a href="{{ stop_agent_url }}">{% blocktranslate with agent=call.agent.name|visible %}Stop the agent {{ agent }}{% endblocktranslate %}</a></p>
+    {% endif %}
     <p><a href="{{ list_url }}">{% translate "Back to the calls to decide" %}</a></p>
   </aside>
 </div>

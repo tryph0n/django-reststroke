@@ -21,6 +21,11 @@ urlpatterns = [
     path("mine/", inbox.named_list, name="mine"),
     path("calls/<int:call_id>/", inbox.decision_page, name="decision"),
     path(
+        "calls/<int:call_id>/stop-agent/",
+        inbox.stop_agent_page,
+        name="stop_agent",
+    ),
+    path(
         "calls/<int:call_id>/accept/",
         inbox.decision_page,
         {"outcome": inbox.ACCEPTED},

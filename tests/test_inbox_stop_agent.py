@@ -1,0 +1,130 @@
+"""A person with the right stops the agent of a call from the inbox (#468)."""
+
+import pytest
+from agents import agent_key, make_agent
+from arrival_requests import arrival_body, post_body
+from django.contrib.auth.models import Permission
+from django.urls import reverse
+from inbox_helpers import arrive, url
+from requesters import make_known
+from tools import client_of, person, search_tool, superuser
+
+from reststroke.models import Agent, AgentStateEntry, AuditEntry
+from reststroke.statuses import AGENT_DISABLED, CallStatus
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def tool():
+    return search_tool()
+
+
+@pytest.fixture
+def call(tool):
+    return arrive(make_known(tool, call_right=False))
+
+
+def stopper(tool=None, perm=True):
+    """A person who may decide the calls to ``tool`` and, with ``perm``, stop agents."""
+    user = person("stopper", tool)
+    if perm:
+        user.user_permissions.add(Permission.objects.get(codename="stop_agent"))
+    return user
+
+
+def assert_nothing_changed(call):
+    call.refresh_from_db()
+    assert call.agent.is_active
+    assert call.status == CallStatus.PENDING
+    assert not AgentStateEntry.objects.exists()
+    assert not AuditEntry.objects.filter(call=call).exclude(reason_code="").exists()
+
+
+def test_the_person_confirms_the_stop_and_the_agent_and_its_open_calls_stop(tool, call):
+    user = stopper(tool)
+    client = client_of(user, enforce_csrf_checks=True)
+    other = make_agent("other")
+    page = client.get(url("decision", call))
+    assert url("stop_agent", call) in page.content.decode()
+
+    confirm = client.get(url("stop_agent", call))
+    assert confirm.status_code == 200
+    assert f'action="{url("stop_agent", call)}"' in confirm.content.decode()
+    assert_nothing_changed(call)
+
+    token = client.cookies["csrftoken"].value
+    response = client.post(
+        url("stop_agent", call),
+        {"csrfmiddlewaretoken": token, "agent": other.pk},
+        follow=True,
+    )
+
+    assert response.redirect_chain == [(url("decision", call), 302)]
+    call.refresh_from_db()
+    assert call.status == CallStatus.REFUSED
+    assert call.audit_entries.get(reason_code=AGENT_DISABLED)
+    assert list(Agent.objects.order_by("name").values_list("name", "is_active")) == [
+        ("assistant", False),
+        ("other", True),
+    ]
+    [entry] = AgentStateEntry.objects.all()
+    assert (entry.agent_name, entry.is_active, entry.actor) == (
+        "assistant",
+        False,
+        user,
+    )
+    refused = post_body(arrival_body(agent_key=agent_key("assistant")))
+    assert refused.json()["reason"] == AGENT_DISABLED
+
+
+def test_a_stopped_agent_gets_no_link_and_no_second_stop(tool, call):
+    user = stopper(tool)
+    client = client_of(user)
+    client.post(url("stop_agent", call))
+    assert AgentStateEntry.objects.count() == 1
+
+    page = client.get(url("decision", call))
+    confirm = client.get(url("stop_agent", call))
+    again = client.post(url("stop_agent", call))
+
+    assert url("stop_agent", call) not in page.content.decode()
+    assert [confirm.status_code, again.status_code] == [302, 302]
+    assert AgentStateEntry.objects.count() == 1
+
+
+def test_the_link_is_not_on_the_admin_page_of_the_call(tool, call):
+    admin = client_of(superuser("admin"))
+
+    page = admin.get(reverse("admin:reststroke_call_change", args=[call.pk]))
+
+    assert page.status_code == 200
+    assert "stop-agent" not in page.content.decode()
+
+
+def test_a_person_with_no_permission_to_stop_sees_no_link(tool, call):
+    client = client_of(stopper(tool, perm=False))
+
+    page = client.get(url("decision", call))
+
+    assert page.status_code == 200
+    assert url("stop_agent", call) not in page.content.decode()
+
+
+@pytest.mark.parametrize("case", ["no-permission", "no-right-to-decide", "no-call"])
+def test_a_person_without_the_right_or_for_no_call_gets_the_not_found_response(
+    tool, call, case
+):
+    decides = None if case == "no-right-to-decide" else tool
+    client = client_of(stopper(decides, perm=case != "no-permission"))
+    where = (
+        reverse("reststroke_inbox:stop_agent", args=[call.pk + 1000])
+        if case == "no-call"
+        else url("stop_agent", call)
+    )
+
+    page = client.get(where)
+    posted = client.post(where)
+
+    assert [page.status_code, posted.status_code] == [404, 404]
+    assert_nothing_changed(call)
