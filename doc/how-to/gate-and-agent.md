@@ -92,7 +92,7 @@ On the same page, set the requesters of the agent: the users and the groups for 
 
 A requester who leaves the list loses the calls of that agent that wait or that a person accepted and that the gate did not forward yet: they are refused for good, with the reason `not_allowed`. The page of the agent checks the list once, after its last field, so a save that moves a requester from the person entry to a group that holds them, or from one listed group to another, keeps the calls. Outside such a save, a removal refuses at once. So:
 
-- If your page of the users changes the groups of a person, make it inherit `reststroke.admin.OneListChangeAdmin`, as the demo does.
+- If your page of the users changes the groups of a person, make it inherit `reststroke.admin.OneListChangeAdmin`, as the demo does. It checks the lists once (above), and it gives the person who saved the page to the {py:class}`reststroke.models.GroupMembershipEntry` records of the persons added to or removed from a group; a page that does not inherit it writes these records with no person, and so does a change in code.
 - Code that moves a requester runs its writes in `with reststroke.agent_lists.one_change():`.
 
 A person with the change permission on agents sees every user name and group name on this page, because the person picks the list among them.

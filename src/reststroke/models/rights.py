@@ -247,3 +247,51 @@ class DecisionRightEntry(_AppendOnlyModel):
 
     def __str__(self) -> str:
         return f"#{self.pk}"
+
+
+class GroupMembershipEntry(_AppendOnlyModel):
+    """A record that a person was added to a group or removed from it (#472).
+
+    A person gets the right to decide the calls to a tool when they join a group
+    that holds it, so the record says who was in the group on a day. Records
+    are only added: the model refuses a change and a deletion. The record copies
+    the name of the group, so it stays readable when the group is deleted (the
+    link empties). ``person`` is the person added or removed: PROTECT keeps the
+    record of a user, so the host deactivates or anonymizes the user and does
+    not delete them (the audit cites a user by reference, with no copy of the
+    name). ``actor`` is empty when reststroke does not know who acted, as for a
+    change made in code.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_membership_entries",
+        verbose_name=_("person"),
+    )
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="reststroke_membership_entries",
+        verbose_name=_("group"),
+    )
+    group_name = models.CharField(_("group name"), max_length=150)
+    # True when the person joins the group, false when they leave it.
+    added = models.BooleanField(_("added"))
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_membership_entries_made",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("membership entry")
+        verbose_name_plural = _("membership entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

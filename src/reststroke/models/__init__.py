@@ -17,6 +17,7 @@ from reststroke.models.rights import (
     CallRight,
     DecisionRight,
     DecisionRightEntry,
+    GroupMembershipEntry,
     OwnCallRight,
     RuleRight,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "Decision",
     "DecisionRight",
     "DecisionRightEntry",
+    "GroupMembershipEntry",
     "KindOfWork",
     "OwnCallRight",
     "Rule",

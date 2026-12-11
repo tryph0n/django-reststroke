@@ -40,6 +40,11 @@ def acting_as(user: AbstractBaseUser) -> Iterator[None]:
         _actor.reset(token)
 
 
+def current_actor() -> AbstractBaseUser | None:
+    """Return the person of the enclosing ``acting_as()`` block, or None."""
+    return _actor.get()
+
+
 def record_right(
     right: DecisionRight | OwnCallRight,
     granted: bool,
@@ -69,7 +74,7 @@ def _right_removed(
 ) -> None:
     """Record the removal of a right, with the person of ``acting_as()`` if any."""
     direct = isinstance(origin, sender) or getattr(origin, "model", None) is sender
-    record_right(instance, granted=False, actor=_actor.get(), keep_links=direct)
+    record_right(instance, granted=False, actor=current_actor(), keep_links=direct)
 
 
 for _model in _KINDS:

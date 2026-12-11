@@ -11,6 +11,7 @@ from reststroke.models import (
     CallRight,
     DecisionRight,
     DecisionRightEntry,
+    GroupMembershipEntry,
     OwnCallRight,
     RuleRight,
 )
@@ -132,3 +133,13 @@ class DecisionRightEntryAdmin(_ReadOnlyAdmin):
     )
     list_filter = ("kind", "granted", "created_at")
     list_select_related = ("actor",)
+
+
+@admin.register(GroupMembershipEntry)
+class GroupMembershipEntryAdmin(_ReadOnlyAdmin):
+    """Shows who added a person to a group or removed them, with filters."""
+
+    actions = None
+    list_display = ("__str__", "created_at", "person", "group_name", "added", "actor")
+    list_filter = ("added", "created_at")
+    list_select_related = ("person", "actor")
