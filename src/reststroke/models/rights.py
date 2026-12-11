@@ -1,8 +1,10 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.models.agents import Agent
+from reststroke.models.base import _AppendOnlyModel
 from reststroke.models.tools import Tool
 
 
@@ -188,3 +190,153 @@ class OwnCallRight(models.Model):
 
     def __str__(self) -> str:
         return f"{self.group.name}: {self.tool}"
+
+
+class DecisionRightEntry(_AppendOnlyModel):
+    """A record that a right to decide was granted or removed (#470).
+
+    ``kind`` says which of the two rights that decide who may decide a call:
+    the right to decide (``DecisionRight``) or the right to decide one's own
+    calls (``OwnCallRight``). Records are only added: the model refuses a change
+    and a deletion. The record copies the names of the tool and the group, so
+    it stays readable when either is deleted (the links empty). ``actor`` is
+    empty when reststroke does not know who acted, as for a right that goes
+    with the delete of its group or its tool. PROTECT keeps the records when a
+    user is deleted.
+    """
+
+    class Kind(models.TextChoices):
+        """The right that the record is about."""
+
+        DECIDE = "decide", _("right to decide")
+        DECIDE_OWN = "decide_own", _("right to decide one's own calls")
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    kind = models.CharField(_("right"), max_length=16, choices=Kind.choices)
+    # True when the right is granted, false when it is removed.
+    granted = models.BooleanField(_("granted"))
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="decision_right_entries",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="reststroke_decision_right_entries",
+        verbose_name=_("group"),
+    )
+    group_name = models.CharField(_("group name"), max_length=150)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_decision_right_entries",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("right entry")
+        verbose_name_plural = _("right entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class GroupMembershipEntry(_AppendOnlyModel):
+    """A record that a person was added to a group or removed from it (#472).
+
+    A person gets the right to decide the calls to a tool when they join a group
+    that holds it, so the record says who was in the group on a day. Records
+    are only added: the model refuses a change and a deletion. The record copies
+    the name of the group, so it stays readable when the group is deleted (the
+    link empties). ``person`` is the person added or removed: PROTECT keeps the
+    record of a user, so the host deactivates or anonymizes the user and does
+    not delete them (the audit cites a user by reference, with no copy of the
+    name). ``actor`` is empty when reststroke does not know who acted, as for a
+    change made in code.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_membership_entries",
+        verbose_name=_("person"),
+    )
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="reststroke_membership_entries",
+        verbose_name=_("group"),
+    )
+    group_name = models.CharField(_("group name"), max_length=150)
+    # True when the person joins the group, false when they leave it.
+    added = models.BooleanField(_("added"))
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_membership_entries_made",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("membership entry")
+        verbose_name_plural = _("membership entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class PersonStatusEntry(_AppendOnlyModel):
+    """A record that the superuser or active flag of a person was set or cleared (#473).
+
+    An active superuser may decide the calls to every tool, and an inactive
+    person may decide none, so the two flags change who may decide as much as a
+    group does. Records are only added: the model refuses a change and a
+    deletion. ``person`` is the user whose flag changed: PROTECT keeps the
+    record of a user, so the host deactivates or anonymizes the user and does
+    not delete them. ``actor`` is empty when reststroke does not know who acted,
+    as for a change made in code.
+    """
+
+    class Flag(models.TextChoices):
+        """The flag that the record is about."""
+
+        SUPERUSER = "superuser", _("superuser")
+        ACTIVE = "active", _("active")
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_status_entries",
+        verbose_name=_("person"),
+    )
+    flag = models.CharField(_("flag"), max_length=16, choices=Flag.choices)
+    # True when the flag is set, false when it is cleared.
+    is_set = models.BooleanField(_("set"))
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_status_entries_made",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("status entry")
+        verbose_name_plural = _("status entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

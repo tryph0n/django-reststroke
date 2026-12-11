@@ -13,9 +13,11 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.debug import sensitive_variables
 
 from reststroke.admin.base import OneListChangeAdmin, _ReadOnlyAdmin
+from reststroke.agent_entries import save_agent
 from reststroke.models import (
     Agent,
     AgentSession,
+    AgentStateEntry,
 )
 
 
@@ -29,7 +31,9 @@ class AgentAdmin(OneListChangeAdmin):
     groups are the requesters for whom the agent may act (#152): an agent with
     no list makes no call. The purpose and the contact group say what the agent
     is for and whom to ask (#443): the add form requires the purpose, but the
-    change form does not, so that a disable never waits for a text.
+    change form does not, so that a disable never waits for a text. A save that
+    changes the active flag writes a record of the stop or the restart, with
+    the person who acted (#471).
     """
 
     actions = None
@@ -55,6 +59,12 @@ class AgentAdmin(OneListChangeAdmin):
         if obj is None:
             form.base_fields["purpose"].required = True
         return form
+
+    def save_model(
+        self, request: HttpRequest, obj: Agent, form: ModelForm, change: bool
+    ) -> None:
+        """Save the agent through ``save_agent()``, which records a stop or restart."""
+        save_agent(obj, request.user)
 
     @admin.display(description=_("key"))
     def key(self, obj: Agent) -> SafeString | str:
@@ -108,3 +118,13 @@ class AgentSessionAdmin(_ReadOnlyAdmin):
     list_display = ("__str__", "agent", "reference", "created_at")
     list_filter = ("agent",)
     search_fields = ("reference",)
+
+
+@admin.register(AgentStateEntry)
+class AgentStateEntryAdmin(_ReadOnlyAdmin):
+    """Shows who stopped or restarted an agent, with filters."""
+
+    actions = None
+    list_display = ("__str__", "created_at", "agent_name", "is_active", "actor")
+    list_filter = ("is_active", "created_at")
+    list_select_related = ("actor",)

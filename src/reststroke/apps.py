@@ -14,5 +14,10 @@ class ReststrokeConfig(AppConfig):
     verbose_name = _("Agent action approvals")
 
     def ready(self) -> None:
-        """Connect the signals that refuse the calls of a requester who left a list."""
-        from reststroke import agent_lists  # noqa: F401
+        """Connect the signals of the lists of requesters and of the audit records."""
+        from reststroke import (  # noqa: F401
+            agent_lists,
+            membership_entries,
+            person_status_entries,
+            right_entries,
+        )

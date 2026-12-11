@@ -92,7 +92,7 @@ On the same page, set the requesters of the agent: the users and the groups for 
 
 A requester who leaves the list loses the calls of that agent that wait or that a person accepted and that the gate did not forward yet: they are refused for good, with the reason `not_allowed`. The page of the agent checks the list once, after its last field, so a save that moves a requester from the person entry to a group that holds them, or from one listed group to another, keeps the calls. Outside such a save, a removal refuses at once. So:
 
-- If your page of the users changes the groups of a person, make it inherit `reststroke.admin.OneListChangeAdmin`, as the demo does.
+- If your page of the users changes the groups of a person, make it inherit `reststroke.admin.OneListChangeAdmin`, as the demo does. It checks the lists once (above), and it gives the person who saved the page to the {py:class}`reststroke.models.GroupMembershipEntry` records of the persons added to or removed from a group, and to the {py:class}`reststroke.models.PersonStatusEntry` records of the superuser and active flags; a page that does not inherit it writes these records with no person, and so does a change in code.
 - Code that moves a requester runs its writes in `with reststroke.agent_lists.one_change():`.
 
 A person with the change permission on agents sees every user name and group name on this page, because the person picks the list among them.
@@ -101,7 +101,7 @@ A person with the change permission on agents sees every user name and group nam
 
 To stop an agent, clear "Active" ("Actif" in French) on its page. In key mode, its HTTP requests then get 403 `agent_disabled` at the gate, and no call is stored. In sign-in mode the gate does not check the key at the header, so the request passes. Each call of a requester in the list of the agent is refused at the arrival with the reason `agent_disabled` and is stored as a refusal; a requester outside the list gets `not_allowed` and is stored as a refusal, and a name with no account also gets `not_allowed` at the gate but nothing is stored, because reststroke answers `unknown_requester` (400) (ADR-004, "The identity of the agent"). In key mode, a call whose request passed the check before the disable is also refused with the reason `agent_disabled`. In both modes, so are the calls of the agent that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
 
-Code that disables agents calls `save()` on each agent, not `QuerySet.update()`.
+Code that disables agents calls `save()` on each agent, not `QuerySet.update()`. The admin records each stop and each restart in an {py:class}`reststroke.models.AgentStateEntry`, with the agent and the person who acted; code that saves the agent writes no record.
 
 ## 9. Set up the agent program
 

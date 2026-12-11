@@ -7,6 +7,7 @@ from django.db.models import Exists
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from reststroke.models.base import _AppendOnlyModel
 from reststroke.statuses import (
     AGENT_DISABLED,
     AGENT_KEY_CHANGED,
@@ -199,6 +200,42 @@ class AgentSession(models.Model):
         ordering = ("created_at", "pk")
         verbose_name = _("session")
         verbose_name_plural = _("sessions")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class AgentStateEntry(_AppendOnlyModel):
+    """A record that an agent was stopped or restarted (#471).
+
+    ``is_active`` is the new value of ``Agent.is_active``: false for a stop,
+    true for a restart. Records are only added: the model refuses a change and
+    a deletion. The record copies the name of the agent, so it stays readable
+    when the agent is deleted (the link empties). PROTECT keeps the records
+    when a user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    agent = models.ForeignKey(
+        Agent,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="state_entries",
+        verbose_name=_("agent"),
+    )
+    agent_name = models.CharField(_("agent name"), max_length=255)
+    is_active = models.BooleanField(_("active"))
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_agent_state_entries",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("agent state entry")
+        verbose_name_plural = _("agent state entries")
 
     def __str__(self) -> str:
         return f"#{self.pk}"

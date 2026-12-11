@@ -8,6 +8,7 @@ from django.utils.safestring import SafeString
 
 from reststroke.agent_lists import one_change
 from reststroke.pages.reasons import reason_label
+from reststroke.right_entries import acting_as
 
 
 def _coded_label(code: str) -> SafeString | str:
@@ -30,14 +31,24 @@ class OneListChangeAdmin(admin.ModelAdmin):
     entry of a list to another would lose their open calls at the removal
     (#267). ``one_change()`` checks the lists once, after the last field. The
     page of the agents uses it, and so can the page of the users of a host,
-    which changes the groups of a person.
+    which changes the groups of a person: the records of the persons added to or
+    removed from a group (#472), and of the superuser and active flags (#473),
+    then hold the person who saved the page. The flags are saved by
+    ``save_model()``, before the groups, so both methods name the person.
     """
+
+    def save_model(
+        self, request: HttpRequest, obj: Any, form: Any, change: bool
+    ) -> None:
+        """Save the object, with the person who saves named for its records."""
+        with acting_as(request.user):
+            super().save_model(request, obj, form, change)
 
     def save_related(
         self, request: HttpRequest, form: Any, formsets: Any, change: bool
     ) -> None:
         """Save the fields and the inlines, then refuse the calls outside the lists."""
-        with one_change():
+        with acting_as(request.user), one_change():
             super().save_related(request, form, formsets, change)
 
 

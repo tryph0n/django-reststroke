@@ -1303,6 +1303,243 @@ class Migration(migrations.Migration):
                 "verbose_name_plural": "waiting rule texts",
             },
         ),
+        migrations.CreateModel(
+            name="DecisionRightEntry",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="time"
+                    ),
+                ),
+                (
+                    "kind",
+                    models.CharField(
+                        choices=[
+                            ("decide", "right to decide"),
+                            ("decide_own", "right to decide one's own calls"),
+                        ],
+                        max_length=16,
+                        verbose_name="right",
+                    ),
+                ),
+                ("granted", models.BooleanField(verbose_name="granted")),
+                (
+                    "server_name",
+                    models.CharField(max_length=255, verbose_name="server"),
+                ),
+                ("tool_name", models.CharField(max_length=255, verbose_name="name")),
+                (
+                    "group_name",
+                    models.CharField(max_length=150, verbose_name="group name"),
+                ),
+                (
+                    "actor",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_decision_right_entries",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="actor",
+                    ),
+                ),
+                (
+                    "group",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="reststroke_decision_right_entries",
+                        to="auth.group",
+                        verbose_name="group",
+                    ),
+                ),
+                (
+                    "tool",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="decision_right_entries",
+                        to="reststroke.tool",
+                        verbose_name="tool",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "right entry",
+                "verbose_name_plural": "right entries",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
+        migrations.CreateModel(
+            name="AgentStateEntry",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="time"
+                    ),
+                ),
+                (
+                    "agent_name",
+                    models.CharField(max_length=255, verbose_name="agent name"),
+                ),
+                ("is_active", models.BooleanField(verbose_name="active")),
+                (
+                    "actor",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_agent_state_entries",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="actor",
+                    ),
+                ),
+                (
+                    "agent",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="state_entries",
+                        to="reststroke.agent",
+                        verbose_name="agent",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "agent state entry",
+                "verbose_name_plural": "agent state entries",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
+        migrations.CreateModel(
+            name="GroupMembershipEntry",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="time"
+                    ),
+                ),
+                (
+                    "group_name",
+                    models.CharField(max_length=150, verbose_name="group name"),
+                ),
+                ("added", models.BooleanField(verbose_name="added")),
+                (
+                    "actor",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_membership_entries_made",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="actor",
+                    ),
+                ),
+                (
+                    "group",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="reststroke_membership_entries",
+                        to="auth.group",
+                        verbose_name="group",
+                    ),
+                ),
+                (
+                    "person",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_membership_entries",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="person",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "membership entry",
+                "verbose_name_plural": "membership entries",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
+        migrations.CreateModel(
+            name="PersonStatusEntry",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="time"
+                    ),
+                ),
+                (
+                    "flag",
+                    models.CharField(
+                        choices=[("superuser", "superuser"), ("active", "active")],
+                        max_length=16,
+                        verbose_name="flag",
+                    ),
+                ),
+                ("is_set", models.BooleanField(verbose_name="set")),
+                (
+                    "actor",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_status_entries_made",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="actor",
+                    ),
+                ),
+                (
+                    "person",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_status_entries",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="person",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "status entry",
+                "verbose_name_plural": "status entries",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
         migrations.AddConstraint(
             model_name="agent",
             constraint=models.UniqueConstraint(

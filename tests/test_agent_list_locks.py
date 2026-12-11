@@ -9,7 +9,7 @@ from django.contrib.auth.models import Group
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from race_threads import run_threads, start_threads
+from race_threads import a_connection_waits_for_a_lock, run_threads, start_threads
 from requesters import make_requester
 from rules import rule_in_force
 from tools import person, search_tool
@@ -17,7 +17,14 @@ from tools import person, search_tool
 from reststroke import agent_lists
 from reststroke.calls.arrivals import receive_call
 from reststroke.calls.forwards import forward_call
-from reststroke.models import Agent, AgentToolRight, Call, Rule
+from reststroke.models import (
+    Agent,
+    AgentToolRight,
+    Call,
+    GroupMembershipEntry,
+    Rule,
+)
+from reststroke.right_entries import acting_as
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -295,3 +302,81 @@ def test_the_forward_takes_no_lock_other_than_the_lock_of_the_call(tool):
     locking = [q["sql"] for q in captured if any(lock in q["sql"] for lock in locks)]
     assert locking
     assert all('FROM "reststroke_call"' in sql and "JOIN" not in sql for sql in locking)
+
+
+def test_two_additions_whose_actors_are_each_other_do_not_deadlock():
+    """Each record cites the person whom the other request adds (#472).
+
+    The commit checks the actor of the record with ``FOR KEY SHARE``, which a
+    ``FOR UPDATE`` lock on the person row would not allow. Both requests lock
+    their person before either commits.
+    """
+    group = Group.objects.create(name="deciders")
+    bob = person("bob")
+    carol = person("carol")
+    both_added = threading.Barrier(2, timeout=10)
+
+    def add(actor, added):
+        def run():
+            with transaction.atomic(), acting_as(actor):
+                added.groups.add(group)
+                both_added.wait()
+
+        return run
+
+    run_threads(add(bob, carol), add(carol, bob), timeout=30)
+
+    assert sorted(
+        (e.person.username, e.actor.username)
+        for e in GroupMembershipEntry.objects.select_related("person", "actor")
+    ) == [("bob", "carol"), ("carol", "bob")]
+
+
+def leave_and_join_from_the_person(requester, first, second):
+    return (lambda: requester.groups.remove(first)), (
+        lambda: requester.groups.add(second)
+    )
+
+
+def leave_and_join_from_the_group(requester, first, second):
+    return (lambda: first.user_set.clear()), (lambda: second.user_set.add(requester))
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [leave_and_join_from_the_person, leave_and_join_from_the_group],
+    ids=["from-the-person", "from-the-group"],
+)
+def test_a_move_between_two_listed_groups_and_an_arrival_above_rights_do_not_deadlock(
+    tool, steps
+):
+    """The removal locks the agents, and the addition then needs the person (#472).
+
+    The change removes the person from a listed group, then waits until an
+    arrival above the rights has met a lock, then adds the person to another
+    listed group. The arrival locks the person and then the agent, so the change
+    has to lock the person at its removal, before the agent: with the lock
+    taken only at the addition, each waits for the row that the other holds.
+    """
+    agent = make_agent()
+    requester = person("requester")
+    first = list_through_the_group(agent, requester)
+    second = Group.objects.create(name="second")
+    agent.requester_groups.add(second)
+    leave, join = steps(requester, first, second)
+    left = threading.Event()
+
+    def change():
+        with transaction.atomic():
+            leave()
+            left.set()
+            assert a_connection_waits_for_a_lock()
+            join()
+
+    def arrival():
+        assert left.wait(timeout=10)
+        arrive("o-1")
+
+    run_threads(change, arrival, timeout=30, names=("change", "arrival"))
+
+    assert list(requester.groups.all()) == [second]
