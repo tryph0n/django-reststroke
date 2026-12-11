@@ -17,7 +17,14 @@ from tools import person, search_tool
 from reststroke import agent_lists
 from reststroke.calls.arrivals import receive_call
 from reststroke.calls.forwards import forward_call
-from reststroke.models import Agent, AgentToolRight, Call, Rule
+from reststroke.models import (
+    Agent,
+    AgentToolRight,
+    Call,
+    GroupMembershipEntry,
+    Rule,
+)
+from reststroke.right_entries import acting_as
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -295,3 +302,83 @@ def test_the_forward_takes_no_lock_other_than_the_lock_of_the_call(tool):
     locking = [q["sql"] for q in captured if any(lock in q["sql"] for lock in locks)]
     assert locking
     assert all('FROM "reststroke_call"' in sql and "JOIN" not in sql for sql in locking)
+
+
+def test_two_additions_whose_actors_are_each_other_do_not_deadlock():
+    """Each record cites the person whom the other request adds (#472).
+
+    The commit checks the actor of the record with ``FOR KEY SHARE``, which a
+    ``FOR UPDATE`` lock on the person row would not allow. Both requests lock
+    their person before either commits.
+    """
+    group = Group.objects.create(name="deciders")
+    bob = person("bob")
+    carol = person("carol")
+    both_added = threading.Barrier(2, timeout=10)
+
+    def add(actor, added):
+        def run():
+            with transaction.atomic(), acting_as(actor):
+                added.groups.add(group)
+                both_added.wait()
+
+        return run
+
+    run_threads(add(bob, carol), add(carol, bob), timeout=30)
+
+    assert sorted(
+        (e.person.username, e.actor.username)
+        for e in GroupMembershipEntry.objects.select_related("person", "actor")
+    ) == [("bob", "carol"), ("carol", "bob")]
+
+
+def move_on_the_user_page(admin_client, requester, second):
+    response = admin_client.post(
+        reverse("admin:accounts_user_change", args=[requester.pk]),
+        {
+            "username": requester.username,
+            "is_active": "on",
+            "date_joined_0": "2026-01-01",
+            "date_joined_1": "00:00:00",
+            "groups": [second.pk],
+        },
+    )
+    assert response.status_code == 302
+
+
+def move_with_set_in_a_transaction(admin_client, requester, second):
+    with transaction.atomic():
+        get_user_model().objects.get(pk=requester.pk).groups.set([second])
+
+
+@pytest.mark.parametrize(
+    ("move", "status"),
+    [
+        (move_on_the_user_page, CallStatus.PENDING),
+        # Outside one_change(), the removal of set() refuses the open call at once.
+        (move_with_set_in_a_transaction, CallStatus.REFUSED),
+    ],
+    ids=["user-page", "set-in-a-transaction"],
+)
+def test_a_move_between_two_listed_groups_and_an_arrival_above_rights_do_not_deadlock(
+    tool, admin_client, monkeypatch, move, status
+):
+    """The move removes, which locks the agents, and then adds (#472, #267).
+
+    The arrival locks the requester, then the agent, so the move has to lock the
+    requester first, and in a mode that the checks of the arrival do not block.
+    """
+    agent = make_agent()
+    requester = person("requester")
+    first = list_through_the_group(agent, requester)
+    second = Group.objects.create(name="second")
+    agent.requester_groups.add(second)
+    assert arrive("o-1").status == CallStatus.PENDING
+
+    arrived = run_together(
+        monkeypatch, 1.5, lambda: move(admin_client, requester, second)
+    )
+
+    assert Call.objects.get(pk=arrived.pk).status == status
+    assert list(requester.groups.all()) == [second]
+    assert first not in requester.groups.all()
