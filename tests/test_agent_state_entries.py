@@ -11,8 +11,8 @@ from requesters import make_requester
 from tools import search_tool, superuser
 
 from reststroke.agent_entries import save_agent
-from reststroke.models import Agent, AgentStateEntry, AgentToolRight
-from reststroke.statuses import CallStatus
+from reststroke.models import Agent, AgentStateEntry, AgentToolRight, AuditEntry
+from reststroke.statuses import AGENT_DISABLED, CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -96,8 +96,10 @@ def test_a_save_that_keeps_the_flag_and_an_addition_write_no_record(
     assert not AgentStateEntry.objects.exists()
 
 
-def test_two_saves_that_stop_the_same_agent_write_one_record(admin_user, waiting):
-    agent, _ = waiting
+def test_two_saves_that_stop_the_same_agent_write_one_record_and_refuse_the_call_once(
+    admin_user, waiting
+):
+    agent, call = waiting
 
     def stop():
         stopped = Agent.objects.get(pk=agent.pk)
@@ -107,10 +109,15 @@ def test_two_saves_that_stop_the_same_agent_write_one_record(admin_user, waiting
     with transaction.atomic():
         Agent.objects.select_for_update().get(pk=agent.pk)
         workers = start_threads(stop, stop)
-        assert a_connection_waits_for_a_lock()
+        assert a_connection_waits_for_a_lock(connections_waiting=2)
     workers.join()
 
     assert entries() == [("assistant", False, admin_user.pk)]
+    assert list(
+        AuditEntry.objects.filter(call=call)
+        .exclude(reason_code="")
+        .values_list("reason_code", flat=True)
+    ) == [AGENT_DISABLED]
 
 
 def test_an_error_while_writing_the_record_leaves_the_agent_active_and_its_calls_open(
