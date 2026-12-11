@@ -3,10 +3,11 @@
 One receiver of ``m2m_changed`` on the groups of a person writes the records,
 from both sides (``user.groups`` and ``group.user_set``) and for ``add()``,
 ``remove()``, ``set()`` and ``clear()``. Only a real change writes a record.
-Django gives the receiver the rows that ``add()`` really adds, but for a removal
-it gives the rows that were submitted, and for ``clear()`` none, so the rows
-that exist are read (and locked) before the removal, and the records are
-written after it, in its transaction: a failed record cancels the change. The
+Django reads the rows that ``add()`` adds without a lock, gives the rows that
+were submitted for a removal, and none for ``clear()``, so the receiver locks
+the persons and reads the rows that exist before the change, and writes the
+records after it, in its transaction: a failed record cancels the change, and
+two requests that add the same pair write one record. The
 group of a person that is deleted sends no signal and writes no record; the
 records of the rights say that the group lost them (#470). The admin tells the
 receiver who acts with ``reststroke.right_entries.acting_as()``.
@@ -62,6 +63,32 @@ def _existing(instance: Any, reverse: bool, pk_set: Any) -> list[tuple[Any, Any]
     return list(rows.values_list(f"{_person_field}_id", f"{_group_field}_id"))
 
 
+def _new(instance: Any, reverse: bool, pk_set: Any) -> list[tuple[Any, Any]]:
+    """Return the (person pk, group pk) pairs that an addition really adds.
+
+    Django reads the missing rows of ``add()`` without a lock, and inserts them
+    with ``ignore_conflicts``, so two requests that add the same pair both get it
+    in ``pk_set`` and would write two records. The rows of the persons are
+    locked first, in pk order (the row of a requester comes before the agent
+    rows that ``agent_lists`` locks), and the rows that exist are read under
+    that lock, so the request that comes second finds the pair and writes none.
+    """
+    if reverse:
+        pairs = [(person, instance.pk) for person in sorted(pk_set)]
+    else:
+        pairs = [(instance.pk, group) for group in sorted(pk_set)]
+    persons = sorted({person for person, _ in pairs})
+    list(
+        get_user_model()
+        .objects.select_for_update()
+        .filter(pk__in=persons)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    existing = set(_existing(instance, reverse, pk_set))
+    return [pair for pair in pairs if pair not in existing]
+
+
 def _groups_of_person_changed(
     sender: Any, instance: Any, action: str, reverse: bool, pk_set: Any, **kwargs: Any
 ) -> None:
@@ -71,12 +98,11 @@ def _groups_of_person_changed(
     elif action in ("post_remove", "post_clear"):
         left = instance.__dict__.pop("_reststroke_left_members", [])
         _write(left, added=False)
+    elif action == "pre_add":
+        instance._reststroke_joined_members = _new(instance, reverse, pk_set)
     elif action == "post_add":
-        if reverse:
-            pairs = [(person, instance.pk) for person in pk_set]
-        else:
-            pairs = [(instance.pk, group) for group in pk_set]
-        _write(pairs, added=True)
+        joined = instance.__dict__.pop("_reststroke_joined_members", [])
+        _write(joined, added=True)
 
 
 m2m_changed.connect(

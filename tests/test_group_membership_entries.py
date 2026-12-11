@@ -1,13 +1,15 @@
 """The records of the persons added to or removed from a group (#472)."""
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.db.models import ProtectedError
 from django.urls import reverse
+from race_threads import a_connection_waits_for_a_lock, start_threads
 from tools import person
 
-from reststroke.models import AppendOnlyError, GroupMembershipEntry
+from reststroke.models import GroupMembershipEntry
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -48,17 +50,30 @@ def save_user_page(client, user, groups):
     assert response.status_code == 302
 
 
+@pytest.mark.parametrize(
+    ("saves", "expected"),
+    [
+        (
+            [["deciders"], ["auditors"], ["auditors"]],
+            [
+                ("deciders", True),
+                ("deciders", False),
+                ("auditors", True),
+            ],
+        ),
+        ([["deciders"], []], [("deciders", True), ("deciders", False)]),
+    ],
+    ids=["add_move_and_keep", "pure_removal"],
+)
 def test_the_user_page_writes_the_changes_of_groups_with_the_person_who_saved(
-    admin_client, admin_user, alice, deciders, auditors
+    admin_client, admin_user, alice, deciders, auditors, saves, expected
 ):
-    save_user_page(admin_client, alice, [deciders])
-    save_user_page(admin_client, alice, [auditors])
-    save_user_page(admin_client, alice, [auditors])
+    by_name = {"deciders": deciders, "auditors": auditors}
+    for names in saves:
+        save_user_page(admin_client, alice, [by_name[name] for name in names])
 
     assert entries() == [
-        ("alice", "deciders", True, admin_user.pk),
-        ("alice", "deciders", False, admin_user.pk),
-        ("alice", "auditors", True, admin_user.pk),
+        ("alice", group, added, admin_user.pk) for group, added in expected
     ]
 
 
@@ -67,7 +82,8 @@ def test_each_call_of_code_writes_one_record_for_each_real_change_with_no_person
 ):
     bob = person("bob")
 
-    alice.groups.add(deciders, auditors)
+    alice.groups.add(deciders)
+    alice.groups.add(auditors)
     deciders.user_set.add(bob)
     alice.groups.add(deciders)
     deciders.user_set.remove(alice, bob)
@@ -89,7 +105,8 @@ def test_clear_writes_a_removal_for_each_group_and_for_each_member(
     alice, deciders, auditors
 ):
     bob = person("bob")
-    alice.groups.add(deciders, auditors)
+    alice.groups.add(deciders)
+    alice.groups.add(auditors)
     deciders.user_set.add(bob)
     earlier = len(entries())
 
@@ -141,10 +158,20 @@ def test_a_person_with_a_record_cannot_be_deleted(alice, deciders):
         alice.delete()
 
 
-def test_a_record_cannot_be_changed(alice, deciders):
-    alice.groups.add(deciders)
-    entry = GroupMembershipEntry.objects.get()
+@pytest.mark.parametrize("side", ["user", "group"])
+def test_two_requests_that_add_the_same_membership_write_one_record(
+    side, alice, deciders
+):
+    def add():
+        if side == "user":
+            get_user_model().objects.get(pk=alice.pk).groups.add(deciders)
+        else:
+            Group.objects.get(pk=deciders.pk).user_set.add(alice)
 
-    entry.added = False
-    with pytest.raises(AppendOnlyError):
-        entry.save()
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().get(pk=alice.pk)
+        workers = start_threads(add, add)
+        assert a_connection_waits_for_a_lock()
+    workers.join()
+
+    assert entries() == [("alice", "deciders", True, None)]
