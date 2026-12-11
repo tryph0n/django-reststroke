@@ -89,3 +89,21 @@ def test_a_delete_page_and_a_delete_selected_of_one_right_write_one_removed_reco
 
     assert not DecisionRight.objects.exists()
     assert removed_and_granted() == [(False, "first")]
+
+
+def test_a_delete_after_a_move_records_the_pair_that_the_delete_removed(
+    admin_user, right
+):
+    second = Group.objects.create(name="second")
+    page = logged_in(admin_user)
+    url = reverse("admin:reststroke_decisionright_delete", args=[right.pk])
+
+    with transaction.atomic():
+        DecisionRight.objects.select_for_update().get(pk=right.pk)
+        workers = start_threads(lambda: page.post(url, {"post": "yes"}), timeout=30)
+        assert a_connection_waits_for_a_lock()
+        DecisionRight.objects.filter(pk=right.pk).update(group=second)
+    workers.join()
+
+    assert not DecisionRight.objects.exists()
+    assert removed_and_granted() == [(False, "second")]
