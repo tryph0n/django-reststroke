@@ -34,6 +34,11 @@ class Agent(models.Model):
     either leaves the open calls open, and the contact gives no right. An
     administrator writes them in the admin, and no route of the gate sets them,
     because reststroke does not trust what an agent sends.
+
+    The permission ``reststroke.stop_agent`` lets a person stop the agent of a
+    call that they may decide, from the inbox (#468). It is apart from the
+    permission to change an agent, which also makes keys and sets the
+    requesters.
     """
 
     name = models.CharField(_("name"), max_length=255, unique=True)
@@ -80,6 +85,7 @@ class Agent(models.Model):
             ),
         )
         ordering = ("created_at", "pk")
+        permissions = (("stop_agent", _("Can stop an agent from the inbox")),)
         verbose_name = _("agent")
         verbose_name_plural = _("agents")
 

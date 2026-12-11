@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 09:44+0000\n"
+"POT-Creation-Date: 2026-12-11 13:43+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -196,6 +196,9 @@ msgstr "Le groupe à interroger au sujet de l'agent. Il ne donne aucun droit."
 
 msgid "created at"
 msgstr "date de création"
+
+msgid "Can stop an agent from the inbox"
+msgstr "Peut arrêter un agent depuis la boîte de réception"
 
 msgid "agent"
 msgstr "agent"
