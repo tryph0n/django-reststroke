@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:51+0000\n"
+"POT-Creation-Date: 2026-12-11 07:58+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -370,6 +370,24 @@ msgstr "droit de décider ses propres appels"
 msgid "rights to decide one's own calls"
 msgstr "droits de décider ses propres appels"
 
+msgid "right"
+msgstr "droit"
+
+msgid "granted"
+msgstr "accordé"
+
+msgid "server"
+msgstr "serveur"
+
+msgid "group name"
+msgstr "nom du groupe"
+
+msgid "right entry"
+msgstr "entrée de droit"
+
+msgid "right entries"
+msgstr "entrées de droit"
+
 msgctxt "rule"
 msgid "Accept"
 msgstr "Accepter"
@@ -596,9 +614,6 @@ msgstr "Un type de travail porte déjà ce nom."
 
 msgid "kinds of work"
 msgstr "types de travail"
-
-msgid "server"
-msgstr "serveur"
 
 msgid "declaration of the arguments"
 msgstr "déclaration des arguments"

@@ -1,8 +1,10 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.models.agents import Agent
+from reststroke.models.base import _AppendOnlyModel
 from reststroke.models.tools import Tool
 
 
@@ -188,3 +190,60 @@ class OwnCallRight(models.Model):
 
     def __str__(self) -> str:
         return f"{self.group.name}: {self.tool}"
+
+
+class DecisionRightEntry(_AppendOnlyModel):
+    """A record that a right to decide was granted or removed (#470).
+
+    ``kind`` says which of the two rights that decide who may decide a call:
+    the right to decide (``DecisionRight``) or the right to decide one's own
+    calls (``OwnCallRight``). Records are only added: the model refuses a change
+    and a deletion. The record copies the names of the tool and the group, so
+    it stays readable when either is deleted (the links empty). ``actor`` is
+    empty when reststroke does not know who acted, as for a right that goes
+    with the delete of its group or its tool. PROTECT keeps the records when a
+    user is deleted.
+    """
+
+    class Kind(models.TextChoices):
+        """The right that the record is about."""
+
+        DECIDE = "decide", _("right to decide")
+        DECIDE_OWN = "decide_own", _("right to decide one's own calls")
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    kind = models.CharField(_("right"), max_length=16, choices=Kind.choices)
+    # True when the right is granted, false when it is removed.
+    granted = models.BooleanField(_("granted"))
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="decision_right_entries",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="reststroke_decision_right_entries",
+        verbose_name=_("group"),
+    )
+    group_name = models.CharField(_("group name"), max_length=150)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_decision_right_entries",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("right entry")
+        verbose_name_plural = _("right entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

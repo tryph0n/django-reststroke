@@ -2,6 +2,7 @@ from functools import partial
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from tools import person
@@ -12,6 +13,7 @@ from reststroke.models import (
     AppendOnlyError,
     AuditEntry,
     Call,
+    DecisionRightEntry,
     RuleActivation,
     RuleVersion,
     Tool,
@@ -26,6 +28,7 @@ MODELS = (
     "ruleactivation",
     "ruleversion",
     "toolreview",
+    "decisionrightentry",
 )
 
 
@@ -67,6 +70,16 @@ def rows(db):
         ),
         "ruleactivation": RuleActivation.objects.create(
             rule="1", actor=bob, author=alice, by_superuser_alone=False
+        ),
+        "decisionrightentry": DecisionRightEntry.objects.create(
+            kind=DecisionRightEntry.Kind.DECIDE,
+            granted=True,
+            tool=tool,
+            server_name="docs",
+            tool_name="search",
+            group=Group.objects.create(name="deciders"),
+            group_name="deciders",
+            actor=bob,
         ),
         "ruleversion": RuleVersion.objects.create(
             rule="1", number=1, effect="accept", author=alice

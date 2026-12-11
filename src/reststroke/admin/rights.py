@@ -1,9 +1,11 @@
 from django.contrib import admin
 
+from reststroke.admin.base import _ReadOnlyAdmin
 from reststroke.models import (
     AgentToolRight,
     CallRight,
     DecisionRight,
+    DecisionRightEntry,
     OwnCallRight,
     RuleRight,
 )
@@ -68,3 +70,22 @@ class RuleRightAdmin(admin.ModelAdmin):
     fields = ("tool", "group")
     list_display = ("tool", "group", "created_at")
     list_filter = ("group", "tool")
+
+
+@admin.register(DecisionRightEntry)
+class DecisionRightEntryAdmin(_ReadOnlyAdmin):
+    """Shows who granted or removed a right to decide, with filters."""
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "kind",
+        "granted",
+        "server_name",
+        "tool_name",
+        "group_name",
+        "actor",
+    )
+    list_filter = ("kind", "granted", "created_at")
+    list_select_related = ("actor",)
