@@ -18,6 +18,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.db.models.signals import post_save, pre_save
 
+from reststroke.model_listeners import listen_to_models_of
 from reststroke.models import PersonStatusEntry
 from reststroke.right_entries import current_actor
 
@@ -90,13 +91,16 @@ def _write_changed_flags(
     )
 
 
-pre_save.connect(
-    _read_stored_flags,
-    sender=get_user_model(),
-    dispatch_uid="reststroke_person_status_read",
-)
-post_save.connect(
-    _write_changed_flags,
-    sender=get_user_model(),
-    dispatch_uid="reststroke_person_status_write",
-)
+def _connect_person(model: type) -> None:
+    """Connect the save receivers to the user model or to a proxy of it."""
+    pre_save.connect(
+        _read_stored_flags, sender=model, dispatch_uid="reststroke_person_status_read"
+    )
+    post_save.connect(
+        _write_changed_flags,
+        sender=model,
+        dispatch_uid="reststroke_person_status_write",
+    )
+
+
+listen_to_models_of(get_user_model(), _connect_person, "reststroke_person_status_proxy")

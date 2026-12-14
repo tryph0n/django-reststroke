@@ -1,6 +1,6 @@
 import pytest
 from django.contrib.auth.models import Group
-from django.db import DatabaseError
+from django.db import DatabaseError, models
 from django.db.models import ProtectedError
 from django.urls import reverse
 
@@ -176,7 +176,102 @@ def test_a_user_who_acted_cannot_be_deleted(admin_client, admin_user, tool, deci
         url(DecisionRight, "add"), {"tool": tool.pk, "group": deciders.pk}
     )
 
-    with pytest.raises(ProtectedError):
+    with pytest.raises(ProtectedError, match=r"'DecisionRightEntry\.actor'"):
         admin_user.delete()
 
     assert DecisionRightEntry.objects.get().actor == admin_user
+
+
+class HiddenRights(models.Manager):
+    """A default manager that returns no right, as a host manager may filter."""
+
+    def get_queryset(self):
+        return super().get_queryset().none()
+
+
+class DecisionRightProxy(DecisionRight):
+    """A host model on the table of the decision rights."""
+
+    class Meta:
+        proxy = True
+        app_label = "reststroke"
+
+
+class HiddenDecisionRightProxy(DecisionRight):
+    """A proxy whose default manager does not return the right."""
+
+    objects = HiddenRights()
+
+    class Meta:
+        proxy = True
+        app_label = "reststroke"
+
+
+class OwnCallRightProxy(OwnCallRight):
+    """A host model on the table of the own-call rights."""
+
+    class Meta:
+        proxy = True
+        app_label = "reststroke"
+
+
+class HiddenOwnCallRightProxy(OwnCallRight):
+    """A proxy whose default manager does not return the right."""
+
+    objects = HiddenRights()
+
+    class Meta:
+        proxy = True
+        app_label = "reststroke"
+
+
+def delete_one(model, right):
+    model._base_manager.get(pk=right.pk).delete()
+
+
+def delete_in_queryset(model, right):
+    model._base_manager.filter(pk=right.pk).delete()
+
+
+@pytest.mark.parametrize(
+    ("model", "kind", "delete"),
+    [
+        pytest.param(DecisionRight, "decide", delete_one, id="model_instance"),
+        pytest.param(DecisionRightProxy, "decide", delete_one, id="decide_instance"),
+        pytest.param(
+            DecisionRightProxy, "decide", delete_in_queryset, id="decide_queryset"
+        ),
+        pytest.param(
+            HiddenDecisionRightProxy, "decide", delete_one, id="decide_hidden_instance"
+        ),
+        pytest.param(
+            HiddenDecisionRightProxy,
+            "decide",
+            delete_in_queryset,
+            id="decide_hidden_queryset",
+        ),
+        pytest.param(OwnCallRightProxy, "decide_own", delete_one, id="own_instance"),
+        pytest.param(
+            OwnCallRightProxy, "decide_own", delete_in_queryset, id="own_queryset"
+        ),
+        pytest.param(
+            HiddenOwnCallRightProxy, "decide_own", delete_one, id="own_hidden_instance"
+        ),
+        pytest.param(
+            HiddenOwnCallRightProxy,
+            "decide_own",
+            delete_in_queryset,
+            id="own_hidden_queryset",
+        ),
+    ],
+)
+def test_a_delete_through_a_proxy_of_a_right_writes_one_removed_with_no_person(
+    tool, deciders, model, kind, delete
+):
+    concrete = model._meta.concrete_model
+    right = concrete.objects.create(tool=tool, group=deciders)
+
+    delete(model, right)
+
+    assert entries() == [(kind, False, "docs", "search", "deciders", None)]
+    assert not concrete.objects.exists()
