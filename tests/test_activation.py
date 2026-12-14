@@ -909,3 +909,31 @@ def test_the_filters_of_the_rule_list_are_titled_in_force(tool, writer):
 
     assert "Par effet en vigueur" in page
     assert "Par mode en vigueur" in page
+
+
+def test_a_waiting_daily_budget_of_the_integer_limit_is_saved(tool, writer):
+    login(writer).post(admin_url("add"), rule_form(tool, "accept"))
+    rule = Rule.objects.get()
+
+    response = login(writer).post(
+        admin_url("change", rule.pk),
+        rule_form(tool, "accept", daily_budget="2147483647"),
+    )
+
+    assert response.status_code == 302
+    assert waiting_text(rule)["daily_budget"] == 2147483647
+
+
+def test_a_waiting_daily_budget_past_the_integer_limit_gives_a_form_error(tool, writer):
+    login(writer).post(admin_url("add"), rule_form(tool, "accept"))
+    rule = Rule.objects.get()
+    before = waiting_text(rule)
+
+    response = login(writer).post(
+        admin_url("change", rule.pk),
+        rule_form(tool, "accept", daily_budget="2147483648"),
+    )
+
+    assert response.status_code == 200
+    assert "waiting_daily_budget" in response.context["adminform"].form.errors
+    assert waiting_text(rule) == before

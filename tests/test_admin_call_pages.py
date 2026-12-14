@@ -187,3 +187,52 @@ def test_a_staff_person_with_change_call_only_sees_the_decisions_of_a_call(clien
 
     assert response.status_code == 200
     assert "a reason typed by a person" in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    "period",
+    [
+        {"created_at__year": "9999"},
+        {"created_at__year": "9999", "created_at__month": "12"},
+        {
+            "created_at__year": "9999",
+            "created_at__month": "12",
+            "created_at__day": "31",
+        },
+        {"created_at__year": "99999999999999999999"},
+    ],
+    ids=["year", "month", "day", "year-too-large"],
+)
+def test_a_period_that_ends_after_the_year_9999_redirects_to_the_error_flag(
+    admin_client, period
+):
+    make_call()
+
+    response = admin_client.get(pages(make_call(2))[0], period)
+
+    assert response.status_code == 302
+    assert response["Location"].endswith("?e=1")
+
+
+@pytest.mark.parametrize(
+    "period",
+    [
+        {"created_at__year": "9998"},
+        {"created_at__year": "9999", "created_at__month": "11"},
+        {
+            "created_at__year": "9999",
+            "created_at__month": "12",
+            "created_at__day": "30",
+        },
+    ],
+    ids=["year", "month", "day"],
+)
+def test_a_period_that_ends_by_the_year_9999_gives_the_filtered_list(
+    admin_client, period
+):
+    call = make_call()
+
+    response = admin_client.get(pages(call)[0], period)
+
+    assert response.status_code == 200
+    assert list(response.context["cl"].result_list) == []
