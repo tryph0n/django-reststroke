@@ -42,7 +42,11 @@ def _naming_removed(
 ) -> None:
     """Record the removal of a naming, with the person of ``acting_as()`` if any.
 
-    The record keeps no link to a group or a person that the same delete removes.
+    The record keeps no link to a group or a person that the same delete removes:
+    a delete that starts from a group empties the link to the team, and one that
+    starts from a user empties the link to the manager. A proxy or a subclass of
+    the group or the user model counts as the model, because its delete removes
+    the same row.
     """
     if not instance.still_stored:
         return
@@ -50,8 +54,8 @@ def _naming_removed(
     instance.record(
         named=False,
         actor=current_actor(),
-        keep_group=deleted is not Group,
-        keep_person=deleted is not get_user_model(),
+        keep_group=not issubclass(deleted, Group),
+        keep_person=not issubclass(deleted, get_user_model()),
     )
 
 

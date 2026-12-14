@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Any
 
 from django.conf import settings
@@ -237,23 +238,27 @@ class TeamManager(models.Model):
     def __str__(self) -> str:
         return f"{self.group.name}: {self.person}"
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
+    def save(self, **kwargs: Any) -> None:
         """Save the naming and write its records, in one transaction (#535).
 
         A new naming writes one "named". A change of the person or the group
         reads the stored pair under a lock on the row and writes one "removed"
         for it and one "named" for the new pair; a save that keeps the pair
         writes none. Two requests on one naming read the pair one after the
-        other, so each change is written once. A naming that a delete removed
-        stores nothing: Django would run an ``INSERT`` after an ``UPDATE`` that
-        finds no row, and the removed manager would see the figures again. The
-        person who acted comes from ``reststroke.right_entries.acting_as()``.
+        other, so each change is written once. A save with ``update_fields``
+        stores only the fields that it names, so the records follow the pair
+        that it stores: a save that names neither the person nor the group
+        writes none. A naming that a delete removed stores nothing: Django
+        would run an ``INSERT`` after an ``UPDATE`` that finds no row, and the
+        removed manager would see the figures again. The person who acted comes
+        from ``reststroke.right_entries.acting_as()``.
         """
         from reststroke.right_entries import current_actor
 
         adding = self._state.adding
         with transaction.atomic():
             old = None
+            new = self
             if not adding:
                 stored = (
                     type(self)
@@ -263,16 +268,39 @@ class TeamManager(models.Model):
                 )
                 if stored is None:
                     return
+                new = self._as_saved(stored, kwargs.get("update_fields"))
                 if (stored.person_id, stored.group_id) != (
-                    self.person_id,
-                    self.group_id,
+                    new.person_id,
+                    new.group_id,
                 ):
                     old = stored
-            super().save(*args, **kwargs)
+            super().save(**kwargs)
             if old is not None:
                 old.record(named=False, actor=current_actor())
             if adding or old is not None:
-                self.record(named=True, actor=current_actor())
+                new.record(named=True, actor=current_actor())
+
+    def _as_saved(
+        self, stored: "TeamManager", update_fields: Iterable[str] | None
+    ) -> "TeamManager":
+        """Return the naming as the save leaves it in the database.
+
+        A save with ``update_fields`` writes only the fields that it names (by
+        name or by column), so the person or the group that it does not name
+        keeps its stored value.
+        """
+        if update_fields is None:
+            return self
+        names = set(update_fields)
+        return type(self)(
+            pk=self.pk,
+            person_id=(
+                self.person_id if names & {"person", "person_id"} else stored.person_id
+            ),
+            group_id=(
+                self.group_id if names & {"group", "group_id"} else stored.group_id
+            ),
+        )
 
     def record(
         self,
