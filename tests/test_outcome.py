@@ -163,7 +163,7 @@ def test_a_forwarded_call_with_no_report_within_the_delay_gets_unknown(
     later(monkeypatch, forwarded_at + delay)
 
     assert report(gate, late.pk, "succeeded").json() == NOT_OPEN
-    assert run_pass() == "Expired calls: 0, unknown outcomes: 1\n"
+    assert run_pass() == "Expired calls: 0, unknown outcomes: 1, reminders: 0\n"
 
     late.refresh_from_db()
     on_time.refresh_from_db()
@@ -174,7 +174,7 @@ def test_a_forwarded_call_with_no_report_within_the_delay_gets_unknown(
     assert not on_time.audit_entries.filter(reason_code="outcome_unknown").exists()
     assert report(gate, late.pk, "failed").json() == NOT_OPEN
     assert report(gate, on_time.pk, "failed").status_code == 200
-    assert run_pass() == "Expired calls: 0, unknown outcomes: 0\n"
+    assert run_pass() == "Expired calls: 0, unknown outcomes: 0, reminders: 0\n"
     late.refresh_from_db()
     on_time.refresh_from_db()
     assert (late.outcome, on_time.outcome) == ("unknown", "failed")
@@ -295,8 +295,8 @@ def test_a_report_that_holds_the_call_is_not_overwritten_by_the_pass(
     responses = workers.join()
 
     assert released == [True]
-    assert unknown_while_held == "Expired calls: 0, unknown outcomes: 0\n"
+    assert unknown_while_held == "Expired calls: 0, unknown outcomes: 0, reminders: 0\n"
     assert responses[0].status_code == 200
     call.refresh_from_db()
     assert call.outcome == "failed"
-    assert run_pass() == "Expired calls: 0, unknown outcomes: 0\n"
+    assert run_pass() == "Expired calls: 0, unknown outcomes: 0, reminders: 0\n"

@@ -1,11 +1,22 @@
-"""The expiry of the calls that nobody decided before their deadline."""
+"""The expiry of the calls that nobody decided, and the reminder before it."""
 
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.db.models import DateTimeField, DurationField, ExpressionWrapper, F, Value
 from django.utils import timezone
 
 from reststroke.calls.decisions import DEADLINE_PASSED
 from reststroke.models import Call
+from reststroke.signals import send_call_deadline_near
 from reststroke.statuses import CallStatus
+
+# The largest RESTSTROKE_REMINDER_SECONDS: ten years. A larger value is at least
+# the waiting time of each call, so it would send nothing, and it keeps the time
+# arithmetic of the pass inside the range of ``timedelta`` and of the database.
+MAX_REMINDER_SECONDS = 10 * 365 * 24 * 60 * 60
 
 
 def expire_calls() -> int:
@@ -34,3 +45,86 @@ def expire_calls() -> int:
                 reason_code=DEADLINE_PASSED,
             )
     return len(calls)
+
+
+def reminder_seconds() -> float | None:
+    """Return ``RESTSTROKE_REMINDER_SECONDS``, or None when it is not set.
+
+    Raises:
+        ImproperlyConfigured: The value is not a number (a boolean, NaN and
+            infinity are not numbers here), is below 0 or is above
+            ``MAX_REMINDER_SECONDS``: a value that large is at least the
+            waiting time of each call and would send no reminder.
+    """
+    if not hasattr(settings, "RESTSTROKE_REMINDER_SECONDS"):
+        return None
+    value = settings.RESTSTROKE_REMINDER_SECONDS
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not 0 <= value <= MAX_REMINDER_SECONDS
+    ):
+        raise ImproperlyConfigured(
+            "RESTSTROKE_REMINDER_SECONDS must be a number of seconds from 0 to "
+            f"{MAX_REMINDER_SECONDS}, not {value!r}."
+        )
+    return value
+
+
+def send_reminders() -> int:
+    """Send ``call_deadline_near`` once for each waiting call near its deadline.
+
+    Return how many reminders were sent. A call gets one when it waits, can
+    still be accepted (it has the fingerprint of its arrival, its tool exists
+    and its deadline is not past) and has no reminder yet, and when:
+
+    - the setting is not set and half of its waiting time (its deadline minus
+      its arrival) has passed, also when this moment passed before this run;
+    - or ``RESTSTROKE_REMINDER_SECONDS`` is set, the time left is at most the
+      value, and its waiting time is longer than the value. The value 0 sends
+      none.
+
+    The mark ``reminded_at`` is written under the row lock, in the transaction
+    that registers the signal for the commit, so a message tells only of a
+    stored mark, and two runs at the same time send one. A call that another
+    transaction holds, such as a decision, is skipped: the next pass sends the
+    reminder if the call still waits.
+
+    Raises:
+        ImproperlyConfigured: See ``reminder_seconds``.
+    """
+    seconds = reminder_seconds()
+    if seconds == 0:
+        return 0
+    now = timezone.now()
+    waiting_time = ExpressionWrapper(
+        F("deadline") - F("created_at"), output_field=DurationField()
+    )
+    candidates = Call.objects.select_for_update(skip_locked=True).filter(
+        status=CallStatus.PENDING,
+        reminded_at__isnull=True,
+        tool__isnull=False,
+        deadline__gt=now,
+    )
+    if seconds is None:
+        candidates = candidates.annotate(
+            reminder_time=ExpressionWrapper(
+                F("created_at") + waiting_time / Value(2),
+                output_field=DateTimeField(),
+            )
+        ).filter(reminder_time__lte=now)
+    else:
+        delay = timedelta(seconds=seconds)
+        candidates = candidates.annotate(waiting_time=waiting_time).filter(
+            deadline__lte=now + delay, waiting_time__gt=delay
+        )
+    sent = 0
+    with transaction.atomic():
+        for call in candidates:
+            if call.fingerprint != call.compute_fingerprint():
+                continue
+            call.reminded_at = now
+            call.save(update_fields=["reminded_at"])
+            send_call_deadline_near(call)
+            sent += 1
+    return sent

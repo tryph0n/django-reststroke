@@ -2,27 +2,50 @@
 
 It expires the pending calls past their deadline, and gives the outcome
 "unknown" to the forwarded calls that got no report from the gate within the
-delay. A host runs it every minute from cron: see the page "Install in your
-project" of the documentation (doc/getting-started/install.md).
+delay. Then it sends one reminder (the signal ``call_deadline_near``) for each
+pending call near its deadline. A host runs it every minute from cron: see the
+page "Install in your project" of the documentation
+(doc/getting-started/install.md).
 """
 
-from django.core.management.base import BaseCommand
+import logging
 
-from reststroke.calls.expiries import expire_calls
+from django.core.management.base import BaseCommand, CommandError
+
+from reststroke.calls.expiries import expire_calls, send_reminders
 from reststroke.calls.outcomes import give_unknown_outcomes
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
-    """Expire the calls past their deadline, close the late outcomes, print counts."""
+    """Expire the calls past their deadline, close the late outcomes, remind."""
 
     help = (
-        "Move the pending calls past their deadline to the status expired, and "
-        'give the outcome "unknown" to the forwarded calls with no report within '
-        "the delay."
+        "Move the pending calls past their deadline to the status expired, give "
+        'the outcome "unknown" to the forwarded calls with no report within the '
+        "delay, then send the reminder for each pending call near its deadline."
     )
 
     def handle(self, *args: object, **options: object) -> None:
-        """Do both passes, then write one summary line with numbers only."""
+        """Do the three passes, then write one summary line with numbers only.
+
+        The reminder pass runs last and holds back no expiry and no outcome: an
+        error in it, such as a setting that is not a number, is logged and ends
+        the command with an error after the summary line.
+        """
         expired = expire_calls()
         unknown = give_unknown_outcomes()
-        self.stdout.write(f"Expired calls: {expired}, unknown outcomes: {unknown}")
+        failure = None
+        try:
+            reminders = send_reminders()
+        except Exception as error:
+            logger.exception("The reminder pass of expire_calls failed")
+            reminders = 0
+            failure = error
+        self.stdout.write(
+            f"Expired calls: {expired}, unknown outcomes: {unknown}, "
+            f"reminders: {reminders}"
+        )
+        if failure is not None:
+            raise CommandError(f"The reminder pass failed: {failure}") from failure

@@ -232,6 +232,12 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "reminded_at",
+                    models.DateTimeField(
+                        blank=True, null=True, verbose_name="reminded at"
+                    ),
+                ),
+                (
                     "fingerprint",
                     models.CharField(
                         blank=True, max_length=64, verbose_name="fingerprint"

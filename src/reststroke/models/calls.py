@@ -111,6 +111,11 @@ class Call(_StatusModel):
     # Empty when the call waits for no decision: refused at entry, or answered
     # at once by a rule.
     deadline = models.DateTimeField(_("deadline"), null=True, blank=True)
+    # Empty until the reminder of the deadline is sent, once
+    # (``reststroke.calls.expiries.send_reminders``). The fingerprint does not
+    # cover it: a call that got its reminder is accepted with the fingerprint
+    # that the person saw.
+    reminded_at = models.DateTimeField(_("reminded at"), null=True, blank=True)
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
