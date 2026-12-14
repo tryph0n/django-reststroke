@@ -1,5 +1,8 @@
+from typing import Any
+
 from django.conf import settings
-from django.db import models
+from django.contrib.auth.models import AbstractBaseUser
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -198,7 +201,12 @@ class TeamManager(models.Model):
     One row per person and group. A manager sees the accepted and refused calls
     of each member of the team, and sets their notification choices. The row
     gives no right to decide, to write rules or to make calls. The row goes with
-    the group or the person when either is deleted, so nobody sees through it.
+    the group when it is deleted, and with the person when no record cites them,
+    so nobody sees through it. Each save and each delete writes records
+    (``TeamManagerEntry``, #535): a person whom a record cites, as the manager
+    or as the person who acted, cannot be deleted, so the host deactivates or
+    anonymizes them. A ``save()`` of an instance whose naming a delete removed
+    stores nothing.
     """
 
     person = models.ForeignKey(
@@ -228,6 +236,65 @@ class TeamManager(models.Model):
 
     def __str__(self) -> str:
         return f"{self.group.name}: {self.person}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the naming and write its records, in one transaction (#535).
+
+        A new naming writes one "named". A change of the person or the group
+        reads the stored pair under a lock on the row and writes one "removed"
+        for it and one "named" for the new pair; a save that keeps the pair
+        writes none. Two requests on one naming read the pair one after the
+        other, so each change is written once. A naming that a delete removed
+        stores nothing: Django would run an ``INSERT`` after an ``UPDATE`` that
+        finds no row, and the removed manager would see the figures again. The
+        person who acted comes from ``reststroke.right_entries.acting_as()``.
+        """
+        from reststroke.right_entries import current_actor
+
+        adding = self._state.adding
+        with transaction.atomic():
+            old = None
+            if not adding:
+                stored = (
+                    type(self)
+                    .objects.select_for_update(no_key=True)
+                    .filter(pk=self.pk)
+                    .first()
+                )
+                if stored is None:
+                    return
+                if (stored.person_id, stored.group_id) != (
+                    self.person_id,
+                    self.group_id,
+                ):
+                    old = stored
+            super().save(*args, **kwargs)
+            if old is not None:
+                old.record(named=False, actor=current_actor())
+            if adding or old is not None:
+                self.record(named=True, actor=current_actor())
+
+    def record(
+        self,
+        named: bool,
+        actor: AbstractBaseUser | None,
+        keep_group: bool = True,
+        keep_person: bool = True,
+    ) -> None:
+        """Write the record that this naming was made or removed.
+
+        The record copies the name of the team. ``keep_group`` and
+        ``keep_person`` are false when the group or the person goes in the same
+        delete: a link to a row that the delete removes would break the foreign
+        key at the commit.
+        """
+        TeamManagerEntry.objects.create(
+            group=self.group if keep_group else None,
+            group_name=self.group.name,
+            person=self.person if keep_person else None,
+            named=named,
+            actor=actor,
+        )
 
 
 class DecisionRightEntry(_AppendOnlyModel):

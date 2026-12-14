@@ -1,6 +1,6 @@
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.db.models import ProtectedError
 from django.urls import reverse
 from tools import person
 
@@ -122,14 +122,14 @@ def test_the_answer_follows_each_change_at_once(sales):
     assert not TeamManager.objects.exists()
 
 
-def test_deleting_the_manager_removes_the_naming(sales):
+def test_a_manager_whom_a_record_cites_cannot_be_deleted(sales):
     boss = person("boss")
     manage(boss, sales)
 
-    boss.delete()
+    with pytest.raises(ProtectedError):
+        boss.delete()
 
-    assert not TeamManager.objects.exists()
-    assert get_user_model().objects.count() == 0
+    assert TeamManager.objects.get().person == boss
 
 
 def test_a_superuser_names_a_manager_in_the_admin(admin_client, sales):

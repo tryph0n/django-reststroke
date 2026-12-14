@@ -141,6 +141,23 @@ class TeamManagerAdmin(admin.ModelAdmin):
     list_display = ("group", "person", "created_at")
     list_filter = ("group",)
 
+    def save_model(
+        self, request: HttpRequest, obj: Any, form: ModelForm, change: bool
+    ) -> None:
+        """Save the naming; ``TeamManager.save()`` writes the records."""
+        with acting_as(request.user):
+            super().save_model(request, obj, form, change)
+
+    def delete_model(self, request: HttpRequest, obj: Any) -> None:
+        """Delete the naming; the receiver records the removal with the person."""
+        with transaction.atomic(), acting_as(request.user):
+            super().delete_model(request, obj)
+
+    def delete_queryset(self, request: HttpRequest, queryset: models.QuerySet) -> None:
+        """Delete the namings; the receiver records each removal with the person."""
+        with transaction.atomic(), acting_as(request.user):
+            super().delete_queryset(request, queryset)
+
 
 @admin.register(DecisionRightEntry)
 class DecisionRightEntryAdmin(_ReadOnlyAdmin):
