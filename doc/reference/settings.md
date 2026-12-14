@@ -30,7 +30,7 @@ How long before its deadline a call that waits for a person gets its reminder, i
 
 ## `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`
 
-The number of calls above their rights that one requester can make in one day. The day starts at midnight in the default time zone (`TIME_ZONE`). Only the calls classed above the rights count: a call within the rights does not count, and neither does a call refused at entry. A call past the limit is refused: the gate gets `no` with the reason `not_allowed`, and the audit entry keeps the code `daily_limit_reached`.
+The number of calls above their rights that one requester can make in one day. The day starts at midnight in the default time zone (`TIME_ZONE`). Only the calls classed above the rights count: a call within the rights does not count, and neither does a call refused at entry. A call past the limit is refused with the code `daily_limit_reached`, which the audit entry keeps: the gate gets `no` with that reason while the list of the agent names the requester, and with the reason `not_allowed` when it does not.
 
 ## `RESTSTROKE_TARGET_VISIBILITY`
 
