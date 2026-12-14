@@ -40,6 +40,7 @@ def test_a_save_that_waits_for_a_delete_of_the_agent_stores_nothing_and_warns(
     admin_user,
 ):
     agent = make_agent()
+    pk = agent.pk
     client = Client()
     client.force_login(admin_user)
 
@@ -50,7 +51,7 @@ def test_a_save_that_waits_for_a_delete_of_the_agent_stores_nothing_and_warns(
         agent.delete()
     [response] = saving.join()
 
-    check_the_agent_is_gone(agent.pk)
+    check_the_agent_is_gone(pk)
     assert [m.level for m in response.context["messages"]] == [messages.WARNING]
     assert response.redirect_chain[0][0] == reverse("admin:index")
     search_tool()
@@ -62,6 +63,7 @@ def test_a_delete_that_starts_after_the_save_locked_the_agent_waits_then_removes
     admin_user,
 ):
     agent = make_agent()
+    pk = agent.pk
     client = Client()
     client.force_login(admin_user)
     locked = threading.Event()
@@ -88,7 +90,7 @@ def test_a_delete_that_starts_after_the_save_locked_the_agent_waits_then_removes
     [response] = saving.join()
     deleting.join()
 
-    check_the_agent_is_gone(agent.pk)
+    check_the_agent_is_gone(pk)
     assert [m.level for m in response.context["messages"]] == [messages.SUCCESS]
 
 

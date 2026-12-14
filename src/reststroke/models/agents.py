@@ -105,9 +105,11 @@ class Agent(models.Model):
         skips this method, as it skips every ``save()``.
 
         Raises:
-            Agent.DoesNotExist: When the agent was loaded and a delete removed
-                its row: a save would insert it again, and its key would work
-                again (#550). Nothing is stored.
+            Agent.DoesNotExist: When the agent was loaded, a delete removed its
+                row, and the save writes the key hash (a full save, or
+                ``update_fields`` with ``key_hash``): a save would insert it
+                again, and its key would work again (#550). Nothing is stored.
+                Other ``update_fields`` get the ``NotUpdated`` error of Django.
         """
         fields = kwargs.get("update_fields")
         with transaction.atomic():
