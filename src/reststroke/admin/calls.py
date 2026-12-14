@@ -3,7 +3,9 @@ from typing import Any
 
 from django.contrib import admin, messages
 from django.contrib.admin import AdminSite
+from django.contrib.admin.options import IncorrectLookupParameters
 from django.contrib.admin.utils import unquote
+from django.contrib.admin.views.main import ChangeList
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import models
@@ -209,6 +211,22 @@ class ServerFilter(admin.SimpleListFilter):
         return queryset.filter(server_name=self.value())
 
 
+class _SafeDateChangeList(ChangeList):
+    """A list that answers a period out of the range of ``datetime`` with an error.
+
+    Django 6.1 computes the end of the date drill-down outside its ``try``, so
+    the year 9999 (to its end) and a year too large for ``datetime()`` give a
+    500. Django fixed it on its main branch only; remove this class when the
+    lowest Django that reststroke supports has the fix.
+    """
+
+    def get_filters(self, request: HttpRequest) -> Any:
+        try:
+            return super().get_filters(request)
+        except (ValueError, OverflowError) as error:
+            raise IncorrectLookupParameters(error) from error
+
+
 @admin.register(Call)
 class CallAdmin(_ReadOnlyAdmin):
     """Shows the calls.
@@ -233,6 +251,11 @@ class CallAdmin(_ReadOnlyAdmin):
     list_select_related = ("agent", "requester")
     list_filter = ("status", "rights_class", "outcome", "agent", ServerFilter)
     date_hierarchy = "created_at"
+
+    def get_changelist(self, request: HttpRequest, **kwargs: Any) -> type[ChangeList]:
+        """Return the list class that guards the date drill-down."""
+        return _SafeDateChangeList
+
     search_fields = (
         "tool_name",
         "server_name",

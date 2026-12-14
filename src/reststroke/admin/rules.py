@@ -6,6 +6,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.utils import display_for_field, unquote
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import MaxValueValidator
 from django.db.models.fields.related import ForeignKey
 from django.forms import ModelChoiceField
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
@@ -169,12 +170,28 @@ class _RuleFormBase(forms.ModelForm):
         return cleaned
 
 
+def _waiting_formfield(name: str) -> forms.Field:
+    """Return the form field of a text field, with the maximum of the model field.
+
+    ``formfield()`` of an integer field gives its minimum only; the maximum
+    (2147483647 for a positive integer) is in the validators of the model
+    field, and the waiting form never calls ``full_clean()`` on the text.
+    """
+    model_field = RuleText._meta.get_field(name)
+    maxima = [
+        validator.limit_value
+        for validator in model_field.validators
+        if isinstance(validator, MaxValueValidator)
+    ]
+    return model_field.formfield(**({"max_value": min(maxima)} if maxima else {}))
+
+
 # One declared field for each field of the text, named with the prefix.
 _RuleForm = type(
     "_RuleForm",
     (_RuleFormBase,),
     {
-        f"{_WAITING_PREFIX}{name}": RuleText._meta.get_field(name).formfield()
+        f"{_WAITING_PREFIX}{name}": _waiting_formfield(name)
         for name in RuleText.text_field_names()
     },
 )
