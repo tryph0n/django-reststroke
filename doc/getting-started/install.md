@@ -101,17 +101,17 @@ reststroke answers only a gate whose key it knows: the hash of the key must be i
 
 Keep the tool keys in the secret store of your host, in files that only the gate reads, and not in the settings of Django. Then a broken-into Django gives no key and no route to the tools. The config file of the gate names these files: see the key `key_file` of each tool server in {doc}`the module docstring of the config of the gate </api/reststroke/gate/config/index>`, and step 3 of the page above.
 
-## 6. Expire the calls every minute
+## 6. Expire the calls and send the reminders every minute
 
-A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused, and the gate drops the handle of the call: an agent that comes back with it gets the error `call_expired`. The gate reports the outcome of each call that it forwards; a forwarded call with no report one hour after its forward gets the outcome "unknown" (`RESTSTROKE_OUTCOME_SECONDS`, a number of seconds, changes the delay). See [Settings](../reference/settings.md).
+A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused, and the gate drops the handle of the call: an agent that comes back with it gets the error `call_expired`. The gate reports the outcome of each call that it forwards; a forwarded call with no report one hour after its forward gets the outcome "unknown" (`RESTSTROKE_OUTCOME_SECONDS`, a number of seconds, changes the delay). Before the deadline, each call that still waits gets one reminder, the signal `call_deadline_near`, when half of its waiting time has passed (`RESTSTROKE_REMINDER_SECONDS`, a number of seconds, changes the time left; 0 sends none). See [Settings](../reference/settings.md).
 
-The command `expire_calls` moves the calls past their deadline to "expired" and gives the late outcomes "unknown":
+The command `expire_calls` moves the calls past their deadline to "expired", gives the late outcomes "unknown" and sends the reminder for each waiting call near its deadline:
 
 ```sh
 python manage.py expire_calls
 ```
 
-Output: `Expired calls: <n>, unknown outcomes: <m>`. The gate then gets `no` with the reason `deadline_passed`.
+Output: `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>`. The gate then gets `no` with the reason `deadline_passed`. The reminder reaches the persons only when a receiver of your project sends a message: see [Advice to the host](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits). If the reminder pass fails (for example `RESTSTROKE_REMINDER_SECONDS` is not a number), the command still does the expiries and the outcomes, logs the error, writes the summary line and exits with an error.
 
 On a host, cron runs the command every minute. Add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
 
@@ -123,10 +123,10 @@ This line runs the demo project of a clone of the repository. cron starts the co
 
 The demo in Docker runs `expire_calls` every minute in its `scheduler` service (`compose.yaml`).
 
-Without this line, a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: `decide()` refuses a late acceptance, and the gate answers `call_expired` to an agent that comes back with the handle ([ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)).
+Without this line, a waiting call gets no reminder, and a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: `decide()` refuses a late acceptance, and the gate answers `call_expired` to an agent that comes back with the handle ([ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)).
 
 ## Operation
 
-- The command writes `Expired calls: <n>, unknown outcomes: <m>` at each run. With the cron line above, the file `expire_calls.log` keeps it.
+- The command writes `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>` at each run. With the cron line above, the file `expire_calls.log` keeps it.
 - Each module of reststroke and of the gate logs under its own name, for example `reststroke.gate.server`, except `reststroke.calls.arrivals` and `reststroke.tools.definitions`, which log as `reststroke.arrivals` and `reststroke.definitions`. [Public API](../reference/public-api.md#logger-names) lists them all. Set the level or the handler of the loggers of the Django app (`reststroke.arrivals`, `reststroke.definitions`, `reststroke.views`) in the `LOGGING` setting of your project. The gate runs as its own process and never reads that setting. Its `reststroke.gate.*` loggers write at the level INFO and above to standard error, in the default format of Python logging. You cannot change this today.
 - In key mode, an HTTP request to the gate with an unknown agent key in the header makes reststroke write a log line at the level WARNING: `agent check refused: no agent has the key`, and the gate writes `request refused: reststroke refused the agent key`; a request with no key writes `request refused: no agent key` in the log of the gate. A call whose header key is valid and whose `_meta` key is unknown writes `arrival refused: no agent has the key of the call`, and a call with no key in the `_meta` writes `arrival refused: the call has no agent key`. Each line names the attempt and not the key ([ADR-004, "The identity of the agent"](../adr/004-gate-interface.md#the-identity-of-the-agent)).

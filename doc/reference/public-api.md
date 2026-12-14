@@ -6,7 +6,7 @@ An item is public when the README, a page of this site or an ADR tells a host, a
 
 ## Settings
 
-The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTSTROKE_OUTCOME_SECONDS`, `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`, `RESTSTROKE_TARGET_VISIBILITY` and `RESTSTROKE_DECISION_COUNTS`: see [Settings](settings.md).
+The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTSTROKE_OUTCOME_SECONDS`, `RESTSTROKE_REMINDER_SECONDS`, `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`, `RESTSTROKE_TARGET_VISIBILITY` and `RESTSTROKE_DECISION_COUNTS`: see [Settings](settings.md).
 
 ## Commands
 
@@ -26,6 +26,7 @@ The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTS
 - `reststroke.models.AuditEntry` and its fields `created_at`, `call`, `requester`, `origin_reference`, `rights_class`, `actor`, `rule`, `rule_version`, `old_status`, `new_status`, `reason_code` and `fingerprint`: see {py:class}`reststroke.models.AuditEntry`.
 
 - `reststroke.signals.call_waiting`, the signal that a call starts to wait for a person, with its values `call_id`, `server`, `tool` and `deadline`: see {py:data}`reststroke.signals.call_waiting` and [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+- `reststroke.signals.call_deadline_near`, the signal that a call that waits for a person is near its deadline, sent once by `expire_calls`, with the same values: see {py:data}`reststroke.signals.call_deadline_near` and [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 - `reststroke.rights.deciders_of()`, the persons who may decide a call: see {py:func}`reststroke.rights.deciders_of`.
 
 For the use of the first two, see [Run the gate and add an agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent).
