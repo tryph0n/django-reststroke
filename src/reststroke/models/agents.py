@@ -103,6 +103,11 @@ class Agent(models.Model):
         save that keeps the key and the active state (a change of the name, a
         new run of ``seed_demo``) leaves the calls alone. ``QuerySet.update``
         skips this method, as it skips every ``save()``.
+
+        Raises:
+            Agent.DoesNotExist: When the agent was loaded and a delete removed
+                its row: a save would insert it again, and its key would work
+                again (#550). Nothing is stored.
         """
         fields = kwargs.get("update_fields")
         with transaction.atomic():
@@ -114,6 +119,8 @@ class Agent(models.Model):
                     .values_list("key_hash", flat=True)
                     .first()
                 )
+                if stored is None and not self._state.adding:
+                    raise Agent.DoesNotExist(f"Agent {self.pk} was deleted.")
                 if stored is not None and stored != self.key_hash:
                     code = AGENT_KEY_CHANGED
             super().save(*args, **kwargs)
