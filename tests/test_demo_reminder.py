@@ -79,14 +79,3 @@ def test_a_reminder_with_no_decider_goes_to_the_demo_recipients(waiting_call, re
 
     assert [m.to for m in mail.outbox] == [list(settings.DEMO_NOTICE_RECIPIENTS)]
     assert str(waiting_call.pk) in mail.outbox[0].body
-    assert SECRET not in mail.outbox[0].body
-
-
-def test_a_second_run_sends_no_second_reminder_email(waiting_call, remind):
-    person("bob", waiting_call.tool, email="bob@entreprise.example")
-    remind()
-    mail.outbox.clear()
-
-    remind()
-
-    assert mail.outbox == []

@@ -1,6 +1,7 @@
 import threading
 from datetime import timedelta
 from io import StringIO
+from types import SimpleNamespace
 
 import pytest
 from arrival_requests import (
@@ -11,6 +12,7 @@ from arrival_requests import (
     post_arrival,
     post_forward,
 )
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import transaction
@@ -20,9 +22,13 @@ from requesters import make_known
 from rules import rule_in_force
 from tools import person, search_tool
 
-from reststroke.calls import expiries
+from reststroke.calls import expiries, outcomes
 from reststroke.calls.decisions import decide
-from reststroke.calls.expiries import MAX_REMINDER_SECONDS, send_reminders
+from reststroke.calls.expiries import (
+    MAX_REMINDER_SECONDS,
+    reminder_seconds,
+    send_reminders,
+)
 from reststroke.models import Call, Decision, Rule
 from reststroke.signals import call_deadline_near
 from reststroke.statuses import CallStatus
@@ -311,24 +317,47 @@ def run_command_after_expiry():
     return output
 
 
-@pytest.mark.parametrize(
-    "value",
-    ["3600", None, True, -1, float("nan"), MAX_REMINDER_SECONDS + 1],
-    ids=["text", "none", "boolean", "below 0", "not a number", "above the limit"],
-)
-def test_a_bad_setting_holds_back_no_expiry_and_ends_the_command_with_an_error(
-    known, settings, received, value
-):
+BAD_SETTING_VALUES = ["3600", None, True, -1, float("nan"), MAX_REMINDER_SECONDS + 1]
+BAD_SETTING_IDS = [
+    "text",
+    "none",
+    "boolean",
+    "below 0",
+    "not a number",
+    "above the limit",
+]
+
+
+@pytest.mark.parametrize("value", BAD_SETTING_VALUES, ids=BAD_SETTING_IDS)
+def test_a_bad_setting_value_is_refused(settings, value):
     settings.RESTSTROKE_REMINDER_SECONDS = value
+
+    with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_REMINDER_SECONDS"):
+        reminder_seconds()
+
+
+def test_a_failed_reminder_pass_holds_back_no_expiry_and_no_outcome(
+    known, tool, settings, received, monkeypatch
+):
+    settings.RESTSTROKE_REMINDER_SECONDS = "3600"
     out = StringIO()
     late = arrive()
     place(late, passed=100, left=-1)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
+    forwarded = arrive()
+    assert post_forward(forwarded.pk).json()["answer"] == "yes"
+    forwarded_at = forwarded.audit_entries.get(
+        new_status=CallStatus.FORWARDED
+    ).created_at
+    after_delay = forwarded_at + timedelta(hours=2)
+    monkeypatch.setattr(outcomes, "timezone", SimpleNamespace(now=lambda: after_delay))
 
     with pytest.raises(CommandError, match="RESTSTROKE_REMINDER_SECONDS"):
         call_command("expire_calls", stdout=out)
 
-    assert out.getvalue() == "Expired calls: 1, unknown outcomes: 0, reminders: 0\n"
+    assert out.getvalue() == "Expired calls: 1, unknown outcomes: 1, reminders: 0\n"
     assert Call.objects.get(pk=late.pk).status == CallStatus.EXPIRED
+    assert Call.objects.get(pk=forwarded.pk).outcome == "unknown"
     assert received == []
 
 
