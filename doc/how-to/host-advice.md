@@ -128,5 +128,5 @@ Advice:
 - Move slow work out of the receiver. It runs in the request of the gate, before reststroke answers. The gate waits at most `time_limit` seconds (5 by default) and takes a timeout as "no", while reststroke keeps the call pending. Hand the message to a queue, or send it in a thread.
 - An error in a receiver changes nothing: the call stays stored, the other receivers still run, and the error goes to the log `django.dispatch`.
 - A process that stops between the commit and the receivers sends no message. The call still waits in the inbox and ends in "no" at its deadline. The mark of the reminder is stored at the commit, so `expire_calls` sends no second reminder for that call.
-- Without the cron line of `expire_calls`, no reminder goes. A receiver of `call_deadline_near` runs inside the command and delays the next calls of the pass: move slow work out of it.
+- Without the cron line of `expire_calls`, no reminder goes. A receiver of `call_deadline_near` runs inside the command, after the commit of the pass, and delays the reminders of the next calls and the end of the run: move slow work out of it.
 - In a Django `TestCase`, nothing commits, so the callbacks of `transaction.on_commit()` never run. Use `captureOnCommitCallbacks(execute=True)` to test a receiver.
