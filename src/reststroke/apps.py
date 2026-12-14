@@ -20,4 +20,5 @@ class ReststrokeConfig(AppConfig):
             membership_entries,
             person_status_entries,
             right_entries,
+            team_manager_entries,
         )

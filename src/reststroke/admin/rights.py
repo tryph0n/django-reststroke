@@ -16,6 +16,7 @@ from reststroke.models import (
     PersonStatusEntry,
     RuleRight,
     TeamManager,
+    TeamManagerEntry,
 )
 from reststroke.right_entries import acting_as, record_right
 
@@ -140,6 +141,23 @@ class TeamManagerAdmin(admin.ModelAdmin):
     list_display = ("group", "person", "created_at")
     list_filter = ("group",)
 
+    def save_model(
+        self, request: HttpRequest, obj: Any, form: ModelForm, change: bool
+    ) -> None:
+        """Save the naming; ``TeamManager.save()`` writes the records."""
+        with acting_as(request.user):
+            super().save_model(request, obj, form, change)
+
+    def delete_model(self, request: HttpRequest, obj: Any) -> None:
+        """Delete the naming; the receiver records the removal with the person."""
+        with transaction.atomic(), acting_as(request.user):
+            super().delete_model(request, obj)
+
+    def delete_queryset(self, request: HttpRequest, queryset: models.QuerySet) -> None:
+        """Delete the namings; the receiver records each removal with the person."""
+        with transaction.atomic(), acting_as(request.user):
+            super().delete_queryset(request, queryset)
+
 
 @admin.register(DecisionRightEntry)
 class DecisionRightEntryAdmin(_ReadOnlyAdmin):
@@ -177,4 +195,14 @@ class PersonStatusEntryAdmin(_ReadOnlyAdmin):
     actions = None
     list_display = ("__str__", "created_at", "person", "flag", "is_set", "actor")
     list_filter = ("flag", "is_set", "created_at")
+    list_select_related = ("person", "actor")
+
+
+@admin.register(TeamManagerEntry)
+class TeamManagerEntryAdmin(_ReadOnlyAdmin):
+    """Shows who named a manager of a team or removed them, with filters."""
+
+    actions = None
+    list_display = ("__str__", "created_at", "group_name", "person", "named", "actor")
+    list_filter = ("named", "created_at")
     list_select_related = ("person", "actor")

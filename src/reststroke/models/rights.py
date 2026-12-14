@@ -1,5 +1,9 @@
+from collections.abc import Iterable
+from typing import Any
+
 from django.conf import settings
-from django.db import models
+from django.contrib.auth.models import AbstractBaseUser
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -198,7 +202,12 @@ class TeamManager(models.Model):
     One row per person and group. A manager sees the accepted and refused calls
     of each member of the team, and sets their notification choices. The row
     gives no right to decide, to write rules or to make calls. The row goes with
-    the group or the person when either is deleted, so nobody sees through it.
+    the group when it is deleted, and with the person when no record cites them,
+    so nobody sees through it. Each save and each delete writes records
+    (``TeamManagerEntry``, #535): a person whom a record cites, as the manager
+    or as the person who acted, cannot be deleted, so the host deactivates or
+    anonymizes them. A ``save()`` of a loaded instance whose naming a delete
+    removed stores nothing.
     """
 
     person = models.ForeignKey(
@@ -228,6 +237,95 @@ class TeamManager(models.Model):
 
     def __str__(self) -> str:
         return f"{self.group.name}: {self.person}"
+
+    def save(self, **kwargs: Any) -> None:
+        """Save the naming and write its records, in one transaction (#535).
+
+        A save with a primary key reads the stored row under a lock, also for
+        a new instance that names the key of a stored naming, because Django
+        then updates that row. A change of the person or the group writes one
+        "removed" for the stored pair and one "named" for the new pair; a save
+        that keeps the pair writes none. A naming with no stored row (no key,
+        or a key that no row has yet) writes one "named". Two requests on one
+        naming read the pair one after the other, so each change is written
+        once. A save with ``update_fields`` stores only the fields that it
+        names, so the records follow the pair that it stores: a save that
+        names neither the person nor the group writes none. A loaded naming
+        that a delete removed stores nothing: Django would run an ``INSERT``
+        after an ``UPDATE`` that finds no row, and the removed manager would
+        see the figures again. The person who acted comes from
+        ``reststroke.right_entries.acting_as()``.
+        """
+        from reststroke.right_entries import current_actor
+
+        with transaction.atomic():
+            stored = None
+            if self.pk is not None:
+                stored = (
+                    TeamManager._base_manager.select_for_update(no_key=True)
+                    .filter(pk=self.pk)
+                    .first()
+                )
+                if stored is None and not self._state.adding:
+                    return
+            old = None
+            new = self
+            if stored is not None:
+                new = self._as_saved(stored, kwargs.get("update_fields"))
+                if (stored.person_id, stored.group_id) != (
+                    new.person_id,
+                    new.group_id,
+                ):
+                    old = stored
+            super().save(**kwargs)
+            if old is not None:
+                old.record(named=False, actor=current_actor())
+            if stored is None or old is not None:
+                new.record(named=True, actor=current_actor())
+
+    def _as_saved(
+        self, stored: "TeamManager", update_fields: Iterable[str] | None
+    ) -> "TeamManager":
+        """Return the naming as the save leaves it in the database.
+
+        A save with ``update_fields`` writes only the fields that it names (by
+        name or by column), so the person or the group that it does not name
+        keeps its stored value.
+        """
+        if update_fields is None:
+            return self
+        names = set(update_fields)
+        return type(self)(
+            pk=self.pk,
+            person_id=(
+                self.person_id if names & {"person", "person_id"} else stored.person_id
+            ),
+            group_id=(
+                self.group_id if names & {"group", "group_id"} else stored.group_id
+            ),
+        )
+
+    def record(
+        self,
+        named: bool,
+        actor: AbstractBaseUser | None,
+        keep_group: bool = True,
+        keep_person: bool = True,
+    ) -> None:
+        """Write the record that this naming was made or removed.
+
+        The record copies the name of the team. ``keep_group`` and
+        ``keep_person`` are false when the group or the person goes in the same
+        delete: a link to a row that the delete removes would break the foreign
+        key at the commit.
+        """
+        TeamManagerEntry.objects.create(
+            group=self.group if keep_group else None,
+            group_name=self.group.name,
+            person=self.person if keep_person else None,
+            named=named,
+            actor=actor,
+        )
 
 
 class DecisionRightEntry(_AppendOnlyModel):
@@ -375,6 +473,56 @@ class PersonStatusEntry(_AppendOnlyModel):
         ordering = ("created_at", "pk")
         verbose_name = _("status entry")
         verbose_name_plural = _("status entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class TeamManagerEntry(_AppendOnlyModel):
+    """A record that a person was named manager of a team or removed from it (#535).
+
+    A manager sees the decision counts of the members of a team and sets their
+    notification choices, so the record says who named or removed each manager,
+    and when. Records are only added: the model refuses a change and a deletion.
+    The record copies the name of the team, so it stays readable when the group
+    is deleted (the link empties). ``person`` is the manager: PROTECT keeps the
+    record of a user, so the host deactivates or anonymizes the user and does
+    not delete them (the audit cites a user by reference, with no copy of the
+    name). It is empty for the removal that goes with the delete of an
+    unrecorded manager. ``actor`` is empty when reststroke does not know who
+    acted, as for a change made in code or a cascade.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="reststroke_team_manager_entries",
+        verbose_name=_("team"),
+    )
+    group_name = models.CharField(_("team name"), max_length=150)
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_team_manager_entries",
+        verbose_name=_("manager"),
+    )
+    # True when the person is named manager, false when they are removed.
+    named = models.BooleanField(_("named"))
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_team_manager_entries_made",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("team manager entry")
+        verbose_name_plural = _("team manager entries")
 
     def __str__(self) -> str:
         return f"#{self.pk}"
