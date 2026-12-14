@@ -626,15 +626,18 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
     lists of the calls with a code of ``COARSE_CODES`` are read in one query.
 
     Args:
-        calls: Calls whose status is refused.
+        calls: Calls in any status, such as a page of a list; the calls that
+            are not refused are left out of the result.
 
     Returns:
-        For the primary key of each call, the reason text and the time of the
-        refusal.
+        For the primary key of each refused call, the reason text and the time
+        of the refusal.
     """
     refusals: dict[int, tuple[str, datetime]] = {}
     coarse: dict[int, tuple[Call, AuditEntry]] = {}
     for call in calls:
+        if call.status != CallStatus.REFUSED:
+            continue
         refused = [
             decision
             for decision in call.decisions.all()

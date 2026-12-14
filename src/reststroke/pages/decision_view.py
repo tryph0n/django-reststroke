@@ -9,7 +9,7 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusal_of
+from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, DecisionRight
 from reststroke.rights import call_visibility
@@ -335,8 +335,10 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     before it was stored, is not among them. A refusal of a call that the reader
     may not see in detail (``call_visibility``) is left out, as the section of
     the earlier calls hides that call. The sort key is the time of the refusal
-    that the page shows, then the pk of the call, newest first. It runs three
-    queries, then what ``call_visibility`` reads once, whatever the number of
+    that the page shows, then the pk of the call, newest first. The reason is
+    the one that the gate gets (``refusals_of()``). It runs three queries, then
+    what ``call_visibility`` reads once, then one query for the lists of the
+    agents when a refusal has a code about a person, whatever the number of
     refusals.
     """
     calls = (
@@ -354,8 +356,10 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
         .prefetch_related("decisions", "audit_entries")
     )
     can_see = call_visibility(reader)
+    visible = [earlier for earlier in calls if can_see(earlier)]
+    reasons = refusals_of(visible)
     refusals = sorted(
-        ((*refusal_of(earlier), earlier.pk) for earlier in calls if can_see(earlier)),
+        ((*reasons[earlier.pk], earlier.pk) for earlier in visible),
         key=lambda refusal: (refusal[1], refusal[2]),
         reverse=True,
     )

@@ -1,5 +1,6 @@
 """The views of the inbox (see ``reststroke.inbox_urls``)."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -23,7 +24,7 @@ from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
 
 from reststroke.agent_entries import stop_agent
-from reststroke.calls.arrivals import refusal_of
+from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DecisionRefused,
@@ -230,7 +231,11 @@ class Closing:
     reason: str | None
 
 
-def closing_of(call: Call, user: AbstractUser | None) -> Closing:
+def closing_of(
+    call: Call,
+    user: AbstractUser | None,
+    refusals: Mapping[int, tuple[str, datetime]],
+) -> Closing:
     """Return how a closed call was closed, as the page of the call shows it.
 
     The closing decision is the last decision of the call when its outcome gave
@@ -241,20 +246,23 @@ def closing_of(call: Call, user: AbstractUser | None) -> Closing:
     decision of an expired or refused call can be an acceptance that did not
     close it.
 
-    The reason of a refused call comes from ``refusal_of()``. A person wrote the
-    reason of a refusal by a person; the reason of any other refusal is a stored
-    code, which shows as its label (a code with no label shows as is).
+    The reason of a refused call is the one that the gate gets
+    (``refusals_of()``). A person wrote the reason of a refusal by a person; the
+    reason of any other refusal is a code, which shows as its label (a code
+    with no label, such as ``not_allowed``, shows as is).
 
     Args:
-        call: A call that is not pending, with its ``decisions`` (and, if it is
-            refused, its ``audit_entries``) readable.
+        call: A call that is not pending, with its ``decisions`` readable.
         user: The person who reads the page, who sees "(you)" after their own
             name; None for a page that shows the plain user name.
+        refusals: What ``refusals_of()`` gave for a set of calls that holds
+            this call, so that a page of many calls reads the lists of the
+            agents in one query.
     """
     last = closing_decision(call)
     reason = None
     if call.status == CallStatus.REFUSED:
-        text, _moment = refusal_of(call)
+        text, _moment = refusals[call.pk]
         by_person = last is not None and last.decided_by_id is not None
         reason = "\n".join(show_lines(text if by_person else reason_label(text)))
     if last is None:
@@ -298,7 +306,9 @@ def _show(
             "decision_view": build_decision_view(call, request.user),
             "pending": pending,
             "status": call.get_status_display(),
-            "closing": None if pending else closing_of(call, request.user),
+            "closing": (
+                None if pending else closing_of(call, request.user, refusals_of([call]))
+            ),
             "deadline_passed": call.deadline_passed(),
             "next_call": (
                 None
@@ -621,8 +631,9 @@ def named_list(request: HttpRequest) -> HttpResponse:
 
     Newest first. The rows hold no link: a requester may not open the decision
     page of a call that they cannot decide. The decisions and the audit entries
-    of the page are loaded at once, so the number of queries does not grow with
-    the number of rows.
+    of the page are loaded at once, and ``refusals_of()`` reads the lists of the
+    agents for all the rows in one query, so the number of queries does not
+    grow with the number of rows.
 
     Args:
         request: The request of a logged-in person. ``page`` gives the page of
@@ -640,9 +651,14 @@ def named_list(request: HttpRequest) -> HttpResponse:
         .order_by("-created_at", "-pk")
     )
     page = Paginator(calls, ROWS_PER_PAGE).get_page(request.GET.get("page"))
+    refusals = refusals_of(page)
     rows = []
     for call in page:
-        closing = closing_of(call, None) if call.status != CallStatus.PENDING else None
+        closing = (
+            closing_of(call, None, refusals)
+            if call.status != CallStatus.PENDING
+            else None
+        )
         rows.append(
             NamedCall(
                 call=call,

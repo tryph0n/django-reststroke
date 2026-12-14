@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.test import override_settings
 from django.utils import timezone
 from inbox_helpers import arrive
 from tools import person
@@ -25,6 +26,13 @@ def waiting_again(call):
 def refused_at_arrival(known, tool, decider):
     Agent.objects.get().requesters.set([person("elsewhere")])
     return arrive(known, answer="no")
+
+
+def refused_above_the_daily_limit(known, tool, decider):
+    """Refuse at arrival a call above the rights of ``known``, whom the list
+    names, with the code of the daily limit."""
+    with override_settings(RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT=0):
+        return arrive(known, answer="no")
 
 
 def refused_before_the_forward(known, tool, decider):
