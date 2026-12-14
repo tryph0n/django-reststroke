@@ -39,10 +39,10 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
     rule (#133). A rule of ``person`` on ``tool`` with that text, waiting or in
     force, is returned as it is: a second call makes no second rule. The tool
     row is locked (``FOR NO KEY UPDATE``: it serializes the two calls and
-    does not block the key share that the insert of a call takes), so two calls at the same moment make one rule. The function
-    writes inside the transaction of its caller; ``decide()`` calls it after it
-    locked the call, so the tool is locked after the call (ADR-004, "The tool
-    report").
+    does not block the key share that the insert of a call takes), so two calls
+    at the same moment make one rule. The function writes inside the
+    transaction of its caller; ``decide()`` calls it after it locked the call,
+    so the tool is locked after the call (ADR-004, "The tool report").
 
     Args:
         person: The requester that the rule covers, and the author of its text.

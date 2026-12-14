@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from arrival_requests import arrival_answer
 from django.contrib.auth.models import Group, Permission
@@ -163,7 +165,10 @@ def test_the_admin_shows_the_person_of_the_rule_with_hidden_characters_visible(t
 
     cell = '<td class="field-covered_person">re\\u202equester</td>'
     assert cell in listing.content.decode()
-    assert '<div class="readonly">re\\u202equester</div>' in change.content.decode()
+    page = change.content.decode()
+    shown = '<div class="readonly">re\\u202equester</div>'
+    assert re.search(rf"field-covered_person.*?{re.escape(shown)}", page, re.DOTALL)
+    assert re.search(rf"field-waiting_author.*?{re.escape(shown)}", page, re.DOTALL)
 
 
 def test_an_entry_that_cites_a_removed_rule_still_reads(gate, requester, tool):
