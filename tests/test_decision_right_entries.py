@@ -176,7 +176,7 @@ def test_a_user_who_acted_cannot_be_deleted(admin_client, admin_user, tool, deci
         url(DecisionRight, "add"), {"tool": tool.pk, "group": deciders.pk}
     )
 
-    with pytest.raises(ProtectedError):
+    with pytest.raises(ProtectedError, match=r"'DecisionRightEntry\.actor'"):
         admin_user.delete()
 
     assert DecisionRightEntry.objects.get().actor == admin_user
