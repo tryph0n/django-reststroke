@@ -12,6 +12,9 @@ def day_of(moment: datetime) -> date:
 
 def start_of_day(moment: datetime) -> datetime:
     """Return midnight of the day of ``moment`` in the default time zone (``TIME_ZONE``)."""
-    return datetime.combine(
-        day_of(moment), time.min, tzinfo=timezone.get_default_timezone()
-    )
+    return midnight_of(day_of(moment))
+
+
+def midnight_of(day: date) -> datetime:
+    """Return midnight at the start of ``day`` in the default time zone (``TIME_ZONE``)."""
+    return datetime.combine(day, time.min, tzinfo=timezone.get_default_timezone())

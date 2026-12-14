@@ -1,0 +1,39 @@
+{% extends "reststroke/base.html" %}
+{% load i18n reststroke_text %}
+{% block title %}{% translate "Decision counts" %}{% endblock %}
+{% block content %}
+<h1 id="counts-title">{% translate "Decision counts" %}</h1>
+<p>{% translate "The calls that each person of your teams accepted and refused over a period. A decision by a rule, and a call that expired, do not count." %}</p>
+<form method="get">
+  {{ form.as_p }}
+  <input type="submit" class="reststroke-button" value="{% translate "Show the counts" %}">
+</form>
+{% if period %}
+<p>{% blocktranslate with first=period.first|date:"Y-m-d" last=period.last|date:"Y-m-d" %}Period: from {{ first }} to {{ last }}, both days included.{% endblocktranslate %}</p>
+{% if rows %}
+<div class="reststroke-table-box" role="region" aria-labelledby="counts-title" tabindex="0">
+<table class="reststroke-calls">
+  <thead>
+    <tr>
+      <th>{% translate "person" %}</th>
+      <th>{% translate "accepted" %}</th>
+      <th>{% translate "refused" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.user.get_username|visible }}</td>
+      <td>{{ row.accepted }}</td>
+      <td>{{ row.refused }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "No person of your teams decided a call in this period." %}</p>
+{% endif %}
+{% endif %}
+{% endblock %}

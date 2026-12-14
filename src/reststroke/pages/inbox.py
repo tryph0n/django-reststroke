@@ -17,6 +17,7 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
@@ -44,6 +45,12 @@ from reststroke.pages.decision_view import (
     decided_by_text,
 )
 from reststroke.pages.reasons import reason_label
+from reststroke.pages.team_counts import (
+    PeriodForm,
+    count_decisions,
+    counts_visible,
+    person_counts,
+)
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
@@ -432,7 +439,9 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
     the count costs no query. The tab "Calls to decide" shows only to a person
     who may decide the calls to at least one tool: any other person has no call
     to decide. The tab "Decided" shows to the same people, and the tab "Calls in
-    my name" and the tab "My rules" to every person. Later pages add their tabs here.
+    my name" and the tab "My rules" to every person. The tab "Decision counts" shows
+    only to a person for whom ``counts_visible()`` is true. Later pages add their
+    tabs here.
 
     Args:
         user: The logged-in person.
@@ -470,6 +479,14 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
             current=current == "reststroke_inbox:rules",
         )
     )
+    if counts_visible(user):
+        tabs.append(
+            InboxTab(
+                label=gettext("Decision counts"),
+                url=reverse("reststroke_inbox:team_counts"),
+                current=current == "reststroke_inbox:team_counts",
+            )
+        )
     return tabs
 
 
@@ -685,6 +702,51 @@ def personal_rules(request: HttpRequest) -> HttpResponse:
         request.user, "reststroke_inbox:rules", len(decidable_calls(request.user))
     )
     return render(request, "reststroke/inbox/rules.html", {"rows": rows, "tabs": tabs})
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def team_counts(request: HttpRequest) -> HttpResponse:
+    """Show how many calls each person of the teams of the reader accepted and refused.
+
+    The page answers "not found" while the setting ``RESTSTROKE_DECISION_COUNTS``
+    is off, and to a reader to whom ``persons_with_visible_counts()`` gives
+    nobody, so it does not show that it exists. The reader gives a first and a
+    last day in the query (``first`` and ``last``, as ``YYYY-MM-DD``); without a
+    valid period the page shows the form with its errors and no figure. A row
+    shows a person with at least one decision in the period.
+
+    Args:
+        request: The request of a logged-in person. ``page`` gives the page of
+            ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
+    """
+    if not counts_visible(request.user):
+        return _not_found(request)
+    form = PeriodForm(request.GET)
+    rows, page, query, period = [], None, "", None
+    if form.is_valid():
+        period = form.cleaned_data
+        counts = count_decisions(request.user, period["first"], period["last"])
+        page = Paginator(counts, ROWS_PER_PAGE).get_page(request.GET.get("page"))
+        rows = person_counts(list(page))
+        query = urlencode(
+            {"first": period["first"].isoformat(), "last": period["last"].isoformat()}
+        )
+    tabs = inbox_tabs(
+        request.user, "reststroke_inbox:team_counts", len(decidable_calls(request.user))
+    )
+    return render(
+        request,
+        "reststroke/inbox/team_counts.html",
+        {
+            "form": form,
+            "rows": rows,
+            "page": page,
+            "query": query,
+            "period": period,
+            "tabs": tabs,
+        },
+    )
 
 
 @login_required
