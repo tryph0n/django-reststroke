@@ -178,9 +178,11 @@ def test_two_calls_with_the_same_time_count_by_their_pk(known, decider):
 def test_the_view_makes_no_query_per_earlier_refusal(known, decider):
     refuse_by_person(known, decider)
     refuse_at_entry(known, decider)
+    build_decision_view(arrive(known), decider)
     viewed = arrive(known)
     with CaptureQueriesContext(connection) as one:
         build_decision_view(viewed, decider)
+    queries_with_one_step = len(one)
     for _ in range(3):
         refuse_by_person(known, decider)
         refuse_at_entry(known, decider)
@@ -188,7 +190,7 @@ def test_the_view_makes_no_query_per_earlier_refusal(known, decider):
     with CaptureQueriesContext(connection) as four:
         assert len(build_decision_view(viewed, decider).earlier_refusals) == 8
 
-    assert len(four) == len(one)
+    assert len(four) == queries_with_one_step
 
 
 def test_a_staff_reader_with_view_call_sees_the_refusal_of_a_call_whose_tool_was_removed(
