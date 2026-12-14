@@ -19,6 +19,8 @@ urlpatterns = [
     path("", inbox.call_list, name="list"),
     path("decided/", inbox.decided_list, name="decided"),
     path("mine/", inbox.named_list, name="mine"),
+    path("rules/", inbox.personal_rules, name="rules"),
+    path("rules/<int:rule_id>/remove/", inbox.remove_rule_page, name="remove_rule"),
     path("calls/<int:call_id>/", inbox.decision_page, name="decision"),
     path(
         "calls/<int:call_id>/stop-agent/",

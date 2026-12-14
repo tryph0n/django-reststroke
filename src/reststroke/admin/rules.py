@@ -36,6 +36,7 @@ from reststroke.rules.activations import (
     ActivationRefused,
     activate_rule,
 )
+from reststroke.rules.personal import may_remove_personal_rule
 
 _ACTIVATION_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on the tool of this rule."),
@@ -197,6 +198,7 @@ class RuleAdmin(admin.ModelAdmin):
     form = _RuleForm
     list_display = (
         "tool",
+        "person",
         "state",
         *_IN_FORCE_FIELDS[1:],
         "created_at",
@@ -212,6 +214,7 @@ class RuleAdmin(admin.ModelAdmin):
         "waiting__kind",
         "in_force",
         "in_force__kind",
+        "person",
     )
 
     @admin.display(description=_("state"))
@@ -225,6 +228,7 @@ class RuleAdmin(admin.ModelAdmin):
             return ["tool", *_WAITING_FIELDS]
         return [
             "tool",
+            "person",
             *_IN_FORCE_FIELDS,
             *_WAITING_FIELDS,
             "waiting_author",
@@ -241,7 +245,14 @@ class RuleAdmin(admin.ModelAdmin):
         if obj is None:
             return []
         shown = [] if self.has_change_permission(request, obj) else _WAITING_FIELDS
-        return ["tool", *_IN_FORCE_FIELDS, *shown, "waiting_author", "activation"]
+        return [
+            "tool",
+            "person",
+            *_IN_FORCE_FIELDS,
+            *shown,
+            "waiting_author",
+            "activation",
+        ]
 
     @admin.display(description=_("author of the waiting text"))
     def waiting_author(self, obj: Rule) -> str:
@@ -382,12 +393,16 @@ class RuleAdmin(admin.ModelAdmin):
         """Allow a deletion to a person with the right on the tool of the rule.
 
         Only a superuser deletes an active "refuse" or "ask" rule, because its
-        deletion can let an "accept" rule apply to calls that it stopped.
+        deletion can let an "accept" rule apply to calls that it stopped. A
+        personal rule (#495) goes to ``may_remove_personal_rule()``: its person,
+        a person with the right on its tool, or a superuser.
         """
         if not super().has_delete_permission(request, obj):
             return False
         if obj is None:
             return True
+        if obj.person_id is not None:
+            return may_remove_personal_rule(request.user, obj)
         in_force = obj.in_force
         if (
             in_force is not None

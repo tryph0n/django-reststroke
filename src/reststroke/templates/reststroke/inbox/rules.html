@@ -1,0 +1,38 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "My rules" %}{% endblock %}
+{% block content %}
+<h1 id="rules-title">{% translate "My rules" %}</h1>
+<p>{% translate 'The rules that you made with the box "Do not ask me again". A rule decides your calls to its tool only after a second person activates it. Remove a rule, waiting or in force, and your next calls to the tool wait for a person again.' %}</p>
+{% if rows %}
+<div class="reststroke-table-box" role="region" aria-labelledby="rules-title" tabindex="0">
+<table class="reststroke-calls">
+  <thead>
+    <tr>
+      <th>{% translate "tool" %}</th>
+      <th>{% translate "state" %}</th>
+      <th>{% translate "made at" %}</th>
+      <th>{% translate "remove" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.tool }}</td>
+      <td>{% if row.rule.in_force %}{% translate "In force" %}{% else %}{% translate "Waits for activation" %}{% endif %}</td>
+      <td>{{ row.rule.created_at }}</td>
+      <td>
+        <form method="post" action="{{ row.remove_url }}">
+          {% csrf_token %}
+          <input type="submit" class="reststroke-button" value="{% translate "Remove the rule" %}">
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>{% translate "You have no personal rule." %}</p>
+{% endif %}
+{% endblock %}

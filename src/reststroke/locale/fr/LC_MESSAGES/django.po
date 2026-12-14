@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 07:28+0000\n"
+"POT-Creation-Date: 2026-12-14 07:52+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -857,6 +857,14 @@ msgstr "Décidés"
 msgid "Calls in my name"
 msgstr "Appels à mon nom"
 
+msgid "My rules"
+msgstr "Mes règles"
+
+msgid "The rule is removed. Your next calls to this tool wait for a person."
+msgstr ""
+"La règle est supprimée. Vos prochains appels à cet outil attendent une "
+"personne."
+
 msgid "Refused by a rule"
 msgstr "Refusé par une règle"
 
@@ -1398,6 +1406,29 @@ msgstr "motif du refus"
 
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous désigne comme demandeur."
+
+msgid ""
+"The rules that you made with the box \"Do not ask me again\". A rule decides "
+"your calls to its tool only after a second person activates it. Remove a "
+"rule, waiting or in force, and your next calls to the tool wait for a person "
+"again."
+msgstr ""
+"Les règles que vous avez faites avec la case « Ne plus me demander ». Une "
+"règle décide vos appels à son outil seulement après l'activation par une "
+"seconde personne. Supprimez une règle, en attente ou en vigueur, et vos "
+"prochains appels à l'outil attendent de nouveau une personne."
+
+msgid "made at"
+msgstr "faite le"
+
+msgid "remove"
+msgstr "supprimer"
+
+msgid "Remove the rule"
+msgstr "Supprimer la règle"
+
+msgid "You have no personal rule."
+msgstr "Vous n'avez aucune règle personnelle."
 
 msgid ""
 "The agent stops at once: its next calls are refused at entry. All its open "
