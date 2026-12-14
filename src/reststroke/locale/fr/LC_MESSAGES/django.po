@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 13:49+0000\n"
+"POT-Creation-Date: 2026-12-14 08:04+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -90,6 +90,9 @@ msgstr "{field} en vigueur"
 
 msgid "state"
 msgstr "état"
+
+msgid "person covered"
+msgstr "personne couverte"
 
 msgid "author of the waiting text"
 msgstr "auteur du texte en attente"
@@ -638,6 +641,15 @@ msgstr ""
 "Un outil marqué « envoie des données à l’extérieur » ne peut pas avoir de "
 "règle « Accepter »."
 
+msgid "A personal rule has the effect \"accept\"."
+msgstr "Une règle personnelle a l’effet « Accepter »."
+
+msgid "A personal rule has no argument."
+msgstr "Une règle personnelle n’a pas d’argument."
+
+msgid "A personal rule has no daily budget."
+msgstr "Une règle personnelle n’a pas de budget quotidien."
+
 msgid "what to check"
 msgstr "à vérifier"
 
@@ -740,6 +752,13 @@ msgid ""
 msgstr ""
 "La décision est arrivée sans l'empreinte de l'appel. Ouvrez l'appel de "
 "nouveau, puis acceptez-le ou refusez-le."
+
+msgid ""
+"The personal rule is made. It waits for a second person to activate it: "
+"until then your calls to this tool wait for a decision."
+msgstr ""
+"La règle personnelle est créée. Elle attend qu'une seconde personne "
+"l'active : d'ici là, vos appels à cet outil attendent une décision."
 
 msgid "The call is accepted."
 msgstr "L'appel est accepté."
@@ -846,6 +865,14 @@ msgstr "Décidés"
 
 msgid "Calls in my name"
 msgstr "Appels à mon nom"
+
+msgid "My rules"
+msgstr "Mes règles"
+
+msgid "The rule is removed. Your next calls to this tool wait for a person."
+msgstr ""
+"La règle est supprimée. Vos prochains appels à cet outil attendent une "
+"personne."
 
 msgid "Refused by a rule"
 msgstr "Refusé par une règle"
@@ -1061,6 +1088,19 @@ msgid ""
 "Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
 msgstr ""
 "Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
+
+msgid "Do not ask me again for this tool"
+msgstr "Ne plus me demander pour cet outil"
+
+msgid ""
+"This makes a rule that accepts your own calls to this tool. It acts only "
+"after a second person activates it; until then your calls wait for a "
+"decision. Do not tick it unless you will accept every later call unread."
+msgstr ""
+"Cela crée une règle qui accepte vos propres appels à cet outil. Elle n'agit "
+"qu'après l'activation par une seconde personne ; d'ici là, vos appels "
+"attendent une décision. Ne la cochez que si vous acceptez chaque appel "
+"suivant sans le lire."
 
 msgid "History"
 msgstr "Historique"
@@ -1375,6 +1415,29 @@ msgstr "motif du refus"
 
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous désigne comme demandeur."
+
+msgid ""
+"The rules that you made with the box \"Do not ask me again\". A rule decides "
+"your calls to its tool only after a second person activates it. Remove a "
+"rule, waiting or in force, and your next calls to the tool wait for a person "
+"again."
+msgstr ""
+"Les règles que vous avez faites avec la case « Ne plus me demander ». Une "
+"règle décide vos appels à son outil seulement après l’activation par une "
+"seconde personne. Supprimez une règle, en attente ou en vigueur, et vos "
+"prochains appels à l’outil attendent de nouveau une personne."
+
+msgid "made at"
+msgstr "faite le"
+
+msgid "remove"
+msgstr "supprimer"
+
+msgid "Remove the rule"
+msgstr "Supprimer la règle"
+
+msgid "You have no personal rule."
+msgstr "Vous n’avez aucune règle personnelle."
 
 msgid ""
 "The agent stops at once: its next calls are refused at entry. All its open "

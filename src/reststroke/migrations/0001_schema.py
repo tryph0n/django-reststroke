@@ -848,6 +848,18 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "person",
+                    models.ForeignKey(
+                        blank=True,
+                        editable=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_personal_rules",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="person covered",
+                    ),
+                ),
+                (
                     "tool",
                     models.ForeignKey(
                         on_delete=django.db.models.deletion.CASCADE,

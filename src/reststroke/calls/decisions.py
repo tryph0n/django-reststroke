@@ -5,6 +5,7 @@ from django.db import transaction
 
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import decision_fact, decision_refusal
+from reststroke.rules.personal import make_personal_rule, offers_personal_rule
 from reststroke.statuses import CallStatus
 
 # The call does not wait for a decision any more.
@@ -51,6 +52,7 @@ def decide(
     reason: str = "",
     *,
     fingerprint: str,
+    personal_rule: bool = False,
 ) -> Decision:
     """Record the decision of the user on the call, and return it.
 
@@ -75,6 +77,15 @@ def decide(
     A refused decision writes an audit entry with a reason code, then raises
     ``DecisionRefused``. A caller that runs inside its own transaction catches
     ``DecisionRefused``, else its rollback removes the entry.
+
+    ``personal_rule`` asks for the personal rule of #493 for the user and the
+    tool of the call. An acceptance makes it in the same transaction, after
+    the audit entries, so a refused decision and a failed audit write make no
+    rule. It is made only when ``offers_personal_rule()`` is true for the
+    locked call; a refusal, or a request that the box did not offer, makes
+    none. The rule waits for a second person to activate it. The returned
+    decision has the attribute ``personal_rule``: the rule that this call made
+    or found, or None when it made none, so that a page says what happened.
     """
     new_status = _STATUS_OF_OUTCOME[outcome]
     with transaction.atomic():
@@ -111,6 +122,13 @@ def decide(
                     reason_code=fact,
                     fingerprint=computed,
                 )
+            decision.personal_rule = None
+            if (
+                personal_rule
+                and outcome == Decision.Outcome.ACCEPTED
+                and offers_personal_rule(user, locked)
+            ):
+                decision.personal_rule = make_personal_rule(user, locked.tool)
             return decision
         AuditEntry.objects.create(
             call=locked,

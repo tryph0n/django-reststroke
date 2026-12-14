@@ -46,7 +46,7 @@ requester
   The user of your Django project in whose name the agent makes a call; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
 
 rule
-  A text that you write. It accepts or refuses a call at once, and the strictest rule wins when several apply; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+  A text that you write, or a personal rule that a person makes for their own calls to one tool. It accepts or refuses a call at once, and the strictest rule wins when several apply; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
 
 "sends data out"
   The mark of a tool whose call can send your data out; a new tool has it by default. No rule can accept a call to such a tool: only a person can let it pass; see [Exfiltration mitigation](../explanation/how-it-works.md#exfiltration-mitigation).

@@ -29,11 +29,12 @@ from reststroke.calls.decisions import (
     acceptance_refusal,
     decide,
 )
-from reststroke.models import Call, Decision
+from reststroke.models import Call, Decision, Rule
 from reststroke.pages.decision_messages import (
     DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    PERSONAL_RULE_MADE,
     fingerprint_was_missing,
 )
 from reststroke.pages.decision_view import (
@@ -50,6 +51,11 @@ from reststroke.rights import (
     can_decide_any,
     decision_refusal,
     may_stop_agent,
+)
+from reststroke.rules.personal import (
+    offers_personal_rule,
+    personal_rules_of,
+    remove_personal_rule,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
@@ -166,8 +172,16 @@ def _decide(
             return _show(request, call, form)
         reason = form.cleaned_data["reason"]
     posted = request.POST.get("fingerprint", "")
+    personal = outcome == ACCEPTED and bool(request.POST.get("personal_rule"))
     try:
-        decide(call, request.user, outcome, reason, fingerprint=posted)
+        decision = decide(
+            call,
+            request.user,
+            outcome,
+            reason,
+            fingerprint=posted,
+            personal_rule=personal,
+        )
     except DecisionRefused as refused:
         if refused.reason_code in _RIGHT_CODES:
             return _not_found(request)
@@ -177,6 +191,8 @@ def _decide(
             messages.error(request, str(DECISION_MESSAGES[refused.reason_code]))
     else:
         messages.success(request, str(DECISION_DONE[outcome]))
+        if decision.personal_rule is not None:
+            messages.info(request, str(PERSONAL_RULE_MADE))
     return HttpResponseRedirect(page_url)
 
 
@@ -288,6 +304,7 @@ def _show(
             ),
             "not_pending_message": DECISION_MESSAGES[ALREADY_DECIDED],
             "accept_blocked": _accept_blocked(call, fingerprint),
+            "offer_personal_rule": pending and offers_personal_rule(request.user, call),
             "fingerprint": fingerprint,
             "refusal_form": form or RefusalForm(),
             "accept_url": reverse("reststroke_inbox:accept", args=[call.pk]),
@@ -415,7 +432,7 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
     the count costs no query. The tab "Calls to decide" shows only to a person
     who may decide the calls to at least one tool: any other person has no call
     to decide. The tab "Decided" shows to the same people, and the tab "Calls in
-    my name" to every person. Later pages add their tabs here.
+    my name" and the tab "My rules" to every person. Later pages add their tabs here.
 
     Args:
         user: The logged-in person.
@@ -444,6 +461,13 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
             label=gettext("Calls in my name"),
             url=reverse("reststroke_inbox:mine"),
             current=current == "reststroke_inbox:mine",
+        )
+    )
+    tabs.append(
+        InboxTab(
+            label=gettext("My rules"),
+            url=reverse("reststroke_inbox:rules"),
+            current=current == "reststroke_inbox:rules",
         )
     )
     return tabs
@@ -618,3 +642,71 @@ def named_list(request: HttpRequest) -> HttpResponse:
         "reststroke/inbox/mine.html",
         {"rows": rows, "page": page, "tabs": tabs},
     )
+
+
+@dataclass(frozen=True)
+class PersonalRuleRow:
+    """One row of the list of the personal rules of a person.
+
+    Attributes:
+        rule: The rule, with its tool, its version in force and its waiting text
+            already loaded.
+        tool: The server and the name of the tool, with each hidden character
+            shown as a visible escape.
+        remove_url: The page that removes the rule.
+    """
+
+    rule: Rule
+    tool: str
+    remove_url: str
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def personal_rules(request: HttpRequest) -> HttpResponse:
+    """List the personal rules of the logged-in person, with their state.
+
+    Each row shows the tool and the state: "waits for activation" until a second
+    person activates the rule, then "in force". The page holds one form for each
+    rule, which removes it. It lists no rule of another person.
+
+    Args:
+        request: The request of a logged-in person.
+    """
+    rows = [
+        PersonalRuleRow(
+            rule=rule,
+            tool=show_hidden(str(rule.tool)),
+            remove_url=reverse("reststroke_inbox:remove_rule", args=[rule.pk]),
+        )
+        for rule in personal_rules_of(request.user)
+    ]
+    tabs = inbox_tabs(
+        request.user, "reststroke_inbox:rules", len(decidable_calls(request.user))
+    )
+    return render(request, "reststroke/inbox/rules.html", {"rows": rows, "tabs": tabs})
+
+
+@login_required
+@require_http_methods(["POST"])
+def remove_rule_page(request: HttpRequest, rule_id: int) -> HttpResponse:
+    """Remove a personal rule of the logged-in person, then show the list.
+
+    A rule that does not exist, that has no person, or that the person may not
+    remove gets the not-found response, so the page does not show that the rule
+    exists; the view returns it and never raises it (see ``_not_found()``). The
+    rule of another person is removed by a person with the right to write the
+    rules of its tool, in the admin.
+
+    Args:
+        request: The request of a logged-in person.
+        rule_id: The pk of the rule.
+    """
+    own = Rule.objects.filter(pk=rule_id, person=request.user).exists()
+    if not own or not remove_personal_rule(rule_id, request.user):
+        return _not_found(request)
+    messages.success(
+        request,
+        gettext("The rule is removed. Your next calls to this tool wait for a person."),
+    )
+    return HttpResponseRedirect(reverse("reststroke_inbox:rules"))

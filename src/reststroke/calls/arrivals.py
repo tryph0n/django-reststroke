@@ -7,7 +7,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection, transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from reststroke.models import (
@@ -389,7 +389,11 @@ def receive_call(
         []
         if found_tool is None
         else list(
-            Rule.objects.filter(tool=found_tool, in_force__isnull=False)
+            Rule.objects.filter(
+                Q(person__isnull=True) | Q(person=found_requester),
+                tool=found_tool,
+                in_force__isnull=False,
+            )
             .select_related("in_force")
             .order_by("pk")
         )

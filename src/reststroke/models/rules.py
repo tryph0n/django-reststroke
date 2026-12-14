@@ -219,7 +219,7 @@ class RuleText(models.Model):
 
 
 class Rule(models.Model):
-    """A rule that answers the calls to one tool with no person.
+    """A rule that answers the calls to one tool, for every person or for one.
 
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
@@ -240,6 +240,12 @@ class Rule(models.Model):
     it decides nothing. The waiting text is the ``waiting`` row
     (``WaitingRuleText``), which the admin writes and which exists only while
     a text waits. Only ``activations.activate_rule()`` sets ``in_force``.
+
+    An optional ``person`` (#493) is the requester that the rule covers: a rule
+    with a person decides the calls of this requester only, and a rule with no
+    person, as every rule written in the admin, covers every requester. The
+    person is set once, when the rule is made; PROTECT keeps the rule when a
+    user is deleted, as for the other links to the user.
     """
 
     Effect = RuleText.Effect
@@ -259,6 +265,15 @@ class Rule(models.Model):
         editable=False,
         related_name="+",
         verbose_name=_("version in force"),
+    )
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="reststroke_personal_rules",
+        verbose_name=_("person covered"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
@@ -401,7 +416,9 @@ class WaitingRuleText(RuleText):
     def clean(self) -> None:
         """Also refuse "accept" on a tool marked "sends data out".
 
-        A rule with no tool yet passes, as does a text with no rule.
+        A rule with a person (#493) keeps its definition: the effect "accept",
+        no argument and no budget. A rule with no tool yet passes, as does a
+        text with no rule.
         """
         errors = {}
         try:
@@ -418,5 +435,17 @@ class WaitingRuleText(RuleText):
             errors["effect"] = [
                 _('A tool marked "sends data out" cannot have an "accept" rule.')
             ]
+        if rule is not None and rule.person_id is not None:
+            errors.update(self._personal_errors())
         if errors:
             raise ValidationError(errors)
+
+    def _personal_errors(self) -> dict[str, Any]:
+        errors = {}
+        if self.effect != RuleText.Effect.ACCEPT:
+            errors["effect"] = [_('A personal rule has the effect "accept".')]
+        if self.argument:
+            errors["argument"] = [_("A personal rule has no argument.")]
+        if self.daily_budget is not None:
+            errors["daily_budget"] = [_("A personal rule has no daily budget.")]
+        return errors

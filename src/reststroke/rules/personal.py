@@ -1,0 +1,136 @@
+"""The personal rule: an "accept" rule that covers one person's calls to a tool (#493)."""
+
+from django.contrib.auth.models import AbstractUser
+from django.db import transaction
+from django.db.models import Q, QuerySet
+
+from reststroke.models import Call, Rule, RuleText, Tool, WaitingRuleText
+from reststroke.rights import can_write_rules, decision_refusal
+
+
+def offers_personal_rule(person: AbstractUser, call: Call) -> bool:
+    """Return whether the person may make a personal rule when they accept the call.
+
+    The person must be the requester of the call, the call must be within their
+    rights and the tool must not reserve own calls to a right that they lack
+    (``decision_refusal()`` gives None), and the tool must not be marked "sends
+    data out", which no "accept" rule may cover. The database is read at each
+    call: no cache.
+
+    Args:
+        person: The person who decides.
+        call: The call that they decide.
+    """
+    tool = call.tool
+    return (
+        tool is not None
+        and call.requester_id == person.pk
+        and decision_refusal(person, call) is None
+        and not tool.sends_data_out
+    )
+
+
+def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
+    """Return the personal rule of ``person`` for ``tool``, made if it does not exist.
+
+    The rule has a waiting text with the effect "accept", no argument and no
+    budget, written by ``person``, and it covers the calls of ``person`` only.
+    It decides nothing until a second person activates it, as any "accept"
+    rule (#133). A rule of ``person`` on ``tool`` with that text, waiting or in
+    force, is returned as it is: a second call makes no second rule. The tool
+    row is locked (``FOR NO KEY UPDATE``: it serializes the two calls and
+    does not block the key share that the insert of a call takes), so two calls
+    at the same moment make one rule. The function writes inside the
+    transaction of its caller; ``decide()`` calls it after it locked the call,
+    so the tool is locked after the call (ADR-004, "The tool report").
+
+    Args:
+        person: The requester that the rule covers, and the author of its text.
+        tool: The tool of the rule.
+
+    Returns:
+        The rule, new or existing.
+
+    Raises:
+        ValidationError: The tool is marked "sends data out", which no
+            "accept" rule may cover (``WaitingRuleText.clean()``).
+    """
+    with transaction.atomic():
+        locked = Tool.objects.select_for_update(no_key=True).get(pk=tool.pk)
+        text = {"effect": RuleText.Effect.ACCEPT, "argument": "", "daily_budget": None}
+        waiting = {f"waiting__{name}": value for name, value in text.items()}
+        in_force = {f"in_force__{name}": value for name, value in text.items()}
+        existing = Rule.objects.filter(
+            Q(**waiting) | Q(**in_force), person=person, tool=locked
+        ).first()
+        if existing is not None:
+            return existing
+        rule = Rule(tool=locked, person=person)
+        waiting = WaitingRuleText(rule=rule, author=person, **text)
+        waiting.clean()
+        rule.save()
+        waiting.rule = rule
+        waiting.save()
+        return rule
+
+
+def may_remove_personal_rule(person: AbstractUser, rule: Rule) -> bool:
+    """Return whether ``person`` may remove ``rule``, a personal rule (#495).
+
+    Its own person may, a person with the right to write the rules of its tool
+    may (the managers of a tool keep control of its rules), and a superuser may.
+    Nobody else. A rule with no person is no personal rule: the answer is no.
+    As for any rule (#512), only a superuser removes a rule in force whose
+    effect is "refuse" or "ask": a person who may write its text can have made
+    it so. The database is read at each call: no cache.
+
+    Args:
+        person: The person who asks to remove the rule.
+        rule: The rule, as stored.
+    """
+    if rule.person_id is None or not person.is_active:
+        return False
+    in_force = rule.in_force
+    if (
+        in_force is not None
+        and in_force.effect in (Rule.Effect.REFUSE, Rule.Effect.ASK)
+        and not person.is_superuser
+    ):
+        return False
+    return rule.person_id == person.pk or can_write_rules(person, rule.tool)
+
+
+def personal_rules_of(person: AbstractUser) -> QuerySet[Rule]:
+    """Return the personal rules of ``person``, oldest first, with what a page shows."""
+    return Rule.objects.filter(person=person).select_related(
+        "tool", "in_force", "waiting"
+    )
+
+
+def remove_personal_rule(rule_id: int, person: AbstractUser) -> bool:
+    """Remove the personal rule ``rule_id`` if ``person`` may, and return whether it did.
+
+    The rule row is locked (``FOR UPDATE``, that row only), then the right is
+    checked on the rule as stored, so an activation that committed meanwhile
+    counts, as in ``RuleAdmin.delete_model()``. The delete then removes the
+    waiting row and the rule. It locks no call and no tool, so it keeps the order
+    of ADR-004 (call, then tool) whatever the caller holds. The versions and the
+    activation records stay: they cite the rule by its pk as text, so an audit
+    entry that cites it still reads. The later calls of the person to the tool
+    find no rule and wait for a person.
+
+    Args:
+        rule_id: The pk of the rule.
+        person: The person who removes it.
+    """
+    with transaction.atomic():
+        rule = (
+            Rule.objects.select_for_update(of=("self",))
+            .select_related("in_force")
+            .filter(pk=rule_id)
+            .first()
+        )
+        if rule is None or not may_remove_personal_rule(person, rule):
+            return False
+        rule.delete()
+        return True

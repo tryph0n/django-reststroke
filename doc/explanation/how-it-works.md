@@ -20,9 +20,11 @@ A new tool is marked "sends data out" by default.
 
 ## Rules and requester rights
 
-Routine calls do not wait for a person. A rule accepts at once the calls to a read tool that the requester has the right to use and that is on the tool list of the agent, up to the daily budget that you give it; past the budget, the next calls of the day wait for a person.
+Routine calls do not wait for a person. A rule accepts at once the calls to a read tool that the requester has the right to use and that is on the tool list of the agent, up to the daily budget that you give it, if you give one; past the budget, the next calls of the day wait for a person.
 
 A rule covers every call to its tool, or the calls whose argument has exactly a given text, or ends with one of a list of texts. For example, a "refuse" rule on the argument `to` with the comparison "ends with", the choice "does not match" and the texts `@company.example` and `@partner.example` (one on each line) refuses each call that sends a message to another domain. A rule of that comparison cannot have the effect "accept".
+
+A rule can also cover one person: a personal rule has a person, and it decides the calls of this requester only; the calls of everyone else ignore it. A personal rule has the effect "accept", no argument and no budget, and the person is its author; the rule admin refuses a change of its text that gives it another effect, an argument or a budget. Like any "accept" rule it acts only after a second person activates it, and it never accepts a call to a tool marked "sends data out" or to a tool to review. The other rules above (the rules that a writer adds in the admin) have no person and cover every requester.
 
 When several rules apply to a call, the strictest wins: "refuse" first, then a rule that cannot compare its argument (the call waits), then "ask", then "accept". No rule accepts a call above the rights of the requester: an "accept" rule leaves such a call waiting for a person.
 
@@ -40,4 +42,4 @@ While your Django project does not answer, no call passes the gate: the gate ref
 
 ## Two-person activation, append-only audit
 
-A second person activates each new rule text. A rule that a person adds or edits in the admin acts only after a second person activates it. A superuser may activate their own text, and the record of the activation marks it. Deleting a rule needs no second person; only a superuser deletes a "refuse" or "ask" rule in force. The models and the admin of reststroke refuse to change or delete the activation records and the audit entries.
+A second person activates each new rule text. A rule that a person adds or edits in the admin acts only after a second person activates it, and so does the personal rule that a person makes with the box "Do not ask me again for this tool" when they accept their own call: the author of that rule cannot activate it, and until a second person does, their calls wait. A superuser may activate their own text, and the record of the activation marks it. Deleting a rule needs no second person; only a superuser deletes a "refuse" or "ask" rule in force. A personal rule is deleted, whether it waits or is in force, by its person on the page "My rules" of the inbox, by a person with the right to write the rules of its tool, or by a superuser, and nobody else; its versions and activation records stay, because an audit entry may cite them. The models and the admin of reststroke refuse to change or delete the activation records and the audit entries.

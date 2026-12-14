@@ -28,6 +28,12 @@
   </p>
   <p class="help" id="{{ refusal_form.reason.auto_id }}_helptext">{{ refusal_form.reason.help_text }}</p>
   {% endif %}
+  {% if offer_personal_rule %}
+  <p>
+    <label><input type="checkbox" name="personal_rule" value="1" aria-describedby="reststroke-personal-rule-help"> {% translate "Do not ask me again for this tool" %}</label>
+  </p>
+  <p class="help" id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after a second person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p>
+  {% endif %}
   <input type="submit" class="default" value="{{ submit_label }}">
 </form>
 {% endblock %}
