@@ -12,7 +12,7 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.debug import sensitive_variables
 
-from reststroke.admin.base import OneListChangeAdmin, _ReadOnlyAdmin
+from reststroke.admin.base import LockedChangeAdmin, OneListChangeAdmin, _ReadOnlyAdmin
 from reststroke.agent_entries import save_agent
 from reststroke.models import (
     Agent,
@@ -22,7 +22,7 @@ from reststroke.models import (
 
 
 @admin.register(Agent)
-class AgentAdmin(OneListChangeAdmin):
+class AgentAdmin(LockedChangeAdmin, OneListChangeAdmin):
     """Adds the agents, disables them, makes their keys and sets their requesters.
 
     The page of a new key shows the key once: reststroke keeps only its hash,
@@ -33,7 +33,10 @@ class AgentAdmin(OneListChangeAdmin):
     is for and whom to ask (#443): the add form requires the purpose, but the
     change form does not, so that a disable never waits for a text. A save that
     changes the active flag writes a record of the stop or the restart, with
-    the person who acted (#471).
+    the person who acted (#471). A save that finds that a delete removed the
+    agent stores nothing and gives the answer of Django for a missing object
+    (#550): ``save_agent()`` raises ``Agent.DoesNotExist`` and
+    ``LockedChangeAdmin`` catches it.
     """
 
     actions = None
