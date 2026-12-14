@@ -13,11 +13,12 @@ reststroke keeps personal data in its database. The host is the data controller.
 | `Decision.reason` | the person who refused | Yes. It goes back to the requester and the AI provider through the agent. | Empty it. |
 | `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | No. | The audit keeps them. |
 | `Agent.requesters` | an administrator, in the admin of the agent | No. | Remove the user from the list, or anonymize the user. |
+| `Rule.person` | reststroke, when a personal rule is made for a requester | No. | Anonymize the user. The rule keeps covering that row. |
 | `Decision.decided_by`, `AuditEntry.actor`, `WaitingRuleText.author`, `RuleActivation.actor`, `RuleActivation.author`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.person`, `GroupMembershipEntry.actor`, `PersonStatusEntry.person`, `PersonStatusEntry.actor` | reststroke, when a person acts | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 
 ## Erase a user
 
-reststroke does not delete a user. Each foreign key to the user model is `PROTECT`: `Call.requester`, `AuditEntry.requester` and the fields of the last row of the table. So the audit keeps its proof. To erase a person, deactivate the user, or anonymize the user row (name, email and the other personal fields of your user model).
+reststroke does not delete a user. Each foreign key to the user model is `PROTECT`: `Call.requester`, `AuditEntry.requester`, `Rule.person` and the fields of the last row of the table. So the audit keeps its proof. To erase a person, deactivate the user, or anonymize the user row (name, email and the other personal fields of your user model).
 
 ## Empty the content fields
 
