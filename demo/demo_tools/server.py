@@ -13,6 +13,8 @@ from fastmcp.server.middleware import Middleware
 logger = logging.getLogger(__name__)
 
 UNKNOWN_INVOICE = "Facture inconnue : {invoice}"
+MAX_AMOUNT = Decimal("99999999.99")
+MAX_INVOICE_LENGTH = 20
 
 
 class RequireKey(Middleware):
@@ -37,6 +39,8 @@ def _parse_amount(amount: str) -> Decimal:
         raise ToolError(f"Montant invalide : {amount}")
     if value.as_tuple().exponent < -2:
         raise ToolError(f"Montant invalide, deux décimales au plus : {amount}")
+    if value > MAX_AMOUNT:
+        raise ToolError(f"Montant invalide, 99 999 999,99 € au plus : {amount}")
     return value
 
 
@@ -70,6 +74,8 @@ def build_server(key: str, conninfo: str) -> FastMCP:
     def issue_credit_note(invoice: str, amount: str, reason: str) -> str:
         """Émet un avoir sur une facture : le numéro de la facture, le montant en euros (deux décimales au plus) et le motif."""
         value = _parse_amount(amount)
+        if len(invoice) > MAX_INVOICE_LENGTH:
+            raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice))
         with connect() as conn:
             try:
                 row = conn.execute(

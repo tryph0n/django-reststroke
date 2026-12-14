@@ -118,6 +118,63 @@ def test_a_bad_amount_is_refused(server, invoice, amount):
     assert CreditNote.objects.count() == 0
 
 
+def test_the_largest_amount_is_accepted(server, invoice):
+    call(
+        server,
+        "issue_credit_note",
+        {"invoice": "F-1", "amount": "99999999.99", "reason": "r"},
+    )
+
+    assert str(CreditNote.objects.get().amount) == "99999999.99"
+
+
+@pytest.mark.parametrize("amount", ["100000000", "1E+9", "100000000.00"])
+def test_a_too_large_amount_names_the_bound(server, invoice, amount):
+    result = call(
+        server,
+        "issue_credit_note",
+        {"invoice": "F-1", "amount": amount, "reason": "r"},
+    )
+
+    assert result.is_error
+    assert text(result) == f"Montant invalide, 99 999 999,99 € au plus : {amount}"
+    assert CreditNote.objects.count() == 0
+
+
+def test_an_invoice_number_of_20_characters_gets_its_credit_note(server):
+    user = person("alice", password="x")
+    customer = Customer.objects.create(name="Client A", account_manager=user)
+    number = "F" * 20
+    Invoice.objects.create(
+        number=number,
+        customer=customer,
+        amount="100.00",
+        due_date="2030-01-01",
+        notes="n",
+    )
+
+    call(
+        server,
+        "issue_credit_note",
+        {"invoice": number, "amount": "1.00", "reason": "r"},
+    )
+
+    assert CreditNote.objects.get().invoice_id == number
+
+
+def test_an_invoice_number_of_21_characters_is_unknown(server, invoice):
+    number = "F" * 21
+    result = call(
+        server,
+        "issue_credit_note",
+        {"invoice": number, "amount": "1.00", "reason": "r"},
+    )
+
+    assert result.is_error
+    assert text(result) == f"Facture inconnue : {number}"
+    assert CreditNote.objects.count() == 0
+
+
 def test_send_message_only_writes_a_log(server, invoice, caplog):
     with caplog.at_level(logging.INFO):
         result = call(
