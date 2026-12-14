@@ -1,4 +1,4 @@
-"""The signal that tells a host that a call starts to wait for a person."""
+"""The signals that tell a host that a call starts to wait for a person, and that its deadline is near."""
 
 from django.db import transaction
 from django.dispatch import Signal
@@ -25,6 +25,32 @@ move slow work out of it. To get the persons who may decide the call, see
 ``reststroke.rights.deciders_of()``.
 """
 
+call_deadline_near = Signal()
+"""Sent once for a call that waits for a person, when its deadline is near.
+
+The sender is ``reststroke.models.Call`` and the values are those of
+``call_waiting``: ``call_id``, ``server``, ``tool`` and ``deadline``, and no
+argument value and no text of the agent. The command ``expire_calls`` sends it,
+after the commit, when the time left before the deadline is at most
+``RESTSTROKE_REMINDER_SECONDS``, or when half of the waiting time has passed
+when the setting is not set. A call gets at most one, also when two runs meet
+it at the same time. A call that cannot be accepted any more (it changed since
+it arrived, its tool was removed, or its deadline is past) gets none. It is
+sent with ``send_robust()``: a receiver that raises an error stops no other
+receiver, and the error goes to the log ``django.dispatch``. The command waits
+for each receiver: move slow work out of it.
+"""
+
+
+def _values(call: Call) -> dict[str, object]:
+    """Return the values that both signals give for ``call``."""
+    return {
+        "call_id": str(call.pk),
+        "server": call.server_name,
+        "tool": call.tool_name,
+        "deadline": call.deadline,
+    }
+
 
 def send_call_waiting(call: Call) -> None:
     """Send ``call_waiting`` for the pending call when the transaction commits.
@@ -32,10 +58,14 @@ def send_call_waiting(call: Call) -> None:
     Outside a transaction it sends at once. In a transaction that rolls back, it
     sends nothing.
     """
-    values = {
-        "call_id": str(call.pk),
-        "server": call.server_name,
-        "tool": call.tool_name,
-        "deadline": call.deadline,
-    }
+    values = _values(call)
     transaction.on_commit(lambda: call_waiting.send_robust(sender=Call, **values))
+
+
+def send_call_deadline_near(call: Call) -> None:
+    """Send ``call_deadline_near`` for the call when the transaction commits.
+
+    In a transaction that rolls back, it sends nothing.
+    """
+    values = _values(call)
+    transaction.on_commit(lambda: call_deadline_near.send_robust(sender=Call, **values))

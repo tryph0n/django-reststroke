@@ -1,6 +1,7 @@
-"""The messages of the demo when a call starts to wait for a person.
+"""The messages of the demo about a call that waits for a person.
 
-Two receivers of ``reststroke.signals.call_waiting``, connected in
+Two receivers of ``reststroke.signals.call_waiting`` (the call starts to wait)
+and one of ``call_deadline_near`` (the reminder), connected in
 ``BillingConfig.ready()``. An email leaves the system, so each message holds
 only data of reststroke (the server, the tool, the deadline) and the link to the
 decision view of the call: no argument value and no text of the agent. The demo
@@ -17,16 +18,18 @@ from django.urls import reverse
 from django.utils import timezone
 
 from reststroke.rights import deciders_of
-from reststroke.signals import call_waiting
+from reststroke.signals import call_deadline_near, call_waiting
 
 TELL_UID = "billing.tell_the_deciders"
 NOTICE_UID = "billing.warn_when_nobody_decides"
+REMIND_UID = "billing.remind_the_deciders"
 
 
 def connect() -> None:
-    """Connect the two receivers to ``call_waiting``."""
+    """Connect the receivers to ``call_waiting`` and ``call_deadline_near``."""
     call_waiting.connect(tell_the_deciders, dispatch_uid=TELL_UID)
     call_waiting.connect(warn_when_nobody_decides, dispatch_uid=NOTICE_UID)
+    call_deadline_near.connect(remind_the_deciders, dispatch_uid=REMIND_UID)
 
 
 @contextmanager
@@ -38,6 +41,7 @@ def muted() -> Iterator[None]:
     """
     call_waiting.disconnect(dispatch_uid=TELL_UID)
     call_waiting.disconnect(dispatch_uid=NOTICE_UID)
+    call_deadline_near.disconnect(dispatch_uid=REMIND_UID)
     try:
         yield
     finally:
@@ -84,11 +88,41 @@ def warn_when_nobody_decides(
     )
 
 
-def _text(call_id: str, server: str, tool: str, deadline: datetime) -> str:
+def remind_the_deciders(
+    sender: object,
+    call_id: str,
+    server: str,
+    tool: str,
+    deadline: datetime,
+    **kwargs: object,
+) -> None:
+    """Remind each person who may decide the call, before its deadline.
+
+    When no person may decide it, the demo recipients get the reminder.
+    """
+    text = _text(call_id, server, tool, deadline, reminder=True)
+    subject = f"Rappel : l'appel à {server}/{tool} attend toujours une décision"
+    deciders = deciders_of(call_id)
+    if not deciders:
+        send_mail(subject, text, None, list(settings.DEMO_NOTICE_RECIPIENTS))
+    for user in deciders:
+        if user.email:
+            send_mail(subject, text, None, [user.email])
+
+
+def _text(
+    call_id: str,
+    server: str,
+    tool: str,
+    deadline: datetime,
+    *,
+    reminder: bool = False,
+) -> str:
     link = settings.DEMO_SITE_URL + reverse("reststroke_inbox:decision", args=[call_id])
     local = timezone.localtime(deadline)
+    first = "Rappel : un appel" if reminder else "Un appel"
     return (
-        f"Un appel à l'outil {server}/{tool} attend une décision.\n"
+        f"{first} à l'outil {server}/{tool} attend une décision.\n"
         f"Sans décision avant le {local:%d/%m/%Y à %H:%M}, il sera refusé.\n"
         f"Page de décision : {link}\n"
     )
