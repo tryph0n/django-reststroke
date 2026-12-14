@@ -20,7 +20,7 @@ reststroke keeps personal data in its database. The host is the data controller.
 
 ## Erase a user
 
-reststroke does not delete a user. Each foreign key to the user model is `PROTECT`: `Call.requester`, `AuditEntry.requester`, `Rule.person` and the fields of the last rows of the table. So the audit keeps its proof. Deactivating the user erases nothing. Anonymizing the user row (name, email and the other personal fields of your user model) leaves personal data as long as you can link the row to the person ([GDPR, recital 26](https://gdpr-info.eu/recitals/no-26/)). So you keep the records only on a ground of [GDPR, article 17(3)](https://gdpr-info.eu/art-17-gdpr/) or [article 21(1)](https://gdpr-info.eu/art-21-gdpr/), you write that ground down, and you set how long you keep them.
+reststroke does not delete a user. Each foreign key to the user model is `PROTECT`, except `TeamManager.person`: `Call.requester`, `AuditEntry.requester`, `Rule.person` and the fields of the last rows of the table. So the audit keeps its proof. A naming of a manager goes with its person only when no record cites the person (#535). Deactivating the user erases nothing. Anonymizing the user row (name, email and the other personal fields of your user model) leaves personal data as long as you can link the row to the person ([GDPR, recital 26](https://gdpr-info.eu/recitals/no-26/)). So you keep the records only on a ground of [GDPR, article 17(3)](https://gdpr-info.eu/art-17-gdpr/) or [article 21(1)](https://gdpr-info.eu/art-21-gdpr/), you write that ground down, and you set how long you keep them.
 
 ## Empty the content fields
 

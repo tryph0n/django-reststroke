@@ -20,6 +20,14 @@ class TeamProxy(Group):
         app_label = "auth"
 
 
+class NamingProxy(TeamManager):
+    """A host model on the table of the namings."""
+
+    class Meta:
+        proxy = True
+        app_label = "reststroke"
+
+
 class PersonProxy(get_user_model()):
     """A host model on the table of the users."""
 
@@ -104,30 +112,84 @@ def test_a_change_of_the_pair_removes_the_old_and_names_the_new(
     assert TeamManager.objects.get().person == manager
 
 
+def save_neither_field(naming, ann, support):
+    naming.group, naming.person = support, ann
+    naming.save(update_fields=["created_at"])
+
+
+def save_the_group_only(naming, ann, support):
+    naming.group, naming.person = support, ann
+    naming.save(update_fields=["group"])
+
+
+def save_a_new_instance_with_the_key(naming, ann, support):
+    TeamManager(pk=naming.pk, person=ann, group=naming.group).save()
+
+
+def save_a_new_instance_with_the_key_and_the_pair(naming, ann, support):
+    TeamManager(pk=naming.pk, person=naming.person, group=naming.group).save()
+
+
+def save_a_new_instance_with_an_unknown_key(naming, ann, support):
+    TeamManager(pk=naming.pk + 1000, person=ann, group=support).save()
+
+
+def save_a_copy_with_no_key(naming, ann, support):
+    naming.pk = None
+    naming.group = support
+    naming.save()
+
+
 @pytest.mark.parametrize(
-    ("update_fields", "expected_records", "stored_pair"),
+    ("save", "expected_records", "stored_pairs"),
     [
-        pytest.param(["created_at"], [], ("sales", "boss"), id="neither"),
         pytest.param(
-            ["group"],
+            save_neither_field, [], [("sales", "boss")], id="update_fields_neither"
+        ),
+        pytest.param(
+            save_the_group_only,
             [(False, "sales", "boss", None), (True, "support", "boss", None)],
-            ("support", "boss"),
-            id="group_only",
+            [("support", "boss")],
+            id="update_fields_group",
+        ),
+        pytest.param(
+            save_a_new_instance_with_the_key,
+            [(False, "sales", "boss", None), (True, "sales", "ann", None)],
+            [("sales", "ann")],
+            id="new_instance_new_manager",
+        ),
+        pytest.param(
+            save_a_new_instance_with_the_key_and_the_pair,
+            [],
+            [("sales", "boss")],
+            id="new_instance_same_pair",
+        ),
+        pytest.param(
+            save_a_copy_with_no_key,
+            [(True, "support", "boss", None)],
+            [("sales", "boss"), ("support", "boss")],
+            id="copy_with_no_key",
+        ),
+        pytest.param(
+            save_a_new_instance_with_an_unknown_key,
+            [(True, "support", "ann", None)],
+            [("sales", "boss"), ("support", "ann")],
+            id="new_instance_unknown_key",
         ),
     ],
 )
-def test_a_save_with_update_fields_records_only_the_pair_that_it_stores(
-    sales, support, boss, update_fields, expected_records, stored_pair
+def test_a_save_in_code_records_the_change_that_it_stores(
+    sales, support, boss, save, expected_records, stored_pairs
 ):
     naming = TeamManager.objects.create(person=boss, group=sales)
-    naming.group = support
-    naming.person = person("ann")
 
-    naming.save(update_fields=update_fields)
+    save(naming, person("ann"), support)
 
     assert entries()[1:] == expected_records
-    stored = TeamManager.objects.get()
-    assert (stored.group.name, stored.person.username) == stored_pair
+    assert (
+        sorted((n.group.name, n.person.username) for n in TeamManager.objects.all())
+        == stored_pairs
+    )
 
 
 def test_the_delete_page_and_delete_selected_write_one_removed_for_each_naming(
@@ -157,13 +219,30 @@ def test_the_delete_page_and_delete_selected_write_one_removed_for_each_naming(
     assert not TeamManager.objects.exists()
 
 
-def test_a_delete_in_code_writes_one_removed_with_no_person_who_acted(sales, boss):
-    TeamManager.objects.create(person=boss, group=sales).delete()
+@pytest.mark.parametrize(
+    "delete",
+    [
+        pytest.param(lambda naming: naming.delete(), id="model_instance"),
+        pytest.param(
+            lambda naming: NamingProxy.objects.get(pk=naming.pk).delete(),
+            id="proxy_instance",
+        ),
+        pytest.param(
+            lambda naming: NamingProxy.objects.filter(pk=naming.pk).delete(),
+            id="proxy_queryset",
+        ),
+    ],
+)
+def test_a_delete_in_code_writes_one_removed_with_no_person_who_acted(
+    sales, boss, delete
+):
+    delete(TeamManager.objects.create(person=boss, group=sales))
 
     assert entries() == [
         (True, "sales", "boss", None),
         (False, "sales", "boss", None),
     ]
+    assert not TeamManager.objects.exists()
 
 
 def delete_on_the_page(client, group):

@@ -206,8 +206,8 @@ class TeamManager(models.Model):
     so nobody sees through it. Each save and each delete writes records
     (``TeamManagerEntry``, #535): a person whom a record cites, as the manager
     or as the person who acted, cannot be deleted, so the host deactivates or
-    anonymizes them. A ``save()`` of an instance whose naming a delete removed
-    stores nothing.
+    anonymizes them. A ``save()`` of a loaded instance whose naming a delete
+    removed stores nothing.
     """
 
     person = models.ForeignKey(
@@ -241,33 +241,36 @@ class TeamManager(models.Model):
     def save(self, **kwargs: Any) -> None:
         """Save the naming and write its records, in one transaction (#535).
 
-        A new naming writes one "named". A change of the person or the group
-        reads the stored pair under a lock on the row and writes one "removed"
-        for it and one "named" for the new pair; a save that keeps the pair
-        writes none. Two requests on one naming read the pair one after the
-        other, so each change is written once. A save with ``update_fields``
-        stores only the fields that it names, so the records follow the pair
-        that it stores: a save that names neither the person nor the group
-        writes none. A naming that a delete removed stores nothing: Django
-        would run an ``INSERT`` after an ``UPDATE`` that finds no row, and the
-        removed manager would see the figures again. The person who acted comes
-        from ``reststroke.right_entries.acting_as()``.
+        A save with a primary key reads the stored row under a lock, also for
+        a new instance that names the key of a stored naming, because Django
+        then updates that row. A change of the person or the group writes one
+        "removed" for the stored pair and one "named" for the new pair; a save
+        that keeps the pair writes none. A naming with no stored row (no key,
+        or a key that no row has yet) writes one "named". Two requests on one
+        naming read the pair one after the other, so each change is written
+        once. A save with ``update_fields`` stores only the fields that it
+        names, so the records follow the pair that it stores: a save that
+        names neither the person nor the group writes none. A loaded naming
+        that a delete removed stores nothing: Django would run an ``INSERT``
+        after an ``UPDATE`` that finds no row, and the removed manager would
+        see the figures again. The person who acted comes from
+        ``reststroke.right_entries.acting_as()``.
         """
         from reststroke.right_entries import current_actor
 
-        adding = self._state.adding
         with transaction.atomic():
-            old = None
-            new = self
-            if not adding:
+            stored = None
+            if self.pk is not None:
                 stored = (
-                    type(self)
-                    .objects.select_for_update(no_key=True)
+                    TeamManager._base_manager.select_for_update(no_key=True)
                     .filter(pk=self.pk)
                     .first()
                 )
-                if stored is None:
+                if stored is None and not self._state.adding:
                     return
+            old = None
+            new = self
+            if stored is not None:
                 new = self._as_saved(stored, kwargs.get("update_fields"))
                 if (stored.person_id, stored.group_id) != (
                     new.person_id,
@@ -277,7 +280,7 @@ class TeamManager(models.Model):
             super().save(**kwargs)
             if old is not None:
                 old.record(named=False, actor=current_actor())
-            if adding or old is not None:
+            if stored is None or old is not None:
                 new.record(named=True, actor=current_actor())
 
     def _as_saved(
