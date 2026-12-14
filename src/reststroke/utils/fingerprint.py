@@ -18,7 +18,9 @@ def _canonical(value: object) -> object:
         if not math.isfinite(value):
             raise ValueError("A fingerprint cannot hold a NaN or an infinite float")
         if value.is_integer():
-            return int(value)
+            # The integer of the decimal text of the float, which is what
+            # PostgreSQL stores: int(1e23) would give a different number.
+            return int(Decimal(repr(value)))
         return value
     if isinstance(value, Decimal):
         if not value.is_finite():

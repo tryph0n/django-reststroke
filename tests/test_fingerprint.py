@@ -99,6 +99,16 @@ def test_integral_floats_equal_ints():
     assert fingerprint(arguments=1.0) == fingerprint(arguments=1)
     assert fingerprint(arguments=-0.0) == fingerprint(arguments=0)
     assert fingerprint(arguments=1e16) == fingerprint(arguments=10**16)
+    assert fingerprint(arguments=1e22) == fingerprint(arguments=10**22)
+
+
+@pytest.mark.parametrize(
+    ("received", "stored"),
+    [(1e23, 10**23), (1.5e300, 15 * 10**299)],
+    ids=["1e23", "1.5e300"],
+)
+def test_a_large_float_equals_the_integer_that_the_database_stores(received, stored):
+    assert fingerprint(arguments=received) == fingerprint(arguments=stored)
 
 
 def test_decimal_equals_its_string():
@@ -146,3 +156,22 @@ def test_fingerprint_survives_a_database_round_trip(db):
     stored = call.fingerprint
     call.refresh_from_db()
     assert call.compute_fingerprint() == stored
+
+
+@pytest.mark.parametrize("number", [1e23, 1.5e300, 1e16, 1e22, 0.1, -0.0, 7], ids=repr)
+def test_a_number_keeps_its_fingerprint_after_a_database_round_trip(db, number):
+    agent = Agent.objects.create(name="agent")
+    session = AgentSession.objects.create(agent=agent, reference="session-1")
+    call = Call.objects.create(
+        agent=agent,
+        requester=person("requester"),
+        tool_name="search",
+        server_name="docs",
+        arguments={"n": number},
+        session=session,
+        origin_reference="origin-1",
+    )
+    received = call.compute_fingerprint()
+    call.save()
+    call.refresh_from_db()
+    assert call.compute_fingerprint() == received
