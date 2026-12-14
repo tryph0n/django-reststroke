@@ -37,6 +37,7 @@ from reststroke.rules.activations import (
     activate_rule,
 )
 from reststroke.rules.personal import may_remove_personal_rule
+from reststroke.utils.characters import show_hidden
 
 _ACTIVATION_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on the tool of this rule."),
@@ -158,7 +159,10 @@ class _RuleFormBase(forms.ModelForm):
         cleaned = super().clean()
         tool = cleaned.get("tool") or getattr(self.instance, "tool", None)
         try:
-            WaitingRuleText(rule=Rule(tool=tool), **self.waiting_text()).clean()
+            WaitingRuleText(
+                rule=Rule(tool=tool, person_id=self.instance.person_id),
+                **self.waiting_text(),
+            ).clean()
         except ValidationError as error:
             for name, errors in error.error_dict.items():
                 self.add_error(f"{_WAITING_PREFIX}{name}", errors)
@@ -198,7 +202,7 @@ class RuleAdmin(admin.ModelAdmin):
     form = _RuleForm
     list_display = (
         "tool",
-        "person",
+        "covered_person",
         "state",
         *_IN_FORCE_FIELDS[1:],
         "created_at",
@@ -228,7 +232,7 @@ class RuleAdmin(admin.ModelAdmin):
             return ["tool", *_WAITING_FIELDS]
         return [
             "tool",
-            "person",
+            "covered_person",
             *_IN_FORCE_FIELDS,
             *_WAITING_FIELDS,
             "waiting_author",
@@ -247,18 +251,23 @@ class RuleAdmin(admin.ModelAdmin):
         shown = [] if self.has_change_permission(request, obj) else _WAITING_FIELDS
         return [
             "tool",
-            "person",
+            "covered_person",
             *_IN_FORCE_FIELDS,
             *shown,
             "waiting_author",
             "activation",
         ]
 
+    @admin.display(description=_("person covered"), ordering="person")
+    def covered_person(self, obj: Rule) -> str:
+        """Show the person that a personal rule covers, with hidden characters visible."""
+        return "" if obj.person is None else show_hidden(str(obj.person))
+
     @admin.display(description=_("author of the waiting text"))
     def waiting_author(self, obj: Rule) -> str:
         """Show the person who wrote the waiting text, if one waits."""
         waiting = getattr(obj, "waiting", None)
-        return "" if waiting is None else str(waiting.author)
+        return "" if waiting is None else show_hidden(str(waiting.author))
 
     @admin.display(description=_("activation"))
     def activation(self, obj: Rule) -> SafeString | str:

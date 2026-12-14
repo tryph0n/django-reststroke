@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 07:52+0000\n"
+"POT-Creation-Date: 2026-12-14 08:04+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -90,6 +90,9 @@ msgstr "{field} en vigueur"
 
 msgid "state"
 msgstr "état"
+
+msgid "person covered"
+msgstr "personne couverte"
 
 msgid "author of the waiting text"
 msgstr "auteur du texte en attente"
@@ -594,9 +597,6 @@ msgstr ""
 "Aucun texte ne peut commencer ou finir par une espace, ni contenir un "
 "caractère non imprimable : une personne ne le voit pas à l’activation."
 
-msgid "person covered"
-msgstr "personne couverte"
-
 msgid "rules"
 msgstr "règles"
 
@@ -640,6 +640,17 @@ msgid "A tool marked \"sends data out\" cannot have an \"accept\" rule."
 msgstr ""
 "Un outil marqué « envoie des données à l’extérieur » ne peut pas avoir de "
 "règle « Accepter »."
+
+msgid "A personal rule has the effect \"accept\"."
+msgstr ""
+"Une règle personnelle a l'effet « Accepter ».La comparaison « se termine "
+"par » ne peut pas avoir l’effet « Accepter »."
+
+msgid "A personal rule has no argument."
+msgstr "Une règle personnelle n'a pas d'argument."
+
+msgid "A personal rule has no daily budget."
+msgstr "Une règle personnelle n'a pas de budget quotidien."
 
 msgid "what to check"
 msgstr "à vérifier"

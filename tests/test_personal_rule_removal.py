@@ -4,7 +4,7 @@ from django.contrib.auth.models import Group, Permission
 from django.urls import reverse
 from django.utils import translation
 from requesters import make_known, make_requester
-from rules import activate, rule_in_force
+from rules import activate, rule_form, rule_in_force
 from tools import client_of, person, search_tool, superuser
 
 from reststroke.models import (
@@ -106,30 +106,32 @@ def test_a_rule_with_no_person_is_not_removed_in_the_inbox(requester, tool):
     assert Rule.objects.filter(pk=rule.pk).exists()
 
 
-def test_who_removes_a_personal_rule_in_the_admin(requester, tool):
+@pytest.mark.parametrize(
+    ("actor", "status", "removed"),
+    [
+        ("person", 302, True),
+        ("writer", 302, True),
+        ("superuser", 302, True),
+        ("writer_elsewhere", 403, False),
+        ("stranger", 403, False),
+    ],
+)
+def test_who_removes_a_personal_rule_in_the_admin(
+    requester, tool, actor, status, removed
+):
     other_tool = Tool.objects.create(server="web", name="fetch", sends_data_out=False)
-    actors = {
-        "its person": (staff("person"), 302),
-        "a writer of the tool": (staff("writer", tool), 302),
-        "a superuser": (superuser("root"), 302),
-        "a writer of another tool": (staff("elsewhere", other_tool), 403),
-        "a person with no right": (staff("stranger"), 403),
+    users = {
+        "person": staff("person"),
+        "writer": staff("writer", tool),
+        "superuser": superuser("root"),
+        "writer_elsewhere": staff("elsewhere", other_tool),
+        "stranger": staff("stranger"),
     }
-    outcome = {}
-    for name, (user, _) in actors.items():
-        rule = make_personal_rule(user if name == "its person" else requester, tool)
-        outcome[name] = (
-            admin_delete(user, rule),
-            Rule.objects.filter(pk=rule.pk).exists(),
-        )
+    covered = users["person"] if actor == "person" else requester
+    rule = make_personal_rule(covered, tool)
 
-    assert outcome == {
-        "its person": (302, False),
-        "a writer of the tool": (302, False),
-        "a superuser": (302, False),
-        "a writer of another tool": (403, True),
-        "a person with no right": (403, True),
-    }
+    assert admin_delete(users[actor], rule) == status
+    assert Rule.objects.filter(pk=rule.pk).exists() is not removed
 
 
 def test_only_a_superuser_removes_a_personal_rule_that_a_writer_made_refuse(
@@ -149,8 +151,9 @@ def test_only_a_superuser_removes_a_personal_rule_that_a_writer_made_refuse(
     assert admin_delete(superuser("root"), rule) == 302
 
 
-def test_the_admin_shows_the_person_of_the_rule(requester, tool):
-    rule = make_personal_rule(requester, tool)
+def test_the_admin_shows_the_person_of_the_rule_with_hidden_characters_visible(tool):
+    covered = make_requester(tool, "re\u202equester")
+    rule = make_personal_rule(covered, tool)
     root = superuser("root")
 
     change = client_of(root).get(
@@ -158,8 +161,9 @@ def test_the_admin_shows_the_person_of_the_rule(requester, tool):
     )
     listing = client_of(root).get(reverse("admin:reststroke_rule_changelist"))
 
-    assert "requester" in change.content.decode()
-    assert "requester" in listing.content.decode()
+    cell = '<td class="field-covered_person">re\\u202equester</td>'
+    assert cell in listing.content.decode()
+    assert '<div class="readonly">re\\u202equester</div>' in change.content.decode()
 
 
 def test_an_entry_that_cites_a_removed_rule_still_reads(gate, requester, tool):
@@ -179,3 +183,16 @@ def test_an_entry_that_cites_a_removed_rule_still_reads(gate, requester, tool):
         reverse("admin:reststroke_call_change", args=[call.pk])
     )
     assert page.status_code == 200
+
+
+def test_the_admin_form_refuses_to_turn_a_personal_rule_into_a_refusal(requester, tool):
+    rule = make_personal_rule(requester, tool)
+    writer = staff("writer", tool)
+    url = reverse("admin:reststroke_rule_change", args=[rule.pk])
+
+    response = client_of(writer).post(url, rule_form(effect="refuse"))
+
+    assert response.status_code == 200
+    assert "waiting_effect" in response.context["adminform"].form.errors
+    rule.waiting.refresh_from_db()
+    assert rule.waiting.effect == "accept"

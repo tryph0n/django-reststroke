@@ -2,7 +2,7 @@ import pytest
 from arrival_requests import arrival_answer
 from django.core.exceptions import ValidationError
 from requesters import make_known, make_requester
-from rules import activate, waiting_author
+from rules import activate, waiting_author, waiting_rule
 from tools import search_tool, superuser
 
 from reststroke.models import Call, Rule, RuleRight
@@ -100,3 +100,33 @@ def test_two_calls_for_the_same_person_and_tool_give_one_rule(requester, tool):
 
     assert first == second == third
     assert Rule.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"effect": "refuse"}, "effect"),
+        ({"effect": "ask"}, "effect"),
+        ({"argument": "q", "value": "x"}, "argument"),
+        ({"daily_budget": 5}, "daily_budget"),
+    ],
+    ids=["refuse", "ask", "argument", "budget"],
+)
+def test_a_waiting_text_of_a_personal_rule_keeps_its_definition(
+    requester, tool, change, field
+):
+    rule = make_personal_rule(requester, tool)
+    waiting = rule.waiting
+    for name, value in change.items():
+        setattr(waiting, name, value)
+
+    with pytest.raises(ValidationError) as error:
+        waiting.clean()
+
+    assert field in error.value.error_dict
+
+
+def test_a_rule_with_no_person_keeps_its_free_text(tool):
+    rule = waiting_rule(tool, effect="refuse", argument="q", value="x")
+
+    rule.waiting.clean()

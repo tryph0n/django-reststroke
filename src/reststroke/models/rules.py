@@ -416,7 +416,9 @@ class WaitingRuleText(RuleText):
     def clean(self) -> None:
         """Also refuse "accept" on a tool marked "sends data out".
 
-        A rule with no tool yet passes, as does a text with no rule.
+        A rule with a person (#493) keeps its definition: the effect "accept",
+        no argument and no budget. A rule with no tool yet passes, as does a
+        text with no rule.
         """
         errors = {}
         try:
@@ -433,5 +435,17 @@ class WaitingRuleText(RuleText):
             errors["effect"] = [
                 _('A tool marked "sends data out" cannot have an "accept" rule.')
             ]
+        if rule is not None and rule.person_id is not None:
+            errors.update(self._personal_errors())
         if errors:
             raise ValidationError(errors)
+
+    def _personal_errors(self) -> dict[str, Any]:
+        errors = {}
+        if self.effect != RuleText.Effect.ACCEPT:
+            errors["effect"] = [_('A personal rule has the effect "accept".')]
+        if self.argument:
+            errors["argument"] = [_("A personal rule has no argument.")]
+        if self.daily_budget is not None:
+            errors["daily_budget"] = [_("A personal rule has no daily budget.")]
+        return errors
