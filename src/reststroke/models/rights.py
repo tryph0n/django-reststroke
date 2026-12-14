@@ -192,6 +192,44 @@ class OwnCallRight(models.Model):
         return f"{self.group.name}: {self.tool}"
 
 
+class TeamManager(models.Model):
+    """A person who manages a team, a Django group (#465).
+
+    One row per person and group. A manager sees the accepted and refused calls
+    of each member of the team, and sets their notification choices. The row
+    gives no right to decide, to write rules or to make calls. The row goes with
+    the group or the person when either is deleted, so nobody sees through it.
+    """
+
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reststroke_managed_teams",
+        verbose_name=_("manager"),
+    )
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.CASCADE,
+        related_name="reststroke_team_managers",
+        verbose_name=_("team"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("person", "group"),
+                name="reststroke_one_team_manager_per_person_and_group",
+            ),
+        )
+        ordering = ("created_at", "pk")
+        verbose_name = _("team manager")
+        verbose_name_plural = _("team managers")
+
+    def __str__(self) -> str:
+        return f"{self.group.name}: {self.person}"
+
+
 class DecisionRightEntry(_AppendOnlyModel):
     """A record that a right to decide was granted or removed (#470).
 

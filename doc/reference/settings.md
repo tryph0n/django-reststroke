@@ -9,6 +9,7 @@ reststroke reads these settings from the settings of the Django project. Each on
 | `RESTSTROKE_OUTCOME_SECONDS` | seconds | 3600 (one hour) | `reststroke.calls.outcomes` |
 | `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester | 1000 | `reststroke.calls.arrivals` |
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
+| `RESTSTROKE_DECISION_COUNTS` | `True` or `False` | `False` (off) | `reststroke.pages.team_counts` |
 
 ## `RESTSTROKE_GATE_KEY_HASHES`
 
@@ -45,3 +46,11 @@ The rules of the function (`reststroke.rights.target_refusal()`):
 - For a superuser whom it lets see each target, reststroke calls it once more with a copy of the user without the superuser status, and the audit keeps `superuser_only_target` when this second call refuses or raises (`reststroke.rights.target_fact()`). This second call does not change the answer; an error in it writes a warning to the logger `reststroke.rights`.
 
 A call refused here gets `no` with the reason `target_not_visible`, whether the record is not visible, does not exist, or the tool has no function in this setting. A call that names no record is not checked. The database is read at each call: no cache.
+
+## `RESTSTROKE_DECISION_COUNTS`
+
+Turns on the inbox page "Decision counts", which gives the number of calls that each person of a team accepted and refused over a period. It is off by default, because these figures are data about employees. Only the value `True` turns it on: a text such as `"False"` read from an environment variable stays off. The setting is read at each request.
+
+While it is on, the page and its tab show only to a person for whom the rule of the managers of a team gives at least one person: the managers of a team (named in the admin, in "Team managers") see the members of their teams, active or not, and an active superuser sees every person. Any other person, and every person while the setting is off, gets "not found" and no tab, so the page does not show that it exists. The reader gives a first and a last day; for each of these persons with at least one decision in the period, the page gives the user name, the number of accepted calls and the number of refused calls. Days run from midnight in the default time zone (`TIME_ZONE`), both days included. Only the decisions of persons count: a decision by a rule, a refused attempt and an expired call do not. The audit does not change: it still names each person.
+
+In France, the staff must be told before you turn this on: *"Aucune information concernant personnellement un salarié ne peut être collectée par un dispositif qui n'a pas été porté préalablement à sa connaissance."* (Code du travail, L1222-4). See [Personal data](../how-to/personal-data.md).

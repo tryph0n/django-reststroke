@@ -15,6 +15,7 @@ from reststroke.models import (
     OwnCallRight,
     PersonStatusEntry,
     RuleRight,
+    TeamManager,
 )
 from reststroke.right_entries import acting_as, record_right
 
@@ -125,6 +126,19 @@ class RuleRightAdmin(admin.ModelAdmin):
     fields = ("tool", "group")
     list_display = ("tool", "group", "created_at")
     list_filter = ("group", "tool")
+
+
+@admin.register(TeamManager)
+class TeamManagerAdmin(admin.ModelAdmin):
+    """Names the managers of a team, who see the decision counts of its members.
+
+    The standard model permissions control who names the managers. A manager
+    gets no right to decide, to write rules or to make calls.
+    """
+
+    fields = ("group", "person")
+    list_display = ("group", "person", "created_at")
+    list_filter = ("group",)
 
 
 @admin.register(DecisionRightEntry)

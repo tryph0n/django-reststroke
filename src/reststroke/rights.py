@@ -408,3 +408,24 @@ def rule_tools(user: AbstractUser) -> QuerySet[Tool]:
     if user.is_superuser:
         return Tool.objects.all()
     return Tool.objects.filter(rule_rights__group__in=user.groups.all()).distinct()
+
+
+def persons_with_visible_counts(reader: AbstractUser) -> QuerySet[AbstractUser]:
+    """Return the persons whose accepted and refused counts the reader may see.
+
+    An inactive reader sees nobody. An active superuser sees every person, as in
+    ``can_decide()``. Any other reader sees the members of each team that the
+    reader manages (``TeamManager``), active or not, because a person who left
+    the company keeps their earlier decisions. A member who is not a manager
+    gets nothing of the team, and a reader who manages no team sees nobody. The members and the managers are read at each
+    call: no cache, so a removed manager loses the figures at once. The members
+    are those of the moment, because Django keeps no history of a group.
+    """
+    users = get_user_model().objects
+    if not reader.is_active:
+        return users.none()
+    if reader.is_superuser:
+        return users.all()
+    return users.filter(
+        groups__reststroke_team_managers__person=reader,
+    ).distinct()
