@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 09:06+0000\n"
+"POT-Creation-Date: 2026-12-14 09:34+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1048,6 +1048,9 @@ msgstr "Premier jour"
 
 msgid "Last day"
 msgstr "Dernier jour"
+
+msgid "The last day is too late."
+msgstr "Le dernier jour est trop tardif."
 
 msgid "The first day is after the last day."
 msgstr "Le premier jour est après le dernier jour."

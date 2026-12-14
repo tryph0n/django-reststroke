@@ -157,10 +157,12 @@ def test_a_period_of_several_days_includes_both_days(boss, team, call):
 @pytest.mark.parametrize(
     "period",
     [
-        pytest.param({}, id="no-period"),
-        pytest.param({"first": "2026-03-10"}, id="no-last-day"),
+        pytest.param({"first": "2026-03-10"}, id="no-period-or-last-day"),
         pytest.param({"first": "yesterday", "last": "2026-03-10"}, id="unparsable"),
         pytest.param({"first": "2026-03-11", "last": "2026-03-10"}, id="reversed"),
+        pytest.param(
+            {"first": "2026-03-10", "last": "9999-12-31"}, id="last-day-too-late"
+        ),
     ],
 )
 def test_a_missing_bad_or_reversed_period_gives_the_form_with_an_error_and_no_figure(
@@ -222,3 +224,13 @@ def test_the_pages_keep_the_period(boss, team, call):
         response.content.decode()
     )
     assert len(shown(boss, page=2).context["rows"]) == 1
+
+
+def test_the_last_day_before_the_end_of_the_calendar_gives_the_counts(boss, team):
+    person("ann", groups=[team])
+
+    response = shown(boss, first="9999-12-30", last="9999-12-30")
+
+    assert response.status_code == 200
+    assert response.context["rows"] == []
+    assert response.context["period"]["last"].isoformat() == "9999-12-30"

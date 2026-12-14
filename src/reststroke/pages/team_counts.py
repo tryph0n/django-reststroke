@@ -47,9 +47,17 @@ class PeriodForm(forms.Form):
     )
 
     def clean(self) -> dict:
-        """Refuse a first day after the last day."""
+        """Refuse a first day after the last day, and the last day of the calendar.
+
+        The end of the period is midnight after the last day, which the calendar
+        cannot hold for ``date.max``.
+        """
         data = super().clean()
         first, last = data.get("first"), data.get("last")
+        if last == date.max:
+            raise forms.ValidationError(
+                gettext("The last day is too late."), code="too_late"
+            )
         if first and last and first > last:
             raise forms.ValidationError(
                 gettext("The first day is after the last day."), code="reversed"
