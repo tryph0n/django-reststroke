@@ -15,11 +15,11 @@ also one that a host defines after this module loads.
 
 from typing import Any
 
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.db.models.signals import class_prepared, post_delete, pre_delete
+from django.db.models.signals import post_delete, pre_delete
 
+from reststroke.model_listeners import listen_to_models_of
 from reststroke.models import TeamManager
 from reststroke.right_entries import current_actor
 
@@ -65,22 +65,14 @@ def _naming_removed(
     )
 
 
-def _listen_to(sender: type, **kwargs: Any) -> None:
-    """Connect the receivers of the deletes to a model on the table of the namings.
-
-    A receiver with no sender would also run for every other model, and its
-    listener would stop the fast delete of each of them.
-    """
-    if sender._meta.concrete_model is not TeamManager:
-        return
+def _connect(model: type) -> None:
+    """Connect the receivers of the deletes to a model on the table of the namings."""
     pre_delete.connect(
-        _naming_locked, sender=sender, dispatch_uid="reststroke_naming_locked"
+        _naming_locked, sender=model, dispatch_uid="reststroke_naming_locked"
     )
     post_delete.connect(
-        _naming_removed, sender=sender, dispatch_uid="reststroke_naming_removed"
+        _naming_removed, sender=model, dispatch_uid="reststroke_naming_removed"
     )
 
 
-for model in apps.get_models():
-    _listen_to(model)
-class_prepared.connect(_listen_to, dispatch_uid="reststroke_naming_proxy")
+listen_to_models_of(TeamManager, _connect, "reststroke_naming_proxy")

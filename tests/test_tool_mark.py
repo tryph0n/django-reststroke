@@ -151,5 +151,5 @@ def test_a_user_cited_by_a_mark_entry_cannot_be_deleted(writer, tool):
         actor=writer,
         sends_data_out=True,
     )
-    with pytest.raises(ProtectedError):
+    with pytest.raises(ProtectedError, match=r"'ToolMarkEntry\.actor'"):
         writer.delete()

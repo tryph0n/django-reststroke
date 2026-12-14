@@ -124,3 +124,35 @@ def test_an_error_while_writing_a_record_on_the_user_page_leaves_both_flags(
 
     alice.refresh_from_db()
     assert (alice.is_active, alice.is_superuser) == (True, False)
+
+
+class StatusPersonProxy(get_user_model()):
+    """A host model on the table of the users, defined after the start."""
+
+    class Meta:
+        proxy = True
+        app_label = get_user_model()._meta.app_label
+
+
+@pytest.mark.parametrize("model", [get_user_model(), StatusPersonProxy])
+def test_a_save_through_a_proxy_writes_one_record_for_each_changed_flag(model):
+    alice = person("alice")
+    both = model.objects.get(pk=alice.pk)
+    both.is_active = False
+    both.is_superuser = True
+    both.save()
+    both.is_superuser = False
+    both.save()
+
+    assert entries() == [
+        ("alice", "superuser", True, None),
+        ("alice", "active", False, None),
+        ("alice", "superuser", False, None),
+    ]
+
+
+@pytest.mark.parametrize("model", [get_user_model(), StatusPersonProxy])
+def test_create_superuser_through_a_proxy_writes_one_superuser_set(model):
+    model.objects.create_superuser("root", password="x")
+
+    assert entries() == [("root", "superuser", True, None)]

@@ -349,8 +349,9 @@ def test_a_person_named_by_an_activation_record_cannot_be_deleted(
     tool, writer, second_writer, who
 ):
     activate(waiting_rule(tool, writer), second_writer)
-    with pytest.raises(ProtectedError):
-        (second_writer if who == "actor" else writer).delete()
+    person = second_writer if who == "actor" else writer
+    with pytest.raises(ProtectedError, match=rf"'RuleActivation\.{who}'"):
+        person.delete()
 
 
 @pytest.mark.django_db(transaction=True)

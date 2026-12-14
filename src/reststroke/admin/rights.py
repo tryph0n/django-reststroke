@@ -5,7 +5,7 @@ from django.db import models, transaction
 from django.forms import ModelForm
 from django.http import HttpRequest
 
-from reststroke.admin.base import _ReadOnlyAdmin
+from reststroke.admin.base import LockedChangeAdmin, _ReadOnlyAdmin
 from reststroke.models import (
     AgentToolRight,
     CallRight,
@@ -21,7 +21,7 @@ from reststroke.models import (
 from reststroke.right_entries import acting_as, record_right
 
 
-class _RecordedRightAdmin(admin.ModelAdmin):
+class _RecordedRightAdmin(LockedChangeAdmin):
     """Write a record for each grant and removal of a right to decide (#470).
 
     The page of a right saves through ``save_model()``, which writes the records
@@ -81,7 +81,7 @@ class DecisionRightAdmin(_RecordedRightAdmin):
 
 
 @admin.register(CallRight)
-class CallRightAdmin(admin.ModelAdmin):
+class CallRightAdmin(LockedChangeAdmin):
     """Sets which groups make calls to which tools.
 
     The standard model permissions control who sets the rights.
@@ -93,7 +93,7 @@ class CallRightAdmin(admin.ModelAdmin):
 
 
 @admin.register(AgentToolRight)
-class AgentToolRightAdmin(admin.ModelAdmin):
+class AgentToolRightAdmin(LockedChangeAdmin):
     """Sets which agents have the right to call which tools.
 
     The standard model permissions control who sets the rights.
@@ -118,7 +118,7 @@ class OwnCallRightAdmin(_RecordedRightAdmin):
 
 
 @admin.register(RuleRight)
-class RuleRightAdmin(admin.ModelAdmin):
+class RuleRightAdmin(LockedChangeAdmin):
     """Sets which groups write the rules on which tools.
 
     The standard model permissions control who sets the rights.
@@ -130,7 +130,7 @@ class RuleRightAdmin(admin.ModelAdmin):
 
 
 @admin.register(TeamManager)
-class TeamManagerAdmin(admin.ModelAdmin):
+class TeamManagerAdmin(LockedChangeAdmin):
     """Names the managers of a team, who see the decision counts of its members.
 
     The standard model permissions control who names the managers. A manager

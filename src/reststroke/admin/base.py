@@ -2,7 +2,7 @@ from typing import Any
 
 from django.contrib import admin
 from django.db import models
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
@@ -21,6 +21,45 @@ def _coded_label(code: str) -> SafeString | str:
     if label == code:
         return code
     return format_html('<span title="{}">{}</span>', code, label)
+
+
+class LockedChangeAdmin(admin.ModelAdmin):
+    """Store nothing, and say so, when a save finds that a delete removed the row.
+
+    The default ``save_model()`` of Django runs an ``UPDATE`` and, when that
+    finds no row, an ``INSERT``: a delete that commits between the read of the
+    page and its save would be undone, and the page would show its success
+    message (#551). On a change, ``save_model()`` first locks the row and raises
+    the ``DoesNotExist`` of the model when no row is left. ``changeform_view()``
+    runs the page in one transaction, so the error leaves nothing of the save;
+    it is caught outside that transaction, and the page gives the answer of
+    Django when the delete ends before the page reads the row: the warning that
+    the object does not exist, with no success message. A delete that starts
+    after the lock waits for the page, then removes the row.
+    """
+
+    def save_model(
+        self, request: HttpRequest, obj: Any, form: Any, change: bool
+    ) -> None:
+        """Lock the stored row of a change, then save."""
+        if change:
+            type(obj)._base_manager.select_for_update(no_key=True).get(pk=obj.pk)
+        super().save_model(request, obj, form, change)
+
+    def changeform_view(
+        self,
+        request: HttpRequest,
+        object_id: str | None = None,
+        form_url: str = "",
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
+        """Show the page; answer "does not exist" when the save found no row."""
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except self.model.DoesNotExist:
+            return self._get_obj_does_not_exist_redirect(
+                request, self.model._meta, object_id
+            )
 
 
 class OneListChangeAdmin(admin.ModelAdmin):
