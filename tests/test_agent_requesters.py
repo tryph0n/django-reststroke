@@ -110,7 +110,7 @@ def test_a_call_to_an_unknown_tool_of_a_requester_in_the_list_stays_an_error(
 
     response = post_arrival(tool="nope")
 
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert response.json() == {"error": "unknown_tool"}
     assert not Call.objects.exists()
 
@@ -124,7 +124,7 @@ def test_a_name_longer_than_a_column_is_the_same_error_for_each_requester(tools,
     ]
 
     assert [(r.status_code, r.json()) for r in responses] == [
-        (400, {"error": "invalid_field", "field": "tool"})
+        (422, {"error": "invalid_field", "field": "tool"})
     ] * 2
     assert not Call.objects.exists()
 

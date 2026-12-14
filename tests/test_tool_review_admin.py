@@ -164,7 +164,7 @@ def test_after_a_refused_report_the_admin_shows_the_tool_to_review_with_no_form(
     review_page = admin_client.get(_url(tool)).content.decode()
     stale_post = admin_client.post(_url(tool), {"fingerprint": shown}, follow=True)
 
-    assert refused.status_code == 400
+    assert refused.status_code == 422
     assert "Reviewed" not in change_page
     assert f'href="{_url(tool)}"' in change_page
     assert "the last report of its server was refused" in review_page

@@ -188,13 +188,13 @@ REFUSED_REPORTS = {
     "no-outcome": (
         "application/json",
         "{}",
-        400,
+        422,
         {"error": "invalid_field", "field": "outcome"},
     ),
     "unknown-from-the-gate": (
         "application/json",
         '{"outcome": "unknown"}',
-        400,
+        422,
         {"error": "invalid_field", "field": "outcome"},
     ),
 }

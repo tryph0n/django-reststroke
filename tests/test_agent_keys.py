@@ -88,18 +88,18 @@ UNKNOWN = {"error": "unknown_agent"}
 
 
 @pytest.mark.parametrize(
-    ("key", "error", "log"),
+    ("key", "status", "error", "log"),
     [
-        (None, NO_KEY, "the call has no agent key"),
-        (agent_key("nobody"), UNKNOWN, "no agent has the key of the call"),
-        (key_hash(KEY), UNKNOWN, "no agent has the key of the call"),
-        (KEY + "\x00", UNKNOWN, "no agent has the key of the call"),
-        (KEY + "\ud800", UNKNOWN, "no agent has the key of the call"),
+        (None, 422, NO_KEY, "the call has no agent key"),
+        (agent_key("nobody"), 403, UNKNOWN, "no agent has the key of the call"),
+        (key_hash(KEY), 403, UNKNOWN, "no agent has the key of the call"),
+        (KEY + "\x00", 403, UNKNOWN, "no agent has the key of the call"),
+        (KEY + "\ud800", 403, UNKNOWN, "no agent has the key of the call"),
     ],
     ids=["absent", "unknown", "hash-as-key", "nul", "surrogate"],
 )
 def test_a_call_with_no_key_or_an_unknown_key_is_an_error_that_stores_nothing(
-    tool, caplog, key, error, log
+    tool, caplog, key, status, error, log
 ):
     make_agent()
     before = stored()
@@ -111,7 +111,7 @@ def test_a_call_with_no_key_or_an_unknown_key_is_an_error_that_stores_nothing(
     # The key is checked before the requester: an unknown name tells nothing.
     for requester in ("requester", "nobody"):
         response = post_body({**body, "requester": requester})
-        assert (response.status_code, response.json()) == (400, error)
+        assert (response.status_code, response.json()) == (status, error)
 
     assert stored() == before
     warnings = [r for r in caplog.records if r.name in ARRIVAL_LOGGERS]
@@ -168,7 +168,7 @@ def test_a_disabled_agent_still_gets_the_error_of_an_unknown_name(tool, changes,
 
     response = post_arrival(**changes)
 
-    assert (response.status_code, response.json()) == (400, {"error": error})
+    assert (response.status_code, response.json()) == (422, {"error": error})
     assert not Call.objects.exists()
 
 

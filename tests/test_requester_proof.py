@@ -95,7 +95,7 @@ def test_a_proven_flag_that_is_not_a_boolean_stores_nothing(pending_call, value)
 
     response = post_arrival(requester_proven=value, origin_reference="origin-2")
 
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert response.json() == {"error": "invalid_field", "field": "requester_proven"}
     assert [model.objects.count() for model in models] == before
 

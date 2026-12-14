@@ -70,34 +70,34 @@ def test_the_key_of_a_disabled_agent_gets_no_with_the_reason_and_stores_nothing(
 
 
 REFUSED = [
-    pytest.param({}, 400, {"error": "invalid_field", "field": "agent_key"}, id="none"),
+    pytest.param({}, 422, {"error": "invalid_field", "field": "agent_key"}, id="none"),
     pytest.param(
         {"agent_key": ""},
-        400,
+        422,
         {"error": "invalid_field", "field": "agent_key"},
         id="empty",
     ),
     pytest.param(
         {"agent_key": 7},
-        400,
+        422,
         {"error": "invalid_field", "field": "agent_key"},
         id="number",
     ),
     pytest.param(
         {"agent_key": "key-of-nobody"},
-        400,
+        403,
         {"error": "unknown_agent"},
         id="no-agent",
     ),
     pytest.param(
         {"agent_key": "key-of-assistant\x00"},
-        400,
+        403,
         {"error": "unknown_agent"},
         id="nul",
     ),
     pytest.param(
         {"agent_key": "key-of-assistant\ud800"},
-        400,
+        403,
         {"error": "unknown_agent"},
         id="surrogate",
     ),

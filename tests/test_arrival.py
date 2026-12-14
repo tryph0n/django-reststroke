@@ -203,7 +203,7 @@ INVALID = (
 def test_an_unknown_requester_or_tool_stores_nothing(gate, known, key, value, code):
     response = post_body({**FULL_BODY, key: value}, gate)
 
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert response.json() == {"error": code}
     assert_nothing_stored()
 
@@ -214,7 +214,7 @@ def test_an_invalid_field_stores_nothing(gate, known, key, value):
 
     response = post_body(body, gate)
 
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert response.json() == {"error": "invalid_field", "field": key}
     assert_nothing_stored()
 
@@ -236,7 +236,7 @@ def test_the_keys_are_checked_before_the_lookups(gate, known):
 
     response = post_body(body, gate)
 
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert response.json() == {"error": "invalid_field", "field": "session_reference"}
     assert_nothing_stored()
 
@@ -594,6 +594,6 @@ def test_a_reference_with_an_unstorable_character_is_an_error(
 ):
     response = post_body({**FULL_BODY, key: FULL_BODY[key] + character}, gate)
 
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert response.json() == {"error": "invalid_character"}
     assert_nothing_stored()
