@@ -22,6 +22,7 @@ from reststroke.models.rights import (
     PersonStatusEntry,
     RuleRight,
     TeamManager,
+    TeamManagerEntry,
 )
 from reststroke.models.rules import (
     Rule,
@@ -54,6 +55,7 @@ __all__ = [
     "RuleText",
     "RuleVersion",
     "TeamManager",
+    "TeamManagerEntry",
     "Tool",
     "ToolMarkEntry",
     "ToolReview",

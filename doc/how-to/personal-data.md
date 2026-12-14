@@ -13,13 +13,14 @@ reststroke keeps personal data in its database. The host is the data controller.
 | `Decision.reason` | the person who refused | Yes. It goes back to the requester and the AI provider through the agent. | Empty it. |
 | `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | No. | The audit keeps them. |
 | `Agent.requesters` | an administrator, in the admin of the agent | No. | Remove the user from the list, or anonymize the user. |
-| `TeamManager.person` | an administrator, in the admin of the team managers (#465) | No. | Remove the manager, or anonymize the user. |
+| `TeamManager.person` | an administrator, in the admin of the team managers (#465) | No. | Remove the manager, or anonymize the user. The records of #535 keep the person after the removal: see the next row. |
+| `TeamManagerEntry.person`, `TeamManagerEntry.actor` | reststroke, when a person is named manager of a team or removed (#535) | No. | Anonymize the user. The audit keeps these links to prove who named or removed a manager, also after the removal. |
 | `Rule.person` | reststroke, when a personal rule is made for a requester | No. | Anonymize the user. The rule keeps covering that row. |
 | `Decision.decided_by`, `AuditEntry.actor`, `WaitingRuleText.author`, `RuleActivation.actor`, `RuleActivation.author`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.person`, `GroupMembershipEntry.actor`, `PersonStatusEntry.person`, `PersonStatusEntry.actor` | reststroke, when a person acts | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 
 ## Erase a user
 
-reststroke does not delete a user. Each foreign key to the user model is `PROTECT`: `Call.requester`, `AuditEntry.requester`, `Rule.person` and the fields of the last row of the table. So the audit keeps its proof. To erase a person, deactivate the user, or anonymize the user row (name, email and the other personal fields of your user model).
+reststroke does not delete a user. Each foreign key to the user model is `PROTECT`: `Call.requester`, `AuditEntry.requester`, `Rule.person` and the fields of the last rows of the table. So the audit keeps its proof. Deactivating the user erases nothing. Anonymizing the user row (name, email and the other personal fields of your user model) leaves personal data as long as you can link the row to the person ([GDPR, recital 26](https://gdpr-info.eu/recitals/no-26/)). So you keep the records only on a ground of [GDPR, article 17(3)](https://gdpr-info.eu/art-17-gdpr/) or [article 21(1)](https://gdpr-info.eu/art-21-gdpr/), you write that ground down, and you set how long you keep them.
 
 ## Empty the content fields
 

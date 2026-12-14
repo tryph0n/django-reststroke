@@ -1596,6 +1596,66 @@ class Migration(migrations.Migration):
                 "ordering": ("created_at", "pk"),
             },
         ),
+        migrations.CreateModel(
+            name="TeamManagerEntry",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="time"
+                    ),
+                ),
+                (
+                    "group_name",
+                    models.CharField(max_length=150, verbose_name="team name"),
+                ),
+                ("named", models.BooleanField(verbose_name="named")),
+                (
+                    "actor",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_team_manager_entries_made",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="actor",
+                    ),
+                ),
+                (
+                    "group",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="reststroke_team_manager_entries",
+                        to="auth.group",
+                        verbose_name="team",
+                    ),
+                ),
+                (
+                    "person",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_team_manager_entries",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="manager",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "team manager entry",
+                "verbose_name_plural": "team manager entries",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
         migrations.AddConstraint(
             model_name="agent",
             constraint=models.UniqueConstraint(

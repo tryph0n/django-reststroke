@@ -378,3 +378,53 @@ class PersonStatusEntry(_AppendOnlyModel):
 
     def __str__(self) -> str:
         return f"#{self.pk}"
+
+
+class TeamManagerEntry(_AppendOnlyModel):
+    """A record that a person was named manager of a team or removed from it (#535).
+
+    A manager sees the decision counts of the members of a team and sets their
+    notification choices, so the record says who named or removed each manager,
+    and when. Records are only added: the model refuses a change and a deletion.
+    The record copies the name of the team, so it stays readable when the group
+    is deleted (the link empties). ``person`` is the manager: PROTECT keeps the
+    record of a user, so the host deactivates or anonymizes the user and does
+    not delete them (the audit cites a user by reference, with no copy of the
+    name). It is empty for the removal that goes with the delete of an
+    unrecorded manager. ``actor`` is empty when reststroke does not know who
+    acted, as for a change made in code or a cascade.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    group = models.ForeignKey(
+        "auth.Group",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="reststroke_team_manager_entries",
+        verbose_name=_("team"),
+    )
+    group_name = models.CharField(_("team name"), max_length=150)
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_team_manager_entries",
+        verbose_name=_("manager"),
+    )
+    # True when the person is named manager, false when they are removed.
+    named = models.BooleanField(_("named"))
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_team_manager_entries_made",
+        verbose_name=_("actor"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("team manager entry")
+        verbose_name_plural = _("team manager entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"

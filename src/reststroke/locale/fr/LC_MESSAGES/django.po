@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 09:34+0000\n"
+"POT-Creation-Date: 2026-12-14 09:53+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -441,6 +441,18 @@ msgstr "entrée de statut"
 
 msgid "status entries"
 msgstr "entrées de statut"
+
+msgid "team name"
+msgstr "nom de l'équipe"
+
+msgid "named"
+msgstr "nommé"
+
+msgid "team manager entry"
+msgstr "entrée de responsable d'équipe"
+
+msgid "team manager entries"
+msgstr "entrées de responsable d'équipe"
 
 msgctxt "rule"
 msgid "Accept"

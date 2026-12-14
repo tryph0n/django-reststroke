@@ -16,6 +16,7 @@ from reststroke.models import (
     PersonStatusEntry,
     RuleRight,
     TeamManager,
+    TeamManagerEntry,
 )
 from reststroke.right_entries import acting_as, record_right
 
@@ -177,4 +178,14 @@ class PersonStatusEntryAdmin(_ReadOnlyAdmin):
     actions = None
     list_display = ("__str__", "created_at", "person", "flag", "is_set", "actor")
     list_filter = ("flag", "is_set", "created_at")
+    list_select_related = ("person", "actor")
+
+
+@admin.register(TeamManagerEntry)
+class TeamManagerEntryAdmin(_ReadOnlyAdmin):
+    """Shows who named a manager of a team or removed them, with filters."""
+
+    actions = None
+    list_display = ("__str__", "created_at", "group_name", "person", "named", "actor")
+    list_filter = ("named", "created_at")
     list_select_related = ("person", "actor")
