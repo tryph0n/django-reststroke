@@ -10,6 +10,7 @@ from django.utils import timezone
 from inbox_calls import (
     accepted_by,
     expired_after_an_acceptance,
+    refused_above_the_daily_limit,
     refused_at_arrival,
     refused_before_the_forward,
     waiting_again,
@@ -19,7 +20,7 @@ from requesters import make_known
 from rules import rule_in_force
 from tools import client_of, person, search_tool
 
-from reststroke.calls.arrivals import NOT_ALLOWED
+from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
@@ -105,6 +106,7 @@ def pending_again_after_a_change(known, tool, decider):
         (refused_by_a_person, ("decider", "Too late")),
         (refused_by_a_rule, (RULE, reason_label(REFUSED_BY_RULE))),
         (refused_at_arrival, ("", NOT_ALLOWED)),
+        (refused_above_the_daily_limit, ("", reason_label(DAILY_LIMIT_REACHED))),
         (pending, NONE),
         (expired, NONE),
         (refused_before_the_forward, ("", reason_label(DECLARATION_CHANGED))),
@@ -225,16 +227,17 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, deci
             client.get(reverse("reststroke_inbox:mine"))
         return len(queries)
 
-    def add_three_calls():
+    def add_four_calls():
         arrive(known)
         call = arrive(known)
         decide(call, decider, REFUSE, "reason", fingerprint=call.compute_fingerprint())
+        refused_above_the_daily_limit(known, None, decider)
 
     refused_at_arrival(known, None, decider)
     Agent.objects.get().requesters.set([known])
-    add_three_calls()
+    add_four_calls()
     one = count()
     for _ in range(2):
-        add_three_calls()
+        add_four_calls()
 
     assert count() == one

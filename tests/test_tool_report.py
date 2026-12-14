@@ -57,13 +57,13 @@ def test_a_report_stores_the_served_definition_of_each_known_tool(served, to_rev
 
 
 def field(name):
-    return 400, {"error": "invalid_field", "field": name}
+    return 422, {"error": "invalid_field", "field": name}
 
 
 GOOD = {"server": "docs", "tools": [CHANGED]}
 JSON = "application/json"
 INVALID_JSON = (400, {"error": "invalid_json"})
-INVALID_CHARACTER = (400, {"error": "invalid_character"})
+INVALID_CHARACTER = (422, {"error": "invalid_character"})
 
 
 @pytest.fixture

@@ -188,13 +188,13 @@ REFUSED_REPORTS = {
     "no-outcome": (
         "application/json",
         "{}",
-        400,
+        422,
         {"error": "invalid_field", "field": "outcome"},
     ),
     "unknown-from-the-gate": (
         "application/json",
         '{"outcome": "unknown"}',
-        400,
+        422,
         {"error": "invalid_field", "field": "outcome"},
     ),
 }
@@ -246,8 +246,10 @@ def test_a_very_deep_report_is_refused_and_changes_nothing(gate, tool):
         content_type="application/json",
     )
 
-    assert response.status_code == 400
-    assert response.json()["error"] in {"invalid_json", "invalid_field"}
+    assert (response.status_code, response.json()["error"]) in {
+        (400, "invalid_json"),
+        (422, "invalid_field"),
+    }
     assert Call.objects.get(pk=call.pk).outcome == ""
 
 

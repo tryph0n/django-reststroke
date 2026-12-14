@@ -12,10 +12,10 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import formats, timezone
 from rules import rule_in_force
-from tools import client_of, reviewed_tool
+from tools import client_of, person, reviewed_tool
 
 from reststroke.calls.decisions import decide
-from reststroke.models import Call, Decision, DecisionRight, Rule, Tool
+from reststroke.models import Agent, Call, Decision, DecisionRight, Rule, Tool
 from reststroke.pages.decision_view import build_decision_view
 from reststroke.statuses import CallStatus
 
@@ -45,13 +45,21 @@ def refuse_at_entry(known, decider, **changes):
     get_user_model().objects.filter(pk=known.pk).update(is_active=False)
     refused = arrive(known, answer="no", **changes)
     get_user_model().objects.filter(pk=known.pk).update(is_active=True)
-    return refused, "not_allowed"
+    return refused, "inactive_requester"
+
+
+def refuse_outside_the_list(known, decider, **changes):
+    """Refuse at entry the call of another requester, whom the list does not name."""
+    other = person("other")
+    Agent.requesters.through.objects.filter(user=other).delete()
+    return arrive(known, answer="no", requester="other", **changes), "not_allowed"
 
 
 REFUSALS = {
     "person": refuse_by_person,
     "rule": refuse_by_rule,
     "entry": refuse_at_entry,
+    "outside-the-list": refuse_outside_the_list,
 }
 
 
@@ -169,16 +177,20 @@ def test_two_calls_with_the_same_time_count_by_their_pk(known, decider):
 
 def test_the_view_makes_no_query_per_earlier_refusal(known, decider):
     refuse_by_person(known, decider)
+    refuse_at_entry(known, decider)
+    build_decision_view(arrive(known), decider)
     viewed = arrive(known)
     with CaptureQueriesContext(connection) as one:
         build_decision_view(viewed, decider)
+    queries_with_one_step = len(one)
     for _ in range(3):
         refuse_by_person(known, decider)
+        refuse_at_entry(known, decider)
     viewed = arrive(known)
     with CaptureQueriesContext(connection) as four:
-        assert len(build_decision_view(viewed, decider).earlier_refusals) == 4
+        assert len(build_decision_view(viewed, decider).earlier_refusals) == 8
 
-    assert len(four) == len(one)
+    assert len(four) == queries_with_one_step
 
 
 def test_a_staff_reader_with_view_call_sees_the_refusal_of_a_call_whose_tool_was_removed(

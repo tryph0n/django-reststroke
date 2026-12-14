@@ -2,8 +2,9 @@ from collections.abc import Iterable
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import models, transaction
-from django.db.models import Exists
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -175,6 +176,23 @@ class Agent(models.Model):
             requester.groups.filter(pk__in=self.requester_groups.values("pk"))
         )
         return Agent.objects.filter(named, pk=self.pk).exists()
+
+    @staticmethod
+    def list_names(agent: str, person: str) -> Q:
+        """Return the check of ``may_act_for()`` for each row of a query.
+
+        ``agent`` and ``person`` name the field or annotation of the row that
+        holds the agent and the user. The condition is true when the list of
+        that agent names that user, as a person or through one of their groups.
+        It is part of the statement of the query, so a caller that reads many
+        rows adds no query for each row; like ``may_act_for()``, it reads the
+        persons and the groups in one statement, and locks nothing.
+        """
+        agents = Agent.objects.filter(pk=OuterRef(agent))
+        groups = get_user_model()._default_manager.filter(pk=OuterRef(OuterRef(person)))
+        return Q(Exists(agents.filter(requesters=OuterRef(person)))) | Q(
+            Exists(agents.filter(requester_groups__in=groups.values("groups")))
+        )
 
     def make_key(self) -> str:
         """Give the agent a new key, keep only its hash, and return the key.

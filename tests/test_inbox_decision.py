@@ -11,6 +11,7 @@ from django.utils.html import escape
 from inbox_calls import (
     accepted_by,
     expired_after_an_acceptance,
+    refused_above_the_daily_limit,
     refused_at_arrival,
     refused_before_the_forward,
     waiting_again,
@@ -20,7 +21,7 @@ from requesters import make_known
 from rules import rule_in_force
 from tools import client_of, person, search_tool
 
-from reststroke.calls.arrivals import NOT_ALLOWED
+from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
@@ -354,6 +355,7 @@ def expired_with_no_decision(known, tool, decider):
         (refused_by_another_person, (REFUSE, "other", "Too late")),
         (refused_by_a_rule, (REFUSE, RULE, reason_label(REFUSED_BY_RULE))),
         (refused_at_arrival, ("", "", NOT_ALLOWED)),
+        (refused_above_the_daily_limit, ("", "", reason_label(DAILY_LIMIT_REACHED))),
         (expired_with_no_decision, ("", "", None)),
         (refused_before_the_forward, ("", "", reason_label(DECLARATION_CHANGED))),
         (expired_after_an_acceptance, ("", "", None)),

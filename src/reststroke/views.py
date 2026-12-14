@@ -17,6 +17,8 @@ from django.views.decorators.http import require_GET, require_POST
 from reststroke.calls.arrivals import (
     INVALID_CHARACTER,
     UNKNOWN_AGENT,
+    UNKNOWN_REQUESTER,
+    UNKNOWN_TOOL,
     ArrivalError,
     find_agent,
     public_reason,
@@ -140,9 +142,11 @@ def _answer_body(call: Call) -> dict[str, str]:
     no other fact of the decision (ADR-003). A call refused at entry or before
     the gate forwards it (#184) has no refused decision: its reason is the code
     of the audit entry that made it refused, with the target codes shown as one
-    (``public_reason()``), and the codes about a named person shown as one. An
-    expired call has no decision either: its reason is the code of the audit
-    entry of its expiry (#183). The reason of a forwarded call is empty.
+    (``public_reason()``). A code about a named person stays as it is while the
+    list of the agent names that person, and is ``not_allowed`` when it does
+    not; the list is read at each answer (``refusal_of()``, #510). An expired
+    call has no decision either: its reason is the code of the audit entry of
+    its expiry (#183). The reason of a forwarded call is empty.
 
     With "pending", it holds the deadline of the call, in ISO 8601 UTC, so that
     the gate drops its handle at the deadline (#186).
@@ -162,8 +166,27 @@ def _answer_body(call: Call) -> dict[str, str]:
     return body
 
 
-def _error(code: str, status: int, **extra: str) -> JsonResponse:
-    return JsonResponse({"error": code, **extra}, status=status)
+# The HTTP status of each error code (RFC 9110, section 15.5; ADR-004). A code
+# that the gate reads gets one status on each route that gives it. 422: the
+# syntax is right and reststroke cannot process what the request holds. 403,
+# not 401, for an unknown agent key: 401 stays the answer to a wrong key of the
+# gate, so a gate tells its own key from the key of an agent (#504).
+STATUS_OF_ERROR = {
+    UNKNOWN_GATE: 401,
+    UNSUPPORTED_MEDIA_TYPE: 415,
+    INVALID_JSON: 400,
+    INVALID_FIELD: 422,
+    INVALID_CHARACTER: 422,
+    UNKNOWN_AGENT: 403,
+    UNKNOWN_REQUESTER: 422,
+    UNKNOWN_TOOL: 422,
+    UNKNOWN_CALL: 404,
+    OUTCOME_NOT_OPEN: 409,
+}
+
+
+def _error(code: str, **extra: str) -> JsonResponse:
+    return JsonResponse({"error": code, **extra}, status=STATUS_OF_ERROR[code])
 
 
 def _known_gate(request: HttpRequest) -> bool:
@@ -201,7 +224,7 @@ def gate_only(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
     @wraps(view)
     def checked(request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
         if not _known_gate(request):
-            response = _error(UNKNOWN_GATE, 401)
+            response = _error(UNKNOWN_GATE)
             response["WWW-Authenticate"] = 'Bearer realm="reststroke"'
             return response
         return view(request, *args, **kwargs)
@@ -218,23 +241,23 @@ def arrival(request: HttpRequest) -> JsonResponse:
     of this view or of the functions that it calls (#190).
     """
     if request.content_type != "application/json":
-        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+        return _error(UNSUPPORTED_MEDIA_TYPE)
     try:
         body = strict_json.loads(request.body)
     except ValueError:
-        return _error(INVALID_JSON, 400)
+        return _error(INVALID_JSON)
     if not isinstance(body, dict):
-        return _error(INVALID_JSON, 400)
+        return _error(INVALID_JSON)
     try:
         arguments = _arrival_arguments(body)
     except _InvalidField as invalid:
         if invalid.field == "agent_key":
             logger.warning("arrival refused: the call has no agent key")
-        return _error(INVALID_FIELD, 400, field=invalid.field)
+        return _error(INVALID_FIELD, field=invalid.field)
     try:
         call = receive_call(**arguments)
     except ArrivalError as refused:
-        return _error(refused.code, 400)
+        return _error(refused.code)
     return JsonResponse(_answer_body(call), status=201)
 
 
@@ -252,20 +275,20 @@ def agent_check(request: HttpRequest) -> JsonResponse:
     arrival.
     """
     if request.content_type != "application/json":
-        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+        return _error(UNSUPPORTED_MEDIA_TYPE)
     try:
         body = strict_json.loads(request.body)
     except ValueError:
-        return _error(INVALID_JSON, 400)
+        return _error(INVALID_JSON)
     if not isinstance(body, dict):
-        return _error(INVALID_JSON, 400)
+        return _error(INVALID_JSON)
     key = body.get("agent_key")
     if not isinstance(key, str) or not key:
-        return _error(INVALID_FIELD, 400, field="agent_key")
+        return _error(INVALID_FIELD, field="agent_key")
     agent = find_agent(key)
     if agent is None:
         logger.warning("agent check refused: no agent has the key")
-        return _error(UNKNOWN_AGENT, 400)
+        return _error(UNKNOWN_AGENT)
     if not agent.is_active:
         logger.warning("agent check refused: the agent %r is disabled", agent.name)
         return JsonResponse({"answer": "no", "reason": AGENT_DISABLED})
@@ -279,7 +302,7 @@ def answer(request: HttpRequest, call_id: str) -> JsonResponse:
     try:
         call = Call.objects.get(pk=call_id)
     except (Call.DoesNotExist, ValueError):
-        return _error(UNKNOWN_CALL, 404)
+        return _error(UNKNOWN_CALL)
     return JsonResponse(_answer_body(call))
 
 
@@ -293,11 +316,11 @@ def forward(request: HttpRequest, call_id: str) -> JsonResponse:
     recorded, for the read tool that the gate calls.
     """
     if request.content_type != "application/json":
-        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+        return _error(UNSUPPORTED_MEDIA_TYPE)
     try:
         call, forwarded = forward_call(call_id)
     except (Call.DoesNotExist, ValueError):
-        return _error(UNKNOWN_CALL, 404)
+        return _error(UNKNOWN_CALL)
     if forwarded:
         return JsonResponse(
             {
@@ -319,22 +342,22 @@ def outcome(request: HttpRequest, call_id: str) -> JsonResponse:
     other fact of the call.
     """
     if request.content_type != "application/json":
-        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+        return _error(UNSUPPORTED_MEDIA_TYPE)
     try:
         body = strict_json.loads(request.body)
     except ValueError:
-        return _error(INVALID_JSON, 400)
+        return _error(INVALID_JSON)
     if not isinstance(body, dict):
-        return _error(INVALID_JSON, 400)
+        return _error(INVALID_JSON)
     reported = body.get("outcome")
     if not isinstance(reported, str) or reported not in REPORTED_OUTCOMES:
-        return _error(INVALID_FIELD, 400, field="outcome")
+        return _error(INVALID_FIELD, field="outcome")
     try:
         call, stored = report_outcome(call_id, reported)
     except (Call.DoesNotExist, ValueError):
-        return _error(UNKNOWN_CALL, 404)
+        return _error(UNKNOWN_CALL)
     if not stored:
-        return _error(OUTCOME_NOT_OPEN, 409)
+        return _error(OUTCOME_NOT_OPEN)
     return JsonResponse({"call": str(call.pk), "outcome": reported})
 
 
@@ -345,16 +368,16 @@ def _server_body(request: HttpRequest) -> tuple[dict[str, object], str] | JsonRe
     then ``server``, a non-empty string.
     """
     if request.content_type != "application/json":
-        return _error(UNSUPPORTED_MEDIA_TYPE, 415)
+        return _error(UNSUPPORTED_MEDIA_TYPE)
     try:
         body = strict_json.loads(request.body)
     except ValueError:
-        return _error(INVALID_JSON, 400)
+        return _error(INVALID_JSON)
     if not isinstance(body, dict):
-        return _error(INVALID_JSON, 400)
+        return _error(INVALID_JSON)
     server = body.get("server")
     if not isinstance(server, str) or not server:
-        return _error(INVALID_FIELD, 400, field="server")
+        return _error(INVALID_FIELD, field="server")
     return body, server
 
 
@@ -366,7 +389,7 @@ def _refused_report(server: str, code: str, **extra: str) -> JsonResponse:
     """
     if not has_unstorable(server):
         forget_definitions(server, code)
-    return _error(code, 400, **extra)
+    return _error(code, **extra)
 
 
 @never_cache
@@ -412,8 +435,8 @@ def tools_refused(request: HttpRequest) -> JsonResponse:
     body, server = checked
     code = body.get("code")
     if not isinstance(code, str) or SHORT_CODE.fullmatch(code) is None:
-        return _error(INVALID_FIELD, 400, field="code")
+        return _error(INVALID_FIELD, field="code")
     if has_unstorable(server):
-        return _error(INVALID_CHARACTER, 400)
+        return _error(INVALID_CHARACTER)
     forget_definitions(server, code)
     return JsonResponse({})

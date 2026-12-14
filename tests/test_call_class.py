@@ -9,7 +9,7 @@ from gate_keys import gate_client
 from rules import rule_in_force
 from tools import person, search_tool
 
-from reststroke.calls.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED, receive_call
+from reststroke.calls.arrivals import INACTIVE_REQUESTER, receive_call
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     Call,
@@ -54,7 +54,7 @@ def test_the_call_of_an_inactive_requester_is_refused_at_entry(tool):
     assert not Decision.objects.exists()
     assert call.audit_entries.get().reason_code == INACTIVE_REQUESTER
     body = gate_client().get(reverse("reststroke:answer", args=[call.pk])).json()
-    assert body == {"call": str(call.pk), "answer": "no", "reason": NOT_ALLOWED}
+    assert body == {"call": str(call.pk), "answer": "no", "reason": INACTIVE_REQUESTER}
 
 
 def test_a_requester_who_only_decides_the_tool_calls_within_their_rights(tool):

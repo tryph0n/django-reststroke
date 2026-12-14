@@ -15,7 +15,7 @@ from rules import rule_in_force
 from tools import allow_decisions, person, reviewed_tool, search_tool
 
 from reststroke.calls import arrivals
-from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED, receive_call
+from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, receive_call
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     Agent,
@@ -88,7 +88,7 @@ def test_the_third_call_above_the_rights_is_refused_with_the_code_of_the_limit(t
     ]
 
     assert [answer["answer"] for answer in answers] == ["pending", "pending", "no"]
-    assert answers[2]["reason"] == NOT_ALLOWED
+    assert answers[2]["reason"] == DAILY_LIMIT_REACHED
     refused = Call.objects.get(pk=answers[2]["call"])
     assert refused.status == CallStatus.REFUSED
     assert refused.rights_class == ""

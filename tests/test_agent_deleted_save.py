@@ -56,7 +56,7 @@ def test_a_save_that_waits_for_a_delete_of_the_agent_stores_nothing_and_warns(
     assert response.redirect_chain[0][0] == reverse("admin:index")
     search_tool()
     refused = post_arrival()
-    assert (refused.status_code, refused.json()) == (400, {"error": "unknown_agent"})
+    assert (refused.status_code, refused.json()) == (403, {"error": "unknown_agent"})
 
 
 def test_a_delete_that_starts_after_the_save_locked_the_agent_waits_then_removes_it(
