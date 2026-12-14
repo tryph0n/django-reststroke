@@ -435,3 +435,27 @@ def test_the_review_check_runs_after_the_requester_and_before_the_targets(
     assert call.status == CallStatus.REFUSED
     assert call.audit_entries.order_by("pk").last().reason_code == code
     assert visible["calls"] == host_calls
+
+
+LARGE_NUMBERS = {"big": 1e23, "limit": 1.5e300}
+
+
+def test_a_call_with_large_numbers_is_accepted_by_a_person_and_forwarded(
+    gate, known, decider
+):
+    call = Call.objects.get(pk=arrival_answer(gate, arguments=LARGE_NUMBERS)["call"])
+    assert call.status == CallStatus.PENDING
+
+    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+
+    assert post_forward(call.pk, gate).json()["answer"] == "yes"
+
+
+def test_a_call_with_a_large_number_that_a_rule_accepts_is_forwarded(gate, known, tool):
+    rule_in_force(tool, Rule.Effect.ACCEPT)
+    call = Call.objects.get(pk=arrival_answer(gate, arguments=LARGE_NUMBERS)["call"])
+    assert call.status == CallStatus.ACCEPTED
+
+    assert post_forward(call.pk, gate).json()["answer"] == "yes"
+    call.refresh_from_db()
+    assert call.status == CallStatus.FORWARDED
