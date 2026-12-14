@@ -182,6 +182,7 @@ REPORT_ENDS = {
     "400-no-json": (400, b"<h1>Bad Request (400)</h1>", 0, "status_400"),
     "400-code-outside-pattern": (400, {"error": "bad code"}, 0, "status_400"),
     "400-json-too-deep": (400, b"[" * 100_000, 0, "status_400"),
+    "422-code": (422, {"error": "invalid_field"}, 0, "invalid_field"),
     "413": (413, b"", 0, "status_413"),
     "415": (415, {"error": "unsupported_media_type"}, 0, "unsupported_media_type"),
     "500": (500, b"", 0, None),

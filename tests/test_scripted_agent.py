@@ -338,7 +338,7 @@ def test_the_reason_of_a_no_shows_in_the_log_only_when_asked(
     stub, tools, make_tools, caplog, show_reason, line
 ):
     make_tools("note")
-    stub.set_route("POST", "/calls/", 400, {"error": "unknown_requester"})
+    stub.set_route("POST", "/calls/", 422, {"error": "unknown_requester"})
 
     with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
         run(stub.url, tools, show_reason=show_reason)

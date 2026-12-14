@@ -34,7 +34,7 @@ On each ``tools/list``, the gate reports the tools that each tool server serves
 to reststroke, which stores their definitions: a changed definition makes its
 tool to review (#187). When reststroke does not store them, the list leaves the
 tools of that server out, so an agent never sees a definition that reststroke
-did not get. After a report that reststroke refuses (400, 413 or 415), the gate
+did not get. After a report that reststroke refuses (400, 413, 415 or 422), the gate
 sends a notice, so that reststroke forgets the definitions of the tools of that
 server (#291).
 

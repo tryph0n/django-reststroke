@@ -25,6 +25,10 @@ ANSWERS = ("yes", "no", "pending")
 # cannot show which user names exist.
 UNKNOWN_REQUESTER = "unknown_requester"
 NOT_ALLOWED = "not_allowed"
+# reststroke answers 422; the gate also reads 400, because during an update the
+# gate and reststroke can run two versions and an unknown name must still look
+# like a name outside the list (#504).
+UNKNOWN_REQUESTER_STATUSES = frozenset({400, 422})
 
 # The outcomes that the gate reports after the tool answers (#185). A tool
 # error is "failed".
@@ -80,7 +84,10 @@ def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
         return _refusal(response.status_code, "invalid_json")
     if response.status_code != expected_status:
         code = body.get("error") if isinstance(body, dict) else None
-        if response.status_code == 400 and code == UNKNOWN_REQUESTER:
+        if (
+            response.status_code in UNKNOWN_REQUESTER_STATUSES
+            and code == UNKNOWN_REQUESTER
+        ):
             logger.warning("reststroke refused the call: unknown requester")
             return Answer("no", reason=NOT_ALLOWED)
         return _refusal(response.status_code, code if isinstance(code, str) else "")
@@ -165,7 +172,7 @@ async def ask_forward(config: GateConfig, call_id: str) -> Answer:
 # The statuses of a refused tool report: refusals of the content (the checks of
 # reststroke, a body limit, the media type), so the same report gets the same
 # answer again (#291). Any other end of a report is unknown to the gate.
-REFUSED_STATUSES = frozenset({400, 413, 415})
+REFUSED_STATUSES = frozenset({400, 413, 415, 422})
 
 
 class ToolsNotStored(Exception):
@@ -207,7 +214,7 @@ async def report_tools(
 
     Raises:
         ToolsNotStored: reststroke did not answer 200. Its ``code`` is set when
-            reststroke refused the report (400, 413 or 415), and empty after
+            reststroke refused the report (400, 413, 415 or 422), and empty after
             another status, an error or the time limit.
     """
     try:
@@ -317,7 +324,7 @@ def _key_verdict(response: httpx2.Response) -> str:
             return KEY_ACTIVE
         if body.get("answer") == "no" and body.get("reason") == AGENT_DISABLED:
             return KEY_DISABLED
-    if response.status_code == 400 and body.get("error") == UNKNOWN_AGENT:
+    if response.status_code == 403 and body.get("error") == UNKNOWN_AGENT:
         return KEY_UNKNOWN
     return KEY_NO_ANSWER
 

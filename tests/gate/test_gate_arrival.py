@@ -64,7 +64,8 @@ def test_pending_at_arrival_does_not_reach_the_tool(stub, docs, web):
 
 
 BAD_ARRIVALS = {
-    "400-error": (400, {"error": "unknown_agent"}, 0),
+    "403-error": (403, {"error": "unknown_agent"}, 0),
+    "422-error": (422, {"error": "invalid_field"}, 0),
     "late": (201, YES, 2),
 }
 
@@ -252,11 +253,14 @@ def test_an_empty_field_is_refused_before_reststroke(stub, docs, web, field):
     assert tool_calls(docs, web) == []
 
 
-def test_an_unknown_requester_looks_like_a_requester_outside_the_list(stub, docs, web):
+@pytest.mark.parametrize("status", [422, 400], ids=["now", "earlier-version"])
+def test_an_unknown_requester_looks_like_a_requester_outside_the_list(
+    stub, docs, web, status
+):
     refused = {"call": "42", "answer": "no", "reason": "not_allowed"}
     stub.set_route("POST", "/calls/", 201, refused)
     outside = agent_text(call_gate(make_config(stub.url, docs, web)))
-    stub.set_route("POST", "/calls/", 400, {"error": "unknown_requester"})
+    stub.set_route("POST", "/calls/", status, {"error": "unknown_requester"})
 
     unknown = agent_text(call_gate(make_config(stub.url, docs, web)))
 

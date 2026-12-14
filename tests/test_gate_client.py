@@ -183,6 +183,6 @@ def test_the_error_text_of_reststroke_stays_out_of_the_log(stub, caplog, error):
 
 
 def test_a_short_error_code_of_reststroke_is_logged(stub, caplog):
-    stub.set_route("POST", "/calls/", 400, {"error": "unknown_agent"})
+    stub.set_route("POST", "/calls/", 403, {"error": "unknown_agent"})
     assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
     assert "error=unknown_agent" in caplog.text

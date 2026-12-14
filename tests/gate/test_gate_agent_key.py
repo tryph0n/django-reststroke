@@ -70,7 +70,7 @@ def test_a_request_with_no_bearer_key_gets_401_and_reststroke_is_not_asked(
 
 
 def test_an_unknown_key_gets_401(stub, docs, web, caplog):
-    stub.set_route(*CHECK, 400, {"error": "unknown_agent"})
+    stub.set_route(*CHECK, 403, {"error": "unknown_agent"})
     config = make_config(stub.url, docs, web)
 
     with caplog.at_level(logging.WARNING):
@@ -106,6 +106,8 @@ def test_a_disabled_agent_gets_403_and_no_tool_server_is_asked(stub, docs, web, 
         (500, {}, 0),
         (401, {"error": "unknown_gate"}, 0),
         (400, {"error": "invalid_json"}, 0),
+        (400, {"error": "unknown_agent"}, 0),
+        (422, {"error": "invalid_field"}, 0),
         (200, {"answer": "pending"}, 0),
         (200, {"answer": "no", "reason": "other"}, 0),
         (200, ["yes"], 0),
@@ -116,6 +118,8 @@ def test_a_disabled_agent_gets_403_and_no_tool_server_is_asked(stub, docs, web, 
         "500",
         "unknown_gate",
         "other 400",
+        "unknown_agent with the old 400",
+        "422",
         "other answer",
         "other reason",
         "not an object",
@@ -186,7 +190,7 @@ def test_the_start_passes_the_key_check_before_the_revision_check(
 
 @pytest.mark.parametrize(
     ("status", "body"),
-    [(400, {"error": "unknown_agent"}), (500, {})],
+    [(403, {"error": "unknown_agent"}), (500, {})],
 )
 def test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns(
     stub, gate_url, caplog, status, body
