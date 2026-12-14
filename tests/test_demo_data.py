@@ -20,7 +20,7 @@ from rules import (
 )
 from scripted_agent.script import find_instruction
 
-from reststroke.calls.arrivals import INACTIVE_REQUESTER, NOT_ALLOWED
+from reststroke.calls.arrivals import INACTIVE_REQUESTER
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     AuditEntry,
@@ -393,7 +393,7 @@ def test_the_forward_checks_the_current_rights_after_the_acceptance(
     assert refused == {
         "call": str(first.pk),
         "answer": "no",
-        "reason": NOT_ALLOWED,
+        "reason": code,
     }
     assert Call.objects.get(pk=first.pk).status == CallStatus.REFUSED
     entry = first.audit_entries.order_by("pk").last()

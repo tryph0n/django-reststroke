@@ -45,7 +45,7 @@ def refuse_at_entry(known, decider, **changes):
     get_user_model().objects.filter(pk=known.pk).update(is_active=False)
     refused = arrive(known, answer="no", **changes)
     get_user_model().objects.filter(pk=known.pk).update(is_active=True)
-    return refused, "not_allowed"
+    return refused, "inactive_requester"
 
 
 REFUSALS = {

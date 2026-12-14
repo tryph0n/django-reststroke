@@ -1,13 +1,14 @@
 """The arrival of a tool call from a gate."""
 
 import logging
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from reststroke.models import (
@@ -85,10 +86,14 @@ AGENT_WITHOUT_RIGHT = "agent_without_right"
 # The requester made as many calls above their rights today as the host allows.
 DAILY_LIMIT_REACHED = "daily_limit_reached"
 DEFAULT_DAILY_LIMIT = 1000
-# The code that the gate gets in place of each code of COARSE_CODES. It is never
-# stored: it has no label and no audit entry.
+# The code that the gate gets in place of a code of COARSE_CODES about a person
+# whom the list of the agent does not name. It is never stored: it has no label
+# and no audit entry.
 NOT_ALLOWED = "not_allowed"
 # The codes that tell a fact about a named person: an account state or a right.
+# The gate gets the stored code only when the list of the agent of the call names
+# that person at the time of the answer, else ``NOT_ALLOWED`` (``refusals_of()``,
+# #510): the requester, or the person who accepted for ``NO_RIGHT_TO_DECIDE``.
 # ``REQUESTER_NOT_ALLOWED`` is one of them so that the gate gets, for a requester
 # outside the list of the agent, the answer that it gets for an unknown requester
 # (``reststroke.gate.client``).
@@ -563,9 +568,10 @@ def public_reason(code: str, tool: Tool | None) -> str:
     a missing record from an invisible one. So does ``DECLARATION_CHANGED``, but
     only for a tool that declares a ``target`` argument: for another tool it is
     a fact about the tool, as a removed tool is, and stays as it is. The codes
-    of ``COARSE_CODES`` give ``NOT_ALLOWED``, so a key that names a requester
-    learns no state or right of an account. Any other code is returned as is.
-    The audit entry keeps the stored code.
+    of ``COARSE_CODES`` give ``NOT_ALLOWED``, so a key learns no state or right
+    of an account: ``refusals_of()`` calls this function for them only when the
+    list of the agent does not name the person whom the code is about. Any
+    other code is returned as is. The audit entry keeps the stored code.
     """
     if code in (TARGET_NOT_FOUND, TARGET_NOT_DECLARED):
         return TARGET_NOT_VISIBLE
@@ -582,14 +588,10 @@ def public_reason(code: str, tool: Tool | None) -> str:
 def refusal_of(call: Call) -> tuple[str, datetime]:
     """Return the reason that the gate gets with "no" for a refused call, and when.
 
-    The reason is the one of the refused decision (a person, or the rule that
-    refused), else the code of the audit entry that made the call refused, with
-    the target codes shown as one (``public_reason()``): the call was refused at
-    entry or before the gate forwarded it (#184). The time is the one of that
-    decision or entry.
-
-    It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a
-    caller that prefetches them for many calls adds no query per call.
+    It is ``refusals_of()`` for one call: a code about a named person stays as
+    it is only while the list of the agent names that person (the requester,
+    or for ``NO_RIGHT_TO_DECIDE`` the person of the last acceptance), else the
+    gate gets ``NOT_ALLOWED``.
 
     Args:
         call: A call whose status is refused.
@@ -597,17 +599,82 @@ def refusal_of(call: Call) -> tuple[str, datetime]:
     Returns:
         The reason text and the time of the refusal.
     """
-    refused = [
-        decision
-        for decision in call.decisions.all()
-        if decision.outcome == Decision.Outcome.REFUSED
-    ]
-    if refused:
-        return refused[-1].reason, refused[-1].decided_at
-    entry = next(
-        entry
-        for entry in call.audit_entries.all()
-        if entry.new_status == CallStatus.REFUSED
-        and entry.old_status != CallStatus.REFUSED
-    )
-    return public_reason(entry.reason_code, call.tool), entry.created_at
+    return refusals_of([call])[call.pk]
+
+
+def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
+    """Return the reason that the gate gets with "no" for refused calls, and when.
+
+    The reason is the one of the refused decision (a person, or the rule that
+    refused), else the code of the audit entry that made the call refused: the
+    call was refused at entry or before the gate forwarded it (#184). The time
+    is the one of that decision or entry.
+
+    The code goes through ``public_reason()``, except a code of
+    ``COARSE_CODES``: it is a fact about a person, so it stays as it is when the
+    list of the agent of the call names that person, as a person or through a
+    group (``Agent.list_names()``), and goes through ``public_reason()``, which
+    gives ``NOT_ALLOWED``, when it does not.
+    The person is the requester, except for ``NO_RIGHT_TO_DECIDE``: the person
+    of the last accepted decision, in the order of the decisions, whose right
+    the forward checks. The list is read at each call of this function, so a
+    key whose list no longer names the person learns nothing more about them
+    (#510).
+
+    It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a
+    caller that prefetches them for many calls adds no query per call. The
+    lists of the calls with a code of ``COARSE_CODES`` are read in one query.
+
+    Args:
+        calls: Calls whose status is refused.
+
+    Returns:
+        For the primary key of each call, the reason text and the time of the
+        refusal.
+    """
+    refusals: dict[int, tuple[str, datetime]] = {}
+    coarse: dict[int, tuple[Call, AuditEntry]] = {}
+    for call in calls:
+        refused = [
+            decision
+            for decision in call.decisions.all()
+            if decision.outcome == Decision.Outcome.REFUSED
+        ]
+        if refused:
+            refusals[call.pk] = refused[-1].reason, refused[-1].decided_at
+            continue
+        entry = next(
+            entry
+            for entry in call.audit_entries.all()
+            if entry.new_status == CallStatus.REFUSED
+            and entry.old_status != CallStatus.REFUSED
+        )
+        if entry.reason_code in COARSE_CODES:
+            coarse[call.pk] = call, entry
+        else:
+            reason = public_reason(entry.reason_code, call.tool)
+            refusals[call.pk] = reason, entry.created_at
+    if coarse:
+        last_acceptor = (
+            Decision.objects.filter(
+                call=OuterRef("pk"), outcome=Decision.Outcome.ACCEPTED
+            )
+            .order_by("-decided_at", "-pk")
+            .values("decided_by")[:1]
+        )
+        listed = (
+            Call.objects.filter(pk__in=coarse)
+            .annotate(acceptor=Subquery(last_acceptor))
+            .annotate(
+                requester_listed=Agent.list_names("agent", "requester"),
+                acceptor_listed=Agent.list_names("agent", "acceptor"),
+            )
+            .values_list("pk", "requester_listed", "acceptor_listed")
+        )
+        for pk, requester_listed, acceptor_listed in listed:
+            call, entry = coarse[pk]
+            code = entry.reason_code
+            named = acceptor_listed if code == NO_RIGHT_TO_DECIDE else requester_listed
+            reason = code if named else public_reason(code, call.tool)
+            refusals[pk] = reason, entry.created_at
+    return refusals

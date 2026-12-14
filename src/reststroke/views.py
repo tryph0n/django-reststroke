@@ -142,9 +142,11 @@ def _answer_body(call: Call) -> dict[str, str]:
     no other fact of the decision (ADR-003). A call refused at entry or before
     the gate forwards it (#184) has no refused decision: its reason is the code
     of the audit entry that made it refused, with the target codes shown as one
-    (``public_reason()``), and the codes about a named person shown as one. An
-    expired call has no decision either: its reason is the code of the audit
-    entry of its expiry (#183). The reason of a forwarded call is empty.
+    (``public_reason()``). A code about a named person stays as it is while the
+    list of the agent names that person, and is ``not_allowed`` when it does
+    not; the list is read at each answer (``refusal_of()``, #510). An expired
+    call has no decision either: its reason is the code of the audit entry of
+    its expiry (#183). The reason of a forwarded call is empty.
 
     With "pending", it holds the deadline of the call, in ISO 8601 UTC, so that
     the gate drops its handle at the deadline (#186).

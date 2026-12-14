@@ -337,7 +337,7 @@ def test_a_requester_who_is_listed_again_does_not_get_the_refused_call_back(
     agent.requesters.remove(requester)
     agent.requesters.add(requester)
 
-    expected = {"call": str(call.pk), "answer": "no", "reason": "not_allowed"}
+    expected = {"call": str(call.pk), "answer": "no", "reason": "requester_left_list"}
     assert post_forward(call.pk).json() == expected
     assert get_answer(call.pk).json() == expected
     assert post_arrival(origin_reference="o-2").json()["answer"] != "no"
