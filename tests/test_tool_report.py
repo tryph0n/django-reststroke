@@ -238,3 +238,18 @@ def test_a_second_notice_logs_again_and_the_tools_stay_forgotten(known, caplog):
     assert answers == [200, 200]
     assert len(forget_lines(caplog)) == 2
     assert states(known[:2]) == [({}, "", True)] * 2
+
+
+def test_a_reviewed_tool_with_a_large_number_stays_reviewed_after_a_second_report():
+    tool = reviewed_tool(server="docs", name="search", arguments=OPEN)
+    body = '{"server": "docs", "tools": [{"name": "search", "maximum": 1e23, "min": 1.5e300}]}'
+    report(body)
+    tool.refresh_from_db()
+    Tool.objects.filter(pk=tool.pk).update(
+        reviewed_fingerprint=tool.definition_fingerprint()
+    )
+
+    report(body)
+
+    tool.refresh_from_db()
+    assert not tool.to_review
