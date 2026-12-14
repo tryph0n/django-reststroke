@@ -22,6 +22,7 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, pre_delete
 
+from reststroke.model_listeners import listen_to_models_of
 from reststroke.models import Agent, Call
 from reststroke.statuses import OPEN_STATUSES, REQUESTER_LEFT_LIST
 
@@ -174,7 +175,14 @@ m2m_changed.connect(
     sender=get_user_model().groups.through,
     dispatch_uid="reststroke_groups_of_person",
 )
-pre_delete.connect(
-    _group_to_delete, sender=Group, dispatch_uid="reststroke_group_to_delete"
-)
-post_delete.connect(_group_deleted, sender=Group, dispatch_uid="reststroke_group")
+
+
+def _connect_group(model: type) -> None:
+    """Connect the delete receivers to the group model or to a proxy of it."""
+    pre_delete.connect(
+        _group_to_delete, sender=model, dispatch_uid="reststroke_group_to_delete"
+    )
+    post_delete.connect(_group_deleted, sender=model, dispatch_uid="reststroke_group")
+
+
+listen_to_models_of(Group, _connect_group, "reststroke_group_proxy")

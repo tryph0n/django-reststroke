@@ -19,6 +19,7 @@ from typing import Any
 from django.contrib.auth.models import AbstractBaseUser
 from django.db.models.signals import post_delete, pre_delete
 
+from reststroke.model_listeners import listen_to_models_of
 from reststroke.models import DecisionRight, DecisionRightEntry, OwnCallRight
 
 _KINDS = {
@@ -59,7 +60,7 @@ def record_right(
     that the delete removes would break the foreign key at the commit.
     """
     DecisionRightEntry.objects.create(
-        kind=_KINDS[type(right)],
+        kind=_KINDS[type(right)._meta.concrete_model],
         granted=granted,
         tool=right.tool if keep_links else None,
         server_name=right.tool.server,
@@ -82,7 +83,7 @@ def _right_locked(
     pair, so the instance takes the stored pair, and the record names the pair
     that the delete removes.
     """
-    rows = sender.objects.select_for_update().filter(pk=instance.pk)
+    rows = sender._base_manager.select_for_update().filter(pk=instance.pk)
     stored = rows.values_list("tool_id", "group_id").first()
     instance.still_stored = stored is not None
     if stored is not None:
@@ -99,14 +100,18 @@ def _right_removed(
     record_right(instance, granted=False, actor=current_actor(), keep_links=direct)
 
 
-for _model in _KINDS:
+def _connect_right(model: type) -> None:
+    """Connect the delete receivers to a right model or to a proxy of it."""
+    name = model._meta.concrete_model.__name__
     pre_delete.connect(
-        _right_locked,
-        sender=_model,
-        dispatch_uid=f"reststroke_right_locked_{_model.__name__}",
+        _right_locked, sender=model, dispatch_uid=f"reststroke_right_locked_{name}"
     )
     post_delete.connect(
-        _right_removed,
-        sender=_model,
-        dispatch_uid=f"reststroke_right_removed_{_model.__name__}",
+        _right_removed, sender=model, dispatch_uid=f"reststroke_right_removed_{name}"
+    )
+
+
+for _model in _KINDS:
+    listen_to_models_of(
+        _model, _connect_right, f"reststroke_right_proxy_{_model.__name__}"
     )

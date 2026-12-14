@@ -258,8 +258,20 @@ def group_leaves_the_list(agent, requester, listed, admin_client):
     agent.requester_groups.remove(listed)
 
 
+class ListedGroupProxy(Group):
+    """A host model on the table of the groups, defined after the start."""
+
+    class Meta:
+        proxy = True
+        app_label = "auth"
+
+
 def group_is_deleted(agent, requester, listed, admin_client):
     listed.delete()
+
+
+def group_is_deleted_through_a_proxy(agent, requester, listed, admin_client):
+    ListedGroupProxy.objects.get(pk=listed.pk).delete()
 
 
 def person_leaves_the_group(agent, requester, listed, admin_client):
@@ -275,6 +287,7 @@ LEAVING = [
     ("admin-form", True, leave_the_list_in_the_admin),
     ("group-off", False, group_leaves_the_list),
     ("group-deleted", False, group_is_deleted),
+    ("group-deleted-proxy", False, group_is_deleted_through_a_proxy),
     ("leaves", False, person_leaves_the_group),
     ("reverse", False, person_leaves_the_group_from_the_group),
 ]
