@@ -42,6 +42,10 @@ NO_FINGERPRINT_MESSAGE = _(
     "The decision came without the fingerprint of the call. Open the call "
     "again, then accept it or refuse it."
 )
+PERSONAL_RULE_MADE = _(
+    "The personal rule is made. It waits for a second person to activate it: "
+    "until then your calls to this tool wait for a decision."
+)
 DECISION_DONE = {
     Decision.Outcome.ACCEPTED: _("The call is accepted."),
     Decision.Outcome.REFUSED: _("The call is refused."),

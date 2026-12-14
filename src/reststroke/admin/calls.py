@@ -32,6 +32,7 @@ from reststroke.pages.decision_messages import (
     DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    PERSONAL_RULE_MADE,
     fingerprint_was_missing,
 )
 from reststroke.pages.decision_view import RefusalForm, build_decision_view
@@ -42,6 +43,7 @@ from reststroke.rights import (
 from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
 )
+from reststroke.rules.personal import offers_personal_rule
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
@@ -420,6 +422,9 @@ class CallAdmin(_ReadOnlyAdmin):
                     self.message_user(request, form.errors["reason"][0], messages.ERROR)
                     return HttpResponseRedirect(refuse_url)
                 reason = form.cleaned_data["reason"]
+            personal = outcome == Decision.Outcome.ACCEPTED and bool(
+                request.POST.get("personal_rule")
+            )
             try:
                 decide(
                     call,
@@ -427,6 +432,7 @@ class CallAdmin(_ReadOnlyAdmin):
                     outcome,
                     reason,
                     fingerprint=request.POST.get("fingerprint", ""),
+                    personal_rule=personal,
                 )
             except DecisionRefused as refused:
                 if fingerprint_was_missing(
@@ -447,6 +453,8 @@ class CallAdmin(_ReadOnlyAdmin):
                 self.message_user(
                     request, str(DECISION_DONE[outcome]), messages.SUCCESS
                 )
+                if personal and offers_personal_rule(request.user, call):
+                    self.message_user(request, str(PERSONAL_RULE_MADE), messages.INFO)
             return HttpResponseRedirect(change_url)
         if decision_refusal(request.user, call) is not None:
             raise PermissionDenied
@@ -482,5 +490,7 @@ class CallAdmin(_ReadOnlyAdmin):
             "change_url": change_url,
             "fingerprint": fingerprint,
             "refusal_form": None if accepting else RefusalForm(),
+            "offer_personal_rule": accepting
+            and offers_personal_rule(request.user, call),
         }
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)

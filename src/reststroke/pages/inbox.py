@@ -34,6 +34,7 @@ from reststroke.pages.decision_messages import (
     DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    PERSONAL_RULE_MADE,
     fingerprint_was_missing,
 )
 from reststroke.pages.decision_view import (
@@ -51,6 +52,7 @@ from reststroke.rights import (
     decision_refusal,
     may_stop_agent,
 )
+from reststroke.rules.personal import offers_personal_rule
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
@@ -166,8 +168,16 @@ def _decide(
             return _show(request, call, form)
         reason = form.cleaned_data["reason"]
     posted = request.POST.get("fingerprint", "")
+    personal = outcome == ACCEPTED and bool(request.POST.get("personal_rule"))
     try:
-        decide(call, request.user, outcome, reason, fingerprint=posted)
+        decide(
+            call,
+            request.user,
+            outcome,
+            reason,
+            fingerprint=posted,
+            personal_rule=personal,
+        )
     except DecisionRefused as refused:
         if refused.reason_code in _RIGHT_CODES:
             return _not_found(request)
@@ -177,6 +187,8 @@ def _decide(
             messages.error(request, str(DECISION_MESSAGES[refused.reason_code]))
     else:
         messages.success(request, str(DECISION_DONE[outcome]))
+        if personal and offers_personal_rule(request.user, call):
+            messages.info(request, str(PERSONAL_RULE_MADE))
     return HttpResponseRedirect(page_url)
 
 
@@ -288,6 +300,7 @@ def _show(
             ),
             "not_pending_message": DECISION_MESSAGES[ALREADY_DECIDED],
             "accept_blocked": _accept_blocked(call, fingerprint),
+            "offer_personal_rule": pending and offers_personal_rule(request.user, call),
             "fingerprint": fingerprint,
             "refusal_form": form or RefusalForm(),
             "accept_url": reverse("reststroke_inbox:accept", args=[call.pk]),

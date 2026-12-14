@@ -26,6 +26,10 @@
     <form method="post" action="{{ accept_url }}">
       {% csrf_token %}
       <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+      {% if offer_personal_rule %}
+      <p><label><input type="checkbox" name="personal_rule" value="1" aria-describedby="reststroke-personal-rule-help"> {% translate "Do not ask me again for this tool" %}</label></p>
+      <p id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after a second person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p>
+      {% endif %}
       <input type="submit" class="reststroke-button" aria-describedby="reststroke-accept-help" value="{% translate "Accept this call" %}">
       <p id="reststroke-accept-help">{% translate "The call goes as is, with the arguments of the comparison." %}</p>
     </form>
