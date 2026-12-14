@@ -3,7 +3,9 @@
 It expires the pending calls past their deadline, and gives the outcome
 "unknown" to the forwarded calls that got no report from the gate within the
 delay. Then it sends one reminder (the signal ``call_deadline_near``) for each
-pending call near its deadline. A host runs it every minute from cron: see the
+pending call near its deadline: when half of its waiting time has passed, or,
+when ``RESTSTROKE_REMINDER_SECONDS`` is set, when the time left is at most this
+value (0 sends none). A host runs it every minute from cron: see the
 page "Install in your project" of the documentation
 (doc/getting-started/install.md).
 """
@@ -24,7 +26,8 @@ class Command(BaseCommand):
     help = (
         "Move the pending calls past their deadline to the status expired, give "
         'the outcome "unknown" to the forwarded calls with no report within the '
-        "delay, then send the reminder for each pending call near its deadline."
+        "delay, then send the reminder for each pending call near its deadline (at half "
+        "of its waiting time, or RESTSTROKE_REMINDER_SECONDS before it)."
     )
 
     def handle(self, *args: object, **options: object) -> None:

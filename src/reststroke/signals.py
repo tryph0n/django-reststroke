@@ -1,4 +1,4 @@
-"""The signal that tells a host that a call starts to wait for a person."""
+"""The signals that tell a host that a call starts to wait for a person, and that its deadline is near."""
 
 from django.db import transaction
 from django.dispatch import Signal
