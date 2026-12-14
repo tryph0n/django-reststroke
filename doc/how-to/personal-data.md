@@ -13,6 +13,7 @@ reststroke keeps personal data in its database. The host is the data controller.
 | `Decision.reason` | the person who refused | Yes. It goes back to the requester and the AI provider through the agent. | Empty it. |
 | `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | No. | The audit keeps them. |
 | `Agent.requesters` | an administrator, in the admin of the agent | No. | Remove the user from the list, or anonymize the user. |
+| `TeamManager.person` | an administrator, in the admin of the team managers (#465) | No. | Remove the manager, or anonymize the user. |
 | `Rule.person` | reststroke, when a personal rule is made for a requester | No. | Anonymize the user. The rule keeps covering that row. |
 | `Decision.decided_by`, `AuditEntry.actor`, `WaitingRuleText.author`, `RuleActivation.actor`, `RuleActivation.author`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.person`, `GroupMembershipEntry.actor`, `PersonStatusEntry.person`, `PersonStatusEntry.actor` | reststroke, when a person acts | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 
@@ -31,7 +32,7 @@ Empty only the fields of a final call. A call is final when it is refused, expir
 
 ## Find the data of a user or a record
 
-- For a user: each field of the table that refers to a user, and `Agent.requesters`.
+- For a user: each field of the table that refers to a user, `Agent.requesters` and `TeamManager.person`.
 - For a record: the calls whose arguments name it.
 
 ## Give less

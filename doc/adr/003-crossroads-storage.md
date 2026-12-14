@@ -74,6 +74,7 @@ The schema is in `src/reststroke/models/`, the statuses in `src/reststroke/statu
 | `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation in the AI tool; the entry copies the reference from the call (#44) | admin users, audit readers |
 | `Decision.decided_by`, `AuditEntry.actor` | reststroke, at the decision or the change | admin users, audit readers |
 | `Agent.requesters` | an administrator, in the admin of the agent | admin users |
+| `TeamManager.person` | an administrator, in the admin of the team managers (#465) | admin users |
 | `WaitingRuleText.author` | reststroke, at a change in the admin | admin users |
 | `RuleActivation.actor`, `RuleActivation.author` | reststroke, at the activation | admin users, audit readers |
 | `RuleVersion.author` | reststroke, at the activation of the text (#192) | admin users, audit readers |

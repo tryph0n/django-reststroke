@@ -1004,6 +1004,49 @@ class Migration(migrations.Migration):
                 "ordering": ("created_at", "pk"),
             },
         ),
+        migrations.CreateModel(
+            name="TeamManager",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="created at"
+                    ),
+                ),
+                (
+                    "group",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="reststroke_team_managers",
+                        to="auth.group",
+                        verbose_name="team",
+                    ),
+                ),
+                (
+                    "person",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="reststroke_managed_teams",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="manager",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "team manager",
+                "verbose_name_plural": "team managers",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
         migrations.AddField(
             model_name="call",
             name="tool",
@@ -1637,6 +1680,13 @@ class Migration(migrations.Migration):
             constraint=models.UniqueConstraint(
                 fields=("tool", "group"),
                 name="reststroke_one_call_right_per_tool_and_group",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="teammanager",
+            constraint=models.UniqueConstraint(
+                fields=("person", "group"),
+                name="reststroke_one_team_manager_per_person_and_group",
             ),
         ),
         migrations.AddConstraint(
