@@ -11,9 +11,9 @@ This page shows how the project proves that it works. Each fact links to its fil
 
 ## Continuous integration
 
-The workflow [`.github/workflows/ci.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/ci.yml) runs on each pull request, on each push to `main` and on a manual start. It has three jobs.
+The workflow [`.github/workflows/ci.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/ci.yml) runs on each pull request, on each push to `main` and on a manual start. It has four jobs.
 
-- Job "Lint and build": ruff lint and format, the build of this site with warnings as errors, the build of the package, the toolchain image, and the French catalog (complete, up to date and in the wheel).
+- Job "Lint and build": ruff lint and format, the build of this site with warnings as errors, the check that each diagram PNG holds the text of its source (`scripts/check_diagrams.py`), the build of the package, the toolchain image, and the French catalog (complete, up to date and in the wheel).
 - Job "Test":
   - Python 3.12 and 3.15, with the versions of `uv.lock` and Django 6.1.
   - Python 3.12, with the lowest versions that the bounds of the direct dependencies allow (`--resolution lowest-direct`).

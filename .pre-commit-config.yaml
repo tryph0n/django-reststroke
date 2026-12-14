@@ -100,6 +100,19 @@ repos:
         pass_filenames: false
         files: ^(src/.*\.(py|html|txt|po|mo)$|scripts/(toolchain|translations)\.sh$|docker/toolchain/|\.github/uv-version\.txt$|\.python-version$|pyproject\.toml$|uv\.lock$|\.pre-commit-config\.yaml$)
 
+      # Compares each PNG of doc/diagrams/ with its source, with no draw.io.
+      # The check reads the working tree, so the hook refuses the files of
+      # doc/diagrams/ that are not in the commit. Export with scripts/diagrams.sh.
+      - id: diagrams
+        name: each diagram PNG holds its source
+        entry: >-
+          bash -c 'new="$(git ls-files --others -- doc/diagrams)";
+          if [ -n "$new" ]; then printf "Files not in the commit (git add them, or move them away):\n%s\n" "$new" >&2; exit 1; fi;
+          exec uv run --no-project python -I scripts/check_diagrams.py'
+        language: system
+        pass_filenames: false
+        files: ^(doc/diagrams/|scripts/(diagrams\.sh|check_diagrams\.py)$|\.pre-commit-config\.yaml$)
+
       # Only zizmor reads ZIZMOR_GITHUB_TOKEN. The hook does not print the token.
       - id: zizmor
         name: zizmor (workflow security)
