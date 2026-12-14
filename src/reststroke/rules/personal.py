@@ -38,7 +38,8 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
     It decides nothing until a second person activates it, as any "accept"
     rule (#133). A rule of ``person`` on ``tool`` with that text, waiting or in
     force, is returned as it is: a second call makes no second rule. The tool
-    row is locked, so two calls at the same moment make one rule. The function
+    row is locked (``FOR NO KEY UPDATE``: it serializes the two calls and
+    does not block the key share that the insert of a call takes), so two calls at the same moment make one rule. The function
     writes inside the transaction of its caller; ``decide()`` calls it after it
     locked the call, so the tool is locked after the call (ADR-004, "The tool
     report").
@@ -55,7 +56,7 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
             "accept" rule may cover (``WaitingRuleText.clean()``).
     """
     with transaction.atomic():
-        locked = Tool.objects.select_for_update().get(pk=tool.pk)
+        locked = Tool.objects.select_for_update(no_key=True).get(pk=tool.pk)
         text = {"effect": RuleText.Effect.ACCEPT, "argument": "", "daily_budget": None}
         waiting = {f"waiting__{name}": value for name, value in text.items()}
         in_force = {f"in_force__{name}": value for name, value in text.items()}

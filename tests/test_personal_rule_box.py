@@ -162,10 +162,33 @@ def test_an_acceptance_asking_for_a_rule_that_is_not_offered_accepts_and_makes_n
 ):
     user = change(requester, tool)
 
-    accept(call, user, personal_rule=True)
+    decision = accept(call, user, personal_rule=True)
 
+    assert decision.personal_rule is None
     assert Rule.objects.count() == 0
     assert Call.objects.get().status == CallStatus.ACCEPTED
+
+
+def test_the_decision_names_the_rule_that_it_made(call, requester, tool):
+    decision = accept(call, requester, personal_rule=True)
+
+    assert decision.personal_rule == rules_of(requester, tool)[0]
+
+
+@pytest.mark.parametrize("change", [other_person, mark_sends_data_out])
+def test_the_inbox_says_no_rule_is_made_when_decide_made_none(
+    call, requester, tool, change
+):
+    user = change(requester, tool)
+
+    response = client_of(user).post(
+        url("accept", call),
+        {"fingerprint": call.compute_fingerprint(), "personal_rule": "1"},
+        follow=True,
+    )
+
+    assert Rule.objects.count() == 0
+    assert str(PERSONAL_RULE_MADE) not in response.content.decode()
 
 
 def test_the_inbox_accept_with_the_box_makes_the_rule_and_says_it_waits(
@@ -182,7 +205,7 @@ def test_the_inbox_accept_with_the_box_makes_the_rule_and_says_it_waits(
 
     assert len(rules_of(requester, tool)) == 1
     assert str(PERSONAL_RULE_MADE) in response.content.decode().replace("&#x27;", "'")
-    assert "seconde personne" in page
+    assert 'id="reststroke-personal-rule-help"' in page
 
 
 def test_the_inbox_accept_without_the_box_makes_no_rule(call, requester):

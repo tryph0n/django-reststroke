@@ -83,7 +83,9 @@ def decide(
     the audit entries, so a refused decision and a failed audit write make no
     rule. It is made only when ``offers_personal_rule()`` is true for the
     locked call; a refusal, or a request that the box did not offer, makes
-    none. The rule waits for a second person to activate it.
+    none. The rule waits for a second person to activate it. The returned
+    decision has the attribute ``personal_rule``: the rule that this call made
+    or found, or None when it made none, so that a page says what happened.
     """
     new_status = _STATUS_OF_OUTCOME[outcome]
     with transaction.atomic():
@@ -120,12 +122,13 @@ def decide(
                     reason_code=fact,
                     fingerprint=computed,
                 )
+            decision.personal_rule = None
             if (
                 personal_rule
                 and outcome == Decision.Outcome.ACCEPTED
                 and offers_personal_rule(user, locked)
             ):
-                make_personal_rule(user, locked.tool)
+                decision.personal_rule = make_personal_rule(user, locked.tool)
             return decision
         AuditEntry.objects.create(
             call=locked,

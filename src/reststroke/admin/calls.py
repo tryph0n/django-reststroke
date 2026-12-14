@@ -426,7 +426,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 request.POST.get("personal_rule")
             )
             try:
-                decide(
+                decision = decide(
                     call,
                     request.user,
                     outcome,
@@ -453,7 +453,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 self.message_user(
                     request, str(DECISION_DONE[outcome]), messages.SUCCESS
                 )
-                if personal and offers_personal_rule(request.user, call):
+                if decision.personal_rule is not None:
                     self.message_user(request, str(PERSONAL_RULE_MADE), messages.INFO)
             return HttpResponseRedirect(change_url)
         if decision_refusal(request.user, call) is not None:

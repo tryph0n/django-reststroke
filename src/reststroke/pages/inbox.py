@@ -170,7 +170,7 @@ def _decide(
     posted = request.POST.get("fingerprint", "")
     personal = outcome == ACCEPTED and bool(request.POST.get("personal_rule"))
     try:
-        decide(
+        decision = decide(
             call,
             request.user,
             outcome,
@@ -187,7 +187,7 @@ def _decide(
             messages.error(request, str(DECISION_MESSAGES[refused.reason_code]))
     else:
         messages.success(request, str(DECISION_DONE[outcome]))
-        if personal and offers_personal_rule(request.user, call):
+        if decision.personal_rule is not None:
             messages.info(request, str(PERSONAL_RULE_MADE))
     return HttpResponseRedirect(page_url)
 
