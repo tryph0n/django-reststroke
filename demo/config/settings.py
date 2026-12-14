@@ -170,7 +170,7 @@ MAILERS = {
 }
 
 # The address of the demo site, for the link in the email that tells a person
-# that a call waits (compose.yaml publishes the app there).
+# that a call waits, or reminds them of it (compose.yaml publishes the app there).
 DEMO_SITE_URL = "http://127.0.0.1:8000"
 
 # Who gets the notice when no person with a right can accept a call.
