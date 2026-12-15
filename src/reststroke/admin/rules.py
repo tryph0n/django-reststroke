@@ -21,10 +21,12 @@ from reststroke.admin.base import _ReadOnlyAdmin
 from reststroke.models import (
     Rule,
     RuleActivation,
+    RuleRemoval,
     RuleText,
     RuleVersion,
     WaitingRuleText,
 )
+from reststroke.right_entries import acting_as
 from reststroke.rights import (
     can_write_rules,
     rule_tools,
@@ -399,7 +401,8 @@ class RuleAdmin(admin.ModelAdmin):
         locked = Rule.objects.select_for_update().filter(pk=obj.pk).first()
         if locked is not None and not self.has_delete_permission(request, locked):
             raise PermissionDenied
-        super().delete_model(request, obj)
+        with acting_as(request.user):
+            super().delete_model(request, obj)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Allow an addition to a person with a right on at least one tool."""
@@ -534,3 +537,22 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
     )
     list_filter = ("effect", "mode", "created_at")
     list_select_related = ("author", "kind")
+
+
+@admin.register(RuleRemoval)
+class RuleRemovalAdmin(_ReadOnlyAdmin):
+    """Shows who removed each rule, with filters."""
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "rule",
+        "rule_version",
+        "server_name",
+        "tool_name",
+        "person",
+        "actor",
+    )
+    list_filter = ("created_at",)
+    list_select_related = ("person", "actor")

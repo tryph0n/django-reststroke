@@ -345,6 +345,50 @@ class RuleActivation(_AppendOnlyModel):
         return f"#{self.pk}"
 
 
+class RuleRemoval(_AppendOnlyModel):
+    """A record that a rule was removed (#558).
+
+    Records are only added: the model refuses a change and a deletion. The
+    record cites the rule by its pk as text, as ``RuleActivation`` and
+    ``RuleVersion`` do, and holds no link to the tool: it copies the server and
+    tool names, because a link locks the tool row at the commit and breaks when
+    the same delete removes the tool. ``rule_version`` is the number of the
+    version in force, empty for a rule never activated. ``person`` is the person
+    that the rule covered, empty for a rule with no person: no version holds it.
+    ``actor`` is empty when reststroke does not know who acted, as for a delete
+    in code or a rule that goes with its tool. PROTECT keeps the records when a
+    user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    rule = models.CharField(_("rule"), max_length=255)
+    rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_removed_personal_rules",
+        verbose_name=_("person covered"),
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="reststroke_rule_removals",
+        verbose_name=_("person who removed"),
+    )
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("rule removal")
+        verbose_name_plural = _("rule removals")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
 class RuleVersion(RuleText, _AppendOnlyModel):
     """A text of a rule that was in force: one version, kept for the audit (#192).
 
