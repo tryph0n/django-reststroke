@@ -1,0 +1,60 @@
+"""The check of the ``RESTSTROKE_*`` settings that a number or a flag bounds.
+
+``ReststrokeConfig.ready()`` runs it at each start, WSGI and ASGI included, so
+that a bad value stops the start with a message that names the setting, instead
+of failing later in a request or in ``expire_calls``. A value changed at run
+time (``override_settings``) is not checked again.
+"""
+
+from typing import TypeGuard
+
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+
+# Ten years. The code adds the seconds to a date, and a date ends at the year
+# 9999; a fixed ceiling far from it is simple to check.
+MAX_SECONDS = 10 * 365 * 24 * 60 * 60
+
+SECONDS_SETTINGS = (
+    "RESTSTROKE_DEADLINE_SECONDS",
+    "RESTSTROKE_OUTCOME_SECONDS",
+    "RESTSTROKE_REMINDER_SECONDS",
+)
+
+
+def _is_int(value: object) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def check_seconds(name: str, value: object) -> None:
+    """Raise ``ImproperlyConfigured`` unless ``value`` is an int from 0 to ten years."""
+    if not _is_int(value) or not 0 <= value <= MAX_SECONDS:
+        raise ImproperlyConfigured(
+            f"{name} must be an integer number of seconds from 0 to "
+            f"{MAX_SECONDS}, not {value!r}."
+        )
+
+
+def check_settings() -> None:
+    """Check each bounded ``RESTSTROKE_*`` setting that is set.
+
+    Raises:
+        ImproperlyConfigured: A number setting is not an int in its range, or
+            ``RESTSTROKE_REFUSAL_SIGNAL`` is set to something else than
+            ``True`` or ``False``. An unset setting passes.
+    """
+    for name in SECONDS_SETTINGS:
+        if hasattr(settings, name):
+            check_seconds(name, getattr(settings, name))
+    name = "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT"
+    if hasattr(settings, name):
+        limit = getattr(settings, name)
+        if not _is_int(limit) or limit < 0:
+            raise ImproperlyConfigured(
+                f"{name} must be an integer of 0 or more, not {limit!r}."
+            )
+    name = "RESTSTROKE_REFUSAL_SIGNAL"
+    if hasattr(settings, name):
+        flag = getattr(settings, name)
+        if flag is not True and flag is not False:
+            raise ImproperlyConfigured(f"{name} must be True or False, not {flag!r}.")

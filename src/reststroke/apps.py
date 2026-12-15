@@ -14,7 +14,15 @@ class ReststrokeConfig(AppConfig):
     verbose_name = _("Agent action approvals")
 
     def ready(self) -> None:
-        """Connect the signals of the lists of requesters and of the audit records."""
+        """Check the settings, and connect the signals of the audit records.
+
+        Raises:
+            ImproperlyConfigured: A bounded ``RESTSTROKE_*`` setting holds a bad
+                value (see ``reststroke.settings_check``).
+        """
+        from reststroke.settings_check import check_settings
+
+        check_settings()
         from reststroke import (  # noqa: F401
             agent_lists,
             membership_entries,

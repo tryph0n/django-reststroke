@@ -288,3 +288,26 @@ def test_https_urls_write_no_warning_and_an_http_url_writes_one(tmp_path, caplog
         load_config(sign_in_config(tmp_path, jwks_url="http://idp:8080/certs"))
     (record,) = caplog.records
     assert "jwks_url" in record.getMessage()
+
+
+@pytest.mark.parametrize(
+    ("literal", "expected"),
+    [("0.001", 0.001), ("5", 5.0), ("1e308", 1e308)],
+    ids=["small", "integer", "largest-float-range"],
+)
+def test_a_finite_positive_time_limit_loads(tmp_path, literal, expected):
+    path = write_config(tmp_path)
+    path.write_text(f"time_limit = {literal}\n" + path.read_text())
+    assert load_config(path).time_limit == expected
+
+
+@pytest.mark.parametrize(
+    "literal",
+    ["nan", "inf", "-inf", "1" + "0" * 309, "0", "-1", "true", '"5"'],
+    ids=["nan", "inf", "minus-inf", "310-digits", "zero", "negative", "bool", "text"],
+)
+def test_a_bad_time_limit_stops_the_gate(tmp_path, literal):
+    path = write_config(tmp_path)
+    path.write_text(f"time_limit = {literal}\n" + path.read_text())
+    with pytest.raises(ConfigError, match="config: 'time_limit' must be a finite"):
+        load_config(path)
