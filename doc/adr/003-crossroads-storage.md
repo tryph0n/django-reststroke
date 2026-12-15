@@ -77,6 +77,7 @@ The schema is in `src/reststroke/models/`, the statuses in `src/reststroke/statu
 | `Agent.requesters` | an administrator, in the admin of the agent | admin users |
 | `TeamManager.person` | an administrator, in the admin of the team managers (#465) | admin users |
 | `TeamManagerEntry.person`, `TeamManagerEntry.actor` | reststroke, when a person is named manager of a team or removed (#535); the actor when the admin page of the namings saves | admin users, audit readers |
+| `NotificationChoice.person`, `NotificationChoice.every_event`, `NotificationChoice.events` | the person, a manager of their team or an active superuser, in the inbox or the admin (#505) | the person, the managers of their teams, active superusers, and a receiver of the host through `reststroke.signals.persons_wanting()` |
 | `WaitingRuleText.author` | reststroke, at a change in the admin | admin users |
 | `RuleActivation.actor`, `RuleActivation.author` | reststroke, at the activation | admin users, audit readers |
 | `RuleVersion.author` | reststroke, at the activation of the text (#192) | admin users, audit readers |

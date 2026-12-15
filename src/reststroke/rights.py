@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils.module_loading import import_string
 
 from reststroke.models import (
@@ -434,3 +434,20 @@ def persons_with_visible_counts(reader: AbstractUser) -> QuerySet[AbstractUser]:
     return users.filter(
         groups__reststroke_team_managers__person=reader,
     ).distinct()
+
+
+def persons_with_choices_for(reader: AbstractUser) -> QuerySet[AbstractUser]:
+    """Return the persons whose notification choice the reader may see and change.
+
+    An inactive reader gets nobody, also not themselves. Else the reader and the
+    persons of ``persons_with_visible_counts()``: the members of each team that
+    the reader manages, and every person for an active superuser. One rule says
+    for whom a manager answers (#465). The members and the managers are read at
+    each call: no cache, so a removed manager loses the team at once.
+    """
+    users = get_user_model().objects
+    if not reader.is_active:
+        return users.none()
+    return users.filter(
+        Q(pk=reader.pk) | Q(pk__in=persons_with_visible_counts(reader).values("pk"))
+    )
