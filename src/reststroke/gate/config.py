@@ -34,7 +34,8 @@ copied in the file fail, because a gate key is also 43 characters of base64url
 and reststroke keeps its hash, so it must not seal handles. The secret is kept
 with the key files, out of the settings of Django. A missing setting, and a file
 that is missing, empty, not UTF-8, without the prefix, with a character outside
-the base64url alphabet or without 43 characters after the prefix, stop the gate
+the base64url alphabet, without 43 characters after the prefix or whose last
+character sets the unused bits, stop the gate
 at start with a line that names the file and never shows the secret. One secret
 only: the handles that it sealed stop working when it changes.
 ``time_limit`` (seconds: a finite number above 0, with no ceiling; ``nan``,
