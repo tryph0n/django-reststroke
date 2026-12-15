@@ -28,6 +28,7 @@ from reststroke.calls.arrivals import (
 from reststroke.calls.forwards import forward_call
 from reststroke.calls.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.models import Call
+from reststroke.signals import send_request_refused
 from reststroke.statuses import AGENT_DISABLED, CallStatus
 from reststroke.tools.definitions import forget_definitions, store_definitions
 from reststroke.utils import strict_json
@@ -189,6 +190,16 @@ def _error(code: str, **extra: str) -> JsonResponse:
     return JsonResponse({"error": code, **extra}, status=STATUS_OF_ERROR[code])
 
 
+def _refused_request(code: str, **extra: str) -> JsonResponse:
+    """Answer an error of the arrival, and send ``request_refused`` for it (#502).
+
+    The signal gives the code and, for ``invalid_field``, the name of the key,
+    as the answer does.
+    """
+    send_request_refused(code, extra.get("field", ""))
+    return _error(code, **extra)
+
+
 def _known_gate(request: HttpRequest) -> bool:
     """Return whether the request carries ``Authorization: Bearer`` and a known key.
 
@@ -241,23 +252,23 @@ def arrival(request: HttpRequest) -> JsonResponse:
     of this view or of the functions that it calls (#190).
     """
     if request.content_type != "application/json":
-        return _error(UNSUPPORTED_MEDIA_TYPE)
+        return _refused_request(UNSUPPORTED_MEDIA_TYPE)
     try:
         body = strict_json.loads(request.body)
     except ValueError:
-        return _error(INVALID_JSON)
+        return _refused_request(INVALID_JSON)
     if not isinstance(body, dict):
-        return _error(INVALID_JSON)
+        return _refused_request(INVALID_JSON)
     try:
         arguments = _arrival_arguments(body)
     except _InvalidField as invalid:
         if invalid.field == "agent_key":
             logger.warning("arrival refused: the call has no agent key")
-        return _error(INVALID_FIELD, field=invalid.field)
+        return _refused_request(INVALID_FIELD, field=invalid.field)
     try:
         call = receive_call(**arguments)
     except ArrivalError as refused:
-        return _error(refused.code)
+        return _refused_request(refused.code)
     return JsonResponse(_answer_body(call), status=201)
 
 

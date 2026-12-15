@@ -8,6 +8,7 @@ reststroke reads these settings from the settings of the Django project. Each on
 | `RESTSTROKE_DEADLINE_SECONDS` | seconds | 86400 (one day) | `reststroke.calls.arrivals` |
 | `RESTSTROKE_OUTCOME_SECONDS` | seconds | 3600 (one hour) | `reststroke.calls.outcomes` |
 | `RESTSTROKE_REMINDER_SECONDS` | seconds, 0 to ten years | unset: half of the waiting time of the call | `reststroke.calls.expiries` |
+| `RESTSTROKE_REFUSAL_SIGNAL` | `True` or `False` | `True` (on) | `reststroke.signals` |
 | `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester | 1000 | `reststroke.calls.arrivals` |
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_DECISION_COUNTS` | `True` or `False` | `False` (off) | `reststroke.pages.team_counts` |
@@ -27,6 +28,10 @@ How long after the forward of a call the report of its outcome by the gate count
 ## `RESTSTROKE_REMINDER_SECONDS`
 
 How long before its deadline a call that waits for a person gets its reminder, in seconds. `expire_calls` sends the signal `call_deadline_near` once for each waiting call whose time left is at most this value; the call must be longer in waiting than the value. When the setting is unset, the reminder goes when half of the waiting time of the call has passed (12 hours for the default deadline), also when that moment passed before the run. The value 0 sends no reminder. A call that a person decided, that waits again after a change, whose tool was removed or whose deadline is past gets none. The value is a number from 0 to ten years (315360000 seconds); a boolean, a text, a negative number or a larger one raises `ImproperlyConfigured` in the reminder pass, which still leaves the expiries and the outcomes done. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+
+## `RESTSTROKE_REFUSAL_SIGNAL`
+
+Whether reststroke sends the signals `call_refused` (a call ends with "no") and `request_refused` (the arrival refuses a request of a known gate before a call exists). Each place that ends a call with "no" sends it: a refusal at entry or by a rule, a person, the check before the forward, the stop of an agent and `expire_calls` (the code `deadline_passed`); `request_refused` goes for each error of the arrival after the check of the key of the gate. The signal is on unless the setting is `False`: any other value keeps it on. With `False`, no signal goes and the call is still refused or expires (and the request still gets its error), and a receiver of your project, such as the email of the demo, gets nothing. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 
 ## `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`
 

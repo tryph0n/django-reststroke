@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from reststroke.calls.decisions import DEADLINE_PASSED
 from reststroke.models import Call
-from reststroke.signals import send_call_deadline_near
+from reststroke.signals import send_call_deadline_near, send_call_refused
 from reststroke.statuses import CallStatus
 
 # The largest RESTSTROKE_REMINDER_SECONDS: ten years. A larger value is at least
@@ -44,6 +44,7 @@ def expire_calls() -> int:
                 fingerprint=call.compute_fingerprint(),
                 reason_code=DEADLINE_PASSED,
             )
+            send_call_refused(call, DEADLINE_PASSED)
     return len(calls)
 
 

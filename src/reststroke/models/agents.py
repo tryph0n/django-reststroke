@@ -147,6 +147,7 @@ class Agent(models.Model):
         may have been in other hands.
         """
         from reststroke.models.calls import Call
+        from reststroke.signals import send_call_refused
 
         open_calls = Call.objects.select_for_update().filter(
             agent=self, status__in=OPEN_STATUSES
@@ -159,6 +160,7 @@ class Agent(models.Model):
                 fingerprint=call.compute_fingerprint(),
                 reason_code=code,
             )
+            send_call_refused(call, code)
 
     def may_act_for(self, requester: Any) -> bool:
         """Return whether the list of the agent names the requester.

@@ -24,6 +24,7 @@ from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
+    REFUSED_BY_PERSON,
 )
 from reststroke.calls.outcomes import (
     OUTCOME_FAILED,
@@ -69,6 +70,7 @@ from reststroke.utils.declaration import (
 
 REASON_LABELS = {
     REFUSED_BY_RULE: _("Refused by a rule"),
+    REFUSED_BY_PERSON: _("Refused by a person"),
     RULE_EVALUATION_FAILED: _("A rule could not compare its argument"),
     SENDS_DATA_OUT: _("The tool sends data out"),
     TOOL_TO_REVIEW: _("No person reviewed the current definition of the tool"),

@@ -1,5 +1,6 @@
-"""The signals that tell a host that a call starts to wait for a person, and that its deadline is near."""
+"""The signals that tell a host that a call waits for a person, that its deadline is near, and that it ended with "no"."""
 
+from django.conf import settings
 from django.db import transaction
 from django.dispatch import Signal
 
@@ -41,15 +42,68 @@ receiver, and the error goes to the log ``django.dispatch``. The command waits
 for each receiver: move slow work out of it.
 """
 
+call_refused = Signal()
+"""Sent once for a call that ends with "no", after the commit.
 
-def _values(call: Call) -> dict[str, object]:
-    """Return the values that both signals give for ``call``."""
+The sender is ``reststroke.models.Call``. The values are ``call_id`` (the
+identifier of the call, as text), ``server`` and ``tool`` (as the agent gave
+them) and ``code`` (the stored code of the refusal: the reason code of the audit
+entry that moved the call, such as ``deadline_passed``). It gives no argument
+value, no text of the agent and no requester, so a receiver that copies what it
+gets into a message sends none of them out. Each place that ends a call with
+"no" sends it once, after the commit: the arrival (a refusal at entry, with its
+stored code, or a rule, with ``refused_by_rule``), a person (the fixed code
+``refused_by_person``, never the text that the person wrote), the check before
+the forward (for example ``requester_right_lost``), the stop of an agent (one
+signal for each open call, with ``agent_disabled``, ``agent_key_changed`` or
+``requester_left_list``) and the command ``expire_calls`` (``deadline_passed``;
+two runs at the same time send one, because the expiry locks each call, and a
+call that a person refuses before the run gets none from it). The code is the
+stored one, not the code that the gate gets. A call refused at entry may have no
+tool: ``server`` and ``tool`` are then the names that the agent gave. A request
+refused before a call exists sends ``request_refused``, not this signal; a refused attempt to decide and a call that waits
+or is accepted send none. It is sent with
+``send_robust()``: a receiver that raises an error changes no call, stops no
+other receiver, and the error goes to the log ``django.dispatch``. Each of
+these places waits for each receiver: move slow work out of it. The setting
+``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off. To get the persons who may
+decide a call, see ``reststroke.rights.deciders_of()``.
+"""
+
+request_refused = Signal()
+"""Sent once for a request of a known gate that the arrival refuses before a call exists.
+
+The sender is ``reststroke.models.Call``. The values are ``code`` (the code of
+the error that the gate gets: ``unsupported_media_type``, ``invalid_json``,
+``invalid_field``, ``unknown_agent``, ``invalid_character``,
+``unknown_requester`` or ``unknown_tool``) and ``field`` (the name of the key of
+the request for ``invalid_field``, else an empty text). It gives no call
+identifier, since nothing is stored, and no value of the request: no key, no
+server, no tool name, no requester and no argument. It goes after the commit,
+at once outside a transaction, so a host that runs each request in a
+transaction (``ATOMIC_REQUESTS``) gets it when the request commits. A request
+with no key of a known gate (``unknown_gate``), an answer of Django, the key
+check, the outcome and the tool routes send none, and a call that arrives sends
+none. It is sent with ``send_robust()``: a receiver that raises an error
+changes nothing, the gate gets the same answer, the other receivers still run,
+and the error goes to the log ``django.dispatch``. The receivers run in the
+request of the gate: move slow work out of them.
+``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off.
+"""
+
+
+def _identity(call: Call) -> dict[str, object]:
+    """Return the values that all the signals give for ``call``."""
     return {
         "call_id": str(call.pk),
         "server": call.server_name,
         "tool": call.tool_name,
-        "deadline": call.deadline,
     }
+
+
+def _values(call: Call) -> dict[str, object]:
+    """Return the values that the two signals of a waiting call give."""
+    return {**_identity(call), "deadline": call.deadline}
 
 
 def send_call_waiting(call: Call) -> None:
@@ -69,3 +123,36 @@ def send_call_deadline_near(call: Call) -> None:
     """
     values = _values(call)
     transaction.on_commit(lambda: call_deadline_near.send_robust(sender=Call, **values))
+
+
+def refusal_signal_is_on() -> bool:
+    """Return whether ``RESTSTROKE_REFUSAL_SIGNAL`` leaves ``call_refused`` on.
+
+    The signal is on unless the setting is ``False``.
+    """
+    return getattr(settings, "RESTSTROKE_REFUSAL_SIGNAL", True) is not False
+
+
+def send_call_refused(call: Call, code: str) -> None:
+    """Send ``call_refused`` for the call when the transaction commits.
+
+    ``code`` is the stored code of the refusal. With the setting off, or in a
+    transaction that rolls back, it sends nothing.
+    """
+    if not refusal_signal_is_on():
+        return
+    values = {**_identity(call), "code": code}
+    transaction.on_commit(lambda: call_refused.send_robust(sender=Call, **values))
+
+
+def send_request_refused(code: str, field: str = "") -> None:
+    """Send ``request_refused`` for an error of the arrival when the transaction commits.
+
+    ``field`` is the name of the key of the request for ``invalid_field``. With
+    the setting off, or in a transaction that rolls back, it sends nothing.
+    """
+    if not refusal_signal_is_on():
+        return
+    transaction.on_commit(
+        lambda: request_refused.send_robust(sender=Call, code=code, field=field)
+    )

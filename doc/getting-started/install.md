@@ -103,7 +103,7 @@ Keep the tool keys in the secret store of your host, in files that only the gate
 
 ## 6. Expire the calls and send the reminders every minute
 
-A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused, and the gate drops the handle of the call: an agent that comes back with it gets the error `call_expired`. The gate reports the outcome of each call that it forwards; a forwarded call with no report one hour after its forward gets the outcome "unknown" (`RESTSTROKE_OUTCOME_SECONDS`, a number of seconds, changes the delay). Before the deadline, each call that still waits gets one reminder, the signal `call_deadline_near`, when half of its waiting time has passed (`RESTSTROKE_REMINDER_SECONDS`, a number of seconds, changes the time left; 0 sends none). See [Settings](../reference/settings.md).
+A call that waits for a person has a deadline: 24 hours after its arrival (`RESTSTROKE_DEADLINE_SECONDS` in the settings, a number of seconds, changes it). After the deadline the call can only be refused, and the gate drops the handle of the call: an agent that comes back with it gets the error `call_expired`, and `expire_calls` sends the signal `call_refused` with the code `deadline_passed`, as each other refusal does with its own code (`RESTSTROKE_REFUSAL_SIGNAL = False` turns it off). The gate reports the outcome of each call that it forwards; a forwarded call with no report one hour after its forward gets the outcome "unknown" (`RESTSTROKE_OUTCOME_SECONDS`, a number of seconds, changes the delay). Before the deadline, each call that still waits gets one reminder, the signal `call_deadline_near`, when half of its waiting time has passed (`RESTSTROKE_REMINDER_SECONDS`, a number of seconds, changes the time left; 0 sends none). See [Settings](../reference/settings.md).
 
 The command `expire_calls` moves the calls past their deadline to "expired", gives the late outcomes "unknown" and sends the reminder for each waiting call near its deadline:
 
@@ -111,7 +111,7 @@ The command `expire_calls` moves the calls past their deadline to "expired", giv
 python manage.py expire_calls
 ```
 
-Output: `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>`. The gate then gets `no` with the reason `deadline_passed`. The reminder reaches the persons only when a receiver of your project sends a message: see [Advice to the host](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits). If the reminder pass fails (for example `RESTSTROKE_REMINDER_SECONDS` is not a number), the command still does the expiries and the outcomes, logs the error, writes the summary line and exits with an error.
+Output: `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>`. The gate then gets `no` with the reason `deadline_passed`. The reminder and the signal `call_refused` reach the persons only when a receiver of your project sends a message: see [Advice to the host](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits). If the reminder pass fails (for example `RESTSTROKE_REMINDER_SECONDS` is not a number), the command still does the expiries and the outcomes, logs the error, writes the summary line and exits with an error.
 
 On a host, cron runs the command every minute. Add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
 

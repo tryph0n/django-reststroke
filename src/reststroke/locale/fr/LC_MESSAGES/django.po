@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 13:32+0000\n"
+"POT-Creation-Date: 2026-12-15 07:51+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -906,6 +906,9 @@ msgstr ""
 
 msgid "Refused by a rule"
 msgstr "Refusé par une règle"
+
+msgid "Refused by a person"
+msgstr "Refusé par une personne"
 
 msgid "A rule could not compare its argument"
 msgstr "Une règle n'a pas pu comparer son argument"

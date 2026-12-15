@@ -42,7 +42,7 @@ from reststroke.rules.evaluation import (
     evaluate_rules,
     observed_rules,
 )
-from reststroke.signals import send_call_waiting
+from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import (
     AGENT_DISABLED,
     AGENT_KEY_CHANGED,
@@ -512,6 +512,8 @@ def receive_call(
         call.save()
         if call.status == CallStatus.PENDING:
             send_call_waiting(call)
+        elif call.status == CallStatus.REFUSED:
+            send_call_refused(call, REFUSED_BY_RULE if refusal is None else refusal)
         cited = "" if outcome.rule is None else str(outcome.rule.pk)
         # The cited rule is the evaluated row, so its version is the text that decided.
         cited_version = None if outcome.rule is None else outcome.rule.in_force.number
