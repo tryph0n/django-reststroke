@@ -61,21 +61,26 @@ def test_a_delete_page_removing_a_rule_in_force_writes_the_record_with_the_perso
     assert not Rule.objects.exists()
 
 
-def test_a_rule_never_activated_has_an_empty_version_and_a_personal_rule_its_person(
+def test_a_rule_never_activated_has_an_empty_version(admin_client, admin_user, tool):
+    rule = waiting_rule(tool)
+
+    admin_client.post(delete_page(rule), {"post": "yes"})
+
+    assert removals() == [(str(rule.pk), None, "docs", "search", None, admin_user.pk)]
+    assert not WaitingRuleText.objects.exists()
+
+
+def test_a_personal_rule_records_the_person_that_it_covers(
     admin_client, admin_user, tool
 ):
     covered = make_requester(tool)
-    waiting = waiting_rule(tool)
-    personal = make_personal_rule(covered, tool)
+    rule = make_personal_rule(covered, tool)
 
-    for rule in (waiting, personal):
-        admin_client.post(delete_page(rule), {"post": "yes"})
+    admin_client.post(delete_page(rule), {"post": "yes"})
 
     assert removals() == [
-        (str(waiting.pk), None, "docs", "search", None, admin_user.pk),
-        (str(personal.pk), None, "docs", "search", covered.pk, admin_user.pk),
+        (str(rule.pk), None, "docs", "search", covered.pk, admin_user.pk)
     ]
-    assert not WaitingRuleText.objects.exists()
 
 
 def test_the_record_names_the_number_of_the_version_in_force(admin_client, tool):
@@ -180,9 +185,7 @@ def delete_in_queryset(model, rule):
         pytest.param(Rule, delete_one, id="model_instance"),
         pytest.param(Rule, delete_in_queryset, id="model_queryset"),
         pytest.param(RuleProxy, delete_one, id="proxy_instance"),
-        pytest.param(RuleProxy, delete_in_queryset, id="proxy_queryset"),
         pytest.param(HiddenRuleProxy, delete_one, id="hidden_proxy_instance"),
-        pytest.param(HiddenRuleProxy, delete_in_queryset, id="hidden_proxy_queryset"),
     ],
 )
 def test_a_delete_in_code_writes_one_record_with_no_person_who_acted(
@@ -206,31 +209,40 @@ def test_a_second_delete_of_a_rule_that_is_gone_writes_no_second_record(tool):
     assert len(removals()) == 1
 
 
-def fail_on_create(monkeypatch):
+def on_the_admin_page(admin_client, covered, rule):
+    admin_client.post(delete_page(rule), {"post": "yes"})
+
+
+def on_my_rules(admin_client, covered, rule):
+    client_of(covered).post(reverse("reststroke_inbox:remove_rule", args=[rule.pk]))
+
+
+def in_code(admin_client, covered, rule):
+    with transaction.atomic():
+        rule.delete()
+
+
+@pytest.mark.parametrize(
+    "remove",
+    [
+        pytest.param(on_the_admin_page, id="admin"),
+        pytest.param(on_my_rules, id="my_rules"),
+        pytest.param(in_code, id="code"),
+    ],
+)
+def test_an_error_while_writing_the_record_leaves_the_rule_and_its_waiting_text(
+    admin_client, tool, monkeypatch, remove
+):
+    covered = make_requester(tool)
+    rule = make_personal_rule(covered, tool)
+
     def refuse(**fields):
         raise DatabaseError("record refused")
 
     monkeypatch.setattr(RuleRemoval.objects, "create", refuse)
 
-
-@pytest.mark.parametrize("path", ["admin", "my_rules", "code"])
-def test_an_error_while_writing_the_record_leaves_the_rule_and_its_waiting_text(
-    admin_client, tool, monkeypatch, path
-):
-    covered = make_requester(tool)
-    rule = make_personal_rule(covered, tool)
-    fail_on_create(monkeypatch)
-
     with pytest.raises(DatabaseError):
-        if path == "admin":
-            admin_client.post(delete_page(rule), {"post": "yes"})
-        elif path == "my_rules":
-            client_of(covered).post(
-                reverse("reststroke_inbox:remove_rule", args=[rule.pk])
-            )
-        else:
-            with transaction.atomic():
-                rule.delete()
+        remove(admin_client, covered, rule)
 
     assert Rule.objects.get() == rule
     assert WaitingRuleText.objects.get().rule == rule

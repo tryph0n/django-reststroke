@@ -27,15 +27,19 @@ def _rule_locked(sender: type, instance: Rule, **kwargs: Any) -> None:
     The Collector sends ``post_delete`` even when the DELETE removed no row, so
     two deletes of one rule at the same time would both write a record. The
     second one waits here for the first one, finds no row and writes none. The
-    version in force and the person are read from the locked row, so an
-    activation that committed before the lock counts. The lock is on the rule
-    row only (``of=("self",)``): the version row joins on the nullable side.
+    lock statement joins no table: under Read Committed, a locked row is checked
+    again after a wait, but a joined row is not, so the version in force would
+    be the one from before an activation that held the lock. The person, the
+    version in force and the tool names are read in a second statement, after
+    the lock.
     """
-    rows = sender._base_manager.select_for_update(of=("self",)).filter(pk=instance.pk)
-    stored = rows.values_list(
+    rows = sender._base_manager.filter(pk=instance.pk)
+    if rows.select_for_update().values_list("pk", flat=True).first() is None:
+        instance.removal_facts = None
+        return
+    instance.removal_facts = rows.values_list(
         "person_id", "in_force__number", "tool__server", "tool__name"
     ).first()
-    instance.removal_facts = stored
 
 
 def _rule_removed(sender: type, instance: Rule, **kwargs: Any) -> None:
