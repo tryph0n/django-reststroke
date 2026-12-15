@@ -31,7 +31,7 @@ How long before its deadline a call that waits for a person gets its reminder, i
 
 ## `RESTSTROKE_REFUSAL_SIGNAL`
 
-Whether reststroke sends the signal `call_refused` when a call ends with "no". Each place that ends a call with "no" sends it: a refusal at entry or by a rule, a person, the check before the forward, the stop of an agent and `expire_calls` (the code `deadline_passed`). The signal is on unless the setting is `False`: any other value keeps it on. With `False`, no signal goes and the call is still refused or expires, and a receiver of your project, such as the email of the demo, gets nothing. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+Whether reststroke sends the signals `call_refused` (a call ends with "no") and `request_refused` (the arrival refuses a request of a known gate before a call exists). Each place that ends a call with "no" sends it: a refusal at entry or by a rule, a person, the check before the forward, the stop of an agent and `expire_calls` (the code `deadline_passed`); `request_refused` goes for each error of the arrival after the check of the key of the gate. The signal is on unless the setting is `False`: any other value keeps it on. With `False`, no signal goes and the call is still refused or expires (and the request still gets its error), and a receiver of your project, such as the email of the demo, gets nothing. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 
 ## `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`
 

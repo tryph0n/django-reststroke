@@ -61,13 +61,34 @@ two runs at the same time send one, because the expiry locks each call, and a
 call that a person refuses before the run gets none from it). The code is the
 stored one, not the code that the gate gets. A call refused at entry may have no
 tool: ``server`` and ``tool`` are then the names that the agent gave. A request
-refused before a call exists, a refused attempt to decide and a call that waits
+refused before a call exists sends ``request_refused``, not this signal; a refused attempt to decide and a call that waits
 or is accepted send none. It is sent with
 ``send_robust()``: a receiver that raises an error changes no call, stops no
 other receiver, and the error goes to the log ``django.dispatch``. Each of
 these places waits for each receiver: move slow work out of it. The setting
 ``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off. To get the persons who may
 decide a call, see ``reststroke.rights.deciders_of()``.
+"""
+
+request_refused = Signal()
+"""Sent once for a request of a known gate that the arrival refuses before a call exists.
+
+The sender is ``reststroke.models.Call``. The values are ``code`` (the code of
+the error that the gate gets: ``unsupported_media_type``, ``invalid_json``,
+``invalid_field``, ``unknown_agent``, ``invalid_character``,
+``unknown_requester`` or ``unknown_tool``) and ``field`` (the name of the key of
+the request for ``invalid_field``, else an empty text). It gives no call
+identifier, since nothing is stored, and no value of the request: no key, no
+server, no tool name, no requester and no argument. It goes after the commit,
+at once outside a transaction, so a host that runs each request in a
+transaction (``ATOMIC_REQUESTS``) gets it when the request commits. A request
+with no key of a known gate (``unknown_gate``), an answer of Django, the key
+check, the outcome and the tool routes send none, and a call that arrives sends
+none. It is sent with ``send_robust()``: a receiver that raises an error
+changes nothing, the gate gets the same answer, the other receivers still run,
+and the error goes to the log ``django.dispatch``. The receivers run in the
+request of the gate: move slow work out of them.
+``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off.
 """
 
 
@@ -122,3 +143,16 @@ def send_call_refused(call: Call, code: str) -> None:
         return
     values = {**_identity(call), "code": code}
     transaction.on_commit(lambda: call_refused.send_robust(sender=Call, **values))
+
+
+def send_request_refused(code: str, field: str = "") -> None:
+    """Send ``request_refused`` for an error of the arrival when the transaction commits.
+
+    ``field`` is the name of the key of the request for ``invalid_field``. With
+    the setting off, or in a transaction that rolls back, it sends nothing.
+    """
+    if not refusal_signal_is_on():
+        return
+    transaction.on_commit(
+        lambda: request_refused.send_robust(sender=Call, code=code, field=field)
+    )
