@@ -17,7 +17,7 @@ reststroke keeps personal data in its database. The host is the data controller.
 | `TeamManagerEntry.person`, `TeamManagerEntry.actor` | reststroke, when a person is named manager of a team or removed (#535) | No. | Anonymize the user. The audit keeps these links to prove who named or removed a manager, also after the removal. |
 | `NotificationChoice.person` | the person, a manager of their team or an active superuser (#505) | No. | Remove the user: the row goes with them (`CASCADE`), and no record cites it. |
 | `Rule.person` | reststroke, when a personal rule is made for a requester | No. | Anonymize the user. The rule keeps covering that row. |
-| `Decision.decided_by`, `AuditEntry.actor`, `WaitingRuleText.author`, `RuleActivation.actor`, `RuleActivation.author`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.person`, `GroupMembershipEntry.actor`, `PersonStatusEntry.person`, `PersonStatusEntry.actor` | reststroke, when a person acts | No. | Anonymize the user. The audit keeps these links to prove who acted. |
+| `Decision.decided_by`, `AuditEntry.actor`, `WaitingRuleText.author`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.person`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.person`, `GroupMembershipEntry.actor`, `PersonStatusEntry.person`, `PersonStatusEntry.actor` | reststroke, when a person acts | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 
 ## Erase a user
 

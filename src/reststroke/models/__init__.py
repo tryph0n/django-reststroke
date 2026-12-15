@@ -28,6 +28,7 @@ from reststroke.models.rights import (
 from reststroke.models.rules import (
     Rule,
     RuleActivation,
+    RuleRemoval,
     RuleText,
     RuleVersion,
     WaitingRuleText,
@@ -53,6 +54,7 @@ __all__ = [
     "PersonStatusEntry",
     "Rule",
     "RuleActivation",
+    "RuleRemoval",
     "RuleRight",
     "RuleText",
     "RuleVersion",

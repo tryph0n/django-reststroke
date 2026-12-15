@@ -18,6 +18,7 @@ from reststroke.models import (
     GroupMembershipEntry,
     PersonStatusEntry,
     RuleActivation,
+    RuleRemoval,
     RuleVersion,
     TeamManagerEntry,
     Tool,
@@ -30,6 +31,7 @@ MODELS = (
     "auditentry",
     "toolmarkentry",
     "ruleactivation",
+    "ruleremoval",
     "ruleversion",
     "toolreview",
     "decisionrightentry",
@@ -78,6 +80,9 @@ def rows(db):
         ),
         "ruleactivation": RuleActivation.objects.create(
             rule="1", actor=bob, author=alice, by_superuser_alone=False
+        ),
+        "ruleremoval": RuleRemoval.objects.create(
+            rule="1", server_name="docs", tool_name="search", person=alice, actor=bob
         ),
         "decisionrightentry": DecisionRightEntry.objects.create(
             kind=DecisionRightEntry.Kind.DECIDE,
