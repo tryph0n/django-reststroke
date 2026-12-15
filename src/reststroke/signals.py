@@ -50,10 +50,19 @@ identifier of the call, as text), ``server`` and ``tool`` (as the agent gave
 them) and ``code`` (the stored code of the refusal: the reason code of the audit
 entry that moved the call, such as ``deadline_passed``). It gives no argument
 value, no text of the agent and no requester, so a receiver that copies what it
-gets into a message sends none of them out. The command ``expire_calls`` sends
-it for each call that it moves to "expired", with the code ``deadline_passed``;
-two runs at the same time send one, because the expiry locks each call. A call
-that a person refuses before the run gets none from the expiry. It is sent with
+gets into a message sends none of them out. Each place that ends a call with
+"no" sends it once, after the commit: the arrival (a refusal at entry, with its
+stored code, or a rule, with ``refused_by_rule``), a person (the fixed code
+``refused_by_person``, never the text that the person wrote), the check before
+the forward (for example ``requester_right_lost``), the stop of an agent (one
+signal for each open call, with ``agent_disabled``, ``agent_key_changed`` or
+``requester_left_list``) and the command ``expire_calls`` (``deadline_passed``;
+two runs at the same time send one, because the expiry locks each call, and a
+call that a person refuses before the run gets none from it). The code is the
+stored one, not the code that the gate gets. A call refused at entry may have no
+tool: ``server`` and ``tool`` are then the names that the agent gave. A request
+refused before a call exists, a refused attempt to decide and a call that waits
+or is accepted send none. It is sent with
 ``send_robust()``: a receiver that raises an error changes no call, stops no
 other receiver, and the error goes to the log ``django.dispatch``. The command
 waits for each receiver: move slow work out of it. The setting
