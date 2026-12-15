@@ -2,14 +2,16 @@
 
 reststroke reads these settings from the settings of the Django project. Each one has a default.
 
+The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is not checked again.
+
 | Setting | Unit | Default | Read by |
 | --- | --- | --- | --- |
 | `RESTSTROKE_GATE_KEY_HASHES` | a list of SHA-256 hashes | empty: no gate is known | `reststroke.views` |
-| `RESTSTROKE_DEADLINE_SECONDS` | seconds | 86400 (one day) | `reststroke.calls.arrivals` |
-| `RESTSTROKE_OUTCOME_SECONDS` | seconds | 3600 (one hour) | `reststroke.calls.outcomes` |
-| `RESTSTROKE_REMINDER_SECONDS` | seconds, 0 to ten years | unset: half of the waiting time of the call | `reststroke.calls.expiries` |
+| `RESTSTROKE_DEADLINE_SECONDS` | integer seconds, 0 to ten years | 86400 (one day) | `reststroke.calls.arrivals` |
+| `RESTSTROKE_OUTCOME_SECONDS` | integer seconds, 0 to ten years | 3600 (one hour) | `reststroke.calls.outcomes` |
+| `RESTSTROKE_REMINDER_SECONDS` | integer seconds, 0 to ten years | unset: half of the waiting time of the call | `reststroke.calls.expiries` |
 | `RESTSTROKE_REFUSAL_SIGNAL` | `True` or `False` | `True` (on) | `reststroke.signals` |
-| `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester | 1000 | `reststroke.calls.arrivals` |
+| `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester: an integer, 0 or more | 1000 | `reststroke.calls.arrivals` |
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_DECISION_COUNTS` | `True` or `False` | `False` (off) | `reststroke.pages.team_counts` |
 
@@ -19,23 +21,23 @@ The hash of the key of each gate that may call reststroke: the SHA-256 hash of t
 
 ## `RESTSTROKE_DEADLINE_SECONDS`
 
-How long a call that waits for a person waits: its deadline is its arrival time plus this number of seconds. After the deadline the call can only be refused, and `expire_calls` moves it to "expired" ([Install in your project](../getting-started/install.md), step 6).
+How long a call that waits for a person waits: its deadline is its arrival time plus this number of seconds. The value is an integer from 0 to ten years (315360000 seconds), because the deadline is a date; a boolean, a float, a text, a negative number or a larger one stops the start. After the deadline the call can only be refused, and `expire_calls` moves it to "expired" ([Install in your project](../getting-started/install.md), step 6).
 
 ## `RESTSTROKE_OUTCOME_SECONDS`
 
-How long after the forward of a call the report of its outcome by the gate counts, in seconds. After this delay, `expire_calls` gives the outcome "unknown" to each forwarded call with no outcome.
+How long after the forward of a call the report of its outcome by the gate counts, in seconds: an integer from 0 to ten years (315360000 seconds); anything else stops the start. After this delay, `expire_calls` gives the outcome "unknown" to each forwarded call with no outcome.
 
 ## `RESTSTROKE_REMINDER_SECONDS`
 
-How long before its deadline a call that waits for a person gets its reminder, in seconds. `expire_calls` sends the signal `call_deadline_near` once for each waiting call whose time left is at most this value; the call must be longer in waiting than the value. When the setting is unset, the reminder goes when half of the waiting time of the call has passed (12 hours for the default deadline), also when that moment passed before the run. The value 0 sends no reminder. A call that a person decided, that waits again after a change, whose tool was removed or whose deadline is past gets none. The value is a number from 0 to ten years (315360000 seconds); a boolean, a text, a negative number or a larger one raises `ImproperlyConfigured` in the reminder pass, which still leaves the expiries and the outcomes done. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+How long before its deadline a call that waits for a person gets its reminder, in seconds. `expire_calls` sends the signal `call_deadline_near` once for each waiting call whose time left is at most this value; the call must be longer in waiting than the value. When the setting is unset, the reminder goes when half of the waiting time of the call has passed (12 hours for the default deadline), also when that moment passed before the run. The value 0 sends no reminder. A call that a person decided, that waits again after a change, whose tool was removed or whose deadline is past gets none. The value is an integer from 0 to ten years (315360000 seconds); a boolean, a float, a text, a negative number or a larger one stops the start. If the value is changed at run time to a bad one, the reminder pass raises `ImproperlyConfigured` and still leaves the expiries and the outcomes done. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 
 ## `RESTSTROKE_REFUSAL_SIGNAL`
 
-Whether reststroke sends the signals `call_refused` (a call ends with "no") and `request_refused` (the arrival refuses a request of a known gate before a call exists). Each place that ends a call with "no" sends it: a refusal at entry or by a rule, a person, the check before the forward, the stop of an agent and `expire_calls` (the code `deadline_passed`); `request_refused` goes for each error of the arrival after the check of the key of the gate. The signal is on unless the setting is `False`: any other value keeps it on. With `False`, no signal goes and the call is still refused or expires (and the request still gets its error), and a receiver of your project, such as the email of the demo, gets nothing. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+Whether reststroke sends the signals `call_refused` (a call ends with "no") and `request_refused` (the arrival refuses a request of a known gate before a call exists). Each place that ends a call with "no" sends it: a refusal at entry or by a rule, a person, the check before the forward, the stop of an agent and `expire_calls` (the code `deadline_passed`); `request_refused` goes for each error of the arrival after the check of the key of the gate. The setting is unset, `True` or `False`: the signal is on when it is unset or `True`. Any other value (`"False"`, `0`, `None`) stops the start, so that a text read from an environment variable cannot keep the signals on by mistake. With `False`, no signal goes and the call is still refused or expires (and the request still gets its error), and a receiver of your project, such as the email of the demo, gets nothing. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 
 ## `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`
 
-The number of calls above their rights that one requester can make in one day. The day starts at midnight in the default time zone (`TIME_ZONE`). Only the calls classed above the rights count: a call within the rights does not count, and neither does a call refused at entry. A call past the limit is refused with the code `daily_limit_reached`, which the audit entry keeps: the gate gets `no` with that reason while the list of the agent names the requester, and with the reason `not_allowed` when it does not.
+The number of calls above their rights that one requester can make in one day: an integer of 0 or more, with no ceiling; a boolean, a float, a text or a negative number stops the start. The day starts at midnight in the default time zone (`TIME_ZONE`). Only the calls classed above the rights count: a call within the rights does not count, and neither does a call refused at entry. A call past the limit is refused with the code `daily_limit_reached`, which the audit entry keeps: the gate gets `no` with that reason while the list of the agent names the requester, and with the reason `not_allowed` when it does not.
 
 ## `RESTSTROKE_TARGET_VISIBILITY`
 
