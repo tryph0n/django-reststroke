@@ -118,7 +118,7 @@ def test_pending_on_forward_keeps_a_handle(stub, docs, web):
     assert len(docs.calls) == 1
 
 
-def test_pending_on_forward_at_come_back_puts_the_handle_back(stub, docs, web):
+def test_pending_on_forward_at_come_back_leaves_the_handle_working(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, PENDING)
     stub.set_route("GET", "/calls/42/", 200, ACCEPTED)
     stub.set_route("POST", "/calls/42/forward/", 200, PENDING)
@@ -221,7 +221,9 @@ def test_a_come_back_cancelled_during_the_forward_request_keeps_the_handle(
         assert len(tool_calls(docs, web)) == 1
 
 
-def test_a_come_back_cancelled_while_the_tool_runs_keeps_no_handle(stub, docs, web):
+def test_a_come_back_cancelled_while_the_tool_runs_does_not_run_it_again(
+    stub, docs, web
+):
     stub.set_route("POST", "/calls/", 201, PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted("docs_slow", {}))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
@@ -240,7 +242,7 @@ def test_a_come_back_cancelled_while_the_tool_runs_keeps_no_handle(stub, docs, w
     assert len(docs.calls) == 1
 
 
-def test_a_come_back_cancelled_at_the_deadline_keeps_no_handle(
+def test_a_come_back_cancelled_at_the_deadline_still_gets_call_expired(
     stub, docs, web, monkeypatch
 ):
     stub.set_route("POST", "/calls/", 201, PENDING)

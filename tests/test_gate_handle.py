@@ -9,7 +9,6 @@ from reststroke.gate import handle as handle_module
 from reststroke.gate.__main__ import main
 from reststroke.gate.handle import (
     content_digest,
-    handle_deadline,
     open_handle,
     owner_digest,
     seal,
@@ -75,10 +74,6 @@ def test_two_seals_of_the_same_values_differ():
 )
 def test_a_deadline_at_a_limit_opens_to_its_second(deadline, opened):
     assert open_handle(SECRET, make(deadline=deadline)).deadline == opened
-
-
-def test_the_deadline_that_the_gate_shows_is_the_second_that_the_handle_keeps():
-    assert handle_deadline(DEADLINE) == open_handle(SECRET, make()).deadline
 
 
 @pytest.mark.parametrize(

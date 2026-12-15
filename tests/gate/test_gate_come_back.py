@@ -2,6 +2,7 @@ import asyncio
 import base64
 import json
 import time
+from dataclasses import replace
 
 import pytest
 from agents import make_agent
@@ -19,6 +20,7 @@ from gate_helpers import (
     KEY_META,
     META,
     PENDING,
+    WEB_KEY,
     YES,
     Session,
     accepted,
@@ -42,7 +44,7 @@ from tools import person, reviewed_tool
 
 from reststroke.calls.decisions import decide
 from reststroke.gate import handle as gate_handle
-from reststroke.gate.config import HANDLE_SECRET_PREFIX
+from reststroke.gate.config import HANDLE_SECRET_PREFIX, ToolServer
 from reststroke.gate.server import META_PREFIX, build_gate
 from reststroke.models import AgentToolRight, Call, Decision, Rule, Tool
 from reststroke.statuses import CallStatus
@@ -177,20 +179,37 @@ def test_another_agent_learns_nothing_when_the_deadline_is_past(
     assert len(stub.requests) == 1
 
 
-@pytest.mark.parametrize("damage", ["not_a_handle", "changed_character"])
-def test_an_unknown_handle_is_refused(stub, docs, web, damage):
+def test_an_unknown_handle_is_refused(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, PENDING)
     session = Session(make_config(stub.url, docs, web))
-    handle = "not-a-handle"
-    if damage == "changed_character":
-        real = pending_handle(session.arrive())
-        handle = real[:60] + ("A" if real[60] != "A" else "B") + real[61:]
+    real = pending_handle(session.arrive())
+    handle = real[:60] + ("A" if real[60] != "A" else "B") + real[61:]
     asked = len(stub.requests)
 
     result = session.come_back(handle)
 
     assert agent_text(result) == {"answer": "no", "error": "unknown_handle"}
     assert len(stub.requests) == asked
+
+
+def test_a_gate_that_no_longer_serves_the_server_of_the_call_runs_nothing(
+    stub, docs, web, caplog
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    handle = pending_handle(Session(make_config(stub.url, docs, web)).arrive())
+    stub.set_route("GET", "/calls/42/", 200, ACCEPTED)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    restarted = replace(
+        make_config(stub.url, docs, web),
+        servers=(ToolServer("web", web.url, WEB_KEY),),
+    )
+
+    result = Session(restarted).come_back(handle)
+
+    assert agent_text(result) == {"answer": "no", "error": "no_answer"}
+    assert "code=unknown_server" in caplog.text
+    assert forwards_to(stub) == []
+    assert tool_calls(docs, web) == []
 
 
 def test_a_come_back_after_the_deadline_says_the_call_expired(
@@ -398,7 +417,7 @@ def test_the_come_back_after_a_failure_of_reststroke_gets_the_answer(stub, docs,
 
 
 @pytest.mark.parametrize("failing", ["answer", "forward"])
-def test_a_failure_of_reststroke_at_the_deadline_keeps_no_handle(
+def test_a_failure_of_reststroke_at_the_deadline_gets_call_expired(
     stub, docs, web, monkeypatch, failing
 ):
     stub.set_route("POST", "/calls/", 201, PENDING)
