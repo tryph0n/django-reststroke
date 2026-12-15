@@ -10,7 +10,7 @@ from inbox_calls import accepted_by, refused_at_arrival
 from inbox_helpers import arrive
 from requesters import make_known
 from rules import rule_in_force
-from tools import client_of, person, reviewed_tool, search_tool
+from tools import client_of, person, reviewed_tool, search_tool, superuser
 
 from reststroke.calls.arrivals import NOT_ALLOWED
 from reststroke.calls.decisions import decide
@@ -64,6 +64,16 @@ def test_a_person_who_may_decide_a_tool_sees_the_tab_the_tool_and_its_history(
     assert on_history.context["tool_name"] == "docs/search"
 
 
+def test_a_superuser_with_no_decision_right_sees_the_tool_and_its_history(tool):
+    boss = superuser("boss")
+
+    on_list = client_of(boss).get(reverse(LIST))
+
+    assert on_list.status_code == 200
+    assert [row.name for row in on_list.context["rows"]] == ["docs/search"]
+    assert history_of(boss, tool).status_code == 200
+
+
 def test_the_tab_comes_after_decided_and_before_calls_in_my_name(decider, settings):
     settings.LANGUAGE_CODE = "en"
 
@@ -114,6 +124,12 @@ def forwarded_by_a_rule(known, tool, decider):
     return call
 
 
+def forwarded_by_a_rule_with_no_version(known, tool, decider):
+    call = forwarded_by_a_rule(known, tool, decider)
+    Decision.objects.filter(call=call).update(rule_version=None)
+    return call
+
+
 def refused_by_a_person(known, tool, decider):
     call = arrive(known)
     decide(call, decider, REFUSE, "Too late", fingerprint=call.compute_fingerprint())
@@ -134,6 +150,7 @@ def pending(known, tool, decider):
     ("build", "expected"),
     [
         (forwarded_by_a_rule, ("rule {rule}, version 1", "")),
+        (forwarded_by_a_rule_with_no_version, ("rule {rule}", "")),
         (accepted_by_a_person, ("decider", "")),
         (refused_by_a_person, ("decider", "Too late")),
         (refused_at_arrival, ("", NOT_ALLOWED)),
@@ -149,8 +166,9 @@ def test_decided_by_gives_the_person_or_the_rule_with_its_version_and_the_reason
     rule = Rule.objects.first()
     by, reason = expected
 
-    (row,) = history_of(decider, tool).context["rows"]
-    cells = re.findall(r"<td>([^<]*)</td>", history_of(decider, tool).content.decode())
+    response = history_of(decider, tool)
+    (row,) = response.context["rows"]
+    cells = re.findall(r"<td>([^<]*)</td>", response.content.decode())
 
     assert (row.decided_by, row.reason) == (
         by.format(rule=rule.pk if rule else ""),
