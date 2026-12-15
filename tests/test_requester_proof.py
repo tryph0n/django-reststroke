@@ -4,7 +4,7 @@ import html
 import pytest
 from arrival_requests import arrival_body, arrived_call, post_arrival
 from django.urls import reverse
-from gate_keys import GATE_KEY
+from gate_keys import GATE_KEY, HANDLE_SECRET
 from inbox_helpers import arrive, url
 from requesters import make_known
 from tools import client_of, person, search_tool
@@ -107,6 +107,7 @@ def test_a_proven_requester_outside_the_list_or_unknown_gets_not_allowed(
     config = GateConfig(
         reststroke_url=live_server.url + "/reststroke/",
         reststroke_key=GATE_KEY,
+        handle_secret=HANDLE_SECRET,
         time_limit=10.0,
     )
 

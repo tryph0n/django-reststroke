@@ -5,7 +5,7 @@ import time
 
 import pytest
 from gate_helpers import DOCS_KEY, WEB_KEY
-from gate_keys import GATE_KEY
+from gate_keys import GATE_KEY, HANDLE_SECRET_FILE
 from gate_servers import FakeToolServer, StubReststroke, closed_port
 
 
@@ -38,6 +38,7 @@ def gate_url(stub, docs, web, tmp_path):
     (tmp_path / "gate.toml").write_text(
         f'reststroke_url = "{stub.url}"\n'
         'reststroke_key_file = "gate_key"\n'
+        f'handle_secret_file = "{HANDLE_SECRET_FILE}"\n'
         f"port = {port}\n"
         f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
         f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'

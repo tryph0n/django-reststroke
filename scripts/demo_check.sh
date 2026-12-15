@@ -16,6 +16,7 @@ cd "$root"
 
 key=/run/secrets/billing_key
 gate_key=/run/secrets/gate_key
+handle_secret=/run/secrets/handle_secret
 check="python -m demo_checks.isolation"
 
 tools_id="$(docker compose ps -q tools)"
@@ -71,11 +72,13 @@ run() {
 
 run agent --reach gate:8100 --no-reach tools:9001 "${by_ip[@]}" \
   --no-reach web:8000 --no-reach db:5432 "${idp_no_reach[@]}" "${by_idp_ip[@]}" \
-  --no-file "$key" --no-file "$gate_key"
+  --no-file "$key" --no-file "$gate_key" --no-file "$handle_secret"
 run web --reach db:5432 --no-reach tools:9001 "${by_ip[@]}" \
-  "${idp_no_reach[@]}" "${by_idp_ip[@]}" --no-file "$key" --no-file "$gate_key"
+  "${idp_no_reach[@]}" "${by_idp_ip[@]}" --no-file "$key" --no-file "$gate_key" \
+  --no-file "$handle_secret"
 run scheduler --no-reach tools:9001 "${by_ip[@]}" "${idp_no_reach[@]}" \
-  "${by_idp_ip[@]}" --no-file "$key" --no-file "$gate_key"
+  "${by_idp_ip[@]}" --no-file "$key" --no-file "$gate_key" \
+  --no-file "$handle_secret"
 run gate --reach tools:9001 --reach web:8000 "${idp_reach[@]}" --file "$key" \
-  --file "$gate_key"
+  --file "$gate_key" --file "$handle_secret"
 exit "$status"

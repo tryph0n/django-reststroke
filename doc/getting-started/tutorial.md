@@ -120,5 +120,5 @@ Add `-v` to also delete the data.
 
 ## Notes on the demo
 
-- The key of the tools is the file `docker/demo/billing.key`, and the key of the gate is the file `docker/demo/gate.key`. They are committed and they are not secrets: the point is that only the gate and the tools mount the key of the tools, and only the gate mounts its own key (the web app has only its hash). The files must be readable by all (mode 644), because the gate and the tools run as `nobody`.
+- The key of the tools is the file `docker/demo/billing.key`, the key of the gate is the file `docker/demo/gate.key`, and the handle secret of the gate is the file `docker/demo/handle.secret`. They are committed and they are not secrets: the point is that only the gate and the tools mount the key of the tools, and only the gate mounts its own key (the web app has only its hash) and its handle secret. The files must be readable by all (mode 644), because the gate and the tools run as `nobody`.
 - The tools and the gate publish no port. The tool that sends a message sends nothing: it writes a log line.

@@ -62,7 +62,11 @@ def test_each_key_goes_only_to_the_services_that_use_it(config):
         for secret in config["secrets"]
     }
 
-    assert holders == {"billing_key": {"gate", "tools"}, "gate_key": {"gate"}}
+    assert holders == {
+        "billing_key": {"gate", "tools"},
+        "gate_key": {"gate"},
+        "handle_secret": {"gate"},
+    }
 
 
 def test_only_the_gate_and_the_database_share_a_network_with_the_tools(config):

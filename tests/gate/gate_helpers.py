@@ -7,7 +7,7 @@ from agents import agent_key
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
 from fastmcp.exceptions import McpError
-from gate_keys import GATE_KEY
+from gate_keys import GATE_KEY, HANDLE_SECRET
 
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.server import META_PREFIX, build_gate
@@ -69,6 +69,7 @@ def make_config(url, docs, web, time_limit=5.0, **options):
     return GateConfig(
         reststroke_url=url,
         reststroke_key=GATE_KEY,
+        handle_secret=HANDLE_SECRET,
         time_limit=time_limit,
         servers=(
             ToolServer("docs", docs.url, DOCS_KEY),

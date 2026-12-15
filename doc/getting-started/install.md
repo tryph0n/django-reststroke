@@ -99,7 +99,7 @@ Output: `Applying reststroke.<migration>... OK` for each migration of reststroke
 
 reststroke answers only a gate whose key it knows: the hash of the key must be in the setting `RESTSTROKE_GATE_KEY_HASHES`. When the list is empty or unset, reststroke answers no gate. To make the key, add its hash and start the gate, follow [Run the gate and add an agent](../how-to/gate-and-agent.md).
 
-Keep the tool keys in the secret store of your host, in files that only the gate reads, and not in the settings of Django. Then a broken-into Django gives no key and no route to the tools. The config file of the gate names these files: see the key `key_file` of each tool server in {doc}`the module docstring of the config of the gate </api/reststroke/gate/config/index>`, and step 3 of the page above.
+Keep the tool keys and the handle secret of the gate in the secret store of your host, in files that only the gate reads, and not in the settings of Django. Then a broken-into Django gives no key, no route to the tools and no way to make a handle. The config file of the gate names these files: see the key `key_file` of each tool server and the key `handle_secret_file` in {doc}`the module docstring of the config of the gate </api/reststroke/gate/config/index>`, and step 3 of the page above.
 
 ## 6. Expire the calls and send the reminders every minute
 
