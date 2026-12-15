@@ -39,10 +39,26 @@ UNSHOWN_CODE = "unshown"
 
 
 @dataclass(frozen=True)
+class Content:
+    """The content of an accepted call, as the later answer gives it (#529).
+
+    ``arguments`` is parsed with JSON floats, as the gate parses what the agent
+    sends, so that the digest of the handle compares the same forms.
+    """
+
+    server: str
+    tool: str
+    arguments: dict[str, object]
+    requester: str
+
+
+@dataclass(frozen=True)
 class Answer:
     """What reststroke answered, or a refusal when it gave no usable answer.
 
     A "pending" answer always has its ``deadline``, an aware datetime in UTC.
+    The later answer "yes" has its ``content`` when reststroke gives a usable
+    one, else None (``ask_answer`` only).
     """
 
     answer: str
@@ -51,6 +67,7 @@ class Answer:
     error: str = ""
     requester: str = ""
     deadline: datetime | None = None
+    content: Content | None = None
 
 
 def _read_deadline(value: object) -> datetime | None:
@@ -70,6 +87,28 @@ def _read_deadline(value: object) -> datetime | None:
         return None
 
 
+def _read_content(body: dict[str, object]) -> Content | None:
+    """Return the content of a later answer "yes", or None if it is not usable.
+
+    Each of the server, the tool and the requester is a non-empty string and the
+    arguments an object: a null (arguments emptied, #83) or a value of
+    another type is no content.
+    """
+    server, tool = body.get("server"), body.get("tool")
+    arguments, requester = body.get("arguments"), body.get("requester")
+    if (
+        isinstance(server, str)
+        and server
+        and isinstance(tool, str)
+        and tool
+        and isinstance(arguments, dict)
+        and isinstance(requester, str)
+        and requester
+    ):
+        return Content(server, tool, arguments, requester)
+    return None
+
+
 def _refusal(status: int | None, code: str) -> Answer:
     if code and not SHORT_CODE.fullmatch(code):
         code = UNSHOWN_CODE
@@ -77,7 +116,9 @@ def _refusal(status: int | None, code: str) -> Answer:
     return Answer("no", error=NO_ANSWER)
 
 
-def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
+def _read_answer(
+    response: httpx2.Response, expected_status: int, with_content: bool = False
+) -> Answer:
     try:
         body = response.json()
     except ValueError:
@@ -110,8 +151,14 @@ def _read_answer(response: httpx2.Response, expected_status: int) -> Answer:
         deadline = _read_deadline(body.get("deadline"))
         if deadline is None:
             return _refusal(response.status_code, "bad_deadline")
+    content = _read_content(body) if with_content and answer == "yes" else None
     return Answer(
-        answer, call=call, reason=reason, requester=requester, deadline=deadline
+        answer,
+        call=call,
+        reason=reason,
+        requester=requester,
+        deadline=deadline,
+        content=content,
     )
 
 
@@ -127,11 +174,16 @@ async def _send(
 
 
 async def _exchange(
-    config: GateConfig, method: str, path: str, expected_status: int, **options: object
+    config: GateConfig,
+    method: str,
+    path: str,
+    expected_status: int,
+    with_content: bool = False,
+    **options: object,
 ) -> Answer:
     try:
         response = await _send(config, method, path, **options)
-        return _read_answer(response, expected_status)
+        return _read_answer(response, expected_status, with_content)
     # Any failure, a timeout or a closed port included, is a refusal.
     except Exception as error:  # noqa: BLE001
         return _refusal(None, type(error).__name__)
@@ -150,8 +202,13 @@ async def send_call(config: GateConfig, body: dict[str, object]) -> Answer:
 
 
 async def ask_answer(config: GateConfig, call_id: str) -> Answer:
-    """Ask the later answer of a call; return it, or a refusal."""
-    return await _exchange(config, "GET", f"/calls/{quote(call_id, safe='')}/", 200)
+    """Ask the later answer of a call; return it, or a refusal.
+
+    A "yes" has its ``content`` when reststroke gives a usable one.
+    """
+    return await _exchange(
+        config, "GET", f"/calls/{quote(call_id, safe='')}/", 200, with_content=True
+    )
 
 
 async def ask_forward(config: GateConfig, call_id: str) -> Answer:

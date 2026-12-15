@@ -85,6 +85,34 @@ def _cipher(secret: bytes) -> AESGCMSIV:
     return AESGCMSIV(secret)
 
 
+def now() -> datetime:
+    """Return the time of the gate, aware, in UTC."""
+    return datetime.now(UTC)
+
+
+def is_past(deadline: datetime) -> bool:
+    """Return whether the deadline is now or in the past, as reststroke counts it."""
+    return deadline <= now()
+
+
+def handle_deadline(deadline: datetime) -> datetime:
+    """Return the deadline that a handle holds: UTC, rounded down to the second.
+
+    This is the one rounding rule: ``seal`` stores this value, and the gate gives
+    the agent the same value.
+
+    Raises:
+        ValueError: The deadline has no time zone, or is outside 1970-01-01 to
+            9999-12-31 UTC.
+    """
+    if deadline.tzinfo is None:
+        raise ValueError("The deadline needs a time zone")
+    seconds = (deadline - _EPOCH) // timedelta(seconds=1)
+    if not 0 <= seconds <= _LAST_SECOND:
+        raise ValueError("The deadline is outside 1970-01-01 to 9999-12-31 UTC")
+    return _EPOCH + timedelta(seconds=seconds)
+
+
 def seal(
     secret: bytes,
     *,
@@ -114,11 +142,7 @@ def seal(
         raise ValueError("The call id has 1 to 32 UTF-8 bytes and no U+0000")
     if len(owner) != DIGEST_SIZE or len(content) != DIGEST_SIZE:
         raise ValueError(f"A digest has {DIGEST_SIZE} bytes")
-    if deadline.tzinfo is None:
-        raise ValueError("The deadline needs a time zone")
-    seconds = (deadline - _EPOCH) // timedelta(seconds=1)
-    if not 0 <= seconds <= _LAST_SECOND:
-        raise ValueError("The deadline is outside 1970-01-01 to 9999-12-31 UTC")
+    seconds = (handle_deadline(deadline) - _EPOCH) // timedelta(seconds=1)
     plaintext = (
         raw_id.ljust(CALL_ID_SIZE, b"\0") + owner + content + seconds.to_bytes(8)
     )
