@@ -187,8 +187,10 @@ def refusal_codes() -> tuple[str, ...]:
     """Return the codes that ``call_refused`` can give, in a fixed order.
 
     This is the one list that the notification choices use, so a code that a
-    later change adds here becomes a choice. A test checks that each code has a
-    label (``reststroke.pages.reasons.reason_label()``).
+    later change adds here becomes a choice. A test fails when a stored reason
+    code is neither in this list nor named there as no refusal. The codes of
+    ``request_refused`` are not choices: that signal comes before any call
+    exists, so no person may decide it.
     """
     from reststroke.calls.arrivals import (
         ARGUMENTS_TOO_DEEP,

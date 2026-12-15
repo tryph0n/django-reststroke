@@ -3,11 +3,11 @@
 import pytest
 from django.contrib.auth.models import Group
 from django.utils.translation import override
+from test_reason_labels import stored_codes
 from tools import person, superuser
 
 from reststroke.models import NotificationChoice, TeamManager
 from reststroke.pages.notification_choice import NotificationChoiceForm
-from reststroke.pages.reasons import REASON_LABELS
 from reststroke.rights import persons_with_choices_for
 from reststroke.signals import (
     EVENT_CALL_WAITING,
@@ -73,11 +73,33 @@ def test_a_changed_choice_counts_at_the_next_call_and_the_order_is_kept():
     assert persons_wanting([bob, ann], EVENT_CALL_WAITING) == [ann]
 
 
-def test_every_refusal_code_has_a_label_and_the_list_has_no_duplicate():
+NOT_A_REFUSAL = {
+    "above_rights",
+    "agent_without_right",
+    "already_decided",
+    "call_right_from_decision_right",
+    "daily_budget_used_up",
+    "fingerprint_mismatch",
+    "observed_accept",
+    "observed_ask",
+    "observed_failed",
+    "observed_refuse",
+    "outcome_failed",
+    "outcome_succeeded",
+    "outcome_unknown",
+    "rule_evaluation_failed",
+    "sends_data_out",
+    "superuser_only_call_right",
+    "superuser_only_decision",
+    "superuser_only_target",
+}
+
+
+def test_the_refusal_codes_are_the_stored_codes_that_are_not_named_as_no_refusal():
     codes = refusal_codes()
 
-    assert set(codes) <= set(REASON_LABELS)
     assert len(set(codes)) == len(codes)
+    assert set(codes) == stored_codes() - NOT_A_REFUSAL
 
 
 def test_a_person_with_a_stored_choice_can_be_removed():
