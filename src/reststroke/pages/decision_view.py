@@ -393,8 +393,26 @@ def closing_decision(call: Call) -> Decision | None:
     return None
 
 
+def rule_text(rule: str, version: int | None) -> str:
+    """Return the rule as a page names it: "rule N, version V", or "rule N".
+
+    Args:
+        rule: The rule number, as it shows.
+        version: The version stored with the decision; None when none is stored.
+    """
+    if version is None:
+        return gettext("rule %(rule)s") % {"rule": rule}
+    return gettext("rule %(rule)s, version %(version)s") % {
+        "rule": rule,
+        "version": version,
+    }
+
+
 def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
-    """Return who made the decision: the user name, or "rule <number>".
+    """Return who made the decision: the user name, or the rule with its version.
+
+    A rule shows as "rule N, version V" with the version stored on the
+    decision, or "rule N" when the decision stores none.
 
     Args:
         decision: The decision, with ``decided_by`` readable.
@@ -402,7 +420,7 @@ def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
             plain user name.
     """
     if decision.decided_by_id is None:
-        return gettext("rule %(rule)s") % {"rule": decision.rule}
+        return rule_text(decision.rule, decision.rule_version)
     name = show_hidden(decision.decided_by.get_username())
     if user is not None and decision.decided_by_id == user.pk:
         return gettext("%(name)s (you)") % {"name": name}
