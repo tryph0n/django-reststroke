@@ -31,7 +31,7 @@ The gate holds the tool keys and asks reststroke about each call (#18, #128). It
 
 The order of the messages for one call that waits for a person:
 
-![Sequence diagram of one call that waits for a person: the check of the agent key (key mode), the tool call, the answer pending with a handle, the come back, the later answer, the forward, the call to the tool and the outcome](../diagrams/call-path-sequence.drawio.png)
+![Sequence diagram of one call that waits for a person: the check of the agent key (key mode), the tool call, the answer pending with a handle, the come back with the open of the handle, the later answer, the check of the content against the handle (call_changed when it differs), the forward, the check of the requester, the call to the tool and the outcome](../diagrams/call-path-sequence.drawio.png)
 
 ### Transport and URLs
 
