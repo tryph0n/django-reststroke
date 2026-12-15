@@ -222,7 +222,8 @@ class Closing:
         outcome: ``ACCEPTED`` or ``REFUSED`` when the last decision gave the
             status of the call, else "" (no stamp, no person, no time).
         by: Who decided: the user name, with "(you)" for the reader, or
-            "rule <number>"; "" when ``outcome`` is "".
+            the rule with its version ("rule N, version V", "rule N" when the
+            decision stores no version); "" when ``outcome`` is "".
         at: The time of that decision, or None.
         reason: For a refused call, the reason that the gate got with "no", in
             its visible form: the text that a person wrote, or the label of a
@@ -633,8 +634,9 @@ class NamedCall:
         call: The call, with its agent and tool already loaded.
         tool: The server and the name of the tool, with each hidden character
             shown as a visible escape.
-        decided_by: The user name of the person, or "rule <number>", that gave
-            the status of the call; "" for any other call.
+        decided_by: The user name of the person, or the rule with its version
+            ("rule N, version V"; "rule N" when none is stored), that gave the
+            status of the call; "" for any other call.
         reason: For a refused call, the reason that the gate got, in its visible
             form; "" for any other call.
     """

@@ -124,7 +124,7 @@ def test_decided_by_and_the_reason_are_right_for_each_way_a_call_can_end(
     (row,) = named_response(known).context["rows"]
 
     if by is RULE:
-        by = f"règle {Rule.objects.get().pk}"
+        by = f"règle {Rule.objects.get().pk}, version 1"
     assert row.call.pk == call.pk
     assert (row.decided_by, row.reason) == (by, reason)
 

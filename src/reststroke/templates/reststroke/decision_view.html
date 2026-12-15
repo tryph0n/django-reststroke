@@ -56,7 +56,7 @@
     <div class="reststroke-table-box"{% if scroll_boxes %} role="region" aria-labelledby="earlier-calls-title" tabindex="0"{% endif %}>
     <table class="reststroke-decision reststroke-earlier-calls">
       <thead>
-        <tr><th>{% translate "time" %}</th><th>{% translate "tool" %}</th><th>{% translate "status" %}</th><th>{% translate "person who decided" %}</th></tr>
+        <tr><th>{% translate "time" %}</th><th>{% translate "tool" %}</th><th>{% translate "status" %}</th><th>{% translate "decided by" %}</th></tr>
       </thead>
       <tbody>
         {% for earlier in decision_view.earlier_calls %}

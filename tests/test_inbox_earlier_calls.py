@@ -116,7 +116,7 @@ def test_a_row_gives_the_status_and_who_decided_only_when_a_decision_gave_the_st
         created_at=viewed.created_at - timedelta(seconds=1)
     )
     if by is RULE:
-        by = f"règle {Rule.objects.get().pk}"
+        by = f"règle {Rule.objects.get().pk}, version 1"
 
     [row] = earlier_calls_of(decider, viewed)
 
@@ -147,6 +147,7 @@ def test_both_pages_list_the_earlier_calls_oldest_first_then_this_call(known, to
         assert [row.status for row in rows] == ["Refusé", "En attente"]
         assert len(sections) == 7
         assert "Appels précédents de cette session" in sections[2]
+        assert "<th>décidé par</th>" in sections[2]
         assert (
             sections[2].index("Refusé")
             < sections[2].index("En attente")

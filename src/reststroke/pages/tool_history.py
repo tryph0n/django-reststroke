@@ -8,12 +8,11 @@ from django.db.models import Prefetch
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
-from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
 from reststroke.models import AuditEntry, Call, Decision, Tool
-from reststroke.pages.decision_view import closing_decision
+from reststroke.pages.decision_view import rule_text
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
     _not_found,
@@ -82,19 +81,6 @@ class HistoryCall:
     url: str
     decided_by: str
     reason: str
-
-
-def _decided_by(call: Call, by: str) -> str:
-    """Return who closed the call: ``by``, with the version when a rule did."""
-    decision = closing_decision(call)
-    if decision is None or decision.decided_by_id is not None:
-        return by
-    if decision.rule_version is None:
-        return by
-    return gettext("rule %(rule)s, version %(version)s") % {
-        "rule": decision.rule,
-        "version": decision.rule_version,
-    }
 
 
 @login_required
@@ -185,7 +171,7 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
             HistoryCall(
                 call=call,
                 url=reverse("reststroke_inbox:decision", args=[call.pk]),
-                decided_by=_decided_by(call, closing.by) if closing else "",
+                decided_by=closing.by if closing else "",
                 reason=(closing.reason or "") if closing else "",
             )
         )
@@ -237,12 +223,7 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
     rows = [
         ObservedRow(
             entry=entry,
-            rule=(
-                gettext("rule %(rule)s, version %(version)s")
-                % {"rule": show_hidden(entry.rule), "version": entry.rule_version}
-                if entry.rule_version is not None
-                else gettext("rule %(rule)s") % {"rule": show_hidden(entry.rule)}
-            ),
+            rule=rule_text(show_hidden(entry.rule), entry.rule_version),
             given=reason_label(entry.reason_code),
         )
         for entry in page

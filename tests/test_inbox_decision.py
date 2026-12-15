@@ -18,7 +18,7 @@ from inbox_calls import (
 )
 from inbox_helpers import arrive, url
 from requesters import make_known
-from rules import rule_in_force
+from rules import rule_in_force, rule_text
 from tools import client_of, person, search_tool
 
 from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED
@@ -35,6 +35,7 @@ from reststroke.models import (
     Decision,
     OwnCallRight,
     Rule,
+    RuleVersion,
 )
 from reststroke.pages.decision_messages import (
     DECISION_DONE,
@@ -371,9 +372,24 @@ def test_a_closed_call_shows_the_decision_that_closed_it(
 
     outcome, by, reason = expected
     if by is RULE:
-        by = f"règle {Rule.objects.get().pk}"
+        by = f"règle {Rule.objects.get().pk}, version 1"
     assert (closing.outcome, closing.by, closing.reason) == (outcome, by, reason)
     assert (closing.at is not None) is bool(outcome)
+
+
+def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_version_2(
+    known, tool, decider
+):
+    call = refused_by_a_rule(known, tool, decider)
+    rule = Rule.objects.get()
+    rule.in_force = RuleVersion.objects.create(
+        rule=str(rule.pk), number=2, **rule_text(Rule.Effect.REFUSE)
+    )
+    rule.save(update_fields=["in_force"])
+
+    closing = client_of(decider).get(url("decision", call)).context["closing"]
+
+    assert closing.by == f"règle {rule.pk}, version 1"
 
 
 def accepted_not_forwarded(known, tool, decider):
