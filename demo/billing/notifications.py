@@ -1,9 +1,11 @@
 """The messages of the demo about a call that waits for a person.
 
 Two receivers of ``reststroke.signals.call_waiting`` (the call starts to wait),
-one of ``call_deadline_near`` (the reminder) and one of ``call_refused`` (the
-call expired at its deadline), connected in
-``BillingConfig.ready()``. An email leaves the system, so each message holds
+one of ``call_deadline_near`` (the reminder) and two of ``call_refused`` (the
+call expired at its deadline, and each other refusal), connected in
+``BillingConfig.ready()``. Each one that emails the persons who may decide the
+call sends only to those who want the event
+(``reststroke.signals.persons_wanting()``). An email leaves the system, so each message holds
 only data of reststroke (the server, the tool, the deadline) and the link to the
 decision view of the call: no argument value and no text of the agent. The demo
 uses the console backend, so the email appears in the terminal of the server.
@@ -21,12 +23,21 @@ from django.utils import timezone
 from reststroke.calls.decisions import DEADLINE_PASSED
 from reststroke.models import Call
 from reststroke.rights import deciders_of
-from reststroke.signals import call_deadline_near, call_refused, call_waiting
+from reststroke.signals import (
+    EVENT_CALL_WAITING,
+    EVENT_DEADLINE_NEAR,
+    call_deadline_near,
+    call_refused,
+    call_waiting,
+    persons_wanting,
+    refused_event,
+)
 
 TELL_UID = "billing.tell_the_deciders"
 NOTICE_UID = "billing.warn_when_nobody_decides"
 REMIND_UID = "billing.remind_the_deciders"
 EXPIRED_UID = "billing.tell_of_the_expiry"
+REFUSED_UID = "billing.tell_of_the_refusal"
 
 
 def connect() -> None:
@@ -35,6 +46,7 @@ def connect() -> None:
     call_waiting.connect(warn_when_nobody_decides, dispatch_uid=NOTICE_UID)
     call_deadline_near.connect(remind_the_deciders, dispatch_uid=REMIND_UID)
     call_refused.connect(tell_of_the_expiry, dispatch_uid=EXPIRED_UID)
+    call_refused.connect(tell_of_the_refusal, dispatch_uid=REFUSED_UID)
 
 
 @contextmanager
@@ -48,6 +60,7 @@ def muted() -> Iterator[None]:
     call_waiting.disconnect(dispatch_uid=NOTICE_UID)
     call_deadline_near.disconnect(dispatch_uid=REMIND_UID)
     call_refused.disconnect(dispatch_uid=EXPIRED_UID)
+    call_refused.disconnect(dispatch_uid=REFUSED_UID)
     try:
         yield
     finally:
@@ -62,8 +75,8 @@ def tell_the_deciders(
     deadline: datetime,
     **kwargs: object,
 ) -> None:
-    """Send an email with the link of the call to each person who may decide it."""
-    for user in deciders_of(call_id):
+    """Send an email with the link of the call to each decider who wants it."""
+    for user in persons_wanting(deciders_of(call_id), EVENT_CALL_WAITING):
         if user.email:
             send_mail(
                 f"Un appel à {server}/{tool} attend une décision",
@@ -102,7 +115,7 @@ def remind_the_deciders(
     deadline: datetime,
     **kwargs: object,
 ) -> None:
-    """Remind each person who may decide the call, before its deadline.
+    """Remind each person who may decide the call and wants it, before its deadline.
 
     When no person may decide it, the demo recipients get the reminder.
     """
@@ -111,7 +124,7 @@ def remind_the_deciders(
     deciders = deciders_of(call_id)
     if not deciders:
         send_mail(subject, text, None, list(settings.DEMO_NOTICE_RECIPIENTS))
-    for user in deciders:
+    for user in persons_wanting(deciders, EVENT_DEADLINE_NEAR):
         if user.email:
             send_mail(subject, text, None, [user.email])
 
@@ -145,7 +158,34 @@ def tell_of_the_expiry(
     deciders = deciders_of(call_id)
     if not deciders:
         send_mail(subject, text, None, list(settings.DEMO_NOTICE_RECIPIENTS))
-    for user in deciders:
+    for user in persons_wanting(deciders, refused_event(DEADLINE_PASSED)):
+        if user.email:
+            send_mail(subject, text, None, [user.email])
+
+
+def tell_of_the_refusal(
+    sender: object,
+    call_id: str,
+    server: str,
+    tool: str,
+    code: str,
+    **kwargs: object,
+) -> None:
+    """Tell each decider who chose this refusal code that a call was refused.
+
+    The refusal at the deadline has its own receiver. A refusal with no call or
+    no tool has no decider, so it sends none. The text holds the server, the
+    tool, the code and the link, and no argument value and no text of the agent.
+    """
+    if code == DEADLINE_PASSED:
+        return
+    link = settings.DEMO_SITE_URL + reverse("reststroke_inbox:decision", args=[call_id])
+    text = (
+        f"Un appel à l'outil {server}/{tool} a été refusé (code : {code}).\n"
+        f"Page de décision : {link}\n"
+    )
+    subject = f"L'appel à {server}/{tool} a été refusé ({code})"
+    for user in persons_wanting(deciders_of(call_id), refused_event(code)):
         if user.email:
             send_mail(subject, text, None, [user.email])
 
