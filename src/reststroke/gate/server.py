@@ -52,6 +52,7 @@ reststroke with no stored report.
 """
 
 import asyncio
+import contextlib
 import hmac
 import json
 import logging
@@ -596,14 +597,19 @@ def build_gate(config: GateConfig) -> FastMCP:
         handle: str, opened: OpenedHandle, content: Content | None
     ) -> ToolResult:
         """Run an accepted call only if its content is what the handle covers."""
-        if content is None:
+        digest = None
+        if content is not None:
+            # A number or a nesting that the digest refuses is no content.
+            with contextlib.suppress(ValueError, RecursionError):
+                digest = _content(content)
+        if digest is None:
             # A reststroke that gives no content yet must not run a call.
             logger.warning(
                 "the later answer of call %s has no usable content: code=bad_content",
                 opened.call_id,
             )
             raise _still_pending(handle, opened)
-        if not hmac.compare_digest(_content(content), opened.content_digest):
+        if not hmac.compare_digest(digest, opened.content_digest):
             logger.warning(
                 "call %s changed after the check, so the gate runs nothing: code=%s",
                 opened.call_id,

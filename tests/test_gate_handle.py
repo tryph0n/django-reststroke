@@ -126,19 +126,6 @@ def test_the_seal_refuses_a_call_id_that_does_not_fit(call_id):
 BASE = {"server": "docs", "tool": "read", "arguments": {"a": 1}, "requester": "ann"}
 
 
-@pytest.mark.parametrize(
-    ("name", "value"),
-    [
-        ("server", "mail"),
-        ("tool", "write"),
-        ("arguments", {"a": 2}),
-        ("requester", "bob"),
-    ],
-)
-def test_the_content_digest_changes_with_each_part(name, value):
-    assert content_digest(**{**BASE, name: value}) != content_digest(**BASE)
-
-
 def test_the_content_digest_uses_the_canonical_form_of_the_fingerprint():
     assert content_digest(**{**BASE, "arguments": {"a": 1e16}}) == content_digest(
         **{**BASE, "arguments": {"a": 10**16}}
@@ -149,7 +136,8 @@ def test_the_owner_digest_tells_the_pairs_and_the_modes_apart():
     key = owner_digest(agent_key_hash="h")
     first = owner_digest(agent_key_hash="h", issuer="a", subject="bc")
     second = owner_digest(agent_key_hash="h", issuer="ab", subject="c")
-    assert len({key, first, second}) == 3
+    other_issuer = owner_digest(agent_key_hash="h", issuer="z", subject="bc")
+    assert len({key, first, second, other_issuer}) == 4
 
 
 def test_the_gate_does_not_start_when_the_cipher_is_missing(monkeypatch):

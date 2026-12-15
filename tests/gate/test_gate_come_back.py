@@ -323,6 +323,8 @@ def with_content(**changes):
         with_content(arguments=["a"]),
         with_content(server=7),
         with_content(tool=""),
+        with_content(arguments={"query": float("nan")}),
+        with_content(arguments={"query": float("inf")}),
     ],
     ids=[
         "no_arguments",
@@ -330,6 +332,8 @@ def with_content(**changes):
         "list_arguments",
         "int_server",
         "empty_tool",
+        "nan_argument",
+        "infinite_argument",
     ],
 )
 def test_a_later_answer_yes_with_no_usable_content_stays_pending(
