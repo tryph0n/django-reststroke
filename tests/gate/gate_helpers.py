@@ -51,6 +51,22 @@ RECORDED = "recorded-7f3a"
 YES = {"call": "42", "answer": "yes", "requester": RECORDED}
 
 
+def accepted(tool="docs_search", arguments=ARGUMENTS, requester=FIELDS["requester"]):
+    """Return the later answer "yes" of an accepted call, with its stored content."""
+    server, _, name = tool.partition("_")
+    return {
+        "call": "42",
+        "answer": "yes",
+        "server": server,
+        "tool": name,
+        "arguments": arguments,
+        "requester": requester,
+    }
+
+
+ACCEPTED = accepted()
+
+
 DEADLINE = "2100-01-01T00:00:00+00:00"
 
 
@@ -197,7 +213,7 @@ def run_agent(config, agent, steps, **options):
 def reach_tool(stub, config, agent, path, tool, arguments, **options):
     """List the tools, then call ``tool`` on the arrival path or the come-back path."""
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted(tool, arguments))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
 
     async def steps(client):

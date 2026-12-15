@@ -11,6 +11,7 @@ from gate_helpers import (
     META,
     PENDING,
     YES,
+    accepted,
     agent_text,
     make_config,
     pending_handle,
@@ -82,7 +83,7 @@ def test_a_tool_server_gets_no_sampling_elicitation_or_roots(stub, docs, web):
         return []
 
     stub.set_route("POST", "/calls/", 201, YES)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted("docs_ask_client", {}))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
     stub.set_route("POST", "/calls/42/outcome/", 200, {})
     handlers = {
@@ -129,7 +130,7 @@ AGENT_INPUT = {"answer": {"action": "accept", "content": {"answer": "agent-7f3a"
 @pytest.mark.parametrize("agent", AGENTS)
 def test_no_input_response_of_the_agent_reaches_the_tool(stub, docs, web, agent, path):
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted("docs_read_input", {}))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
 
     async def steps(client):
@@ -154,7 +155,7 @@ def test_no_input_response_of_the_agent_reaches_the_tool(stub, docs, web, agent,
 @pytest.mark.parametrize("agent", AGENTS)
 def test_no_notification_of_the_agent_reaches_the_tool_server(stub, docs, web, agent):
     stub.set_route("POST", "/calls/", 201, YES)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted())
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
     notifications = [
         RootsListChangedNotification(),

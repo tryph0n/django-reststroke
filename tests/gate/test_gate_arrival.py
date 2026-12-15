@@ -22,6 +22,7 @@ from gate_helpers import (
     WEB_KEY,
     YES,
     Session,
+    accepted,
     agent_text,
     call_gate,
     make_config,
@@ -142,7 +143,7 @@ AGENT_META = {
 def test_no_meta_value_of_the_agent_reaches_the_tool(stub, docs, web, moment):
     arguments = {"query": "a", "limit": 3}
     stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted("docs_search", arguments))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
     session = Session(make_config(stub.url, docs, web))
 
@@ -162,7 +163,7 @@ def test_no_meta_value_of_the_agent_reaches_the_tool(stub, docs, web, moment):
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])
 def test_a_yes_on_the_forward_without_a_requester_is_refused(stub, docs, web, moment):
     stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted())
     stub.set_route("POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes"})
     session = Session(make_config(stub.url, docs, web))
 
