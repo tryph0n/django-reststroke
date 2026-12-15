@@ -15,12 +15,13 @@ reststroke keeps personal data in its database. The host is the data controller.
 | `Agent.requesters` | an administrator, in the admin of the agent | No. | Remove the user from the list, or anonymize the user. |
 | `TeamManager.person` | an administrator, in the admin of the team managers (#465) | No. | Remove the manager, or anonymize the user. The records of #535 keep the person after the removal: see the next row. |
 | `TeamManagerEntry.person`, `TeamManagerEntry.actor` | reststroke, when a person is named manager of a team or removed (#535) | No. | Anonymize the user. The audit keeps these links to prove who named or removed a manager, also after the removal. |
+| `NotificationChoice.person` | the person, a manager of their team or an active superuser (#505) | No. | Remove the user: the row goes with them (`CASCADE`), and no record cites it. |
 | `Rule.person` | reststroke, when a personal rule is made for a requester | No. | Anonymize the user. The rule keeps covering that row. |
 | `Decision.decided_by`, `AuditEntry.actor`, `WaitingRuleText.author`, `RuleActivation.actor`, `RuleActivation.author`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.person`, `GroupMembershipEntry.actor`, `PersonStatusEntry.person`, `PersonStatusEntry.actor` | reststroke, when a person acts | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 
 ## Erase a user
 
-reststroke does not delete a user. Each foreign key to the user model is `PROTECT`, except `TeamManager.person`: `Call.requester`, `AuditEntry.requester`, `Rule.person` and the fields of the last rows of the table. So the audit keeps its proof. A naming of a manager goes with its person only when no record cites the person (#535). Deactivating the user erases nothing. Anonymizing the user row (name, email and the other personal fields of your user model) leaves personal data as long as you can link the row to the person ([GDPR, recital 26](https://gdpr-info.eu/recitals/no-26/)). So you keep the records only on a ground of [GDPR, article 17(3)](https://gdpr-info.eu/art-17-gdpr/) or [article 21(1)](https://gdpr-info.eu/art-21-gdpr/), you write that ground down, and you set how long you keep them.
+reststroke does not delete a user. Each foreign key to the user model is `PROTECT`, except `TeamManager.person` and `NotificationChoice.person`: `Call.requester`, `AuditEntry.requester`, `Rule.person` and the fields of the last rows of the table. So the audit keeps its proof. A naming of a manager goes with its person only when no record cites the person (#535). Deactivating the user erases nothing. Anonymizing the user row (name, email and the other personal fields of your user model) leaves personal data as long as you can link the row to the person ([GDPR, recital 26](https://gdpr-info.eu/recitals/no-26/)). So you keep the records only on a ground of [GDPR, article 17(3)](https://gdpr-info.eu/art-17-gdpr/) or [article 21(1)](https://gdpr-info.eu/art-21-gdpr/), you write that ground down, and you set how long you keep them.
 
 ## Empty the content fields
 
@@ -33,11 +34,11 @@ Empty only the fields of a final call. A call is final when it is refused, expir
 
 ## Show the decision counts
 
-With `RESTSTROKE_DECISION_COUNTS` set to `True`, the managers of a team see how many calls each member accepted and refused over a period; this is data about employees, so tell the staff first and keep the setting off until then ([Settings](../reference/settings.md#reststroke_decision_counts)).
+With `RESTSTROKE_DECISION_COUNTS` set to `True`, the managers of a team see how many calls each member accepted and refused over a period; this is data about employees, so tell the staff first and keep the setting off until then ([Settings](../reference/settings.md#reststroke_decision_counts)). A manager of a team also sets the notification choices of its members, whatever this setting says.
 
 ## Find the data of a user or a record
 
-- For a user: each field of the table that refers to a user, `Agent.requesters` and `TeamManager.person`.
+- For a user: each field of the table that refers to a user, `Agent.requesters`, `TeamManager.person` and `NotificationChoice.person`.
 - For a record: the calls whose arguments name it.
 
 ## Give less
