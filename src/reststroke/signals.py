@@ -64,8 +64,8 @@ tool: ``server`` and ``tool`` are then the names that the agent gave. A request
 refused before a call exists, a refused attempt to decide and a call that waits
 or is accepted send none. It is sent with
 ``send_robust()``: a receiver that raises an error changes no call, stops no
-other receiver, and the error goes to the log ``django.dispatch``. The command
-waits for each receiver: move slow work out of it. The setting
+other receiver, and the error goes to the log ``django.dispatch``. Each of
+these places waits for each receiver: move slow work out of it. The setting
 ``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off. To get the persons who may
 decide a call, see ``reststroke.rights.deciders_of()``.
 """

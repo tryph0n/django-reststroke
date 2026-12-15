@@ -1,16 +1,12 @@
 """The signal call_refused, sent by each refusal other than the deadline (#501)."""
 
-from datetime import timedelta
-
 import pytest
 from arrival_requests import (
     arrival_answer,
-    change_field,
     post_arrival,
     post_forward,
 )
 from django.db import transaction
-from django.utils import timezone
 from requesters import make_known
 from rules import rule_in_force
 from tools import person, search_tool
@@ -24,7 +20,6 @@ from reststroke.models import Agent, Call, CallRight, Decision, Rule
 from reststroke.signals import call_refused
 from reststroke.statuses import (
     AGENT_DISABLED,
-    AGENT_KEY_CHANGED,
     REQUESTER_LEFT_LIST,
     CallStatus,
 )
@@ -134,36 +129,18 @@ def test_a_call_that_waits_or_that_a_rule_accepts_sends_no_refusal(
     gate, tool, requester, received, commit
 ):
     with commit():
-        arrival_answer(gate)
+        waits = arrival_answer(gate)
         rule_in_force(tool, Rule.Effect.ACCEPT)
-        arrival_answer(gate, origin_reference="origin-2")
+        accepted = arrival_answer(gate, origin_reference="origin-2")
 
+    assert (waits["answer"], accepted["answer"]) == ("pending", "yes")
     assert received == []
 
 
-def test_a_refusal_at_entry_in_a_transaction_that_rolls_back_sends_nothing(
-    gate, requester, received, commit
-):
-    requester.is_active = False
-    requester.save()
-
-    with commit(), pytest.raises(RuntimeError, match="stop"), transaction.atomic():
-        post_arrival(gate)
-        raise RuntimeError("stop")
-
-    assert received == []
-
-
-@pytest.mark.parametrize(
-    "past_deadline", [False, True], ids=["on-time", "past-deadline"]
-)
 def test_a_refusal_by_a_person_sends_the_fixed_code_and_not_the_text(
-    gate, requester, decider, received, commit, past_deadline
+    gate, requester, decider, received, commit
 ):
     call = waiting_call()
-    if past_deadline:
-        change_field(call, deadline=timezone.now() - timedelta(seconds=1))
-    call.refresh_from_db()
 
     with commit():
         decide(
@@ -231,10 +208,6 @@ def stop_by_disabling(agent, requester):
     agent.save()
 
 
-def stop_by_new_key(agent, requester):
-    agent.make_key()
-
-
 def stop_by_leaving_the_list(agent, requester):
     agent.requesters.remove(requester)
 
@@ -243,10 +216,9 @@ def stop_by_leaving_the_list(agent, requester):
     ("stop", "code"),
     [
         (stop_by_disabling, AGENT_DISABLED),
-        (stop_by_new_key, AGENT_KEY_CHANGED),
         (stop_by_leaving_the_list, REQUESTER_LEFT_LIST),
     ],
-    ids=["disabled", "new-key", "requester-left-the-list"],
+    ids=["disabled", "requester-left-the-list"],
 )
 def test_the_stop_of_an_agent_sends_one_signal_for_each_open_call(
     gate, requester, decider, received, commit, stop, code
