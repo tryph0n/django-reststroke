@@ -1,0 +1,36 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% blocktranslate %}Rules in observation on {{ tool_name }}{% endblocktranslate %}{% endblock %}
+{% block content %}
+<h1 id="history-title">{% blocktranslate %}Rules in observation on {{ tool_name }}{% endblocktranslate %}</h1>
+<p>{% translate "What each rule in observation alone would have given on a call to this tool, newest first. The status is the one of the call now." %}</p>
+{% if rows %}
+<div class="reststroke-table-box" role="region" aria-labelledby="history-title" tabindex="0">
+<table class="reststroke-calls">
+  <thead>
+    <tr>
+      <th>{% translate "number" %}</th>
+      <th>{% translate "time" %}</th>
+      <th>{% translate "rule" %}</th>
+      <th>{% translate "the rule alone would have given" %}</th>
+      <th>{% translate "status of the call now" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.entry.call_id }}</td>
+      <td>{{ row.entry.created_at }}</td>
+      <td>{{ row.rule }}</td>
+      <td>{{ row.given }}</td>
+      <td>{{ row.entry.call.get_status_display }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "No rule in observation matched a call to this tool yet." %}</p>
+{% endif %}
+{% endblock %}
