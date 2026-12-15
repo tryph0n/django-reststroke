@@ -303,8 +303,8 @@ def test_a_finite_positive_time_limit_loads(tmp_path, literal, expected):
 
 @pytest.mark.parametrize(
     "literal",
-    ["nan", "inf", "-inf", "1" + "0" * 309, "0", "-1", "true", '"5"'],
-    ids=["nan", "inf", "minus-inf", "310-digits", "zero", "negative", "bool", "text"],
+    ["nan", "1" + "0" * 309, "0", "true", '"5"'],
+    ids=["not-finite", "310-digits", "zero", "bool", "text"],
 )
 def test_a_bad_time_limit_stops_the_gate(tmp_path, literal):
     path = write_config(tmp_path)

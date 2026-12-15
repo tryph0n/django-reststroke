@@ -9,14 +9,9 @@ from django.utils import timezone
 
 from reststroke.calls.decisions import DEADLINE_PASSED
 from reststroke.models import Call
-from reststroke.settings_check import MAX_SECONDS, check_seconds
+from reststroke.settings_check import check_seconds
 from reststroke.signals import send_call_deadline_near, send_call_refused
 from reststroke.statuses import CallStatus
-
-# The largest RESTSTROKE_REMINDER_SECONDS: ten years. A larger value is at least
-# the waiting time of each call, so it would send nothing, and it keeps the time
-# arithmetic of the pass inside the range of ``timedelta`` and of the database.
-MAX_REMINDER_SECONDS = MAX_SECONDS
 
 
 def expire_calls() -> int:
@@ -54,7 +49,7 @@ def reminder_seconds() -> int | None:
     Raises:
         ImproperlyConfigured: The value is not an int (a boolean, a float, NaN
             and infinity are not), is below 0 or is above
-            ``MAX_REMINDER_SECONDS``: a value that large is at least the
+            ``settings_check.MAX_SECONDS`` (ten years): a value that large is at least the
             waiting time of each call and would send no reminder. The start
             check refuses the same values; this one covers a value that
             changes at run time.

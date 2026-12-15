@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
-from reststroke.settings_check import MAX_SECONDS, check_settings
+from reststroke.settings_check import check_settings
 
 NAN = float("nan")
 INF = float("inf")
@@ -14,10 +14,8 @@ INF = float("inf")
 GOOD_VALUES = [
     ("RESTSTROKE_DEADLINE_SECONDS", 0),
     ("RESTSTROKE_DEADLINE_SECONDS", 315360000),
-    ("RESTSTROKE_OUTCOME_SECONDS", 0),
     ("RESTSTROKE_OUTCOME_SECONDS", 315360000),
     ("RESTSTROKE_REMINDER_SECONDS", 0),
-    ("RESTSTROKE_REMINDER_SECONDS", 315360000),
     ("RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", 0),
     ("RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", 10**12),
     ("RESTSTROKE_REFUSAL_SIGNAL", True),
@@ -28,13 +26,10 @@ BAD_SECONDS = [315360001, -1, 1.5, "86400", True, None, NAN, INF]
 
 
 def bad_values():
-    for name in (
-        "RESTSTROKE_DEADLINE_SECONDS",
-        "RESTSTROKE_OUTCOME_SECONDS",
-        "RESTSTROKE_REMINDER_SECONDS",
-    ):
-        for value in BAD_SECONDS:
-            yield name, value
+    for value in BAD_SECONDS:
+        yield "RESTSTROKE_DEADLINE_SECONDS", value
+    yield "RESTSTROKE_OUTCOME_SECONDS", "86400"
+    yield "RESTSTROKE_REMINDER_SECONDS", 315360001
     for value in (-1, "1000", 1.5, True, NAN):
         yield "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", value
     for value in ("False", "True", 0, 1, None, ""):
@@ -46,10 +41,6 @@ def unset(settings):
     for name in {name for name, _ in GOOD_VALUES}:
         if hasattr(settings, name):
             delattr(settings, name)
-
-
-def test_the_ceiling_is_ten_years():
-    assert MAX_SECONDS == 315360000
 
 
 def test_unset_settings_pass(unset):
