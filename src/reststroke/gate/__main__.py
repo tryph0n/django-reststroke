@@ -1,8 +1,11 @@
 import logging
 import sys
 
+from cryptography.exceptions import UnsupportedAlgorithm
+
 from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.config import ConfigError, load_config
+from reststroke.gate.handle import check_cipher
 from reststroke.gate.server import build_gate, host_check_options
 
 # Run with -m, this module is "__main__"; the fixed name is the one that the docs list.
@@ -14,6 +17,10 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     if len(sys.argv) != 2:
         sys.exit("usage: python -m reststroke.gate <config.toml>")
+    try:
+        check_cipher()
+    except UnsupportedAlgorithm:
+        sys.exit("gate not started: the installed OpenSSL has no AES-GCM-SIV")
     try:
         config = load_config(sys.argv[1])
     except ConfigError as error:
