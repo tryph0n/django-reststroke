@@ -162,7 +162,7 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_at_entry(admin_client, 
     make_agent()
     refused = receive_call(
         agent_key=agent_key("assistant"),
-        requester=call.requester,
+        requester=call.requester.get_username(),
         server="docs",
         tool="search",
         session_reference="s",

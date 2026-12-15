@@ -138,7 +138,7 @@ The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.
 
 ## 11. What each tool server gets
 
-The gate sends a tool server the call and the requester that reststroke recorded, in the `_meta` key `io.github.tryph0n.reststroke/requester`. It sends no `_meta` value of the agent. Only the gate can set this key, so a tool server trusts it as it trusts its tool key. See [The forward](../adr/004-gate-interface.md#the-forward). What a read tool returns is the subject of another page of this guide.
+The gate sends a tool server the call and the requester that reststroke recorded, in the `_meta` key `io.github.tryph0n.reststroke/requester`. It sends no `_meta` value of the agent. Only the gate can set this key, so a tool server trusts it as it trusts its tool key. See [The forward](../adr/004-gate-interface.md#the-forward). What a read tool returns is the subject of another page of this guide. The gate checks that the requester of the forward is the one that it checked: another one gives the agent `call_changed` and the tool gets nothing.
 
 ## 12. Connect an authorization server
 

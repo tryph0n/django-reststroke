@@ -45,7 +45,7 @@ KEY_META = {META_PREFIX + "agent_key": FIELDS["agent_key"]}
 ARGUMENTS = {"query": "été", "limit": 10}
 
 
-RECORDED = "recorded-7f3a"
+RECORDED = FIELDS["requester"]
 
 
 YES = {"call": "42", "answer": "yes", "requester": RECORDED}

@@ -396,6 +396,7 @@ class GateMiddleware(Middleware):
         if answer.answer == "yes":
             if not answer.requester:
                 raise _refuse(error=NO_ANSWER)
+            _check_requester(call_id, str(body["requester"]), answer.requester)
             meta.clear()
             meta[REQUESTER_KEY] = answer.requester
             try:
@@ -419,6 +420,23 @@ class GateMiddleware(Middleware):
         if answer.error:
             raise _refuse(error=NO_ANSWER)
         raise _refuse(reason=answer.reason)
+
+
+def _check_requester(call_id: str, checked: str, given: str) -> None:
+    """Refuse a forward whose requester is not the one that the gate checked.
+
+    The requester is part of the content that the handle covers, so another one
+    means that the call changed. The tool gets nothing; the log names the call
+    and no name.
+    """
+    if not hmac.compare_digest(checked.encode(), given.encode()):
+        logger.warning(
+            "the forward of call %s names another requester than the one checked, "
+            "so the gate runs nothing: code=%s",
+            call_id,
+            CALL_CHANGED,
+        )
+        raise _refuse(error=CALL_CHANGED)
 
 
 async def _forward(
@@ -613,6 +631,7 @@ def build_gate(config: GateConfig) -> FastMCP:
         if answer.answer == "yes":
             if not answer.requester:
                 raise _refuse(error=NO_ANSWER)
+            _check_requester(opened.call_id, content.requester, answer.requester)
             return await _forward(
                 config, server, opened.call_id, content, answer.requester
             )

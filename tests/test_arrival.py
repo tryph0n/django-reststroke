@@ -6,6 +6,7 @@ import pytest
 from agents import agent_key, make_agent
 from arrival_requests import arrival_body, get_answer, post_body
 from declarations import OPEN
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from requesters import make_requester
 from tools import person
@@ -205,6 +206,23 @@ def test_an_unknown_requester_or_tool_stores_nothing(gate, known, key, value, co
 
     assert response.status_code == 422
     assert response.json() == {"error": code}
+    assert_nothing_stored()
+
+
+def test_a_requester_found_under_another_spelling_stores_nothing(
+    gate, known, monkeypatch
+):
+    manager = type(get_user_model()._default_manager)
+    monkeypatch.setattr(
+        manager,
+        "get_by_natural_key",
+        lambda self, name: self.get(username__iexact=name),
+    )
+
+    response = post_body({**FULL_BODY, "requester": "REQUESTER"}, gate)
+
+    assert response.status_code == 422
+    assert response.json() == {"error": "unknown_requester"}
     assert_nothing_stored()
 
 

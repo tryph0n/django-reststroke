@@ -139,7 +139,7 @@ LATER = accepted("docs_search", {"query": "q"}, "alice")
 def pending_gate(idp, stub, docs, web):
     stub.set_route("POST", "/calls/", 201, PENDING)
     stub.set_route("GET", "/calls/42/", 200, LATER)
-    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+    stub.set_route("POST", "/calls/42/forward/", 200, {**YES, "requester": "alice"})
     return SignedInGate(sign_in_config(idp, stub, docs, web))
 
 
