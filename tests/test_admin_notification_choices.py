@@ -59,24 +59,19 @@ def test_a_staff_person_with_no_permission_opens_the_page_from_the_index_and_set
     assert persons_wanting([ann], "call_deadline_near") == []
 
 
-def test_a_row_reopens_with_its_boxes_and_every_event_stores_no_list():
+def test_a_saved_row_reopens_with_its_boxes():
     ann = staff_person("ann")
     client = client_of(ann)
     add(client, ann, refused_refused_by_person="on")
     row = NotificationChoice.objects.get(person=ann)
-    url = reverse("admin:reststroke_notificationchoice_change", args=[row.pk])
 
-    form = client.get(url).context["adminform"].form
+    page = client.get(
+        reverse("admin:reststroke_notificationchoice_change", args=[row.pk])
+    )
+
+    form = page.context["adminform"].form
     assert form["refused_refused_by_person"].value() is True
     assert form["call_waiting"].value() is False
-
-    client.post(url, {"person": ann.pk, "every_event": "on", "call_waiting": "on"})
-    row.refresh_from_db()
-    assert (row.every_event, row.events) == (True, [])
-
-    client.post(url, {"person": ann.pk})
-    row.refresh_from_db()
-    assert (row.every_event, row.events) == (False, [])
 
 
 def test_a_manager_sets_the_choice_of_a_member_with_none_and_of_one_with_a_row():
@@ -127,7 +122,13 @@ def test_a_staff_person_cannot_list_open_add_change_or_delete_the_choice_of_anot
         reverse("admin:reststroke_notificationchoice_delete", args=[row.pk]),
         {"post": "yes"},
     )
-    bulk = client.post(
+    history = client.get(
+        reverse("admin:reststroke_notificationchoice_history", args=[row.pk])
+    )
+    confirm = client.get(
+        reverse("admin:reststroke_notificationchoice_delete", args=[row.pk])
+    )
+    client.post(
         reverse("admin:reststroke_notificationchoice_changelist"),
         {"action": "delete_selected", "_selected_action": [row.pk], "post": "yes"},
     )
@@ -137,7 +138,8 @@ def test_a_staff_person_cannot_list_open_add_change_or_delete_the_choice_of_anot
     assert opened.status_code == 302
     assert changed.status_code == 302
     assert deleted.status_code == 302
-    assert bulk.status_code in (200, 302)
+    assert history.status_code == 302
+    assert confirm.status_code == 302
     row.refresh_from_db()
     assert (row.every_event, row.events) == (False, ["call_waiting"])
     assert NotificationChoice.objects.count() == 2

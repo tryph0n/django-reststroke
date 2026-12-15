@@ -7,9 +7,12 @@ from django.http import HttpRequest
 
 from reststroke.admin.base import LockedChangeAdmin
 from reststroke.models import NotificationChoice
-from reststroke.pages.notification_choice import _event_fields
+from reststroke.pages.notification_choice import (
+    chosen_events,
+    event_boxes,
+    initial_boxes,
+)
 from reststroke.rights import persons_with_choices_for
-from reststroke.signals import DEFAULT_EVENTS
 
 
 class NotificationChoiceAdminForm(forms.ModelForm):
@@ -25,22 +28,17 @@ class NotificationChoiceAdminForm(forms.ModelForm):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        stored = self.instance.pk is not None
-        ticked = set(self.instance.events) if stored else DEFAULT_EVENTS
-        self._events = {}
-        for name, (event, label) in _event_fields().items():
-            self.fields[name] = forms.BooleanField(
-                required=False, label=label, initial=event in ticked
-            )
-            self._events[name] = event
+        stored = self.instance if self.instance.pk is not None else None
+        boxes = event_boxes()
+        self.fields.update(boxes)
+        self._names = list(boxes)
+        self.initial.update(initial_boxes(stored))
 
     def save(self, commit: bool = True) -> NotificationChoice:
         """Set the list of the ticked boxes, empty with "every event", and save."""
-        every_event = self.cleaned_data["every_event"]
-        self.instance.events = (
-            []
-            if every_event
-            else [e for name, e in self._events.items() if self.cleaned_data[name]]
+        self.instance.events = chosen_events(
+            self.cleaned_data["every_event"],
+            {name: self.cleaned_data[name] for name in self._names},
         )
         return super().save(commit)
 
