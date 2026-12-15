@@ -5,6 +5,7 @@ import time
 from datetime import UTC, datetime
 
 import pytest
+from gate_keys import HANDLE_SECRET
 from gate_servers import StubReststroke, closed_port
 
 from reststroke.gate.client import Answer, ask_answer, ask_forward, send_call
@@ -34,7 +35,10 @@ def stub():
 
 def make_config(url, time_limit=5.0):
     return GateConfig(
-        reststroke_url=url, reststroke_key="gate-9c2e", time_limit=time_limit
+        reststroke_url=url,
+        reststroke_key="gate-9c2e",
+        handle_secret=HANDLE_SECRET,
+        time_limit=time_limit,
     )
 
 

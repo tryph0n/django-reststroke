@@ -61,9 +61,10 @@ class StubReststroke:
     """A stand-in for the routes of reststroke, on 127.0.0.1 in a thread.
 
     ``set_route`` sets the status, the body and the delay of one route; the
-    status may be a function of the decoded body of the request. Each request
-    is recorded with its method, path, headers and decoded body, and passed to
-    ``on_request``. A report of the served tools (#187), sent on each tool
+    status may be a function of the decoded body of the request, and the body
+    may be a tuple: each request gets the next body, and the last one repeats.
+    Each request is recorded with its method, path, headers and decoded body,
+    and passed to ``on_request``. A report of the served tools (#187), sent on each tool
     list, is recorded in ``reports`` only, and it gets 200 unless a test sets
     its route.
     """
@@ -71,6 +72,7 @@ class StubReststroke:
     def __init__(self):
         self.routes = {("POST", TOOLS_PATH): (200, {}, 0)}
         self.requests = []
+        self.served = {}
         self.reports = []
         self.on_request = None
         stub = self
@@ -96,6 +98,11 @@ class StubReststroke:
                 )
                 if callable(status):
                     status = status(request["body"])
+                if isinstance(body, tuple):
+                    key = (self.command, self.path)
+                    served = stub.served.get(key, 0)
+                    stub.served[key] = served + 1
+                    body = body[min(served, len(body) - 1)]
                 time.sleep(delay)
                 if not isinstance(body, bytes):
                     body = json.dumps(body).encode()
@@ -124,6 +131,7 @@ class StubReststroke:
 
     def set_route(self, method, path, status, body, delay=0):
         self.routes[(method, f"/reststroke{path}")] = (status, body, delay)
+        self.served.pop((method, f"/reststroke{path}"), None)
 
     def __enter__(self):
         self.thread.start()

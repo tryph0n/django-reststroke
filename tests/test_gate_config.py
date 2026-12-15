@@ -6,15 +6,31 @@ import pytest
 
 from reststroke.gate.config import ConfigError, SignInConfig, load_config
 
+SECRET_BODY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+SECRET = bytes(range(32))
 
-def write_config(tmp_path, key_text="key-7f3a\n", gate_key_text="gate-9c2e\n"):
-    for name, text in (("docs.key", key_text), ("gate.key", gate_key_text)):
+
+def write_config(
+    tmp_path,
+    key_text="key-7f3a\n",
+    gate_key_text="gate-9c2e\n",
+    secret_text=f"rsg1:{SECRET_BODY}\n",
+    secret_setting=True,
+):
+    files = (
+        ("docs.key", key_text),
+        ("gate.key", gate_key_text),
+        ("handle.secret", secret_text),
+    )
+    for name, text in files:
         if text is not None:
             (tmp_path / name).write_text(text)
     path = tmp_path / "gate.toml"
+    setting = 'handle_secret_file = "handle.secret"\n' if secret_setting else ""
     path.write_text(
         'reststroke_url = "http://127.0.0.1:8000/reststroke/"\n'
         'reststroke_key_file = "gate.key"\n'
+        f"{setting}"
         "[servers.docs]\n"
         'url = "http://127.0.0.1:9001/mcp"\n'
         'key_file = "docs.key"\n'
@@ -37,6 +53,58 @@ def test_the_key_comes_from_its_file(tmp_path):
 def test_a_missing_or_empty_key_file_stops_the_gate(tmp_path, text):
     with pytest.raises(ConfigError):
         load_config(write_config(tmp_path, gate_key_text=text))
+
+
+def test_the_handle_secret_comes_from_its_file_and_is_not_in_the_repr(tmp_path):
+    config = load_config(write_config(tmp_path))
+
+    assert config.handle_secret == SECRET
+    assert SECRET_BODY not in repr(config)
+    assert repr(SECRET) not in repr(config)
+
+
+@pytest.mark.parametrize("ending", ["", "\r\n"], ids=["none", "crlf"])
+def test_the_handle_secret_has_no_final_line_ending(tmp_path, ending):
+    path = write_config(tmp_path, secret_text=f"rsg1:{SECRET_BODY}{ending}")
+
+    assert load_config(path).handle_secret == SECRET
+
+
+BAD_SECRETS = {
+    "missing-file": None,
+    "empty": "",
+    "gate-key-copied": SECRET_BODY + "\n",
+    "plus-outside-the-alphabet": "rsg1:" + SECRET_BODY[:-1] + "+\n",
+    "42-characters": "rsg1:" + SECRET_BODY[:-1] + "\n",
+    "44-characters": "rsg1:" + SECRET_BODY + "A\n",
+    "unused-bits-set": "rsg1:" + SECRET_BODY[:-1] + "9\n",
+}
+
+
+@pytest.mark.parametrize("case", BAD_SECRETS)
+def test_a_bad_handle_secret_file_stops_the_gate_and_names_the_file_only(
+    tmp_path, case
+):
+    path = write_config(tmp_path, secret_text=BAD_SECRETS[case])
+
+    with pytest.raises(ConfigError) as error:
+        load_config(path)
+
+    assert str(tmp_path / "handle.secret") in str(error.value)
+    assert SECRET_BODY[:20] not in str(error.value)
+
+
+def test_a_handle_secret_file_that_is_not_utf_8_stops_the_gate(tmp_path):
+    path = write_config(tmp_path)
+    (tmp_path / "handle.secret").write_bytes(b"rsg1:\xff\xfe")
+
+    with pytest.raises(ConfigError, match="not valid UTF-8"):
+        load_config(path)
+
+
+def test_a_missing_handle_secret_setting_stops_the_gate(tmp_path):
+    with pytest.raises(ConfigError, match="'handle_secret_file'"):
+        load_config(write_config(tmp_path, secret_setting=False))
 
 
 def test_the_key_is_not_in_the_repr(tmp_path):
@@ -273,8 +341,10 @@ def test_a_demo_gate_config_has_only_known_names(tmp_path, name):
     text = (Path(__file__).parent.parent / "demo" / name).read_text()
     (tmp_path / "gate.key").write_text("gate-9c2e")
     (tmp_path / "billing.key").write_text("key-7f3a")
+    (tmp_path / "handle.secret").write_text(f"rsg1:{SECRET_BODY}")
     text = text.replace("/run/secrets/gate_key", "gate.key")
     text = text.replace("/run/secrets/billing_key", "billing.key")
+    text = text.replace("/run/secrets/handle_secret", "handle.secret")
     path = tmp_path / name
     path.write_text(text)
     assert (load_config(path).sign_in is None) == (name == "gate.toml")

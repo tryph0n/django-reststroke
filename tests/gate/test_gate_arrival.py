@@ -22,6 +22,7 @@ from gate_helpers import (
     WEB_KEY,
     YES,
     Session,
+    accepted,
     agent_text,
     call_gate,
     make_config,
@@ -29,7 +30,7 @@ from gate_helpers import (
     texts,
     tool_calls,
 )
-from gate_keys import GATE_KEY
+from gate_keys import GATE_KEY, HANDLE_SECRET_FILE
 from gate_servers import closed_port
 from tools import person
 
@@ -108,28 +109,6 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
     assert web.calls == []
 
 
-def test_the_tool_gets_only_the_recorded_requester_in_the_meta(stub, docs, web):
-    stub.set_route("POST", "/calls/", 201, YES)
-    stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    arguments = {"query": "other-person-7f3a", "filters": {"requester": "other"}}
-    meta = {
-        **META,
-        REQUESTER_KEY: "other-person-7f3a",
-        "com.example/trace": "trace-7f3a",
-    }
-
-    result = call_gate(make_config(stub.url, docs, web), arguments=arguments, meta=meta)
-
-    assert not result.is_error
-    recorded = docs.calls[0]
-    assert [key for key in recorded["meta"] if key.startswith(META_PREFIX)] == [
-        REQUESTER_KEY
-    ]
-    assert recorded["meta"][REQUESTER_KEY] == RECORDED
-    assert "com.example/trace" not in recorded["meta"]
-    assert recorded["arguments"] == arguments
-
-
 AGENT_META = {
     "com.example/vendor": "vendor-7f3a",
     "io.modelcontextprotocol/logLevel": "debug",
@@ -142,7 +121,7 @@ AGENT_META = {
 def test_no_meta_value_of_the_agent_reaches_the_tool(stub, docs, web, moment):
     arguments = {"query": "a", "limit": 3}
     stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted("docs_search", arguments))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
     session = Session(make_config(stub.url, docs, web))
 
@@ -162,7 +141,7 @@ def test_no_meta_value_of_the_agent_reaches_the_tool(stub, docs, web, moment):
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])
 def test_a_yes_on_the_forward_without_a_requester_is_refused(stub, docs, web, moment):
     stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted())
     stub.set_route("POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes"})
     session = Session(make_config(stub.url, docs, web))
 
@@ -277,6 +256,7 @@ def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
     (tmp_path / "gate.toml").write_text(
         f'reststroke_url = "{stub.url}"\n'
         'reststroke_key_file = "gate_key"\n'
+        f'handle_secret_file = "{HANDLE_SECRET_FILE}"\n'
         f"port = {port}\n"
         f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
         f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'

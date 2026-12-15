@@ -78,7 +78,13 @@ def test_an_accept_rule_gives_yes(gate, known, tool):
 
     call = Call.objects.get()
     assert answer == {"call": str(call.pk), "answer": "yes"}
-    assert get_answer(call.pk, gate).json() == answer
+    assert get_answer(call.pk, gate).json() == {
+        **answer,
+        "server": tool.server,
+        "tool": tool.name,
+        "arguments": ARGUMENTS,
+        "requester": call.requester.get_username(),
+    }
     assert call.status == CallStatus.ACCEPTED
     assert call.deadline is None
     decision = call.decisions.get()

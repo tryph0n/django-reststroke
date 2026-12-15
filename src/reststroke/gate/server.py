@@ -19,10 +19,14 @@ reststroke recorded, and the gate gives it to the tool in the ``_meta`` key
 ``REQUESTER_KEY``. No other ``_meta`` value of the agent reaches the tool.
 When the tool answers, the gate reports the outcome to
 reststroke: "failed" for a tool error, else "succeeded" (#185). On "pending"
-the agent gets a handle and the deadline of the call, and it comes back with
+the agent gets a handle and the deadline of the handle, and it comes back with
 the tool ``reststroke-answer``, with its key in the same ``_meta`` key. The gate
-gives the call only to the agent whose key sent it (#191). A handle lives until
-that deadline (#186).
+keeps nothing for the waiting call: the handle is sealed with the secret of the
+gate (``reststroke.gate.handle``) and holds the call id, the owner, a digest of
+the content of the call and the deadline. The gate gives the call only to the
+agent whose key sent it (#191). A handle lives until that deadline (#186). At
+the come back, the gate runs only the server, the tool and the arguments whose
+digest equals the digest of the handle (#530).
 
 In sign-in mode (#374), the token of the request names the person: the arrival
 gets ``requester`` from the claim ``requester_claim`` of the token and
@@ -48,9 +52,12 @@ reststroke with no stored report.
 """
 
 import asyncio
+import contextlib
+import hmac
 import json
 import logging
 from collections.abc import Sequence
+from datetime import datetime
 from importlib.metadata import version
 from typing import Any
 
@@ -74,6 +81,7 @@ from reststroke.gate.client import (
     FAILED,
     NO_ANSWER,
     SUCCEEDED,
+    Content,
     ToolsNotStored,
     ask_answer,
     ask_forward,
@@ -83,16 +91,19 @@ from reststroke.gate.client import (
     send_call,
 )
 from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.pending import (
-    InUse,
-    KeptCall,
-    PendingStore,
-    handle_expired,
+from reststroke.gate.handle import (
+    OpenedHandle,
+    content_digest,
+    handle_deadline,
     is_past,
+    open_handle,
+    owner_digest,
+    seal,
 )
 from reststroke.gate.revisions import MODERN_REVISION
 from reststroke.gate.sign_in import sign_in_provider, signed_in
 from reststroke.utils.keys import key_hash
+from reststroke.utils.text import has_unstorable
 
 logger = logging.getLogger(__name__)
 
@@ -113,9 +124,11 @@ METHOD_NOT_FOUND = -32601  # The JSON-RPC 2.0 error code.
 
 ANSWER_TOOL = "reststroke-answer"
 FORWARD_FAILED = "forward_failed"
-# The deadline of the call has passed: the gate dropped its handle (#186).
+# The deadline of the call has passed: the handle no longer works (#186).
 CALL_EXPIRED = "call_expired"
 UNKNOWN_HANDLE = "unknown_handle"
+# What reststroke gives for an accepted call is not what the handle covers.
+CALL_CHANGED = "call_changed"
 TOOL_ERROR_TEXT = "The tool returned an error."
 PENDING_NEXT = (
     f"Call {ANSWER_TOOL} with this handle later, before the deadline, to learn "
@@ -152,20 +165,65 @@ def _refuse(**result: object) -> ToolError:
     return ToolError(json.dumps({"answer": "no", **result}))
 
 
-def _pending(handle: str | None, kept: KeptCall) -> ToolError:
-    """Return the pending result, or ``CALL_EXPIRED`` when no handle was kept."""
-    if handle is None:
-        return _refuse(error=CALL_EXPIRED)
+def _pending(handle: str, deadline: datetime) -> ToolError:
+    """Return the pending result: the handle and the deadline that it holds."""
     return ToolError(
         json.dumps(
             {
                 "answer": "pending",
                 "handle": handle,
-                "deadline": kept.deadline.isoformat(),
+                "deadline": handle_deadline(deadline).isoformat(),
                 "next": PENDING_NEXT,
             }
         )
     )
+
+
+def _owner(agent_key: str, user: tuple[str, str] | None) -> bytes:
+    """Return the owner digest of a call: the agent key, in sign-in mode the user."""
+    issuer, subject = user if user else (None, None)
+    return owner_digest(
+        agent_key_hash=key_hash(agent_key), issuer=issuer, subject=subject
+    )
+
+
+def _content(content: Content) -> bytes:
+    return content_digest(
+        server=content.server,
+        tool=content.tool,
+        arguments=content.arguments,
+        requester=content.requester,
+    )
+
+
+def _new_handle(
+    config: GateConfig,
+    call_id: str,
+    deadline: datetime,
+    owner: bytes,
+    content: Content,
+) -> ToolError:
+    """Return the pending result of a call, or the refusal when no handle fits.
+
+    A deadline that has passed gives ``CALL_EXPIRED``. A call that the seal
+    refuses (a call id or a deadline out of range) gives ``NO_ANSWER`` and no
+    handle, because a handle that never opens would make the agent wait for
+    nothing.
+    """
+    if is_past(deadline):
+        return _refuse(error=CALL_EXPIRED)
+    try:
+        handle = seal(
+            config.handle_secret,
+            call_id=call_id,
+            owner=owner,
+            content=_content(content),
+            deadline=deadline,
+        )
+    except ValueError as error:
+        logger.warning("the gate made no handle: code=bad_call (%s)", error)
+        return _refuse(error=NO_ANSWER)
+    return _pending(handle, deadline)
 
 
 def _log_forward_failure(server_name: str, error: Exception) -> None:
@@ -237,12 +295,9 @@ class GateMiddleware(Middleware):
     tools is stored. One list and its report run at a time (``report_lock``).
     """
 
-    def __init__(
-        self, server_name: str, config: GateConfig, store: PendingStore, proxy: FastMCP
-    ) -> None:
+    def __init__(self, server_name: str, config: GateConfig, proxy: FastMCP) -> None:
         self.server_name = server_name
         self.config = config
-        self.store = store
         self.proxy = proxy
         self.stored = False
         self.report_lock = asyncio.Lock()
@@ -342,6 +397,7 @@ class GateMiddleware(Middleware):
         if answer.answer == "yes":
             if not answer.requester:
                 raise _refuse(error=NO_ANSWER)
+            _check_requester(call_id, str(body["requester"]), answer.requester)
             meta.clear()
             meta[REQUESTER_KEY] = answer.requester
             try:
@@ -354,23 +410,42 @@ class GateMiddleware(Middleware):
             )
             return result
         if answer.answer == "pending":
-            kept = KeptCall(
+            owner = _owner(str(body["agent_key"]), person.user if person else None)
+            content = Content(
                 self.server_name,
                 context.message.name,
                 arguments,
-                call_id,
-                answer.deadline,
-                key_hash(str(body["agent_key"])),
-                person.user if person else None,
+                str(body["requester"]),
             )
-            raise _pending(self.store.keep(kept), kept)
+            raise _new_handle(self.config, call_id, answer.deadline, owner, content)
         if answer.error:
             raise _refuse(error=NO_ANSWER)
         raise _refuse(reason=answer.reason)
 
 
+def _check_requester(call_id: str, checked: str, given: str) -> None:
+    """Refuse a forward whose requester is not the one that the gate checked.
+
+    The requester is part of the content that the handle covers, so another one
+    means that the call changed. The tool gets nothing; the log names the call
+    and no name.
+    """
+    if checked != given:
+        logger.warning(
+            "the forward of call %s names another requester than the one checked, "
+            "so the gate runs nothing: code=%s",
+            call_id,
+            CALL_CHANGED,
+        )
+        raise _refuse(error=CALL_CHANGED)
+
+
 async def _forward(
-    config: GateConfig, server: ToolServer, kept: KeptCall, requester: str
+    config: GateConfig,
+    server: ToolServer,
+    call_id: str,
+    content: Content,
+    requester: str,
 ) -> ToolResult:
     """Send a call to its tool server, with no ``_meta`` of the agent.
 
@@ -389,12 +464,12 @@ async def _forward(
     try:
         async with Client(tool_transport(server), mode=TOOL_SERVER_MODE) as client:
             result = await client.call_tool_mcp(
-                kept.tool, kept.arguments, meta={REQUESTER_KEY: requester}
+                content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )
     except Exception as error:  # noqa: BLE001
         _log_forward_failure(server.name, error)
         raise _refuse(error=FORWARD_FAILED) from None
-    await report_outcome(config, kept.call, FAILED if result.is_error else SUCCEEDED)
+    await report_outcome(config, call_id, FAILED if result.is_error else SUCCEEDED)
     if result.is_error:
         text = "".join(block.text for block in result.content if hasattr(block, "text"))
         raise ToolError(text or TOOL_ERROR_TEXT)
@@ -436,7 +511,6 @@ def build_gate(config: GateConfig) -> FastMCP:
     )
     gate.add_middleware(RequestListMiddleware())
     gate.add_middleware(AnnouncementMiddleware())
-    store = PendingStore()
     servers = {server.name: server for server in config.servers}
     for server in config.servers:
         proxy = create_proxy(
@@ -455,7 +529,7 @@ def build_gate(config: GateConfig) -> FastMCP:
             # it into an empty list, which reststroke stores.
             provider_error_strategy="raise",
         )
-        proxy.add_middleware(GateMiddleware(server.name, config, store, proxy))
+        proxy.add_middleware(GateMiddleware(server.name, config, proxy))
         gate.mount(proxy, namespace=server.name)
 
     @gate.tool(
@@ -463,17 +537,20 @@ def build_gate(config: GateConfig) -> FastMCP:
         description=(
             "Ask if a person accepted a call that was pending. Pass the handle "
             "from the pending result. On yes, the call is sent to its tool once "
-            "and this gives the tool result; on no, this gives the reason; on "
-            "pending, ask again later with the same handle. Send the agent key in "
-            "the _meta key io.github.tryph0n.reststroke/agent_key of this call, "
-            "as for a tool call: only the agent that sent the call may come "
-            "back for it. A handle lives until "
-            "the deadline of its call, given as deadline in the pending result "
-            f"(ISO 8601, UTC); after it, this gives the error {CALL_EXPIRED}. A "
-            "handle works once and is lost when the gate restarts; but after a "
-            "failure of reststroke, or when you cancel this call before the gate "
-            "starts to send the call to its tool, it stays: ask again with the same "
-            "handle (after a failure, this gives pending again)."
+            "and this gives the tool result; on no, this gives the reason (empty "
+            "when the call already ran); on pending, ask again later with the "
+            "same handle. Send the agent key in the _meta key "
+            "io.github.tryph0n.reststroke/agent_key of this call, as for a tool "
+            "call: only the agent that sent the call may come back for it. A "
+            "handle lives until the deadline of its call, given as deadline in "
+            f"the pending result (ISO 8601, UTC); after it, this gives the error "
+            f"{CALL_EXPIRED}. A restart of the gate keeps the handle. A handle "
+            "works once: a come back after the call ran gets no with an empty "
+            "reason. After a failure of reststroke, or when you cancel this call "
+            "before the gate starts to send the call to its tool, the handle "
+            "stays: ask again with the same handle (after a failure, this gives "
+            "pending again). If the call changed after a person accepted it, this "
+            f"gives the error {CALL_CHANGED} and the call does not run."
         ),
     )
     async def reststroke_answer(handle: str, ctx: Context) -> ToolResult:
@@ -483,42 +560,87 @@ def build_gate(config: GateConfig) -> FastMCP:
             if person is None:
                 raise _refuse(error=NO_ANSWER)
         agent_key = _agent_field(ctx.request_context.meta, "agent_key")
-        kept = store.take(handle, agent_key, person.user if person else None)
-        if kept is None:
-            expired = handle_expired(handle)
-            raise _refuse(error=CALL_EXPIRED if expired else UNKNOWN_HANDLE)
-        if isinstance(kept, InUse):
-            raise _pending(handle, kept.kept)
-        try:
-            return await _come_back(handle, kept)
-        finally:
-            store.finish(handle)
+        opened = open_handle(config.handle_secret, handle)
+        # The owner check comes before the deadline check, so a holder of the
+        # handle of another agent learns nothing, not even that it is past. A
+        # key that cannot be encoded is no key of reststroke: no hash is tried.
+        if (
+            opened is None
+            or has_unstorable(agent_key)
+            or not hmac.compare_digest(
+                _owner(agent_key, person.user if person else None),
+                opened.owner_digest,
+            )
+        ):
+            raise _refuse(error=UNKNOWN_HANDLE)
+        if is_past(opened.deadline):
+            raise _refuse(error=CALL_EXPIRED)
+        return await _come_back(handle, opened)
 
-    async def _come_back(handle: str, kept: KeptCall) -> ToolResult:
-        try:
-            answer = await ask_answer(config, kept.call)
-            if answer.answer == "yes":
-                # The deadline can pass while reststroke answers: a handle past
-                # its deadline never leads to a forward.
-                if is_past(kept.deadline):
-                    raise _refuse(error=CALL_EXPIRED)
-                answer = await ask_forward(config, kept.call)
-        except asyncio.CancelledError:
-            # The agent stopped waiting before the "yes" of the forward: the
-            # call is as it was, so the handle stays. Past the deadline,
-            # put_back keeps nothing. The cancel must still end the request.
-            store.put_back(handle, kept)
-            raise
+    def _still_pending(handle: str, opened: OpenedHandle) -> ToolError:
+        """Return the pending result of an unchanged handle, or its expiry."""
+        if is_past(opened.deadline):
+            return _refuse(error=CALL_EXPIRED)
+        return _pending(handle, opened.deadline)
+
+    async def _come_back(handle: str, opened: OpenedHandle) -> ToolResult:
+        answer = await ask_answer(config, opened.call_id)
+        if answer.answer == "yes":
+            return await _run_checked(handle, opened, answer.content)
         if answer.error or answer.answer == "pending":
             # A failure of reststroke leaves the call as it was: the handle
-            # stays, and the agent asks again until the deadline. The forward
-            # route gives "yes" to one request only, so the call reaches its
-            # tool at most once.
-            raise _pending(store.put_back(handle, kept), kept)
+            # works again, and the agent asks again until the deadline.
+            raise _still_pending(handle, opened)
+        raise _refuse(reason=answer.reason)
+
+    async def _run_checked(
+        handle: str, opened: OpenedHandle, content: Content | None
+    ) -> ToolResult:
+        """Run an accepted call only if its content is what the handle covers."""
+        digest = None
+        if content is not None:
+            # A number or a nesting that the digest refuses is no content.
+            with contextlib.suppress(ValueError, RecursionError):
+                digest = _content(content)
+        if digest is None:
+            # A reststroke that gives no content yet must not run a call.
+            logger.warning(
+                "the later answer of call %s has no usable content: code=bad_content",
+                opened.call_id,
+            )
+            raise _still_pending(handle, opened)
+        if not hmac.compare_digest(digest, opened.content_digest):
+            logger.warning(
+                "call %s changed after the check, so the gate runs nothing: code=%s",
+                opened.call_id,
+                CALL_CHANGED,
+            )
+            raise _refuse(error=CALL_CHANGED)
+        server = servers.get(content.server)
+        if server is None:
+            # The config of a restarted gate no longer names the tool server.
+            logger.warning(
+                "call %s names a tool server that the gate does not serve: "
+                "code=unknown_server",
+                opened.call_id,
+            )
+            raise _refuse(error=NO_ANSWER)
+        # The deadline can pass while reststroke answers: a handle past its
+        # deadline never leads to a forward.
+        if is_past(opened.deadline):
+            raise _refuse(error=CALL_EXPIRED)
+        answer = await ask_forward(config, opened.call_id)
+        if answer.error or answer.answer == "pending":
+            # The forward route gives "yes" to one request only, so the call
+            # reaches its tool at most once.
+            raise _still_pending(handle, opened)
         if answer.answer == "yes":
             if not answer.requester:
                 raise _refuse(error=NO_ANSWER)
-            return await _forward(config, servers[kept.server], kept, answer.requester)
+            _check_requester(opened.call_id, content.requester, answer.requester)
+            return await _forward(
+                config, server, opened.call_id, content, answer.requester
+            )
         raise _refuse(reason=answer.reason)
 
     return gate

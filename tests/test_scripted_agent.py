@@ -147,8 +147,15 @@ def test_the_agent_comes_back_for_a_pending_call(stub, tools, make_tools):
     def on_request(method, path):
         if method == "GET":
             reads.append(path)
-            if len(reads) == 2:
-                stub.set_route("GET", "/calls/42/", 200, YES)
+            if len(reads) >= 2:
+                sent = arrivals(stub)[-1]
+                later = {
+                    **YES,
+                    **{
+                        k: sent[k] for k in ("server", "tool", "arguments", "requester")
+                    },
+                }
+                stub.set_route("GET", "/calls/42/", 200, later)
 
     stub.on_request = on_request
 

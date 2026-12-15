@@ -22,7 +22,7 @@ gate
   A separate process that holds the keys of your tools. The agent sends each tool call to it, and it asks your Django project if the call may pass; see [How it works](../explanation/how-it-works.md).
 
 handle
-  The key under which the gate keeps a call that waits in memory. The agent gives it back to come back for the answer, and it lives until the deadline of the call; see [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate).
+  The sealed value that the gate gives the agent for a call that waits. It carries what the come back checks, so the gate keeps nothing for the call, and a restart of the gate keeps it. The agent gives it back to come back for the answer, and it lives until the deadline of the call; see [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate).
 
 inbox
   The pages where a person who decides accepts or refuses a call that waits; see [Add a tool, step 8](../how-to/add-a-tool.md#8-let-a-person-accept-the-first-call).

@@ -13,7 +13,7 @@ from arrival_requests import (
 )
 from django.contrib.auth.models import Group
 from django.urls import reverse
-from gate_keys import GATE_KEY
+from gate_keys import GATE_KEY, HANDLE_SECRET
 from requesters import make_requester
 from rules import rule_in_force
 from tools import person, reviewed_tool, search_tool
@@ -141,7 +141,12 @@ VARIANTS = {
 
 def seen_by_the_agent(url, **body):
     """Return what the gate hands to the agent, at arrival and a later ask."""
-    config = GateConfig(reststroke_url=url, reststroke_key=GATE_KEY, time_limit=10.0)
+    config = GateConfig(
+        reststroke_url=url,
+        reststroke_key=GATE_KEY,
+        handle_secret=HANDLE_SECRET,
+        time_limit=10.0,
+    )
     answer = asyncio.run(send_call(config, arrival_body(**body)))
     seen = [(answer.answer, answer.reason, answer.error)]
     if answer.call:

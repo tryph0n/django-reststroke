@@ -309,12 +309,24 @@ def agent_check(request: HttpRequest) -> JsonResponse:
 @never_cache
 @require_GET
 def answer(request: HttpRequest, call_id: str) -> JsonResponse:
-    """Give the gate the answer of a call (ADR-004)."""
+    """Give the gate the answer of a call (ADR-004).
+
+    The answer of an accepted call also gives the content stored at the arrival
+    (``server``, ``tool``, ``arguments``) and the user name of the requester, so
+    that a gate that keeps no waiting call checks them before it asks for the
+    forward (#529). The forward and the other statuses give none of them.
+    """
     try:
-        call = Call.objects.get(pk=call_id)
+        call = Call.objects.select_related("requester").get(pk=call_id)
     except (Call.DoesNotExist, ValueError):
         return _error(UNKNOWN_CALL)
-    return JsonResponse(_answer_body(call))
+    body: dict[str, object] = dict(_answer_body(call))
+    if call.status == CallStatus.ACCEPTED:
+        body["server"] = call.server_name
+        body["tool"] = call.tool_name
+        body["arguments"] = call.arguments
+        body["requester"] = call.requester.get_username()
+    return JsonResponse(body)
 
 
 @never_cache

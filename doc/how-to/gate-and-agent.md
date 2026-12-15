@@ -36,6 +36,7 @@ The gate reads a TOML file. Its format and its defaults are in the reference of 
 
 - `reststroke_url`: the address of the prefix of `reststroke.urls` ([Install in your project](../getting-started/install.md), step 3), for example `http://127.0.0.1:8000/reststroke/`.
 - `reststroke_key_file`: the key file of step 1.
+- `handle_secret_file`: the file that holds the handle secret, the secret that seals the handle of each waiting call, so that the gate keeps nothing for it. Make it where the gate runs, with no Django settings: `python -m reststroke.gate.new_handle_secret handle.secret`. The command writes 32 random bytes to the new file, readable only by its owner, prints nothing, and refuses a file that exists. The file holds `rsg1:` and 43 characters of base64url, so that a gate key copied in it makes the gate refuse to start. Keep it with the other key files, out of the settings of Django, and do not give it to reststroke: a broken-into reststroke that held it could make handles. A gate that has no `handle_secret_file`, or whose file is missing, empty, bad or whose last character sets the unused bits, does not start. All the instances of one gate share the secret; a new secret drops every handle that the old one sealed.
 - one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint (for example `http://127.0.0.1:9001/mcp`) and its `key_file`. The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server. The server must refuse a request without it ({py:func}`reststroke.gate.server.tool_transport`).
 
 Four more keys are optional: `time_limit`, `host`, `port` and `allowed_hosts`. The reference gives their defaults.
@@ -56,6 +57,8 @@ python -m reststroke.gate gate.toml
 
 The log shows `gate starting on http://127.0.0.1:8100/mcp in key mode`, with the host and the port of the config; with a `[sign_in]` table, the line ends with `in sign-in mode`. The agents connect to this address. A config that the gate cannot use stops it with `gate not started: <error>`.
 
+At an upgrade, deploy reststroke before the gate. The gate runs an accepted call at the come back only when the later answer of reststroke gives the content of the call; with an older reststroke, the agent gets `pending` and the gate logs a WARNING line `code=bad_content` ([ADR-004, Consequences](../adr/004-gate-interface.md#consequences)).
+
 ### Agents on other machines
 
 When the agents or the tool servers are on other machines:
@@ -63,10 +66,10 @@ When the agents or the tool servers are on other machines:
 - Put a reverse proxy in front of the gate for TLS; the gate serves plain HTTP. Set `proxy_buffering off` and a read timeout and a send timeout of at least 300 s, because MCP streams its answers and a tool call can last that long. The host name that the proxy forwards in the Host header (`proxy_set_header Host $host;` in nginx) must be in `allowed_hosts`, else the gate answers 421 to each request.
 - The protection of each link between machines is the one of the proxy or the VPN. Its public-key key exchange may fall to a future quantum computer or to new cryptanalysis, and traffic recorded today could then be read. The agent also sends the tool arguments and results to its model provider, on a link that reststroke does not control.
 - Use an `https://` URL for each tool server on another machine, because the gate sends each tool key as a bearer token.
-- Run one gate process, with a restart policy, because the handles and the MCP sessions live in the memory of one process.
+- Run the gate with a restart policy. A restart keeps the handles (step 10), but the MCP sessions of the agents live in the memory of one process: several instances of a gate share one handle secret and need a routing that keeps each session on its instance, and a restart ends the sessions.
 - In key mode, each HTTP request with an agent key costs one request to reststroke, and a tool call costs two. In sign-in mode (step 12) the gate checks no key at the header, so a tool call costs one. A proxy in front of the gate can limit the request rate.
 - Put no secret in a URL (`reststroke_url`, the `url` of a tool server), because the HTTP client of the gate logs each request URL at INFO level, and the gate logs at INFO.
-- The gate puts no bound on the waiting calls that it keeps in memory, with their arguments. An agent that sends many calls that wait, for example on a hidden instruction in a text that it reads, can grow the memory until the gate stops. Then every tool is down until the restart, and the restart loses the handles. No call passes without its decision, because the gate fails closed.
+- The gate keeps nothing for a waiting call, so the waiting calls do not grow its memory: reststroke stores each call, and the handle carries what the come back checks.
 
 ## 5. Add an agent
 
@@ -131,13 +134,14 @@ The answer of a call depends on the decision:
 The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate):
 
 - It lives until the deadline. After the deadline, the come back gets `call_expired`.
-- It works once: when the call goes to its tool, or reststroke answers `no`, the handle is used up.
-- It is lost when the gate restarts. The agent program then sends the call again.
-- In sign-in mode it also belongs to the user of the call. A come back with the key of the call and the token of another user (another `iss` and `sub`) gets `unknown_handle`, also while a first come back runs, not `pending`. A refreshed token of the same user gets the call.
+- It belongs to the agent that sent the call: a come back with another agent key gets `unknown_handle`. In sign-in mode it also belongs to the user of the call: a come back with the key of the call and the token of another user (another `iss` and `sub`) gets `unknown_handle`. Neither changes anything. A refreshed token of the same user gets the call.
+- It runs the call once: a come back after the call ran gets `no` with an empty reason. After a refusal, a come back gets `no` with the reason.
+- A restart of the gate keeps it, when the gate reads the same handle secret. The MCP session ends with the restart: after a request that failed during a restart, the agent program opens a new connection and comes back with the same handle. A new handle secret makes it unknown (`unknown_handle`), and the agent program sends the call again.
+- `call_changed` means that the server, the tool, the arguments or the requester of the call changed after the arrival, a rename of the requester included: the call does not run. The reasons and the limits are in [ADR-004, Reasons](../adr/004-gate-interface.md#reasons).
 
 ## 11. What each tool server gets
 
-The gate sends a tool server the call and the requester that reststroke recorded, in the `_meta` key `io.github.tryph0n.reststroke/requester`. It sends no `_meta` value of the agent. Only the gate can set this key, so a tool server trusts it as it trusts its tool key. See [The forward](../adr/004-gate-interface.md#the-forward). What a read tool returns is the subject of another page of this guide.
+The gate sends a tool server the call and the requester that reststroke recorded, in the `_meta` key `io.github.tryph0n.reststroke/requester`. It sends no `_meta` value of the agent. Only the gate can set this key, so a tool server trusts it as it trusts its tool key. See [The forward](../adr/004-gate-interface.md#the-forward). What a read tool returns is the subject of another page of this guide. The gate checks that the requester of the forward is the one that it checked: another one gives the agent `call_changed` and the tool gets nothing.
 
 ## 12. Connect an authorization server
 

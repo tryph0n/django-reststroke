@@ -95,6 +95,21 @@ def tool_fingerprint(
     )
 
 
+def canonical_digest(envelope: dict[str, object]) -> bytes:
+    """Return the 32 bytes of the SHA-256 of the canonical JSON of ``envelope``.
+
+    The gate uses it for the digests of its handle, so that one canonical form
+    serves the fingerprint and the handle.
+
+    Args:
+        envelope: A dict with str keys; each value is canonicalized first.
+
+    Returns:
+        The raw SHA-256 digest.
+    """
+    return bytes.fromhex(_digest(_canonical(envelope)))
+
+
 def _digest(envelope: dict[str, object]) -> str:
     text = json.dumps(
         envelope,

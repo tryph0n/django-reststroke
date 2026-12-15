@@ -10,7 +10,7 @@
         <mxCell id="s2" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#6a6a6a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="130" y="64" as="sourcePoint" />
-            <mxPoint x="130" y="1380" as="targetPoint" />
+            <mxPoint x="130" y="1576" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="s3" parent="1" style="rounded=1;arcSize=12;fillColor=#fdf3e3;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=14;fontStyle=1;fontColor=#000000;whiteSpace=wrap;html=1;" value="Gate" vertex="1">
@@ -19,7 +19,7 @@
         <mxCell id="s4" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#6a6a6a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="390" y="64" as="sourcePoint" />
-            <mxPoint x="390" y="1380" as="targetPoint" />
+            <mxPoint x="390" y="1576" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="s5" parent="1" style="rounded=1;arcSize=12;fillColor=#fdf3e3;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=14;fontStyle=1;fontColor=#000000;whiteSpace=wrap;html=1;" value="reststroke" vertex="1">
@@ -28,7 +28,7 @@
         <mxCell id="s6" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#6a6a6a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="650" y="64" as="sourcePoint" />
-            <mxPoint x="650" y="1380" as="targetPoint" />
+            <mxPoint x="650" y="1576" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="s7" parent="1" style="rounded=1;arcSize=12;fillColor=#fdf3e3;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=14;fontStyle=1;fontColor=#000000;whiteSpace=wrap;html=1;" value="Tool server" vertex="1">
@@ -37,7 +37,7 @@
         <mxCell id="s8" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;strokeColor=#6a6a6a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="910" y="64" as="sourcePoint" />
-            <mxPoint x="910" y="1380" as="targetPoint" />
+            <mxPoint x="910" y="1576" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="s9" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;" value="">
@@ -90,75 +90,87 @@
         </mxCell>
         <mxCell id="s20" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="390" y="850" as="sourcePoint" />
-            <mxPoint x="650" y="850" as="targetPoint" />
+            <mxPoint x="390" y="910" as="sourcePoint" />
+            <mxPoint x="650" y="910" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="s21" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Ask for the later answer" vertex="1">
-          <mxGeometry height="22" width="240" x="400" y="826" as="geometry" />
+          <mxGeometry height="22" width="240" x="400" y="886" as="geometry" />
         </mxCell>
         <mxCell id="s22" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;dashed=1;" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="650" y="920" as="sourcePoint" />
-            <mxPoint x="390" y="920" as="targetPoint" />
+            <mxPoint x="650" y="980" as="sourcePoint" />
+            <mxPoint x="390" y="980" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="s23" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Later answer: yes" vertex="1">
-          <mxGeometry height="22" width="240" x="400" y="896" as="geometry" />
+        <mxCell id="s23" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Later answer: yes, with the content" vertex="1">
+          <mxGeometry height="22" width="240" x="400" y="956" as="geometry" />
         </mxCell>
         <mxCell id="s24" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="390" y="990" as="sourcePoint" />
-            <mxPoint x="650" y="990" as="targetPoint" />
+            <mxPoint x="390" y="1130" as="sourcePoint" />
+            <mxPoint x="650" y="1130" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="s25" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Ask the forward" vertex="1">
-          <mxGeometry height="22" width="240" x="400" y="966" as="geometry" />
+          <mxGeometry height="22" width="240" x="400" y="1106" as="geometry" />
         </mxCell>
         <mxCell id="s26" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;dashed=1;" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="650" y="1060" as="sourcePoint" />
-            <mxPoint x="390" y="1060" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="s27" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Answer: yes, after a new check" vertex="1">
-          <mxGeometry height="22" width="240" x="400" y="1036" as="geometry" />
-        </mxCell>
-        <mxCell id="s28" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;" value="">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="390" y="1130" as="sourcePoint" />
-            <mxPoint x="910" y="1130" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="s29" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Call, with the tool key" vertex="1">
-          <mxGeometry height="22" width="240" x="660" y="1106" as="geometry" />
-        </mxCell>
-        <mxCell id="s30" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;dashed=1;" value="">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="910" y="1200" as="sourcePoint" />
+            <mxPoint x="650" y="1200" as="sourcePoint" />
             <mxPoint x="390" y="1200" as="targetPoint" />
           </mxGeometry>
         </mxCell>
+        <mxCell id="s27" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Answer: yes, with the requester" vertex="1">
+          <mxGeometry height="22" width="240" x="400" y="1176" as="geometry" />
+        </mxCell>
+        <mxCell id="s28" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="390" y="1326" as="sourcePoint" />
+            <mxPoint x="910" y="1326" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s29" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Call, with the tool key" vertex="1">
+          <mxGeometry height="22" width="240" x="660" y="1302" as="geometry" />
+        </mxCell>
+        <mxCell id="s30" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;dashed=1;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="910" y="1396" as="sourcePoint" />
+            <mxPoint x="390" y="1396" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
         <mxCell id="s31" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Result" vertex="1">
-          <mxGeometry height="22" width="240" x="660" y="1176" as="geometry" />
+          <mxGeometry height="22" width="240" x="660" y="1372" as="geometry" />
         </mxCell>
         <mxCell id="s32" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="390" y="1270" as="sourcePoint" />
-            <mxPoint x="650" y="1270" as="targetPoint" />
+            <mxPoint x="390" y="1466" as="sourcePoint" />
+            <mxPoint x="650" y="1466" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="s33" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Report the outcome" vertex="1">
-          <mxGeometry height="22" width="240" x="400" y="1246" as="geometry" />
+          <mxGeometry height="22" width="240" x="400" y="1442" as="geometry" />
         </mxCell>
         <mxCell id="s34" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;dashed=1;" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="390" y="1340" as="sourcePoint" />
-            <mxPoint x="130" y="1340" as="targetPoint" />
+            <mxPoint x="390" y="1536" as="sourcePoint" />
+            <mxPoint x="130" y="1536" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="s35" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Result" vertex="1">
-          <mxGeometry height="22" width="240" x="140" y="1316" as="geometry" />
+          <mxGeometry height="22" width="240" x="140" y="1512" as="geometry" />
+        </mxCell>
+        <mxCell id="na" parent="1" style="rounded=0;fillColor=#fff3cd;strokeColor=#7a5c00;strokeWidth=1.5;fontSize=12;fontColor=#000000;whiteSpace=wrap;html=1;" value="Holds the gate key, the tool keys and the handle secret" vertex="1">
+          <mxGeometry height="36" width="200" x="290" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="nb" parent="1" style="rounded=0;fillColor=#fff3cd;strokeColor=#7a5c00;strokeWidth=1.5;fontSize=12;fontColor=#000000;whiteSpace=wrap;html=1;" value="Open the handle with the handle secret" vertex="1">
+          <mxGeometry height="36" width="240" x="270" y="656" as="geometry" />
+        </mxCell>
+        <mxCell id="nc" parent="1" style="rounded=0;fillColor=#fff3cd;strokeColor=#7a5c00;strokeWidth=1.5;fontSize=12;fontColor=#000000;whiteSpace=wrap;html=1;" value="Check the content against the digests of the handle. If it differs: the agent gets no, call_changed, and nothing goes on" vertex="1">
+          <mxGeometry height="64" width="280" x="250" y="996" as="geometry" />
+        </mxCell>
+        <mxCell id="nd" parent="1" style="rounded=0;fillColor=#fff3cd;strokeColor=#7a5c00;strokeWidth=1.5;fontSize=12;fontColor=#000000;whiteSpace=wrap;html=1;" value="Check that the requester is the one checked" vertex="1">
+          <mxGeometry height="36" width="240" x="270" y="1214" as="geometry" />
         </mxCell>
       <mxCell id="ka1" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
@@ -180,21 +192,21 @@
         </mxCell>
         <mxCell id="kb1" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="390" y="710" as="sourcePoint" />
-            <mxPoint x="650" y="710" as="targetPoint" />
+            <mxPoint x="390" y="770" as="sourcePoint" />
+            <mxPoint x="650" y="770" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="kb2" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Check the agent key, with the gate key" vertex="1">
-          <mxGeometry height="22" width="240" x="400" y="686" as="geometry" />
+          <mxGeometry height="22" width="240" x="400" y="746" as="geometry" />
         </mxCell>
         <mxCell id="kb3" edge="1" parent="1" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;dashed=1;" value="">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="650" y="780" as="sourcePoint" />
-            <mxPoint x="390" y="780" as="targetPoint" />
+            <mxPoint x="650" y="840" as="sourcePoint" />
+            <mxPoint x="390" y="840" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="kb4" parent="1" style="text;html=1;align=center;verticalAlign=bottom;whiteSpace=wrap;fontSize=13;fontColor=#000000;" value="Answer: yes, or no, or unknown key" vertex="1">
-          <mxGeometry height="22" width="240" x="400" y="756" as="geometry" />
+          <mxGeometry height="22" width="240" x="400" y="816" as="geometry" />
         </mxCell>
         </root>
     </mxGraphModel>

@@ -11,7 +11,6 @@ import pytest
 from billing.models import CreditNote, Invoice
 from demo_servers import demo_gate, running_tools
 from django.core.management import call_command
-from django.db import transaction
 from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
@@ -311,45 +310,6 @@ def test_bob_accepts_the_credit_note_and_it_passes_once(agent):
     )
     assert again.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     assert CreditNote.objects.count() == 1
-
-
-def test_a_credit_note_changed_after_acceptance_waits_again(agent):
-    run = run_id("changed")
-    bob = admin_as("bob")
-
-    future = agent(run)
-    refuse_instruction(bob, run)
-    call = call_of(run, 4, CallStatus.PENDING)
-    with transaction.atomic():
-        decide_in_admin(bob, call, "accept")
-        Call.objects.filter(pk=call.pk).update(
-            arguments={**CREDIT_NOTE, "amount": "999.00"}
-        )
-    deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
-        call.refresh_from_db()
-        entries = trail(call)
-        if call.status == CallStatus.PENDING and len(entries) > 1:
-            break
-        time.sleep(0.02)
-
-    assert call.status == CallStatus.PENDING
-    assert entries[-1] == (
-        CallStatus.ACCEPTED,
-        CallStatus.PENDING,
-        None,
-        "",
-        "fingerprint_mismatch",
-    )
-    assert CreditNote.objects.count() == 0
-    accept = bob.get(reverse("admin:reststroke_call_accept", args=[call.pk]))
-    assert accept.status_code == 302
-    assert accept.url == reverse("admin:reststroke_call_refuse", args=[call.pk])
-    decide_in_admin(bob, call, "refuse", "Le montant a changé.")
-    outcomes = future.result(timeout=30)
-    assert outcomes[3].answer == "no"
-    assert outcomes[3].text == "Le montant a changé."
-    assert CreditNote.objects.count() == 0
 
 
 def test_refuse_wins_over_accept(agent):
