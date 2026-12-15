@@ -1,0 +1,13 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "History" %}{% endblock %}
+{% block content %}
+<h1 id="history-title">{% translate "History" %}</h1>
+<p>{% translate "The tools whose calls you may decide. Open one to see its calls and what decided them." %}</p>
+<ul>
+  {% for row in rows %}
+  <li><a href="{{ row.url }}">{{ row.name }}</a></li>
+  {% endfor %}
+</ul>
+{% include "reststroke/inbox/_pages.html" %}
+{% endblock %}

@@ -11,13 +11,15 @@ context processor, and a ``LOGIN_URL``.
 
 from django.urls import path
 
-from reststroke.pages import inbox
+from reststroke.pages import inbox, tool_history
 
 app_name = "reststroke_inbox"
 
 urlpatterns = [
     path("", inbox.call_list, name="list"),
     path("decided/", inbox.decided_list, name="decided"),
+    path("history/", tool_history.tool_list, name="history"),
+    path("history/<int:tool_id>/", tool_history.tool_calls, name="tool_history"),
     path("mine/", inbox.named_list, name="mine"),
     path("team-counts/", inbox.team_counts, name="team_counts"),
     path("notifications/", inbox.notification_choices, name="notifications"),

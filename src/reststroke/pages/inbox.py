@@ -451,10 +451,10 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
     Each inbox view calls this with the pending calls that it already loaded, so
     the count costs no query. The tab "Calls to decide" shows only to a person
     who may decide the calls to at least one tool: any other person has no call
-    to decide. The tab "Decided" shows to the same people, and the tab "Calls in
-    my name", the tab "My rules" and the tab "Notifications" to every person. The
-    tab "Decision counts" shows only to a person for whom ``counts_visible()`` is
-    true. Later pages add their tabs here.
+    to decide. The tabs "Decided" and "History" show to the same people, and the
+    tab "Calls in my name", the tab "My rules" and the tab "Notifications" to
+    every person. The tab "Decision counts" shows only to a person for whom
+    ``counts_visible()`` is true. Later pages add their tabs here.
 
     Args:
         user: The logged-in person.
@@ -476,6 +476,13 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
                 label=gettext("Decided"),
                 url=reverse("reststroke_inbox:decided"),
                 current=current == "reststroke_inbox:decided",
+            )
+        )
+        tabs.append(
+            InboxTab(
+                label=gettext("History"),
+                url=reverse("reststroke_inbox:history"),
+                current=current == "reststroke_inbox:history",
             )
         )
     tabs.append(

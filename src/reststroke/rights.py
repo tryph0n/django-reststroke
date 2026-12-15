@@ -406,6 +406,15 @@ def can_write_rules(user: AbstractUser, tool: Tool | None) -> bool:
     return RuleRight.objects.filter(tool=tool, group__in=user.groups.all()).exists()
 
 
+def decision_tools(user: AbstractUser) -> QuerySet[Tool]:
+    """Return the tools whose calls the user can decide (``can_decide()``)."""
+    if not user.is_active:
+        return Tool.objects.none()
+    if user.is_superuser:
+        return Tool.objects.all()
+    return Tool.objects.filter(decision_rights__group__in=user.groups.all()).distinct()
+
+
 def rule_tools(user: AbstractUser) -> QuerySet[Tool]:
     """Return the tools on which the user can write rules."""
     if not user.is_active:
