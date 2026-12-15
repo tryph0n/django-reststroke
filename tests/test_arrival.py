@@ -6,6 +6,7 @@ import pytest
 from agents import agent_key, make_agent
 from arrival_requests import arrival_body, get_answer, post_body
 from declarations import OPEN
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from requesters import make_requester
 from tools import person
@@ -208,6 +209,23 @@ def test_an_unknown_requester_or_tool_stores_nothing(gate, known, key, value, co
     assert_nothing_stored()
 
 
+def test_a_requester_found_under_another_spelling_stores_nothing(
+    gate, known, monkeypatch
+):
+    manager = type(get_user_model()._default_manager)
+    monkeypatch.setattr(
+        manager,
+        "get_by_natural_key",
+        lambda self, name: self.get(username__iexact=name),
+    )
+
+    response = post_body({**FULL_BODY, "requester": "REQUESTER"}, gate)
+
+    assert response.status_code == 422
+    assert response.json() == {"error": "unknown_requester"}
+    assert_nothing_stored()
+
+
 @pytest.mark.parametrize(("key", "value"), INVALID)
 def test_an_invalid_field_stores_nothing(gate, known, key, value):
     body = without(key) if value is None else {**FULL_BODY, key: value}
@@ -282,7 +300,14 @@ def test_a_person_accepts_and_the_gate_gets_yes(gate, known, decider):
 
     assert response.status_code == 200
     assert response["Content-Type"] == "application/json"
-    assert response.json() == {"call": str(call.pk), "answer": "yes"}
+    assert response.json() == {
+        "call": str(call.pk),
+        "answer": "yes",
+        "server": "docs",
+        "tool": "search",
+        "arguments": json.loads(json.dumps(FULL_BODY["arguments"])),
+        "requester": "requester",
+    }
 
 
 @pytest.mark.parametrize("reason", ["reason-7f3a"])

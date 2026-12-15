@@ -1,6 +1,6 @@
 # Operator tasks
 
-This page gives the steps of the operator of a host for a key that leaked, for a tool that changes, and for an outage or a restore. Each procedure says what the agent and the persons who decide see. The facts are in ADR-004; follow the link of each procedure for the rules. The first setup is in [Run the gate and add an agent](gate-and-agent.md) and [Add a tool](add-a-tool.md).
+This page gives the steps of the operator of a host for a key or a handle secret that leaked, for a tool that changes, and for an outage or a restore. Each procedure says what the agent and the persons who decide see. The facts are in ADR-004; follow the link of each procedure for the rules. The first setup is in [Run the gate and add an agent](gate-and-agent.md) and [Add a tool](add-a-tool.md).
 
 ## A leaked agent key
 
@@ -13,7 +13,7 @@ What the persons who decide see: the open calls of the agent are refused, with `
 
 What the agent program sees after a new key:
 
-- In key mode, a new call, and a come back, with the old key in the header `Authorization` get HTTP 401 with `WWW-Authenticate: Bearer` at the gate, before any call is stored: reststroke answers `unknown_agent` (403) to the check of the gate (see [the identity of the agent](../adr/004-gate-interface.md#the-identity-of-the-agent)). In sign-in mode the header holds the token of the user, so the old key is only in the `_meta`, and the next case is the only one. A program that sends the old key only in the `_meta` and a valid key in the header (or, in sign-in mode, a valid token) gets, for a new call, `no_answer`, and for a come back with an open call, `no` with the reason `agent_key_changed`, once; the handle is then used up, and the next come back gets `unknown_handle`.
+- In key mode, a new call, and a come back, with the old key in the header `Authorization` get HTTP 401 with `WWW-Authenticate: Bearer` at the gate, before any call is stored: reststroke answers `unknown_agent` (403) to the check of the gate (see [the identity of the agent](../adr/004-gate-interface.md#the-identity-of-the-agent)). In sign-in mode the header holds the token of the user, so the old key is only in the `_meta`, and the next case is the only one. A program that sends the old key only in the `_meta` and a valid key in the header (or, in sign-in mode, a valid token) gets, for a new call, `no_answer`, and for a come back with an open call, `no` with the reason `agent_key_changed`, at each come back until the deadline of the handle, then `call_expired`: the gate keeps no trace of a used handle, so it answers as long as the handle opens.
 - With the new key, an old handle gets `unknown_handle`, and a new call is stored and goes on as usual. The program sends the refused calls again.
 
 ## A leaked gate key
@@ -82,35 +82,50 @@ When Django does not answer, the gate cannot ask reststroke. The rules are in AD
 
 What the agent sees:
 
-- A new call: with Django down, the gate refuses the HTTP request itself, with 503 `no_answer`. In sign-in mode the gate checks no agent key at the header, so the request passes and the call gets `no_answer`. When Django answers the key check and fails later, the gate refuses the call with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it. The gate keeps a handle only for `pending`, so such a call does not run through the gate, even if a person accepts it.
-- A come back for a call that waits: in key mode, the gate asks reststroke to check the agent key first, as for each HTTP request. While Django does not answer that check, the gate refuses the request with 503 `no_answer`, the come back too. In sign-in mode there is no such check. When the check passes (or in sign-in mode) and Django fails later, the gate keeps the handle and gives `pending` with the same handle and deadline; the agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
+- A new call: with Django down, the gate refuses the HTTP request itself, with 503 `no_answer`. In sign-in mode the gate checks no agent key at the header, so the request passes and the call gets `no_answer`. When Django answers the key check and fails later, the gate refuses the call with `no_answer` and sends nothing to the tool. With Django down or an error, no call is stored. When Django answers too late, the call may be stored (the gate stops to wait, but Django can commit the call), and the persons who decide may see it. The gate gives a handle only with a `pending` answer, so such a call has no handle and does not run through the gate, even if a person accepts it.
+- A come back for a call that waits: in key mode, the gate asks reststroke to check the agent key first, as for each HTTP request. While Django does not answer that check, the gate refuses the request with 503 `no_answer`, the come back too. In sign-in mode there is no such check. When the check passes (or in sign-in mode) and Django fails later, the gate gives `pending` with the same handle and deadline; the agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
 
 The persons who decide cannot use the inbox or the admin while Django is down.
 
 ## A restart of the gate
 
-A restart of the gate also happens at a deploy of the gate, and after a change of a key file ([a leaked gate key](#a-leaked-gate-key), [a leaked tool key](#a-leaked-tool-key)). The gate keeps the handles in memory, so a restart loses all of them. The rules are in ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate).
+A restart of the gate also happens at a deploy of the gate, and after a change of a key file ([a leaked gate key](#a-leaked-gate-key), [a leaked tool key](#a-leaked-tool-key)). A restart keeps the handles, because the gate keeps none: each handle is sealed under the handle secret, and the gate reads the same secret again at start. Only a new handle secret drops the handles: see [a restore of the database](#a-restore-of-the-database) and [a leaked handle secret](#a-leaked-handle-secret). The rules are in ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate).
 
 What the agent and the persons who decide see:
 
-- While the gate restarts, the agent gets no answer.
-- An agent that comes back with a handle of the old gate gets `unknown_handle`, or `call_expired` when the deadline is past. It must send its call again.
-- The old call stays in the inbox of the persons who decide until its deadline, and the call that the agent sends again is a new call next to it. A call that they accept after the restart does not run, because the gate lost its handle: they decide the new call.
+- While the gate restarts, the agent gets no answer. The MCP session ends with the restart: an agent whose request failed opens a new connection and comes back with the same handle.
+- An agent that comes back with a handle, after the restart, gets what it would have got with no restart: `pending` with the same handle and deadline, the answer of the decision, or `call_expired` when the deadline is past.
+- The persons who decide see no change. A call that they accept after the restart runs when the agent comes back.
+
+## A leaked handle secret
+
+Whoever holds the handle secret and an agent key can make handles for the calls whose content it knows, and take their results ([ADR-004, "Reasons"](../adr/004-gate-interface.md#reasons), the item "The seal of the handle"). Put a new secret on the gate:
+
+1. Make a new secret where the gate runs, in a new file: `python -m reststroke.gate.new_handle_secret <new file>` (the command refuses a file that exists). See the setting `handle_secret_file` in [step 3 of the gate guide](gate-and-agent.md#3-write-the-config-file-of-the-gate).
+2. Name the new file in `handle_secret_file` of the config of each gate of the host. All the gates of the host share one secret, because a handle given by one gate must work at the others. Then remove the old file.
+3. [Restart each gate](#a-restart-of-the-gate): it reads the secret at start, so it seals and opens with the old secret until then.
+
+If the agent key leaked too, also follow [a leaked agent key](#a-leaked-agent-key).
+
+What the agent and the persons who decide see: the same as after a restore (below). Each agent that comes back with an old handle gets `unknown_handle` and sends its call again. An old call that still waits stays in the inbox until its deadline, and an old call already accepted stays accepted and never runs through the gate. The call that the agent sends again is a new call next to it, and a call that they accept after the restart does not run through the gate: they decide the new call.
 
 ## A restore of the database
 
-A restore of the database is a rare step of the technical team. This page gives no procedure for it, only a limit. The detailed effects of a restore on the open calls and the handles, and their proof by a run, are the subject of [T6.24 (#294)](https://github.com/tryph0n/django-reststroke/issues/294).
+A restore takes back each change made after the backup point, and it loses the audit entries made after that point. A call that ran after that point comes back as `pending` or `accepted`, and the gate keeps no trace of a used handle, so an old handle would run the call a second time: at once if the call is `accepted`, or once a person accepts it again. Only a value outside the database stops that: the handle secret. The reasons are in [ADR-004, "Reasons"](../adr/004-gate-interface.md#reasons), the item "A new handle secret at each restore of the database".
 
-A restore takes back each change made after the backup point, and it loses the audit entries made after that point. The changes include the responses to a leak:
+At each restore, whatever the changes after the backup point:
 
-- a new agent key, a disabled agent, or a removed requester (the key hash, the flag "active", the requesters and the requester groups are fields of {py:class}`reststroke.models.Agent`);
-- a rule change;
-- a tool review;
-- a change of the mark "sends data out".
+1. Stop each gate of the host. A gate that runs between the restore and step 3 can run an old handle.
+2. Restore the database, then apply again the changes made after the backup point, because the restore takes them back:
+   - a new agent key, a disabled agent, or a removed requester (the key hash, the flag "active", the requesters and the requester groups are fields of {py:class}`reststroke.models.Agent`);
+   - a rule change;
+   - a tool review;
+   - a change of the mark "sends data out".
+3. Put a new handle secret on each gate, the same on all the gates of the host: make it as in [a leaked handle secret](#a-leaked-handle-secret) (the command `python -m reststroke.gate.new_handle_secret <new file>`, then `handle_secret_file` of each gate). The restored database forgets that a call ran, and only a value outside it stops a second run. One secret for all, because a handle given by one gate must work at the others.
+4. Start the gates. They read the new secret at start.
 
-So, after a restore and before the gate takes calls again:
+A failover to a standby server that lost committed transactions counts as a restore, because the effect is the same: "PostgreSQL streaming replication is asynchronous by default." and "If the primary server crashes then some transactions that were committed may not have been replicated to the standby server, causing data loss." ([PostgreSQL 16, synchronous replication](https://www.postgresql.org/docs/16/warm-standby.html#SYNCHRONOUS-REPLICATION)). So does a restart after a crash with `synchronous_commit` set to `off`: "an operating system or database crash might result in some recent allegedly-committed transactions being lost" ([PostgreSQL 16, write ahead log settings](https://www.postgresql.org/docs/16/runtime-config-wal.html)).
 
-1. Apply each of these changes again.
-2. [Restart the gate](#a-restart-of-the-gate) if a response to a leak falls after the backup point. A gate that kept running holds the handles of calls that the restore can bring back.
+What the agent and the persons who decide see: each agent that comes back with a handle of the old secret gets `unknown_handle` for the calls that waited, and sends them again. An old call that the restore brings back stays in the inbox until its deadline if it still waits, and stays accepted and never runs through the gate if it was accepted; a call that a person accepts after step 3 does not run through the gate, so they decide the new call. The guide is the only guard: a host that skips step 3 lets an old handle run a call a second time.
 
-The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)), so a restore does not change them.
+The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)), so a restore does not change them. The whole procedure and its proof by a run are the subject of [T6.24 (#294)](https://github.com/tryph0n/django-reststroke/issues/294).

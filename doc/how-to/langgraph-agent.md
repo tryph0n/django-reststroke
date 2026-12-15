@@ -86,6 +86,7 @@ uv run --locked python -m reststroke.gate gate.toml
 ```toml
 reststroke_url = "http://127.0.0.1:8000/reststroke/"
 reststroke_key_file = "docker/demo/gate.key"
+handle_secret_file = "docker/demo/handle.secret"
 time_limit = 5.0
 
 [servers.billing]

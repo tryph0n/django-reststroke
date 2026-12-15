@@ -4,6 +4,7 @@ Format::
 
     reststroke_url = "http://127.0.0.1:8000/reststroke/"
     reststroke_key_file = "/run/secrets/gate_key"
+    handle_secret_file = "/run/secrets/handle_secret"
     time_limit = 5.0
     host = "127.0.0.1"
     port = 8100
@@ -25,6 +26,18 @@ Format::
 ``reststroke_url`` is the prefix where the host includes ``reststroke.urls``.
 ``reststroke_key_file`` is the file that holds the key of the gate, which the
 gate sends to reststroke in each request (ADR-004, "The identity of the gate").
+``handle_secret_file`` is required. It is the file that holds the secret that
+seals each handle (#527): ``rsg1:`` followed by 43 characters of base64url with
+no padding (32 bytes), and an optional final newline. ``python -m
+reststroke.gate.new_handle_secret <file>`` writes it. The prefix makes a gate key
+copied in the file fail, because a gate key is also 43 characters of base64url
+and reststroke keeps its hash, so it must not seal handles. The secret is kept
+with the key files, out of the settings of Django. A missing setting, and a file
+that is missing, empty, not UTF-8, without the prefix, with a character outside
+the base64url alphabet, without 43 characters after the prefix or whose last
+character sets the unused bits, stop the gate
+at start with a line that names the file and never shows the secret. One secret
+only: the handles that it sealed stop working when it changes.
 ``time_limit`` (seconds: a finite number above 0, with no ceiling; ``nan``,
 ``inf``, a negative number, a boolean, a text and an integer too large for a
 float stop the gate at start), ``host``, ``port`` and ``allowed_hosts`` are
@@ -101,6 +114,7 @@ fragment). Each ``http`` URL writes one WARNING at start, because MCP requires
 HTTPS for the authorization server, and plain HTTP is for one machine only.
 """
 
+import base64
 import logging
 import math
 import re
@@ -127,11 +141,18 @@ HOST_ENTRY = re.compile(r"[^\s:*?\[][^\s*?\[]*")
 SCOPE_TOKEN = re.compile(r"[\x21\x23-\x5b\x5d-\x7e]+")
 
 
+# The handle secret file: this prefix, then the 32 bytes in 43 characters of
+# base64url with no padding. The prefix tells it from a gate key, which is also
+# 43 characters of base64url.
+HANDLE_SECRET_PREFIX = "rsg1:"
+HANDLE_SECRET_BODY = re.compile(r"[A-Za-z0-9_-]{43}")
+
 # The names of the config that the gate reads; any other name stops the start.
 TOP_LEVEL_NAMES = frozenset(
     {
         "reststroke_url",
         "reststroke_key_file",
+        "handle_secret_file",
         "time_limit",
         "host",
         "port",
@@ -185,6 +206,7 @@ class GateConfig:
 
     reststroke_url: str
     reststroke_key: str = field(repr=False)
+    handle_secret: bytes = field(repr=False)
     time_limit: float = 5.0
     host: str = "127.0.0.1"
     port: int = 8100
@@ -226,6 +248,46 @@ def read_key(path: Path) -> str:
             "characters (no space, line break or other character)"
         )
     return key
+
+
+def read_handle_secret(path: Path) -> bytes:
+    """Return the 32 bytes of the handle secret in a file.
+
+    Args:
+        path: The handle secret file.
+
+    Returns:
+        The secret: the 32 bytes that follow the prefix ``rsg1:`` in base64url
+        with no padding.
+
+    Raises:
+        ConfigError: The file cannot be read, is not valid UTF-8, is empty, has
+            no prefix, or does not hold exactly 43 characters of the base64url
+            alphabet after it. The message never holds the secret.
+    """
+    try:
+        raw = path.read_bytes()
+    except OSError as error:
+        raise ConfigError(
+            f"cannot read the handle secret file {path}: {error.strerror}"
+        ) from None
+    try:
+        text = raw.decode("utf-8").removesuffix("\n").removesuffix("\r")
+    except UnicodeDecodeError:
+        raise ConfigError(f"the handle secret file {path} is not valid UTF-8") from None
+    if not text:
+        raise ConfigError(f"the handle secret file {path} is empty")
+    body = text.removeprefix(HANDLE_SECRET_PREFIX)
+    if body == text or not HANDLE_SECRET_BODY.fullmatch(body):
+        raise ConfigError(
+            f"the handle secret file {path} must hold {HANDLE_SECRET_PREFIX} "
+            "and 43 characters of base64url (made by "
+            "python -m reststroke.gate.new_handle_secret)"
+        )
+    secret = base64.urlsafe_b64decode(body + "=")
+    if base64.urlsafe_b64encode(secret).decode().rstrip("=") != body:
+        raise ConfigError(f"the handle secret file {path} is not a canonical secret")
+    return secret
 
 
 def _require(table: dict[str, object], name: str, kind: type, where: str) -> object:
@@ -328,7 +390,9 @@ def load_config(path: str | Path) -> GateConfig:
     reststroke_url = _require(data, "reststroke_url", str, "config")
     reststroke_key_file = _require(data, "reststroke_key_file", str, "config")
     reststroke_key = read_key(config_path.parent / str(reststroke_key_file))
-    defaults = GateConfig(reststroke_url="", reststroke_key="")
+    handle_secret_file = _require(data, "handle_secret_file", str, "config")
+    handle_secret = read_handle_secret(config_path.parent / str(handle_secret_file))
+    defaults = GateConfig(reststroke_url="", reststroke_key="", handle_secret=b"")
     time_limit = data.get("time_limit", defaults.time_limit)
     if not isinstance(time_limit, int | float) or isinstance(time_limit, bool):
         raise ConfigError(TIME_LIMIT_MESSAGE)
@@ -369,6 +433,7 @@ def load_config(path: str | Path) -> GateConfig:
     return GateConfig(
         reststroke_url=str(reststroke_url),
         reststroke_key=reststroke_key,
+        handle_secret=handle_secret,
         time_limit=time_limit,
         host=host,
         port=port,

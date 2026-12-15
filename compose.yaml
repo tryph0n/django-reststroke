@@ -18,7 +18,8 @@
 # Four routes, each on its own internal network (no route out of Docker):
 # - agent-gate: the agent reaches only the gate;
 # - gate-web: the gate asks the web app for the answer to each call, with its
-#   own key (the secret gate_key), which only the gate holds;
+#   own key (the secret gate_key), which only the gate holds, and the gate
+#   seals its handles with its own secret (handle_secret);
 # - gate-tools: the gate reaches the tools, and only the gate holds their key
 #   (the secret billing_key);
 # - tools-db: the tools reach the database with their own account.
@@ -154,6 +155,8 @@ services:
       # The key that the gate sends to reststroke; the web service holds only
       # its hash (demo/config/settings.py).
       - gate_key
+      # The secret that seals the handles; only the gate uses it.
+      - handle_secret
     networks:
       - agent-gate
       - gate-web
@@ -196,6 +199,8 @@ secrets:
     file: ./docker/demo/billing.key
   gate_key:
     file: ./docker/demo/gate.key
+  handle_secret:
+    file: ./docker/demo/handle.secret
 
 volumes:
   db-data:

@@ -7,7 +7,7 @@ from agents import agent_key
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
 from fastmcp.exceptions import McpError
-from gate_keys import GATE_KEY
+from gate_keys import GATE_KEY, HANDLE_SECRET
 
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.server import META_PREFIX, build_gate
@@ -45,10 +45,26 @@ KEY_META = {META_PREFIX + "agent_key": FIELDS["agent_key"]}
 ARGUMENTS = {"query": "été", "limit": 10}
 
 
-RECORDED = "recorded-7f3a"
+RECORDED = FIELDS["requester"]
 
 
 YES = {"call": "42", "answer": "yes", "requester": RECORDED}
+
+
+def accepted(tool="docs_search", arguments=ARGUMENTS, requester=FIELDS["requester"]):
+    """Return the later answer "yes" of an accepted call, with its stored content."""
+    server, _, name = tool.partition("_")
+    return {
+        "call": "42",
+        "answer": "yes",
+        "server": server,
+        "tool": name,
+        "arguments": arguments,
+        "requester": requester,
+    }
+
+
+ACCEPTED = accepted()
 
 
 DEADLINE = "2100-01-01T00:00:00+00:00"
@@ -69,6 +85,7 @@ def make_config(url, docs, web, time_limit=5.0, **options):
     return GateConfig(
         reststroke_url=url,
         reststroke_key=GATE_KEY,
+        handle_secret=HANDLE_SECRET,
         time_limit=time_limit,
         servers=(
             ToolServer("docs", docs.url, DOCS_KEY),
@@ -196,7 +213,7 @@ def run_agent(config, agent, steps, **options):
 def reach_tool(stub, config, agent, path, tool, arguments, **options):
     """List the tools, then call ``tool`` on the arrival path or the come-back path."""
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, YES)
+    stub.set_route("GET", "/calls/42/", 200, accepted(tool, arguments))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
 
     async def steps(client):

@@ -1,8 +1,9 @@
 # The gate of the demo in Docker (compose.yaml). The names are the Compose
-# service names; the key files are the Compose secrets gate_key and
-# billing_key.
+# service names; the key files are the Compose secrets gate_key, handle_secret
+# and billing_key.
 reststroke_url = "http://web:8000/reststroke/"
 reststroke_key_file = "/run/secrets/gate_key"
+handle_secret_file = "/run/secrets/handle_secret"
 time_limit = 5.0
 host = "0.0.0.0"
 port = 8100

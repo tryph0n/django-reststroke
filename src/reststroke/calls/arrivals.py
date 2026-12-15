@@ -385,6 +385,10 @@ def receive_call(
         found_requester = user_model._default_manager.get_by_natural_key(requester)
     except user_model.DoesNotExist:
         raise ArrivalError(UNKNOWN_REQUESTER) from None
+    if found_requester.get_username() != requester:
+        # A lookup that ignores case gives a name that differs from the one in
+        # the handle, and the gate would then refuse the forward.
+        raise ArrivalError(UNKNOWN_REQUESTER)
     allowed = found_agent.may_act_for(found_requester)
     found_tool = Tool.objects.filter(server=server, name=tool).first()
     if found_tool is None and allowed:
