@@ -16,7 +16,7 @@ import base64
 import os
 import re
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCMSIV
@@ -31,6 +31,8 @@ SECRET_SIZE = 32
 _PLAINTEXT_SIZE = CALL_ID_SIZE + 2 * DIGEST_SIZE + 8
 _RAW_SIZE = 1 + NONCE_SIZE + _PLAINTEXT_SIZE + 16
 _HANDLE_SIZE = (_RAW_SIZE * 4 + 2) // 3
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_LAST_SECOND = (datetime.max.replace(tzinfo=UTC) - _EPOCH) // timedelta(seconds=1)
 _ALPHABET = re.compile(rf"[A-Za-z0-9_-]{{{_HANDLE_SIZE}}}")
 
 
@@ -98,7 +100,8 @@ def seal(
         call_id: The call id of reststroke, 1 to 32 UTF-8 bytes, no U+0000.
         owner: The 32-byte owner digest.
         content: The 32-byte content digest.
-        deadline: An aware datetime, from 1970; it is rounded down to the second.
+        deadline: An aware datetime from 1970-01-01 to 9999-12-31 UTC; it is
+            rounded down to the second.
 
     Returns:
         The handle, 178 characters of base64url.
@@ -113,9 +116,9 @@ def seal(
         raise ValueError(f"A digest has {DIGEST_SIZE} bytes")
     if deadline.tzinfo is None:
         raise ValueError("The deadline needs a time zone")
-    seconds = int(deadline.timestamp() // 1)
-    if seconds < 0:
-        raise ValueError("The deadline is before 1970")
+    seconds = (deadline - _EPOCH) // timedelta(seconds=1)
+    if not 0 <= seconds <= _LAST_SECOND:
+        raise ValueError("The deadline is outside 1970-01-01 to 9999-12-31 UTC")
     plaintext = (
         raw_id.ljust(CALL_ID_SIZE, b"\0") + owner + content + seconds.to_bytes(8)
     )

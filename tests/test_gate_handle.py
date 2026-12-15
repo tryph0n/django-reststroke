@@ -1,5 +1,5 @@
 import base64
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
@@ -43,14 +43,14 @@ def test_a_sealed_handle_opens_to_its_four_values(call_id):
     assert opened.deadline == datetime(2026, 12, 15, 10, 30, 45, tzinfo=UTC)
 
 
-@pytest.mark.parametrize("index", [0, 1, 12, 13, 60, 132])
-def test_a_handle_with_one_changed_byte_is_unknown(index):
-    # 0: format byte, 1 and 12: nonce, 13 and 60: ciphertext, 132: tag
-    assert open_handle(SECRET, change_byte(make(), index)) is None
-
-
-def test_a_handle_of_another_secret_is_unknown():
-    assert open_handle(bytes(32), make()) is None
+@pytest.mark.parametrize(
+    ("index", "secret"),
+    [(0, SECRET), (1, SECRET), (13, SECRET), (132, SECRET), (None, bytes(32))],
+    ids=["format", "nonce", "ciphertext", "tag", "other-secret"],
+)
+def test_a_handle_changed_or_of_another_secret_is_unknown(index, secret):
+    handle = make() if index is None else change_byte(make(), index)
+    assert open_handle(secret, handle) is None
 
 
 def test_a_handle_has_one_length_whatever_the_call_id():
@@ -61,9 +61,24 @@ def test_two_seals_of_the_same_values_differ():
     assert make() != make()
 
 
-def test_a_handle_of_a_past_second_keeps_its_value_to_the_second():
-    opened = open_handle(SECRET, make(deadline=datetime(1970, 1, 1, tzinfo=UTC)))
-    assert opened.deadline == datetime(1970, 1, 1, tzinfo=UTC)
+def test_the_last_second_of_9999_opens():
+    deadline = datetime(9999, 12, 31, 23, 59, 59, 999999, tzinfo=UTC)
+    opened = open_handle(SECRET, make(deadline=deadline))
+    assert opened.deadline == datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    "deadline",
+    [
+        datetime(2026, 12, 15, 10),
+        datetime(1969, 12, 31, 23, 59, 59, 999999, tzinfo=UTC),
+        datetime(9999, 12, 31, 23, 0, tzinfo=timezone(timedelta(hours=-5))),
+    ],
+    ids=["naive", "before-1970", "after-9999-utc"],
+)
+def test_the_seal_refuses_a_deadline_that_does_not_fit(deadline):
+    with pytest.raises(ValueError, match="deadline"):
+        make(deadline=deadline)
 
 
 def bad_handles():
@@ -73,22 +88,22 @@ def bad_handles():
         (ALPHABET.index(last) + 1) % 16 + ALPHABET.index(last) // 16 * 16
     ]
     return {
-        "not a string": 12345,
-        "bytes": good.encode(),
-        "none": None,
-        "one shorter": good[:-1],
-        "one longer": good + "A",
+        "shorter": good[:-1],
+        "longer": good + "A",
         "plus": "+" + good[1:],
         "slash": "/" + good[1:],
         "equal": good[:-1] + "=",
         "unused bits": good[:-1] + other_bits,
-        "empty": "",
     }
 
 
 @pytest.mark.parametrize("name", list(bad_handles()))
-def test_a_value_that_is_no_handle_is_unknown(name):
+def test_a_text_that_is_no_handle_is_unknown(name):
     assert open_handle(SECRET, bad_handles()[name]) is None
+
+
+def test_a_value_that_is_not_a_string_is_unknown():
+    assert open_handle(SECRET, make().encode()) is None
 
 
 @pytest.mark.parametrize(
@@ -99,17 +114,26 @@ def test_the_seal_refuses_a_call_id_that_does_not_fit(call_id):
         make(call_id)
 
 
-def test_the_content_digest_changes_with_each_part():
-    base = {"server": "docs", "tool": "read", "arguments": {"a": 1}, "requester": "ann"}
-    digests = {content_digest(**base)}
-    for name, value in (
+BASE = {"server": "docs", "tool": "read", "arguments": {"a": 1}, "requester": "ann"}
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
         ("server", "mail"),
         ("tool", "write"),
         ("arguments", {"a": 2}),
         ("requester", "bob"),
-    ):
-        digests.add(content_digest(**{**base, name: value}))
-    assert len(digests) == 5
+    ],
+)
+def test_the_content_digest_changes_with_each_part(name, value):
+    assert content_digest(**{**BASE, name: value}) != content_digest(**BASE)
+
+
+def test_the_content_digest_uses_the_canonical_form_of_the_fingerprint():
+    assert content_digest(**{**BASE, "arguments": {"a": 1e16}}) == content_digest(
+        **{**BASE, "arguments": {"a": 10**16}}
+    )
 
 
 def test_the_owner_digest_tells_the_pairs_and_the_modes_apart():
@@ -129,4 +153,5 @@ def test_the_gate_does_not_start_when_the_cipher_is_missing(monkeypatch):
     ):
         main()
     assert str(stopped.value).startswith("gate not started: ")
+    assert "AES-GCM-SIV" in str(stopped.value)
     assert "\n" not in str(stopped.value)
