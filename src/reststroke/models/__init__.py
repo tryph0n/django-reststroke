@@ -12,6 +12,7 @@ surrogate: the code that saves text from the model or a tool handles them first.
 from reststroke.models.agents import Agent, AgentSession, AgentStateEntry
 from reststroke.models.base import AppendOnlyError
 from reststroke.models.calls import AuditEntry, Call, Decision
+from reststroke.models.notifications import NotificationChoice
 from reststroke.models.rights import (
     AgentToolRight,
     CallRight,
@@ -47,6 +48,7 @@ __all__ = [
     "DecisionRightEntry",
     "GroupMembershipEntry",
     "KindOfWork",
+    "NotificationChoice",
     "OwnCallRight",
     "PersonStatusEntry",
     "Rule",

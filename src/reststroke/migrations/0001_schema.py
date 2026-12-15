@@ -1053,6 +1053,41 @@ class Migration(migrations.Migration):
                 "ordering": ("created_at", "pk"),
             },
         ),
+        migrations.CreateModel(
+            name="NotificationChoice",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "every_event",
+                    models.BooleanField(default=False, verbose_name="every event"),
+                ),
+                (
+                    "events",
+                    models.JSONField(blank=True, default=list, verbose_name="events"),
+                ),
+                (
+                    "person",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="reststroke_notification_choice",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="person",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "notification choice",
+                "verbose_name_plural": "notification choices",
+            },
+        ),
         migrations.AddField(
             model_name="call",
             name="tool",

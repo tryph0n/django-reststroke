@@ -103,6 +103,8 @@ The signal {py:data}`reststroke.signals.call_refused` tells that a call ended wi
 
 The signal {py:data}`reststroke.signals.request_refused` tells that the arrival refused a request of a known gate before a call exists. It goes once, after the commit (at once outside a transaction; a host with `ATOMIC_REQUESTS` gets it when the request commits), for each error of the arrival after the check of the key of the gate: `unsupported_media_type`, `invalid_json`, `invalid_field`, `unknown_agent`, `invalid_character`, `unknown_requester` and `unknown_tool`. Its values are `code`, the code of the error that the gate gets (the error has no stored code), and `field`, the name of the key of the request for `invalid_field` and an empty text for the other codes. It gives no call identifier, since nothing is stored, and no value of the request: no key, no server, no tool name, no requester and no argument. It goes for none of these: a request with no key of a known gate (`unknown_gate`), an answer of Django (405, 400 for a large body, 500), the key check, the outcome and the tool routes, and a call that arrives. `RESTSTROKE_REFUSAL_SIGNAL = False` turns it off too, and a receiver that raises an error changes nothing: the gate gets the same answer and the other receivers still run. A receiver of this signal runs in the request of the gate: a receiver that does more work for some codes makes the answer slower for them, so move slow work out of it.
 
+Each person chooses the events that send them a message: "every event", or a list of events (a call that starts to wait, the reminder, each refusal code), which can be empty. A person who changed nothing wants a call that starts to wait, the reminder and the refusal at the deadline (`deadline_passed`), and no other refusal. The person sets their own choice on the page "Notifications" of the inbox, which each signed-in person opens from its tab, staff or not, and on the admin page "Notification choices", which each active staff person opens from the admin index with no permission on the model; a manager of a team ("Team managers" in the admin) also sets the choice of each member of the team, and an active superuser sets that of every person. Both pages list and offer only these persons (the inbox page shows each name with its hidden characters as visible escapes, 100 to a page, and answers "not found" for any other person), and nobody else can see or change another choice, also with the model permissions of the admin. A choice changes who gets a message and nothing else: no call, no right and no deadline, so when each person who may decide a call turned an event off, nobody is told and the call still gets "no" at its deadline. reststroke sends no message: the receiver asks {py:func}`reststroke.signals.persons_wanting` before it sends, and a receiver that does not ask sends to each person as before. The choice does not turn on an event that `RESTSTROKE_REFUSAL_SIGNAL = False` or `RESTSTROKE_REMINDER_SECONDS = 0` turned off, because no signal goes then.
+
 The receiver of `call_waiting` and `call_deadline_near` gets `call_id`, `server`, `tool` and `deadline`, and no argument and no text of the agent. {py:func}`reststroke.rights.deciders_of` gives the persons who may decide the call, read at that time from the check of the decision itself. An empty list means that only a superuser may decide.
 
 ```python
@@ -110,12 +112,13 @@ from django.core.mail import send_mail
 from django.dispatch import receiver
 
 from reststroke.rights import deciders_of
-from reststroke.signals import call_waiting
+from reststroke.signals import EVENT_CALL_WAITING, call_waiting, persons_wanting
 
 
 @receiver(call_waiting)
 def tell_the_deciders(sender, call_id, server, tool, deadline, **kwargs):
-    addresses = [user.email for user in deciders_of(call_id) if user.email]
+    wanted = persons_wanting(deciders_of(call_id), EVENT_CALL_WAITING)
+    addresses = [user.email for user in wanted if user.email]
     if addresses:
         send_mail(
             f"A call to {server}/{tool} waits for a decision",
@@ -127,7 +130,7 @@ def tell_the_deciders(sender, call_id, server, tool, deadline, **kwargs):
 
 Advice:
 
-- Send to the persons who may decide the call, as `deciders_of()` gives them.
+- Send to the persons who may decide the call, as `deciders_of()` gives them, and keep those whom `persons_wanting()` gives for the event.
 - Put no argument and no text of the agent in a message. They stay in the database ([Other paths of content](#other-paths-of-content)).
 - Move slow work out of the receiver. It runs in the request of the gate, before reststroke answers. The gate waits at most `time_limit` seconds (5 by default) and takes a timeout as "no", while reststroke keeps the call pending. Hand the message to a queue, or send it in a thread.
 - An error in a receiver changes nothing (also for `call_refused`: the call stays refused or expired, and the gate gets its answer): the call stays stored, the other receivers still run, and the error goes to the log `django.dispatch`.

@@ -1,10 +1,13 @@
 """The signals that tell a host that a call waits for a person, that its deadline is near, and that it ended with "no"."""
 
+from collections.abc import Iterable
+
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.dispatch import Signal
 
-from reststroke.models import Call
+from reststroke.models import Call, NotificationChoice
 
 call_waiting = Signal()
 """Sent when a call starts to wait for a person, after the commit.
@@ -156,3 +159,136 @@ def send_request_refused(code: str, field: str = "") -> None:
     transaction.on_commit(
         lambda: request_refused.send_robust(sender=Call, code=code, field=field)
     )
+
+
+EVENT_CALL_WAITING = "call_waiting"
+EVENT_DEADLINE_NEAR = "call_deadline_near"
+REFUSED_EVENT_PREFIX = "refused:"
+DEFAULT_EVENTS = frozenset(
+    {EVENT_CALL_WAITING, EVENT_DEADLINE_NEAR, REFUSED_EVENT_PREFIX + "deadline_passed"}
+)
+"""The events of a person who stored no choice (#505).
+
+A call that starts to wait, the reminder and the refusal at the deadline: the
+messages that the demo sent before the choice existed.
+"""
+
+
+def refused_event(code: str) -> str:
+    """Return the stored event name of a refusal with this code.
+
+    The name stays the same in later versions, because rows of the database
+    keep it.
+    """
+    return REFUSED_EVENT_PREFIX + code
+
+
+def refusal_codes() -> tuple[str, ...]:
+    """Return the codes that ``call_refused`` can give, in a fixed order.
+
+    This is the one list that the notification choices use, so a code that a
+    later change adds here becomes a choice. A test fails when a stored reason
+    code is neither in this list nor named there as no refusal. The codes of
+    ``request_refused`` are not choices: that signal comes before any call
+    exists, so no person may decide it.
+    """
+    from reststroke.calls.arrivals import (
+        ARGUMENTS_TOO_DEEP,
+        DAILY_LIMIT_REACHED,
+        INACTIVE_REQUESTER,
+        REQUESTER_NOT_ALLOWED,
+    )
+    from reststroke.calls.decisions import DEADLINE_PASSED, REFUSED_BY_PERSON
+    from reststroke.rights import (
+        DECLARATION_CHANGED,
+        NO_RIGHT_TO_DECIDE,
+        OWN_CALL_ABOVE_RIGHTS,
+        OWN_CALL_RESERVED,
+        REQUESTER_RIGHT_LOST,
+        TARGET_NOT_DECLARED,
+        TARGET_NOT_FOUND,
+        TARGET_NOT_VISIBLE,
+        TOOL_REMOVED,
+    )
+    from reststroke.rules.evaluation import REFUSED_BY_RULE, TOOL_TO_REVIEW
+    from reststroke.statuses import (
+        AGENT_DISABLED,
+        AGENT_KEY_CHANGED,
+        REQUESTER_LEFT_LIST,
+    )
+    from reststroke.utils.declaration import (
+        CHARACTER_NOT_ALLOWED,
+        MISSING_ARGUMENT,
+        TEXT_TOO_LONG,
+        UNEXPECTED_ARGUMENT,
+        UNKNOWN_TYPE,
+        UNSTORABLE_CHARACTER,
+        WRONG_TYPE,
+    )
+
+    return (
+        DEADLINE_PASSED,
+        REFUSED_BY_PERSON,
+        REFUSED_BY_RULE,
+        AGENT_DISABLED,
+        AGENT_KEY_CHANGED,
+        REQUESTER_NOT_ALLOWED,
+        REQUESTER_LEFT_LIST,
+        INACTIVE_REQUESTER,
+        DAILY_LIMIT_REACHED,
+        ARGUMENTS_TOO_DEEP,
+        UNSTORABLE_CHARACTER,
+        UNEXPECTED_ARGUMENT,
+        MISSING_ARGUMENT,
+        WRONG_TYPE,
+        UNKNOWN_TYPE,
+        TEXT_TOO_LONG,
+        CHARACTER_NOT_ALLOWED,
+        TARGET_NOT_VISIBLE,
+        TARGET_NOT_FOUND,
+        TARGET_NOT_DECLARED,
+        TOOL_REMOVED,
+        DECLARATION_CHANGED,
+        REQUESTER_RIGHT_LOST,
+        NO_RIGHT_TO_DECIDE,
+        OWN_CALL_RESERVED,
+        OWN_CALL_ABOVE_RIGHTS,
+        TOOL_TO_REVIEW,
+    )
+
+
+def persons_wanting(persons: Iterable[AbstractUser], event: str) -> list[AbstractUser]:
+    """Return the persons of the list who want the event, in the same order.
+
+    ``event`` is ``EVENT_CALL_WAITING``, ``EVENT_DEADLINE_NEAR`` or
+    ``refused_event(code)``. A person with a stored choice wants the event when
+    the choice is "every event" (also for an event that no list names) or names
+    it; a person with no stored choice wants it when it is in
+    ``DEFAULT_EVENTS``. A receiver of the host asks this function before it sends
+    a message: reststroke sends none, and a choice changes nothing else. One
+    query reads the choices, at each call: no cache, so a changed choice counts
+    at the next event.
+
+    Args:
+        persons: The candidates, for example ``reststroke.rights.deciders_of()``.
+        event: The stored name of the event.
+
+    Returns:
+        The users who want it.
+    """
+    people = list(persons)
+    stored = {
+        person_id: (every_event, events)
+        for person_id, every_event, events in NotificationChoice.objects.filter(
+            person__in=[person.pk for person in people]
+        ).values_list("person_id", "every_event", "events")
+    }
+    default = event in DEFAULT_EVENTS
+
+    def wants(person: AbstractUser) -> bool:
+        if person.pk not in stored:
+            return default
+        every_event, events = stored[person.pk]
+        return every_event or event in events
+
+    return [person for person in people if wants(person)]
