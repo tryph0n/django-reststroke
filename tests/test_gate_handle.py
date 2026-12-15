@@ -61,10 +61,19 @@ def test_two_seals_of_the_same_values_differ():
     assert make() != make()
 
 
-def test_the_last_second_of_9999_opens():
-    deadline = datetime(9999, 12, 31, 23, 59, 59, 999999, tzinfo=UTC)
-    opened = open_handle(SECRET, make(deadline=deadline))
-    assert opened.deadline == datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
+@pytest.mark.parametrize(
+    ("deadline", "opened"),
+    [
+        (datetime(1970, 1, 1, tzinfo=UTC), datetime(1970, 1, 1, tzinfo=UTC)),
+        (
+            datetime(9999, 12, 31, 23, 59, 59, 999999, tzinfo=UTC),
+            datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC),
+        ),
+    ],
+    ids=["first-second-of-1970", "last-second-of-9999"],
+)
+def test_a_deadline_at_a_limit_opens_to_its_second(deadline, opened):
+    assert open_handle(SECRET, make(deadline=deadline)).deadline == opened
 
 
 @pytest.mark.parametrize(
@@ -72,7 +81,7 @@ def test_the_last_second_of_9999_opens():
     [
         datetime(2026, 12, 15, 10),
         datetime(1969, 12, 31, 23, 59, 59, 999999, tzinfo=UTC),
-        datetime(9999, 12, 31, 23, 0, tzinfo=timezone(timedelta(hours=-5))),
+        datetime(9999, 12, 31, 19, 0, tzinfo=timezone(timedelta(hours=-5))),
     ],
     ids=["naive", "before-1970", "after-9999-utc"],
 )
@@ -155,3 +164,13 @@ def test_the_gate_does_not_start_when_the_cipher_is_missing(monkeypatch):
     assert str(stopped.value).startswith("gate not started: ")
     assert "AES-GCM-SIV" in str(stopped.value)
     assert "\n" not in str(stopped.value)
+
+
+@pytest.mark.parametrize(
+    ("owner", "content"),
+    [(bytes(31), CONTENT), (OWNER, bytes(33))],
+    ids=["owner-31", "content-33"],
+)
+def test_the_seal_refuses_a_digest_that_does_not_fit(owner, content):
+    with pytest.raises(ValueError, match="digest"):
+        seal(SECRET, call_id="1", owner=owner, content=content, deadline=DEADLINE)

@@ -150,5 +150,5 @@ def open_handle(secret: bytes, handle: object) -> OpenedHandle | None:
         call_id=plaintext[:id_end].rstrip(b"\0").decode(),
         owner_digest=plaintext[id_end:owner_end],
         content_digest=plaintext[owner_end:content_end],
-        deadline=datetime.fromtimestamp(int.from_bytes(plaintext[content_end:]), UTC),
+        deadline=_EPOCH + timedelta(seconds=int.from_bytes(plaintext[content_end:])),
     )
