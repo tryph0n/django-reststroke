@@ -130,11 +130,10 @@ def test_an_audit_entry_that_cannot_be_written_cancels_the_unknown_outcomes(
     assert outcomes.give_unknown_outcomes() == 1
 
 
-@pytest.mark.parametrize("decision", [Decision.Outcome.ACCEPTED])
-def test_a_call_that_is_not_forwarded_takes_no_outcome(gate, tool, decision):
+def test_a_call_that_is_not_forwarded_takes_no_outcome(gate, tool):
     decider = person("decider", tool)
     call = arrive(gate)
-    decide(call, decider, decision, fingerprint=call.fingerprint)
+    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
     call.refresh_from_db()
     status = call.status
 
