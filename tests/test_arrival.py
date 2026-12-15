@@ -282,7 +282,14 @@ def test_a_person_accepts_and_the_gate_gets_yes(gate, known, decider):
 
     assert response.status_code == 200
     assert response["Content-Type"] == "application/json"
-    assert response.json() == {"call": str(call.pk), "answer": "yes"}
+    assert response.json() == {
+        "call": str(call.pk),
+        "answer": "yes",
+        "server": "docs",
+        "tool": "search",
+        "arguments": json.loads(json.dumps(FULL_BODY["arguments"])),
+        "requester": "requester",
+    }
 
 
 @pytest.mark.parametrize("reason", ["reason-7f3a"])
