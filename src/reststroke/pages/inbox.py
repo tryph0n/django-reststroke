@@ -452,9 +452,9 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
     the count costs no query. The tab "Calls to decide" shows only to a person
     who may decide the calls to at least one tool: any other person has no call
     to decide. The tab "Decided" shows to the same people, and the tab "Calls in
-    my name" and the tab "My rules" to every person. The tab "Decision counts" shows
-    only to a person for whom ``counts_visible()`` is true. Later pages add their
-    tabs here.
+    my name", the tab "My rules" and the tab "Notifications" to every person. The
+    tab "Decision counts" shows only to a person for whom ``counts_visible()`` is
+    true. Later pages add their tabs here.
 
     Args:
         user: The logged-in person.
