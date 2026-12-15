@@ -6,7 +6,7 @@ An item is public when the README, a page of this site or an ADR tells a host, a
 
 ## Settings
 
-The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTSTROKE_OUTCOME_SECONDS`, `RESTSTROKE_REMINDER_SECONDS`, `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`, `RESTSTROKE_TARGET_VISIBILITY` and `RESTSTROKE_DECISION_COUNTS`: see [Settings](settings.md).
+The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTSTROKE_OUTCOME_SECONDS`, `RESTSTROKE_REMINDER_SECONDS`, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`, `RESTSTROKE_TARGET_VISIBILITY` and `RESTSTROKE_DECISION_COUNTS`: see [Settings](settings.md).
 
 ## Commands
 
@@ -27,6 +27,7 @@ The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTS
 
 - `reststroke.signals.call_waiting`, the signal that a call starts to wait for a person, with its values `call_id`, `server`, `tool` and `deadline`: see {py:data}`reststroke.signals.call_waiting` and [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 - `reststroke.signals.call_deadline_near`, the signal that a call that waits for a person is near its deadline, sent once by `expire_calls`, with the same values: see {py:data}`reststroke.signals.call_deadline_near` and [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+- `reststroke.signals.call_refused`, the signal that a call ends with "no", sent after the commit by `expire_calls` for each call that expires, with the values `call_id`, `server`, `tool` and `code` (`deadline_passed`) and no argument value and no text of the agent; the setting `RESTSTROKE_REFUSAL_SIGNAL = False` turns it off: see {py:data}`reststroke.signals.call_refused` and [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 - `reststroke.rights.deciders_of()`, the persons who may decide a call: see {py:func}`reststroke.rights.deciders_of`.
 
 For the use of the first two, see [Run the gate and add an agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent).
