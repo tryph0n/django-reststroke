@@ -150,12 +150,14 @@ def test_the_setting_false_turns_the_signal_off(known, received, commit, setting
     assert received == []
 
 
-def test_an_error_in_a_transaction_that_rolls_back_sends_nothing(known, received):
+def test_an_error_in_a_transaction_that_rolls_back_sends_nothing(
+    known, received, commit
+):
 
     class Rollback(Exception):
         pass
 
-    with pytest.raises(Rollback), transaction.atomic():
+    with commit(), pytest.raises(Rollback), transaction.atomic():
         post_arrival(tool=SECRET)
         raise Rollback
 

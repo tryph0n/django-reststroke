@@ -77,15 +77,6 @@ def test_an_expiry_with_no_decider_goes_to_the_demo_recipients(late_call, expire
     assert str(late_call.pk) in mail.outbox[0].body
 
 
-def test_with_the_setting_off_the_expiry_sends_no_email(late_call, expire, settings):
-    settings.RESTSTROKE_REFUSAL_SIGNAL = False
-    person("bob", late_call.tool, email="bob@entreprise.example")
-
-    expire()
-
-    assert mail.outbox == []
-
-
 def test_a_refusal_that_is_not_the_deadline_sends_no_email(
     late_call, django_capture_on_commit_callbacks
 ):
