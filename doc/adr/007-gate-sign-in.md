@@ -77,12 +77,12 @@ Before this ADR, the agent names the requester of each call, and no token proves
 
 ### The handle
 
-- A waiting call is kept under a handle, and bound to the hash of the agent key and to the pair `iss` and `sub` of its token (`KeptCall.user`, `PendingStore.take`, `src/reststroke/gate/pending.py`). A come back with the key of the call and another user gets `unknown_handle`, and changes nothing. The check comes before the check of a handle in use, so it gets `unknown_handle` also while a first come back runs, never `pending`.
+- The gate keeps no waiting call: the handle of a call holds the owner digest, a digest of the hash of the agent key and of the pair `iss` and `sub` of the token (`owner_digest`, `src/reststroke/gate/handle.py`; [ADR-004](004-gate-interface.md), "The handle of the gate"). A come back with the key of the call and another user gets `unknown_handle`, and changes nothing. The check comes before the check of the deadline, so another user learns nothing, not even that the deadline has passed.
 - A token that the agent program refreshed, with the same pair, gets the call.
 - Reasons:
   - All the users of one agent program share its agent key, so the key alone does not say who may take a call.
-  - The pair is kept, not the token, because a call can wait up to the deadline, a day by default (`RESTSTROKE_DEADLINE_SECONDS`), and the program refreshes its token meanwhile.
-  - Another user must not learn that a call is held, so the answer is the one for a handle that the gate does not hold.
+  - The digest holds the pair, not the token, because a call can wait up to the deadline, a day by default (`RESTSTROKE_DEADLINE_SECONDS`), and the program refreshes its token meanwhile.
+  - Another user must learn nothing about the call, so the answer is the one for a handle that does not open.
 
 ### No token passed on
 
@@ -112,12 +112,12 @@ Before this ADR, the agent names the requester of each call, and no token proves
 
 - A host that turns the mode on asks the team of its authorization server for the items in [Run the gate and add an agent](../how-to/gate-and-agent.md), step 12, and changes its agent programs so that they send the token in the header.
 - The limits of the mode (no revocation check, the authorization server down, a removed signing key, plain HTTP) are in the [Security model](../explanation/security-model.md).
-- A restart of the gate loses the handles, as in ADR-004, and the users come back with a new call.
+- A restart of the gate keeps the handles when the gate reads the same handle secret, as in ADR-004, so the users come back with the same handle.
 - The agent key must still be made and kept, and `requester` in the `_meta` is not required.
 
 ## Evidence
 
-- Code: `src/reststroke/gate/config.py` (`SignInConfig`, `_sign_in`), `src/reststroke/gate/sign_in.py` (`SignInVerifier`, `signed_in`, `sign_in_provider`), `src/reststroke/gate/agent_key.py` (`http_middleware`), `src/reststroke/gate/server.py` (`GateMiddleware`, `reststroke_answer`), `src/reststroke/gate/pending.py` (`KeptCall`, `PendingStore.take`), `src/reststroke/calls/arrivals.py` (`requester_proven`).
+- Code: `src/reststroke/gate/config.py` (`SignInConfig`, `_sign_in`), `src/reststroke/gate/sign_in.py` (`SignInVerifier`, `signed_in`, `sign_in_provider`), `src/reststroke/gate/agent_key.py` (`http_middleware`), `src/reststroke/gate/server.py` (`GateMiddleware`, `reststroke_answer`), `src/reststroke/gate/handle.py` (`owner_digest`), `src/reststroke/calls/arrivals.py` (`requester_proven`).
 - Tests: `tests/gate/test_gate_sign_in.py` (each refused token, the failed fetch of the keys, the metadata), `tests/gate/test_gate_sign_in_identity.py` (the requester from the token, the handle bound to the user), `tests/test_gate_config.py` (the table, `scopes`, `resource_url`), `tests/test_requester_proof.py` (the proof on the call and the screens).
 - Runs: `scripts/demo_sign_in.sh` and the CI job "Demo sign-in mode" (a token with a user that has an account, one with a user that has none, and no token).
 - Issues: #368, #369, #370, #371, #372, #373, #374, #378, #380, #438.
