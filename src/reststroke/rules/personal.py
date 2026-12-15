@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Q, QuerySet
 
 from reststroke.models import Call, Rule, RuleText, Tool, WaitingRuleText
+from reststroke.right_entries import acting_as
 from reststroke.rights import can_write_rules, decision_refusal
 
 
@@ -132,5 +133,6 @@ def remove_personal_rule(rule_id: int, person: AbstractUser) -> bool:
         )
         if rule is None or not may_remove_personal_rule(person, rule):
             return False
-        rule.delete()
+        with acting_as(person):
+            rule.delete()
         return True

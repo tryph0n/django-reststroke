@@ -1477,6 +1477,63 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.CreateModel(
+            name="RuleRemoval",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="time"
+                    ),
+                ),
+                ("rule", models.CharField(max_length=255, verbose_name="rule")),
+                (
+                    "rule_version",
+                    models.PositiveIntegerField(
+                        blank=True, null=True, verbose_name="rule version"
+                    ),
+                ),
+                (
+                    "server_name",
+                    models.CharField(max_length=255, verbose_name="server"),
+                ),
+                ("tool_name", models.CharField(max_length=255, verbose_name="name")),
+                (
+                    "actor",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_rule_removals",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="person who removed",
+                    ),
+                ),
+                (
+                    "person",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="reststroke_removed_personal_rules",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="person covered",
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "rule removal",
+                "verbose_name_plural": "rule removals",
+                "ordering": ("created_at", "pk"),
+            },
+        ),
+        migrations.CreateModel(
             name="AgentStateEntry",
             fields=[
                 (
