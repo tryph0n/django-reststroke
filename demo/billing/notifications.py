@@ -5,9 +5,9 @@ one of ``call_deadline_near`` (the reminder) and two of ``call_refused`` (the
 call expired at its deadline, and each other refusal), connected in
 ``BillingConfig.ready()``. Each one that emails the persons who may decide the
 call sends only to those who want the event
-(``reststroke.signals.persons_wanting()``). An email leaves the system, so each message holds
-only data of reststroke (the server, the tool, the deadline) and the link to the
-decision view of the call: no argument value and no text of the agent. The demo
+(``reststroke.signals.persons_wanting()``). An email leaves the system, so each
+message holds only data of reststroke (the server, the tool, the deadline) and
+the link to the decision view of the call: no argument value and no text of the agent. The demo
 uses the console backend, so the email appears in the terminal of the server.
 """
 

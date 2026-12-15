@@ -18,10 +18,7 @@ from reststroke.signals import (
 pytestmark = pytest.mark.django_db
 
 SECRET = "argument-secret-7f3a"
-EVENTS = {
-    "call_waiting": call_waiting,
-    "call_deadline_near": call_deadline_near,
-}
+SIGNALS = {"call_waiting": call_waiting, "call_deadline_near": call_deadline_near}
 
 
 @pytest.fixture
@@ -44,23 +41,38 @@ def refuse(call, code, commit):
         send_call_refused(call, code)
 
 
-@pytest.mark.parametrize("event", ["call_waiting", "call_deadline_near"])
+@pytest.mark.parametrize(
+    "event", ["call_waiting", "call_deadline_near", "deadline_passed"]
+)
 def test_a_decider_who_turned_the_event_off_gets_no_email_and_the_others_do(
     call, event
 ):
     bob = person("bob", call.tool, email="bob@entreprise.example")
     dave = person("dave", call.tool, email="dave@entreprise.example")
     NotificationChoice.objects.create(person=bob, events=[])
+    values = {
+        "call_id": str(call.pk),
+        "server": call.tool.server,
+        "tool": call.tool.name,
+    }
 
-    EVENTS[event].send(
-        sender=Call,
-        call_id=str(call.pk),
-        server=call.tool.server,
-        tool=call.tool.name,
-        deadline=call.deadline,
-    )
+    if event == "deadline_passed":
+        call_refused.send(sender=Call, code=event, **values)
+    else:
+        SIGNALS[event].send(sender=Call, deadline=call.deadline, **values)
 
     assert [m.to for m in mail.outbox] == [[dave.email]]
+
+
+def test_every_event_gets_one_email_for_the_refusal_at_the_deadline_not_two(
+    call, django_capture_on_commit_callbacks
+):
+    bob = person("bob", call.tool, email="bob@entreprise.example")
+    NotificationChoice.objects.create(person=bob, every_event=True)
+
+    refuse(call, "deadline_passed", django_capture_on_commit_callbacks)
+
+    assert [m.to for m in mail.outbox] == [[bob.email]]
 
 
 def test_a_decider_who_chose_the_refusal_code_gets_one_email_without_secrets(
