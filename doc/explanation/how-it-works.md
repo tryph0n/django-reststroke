@@ -30,7 +30,7 @@ When several rules apply to a call, the strictest wins: "refuse" first, then a r
 
 ## The exact call, at most once
 
-What the person accepted is what goes out, at most once. reststroke keeps the fingerprint of the call that the person accepted. The gate sends that exact call to its tool at most once, and a call that changed after the acceptance does not go out: it waits again, and a person can only refuse it.
+What the person accepted is what goes out, at most once. reststroke keeps the fingerprint of the call that the person accepted. The gate sends that exact call to its tool at most once, and a call that changed after the acceptance does not go out. When its server, tool, arguments or requester changed, the gate finds it at the come back, because the handle holds a digest of them: the agent gets `call_changed`, and the call stays accepted. When another value that the person saw changed (the message, the justification, the evidence or the deadline), or the call changed between this check and the forward, reststroke finds it at the forward: the call waits again, and a person can only refuse it.
 
 The fingerprint is a SHA-256 digest of the call. Before the gate sends an accepted call, reststroke compares the fingerprints and checks the rights of the requester again, in one transaction under a row lock. When the tool server does not answer, the gate does not send the call again, because the call may have run or not, and a second send would be an action that no person accepted. The call then gets the outcome "unknown" after a delay.
 
