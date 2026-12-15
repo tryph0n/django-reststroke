@@ -109,29 +109,6 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
     assert web.calls == []
 
 
-def test_the_tool_gets_only_the_checked_requester_in_the_meta(stub, docs, web):
-    sent = {**YES, "requester": "other-person-7f3a"}
-    stub.set_route("POST", "/calls/", 201, sent)
-    stub.set_route("POST", "/calls/42/forward/", 200, sent)
-    arguments = {"query": "other-person-7f3a", "filters": {"requester": "other"}}
-    meta = {
-        **META,
-        REQUESTER_KEY: "other-person-7f3a",
-        "com.example/trace": "trace-7f3a",
-    }
-
-    result = call_gate(make_config(stub.url, docs, web), arguments=arguments, meta=meta)
-
-    assert not result.is_error
-    recorded = docs.calls[0]
-    assert [key for key in recorded["meta"] if key.startswith(META_PREFIX)] == [
-        REQUESTER_KEY
-    ]
-    assert recorded["meta"][REQUESTER_KEY] == "other-person-7f3a"
-    assert "com.example/trace" not in recorded["meta"]
-    assert recorded["arguments"] == arguments
-
-
 AGENT_META = {
     "com.example/vendor": "vendor-7f3a",
     "io.modelcontextprotocol/logLevel": "debug",

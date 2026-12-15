@@ -150,10 +150,13 @@ def test_no_on_forward_gives_the_reason(stub, docs, web, moment):
 
 
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])
+@pytest.mark.parametrize(
+    "given", ["other-person-7f3a", "\ud800"], ids=["name", "lone-surrogate"]
+)
 def test_a_yes_on_the_forward_with_another_requester_is_call_changed(
-    stub, docs, web, moment, caplog
+    stub, docs, web, moment, given, caplog
 ):
-    other = {**YES, "requester": "other-person-7f3a"}
+    other = {**YES, "requester": given}
     stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, ACCEPTED)
     stub.set_route("POST", "/calls/42/forward/", 200, other)
@@ -166,7 +169,7 @@ def test_a_yes_on_the_forward_with_another_requester_is_call_changed(
     assert agent_text(result) == {"answer": "no", "error": "call_changed"}
     assert tool_calls(docs, web) == []
     assert "call 42" in caplog.text
-    assert "other-person-7f3a" not in caplog.text
+    assert given not in caplog.text
 
 
 def test_a_failed_forward_request_at_the_arrival_is_no_answer(stub, docs, web):

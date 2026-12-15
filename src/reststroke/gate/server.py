@@ -429,7 +429,7 @@ def _check_requester(call_id: str, checked: str, given: str) -> None:
     means that the call changed. The tool gets nothing; the log names the call
     and no name.
     """
-    if not hmac.compare_digest(checked.encode(), given.encode()):
+    if checked != given:
         logger.warning(
             "the forward of call %s names another requester than the one checked, "
             "so the gate runs nothing: code=%s",

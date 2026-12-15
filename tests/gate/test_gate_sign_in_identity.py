@@ -18,7 +18,12 @@ from test_gate_sign_in import (
 )
 
 from reststroke.gate.agent_key import http_middleware
-from reststroke.gate.server import META_PREFIX, build_gate, host_check_options
+from reststroke.gate.server import (
+    META_PREFIX,
+    REQUESTER_KEY,
+    build_gate,
+    host_check_options,
+)
 
 AGENT_KEY = "agent-key-7f3a"
 OTHER_AGENT_KEY = "other-agent-key-7f3a"
@@ -199,6 +204,7 @@ def test_a_come_back_of_another_user_or_agent_key_is_unknown_and_changes_nothing
     assert refusal_of(other_key) == {"answer": "no", "error": "unknown_handle"}
     assert not tool_result(first_user)["isError"]
     assert len(forwarded(docs)) == 1
+    assert forwarded(docs)[0]["meta"][REQUESTER_KEY] == "alice"
 
 
 def test_a_refreshed_token_of_the_same_user_gets_the_call(keys, idp, stub, docs, web):
