@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AbstractUser
 from django.core.paginator import Paginator
@@ -45,6 +46,7 @@ from reststroke.pages.decision_view import (
     closing_decision,
     decided_by_text,
 )
+from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import reason_label
 from reststroke.pages.team_counts import (
     PeriodForm,
@@ -59,6 +61,7 @@ from reststroke.rights import (
     can_decide_any,
     decision_refusal,
     may_stop_agent,
+    persons_with_choices_for,
 )
 from reststroke.rules.personal import (
     offers_personal_rule,
@@ -489,6 +492,13 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
             current=current == "reststroke_inbox:rules",
         )
     )
+    tabs.append(
+        InboxTab(
+            label=gettext("Notifications"),
+            url=reverse("reststroke_inbox:notifications"),
+            current=current == "reststroke_inbox:notifications",
+        )
+    )
     if counts_visible(user):
         tabs.append(
             InboxTab(
@@ -760,6 +770,91 @@ def team_counts(request: HttpRequest) -> HttpResponse:
             "page": page,
             "query": query,
             "period": period,
+            "tabs": tabs,
+        },
+    )
+
+
+@dataclass(frozen=True)
+class ChoosablePerson:
+    """One person in the list of the persons whose choice the reader may set.
+
+    Attributes:
+        name: The user name, with each hidden character shown as a visible escape.
+        url: The page of the choice of the person.
+    """
+
+    name: str
+    url: str
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def notification_choices(
+    request: HttpRequest, person_id: int | None = None
+) -> HttpResponse:
+    """Show the notification choice of a person, and store it on a POST.
+
+    Without ``person_id`` the page is the reader's own. With one, it is the
+    person of the URL, only when ``persons_with_choices_for()`` gives them to the
+    reader; any other id, and none that exists, gets the not-found response (see
+    ``_not_found()``), on a GET and on a POST, so the page does not show that
+    the person exists. The rule is read again at each request, so a reader who
+    lost a team between the page and the save changes nothing for its members.
+    A reader to whom the rule gives other persons also sees their list, with
+    ``ROWS_PER_PAGE`` rows on a page.
+
+    Args:
+        request: The request of a logged-in person. ``page`` gives the page of
+            the list of persons, and a wrong value gives the nearest page.
+        person_id: The pk of the person whose choice is set, or None for the
+            reader.
+    """
+    allowed = persons_with_choices_for(request.user)
+    target_id = request.user.pk if person_id is None else person_id
+    target = allowed.filter(pk=target_id).first()
+    if target is None:
+        return _not_found(request)
+    own = target.pk == request.user.pk
+    page_url = (
+        reverse("reststroke_inbox:notifications")
+        if own
+        else reverse("reststroke_inbox:person_notifications", args=[target.pk])
+    )
+    if request.method == "POST":
+        form = NotificationChoiceForm(target, request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, gettext("The notification choice is saved."))
+            return HttpResponseRedirect(page_url)
+    else:
+        form = NotificationChoiceForm(target)
+    others = allowed.exclude(pk=request.user.pk).order_by(
+        get_user_model().USERNAME_FIELD, "pk"
+    )
+    page = Paginator(others, ROWS_PER_PAGE).get_page(request.GET.get("page"))
+    persons = [
+        ChoosablePerson(
+            name=show_hidden(other.get_username()),
+            url=reverse("reststroke_inbox:person_notifications", args=[other.pk]),
+        )
+        for other in page
+    ]
+    tabs = inbox_tabs(
+        request.user,
+        "reststroke_inbox:notifications",
+        len(decidable_calls(request.user)),
+    )
+    return render(
+        request,
+        "reststroke/inbox/notifications.html",
+        {
+            "form": form,
+            "action": page_url,
+            "own": own,
+            "person_name": show_hidden(target.get_username()),
+            "persons": persons,
+            "page": page,
             "tabs": tabs,
         },
     )

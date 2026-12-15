@@ -1,0 +1,33 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Notifications" %}{% endblock %}
+{% block content %}
+<h1 id="notifications-title">{% translate "Notifications" %}</h1>
+<p>{% translate "The events that send a message to a person who may decide a call. A choice changes who gets a message and nothing else: no call, no right and no deadline." %}</p>
+{% if own %}
+<h2>{% translate "Your choice" %}</h2>
+{% else %}
+<h2>{% blocktranslate with name=person_name %}Choice of {{ name }}{% endblocktranslate %}</h2>
+{% endif %}
+<form method="post" action="{{ action }}">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <p>{{ form.every_event }} <label for="{{ form.every_event.id_for_label }}">{{ form.every_event.label }}</label></p>
+  <fieldset>
+    <legend>{% translate "Or only these events" %}</legend>
+    {% for box in form.event_fields %}
+    <p>{{ box }} <label for="{{ box.id_for_label }}">{{ box.label }}</label></p>
+    {% endfor %}
+  </fieldset>
+  <input type="submit" class="reststroke-button" value="{% translate "Save the choice" %}">
+</form>
+{% if persons %}
+<h2 id="persons-title">{% translate "Other persons" %}</h2>
+<ul aria-labelledby="persons-title">
+  {% for other in persons %}
+  <li><a href="{{ other.url }}">{{ other.name }}</a></li>
+  {% endfor %}
+</ul>
+{% include "reststroke/inbox/_pages.html" %}
+{% endif %}
+{% endblock %}

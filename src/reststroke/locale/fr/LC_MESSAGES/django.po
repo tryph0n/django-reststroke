@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 09:11+0000\n"
+"POT-Creation-Date: 2026-12-15 10:12+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -908,8 +908,14 @@ msgstr "Appels à mon nom"
 msgid "My rules"
 msgstr "Mes règles"
 
+msgid "Notifications"
+msgstr "Notifications"
+
 msgid "Decision counts"
 msgstr "Décisions par personne"
+
+msgid "The notification choice is saved."
+msgstr "Le choix de notification est enregistré."
 
 msgid "The rule is removed. Your next calls to this tool wait for a person."
 msgstr ""
@@ -1481,6 +1487,31 @@ msgstr "motif du refus"
 
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous désigne comme demandeur."
+
+msgid ""
+"The events that send a message to a person who may decide a call. A choice "
+"changes who gets a message and nothing else: no call, no right and no "
+"deadline."
+msgstr ""
+"Les événements qui envoient un message à une personne qui peut décider un "
+"appel. Un choix change qui reçoit un message et rien d'autre : ni appel, ni "
+"droit, ni délai."
+
+msgid "Your choice"
+msgstr "Votre choix"
+
+#, python-format
+msgid "Choice of %(name)s"
+msgstr "Choix de %(name)s"
+
+msgid "Or only these events"
+msgstr "Ou seulement ces événements"
+
+msgid "Save the choice"
+msgstr "Enregistrer le choix"
+
+msgid "Other persons"
+msgstr "Autres personnes"
 
 msgid ""
 "The rules that you made with the box \"Do not ask me again\". A rule decides "
