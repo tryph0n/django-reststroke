@@ -354,6 +354,10 @@ def decision_fact(user: AbstractUser, call: Call) -> str | None:
 def deciders_of(call_id: str) -> list[AbstractUser]:
     """Return the persons who may decide the call, as of now.
 
+    It checks no status: for a call that no longer waits, such as one that
+    ``expire_calls`` expired, it gives the persons with the right to decide its
+    tool now.
+
     They are the active members of the groups with a ``DecisionRight`` on the
     tool of the call, except a requester whom ``decision_refusal()`` bars from
     their own call. A superuser counts only as a member of such a group: the
@@ -363,7 +367,8 @@ def deciders_of(call_id: str) -> list[AbstractUser]:
     is the one of the decision.
 
     Args:
-        call_id: The identifier of the call, as ``call_waiting`` gives it.
+        call_id: The identifier of the call, as ``call_waiting`` or
+            ``call_refused`` gives it.
 
     Returns:
         The users, in the order of their keys.

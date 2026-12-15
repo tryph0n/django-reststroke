@@ -1,6 +1,8 @@
 """The scheduled command that ends the calls whose time is over (#183, #185).
 
-It expires the pending calls past their deadline, and gives the outcome
+It expires the pending calls past their deadline (each sends the signal
+``call_refused`` with the code ``deadline_passed``, unless
+``RESTSTROKE_REFUSAL_SIGNAL`` is ``False``), and gives the outcome
 "unknown" to the forwarded calls that got no report from the gate within the
 delay. Then it sends one reminder (the signal ``call_deadline_near``) for each
 pending call near its deadline: when half of its waiting time has passed, or,
@@ -24,7 +26,8 @@ class Command(BaseCommand):
     """Expire the calls past their deadline, close the late outcomes, remind."""
 
     help = (
-        "Move the pending calls past their deadline to the status expired, give "
+        "Move the pending calls past their deadline to the status expired (each "
+        "sends the signal call_refused, unless RESTSTROKE_REFUSAL_SIGNAL is False), give "
         'the outcome "unknown" to the forwarded calls with no report within the '
         "delay, then send the reminder for each pending call near its deadline (at half "
         "of its waiting time, or RESTSTROKE_REMINDER_SECONDS before it)."
