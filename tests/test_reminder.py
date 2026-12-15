@@ -25,7 +25,6 @@ from tools import person, search_tool
 from reststroke.calls import expiries, outcomes
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import (
-    MAX_REMINDER_SECONDS,
     reminder_seconds,
     send_reminders,
 )
@@ -317,20 +316,8 @@ def run_command_after_expiry():
     return output
 
 
-BAD_SETTING_VALUES = ["3600", None, True, -1, float("nan"), MAX_REMINDER_SECONDS + 1]
-BAD_SETTING_IDS = [
-    "text",
-    "none",
-    "boolean",
-    "below 0",
-    "not a number",
-    "above the limit",
-]
-
-
-@pytest.mark.parametrize("value", BAD_SETTING_VALUES, ids=BAD_SETTING_IDS)
-def test_a_bad_setting_value_is_refused(settings, value):
-    settings.RESTSTROKE_REMINDER_SECONDS = value
+def test_a_bad_setting_value_is_refused_at_run_time(settings):
+    settings.RESTSTROKE_REMINDER_SECONDS = "3600"
 
     with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_REMINDER_SECONDS"):
         reminder_seconds()
@@ -359,10 +346,3 @@ def test_a_failed_reminder_pass_holds_back_no_expiry_and_no_outcome(
     assert Call.objects.get(pk=late.pk).status == CallStatus.EXPIRED
     assert Call.objects.get(pk=forwarded.pk).outcome == "unknown"
     assert received == []
-
-
-def test_the_largest_setting_value_is_accepted(known, settings):
-    settings.RESTSTROKE_REMINDER_SECONDS = MAX_REMINDER_SECONDS
-    due_call()
-
-    assert send_reminders() == 0

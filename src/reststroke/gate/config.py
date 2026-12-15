@@ -25,7 +25,9 @@ Format::
 ``reststroke_url`` is the prefix where the host includes ``reststroke.urls``.
 ``reststroke_key_file`` is the file that holds the key of the gate, which the
 gate sends to reststroke in each request (ADR-004, "The identity of the gate").
-``time_limit`` (seconds), ``host``, ``port`` and ``allowed_hosts`` are
+``time_limit`` (seconds: a finite number above 0, with no ceiling; ``nan``,
+``inf``, a negative number, a boolean, a text and an integer too large for a
+float stop the gate at start), ``host``, ``port`` and ``allowed_hosts`` are
 optional; the values above are the defaults. ``allowed_hosts`` lists the host
 names that an agent or a proxy puts in the Host header, besides 127.0.0.1,
 ``localhost``, ``::1`` and the local address of the connection, which the gate
@@ -100,6 +102,7 @@ HTTPS for the authorization server, and plain HTTP is for one machine only.
 """
 
 import logging
+import math
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -111,6 +114,8 @@ logger = logging.getLogger(__name__)
 # The path that the gate serves the MCP endpoint at; a sign-in resource_url ends
 # with it.
 MCP_SUFFIX = "/mcp"
+
+TIME_LIMIT_MESSAGE = "config: 'time_limit' must be a finite positive number of seconds"
 
 # An entry of allowed_hosts: the check of the Host header reads it as a pattern
 # (fnmatch), so no "*", "?" or "[", and a blank entry or one that starts with a
@@ -325,12 +330,14 @@ def load_config(path: str | Path) -> GateConfig:
     reststroke_key = read_key(config_path.parent / str(reststroke_key_file))
     defaults = GateConfig(reststroke_url="", reststroke_key="")
     time_limit = data.get("time_limit", defaults.time_limit)
-    if (
-        not isinstance(time_limit, int | float)
-        or isinstance(time_limit, bool)
-        or time_limit <= 0
-    ):
-        raise ConfigError("config: 'time_limit' must be a positive number")
+    if not isinstance(time_limit, int | float) or isinstance(time_limit, bool):
+        raise ConfigError(TIME_LIMIT_MESSAGE)
+    try:
+        time_limit = float(time_limit)
+    except OverflowError:
+        raise ConfigError(TIME_LIMIT_MESSAGE) from None
+    if not math.isfinite(time_limit) or time_limit <= 0:
+        raise ConfigError(TIME_LIMIT_MESSAGE)
     host = data.get("host", defaults.host)
     if not isinstance(host, str) or not host:
         raise ConfigError("config: 'host' must be a non-empty str")
@@ -362,7 +369,7 @@ def load_config(path: str | Path) -> GateConfig:
     return GateConfig(
         reststroke_url=str(reststroke_url),
         reststroke_key=reststroke_key,
-        time_limit=float(time_limit),
+        time_limit=time_limit,
         host=host,
         port=port,
         allowed_hosts=tuple(allowed_hosts),
