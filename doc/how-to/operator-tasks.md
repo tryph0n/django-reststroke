@@ -107,7 +107,7 @@ Whoever holds the handle secret and an agent key can make handles for the calls 
 
 If the agent key leaked too, also follow [a leaked agent key](#a-leaked-agent-key).
 
-What the agent and the persons who decide see: the same as after a restore (below). Each agent that comes back with an old handle gets `unknown_handle` and sends its call again. The old call stays in the inbox until its deadline, the call that the agent sends again is a new call next to it, and a call that they accept after the restart does not run through the gate: they decide the new call.
+What the agent and the persons who decide see: the same as after a restore (below). Each agent that comes back with an old handle gets `unknown_handle` and sends its call again. An old call that still waits stays in the inbox until its deadline, and an old call already accepted stays accepted and never runs through the gate. The call that the agent sends again is a new call next to it, and a call that they accept after the restart does not run through the gate: they decide the new call.
 
 ## A restore of the database
 
@@ -126,6 +126,6 @@ At each restore, whatever the changes after the backup point:
 
 A failover to a standby server that lost committed transactions counts as a restore, because the effect is the same: "PostgreSQL streaming replication is asynchronous by default." and "If the primary server crashes then some transactions that were committed may not have been replicated to the standby server, causing data loss." ([PostgreSQL 16, synchronous replication](https://www.postgresql.org/docs/16/warm-standby.html#SYNCHRONOUS-REPLICATION)). So does a restart after a crash with `synchronous_commit` set to `off`: "an operating system or database crash might result in some recent allegedly-committed transactions being lost" ([PostgreSQL 16, write ahead log settings](https://www.postgresql.org/docs/16/runtime-config-wal.html)).
 
-What the agent and the persons who decide see: each agent that comes back with a handle of the old secret gets `unknown_handle` for the calls that waited, and sends them again. The old call, if the restore brings it back, stays in the inbox until its deadline; a call that a person accepts after step 3 does not run through the gate, so they decide the new call. The guide is the only guard: a host that skips step 3 lets an old handle run a call a second time.
+What the agent and the persons who decide see: each agent that comes back with a handle of the old secret gets `unknown_handle` for the calls that waited, and sends them again. An old call that the restore brings back stays in the inbox until its deadline if it still waits, and stays accepted and never runs through the gate if it was accepted; a call that a person accepts after step 3 does not run through the gate, so they decide the new call. The guide is the only guard: a host that skips step 3 lets an old handle run a call a second time.
 
 The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)), so a restore does not change them. The whole procedure and its proof by a run are the subject of [T6.24 (#294)](https://github.com/tryph0n/django-reststroke/issues/294).
