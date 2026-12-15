@@ -12,7 +12,7 @@ from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
-from reststroke.models import Call, Decision, Tool
+from reststroke.models import AuditEntry, Call, Decision, Tool
 from reststroke.pages.decision_view import closing_decision
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
@@ -21,7 +21,14 @@ from reststroke.pages.inbox import (
     decidable_calls,
     inbox_tabs,
 )
-from reststroke.rights import can_decide, decision_tools
+from reststroke.pages.reasons import reason_label
+from reststroke.rights import can_decide, can_write_rules, decision_tools, history_tools
+from reststroke.rules.evaluation import (
+    OBSERVED_ACCEPT,
+    OBSERVED_ASK,
+    OBSERVED_FAILED,
+    OBSERVED_REFUSE,
+)
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden
 
@@ -34,11 +41,28 @@ class ListedTool:
 
     Attributes:
         name: The server and the name of the tool, in their visible form.
-        url: The history of the tool.
+        url: The history of the tool, "" when the reader may not decide it.
+        observation_url: The observation page of the tool.
     """
 
     name: str
     url: str
+    observation_url: str
+
+
+@dataclass(frozen=True)
+class ObservedRow:
+    """One row of the observation page of a tool.
+
+    Attributes:
+        entry: The observation entry, with its call already loaded.
+        rule: The rule as it was cited, with its version when known.
+        given: The label of what the rule alone would have given.
+    """
+
+    entry: AuditEntry
+    rule: str
+    given: str
 
 
 @dataclass(frozen=True)
@@ -76,23 +100,37 @@ def _decided_by(call: Call, by: str) -> str:
 @login_required
 @require_http_methods(["GET", "HEAD"])
 def tool_list(request: HttpRequest) -> HttpResponse:
-    """List the tools whose calls the logged-in person may decide, with a link.
+    """List the tools that the logged-in person reads in the tab "History".
 
-    A person who may decide no tool gets the not-found response, so the page
-    does not show that it exists.
+    The tools whose calls the person may decide, with a link to the history, and
+    the tools on which the person writes rules. Each row links to the
+    observation page. A person with neither right on any tool gets the
+    not-found response, so the page does not show that it exists.
 
     Args:
         request: The request of a logged-in person. ``page`` gives the page of
             ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
     """
-    tools = decision_tools(request.user).order_by("server", "name", "pk")
+    tools = history_tools(request.user).order_by("server", "name", "pk")
     page = Paginator(tools, ROWS_PER_PAGE).get_page(request.GET.get("page"))
     if page.paginator.count == 0:
         return _not_found(request)
+    decided = set(
+        decision_tools(request.user)
+        .filter(pk__in=[tool.pk for tool in page])
+        .values_list("pk", flat=True)
+    )
     rows = [
         ListedTool(
             name=show_hidden(f"{tool.server}/{tool.name}"),
-            url=reverse("reststroke_inbox:tool_history", args=[tool.pk]),
+            url=(
+                reverse("reststroke_inbox:tool_history", args=[tool.pk])
+                if tool.pk in decided
+                else ""
+            ),
+            observation_url=reverse(
+                "reststroke_inbox:tool_observation", args=[tool.pk]
+            ),
         )
         for tool in page
     ]
@@ -155,6 +193,64 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
     return render(
         request,
         "reststroke/inbox/history_calls.html",
+        {
+            "tool_name": show_hidden(f"{tool.server}/{tool.name}"),
+            "rows": rows,
+            "page": page,
+            "tabs": tabs,
+        },
+    )
+
+
+OBSERVATION_CODES = (OBSERVED_ACCEPT, OBSERVED_REFUSE, OBSERVED_ASK, OBSERVED_FAILED)
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
+    """List what the rules in observation on a tool would have given, newest first.
+
+    The page is for a person who may decide the calls to the tool or write its
+    rules, and shows no link to a call and no requester, because the right to
+    write rules does not open a call in detail. Any other reader, and a tool that
+    does not exist, get the same not-found response. The entries are selected by
+    their four observation codes and are not joined to ``Rule``: an entry cites
+    its rule as text, and the rule may be deleted. The calls are loaded with the
+    entries, so the number of queries does not grow with the number of rows.
+
+    Args:
+        request: The request of a logged-in person. ``page`` gives the page of
+            ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
+        tool_id: The pk of the tool.
+    """
+    tool = Tool.objects.filter(pk=tool_id).first()
+    if tool is None or not (
+        can_decide(request.user, tool) or can_write_rules(request.user, tool)
+    ):
+        return _not_found(request)
+    entries = (
+        AuditEntry.objects.filter(call__tool=tool, reason_code__in=OBSERVATION_CODES)
+        .select_related("call")
+        .order_by("-created_at", "-pk")
+    )
+    page = Paginator(entries, ROWS_PER_PAGE).get_page(request.GET.get("page"))
+    rows = [
+        ObservedRow(
+            entry=entry,
+            rule=(
+                gettext("rule %(rule)s, version %(version)s")
+                % {"rule": show_hidden(entry.rule), "version": entry.rule_version}
+                if entry.rule_version is not None
+                else gettext("rule %(rule)s") % {"rule": show_hidden(entry.rule)}
+            ),
+            given=reason_label(entry.reason_code),
+        )
+        for entry in page
+    ]
+    tabs = inbox_tabs(request.user, HISTORY_TAB, len(decidable_calls(request.user)))
+    return render(
+        request,
+        "reststroke/inbox/history_observation.html",
         {
             "tool_name": show_hidden(f"{tool.server}/{tool.name}"),
             "rows": rows,

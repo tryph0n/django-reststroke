@@ -62,6 +62,7 @@ from reststroke.rights import (
     decision_refusal,
     may_stop_agent,
     persons_with_choices_for,
+    rule_tools,
 )
 from reststroke.rules.personal import (
     offers_personal_rule,
@@ -451,7 +452,8 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
     Each inbox view calls this with the pending calls that it already loaded, so
     the count costs no query. The tab "Calls to decide" shows only to a person
     who may decide the calls to at least one tool: any other person has no call
-    to decide. The tabs "Decided" and "History" show to the same people, and the
+    to decide. The tab "Decided" shows to the same people, the tab "History" to
+    them and to the people who write rules on a tool, and the
     tab "Calls in my name", the tab "My rules" and the tab "Notifications" to
     every person. The tab "Decision counts" shows only to a person for whom
     ``counts_visible()`` is true. Later pages add their tabs here.
@@ -463,7 +465,8 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
             (``decidable_calls()``).
     """
     tabs = []
-    if can_decide_any(user):
+    decides = can_decide_any(user)
+    if decides:
         tabs.append(
             InboxTab(
                 label=f"{gettext('Calls to decide')} ({to_decide})",
@@ -478,6 +481,7 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
                 current=current == "reststroke_inbox:decided",
             )
         )
+    if decides or rule_tools(user).exists():
         tabs.append(
             InboxTab(
                 label=gettext("History"),

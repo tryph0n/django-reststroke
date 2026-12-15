@@ -424,6 +424,18 @@ def rule_tools(user: AbstractUser) -> QuerySet[Tool]:
     return Tool.objects.filter(rule_rights__group__in=user.groups.all()).distinct()
 
 
+def history_tools(user: AbstractUser) -> QuerySet[Tool]:
+    """Return the tools that the user reads in the tab "History".
+
+    The tools whose calls the user can decide and the tools on which the user
+    can write rules (``decision_tools()`` and ``rule_tools()``).
+    """
+    return Tool.objects.filter(
+        Q(pk__in=decision_tools(user).values("pk"))
+        | Q(pk__in=rule_tools(user).values("pk"))
+    )
+
+
 def persons_with_visible_counts(reader: AbstractUser) -> QuerySet[AbstractUser]:
     """Return the persons whose accepted and refused counts the reader may see.
 

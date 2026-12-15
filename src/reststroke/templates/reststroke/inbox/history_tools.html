@@ -3,10 +3,10 @@
 {% block title %}{% translate "History" %}{% endblock %}
 {% block content %}
 <h1 id="history-title">{% translate "History" %}</h1>
-<p>{% translate "The tools whose calls you may decide. Open one to see its calls and what decided them." %}</p>
+<p>{% translate "The tools whose calls you may decide or whose rules you write. Open the history of a tool to see its calls and what decided them, or its rules in observation." %}</p>
 <ul>
   {% for row in rows %}
-  <li><a href="{{ row.url }}">{{ row.name }}</a></li>
+  <li>{% if row.url %}<a href="{{ row.url }}">{{ row.name }}</a> ({% endif %}<a href="{{ row.observation_url }}">{% if row.url %}{% translate "rules in observation" %}{% else %}{{ row.name }}{% endif %}</a>{% if row.url %}){% endif %}</li>
   {% endfor %}
 </ul>
 {% include "reststroke/inbox/_pages.html" %}

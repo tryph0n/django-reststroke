@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 12:32+0000\n"
+"POT-Creation-Date: 2026-12-15 15:43+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1462,12 +1462,38 @@ msgstr "décidé par"
 msgid "No call to this tool yet."
 msgstr "Aucun appel à cet outil pour l’instant."
 
+#, python-format
+msgid "Rules in observation on %(tool_name)s"
+msgstr "Règles en observation sur %(tool_name)s"
+
 msgid ""
-"The tools whose calls you may decide. Open one to see its calls and what "
-"decided them."
+"What each rule in observation alone would have given on a call to this tool, "
+"newest first. The status is the one of the call now."
 msgstr ""
-"Les outils dont vous pouvez décider les appels. Ouvrez-en un pour voir ses "
-"appels et ce qui les a décidés."
+"Ce que chaque règle en observation aurait donné à elle seule sur un appel à "
+"cet outil, du plus récent au plus ancien. Le statut est celui de l’appel "
+"maintenant."
+
+msgid "the rule alone would have given"
+msgstr "ce que la règle seule aurait donné"
+
+msgid "status of the call now"
+msgstr "statut de l’appel maintenant"
+
+msgid "No rule in observation matched a call to this tool yet."
+msgstr "Aucune règle en observation n’a encore reconnu un appel à cet outil."
+
+msgid ""
+"The tools whose calls you may decide or whose rules you write. Open the "
+"history of a tool to see its calls and what decided them, or its rules in "
+"observation."
+msgstr ""
+"Les outils dont vous pouvez décider les appels ou dont vous écrivez les "
+"règles. Ouvrez l’historique d’un outil pour voir ses appels et ce qui les a "
+"décidés, ou ses règles en observation."
+
+msgid "rules in observation"
+msgstr "règles en observation"
 
 #, python-format
 msgid ""

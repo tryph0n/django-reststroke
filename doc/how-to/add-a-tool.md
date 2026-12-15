@@ -67,8 +67,8 @@ A person who may write rules on the tool reviews it on its admin page ({py:func}
 Each right is one row for a tool and a group, except the right of an agent. Add them in the admin:
 
 - {py:class}`reststroke.models.CallRight`: the members of the group may make calls to the tool. The right to decide includes it.
-- {py:class}`reststroke.models.DecisionRight`: the members of the group may decide the calls to the tool.
-- {py:class}`reststroke.models.RuleRight`: the members of the group may write the rules on the tool.
+- {py:class}`reststroke.models.DecisionRight`: the members of the group may decide the calls to the tool. In the inbox, they also read the tab "History": the history of the calls to the tool and the page of its rules in observation.
+- {py:class}`reststroke.models.RuleRight`: the members of the group may write the rules on the tool. In the inbox, they read the tab "History" with the page of its rules in observation only: no history of the calls, no page of a call, and no requester.
 - {py:class}`reststroke.models.OwnCallRight`: the members of the group may decide their own calls to the tool. With no row, a requester who may decide the calls decides their own. With at least one row, only these groups decide their own calls.
 - {py:class}`reststroke.models.AgentToolRight`: an agent may call the tool. One row for each agent and tool. A call from an agent with no row does not pass by an "accept" rule: it waits for a person, and its audit entry cites the rule and says so.
 

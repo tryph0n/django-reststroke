@@ -15,7 +15,16 @@ from tools import client_of, person, reviewed_tool, search_tool, superuser
 from reststroke.calls.arrivals import NOT_ALLOWED
 from reststroke.calls.decisions import decide
 from reststroke.calls.forwards import forward_call
-from reststroke.models import Call, CallRight, Decision, DecisionRight, Rule, Tool
+from reststroke.models import (
+    AuditEntry,
+    Call,
+    CallRight,
+    Decision,
+    DecisionRight,
+    Rule,
+    RuleRight,
+    Tool,
+)
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -241,3 +250,154 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(
         add_calls()
 
     assert (count(LIST), count(HISTORY, tool.pk)) == one
+
+
+OBSERVATION = "reststroke_inbox:tool_observation"
+
+
+def observe(call, code, rule="7", version=1):
+    return AuditEntry.objects.create(
+        call=call,
+        reason_code=code,
+        rule=rule,
+        rule_version=version,
+        old_status=call.status,
+        new_status=call.status,
+    )
+
+
+def rule_writer(tool):
+    writer = person("writer")
+    group = Group.objects.create(name="writers")
+    RuleRight.objects.create(tool=tool, group=group)
+    writer.groups.add(group)
+    return writer
+
+
+def test_a_person_who_may_decide_a_tool_also_sees_its_observation_page(
+    tool, known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    call = arrive(known)
+    observe(call, "observed_refuse")
+    list_url = reverse(LIST)
+
+    on_list = client_of(decider).get(list_url).content.decode()
+    page = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
+
+    assert f'href="{reverse(OBSERVATION, args=[tool.pk])}"' in on_list
+    assert page.status_code == 200
+    assert re.search(
+        rf'<a class="reststroke-tab" href="{list_url}" aria-current="page">History</a>',
+        page.content.decode(),
+    )
+
+
+def test_a_person_with_only_the_rule_right_sees_the_observation_page_and_no_call(
+    tool, known, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    writer = rule_writer(tool)
+    other = reviewed_tool(server="docs", name="other")
+    observe(arrive(known), "observed_ask")
+
+    on_list = client_of(writer).get(reverse(LIST))
+    page = client_of(writer).get(reverse(OBSERVATION, args=[tool.pk]))
+    html = page.content.decode()
+
+    assert on_list.status_code == page.status_code == 200
+    assert [row.name for row in on_list.context["rows"]] == ["docs/search"]
+    assert [row.url for row in on_list.context["rows"]] == [""]
+    assert 'aria-current="page">History</a>' in html
+    assert "/calls/" not in html
+    assert known.username not in html
+    assert history_of(writer, tool).status_code == 404
+    assert (
+        client_of(writer).get(reverse(OBSERVATION, args=[other.pk])).status_code == 404
+    )
+    assert (
+        client_of(person("nobody"))
+        .get(reverse(OBSERVATION, args=[tool.pk]))
+        .status_code
+        == 404
+    )
+
+
+def test_the_observation_page_lists_the_four_codes_of_this_tool_only_with_the_status_now(
+    tool, known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    other = reviewed_tool(server="docs", name="other")
+    first, second, third = arrive(known), arrive(known), arrive(known)
+    older = observe(first, "observed_accept", rule="3", version=2)
+    newer = observe(second, "observed_failed", rule="9", version=None)
+    observe(third, "tool_to_review")
+    observe(arrive(known), "observed_ask")
+    Call.objects.filter(pk=Call.objects.latest("pk").pk).update(tool=other)
+    Call.objects.filter(pk=first.pk).update(status=CallStatus.ACCEPTED)
+
+    page = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
+
+    assert [
+        (row.entry.pk, row.rule, row.given, row.entry.call.status)
+        for row in page.context["rows"]
+    ] == [
+        (
+            newer.pk,
+            "rule 9",
+            "A rule in observation could not compare its argument",
+            CallStatus.PENDING,
+        ),
+        (
+            older.pk,
+            "rule 3, version 2",
+            "A rule in observation would have accepted the call",
+            CallStatus.ACCEPTED,
+        ),
+    ]
+    assert "accepted" in page.content.decode().lower()
+
+
+def test_the_observation_page_keeps_the_entries_of_a_deleted_rule_and_has_an_empty_state(
+    tool, known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    empty = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
+    rule = rule_in_force(tool, Rule.Effect.ACCEPT)
+    number = rule.pk
+    observe(arrive(known), "observed_accept", rule=str(rule.pk))
+    rule.delete()
+
+    page = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
+
+    assert "No rule in observation matched a call" in empty.content.decode()
+    assert [row.rule for row in page.context["rows"]] == [f"rule {number}, version 1"]
+
+
+def test_the_observation_page_has_one_hundred_rows_and_a_fixed_number_of_queries(
+    tool, known, decider
+):
+    def count():
+        client = client_of(decider)
+        with CaptureQueriesContext(connection) as queries:
+            client.get(reverse(OBSERVATION, args=[tool.pk]))
+        return len(queries)
+
+    call = arrive(known)
+    observe(call, "observed_ask")
+    one = count()
+    AuditEntry.objects.bulk_create(
+        AuditEntry(
+            call=call,
+            requester=call.requester,
+            reason_code="observed_ask",
+            new_status=call.status,
+        )
+        for _ in range(100)
+    )
+
+    page_one = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
+    page_two = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]), {"page": 2})
+
+    assert (len(page_one.context["rows"]), len(page_two.context["rows"])) == (100, 1)
+    assert count() == one
