@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import time
 
@@ -6,13 +7,17 @@ import pytest
 from agents import make_agent
 from declarations import OPEN
 from fastmcp import Client
+from fastmcp.client.transports import StreamableHttpTransport
 from gate_helpers import (
     ACCEPTED,
+    ARGUMENTS,
     AT_DEADLINE,
     DEADLINE,
     DOCS_KEY,
     EXPIRED,
+    FIELDS,
     KEY_META,
+    META,
     PENDING,
     YES,
     Session,
@@ -28,13 +33,19 @@ from gate_helpers import (
     texts,
     tool_calls,
 )
+from gate_keys import HANDLE_SECRET_FILE
+from gate_process import running_gate
 from requesters import make_requester
 from rules import rule_in_force
+from test_gate_forward import real_setup
 from tools import person, reviewed_tool
 
+from reststroke.calls.decisions import decide
 from reststroke.gate import handle as gate_handle
+from reststroke.gate.config import HANDLE_SECRET_PREFIX
 from reststroke.gate.server import META_PREFIX, build_gate
-from reststroke.models import AgentToolRight, Call, Rule, Tool
+from reststroke.models import AgentToolRight, Call, Decision, Rule, Tool
+from reststroke.statuses import CallStatus
 
 
 def test_after_an_acceptance_the_come_back_forwards_the_exact_call(stub, docs, web):
@@ -257,6 +268,96 @@ def test_the_come_back_tool_states_how_long_a_handle_lives(stub, docs, web):
     )
 
 
+def test_the_pending_result_gives_the_deadline_of_the_handle_rounded_down(
+    stub, docs, web
+):
+    stub.set_route(
+        "POST", "/calls/", 201, {**PENDING, "deadline": "2100-01-01T00:00:00.987+00:00"}
+    )
+
+    result = call_gate(make_config(stub.url, docs, web))
+
+    assert agent_text(result)["deadline"] == DEADLINE
+
+
+def test_a_pending_answer_that_no_handle_can_hold_gives_no_answer_and_no_handle(
+    stub, docs, web, caplog
+):
+    stub.set_route("POST", "/calls/", 201, {**PENDING, "call": "x" * 33})
+
+    result = call_gate(make_config(stub.url, docs, web))
+
+    assert agent_text(result) == {"answer": "no", "error": "no_answer"}
+    assert "code=bad_call" in caplog.text
+    assert tool_calls(docs, web) == []
+
+
+def with_content(**changes):
+    return {**ACCEPTED, **changes}
+
+
+@pytest.mark.parametrize(
+    "later",
+    [
+        {key: value for key, value in ACCEPTED.items() if key != "arguments"},
+        with_content(arguments=None),
+        with_content(arguments=["a"]),
+        with_content(server=7),
+        with_content(tool=""),
+    ],
+    ids=[
+        "no_arguments",
+        "null_arguments",
+        "list_arguments",
+        "int_server",
+        "empty_tool",
+    ],
+)
+def test_a_later_answer_yes_with_no_usable_content_stays_pending(
+    stub, docs, web, caplog, later
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, later)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    result = session.come_back(handle)
+
+    assert pending_handle(result) == handle
+    assert "code=bad_content" in caplog.text
+    assert forwards_to(stub) == []
+    assert tool_calls(docs, web) == []
+
+
+@pytest.mark.parametrize(
+    "later",
+    [
+        with_content(server="web"),
+        with_content(tool="fetch"),
+        with_content(arguments={"query": "other-7f3a"}),
+        with_content(requester="other-7f3a"),
+    ],
+    ids=["server", "tool", "arguments", "requester"],
+)
+def test_a_call_whose_content_differs_from_the_handle_is_not_forwarded(
+    stub, docs, web, caplog, later
+):
+    stub.set_route("POST", "/calls/", 201, PENDING)
+    session = Session(make_config(stub.url, docs, web))
+    handle = pending_handle(session.arrive())
+    stub.set_route("GET", "/calls/42/", 200, later)
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    result = session.come_back(handle)
+
+    assert agent_text(result) == {"answer": "no", "error": "call_changed"}
+    assert "call 42 changed" in caplog.text
+    assert "other-7f3a" not in caplog.text
+    assert forwards_to(stub) == []
+    assert tool_calls(docs, web) == []
+
+
 COME_BACK_FAILURES = {
     "500": (500, b"<html>boom</html>", 0),
     "late": (200, YES, 2),
@@ -449,3 +550,51 @@ def test_a_real_reststroke_refuse_rule_gives_its_reason(live_server, docs, web):
 
     assert agent_text(result) == {"answer": "no", "reason": "refused_by_rule"}
     assert tool_calls(docs, web) == []
+
+
+def agent_call(url, tool, arguments, meta):
+    """Send one call through a gate process, with a new MCP client each time."""
+
+    async def run():
+        transport = StreamableHttpTransport(url, auth=FIELDS["agent_key"])
+        async with Client(transport) as client:
+            return await client.call_tool(
+                tool, arguments, meta=meta, raise_on_error=False
+            )
+
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("secret", ["same", "new"])
+@pytest.mark.django_db(transaction=True)
+def test_a_restarted_gate_keeps_a_handle_only_with_the_same_secret(
+    live_server, docs, web, tmp_path, secret
+):
+    decider, _ = real_setup()
+    reststroke_url = live_server.url + "/reststroke/"
+    with running_gate(tmp_path, reststroke_url, docs, web, name="first") as url:
+        handle = pending_handle(agent_call(url, "docs_search", ARGUMENTS, META))
+    secret_file = HANDLE_SECRET_FILE
+    if secret == "new":
+        secret_file = tmp_path / "new.secret"
+        body = base64.urlsafe_b64encode(bytes([7]) * 32).decode().rstrip("=")
+        secret_file.write_text(HANDLE_SECRET_PREFIX + body + "\n")
+
+    with running_gate(
+        tmp_path, reststroke_url, docs, web, secret_file=secret_file, name="second"
+    ) as url:
+        call = Call.objects.get()
+        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+        result = agent_call(url, "reststroke-answer", {"handle": handle}, KEY_META)
+
+    call.refresh_from_db()
+    if secret == "same":
+        assert not result.is_error
+        assert texts(result) == ["found été on docs"]
+        assert len(docs.calls) == 1
+        assert call.status == CallStatus.FORWARDED
+        assert call.outcome == Call.Outcome.SUCCEEDED
+    else:
+        assert agent_text(result) == {"answer": "no", "error": "unknown_handle"}
+        assert tool_calls(docs, web) == []
+        assert call.status == CallStatus.ACCEPTED
