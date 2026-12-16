@@ -24,6 +24,16 @@ The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTS
 
 - `reststroke.admin.OneListChangeAdmin`: see {py:class}`reststroke.admin.OneListChangeAdmin`.
 - `reststroke.agent_lists.one_change()`: see {py:func}`reststroke.agent_lists.one_change`.
+- `reststroke.models.Tool` and its fields `server`, `name`, `arguments` and `sends_data_out`, and its state "to review", `Tool.to_review`: see {py:class}`reststroke.models.Tool` and [Add a tool](../how-to/add-a-tool.md).
+- The migration `0001_schema` of the app `reststroke`, which a data migration of a host that adds a `Tool` names in its `dependencies`: see [Add a tool](../how-to/add-a-tool.md#1-add-the-tool-in-code).
+- The shape of a declaration of arguments (`Tool.arguments`): see {doc}`its docstring </api/reststroke/utils/declaration/index>`.
+- `reststroke.admin.ToolAdmin`: see {py:class}`reststroke.admin.ToolAdmin`.
+- `reststroke.rights.can_decide()` and `reststroke.rights.can_write_rules()`, the checks of the right to decide the calls of a tool and of the right to write its rules: see {py:func}`reststroke.rights.can_decide` and {py:func}`reststroke.rights.can_write_rules`.
+- `reststroke.rights.target_refusal()`, the check that refuses a call that names a record that the requester cannot see: see {py:func}`reststroke.rights.target_refusal` and [Settings](settings.md#reststroke_target_visibility).
+- `reststroke.tools.reviews.review_tool()`, the review of a tool that is "to review": see {py:func}`reststroke.tools.reviews.review_tool`.
+- `reststroke.rules.activations.activate_rule()`, the activation of a rule text by a second person: see {py:func}`reststroke.rules.activations.activate_rule`.
+- `reststroke.gate.revisions.ACCEPTED_REVISIONS`, the MCP revisions that the gate accepts, and `reststroke.gate.server.REQUIRED_FIELDS` and `reststroke.gate.server.OPTIONAL_FIELDS`, the keys of the `_meta` of a `tools/call`: see {py:data}`reststroke.gate.revisions.ACCEPTED_REVISIONS`, {py:data}`reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`reststroke.gate.server.OPTIONAL_FIELDS`.
+- The five statuses of a call, `pending`, `accepted`, `forwarded`, `refused` and `expired`, which a host reads in `AuditEntry.old_status` and `AuditEntry.new_status`: see {py:class}`reststroke.statuses.CallStatus`.
 - `reststroke.models.AuditEntry` and its fields `created_at`, `call`, `requester`, `origin_reference`, `rights_class`, `actor`, `rule`, `rule_version`, `old_status`, `new_status`, `reason_code` and `fingerprint`: see {py:class}`reststroke.models.AuditEntry`.
 
 - `reststroke.signals.call_waiting`, the signal that a call starts to wait for a person, with its values `call_id`, `server`, `tool` and `deadline`: see {py:data}`reststroke.signals.call_waiting` and [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).

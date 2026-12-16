@@ -2,7 +2,7 @@
 
 reststroke reads these settings from the settings of the Django project. Each one has a default.
 
-The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is not checked again.
+The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. A host that edits its settings file never reaches this, because the start check stops the project first.
 
 | Setting | Unit | Default | Read by |
 | --- | --- | --- | --- |
