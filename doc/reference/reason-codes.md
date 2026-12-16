@@ -52,7 +52,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 
 ## The agent and the requester
 
-`src/reststroke/calls/arrivals.py` for the first six rows, `src/reststroke/statuses.py` for the last three.
+`src/reststroke/calls/arrivals.py` for the first five rows, `src/reststroke/statuses.py` for the last three.
 
 | Code | Label | Constant |
 |---|---|---|
