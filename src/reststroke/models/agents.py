@@ -9,12 +9,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.models.base import _AppendOnlyModel
-from reststroke.statuses import (
-    AGENT_DISABLED,
-    AGENT_KEY_CHANGED,
-    OPEN_STATUSES,
-    CallStatus,
-)
+from reststroke.statuses import AGENT_KEY_CHANGED, OPEN_STATUSES, CallStatus
+from reststroke.utils.codes import AGENT_DISABLED
 from reststroke.utils.keys import key_hash, make_key
 
 

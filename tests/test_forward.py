@@ -16,12 +16,7 @@ from rules import rule_in_force
 from tools import allow_decisions, person, reviewed_tool, search_tool
 
 from reststroke.calls import forwards
-from reststroke.calls.decisions import (
-    DEADLINE_PASSED,
-    FINGERPRINT_MISMATCH,
-    DecisionRefused,
-    decide,
-)
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH, DecisionRefused, decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.models import (
     AuditEntry,
@@ -33,6 +28,7 @@ from reststroke.models import (
 from reststroke.rights import DECLARATION_CHANGED, TARGET_NOT_VISIBLE, TOOL_REMOVED
 from reststroke.statuses import CallStatus
 from reststroke.tools.definitions import store_definitions
+from reststroke.utils.codes import DEADLINE_PASSED
 
 pytestmark = pytest.mark.django_db
 

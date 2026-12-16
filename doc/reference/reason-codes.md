@@ -26,7 +26,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 
 ## A person decides a call
 
-`src/reststroke/calls/decisions.py`.
+`src/reststroke/calls/decisions.py`, except the last row (`src/reststroke/utils/codes.py`, which the gate also imports).
 
 | Code | Label | Constant |
 |---|---|---|
@@ -52,7 +52,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 
 ## The agent and the requester
 
-`src/reststroke/calls/arrivals.py` for the first five rows, `src/reststroke/statuses.py` for the last three.
+`src/reststroke/calls/arrivals.py` for the first five rows, `src/reststroke/utils/codes.py` for `agent_disabled` (the gate also imports it), `src/reststroke/statuses.py` for the last two.
 
 | Code | Label | Constant |
 |---|---|---|

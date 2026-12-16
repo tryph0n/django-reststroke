@@ -43,11 +43,12 @@ from reststroke.rules.evaluation import (
     observed_rules,
 )
 from reststroke.signals import send_call_refused, send_call_waiting
-from reststroke.statuses import (
+from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST, CallStatus
+from reststroke.utils.codes import (
     AGENT_DISABLED,
-    AGENT_KEY_CHANGED,
-    REQUESTER_LEFT_LIST,
-    CallStatus,
+    NOT_ALLOWED,
+    UNKNOWN_AGENT,
+    UNKNOWN_REQUESTER,
 )
 from reststroke.utils.days import day_of, start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
@@ -66,13 +67,9 @@ INVALID_CHARACTER = "invalid_character"
 # stored with no arguments, because the fingerprint and the admin page read them
 # with recursion.
 ARGUMENTS_TOO_DEEP = "arguments_too_deep"
-# No agent has the key that the call carries (#190).
-UNKNOWN_AGENT = "unknown_agent"
 # The list of the agent does not name the requester, as a person or through a
 # group, or the agent has no list (#152).
 REQUESTER_NOT_ALLOWED = "requester_not_allowed"
-# No user has this user name.
-UNKNOWN_REQUESTER = "unknown_requester"
 # No tool has this server and name.
 UNKNOWN_TOOL = "unknown_tool"
 # The requester is an inactive user: an inactive user has no rights.
@@ -86,10 +83,6 @@ AGENT_WITHOUT_RIGHT = "agent_without_right"
 # The requester made as many calls above their rights today as the host allows.
 DAILY_LIMIT_REACHED = "daily_limit_reached"
 DEFAULT_DAILY_LIMIT = 1000
-# The code that the gate gets in place of a code of COARSE_CODES about a person
-# whom the list of the agent does not name. It is never stored: it has no label
-# and no audit entry.
-NOT_ALLOWED = "not_allowed"
 # The codes that tell a fact about a named person: an account state or a right.
 # The gate gets the stored code only when the list of the agent of the call names
 # that person at the time of the answer, else ``NOT_ALLOWED`` (``refusals_of()``,

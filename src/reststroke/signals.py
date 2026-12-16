@@ -8,6 +8,7 @@ from django.db import transaction
 from django.dispatch import Signal
 
 from reststroke.models import Call, NotificationChoice
+from reststroke.utils.codes import AGENT_DISABLED, DEADLINE_PASSED
 
 call_waiting = Signal()
 """Sent when a call starts to wait for a person, after the commit.
@@ -165,7 +166,7 @@ EVENT_CALL_WAITING = "call_waiting"
 EVENT_DEADLINE_NEAR = "call_deadline_near"
 REFUSED_EVENT_PREFIX = "refused:"
 DEFAULT_EVENTS = frozenset(
-    {EVENT_CALL_WAITING, EVENT_DEADLINE_NEAR, REFUSED_EVENT_PREFIX + "deadline_passed"}
+    {EVENT_CALL_WAITING, EVENT_DEADLINE_NEAR, REFUSED_EVENT_PREFIX + DEADLINE_PASSED}
 )
 """The events of a person who stored no choice (#505).
 
@@ -198,7 +199,7 @@ def refusal_codes() -> tuple[str, ...]:
         INACTIVE_REQUESTER,
         REQUESTER_NOT_ALLOWED,
     )
-    from reststroke.calls.decisions import DEADLINE_PASSED, REFUSED_BY_PERSON
+    from reststroke.calls.decisions import REFUSED_BY_PERSON
     from reststroke.rights import (
         DECLARATION_CHANGED,
         NO_RIGHT_TO_DECIDE,
@@ -211,11 +212,7 @@ def refusal_codes() -> tuple[str, ...]:
         TOOL_REMOVED,
     )
     from reststroke.rules.evaluation import REFUSED_BY_RULE, TOOL_TO_REVIEW
-    from reststroke.statuses import (
-        AGENT_DISABLED,
-        AGENT_KEY_CHANGED,
-        REQUESTER_LEFT_LIST,
-    )
+    from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
     from reststroke.utils.declaration import (
         CHARACTER_NOT_ALLOWED,
         MISSING_ARGUMENT,

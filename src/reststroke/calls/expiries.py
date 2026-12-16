@@ -7,11 +7,11 @@ from django.db import transaction
 from django.db.models import DateTimeField, DurationField, ExpressionWrapper, F, Value
 from django.utils import timezone
 
-from reststroke.calls.decisions import DEADLINE_PASSED
 from reststroke.models import Call
 from reststroke.settings_check import check_seconds
 from reststroke.signals import send_call_deadline_near, send_call_refused
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import DEADLINE_PASSED
 
 
 def expire_calls() -> int:

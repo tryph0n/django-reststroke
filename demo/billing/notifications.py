@@ -20,7 +20,6 @@ from django.core.mail import send_mail
 from django.urls import reverse
 from django.utils import timezone
 
-from reststroke.calls.decisions import DEADLINE_PASSED
 from reststroke.models import Call
 from reststroke.rights import deciders_of
 from reststroke.signals import (
@@ -32,6 +31,7 @@ from reststroke.signals import (
     persons_wanting,
     refused_event,
 )
+from reststroke.utils.codes import DEADLINE_PASSED
 
 TELL_UID = "billing.tell_the_deciders"
 NOTICE_UID = "billing.warn_when_nobody_decides"

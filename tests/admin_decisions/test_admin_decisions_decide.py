@@ -17,9 +17,10 @@ from django.contrib import messages
 from django.urls import reverse
 from tools import client_of
 
-from reststroke.calls.decisions import DEADLINE_PASSED, FINGERPRINT_MISMATCH
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Decision
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import DEADLINE_PASSED
 
 pytestmark = pytest.mark.django_db
 

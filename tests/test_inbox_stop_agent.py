@@ -10,7 +10,8 @@ from requesters import make_known
 from tools import client_of, person, search_tool, superuser
 
 from reststroke.models import Agent, AgentStateEntry, AuditEntry
-from reststroke.statuses import AGENT_DISABLED, CallStatus
+from reststroke.statuses import CallStatus
+from reststroke.utils.codes import AGENT_DISABLED
 
 pytestmark = pytest.mark.django_db
 

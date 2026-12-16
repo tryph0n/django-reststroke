@@ -16,8 +16,6 @@ from django.views.decorators.http import require_GET, require_POST
 
 from reststroke.calls.arrivals import (
     INVALID_CHARACTER,
-    UNKNOWN_AGENT,
-    UNKNOWN_REQUESTER,
     UNKNOWN_TOOL,
     ArrivalError,
     find_agent,
@@ -29,10 +27,15 @@ from reststroke.calls.forwards import forward_call
 from reststroke.calls.outcomes import REPORTED_OUTCOMES, report_outcome
 from reststroke.models import Call
 from reststroke.signals import send_request_refused
-from reststroke.statuses import AGENT_DISABLED, CallStatus
+from reststroke.statuses import CallStatus
 from reststroke.tools.definitions import forget_definitions, store_definitions
 from reststroke.utils import strict_json
-from reststroke.utils.codes import SHORT_CODE
+from reststroke.utils.codes import (
+    AGENT_DISABLED,
+    SHORT_CODE,
+    UNKNOWN_AGENT,
+    UNKNOWN_REQUESTER,
+)
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
 from reststroke.utils.text import has_unstorable

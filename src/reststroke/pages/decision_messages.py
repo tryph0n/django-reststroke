@@ -8,7 +8,6 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
-    DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
 )
@@ -18,6 +17,7 @@ from reststroke.rights import (
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
+from reststroke.utils.codes import DEADLINE_PASSED
 
 DECISION_MESSAGES = {
     NO_RIGHT_TO_DECIDE: _("You cannot decide the calls to the tool of this call."),

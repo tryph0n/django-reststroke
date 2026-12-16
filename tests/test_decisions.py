@@ -11,7 +11,6 @@ from tools import person
 from reststroke import rights
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
-    DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
     decide,
@@ -27,6 +26,7 @@ from reststroke.models import (
 )
 from reststroke.rights import NO_RIGHT_TO_DECIDE
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import DEADLINE_PASSED
 
 pytestmark = pytest.mark.django_db
 

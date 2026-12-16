@@ -18,11 +18,8 @@ from reststroke.calls.decisions import (
 )
 from reststroke.models import Agent, Call, CallRight, Decision, Rule
 from reststroke.signals import call_refused
-from reststroke.statuses import (
-    AGENT_DISABLED,
-    REQUESTER_LEFT_LIST,
-    CallStatus,
-)
+from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
+from reststroke.utils.codes import AGENT_DISABLED
 
 pytestmark = pytest.mark.django_db
 

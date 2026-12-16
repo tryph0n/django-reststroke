@@ -31,8 +31,6 @@ class CallStatus(models.TextChoices):
 # The calls that a person can still decide, or that the gate can still forward.
 OPEN_STATUSES = (CallStatus.PENDING, CallStatus.ACCEPTED)
 
-# The agent of the call is disabled. Its call is refused before the rules (#190).
-AGENT_DISABLED = "agent_disabled"
 # The agent got a new key after the call arrived, or the call carries the old
 # key of an agent that has a new one (#266). The call is refused for good.
 AGENT_KEY_CHANGED = "agent_key_changed"

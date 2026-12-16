@@ -22,7 +22,6 @@ from reststroke.calls.arrivals import (
 )
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
-    DEADLINE_PASSED,
     FINGERPRINT_MISMATCH,
     REFUSED_BY_PERSON,
 )
@@ -57,7 +56,8 @@ from reststroke.rules.evaluation import (
     SENDS_DATA_OUT,
     TOOL_TO_REVIEW,
 )
-from reststroke.statuses import AGENT_DISABLED, AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
+from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
+from reststroke.utils.codes import AGENT_DISABLED, DEADLINE_PASSED
 from reststroke.utils.declaration import (
     CHARACTER_NOT_ALLOWED,
     MISSING_ARGUMENT,
