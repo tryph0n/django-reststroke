@@ -11,18 +11,33 @@ from gate_servers import closed_port
 
 @contextmanager
 def running_gate(
-    folder, reststroke_url, docs, web, secret_file=HANDLE_SECRET_FILE, name="gate"
+    folder,
+    reststroke_url,
+    docs,
+    web,
+    secret_file=HANDLE_SECRET_FILE,
+    name="gate",
+    port=None,
+    billing=None,
 ):
     """Run the gate as a process; yield its URL; stop the process at the end.
 
     The config and the log of the process are ``<name>.toml`` and ``<name>.log``
     in ``folder``. Two processes of one test use two names and may share
-    ``secret_file``.
+    ``secret_file``. With ``port``, the process listens there, so that a second
+    process takes the place of the first at the same URL. With ``billing`` (a
+    tool server with ``url`` and ``key``), the gate also serves it.
     """
-    port = closed_port()
+    port = port or closed_port()
     (folder / "docs_key").write_text(DOCS_KEY + "\n")
     (folder / "web_key").write_text(WEB_KEY + "\n")
     (folder / "gate_key").write_text(GATE_KEY + "\n")
+    billing_section = ""
+    if billing is not None:
+        (folder / "billing_key").write_text(billing.key + "\n")
+        billing_section = (
+            f'[servers.billing]\nurl = "{billing.url}"\nkey_file = "billing_key"\n'
+        )
     config = folder / f"{name}.toml"
     config.write_text(
         f'reststroke_url = "{reststroke_url}"\n'
@@ -31,6 +46,7 @@ def running_gate(
         f"port = {port}\n"
         f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
         f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'
+        f"{billing_section}"
     )
     with (folder / f"{name}.log").open("w") as log:
         process = subprocess.Popen(
