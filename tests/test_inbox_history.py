@@ -12,7 +12,6 @@ from requesters import make_known
 from rules import rule_in_force
 from tools import client_of, person, reviewed_tool, search_tool, superuser
 
-from reststroke.calls.arrivals import NOT_ALLOWED
 from reststroke.calls.decisions import decide
 from reststroke.calls.forwards import forward_call
 from reststroke.models import (
@@ -26,6 +25,7 @@ from reststroke.models import (
     Tool,
 )
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 

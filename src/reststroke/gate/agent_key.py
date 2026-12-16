@@ -13,7 +13,6 @@ import json
 import logging
 
 from reststroke.gate.client import (
-    AGENT_DISABLED,
     KEY_ACTIVE,
     KEY_DISABLED,
     KEY_UNKNOWN,
@@ -29,6 +28,7 @@ from reststroke.gate.revisions import (
     Scope,
     Send,
 )
+from reststroke.utils.codes import AGENT_DISABLED
 
 logger = logging.getLogger(__name__)
 

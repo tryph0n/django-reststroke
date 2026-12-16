@@ -10,7 +10,13 @@ from urllib.parse import quote
 import httpx2
 
 from reststroke.gate.config import GateConfig
-from reststroke.utils.codes import SHORT_CODE
+from reststroke.utils.codes import (
+    AGENT_DISABLED,
+    NOT_ALLOWED,
+    SHORT_CODE,
+    UNKNOWN_AGENT,
+    UNKNOWN_REQUESTER,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -19,12 +25,9 @@ NO_ANSWER = "no_answer"
 
 ANSWERS = ("yes", "no", "pending")
 
-# The error of the arrival for a requester that no user has (ADR-004), and the
-# reason that reststroke gives for a requester that the list of the agent does
-# not name. The agent gets the same answer for both (#152), so a stolen agent key
-# cannot show which user names exist.
-UNKNOWN_REQUESTER = "unknown_requester"
-NOT_ALLOWED = "not_allowed"
+# The agent gets the same answer for an unknown requester and for a requester
+# that the list of the agent does not name (#152), so a stolen agent key cannot
+# show which user names exist.
 # reststroke answers 422; the gate also reads 400, because during an update the
 # gate and reststroke can run two versions and an unknown name must still look
 # like a name outside the list (#504).
@@ -360,9 +363,6 @@ KEY_ACTIVE = "active"
 KEY_DISABLED = "disabled"
 KEY_UNKNOWN = "unknown"
 KEY_NO_ANSWER = "no_answer"
-
-AGENT_DISABLED = "agent_disabled"
-UNKNOWN_AGENT = "unknown_agent"
 
 
 def _key_verdict(response: httpx2.Response) -> str:

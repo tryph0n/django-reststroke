@@ -14,9 +14,10 @@ from gate_keys import gate_client
 from requesters import make_known
 from tools import person, search_tool
 
-from reststroke.calls.decisions import DEADLINE_PASSED, decide
+from reststroke.calls.decisions import decide
 from reststroke.models import Call, Decision
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import DEADLINE_PASSED
 
 ROOT = Path(__file__).resolve().parent.parent
 

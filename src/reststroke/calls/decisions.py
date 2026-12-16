@@ -8,15 +8,13 @@ from reststroke.rights import decision_fact, decision_refusal
 from reststroke.rules.personal import make_personal_rule, offers_personal_rule
 from reststroke.signals import send_call_refused
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import DEADLINE_PASSED
 
 # The call does not wait for a decision any more.
 ALREADY_DECIDED = "already_decided"
 # The fingerprint sent differs from the stored call, or the stored call differs
 # from the call that arrived and an acceptance is asked.
 FINGERPRINT_MISMATCH = "fingerprint_mismatch"
-# The deadline of the call has passed: it cannot be accepted any more, and its
-# expiry gives this code to the gate (#183).
-DEADLINE_PASSED = "deadline_passed"
 
 # The code that the signal ``call_refused`` gives for a refusal by a person. The
 # decision keeps the text of the person, which no signal gives (#501).

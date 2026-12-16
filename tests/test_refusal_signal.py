@@ -20,11 +20,12 @@ from rules import rule_in_force
 from tools import person, search_tool
 
 from reststroke.calls import expiries, outcomes
-from reststroke.calls.decisions import DEADLINE_PASSED, decide
+from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.models import Call, Decision, Rule
 from reststroke.signals import call_refused
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import DEADLINE_PASSED
 
 pytestmark = pytest.mark.django_db
 

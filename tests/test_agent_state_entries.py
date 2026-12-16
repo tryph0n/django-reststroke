@@ -12,7 +12,8 @@ from tools import search_tool, superuser
 
 from reststroke.agent_entries import save_agent
 from reststroke.models import Agent, AgentStateEntry, AgentToolRight, AuditEntry
-from reststroke.statuses import AGENT_DISABLED, CallStatus
+from reststroke.statuses import CallStatus
+from reststroke.utils.codes import AGENT_DISABLED
 
 pytestmark = pytest.mark.django_db(transaction=True)
 

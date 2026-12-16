@@ -20,7 +20,7 @@ from requesters import make_known
 from rules import rule_in_force
 from tools import client_of, person, search_tool
 
-from reststroke.calls.arrivals import DAILY_LIMIT_REACHED, NOT_ALLOWED
+from reststroke.calls.arrivals import DAILY_LIMIT_REACHED
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
@@ -29,6 +29,7 @@ from reststroke.pages.reasons import reason_label
 from reststroke.rights import DECLARATION_CHANGED
 from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 

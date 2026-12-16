@@ -6,7 +6,7 @@ from django.contrib.auth.models import Group
 from requesters import make_requester
 from tools import allow_decisions, person, search_tool
 
-from reststroke.calls.arrivals import COARSE_CODES, NOT_ALLOWED, public_reason
+from reststroke.calls.arrivals import COARSE_CODES, public_reason
 from reststroke.calls.decisions import decide
 from reststroke.models import (
     Agent,
@@ -16,6 +16,7 @@ from reststroke.models import (
     DecisionRight,
     OwnCallRight,
 )
+from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 
