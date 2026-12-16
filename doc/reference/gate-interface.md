@@ -120,7 +120,7 @@ The `reason` of a refused call is the reason of its refused decision: the text t
 - **The precise codes.** The other codes reach the agent as they are: `missing_argument`, `unexpected_argument`, `wrong_type`, `unknown_type`, `text_too_long`, `character_not_allowed`, `unstorable_character`, `arguments_too_deep`, `agent_disabled`, `agent_key_changed`, `tool_removed`, `tool_to_review`, `declaration_changed` (for a tool with no `target` argument) and `deadline_passed`.
 - **The codes of the gate.** The gate gives its own codes under the key `error` of a `no`, not under `reason`, and reststroke stores none of them: `missing_field` (with `field`), `no_answer`, `unknown_handle`, `call_expired`, `call_changed` and `forward_failed`. When each one comes: [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate), [The forward](../adr/004-gate-interface.md#the-forward) and [The outcome](../adr/004-gate-interface.md#the-outcome).
 
-The reasons of these rules are in ADR-004, [The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets).
+The label of each stored code is in [Reason codes](reason-codes.md). The reasons of these rules are in ADR-004, [The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets).
 
 ## What the agent gets
 

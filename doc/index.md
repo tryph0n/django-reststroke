@@ -37,6 +37,7 @@ explanation/security-model
 reference/settings
 reference/public-api
 reference/gate-interface
+reference/reason-codes
 reference/glossary
 API reference <api/index>
 ```
