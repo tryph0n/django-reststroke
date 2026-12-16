@@ -17,7 +17,7 @@ The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when th
 
 ## `RESTSTROKE_GATE_KEY_HASHES`
 
-The hash of the key of each gate that may call reststroke: the SHA-256 hash of the key, in lowercase hexadecimal, as `manage.py new_gate_key <file>` prints it. reststroke compares the hash of the key that each request carries with each item of the list. A request whose key hash is not in the list gets `unknown_gate` (401). When the setting is unset or empty, or is not a list, a tuple or a set, reststroke answers no gate. See [Run the gate and add an agent](../how-to/gate-and-agent.md).
+The hash of the key of each gate that may call reststroke: the SHA-256 hash of the key, in lowercase hexadecimal, as `manage.py new_gate_key <file>` prints it. reststroke compares the hash of the key that each request carries with each item of the list. A request whose key hash is not in the list gets `unknown_gate` ([Errors](gate-interface.md#errors)). When the setting is unset or empty, or is not a list, a tuple or a set, reststroke answers no gate. See [Run the gate and add an agent](../how-to/gate-and-agent.md).
 
 ## `RESTSTROKE_DEADLINE_SECONDS`
 

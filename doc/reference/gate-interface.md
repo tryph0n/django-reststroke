@@ -131,4 +131,18 @@ The gate answers a `tools/call` of the agent, and a come back with the tool `res
 - `no` with a code of the gate: `{"answer": "no", "error": "<code>"}`, with one more key, `field`, for `missing_field`.
 - `pending`: `{"answer": "pending", "handle": "<handle>", "deadline": "<deadline>", "next": "<text>"}`. `deadline` is the deadline that the handle holds, in ISO 8601 UTC ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate)). `next` tells the agent to call `reststroke-answer` with the handle before the deadline.
 
-In key mode, the gate refuses an HTTP request of the agent whose header holds no key of an active agent before it reads the request: see [The identity of the agent](../adr/004-gate-interface.md#the-identity-of-the-agent).
+In key mode, the gate refuses an HTTP request of the agent whose header holds no key of an active agent before it reads the request: see [The refusals of the gate in key mode](#the-refusals-of-the-gate-in-key-mode).
+
+## The refusals of the gate in key mode
+
+In key mode (no `[sign_in]` table in the config of the gate), the program of the agent sends its key in `Authorization: Bearer <key>` on each HTTP request, and the gate asks reststroke about it with [the check of an agent key](#the-check-of-an-agent-key). The gate itself refuses a request in these three cases, before it reads the request. The refused request reaches no MCP session and no tool server. The body is `{"error": "<code>"}`, as in [Errors](#errors), with `Content-Type: application/json`.
+
+| Case | HTTP status | Header | Body |
+|---|---|---|---|
+| no `Authorization` header, a scheme other than `Bearer` (`bearer` in any case is read as `Bearer`), an empty key, or a key that reststroke answers `unknown_agent` | 401 | `WWW-Authenticate: Bearer` | `{"error": "unauthorized"}` |
+| the key of a disabled agent | 403 | none | `{"error": "agent_disabled"}` |
+| no answer of reststroke within `time_limit`, or any other answer to the check of the key (an error, `unknown_gate`, a body that is not the expected JSON) | 503 | none | `{"error": "no_answer"}` |
+
+- `unauthorized` is a code of the gate, not of reststroke: reststroke never sends it.
+- In sign-in mode these refusals do not exist: the header holds the token of the user and the gate does not ask reststroke about it. A call of a disabled agent gets the stored refusal `agent_disabled` at the arrival, not a 403 ([ADR-007](../adr/007-gate-sign-in.md)).
+- The reasons of these statuses and the log line of each refusal: [The identity of the agent](../adr/004-gate-interface.md#the-identity-of-the-agent).

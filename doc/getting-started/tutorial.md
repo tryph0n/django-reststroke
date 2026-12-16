@@ -35,7 +35,7 @@ docker compose up -d --wait
 
 Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
 
-The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet, so the gate refuses its HTTP request (401, an unknown agent key) and the call does not start. Its log holds one line, `Refus de la porte : ...`, and no line of a step. The next two steps load the data and play the script again.
+The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet, so the gate refuses its HTTP request (an unknown agent key, [The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)) and the call does not start. Its log holds one line, `Refus de la porte : ...`, and no line of a step. The next two steps load the data and play the script again.
 
 ## 4. Load the demo data
 
