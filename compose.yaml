@@ -53,7 +53,8 @@ x-django-env: &django-env
 services:
   db:
     # The demo may use any version that Django supports, and takes the newest.
-    # The CI tests the oldest one: postgres in .github/workflows/ci.yml.
+    # The CI tests the oldest one of each Django (14 for 5.2, 15 for 6.1):
+    # postgres in .github/workflows/ci.yml.
     image: postgres:18.7-trixie@sha256:9f4fd4aa918f52ae3d6f3b687f1de90d8f867cd4d520021545a9a50c120eae3b
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?set it in .env}

@@ -80,7 +80,7 @@ The last command then waits for a person. The [tutorial](https://django-reststro
 ## Requirements
 
 - Python 3.12 or later.
-- Django 5.2 or 6.1.
+- Django 5.2 (with Python 3.12 to 3.14) or 6.1. Django 6.0 is excluded.
 - PostgreSQL: the demo and the CI tests run on it.
 
 ## Quick start

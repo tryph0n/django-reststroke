@@ -44,9 +44,9 @@ A tool of the host refuses, on its side, a call on a target that the requester c
 
 ### A Content-Security-Policy for the project
 
-The inbox and admin pages show text that a model wrote. Django escapes it. A Content-Security-Policy that allows no inline script is a second layer. reststroke sets no security header ([ADR-006](../adr/006-decider-screens.md#reststroke-sets-no-security-header)), so the policy is a setting of your project. Django has a middleware for it ([Django, Content Security Policy](https://docs.djangoproject.com/en/6.1/ref/csp/)).
+The inbox and admin pages show text that a model wrote. Django escapes it. A Content-Security-Policy that allows no inline script is a second layer. reststroke sets no security header ([ADR-006](../adr/006-decider-screens.md#reststroke-sets-no-security-header)), so the policy is a setting of your project. Django has a middleware for it from 6.0 ([Django, Content Security Policy](https://docs.djangoproject.com/en/6.1/ref/csp/)). Django 5.2 has no CSP support: a host on 5.2 sets its policy outside Django, for example in the web server, and the settings below are for Django 6.0 and later.
 
-The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce: they use only the style sheet of reststroke. The nonce is for the admin, which puts it on its own scripts and styles, such as the inline style of a change list that has no action bar. Add the middleware, the policy and the context processor that gives the nonce to the templates:
+The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce: they use only the style sheet of reststroke. The nonce is for the admin, which puts it on its own scripts and styles from Django 6.1, such as the inline style of a change list that has no action bar. Add the middleware, the policy and the context processor that gives the nonce to the templates:
 
 ```python
 from django.utils.csp import CSP
@@ -83,7 +83,7 @@ TEMPLATES = [
 - Without the context processor, the nonce is in the header but not in the pages, and Django warns with the check `security.W027`.
 - Start with `SECURE_CSP_REPORT_ONLY`. It blocks nothing, and the browser shows in its console what the policy would block. Open each page of your project and read the console, then move the policy to `SECURE_CSP`. A policy that blocks a page of your project must be found before it blocks a person.
 - A policy that has a nonce in `style-src` blocks each `style=` attribute. A page of your project, or a template that you override, that has one needs a rule in a style sheet instead.
-- The demo sets `SECURE_CSP` with this policy in `demo/config/settings.py`.
+- The demo sets `SECURE_CSP` with this policy in `demo/config/settings.py`, on Django 6.0 and later; on 5.2 it sends no policy.
 
 ### The AI provider
 
