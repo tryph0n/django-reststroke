@@ -1,8 +1,12 @@
 {% extends "admin/object_history.html" %}
-{% load i18n admin_urls %}
+{% load i18n admin_urls static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'reststroke/reststroke.css' %}">{% endblock %}
+
+{% block bodyclass %}{{ block.super }} reststroke-admin{% endblock %}
 
 {% block breadcrumbs %}
-<ol class="breadcrumbs">
+<ol class="breadcrumbs reststroke-breadcrumbs">
 <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
 <li><a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a></li>
 <li><a href="{% url opts|admin_urlname:'changelist' %}">{{ module_name }}</a></li>

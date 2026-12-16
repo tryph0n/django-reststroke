@@ -16,9 +16,10 @@ The workflow [`.github/workflows/ci.yml`](https://github.com/tryph0n/django-rest
 - Job "Lint and build": ruff lint and format, the build of this site with warnings as errors, the check that each diagram PNG holds the text of its source (`scripts/check_diagrams.py`), the build of the package, the toolchain image, and the French catalog (complete, up to date and in the wheel).
 - Job "Test":
   - Python 3.12 and 3.15, with the versions of `uv.lock` and Django 6.1.
-  - Python 3.12, with the lowest versions that the bounds of the direct dependencies allow (`--resolution lowest-direct`).
+  - Python 3.14, with the newest Django 5.2. Python 3.14 is the newest that Django 5.2 supports, so no cell crosses 5.2 with 3.15.
+  - Python 3.12, with the lowest versions that the bounds of the direct dependencies allow (`--resolution lowest-direct`), Django 5.2.0 included.
   - Python 3.12 and 3.15, with the newest Django 6.1 or 6.2, pre-releases included. A failure of these cells does not fail the run (`continue-on-error`).
-  - The database is PostgreSQL 15, or 16 for the newest Django.
+  - The database is the oldest PostgreSQL that the Django of the cell supports: 14 for Django 5.2 and for the lowest versions, 15 for Django 6.1, 16 for the newest Django.
   - Each cell also checks that the migrations are up to date, and runs the deployment checks of Django.
 - Job "Demo isolation and replay": it starts the demo with Docker Compose. It checks the isolation of the containers: the agent reaches only the gate, and only the gate reads the key of the gate ([`scripts/demo_check.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_check.sh)). Then it replays the scripted agent, with Django up and with Django stopped ([`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh)).
 - Job "Demo sign-in mode": it starts the demo with the override `compose.signin.yaml` (the gate checks the token of the user, with Keycloak as the dev authorization server). It runs `scripts/demo_check.sh` on it, then [`scripts/demo_sign_in.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_sign_in.sh): the scripted agent with the token of alice (the answers of the replay, each call proven by a sign-in), with the token of eve who has no account in reststroke (`not_allowed`), and with no token (401). The job masks each token in its log.

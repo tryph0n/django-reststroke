@@ -236,3 +236,17 @@ def test_a_period_that_ends_by_the_year_9999_gives_the_filtered_list(
 
     assert response.status_code == 200
     assert list(response.context["cl"].result_list) == []
+
+
+@pytest.mark.parametrize("page", ["change", "history"])
+def test_the_breadcrumbs_of_each_call_page_load_the_sheet_that_styles_them(
+    admin_client, page
+):
+    call = make_call()
+    url = pages(call)[1 if page == "change" else 2]
+
+    content = admin_client.get(url).content.decode()
+
+    assert '<ol class="breadcrumbs reststroke-breadcrumbs">' in content
+    assert re.search(r'<body class="[^"]*\breststroke-admin\b', content)
+    assert 'href="/static/reststroke/reststroke.css"' in content
