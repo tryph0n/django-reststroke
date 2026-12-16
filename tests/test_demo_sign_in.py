@@ -1,5 +1,6 @@
 import re
 
+import django
 import pytest
 from django.core.management import call_command
 from django.test import Client
@@ -67,6 +68,9 @@ def test_sign_out_goes_to_the_sign_in_page_and_ends_the_session(seeded):
     assert client.get(reverse("reststroke_inbox:mine")).status_code == 302
 
 
+@pytest.mark.skipif(
+    django.VERSION < (6, 0), reason="Django 5.2 has no CSP middleware (added in 6.0)"
+)
 def test_the_sign_in_page_holds_no_inline_style_or_script_and_has_the_csp_header(
     seeded,
 ):

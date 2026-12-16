@@ -9,8 +9,8 @@ Reference: https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 
+import django
 from django.core.exceptions import ImproperlyConfigured
-from django.utils.csp import CSP
 
 from config.utils.env import env_bool, env_list
 
@@ -49,22 +49,29 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
 
-# No page of the demo needs an inline script or an inline style. The nonce is
-# for the admin, which puts it on its own scripts and styles: it needs the
-# context processor "django.template.context_processors.csp" below.
-SECURE_CSP = {
-    "default-src": [CSP.SELF],
-    "script-src": [CSP.SELF, CSP.NONCE],
-    "style-src": [CSP.SELF, CSP.NONCE],
-    "img-src": [CSP.SELF],
-    "object-src": [CSP.NONE],
-    "base-uri": [CSP.NONE],
-    "form-action": [CSP.SELF],
-    "frame-ancestors": [CSP.NONE],
-}
+# Django 5.2 has no CSP (added in 6.0): there the demo sends no policy, and the
+# test that reads the header is skipped.
+CSP_SUPPORTED = django.VERSION >= (6, 0)
+
+if CSP_SUPPORTED:
+    from django.utils.csp import CSP
+
+    MIDDLEWARE.append("django.middleware.csp.ContentSecurityPolicyMiddleware")
+    # No page of the demo needs an inline script or an inline style. The nonce
+    # is for the admin, which puts it on its own scripts and styles: it needs
+    # the context processor "django.template.context_processors.csp" below.
+    SECURE_CSP = {
+        "default-src": [CSP.SELF],
+        "script-src": [CSP.SELF, CSP.NONCE],
+        "style-src": [CSP.SELF, CSP.NONCE],
+        "img-src": [CSP.SELF],
+        "object-src": [CSP.NONE],
+        "base-uri": [CSP.NONE],
+        "form-action": [CSP.SELF],
+        "frame-ancestors": [CSP.NONE],
+    }
 
 ROOT_URLCONF = "config.urls"
 
@@ -78,8 +85,8 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "django.template.context_processors.csp",
-            ],
+            ]
+            + (["django.template.context_processors.csp"] if CSP_SUPPORTED else []),
         },
     },
 ]
@@ -159,15 +166,19 @@ STATIC_URL = "static/"
 # The console backend is for development only (check --deploy, mail.E001).
 # Outside debug, sending email fails (no SMTP host): the receivers of
 # billing/notifications.py then fail, and reststroke logs the error.
-MAILERS = {
-    "default": {
-        "BACKEND": (
-            "django.core.mail.backends.console.EmailBackend"
-            if DEBUG
-            else "django.core.mail.backends.smtp.EmailBackend"
-        ),
-    },
-}
+_MAIL_BACKEND = (
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend"
+)
+if django.VERSION >= (6, 1):
+    MAILERS = {"default": {"BACKEND": _MAIL_BACKEND}}
+else:
+    # MAILERS is new in 6.1, where EMAIL_BACKEND is deprecated.
+    EMAIL_BACKEND = _MAIL_BACKEND
+
+# Django 6.0 made BigAutoField the default; the demo migrations have it.
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # The address of the demo site, for the link in the email that tells a person
 # that a call waits, or reminds them of it (compose.yaml publishes the app there).

@@ -80,7 +80,7 @@ def _write_changed_flags(
     if raw:
         return
     actor = current_actor()
-    PersonStatusEntry.objects.bulk_create(
+    entries = [
         PersonStatusEntry(
             person=instance,
             flag=_FIELDS[field],
@@ -88,7 +88,10 @@ def _write_changed_flags(
             actor=actor,
         )
         for field in _changed(instance, created, update_fields)
-    )
+    ]
+    # On Django 5.2, bulk_create() opens a transaction even for an empty list.
+    if entries:
+        PersonStatusEntry.objects.bulk_create(entries)
 
 
 def _connect_person(model: type) -> None:
