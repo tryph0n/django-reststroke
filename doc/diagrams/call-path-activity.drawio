@@ -1,11 +1,11 @@
 <mxfile host="Electron">
   <diagram id="59C-2VGjPJEdqwrAarh0" name="pageWithNumber">
-    <mxGraphModel grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="0" pageScale="1" pageWidth="1200" pageHeight="3550" background="#ffffff" math="0" shadow="0" adaptiveColors="auto">
+    <mxGraphModel grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="0" pageScale="1" pageWidth="1200" pageHeight="3830" background="#ffffff" math="0" shadow="0" adaptiveColors="auto">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="c1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eef3fb;strokeColor=#8a8a8a;" value="" vertex="1">
-          <mxGeometry height="3550" width="200" as="geometry" />
+          <mxGeometry height="3830" width="200" as="geometry" />
         </mxCell>
         <mxCell id="c2" parent="1" style="text;html=1;align=center;verticalAlign=top;whiteSpace=wrap;fontSize=15;fontColor=#000000;" value="&lt;b&gt;Agent program&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:13px&quot;&gt;Outside Django, with its AI provider.&lt;br&gt;Holds its agent key (and, in sign-in mode, the token of the user) and no tool key.&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="188" x="6" y="8" as="geometry" />
@@ -17,9 +17,9 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="c4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fdf3e3;strokeColor=#8a8a8a;" value="" vertex="1">
-          <mxGeometry height="3550" width="200" x="200" as="geometry" />
+          <mxGeometry height="3830" width="200" x="200" as="geometry" />
         </mxCell>
-        <mxCell id="c5" parent="1" style="text;html=1;align=center;verticalAlign=top;whiteSpace=wrap;fontSize=15;fontColor=#000000;" value="&lt;b&gt;Gate&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:13px&quot;&gt;Holds the gate key, the tool keys and the handle secret. Only the gate reaches the tool servers.&lt;/font&gt;" vertex="1">
+        <mxCell id="c5" parent="1" style="text;html=1;align=center;verticalAlign=top;whiteSpace=wrap;fontSize=15;fontColor=#000000;" value="&lt;b&gt;Gate&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:13px&quot;&gt;Holds the gate key, the tool keys and the handle secret. Only the gate reaches the tool servers (a requirement of the host).&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="188" x="206" y="8" as="geometry" />
         </mxCell>
         <mxCell id="c6" edge="1" parent="1" style="endArrow=none;html=1;strokeColor=#8a8a8a;" value="">
@@ -29,7 +29,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="c7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eef8ee;strokeColor=#8a8a8a;" value="" vertex="1">
-          <mxGeometry height="3550" width="200" x="400" as="geometry" />
+          <mxGeometry height="3830" width="200" x="400" as="geometry" />
         </mxCell>
         <mxCell id="c8" parent="1" style="text;html=1;align=center;verticalAlign=top;whiteSpace=wrap;fontSize=15;fontColor=#000000;" value="&lt;b&gt;reststroke&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:13px&quot;&gt;In the Django app of the host, with its database. Keeps only the hashes of the gate keys and the agent keys.&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="188" x="406" y="8" as="geometry" />
@@ -41,7 +41,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="c10" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f6eefa;strokeColor=#8a8a8a;" value="" vertex="1">
-          <mxGeometry height="3550" width="200" x="600" as="geometry" />
+          <mxGeometry height="3830" width="200" x="600" as="geometry" />
         </mxCell>
         <mxCell id="c11" parent="1" style="text;html=1;align=center;verticalAlign=top;whiteSpace=wrap;fontSize=15;fontColor=#000000;" value="&lt;b&gt;Person who decides&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:13px&quot;&gt;Accepts or refuses a waiting call.&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="188" x="606" y="8" as="geometry" />
@@ -53,7 +53,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="c13" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f4f4f4;strokeColor=#8a8a8a;" value="" vertex="1">
-          <mxGeometry height="3550" width="200" x="800" as="geometry" />
+          <mxGeometry height="3830" width="200" x="800" as="geometry" />
         </mxCell>
         <mxCell id="c14" parent="1" style="text;html=1;align=center;verticalAlign=top;whiteSpace=wrap;fontSize=15;fontColor=#000000;" value="&lt;b&gt;Scheduled command&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:13px&quot;&gt;expire_calls&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="188" x="806" y="8" as="geometry" />
@@ -65,9 +65,9 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="c16" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fbeeee;strokeColor=#8a8a8a;" value="" vertex="1">
-          <mxGeometry height="3550" width="200" x="1000" as="geometry" />
+          <mxGeometry height="3830" width="200" x="1000" as="geometry" />
         </mxCell>
-        <mxCell id="c17" parent="1" style="text;html=1;align=center;verticalAlign=top;whiteSpace=wrap;fontSize=15;fontColor=#000000;" value="&lt;b&gt;Tool servers&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:13px&quot;&gt;Reached only by the gate.&lt;/font&gt;" vertex="1">
+        <mxCell id="c17" parent="1" style="text;html=1;align=center;verticalAlign=top;whiteSpace=wrap;fontSize=15;fontColor=#000000;" value="&lt;b&gt;Tool servers&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:13px&quot;&gt;Reached only by the gate (a requirement of the host).&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="188" x="1006" y="8" as="geometry" />
         </mxCell>
         <mxCell id="c18" edge="1" parent="1" style="endArrow=none;html=1;strokeColor=#8a8a8a;" value="">
@@ -173,64 +173,64 @@
           <mxGeometry height="20" width="40" x="104" y="1710" as="geometry" />
         </mxCell>
         <mxCell id="c34" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Deadline passed?" vertex="1">
-          <mxGeometry height="90" width="150" x="225" y="1894" as="geometry" />
+          <mxGeometry height="90" width="150" x="225" y="2034" as="geometry" />
         </mxCell>
         <mxCell id="c77" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="yes" vertex="1">
-          <mxGeometry height="20" width="30" x="185" y="1915" as="geometry" />
+          <mxGeometry height="20" width="30" x="185" y="2055" as="geometry" />
         </mxCell>
         <mxCell id="c75" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="no" vertex="1">
-          <mxGeometry height="20" width="30" x="307" y="1987" as="geometry" />
+          <mxGeometry height="20" width="30" x="307" y="2127" as="geometry" />
         </mxCell>
         <mxCell id="c35" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Ask reststroke for the later answer (accepted: with the content)" vertex="1">
-          <mxGeometry height="72" width="160" x="220" y="2008" as="geometry" />
+          <mxGeometry height="72" width="160" x="220" y="2148" as="geometry" />
         </mxCell>
         <mxCell id="c36" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Call accepted?" vertex="1">
-          <mxGeometry height="100" width="160" x="420" y="2114" as="geometry" />
+          <mxGeometry height="100" width="160" x="420" y="2254" as="geometry" />
         </mxCell>
         <mxCell id="c37" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Tell the agent: no" vertex="1">
-          <mxGeometry height="64" width="160" x="220" y="2132" as="geometry" />
+          <mxGeometry height="64" width="160" x="220" y="2272" as="geometry" />
         </mxCell>
         <mxCell id="c38" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets no. No call reaches a tool" vertex="1">
-          <mxGeometry height="72" width="160" x="20" y="2128" as="geometry" />
+          <mxGeometry height="72" width="160" x="20" y="2268" as="geometry" />
         </mxCell>
         <mxCell id="c81" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="no" vertex="1">
-          <mxGeometry height="20" width="30" x="383" y="2141" as="geometry" />
+          <mxGeometry height="20" width="30" x="383" y="2281" as="geometry" />
         </mxCell>
         <mxCell id="c84" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="yes" vertex="1">
-          <mxGeometry height="20" width="30" x="585" y="2141" as="geometry" />
+          <mxGeometry height="20" width="30" x="585" y="2281" as="geometry" />
         </mxCell>
         <mxCell id="n20" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="still waiting, or no answer from reststroke" vertex="1">
-          <mxGeometry height="52" width="96" x="504" y="2220" as="geometry" />
+          <mxGeometry height="52" width="96" x="504" y="2360" as="geometry" />
         </mxCell>
         <mxCell id="n21" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Give the same handle again" vertex="1">
-          <mxGeometry height="56" width="160" x="220" y="2252" as="geometry" />
+          <mxGeometry height="56" width="160" x="220" y="2392" as="geometry" />
         </mxCell>
         <mxCell id="n22" parent="1" style="rounded=1;arcSize=40;fillColor=#dbe7f5;strokeColor=#2f5d8a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent is told to wait again, with the same handle. It comes back later" vertex="1">
-          <mxGeometry height="90" width="160" x="20" y="2235" as="geometry" />
+          <mxGeometry height="90" width="160" x="20" y="2375" as="geometry" />
         </mxCell>
         <mxCell id="n23" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Content as in the handle?" vertex="1">
-          <mxGeometry height="90" width="150" x="225" y="2370" as="geometry" />
+          <mxGeometry height="90" width="150" x="225" y="2510" as="geometry" />
         </mxCell>
         <mxCell id="n24" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets no (call_changed). The forward is not asked, no call reaches a tool" vertex="1">
-          <mxGeometry height="90" width="160" x="20" y="2370" as="geometry" />
+          <mxGeometry height="90" width="160" x="20" y="2510" as="geometry" />
         </mxCell>
         <mxCell id="n25" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="no" vertex="1">
-          <mxGeometry height="20" width="30" x="190" y="2392" as="geometry" />
+          <mxGeometry height="20" width="30" x="190" y="2532" as="geometry" />
         </mxCell>
         <mxCell id="n26" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="yes" vertex="1">
-          <mxGeometry height="20" width="30" x="307" y="2475" as="geometry" />
+          <mxGeometry height="20" width="30" x="307" y="2615" as="geometry" />
         </mxCell>
         <mxCell id="m10" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Deadline passed?" vertex="1">
-          <mxGeometry height="100" width="160" x="220" y="2500" as="geometry" />
+          <mxGeometry height="100" width="160" x="220" y="2640" as="geometry" />
         </mxCell>
         <mxCell id="m11" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets no (call_expired). No call reaches a tool" vertex="1">
-          <mxGeometry height="90" width="160" x="20" y="2505" as="geometry" />
+          <mxGeometry height="90" width="160" x="20" y="2645" as="geometry" />
         </mxCell>
         <mxCell id="m12" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="yes" vertex="1">
-          <mxGeometry height="20" width="30" x="185" y="2526" as="geometry" />
+          <mxGeometry height="20" width="30" x="185" y="2666" as="geometry" />
         </mxCell>
         <mxCell id="m13" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="no" vertex="1">
-          <mxGeometry height="20" width="30" x="307" y="2612" as="geometry" />
+          <mxGeometry height="20" width="30" x="307" y="2752" as="geometry" />
         </mxCell>
         <mxCell id="m14" edge="1" parent="1" source="m10" target="m11" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" value="">
           <mxGeometry relative="1" as="geometry" />
@@ -239,61 +239,61 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="c39" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Ask reststroke to forward the call" vertex="1">
-          <mxGeometry height="72" width="160" x="220" y="2640" as="geometry" />
+          <mxGeometry height="72" width="160" x="220" y="2780" as="geometry" />
         </mxCell>
         <mxCell id="c40" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Check the call and the rights again" vertex="1">
-          <mxGeometry height="72" width="150" x="425" y="2740" as="geometry" />
+          <mxGeometry height="72" width="150" x="425" y="2880" as="geometry" />
         </mxCell>
         <mxCell id="c41" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Still allowed?" vertex="1">
-          <mxGeometry height="100" width="160" x="420" y="2831" as="geometry" />
+          <mxGeometry height="100" width="160" x="420" y="2971" as="geometry" />
         </mxCell>
         <mxCell id="c42" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Tell the agent: no" vertex="1">
-          <mxGeometry height="64" width="160" x="220" y="2849" as="geometry" />
+          <mxGeometry height="64" width="160" x="220" y="2989" as="geometry" />
         </mxCell>
         <mxCell id="c43" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets no. No call reaches a tool" vertex="1">
-          <mxGeometry height="72" width="160" x="20" y="2845" as="geometry" />
+          <mxGeometry height="72" width="160" x="20" y="2985" as="geometry" />
         </mxCell>
         <mxCell id="c88" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="no" vertex="1">
-          <mxGeometry height="20" width="30" x="383" y="2858" as="geometry" />
+          <mxGeometry height="20" width="30" x="383" y="2998" as="geometry" />
         </mxCell>
         <mxCell id="c91" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="yes" vertex="1">
-          <mxGeometry height="20" width="30" x="585" y="2858" as="geometry" />
+          <mxGeometry height="20" width="30" x="585" y="2998" as="geometry" />
         </mxCell>
         <mxCell id="n30" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="The call waits again for a person (fingerprint_mismatch)" vertex="1">
-          <mxGeometry height="66" width="150" x="425" y="2970" as="geometry" />
+          <mxGeometry height="66" width="150" x="425" y="3110" as="geometry" />
         </mxCell>
         <mxCell id="n31" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="fingerprint changed" vertex="1">
-          <mxGeometry height="20" width="90" x="505" y="2940" as="geometry" />
+          <mxGeometry height="20" width="90" x="505" y="3080" as="geometry" />
         </mxCell>
-        <mxCell id="n32" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Give the same handle again" vertex="1">
-          <mxGeometry height="56" width="160" x="220" y="2975" as="geometry" />
+        <mxCell id="n32" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="First call: seal a handle. Come back: give the same handle again" vertex="1">
+          <mxGeometry height="80" width="160" x="220" y="3103" as="geometry" />
         </mxCell>
-        <mxCell id="n33" parent="1" style="rounded=1;arcSize=40;fillColor=#dbe7f5;strokeColor=#2f5d8a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent is told to wait again, with the same handle. It comes back later" vertex="1">
-          <mxGeometry height="90" width="160" x="20" y="2958" as="geometry" />
+        <mxCell id="n33" parent="1" style="rounded=1;arcSize=40;fillColor=#dbe7f5;strokeColor=#2f5d8a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent is told to wait, with the handle. It comes back later" vertex="1">
+          <mxGeometry height="90" width="160" x="20" y="3098" as="geometry" />
         </mxCell>
-        <mxCell id="c44" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Check the requester, send the call with the tool key" vertex="1">
-          <mxGeometry height="72" width="160" x="220" y="3080" as="geometry" />
+        <mxCell id="c44" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Send the call with the tool key" vertex="1">
+          <mxGeometry height="72" width="160" x="220" y="3360" as="geometry" />
         </mxCell>
         <mxCell id="c45" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Run the call and answer" vertex="1">
-          <mxGeometry height="64" width="160" x="1020" y="3084" as="geometry" />
+          <mxGeometry height="64" width="160" x="1020" y="3364" as="geometry" />
         </mxCell>
         <mxCell id="n40" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="No answer from the tool server: report nothing, do not send the call again" vertex="1">
-          <mxGeometry height="90" width="160" x="220" y="3190" as="geometry" />
+          <mxGeometry height="90" width="160" x="220" y="3470" as="geometry" />
         </mxCell>
         <mxCell id="n41" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets no (forward_failed). The call may have run" vertex="1">
-          <mxGeometry height="90" width="160" x="20" y="3190" as="geometry" />
+          <mxGeometry height="90" width="160" x="20" y="3470" as="geometry" />
         </mxCell>
         <mxCell id="n42" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="no answer" vertex="1">
-          <mxGeometry height="20" width="70" x="320" y="3162" as="geometry" />
+          <mxGeometry height="20" width="70" x="320" y="3442" as="geometry" />
         </mxCell>
         <mxCell id="n43" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Report the outcome: succeeded or failed" vertex="1">
-          <mxGeometry height="64" width="160" x="220" y="3320" as="geometry" />
+          <mxGeometry height="64" width="160" x="220" y="3600" as="geometry" />
         </mxCell>
         <mxCell id="c46" parent="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Give the result to the agent" vertex="1">
-          <mxGeometry height="64" width="160" x="220" y="3430" as="geometry" />
+          <mxGeometry height="64" width="160" x="220" y="3710" as="geometry" />
         </mxCell>
         <mxCell id="c47" parent="1" style="rounded=1;arcSize=40;fillColor=#d4edda;strokeColor=#1e6b2e;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets the result" vertex="1">
-          <mxGeometry height="64" width="160" x="20" y="3430" as="geometry" />
+          <mxGeometry height="64" width="160" x="20" y="3710" as="geometry" />
         </mxCell>
         <mxCell id="e1" edge="1" parent="1" source="c19" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="k0" value="">
           <mxGeometry relative="1" as="geometry" />
@@ -348,7 +348,7 @@
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="410" y="1539" />
-              <mxPoint x="410" y="2676" />
+              <mxPoint x="410" y="2816" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -395,16 +395,16 @@
         <mxCell id="c76" edge="1" parent="1" source="c34" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=0;exitY=0.5;entryX=0.5;entryY=0;" target="c37" value="">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="212" y="1939" />
-              <mxPoint x="212" y="2104" />
-              <mxPoint x="300" y="2104" />
+              <mxPoint x="212" y="2079" />
+              <mxPoint x="212" y="2244" />
+              <mxPoint x="300" y="2244" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="c78" edge="1" parent="1" source="c35" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" target="c36" value="">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="500" y="2044" />
+              <mxPoint x="500" y="2184" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -420,7 +420,7 @@
         <mxCell id="e10" edge="1" parent="1" source="c36" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" target="n21" value="">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="500" y="2280" />
+              <mxPoint x="500" y="2420" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -430,8 +430,8 @@
         <mxCell id="e12" edge="1" parent="1" source="c36" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="n23" value="">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="640" y="2164" />
-              <mxPoint x="640" y="2415" />
+              <mxPoint x="640" y="2304" />
+              <mxPoint x="640" y="2555" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -444,7 +444,7 @@
         <mxCell id="c85" edge="1" parent="1" source="c39" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" target="c40" value="">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="300" y="2776" />
+              <mxPoint x="300" y="2916" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -457,12 +457,12 @@
         <mxCell id="c89" edge="1" parent="1" source="c42" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" target="c43" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e20" edge="1" parent="1" source="c41" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" target="c44" value="">
+        <mxCell id="e20" edge="1" parent="1" source="c41" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" target="q1" value="">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="640" y="2881" />
-              <mxPoint x="640" y="3065" />
-              <mxPoint x="300" y="3065" />
+              <mxPoint x="640" y="3021" />
+              <mxPoint x="640" y="3205" />
+              <mxPoint x="300" y="3205" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -487,7 +487,7 @@
         <mxCell id="e33" edge="1" parent="1" source="c45" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" target="n43" value="">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1100" y="3352" />
+              <mxPoint x="1100" y="3632" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -563,7 +563,7 @@
         <mxCell id="g1" parent="1" vertex="1" style="rounded=1;arcSize=12;fillColor=#ffffff;strokeColor=#1a1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Check the header as for a new call. Open the handle with the handle secret: its owner must be the caller">
           <mxGeometry x="220" y="1729" width="160" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="g2" parent="1" edge="1" source="g1" target="c34" value="" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+        <mxCell id="g2" parent="1" edge="1" source="g1" target="h1" value="" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="m1" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Sign-in mode?" vertex="1">
@@ -626,6 +626,30 @@
         </mxCell>
         <mxCell id="kl11" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="yes" vertex="1">
           <mxGeometry x="408" y="425" width="30" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="h1" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Valid handle of the caller?" vertex="1">
+          <mxGeometry height="100" width="170" x="215" y="1889" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets no (unknown_handle). No call reaches a tool" vertex="1">
+          <mxGeometry height="90" width="160" x="20" y="1894" as="geometry" />
+        </mxCell>
+        <mxCell id="h3" edge="1" parent="1" source="h1" target="h2" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=13;fontStyle=2;fontColor=#000000;labelBackgroundColor=none;exitX=0;exitY=0.5;entryX=1;entryY=0.5;verticalAlign=bottom;spacingBottom=2;" value="no">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="h4" edge="1" parent="1" source="h1" target="c34" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=13;fontStyle=2;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;align=left;spacingLeft=8;" value="yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="q1" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Same requester as checked?" vertex="1">
+          <mxGeometry height="100" width="170" x="215" y="3220" as="geometry" />
+        </mxCell>
+        <mxCell id="q2" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets no (call_changed). No call reaches a tool" vertex="1">
+          <mxGeometry height="90" width="160" x="20" y="3225" as="geometry" />
+        </mxCell>
+        <mxCell id="q3" edge="1" parent="1" source="q1" target="q2" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=13;fontStyle=2;fontColor=#000000;labelBackgroundColor=none;exitX=0;exitY=0.5;entryX=1;entryY=0.5;verticalAlign=bottom;spacingBottom=2;" value="no">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="q4" edge="1" parent="1" source="q1" target="c44" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=13;fontStyle=2;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;align=left;spacingLeft=8;" value="yes">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
