@@ -68,6 +68,11 @@ jobs:
           # Lower bounds of all the direct dependencies, Django included.
           - python: "3.12"
             django: lowest
+          # The newest 5.2 release (long-term support). Python 3.14 is the
+          # newest Python that Django 5.2 supports: it declares no upper bound,
+          # so crossing it with 3.15 would test an unsupported pair.
+          - python: "3.14"
+            django: "5.2"
           # The newest Django that the bound allows, pre-releases included:
           # 6.1 until the first 6.2 pre-release. Not a required check.
           - python: "3.12"
@@ -77,10 +82,11 @@ jobs:
     services:
       postgres:
         # The oldest PostgreSQL version that the Django of the cell supports:
-        # 15 for 6.1, 16 for 6.2 (it drops 15). The demo uses the newest one:
-        # the db service in compose.yaml.
+        # 14 for 5.2 and for "lowest" (Django 5.2.0), 15 for 6.1, 16 for 6.2
+        # (it drops 15). The demo uses the newest one: the db service in
+        # compose.yaml.
         # Tag, not digest: a throwaway test database; the job has no secrets.
-        image: postgres:${{ matrix.django == 'latest' && '16' || '15' }} # zizmor: ignore[unpinned-images]
+        image: postgres:${{ matrix.django == 'latest' && '16' || (matrix.django == '5.2' || matrix.django == 'lowest') && '14' || '15' }} # zizmor: ignore[unpinned-images]
         env:
           POSTGRES_USER: reststroke
           POSTGRES_HOST_AUTH_METHOD: trust
