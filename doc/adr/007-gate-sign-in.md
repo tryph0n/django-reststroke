@@ -64,11 +64,11 @@ Before this ADR, the agent names the requester of each call, and no token proves
 
 ### The requester
 
-- The requester comes from the claim `requester_claim` of the checked token. The gate sets `requester` and `requester_proven: true` in the arrival body, and ignores the `requester` of the `_meta` (`GateMiddleware.on_call_tool`, `src/reststroke/gate/server.py`). No value of the `_meta` sets `requester_proven`. reststroke stores the proof on the call ("proven by a sign-in", against "named by the agent", ADR-004, "The request of the arrival"), and the screens show it.
+- The requester comes from the claim `requester_claim` of the checked token. The gate sets `requester` and `requester_proven: true` in the arrival body, and ignores the `requester` of the `_meta` (`GateMiddleware.on_call_tool`, `src/reststroke/gate/server.py`). No value of the `_meta` sets `requester_proven`. reststroke stores the proof on the call ("proven by a sign-in", against "named by the agent", [The arrival](../reference/gate-interface.md#the-arrival)), and the screens show it.
 - A call or a come back with no checked token is refused with `no_answer`, before any arrival and any handle.
 - Reasons:
   - The requester comes only from the token: an agent program that follows a hidden instruction can name another person (#374).
-  - reststroke finds a person by user name (ADR-004, "The request of the arrival"), so the claim holds the user name, and the authorization server must not let the user change it (#378).
+  - reststroke finds a person by user name ([The arrival](../reference/gate-interface.md#the-arrival)), so the claim holds the user name, and the authorization server must not let the user change it (#378).
 
 ### The list of the agent
 
