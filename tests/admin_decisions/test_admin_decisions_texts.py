@@ -193,6 +193,7 @@ def test_the_breadcrumb_links_to_the_page_of_the_call(known, decider):
         for url in (accept_url(call), refuse_url(call)):
             page = client_of(decider).get(url).content.decode()
             assert f'<li><a href="{change_url(call)}">{call}</a></li>' in page
+            assert '<ol class="breadcrumbs reststroke-breadcrumbs">' in page
 
 
 def test_the_heading_line_and_the_agent_row_show_a_hidden_character_as_an_escape(
