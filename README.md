@@ -81,7 +81,7 @@ The last command then waits for a person. The [tutorial](https://django-reststro
 
 - Python 3.12 or later.
 - Django 5.2 (with Python 3.12 to 3.14) or 6.1. Django 6.0 is excluded.
-- PostgreSQL: the demo and the CI tests run on it.
+- PostgreSQL as the default database, and `USE_TZ = True` (the default of Django): both are required ([details](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#requirements)). The demo and the CI tests run on PostgreSQL.
 
 ## Quick start
 
