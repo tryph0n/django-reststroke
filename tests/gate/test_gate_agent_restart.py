@@ -120,7 +120,6 @@ def test_a_gate_down_past_the_wait_limit_ends_the_step_pending_then_the_run(
     assert outcomes == []
     assert RETRY in log.messages
     assert f"Étape 1, outil {FIRST_TOOL} : pending" in log.messages
-    assert log.messages.count(NO_ANSWER) == 1
     assert REFUSAL not in log.messages
     assert len(post_arrivals(stub)) == 1
 

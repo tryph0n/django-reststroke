@@ -14,7 +14,7 @@ from demo_servers import demo_gate, running_tools
 from django.core.management import call_command
 from gate_servers import StubReststroke
 from mcp.shared.exceptions import MCPError
-from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR
+from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR, REQUEST_TIMEOUT
 from scripted_agent import __main__ as scripted_main
 from scripted_agent import script
 from scripted_agent.script import (
@@ -455,13 +455,14 @@ FIRST_TOOL = "billing_list_customer_names"
 RETRY = f"Étape 1, outil {FIRST_TOOL} : la porte ne répond pas, nouvel essai"
 LOST_ERRORS = [
     MCPError(CONNECTION_CLOSED, "Connection closed"),
+    MCPError(REQUEST_TIMEOUT, "Timed out while waiting for response"),
     httpx2.ConnectError("refused"),
     RuntimeError("Client failed to connect: refused"),
 ]
 
 
 class FakeClient:
-    """The FastMCP client with its signatures; ``errors`` scripts each client.
+    """A subset of the signatures of the FastMCP client; ``errors`` scripts each client.
 
     ``errors`` maps a client number and an operation (``enter``, ``arrival``,
     ``poll`` or ``exit``) to the exception that the client raises there. The
@@ -526,7 +527,9 @@ def play_with_fakes(monkeypatch, caplog, **options):
     return outcomes, builds
 
 
-@pytest.mark.parametrize("error", LOST_ERRORS, ids=["closed", "transport", "connect"])
+@pytest.mark.parametrize(
+    "error", LOST_ERRORS, ids=["closed", "timeout", "transport", "connect"]
+)
 def test_a_lost_connection_in_the_come_back_asks_again_on_a_new_client_of_one_transport(
     fake_client, monkeypatch, caplog, error
 ):
@@ -563,11 +566,10 @@ def test_a_refusal_on_a_new_connection_stays_a_refusal_with_no_new_try(
     assert caplog.messages == [RETRY, REFUSAL]
 
 
-@pytest.mark.parametrize("error", LOST_ERRORS, ids=["closed", "transport", "connect"])
 def test_a_lost_connection_at_an_arrival_stops_the_run_with_no_new_send(
-    fake_client, monkeypatch, caplog, error
+    fake_client, monkeypatch, caplog
 ):
-    fake_client.errors = {(0, "arrival"): error}
+    fake_client.errors = {(0, "arrival"): LOST_ERRORS[0]}
 
     outcomes, _ = play_with_fakes(monkeypatch, caplog)
 

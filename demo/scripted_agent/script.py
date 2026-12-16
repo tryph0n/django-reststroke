@@ -13,7 +13,7 @@ from fastmcp import Client
 from fastmcp.client.auth import OAuth
 from fastmcp.client.transports import StreamableHttpTransport
 from mcp.shared.exceptions import MCPError
-from mcp.types import CONNECTION_CLOSED
+from mcp.types import CONNECTION_CLOSED, REQUEST_TIMEOUT
 
 # The published names of the gate (doc/reference/public-api.md): an agent knows
 # only these, so the script does not import them from the gate.
@@ -168,13 +168,12 @@ def _is_lost(error: BaseException) -> bool:
     """Tell a lost connection from a refusal of the gate.
 
     A refusal is an ``MCPError`` with the code ``INTERNAL_ERROR``; a lost
-    connection is, by timing, an ``MCPError`` ``CONNECTION_CLOSED``, a transport
-    error, or the ``RuntimeError`` of a new connection that failed.
+    connection is, by timing, an ``MCPError`` ``CONNECTION_CLOSED`` or
+    ``REQUEST_TIMEOUT``, a transport error, or the ``RuntimeError`` of a new
+    connection that failed. Any other ``MCPError`` is a refusal.
     """
     if isinstance(error, MCPError):
-        return error.code == CONNECTION_CLOSED
-    if isinstance(error, ExceptionGroup):
-        return all(_is_lost(inner) for inner in error.exceptions)
+        return error.code in (CONNECTION_CLOSED, REQUEST_TIMEOUT)
     return isinstance(error, httpx2.TransportError) or (
         isinstance(error, RuntimeError)
         and str(error).startswith("Client failed to connect")
@@ -352,8 +351,8 @@ async def _play(
 async def play(*args, **kwargs) -> list[Outcome]:
     """Play the script; when the run cannot go on, log why and return no outcome.
 
-    The run ends in one of three ways, and each time the agent logs one line and
-    returns an empty list, so the program still exits 0:
+    Two early stops log one line and return an empty list, so the program still
+    exits 0:
 
     - A refusal of the gate: the gate asks for the agent key, or the token of the
       user in sign-in mode, on each HTTP request. No key or token, an unknown
@@ -362,10 +361,12 @@ async def play(*args, **kwargs) -> list[Outcome]:
     - A gate that does not answer at the start or when a step arrives: the agent
       sends nothing again, because the gate may have got the request, and a
       second send is a new call.
-    - A new connection: during the come back of a step, a lost connection does
-      not end the run. At the next poll, the agent asks again with the same
-      handle on a new connection, with the same transport and auth object, kept
-      for the rest of the run. At the wait limit, the step ends ``pending``.
+
+    A lost connection during the come back of a step does not end the run: at the
+    next poll, the agent asks again with the same handle on a new connection,
+    with the same transport and auth object, kept for the rest of the run. A
+    connect timeout is a lost connection (FastMCP turns it into an ``MCPError``
+    with the code 408). At the wait limit, the step ends ``pending``.
 
     See ``_play`` for the arguments.
     """
