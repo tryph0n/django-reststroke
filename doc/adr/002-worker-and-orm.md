@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-11-15
 - **Issue:** #11 (spike: worker, ORM and versions)
-- **Shipped:** no. This ADR serves the brick mode, in which reststroke runs the agent in a background task of the Django project and runs each sensitive action itself, through a Pydantic AI adapter. The brick mode is planned for a later release (#16, #19), and the package `reststroke.contrib.pydantic_ai` stays empty until then. The versions on PyPI ship the crossroads and its gate (ADR-003, ADR-004).
+- **Shipped:** no. This ADR serves the brick mode, in which reststroke runs the agent in a background task of the Django project and runs each sensitive action itself, through a Pydantic AI adapter. The brick mode is not planned, and the package `reststroke.contrib.pydantic_ai` is empty. The versions on PyPI ship the crossroads and its gate (ADR-003, ADR-004).
 
 ## Context
 
@@ -17,8 +17,8 @@ Three points needed a check:
 
 ## Decision
 
-- An agent run is a background task, outside the web request. The core uses only the `django.tasks` API. The demo uses the database backend of django-tasks-db and its `manage.py db_worker`.
-- The versions are those of `uv.lock`: Django 6.1.3, django-tasks-db 0.13.0, pydantic-ai-slim 2.68.0, psycopg 3.3.9; the demo uses PostgreSQL 18.7. The bounds in `pyproject.toml` do not change.
+- An agent run is a background task, outside the web request. The core uses only the `django.tasks` API. The demo uses the database backend of django-tasks-db and its `manage.py db_worker` (see the note of 2026-12-16 at the end).
+- The versions are those of `uv.lock`: Django 6.1.3, django-tasks-db 0.13.0, pydantic-ai-slim 2.68.0, psycopg 3.3.9; the demo uses PostgreSQL 18.7 (see the note of 2026-12-16 at the end). The bounds in `pyproject.toml` do not change.
 - The code that starts a run enqueues its task with `transaction.on_commit()`. The task takes identifiers only, and returns no content.
 - The Pydantic AI adapter runs each agent with `UseThreadExecutor` and a bounded thread pool. After each call, the pool calls `django.db.close_old_connections()`, as Django does at the end of a request: it closes the connections of the thread that are past `CONN_MAX_AGE` or unusable.
 - A tool that uses the ORM is a sync function. An async tool does not use the ORM.
@@ -51,8 +51,8 @@ One row for each task: the arguments (`args_kwargs`, `jsonb`), the return value 
 
 - The host schedules `prune_db_task_results`, for example once a day. A traceback can hold data from the message of an exception.
 - A run can be stuck or lost: after a forced stop, its task stays RUNNING; if the process dies between the commit and `on_commit`, the run has no task. The status of a task is not the state of a run: reststroke keeps that state in its own models, so that such a run is found and reaches a final state.
-- The worker of `compose.yaml` gets `DJANGO_DEBUG=true` from `.env.example`, so it runs with the reloader, and a stop in the middle of a run leaves its task RUNNING (the line `SIGTERM --reload` of the spike). The demo worker needs `db_worker --no-reload`. Docker sends SIGKILL after `stop_grace_period`, *"Default value is 10 seconds"*: a longer run is a forced stop.
-- The image of the demo does not install `pydantic-ai-slim` (the group `spikes`): its worker cannot run an agent until it does.
+- The worker of `compose.yaml` gets `DJANGO_DEBUG=true` from `.env.example`, so it runs with the reloader, and a stop in the middle of a run leaves its task RUNNING (the line `SIGTERM --reload` of the spike). The demo worker needs `db_worker --no-reload` (see the note of 2026-12-16 at the end). Docker sends SIGKILL after `stop_grace_period`, *"Default value is 10 seconds"*: a longer run is a forced stop.
+- The image of the demo does not install `pydantic-ai-slim` (the group `spikes`): its worker cannot run an agent until it does (see the note of 2026-12-16 at the end).
 - The pool bounds the connections of the tools. With `CONN_MAX_AGE` above 0, each thread of the pool keeps one connection between calls, and *"your database must support at least as many simultaneous connections as you have worker threads"* (Django, databases). After the server ends the connection of a thread, the first call on that thread fails, unless `CONN_HEALTH_CHECKS` is True.
 - When one of these versions changes, the spike runs again, and is fixed if needed.
 
@@ -100,3 +100,5 @@ Sources:
 - Docker Compose: [`stop_grace_period`](https://docs.docker.com/reference/compose-file/services/#stop_grace_period).
 
 2026-11-30: the demo no longer installs the task backend (`django-tasks-db`), so the spike runs again only after the brick mode installs one.
+
+2026-12-16: the decision lines on the demo and the lines on its worker describe the demo of 2026-11-15. The demo has no worker since [c18bf1e](https://github.com/tryph0n/django-reststroke/commit/c18bf1e) (#277), `uv.lock` has no django-tasks-db and locks Django 6.1.4.
