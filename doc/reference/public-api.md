@@ -17,7 +17,7 @@ The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTS
 
 ## URLs
 
-- `reststroke.urls`: the routes of the gate interface, with `app_name = "reststroke"`. See [Transport and URLs](../adr/004-gate-interface.md#transport-and-urls).
+- `reststroke.urls`: the routes of the gate interface, with `app_name = "reststroke"`. See [Gate interface](gate-interface.md).
 - `reststroke.inbox_urls`: the pages of the inbox, with `app_name = "reststroke_inbox"`. See {doc}`its docstring </api/reststroke/inbox_urls/index>`.
 
 ## Python names
@@ -57,21 +57,11 @@ Each module logs under its own name, except three: `reststroke.calls.arrivals` l
 
 ## The interface of a gate
 
-The seven routes of the gate interface, each with its URL name:
-
-- the arrival of a call (`reststroke:arrival`);
-- its later answer (`reststroke:answer`);
-- the forward of an accepted call (`reststroke:forward`);
-- the outcome of a forwarded call (`reststroke:outcome`);
-- the report of the tools that a tool server serves (`reststroke:tools`);
-- the notice of a refused tool report (`reststroke:tools_refused`);
-- the check of an agent key (`reststroke:agent_check`).
-
-Their paths, bodies and answers are in [Transport and URLs](../adr/004-gate-interface.md#transport-and-urls).
+The routes of the gate interface, their URL names, paths, bodies and answers are in [Gate interface](gate-interface.md#routes).
 
 ## The agent side of the gate
 
 - The `_meta` keys carry the prefix `io.github.tryph0n.reststroke/`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.
 - The come-back tool is `reststroke-answer`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.
-- The codes and the texts of the results that the agent gets: see [The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets).
+- The codes and the texts of the results that the agent gets: see [The codes that the agent gets](gate-interface.md#the-codes-that-the-agent-gets).
 - The config format of the gate: see {doc}`the docstring of the config module </api/reststroke/gate/config/index>`.

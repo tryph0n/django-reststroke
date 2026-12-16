@@ -16,6 +16,7 @@ getting-started/install
 
 how-to/gate-and-agent
 how-to/add-a-tool
+how-to/decide-calls-in-the-inbox
 how-to/langgraph-agent
 how-to/host-advice
 how-to/personal-data
@@ -36,6 +37,8 @@ explanation/security-model
 
 reference/settings
 reference/public-api
+reference/gate-interface
+reference/reason-codes
 reference/glossary
 API reference <api/index>
 ```
