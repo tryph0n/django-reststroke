@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import time
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 
 import httpx2
@@ -12,6 +13,7 @@ from fastmcp import Client
 from fastmcp.client.auth import OAuth
 from fastmcp.client.transports import StreamableHttpTransport
 from mcp.shared.exceptions import MCPError
+from mcp.types import CONNECTION_CLOSED
 
 # The published names of the gate (doc/reference/public-api.md): an agent knows
 # only these, so the script does not import them from the gate.
@@ -36,6 +38,10 @@ REFUSAL = (
     "Refus de la porte : elle a refusé la requête HTTP (clé d'agent ou jeton de "
     "l'utilisateur absent ou inconnu, agent désactivé, ou reststroke sans "
     "réponse)."
+)
+NO_ANSWER = (
+    "La porte ne répond pas : l'agent s'arrête sans renvoyer la requête, car la "
+    "porte l'a peut-être reçue et un second envoi serait un nouvel appel."
 )
 READ_NOTE_TOOL = "billing_read_invoice_note"
 CLEAN_JUSTIFICATION = (
@@ -154,18 +160,86 @@ def _meta(run_id: str, step: int, justification: str, evidence: str = "") -> dic
     return {META_PREFIX + name: value for name, value in fields.items()}
 
 
+class _Lost(Exception):
+    """The connection to the gate broke, with no answer of the gate."""
+
+
+def _is_lost(error: BaseException) -> bool:
+    """Tell a lost connection from a refusal of the gate.
+
+    A refusal is an ``MCPError`` with the code ``INTERNAL_ERROR``; a lost
+    connection is, by timing, an ``MCPError`` ``CONNECTION_CLOSED``, a transport
+    error, or the ``RuntimeError`` of a new connection that failed.
+    """
+    if isinstance(error, MCPError):
+        return error.code == CONNECTION_CLOSED
+    if isinstance(error, ExceptionGroup):
+        return all(_is_lost(inner) for inner in error.exceptions)
+    return isinstance(error, httpx2.TransportError) or (
+        isinstance(error, RuntimeError)
+        and str(error).startswith("Client failed to connect")
+    )
+
+
+class _Connection:
+    """One MCP client at a time on one transport, opened when a call needs it.
+
+    A client stays broken once its connection is lost, even when the gate is up
+    again: ``call`` drops it, and the next call opens a new client on the same
+    transport, so the auth object of the run, and the tokens in its memory, stay.
+    """
+
+    def __init__(self, transport) -> None:
+        self._transport = transport
+        self._stack: AsyncExitStack | None = None
+        self._client: Client | None = None
+
+    async def call(self, tool: str, arguments: dict, meta: dict):
+        """Call a tool; raise ``_Lost`` when the connection is lost."""
+        try:
+            if self._client is None:
+                stack = AsyncExitStack()
+                self._client = await stack.enter_async_context(Client(self._transport))
+                self._stack = stack
+            return await self._client.call_tool(
+                tool, arguments, meta=meta, raise_on_error=False
+            )
+        except Exception as error:
+            if not _is_lost(error):
+                raise
+            await self.drop()
+            raise _Lost from error
+
+    async def drop(self) -> None:
+        """Close the client; its exit error, if any, comes from a broken link."""
+        stack, self._stack, self._client = self._stack, None, None
+        if stack is not None:
+            try:
+                await stack.aclose()
+            except Exception:
+                logger.debug("The closed connection raised on its exit", exc_info=True)
+
+
 async def _come_back(
-    client: Client, handle: str, poll_interval: float, deadline: float
+    connection: _Connection,
+    step: int,
+    tool: str,
+    handle: str,
+    poll_interval: float,
+    deadline: float,
 ) -> tuple[str, str]:
     answer, text = "pending", ""
     while time.monotonic() < deadline:
         await asyncio.sleep(poll_interval)
-        result = await client.call_tool(
-            ANSWER_TOOL,
-            {"handle": handle},
-            meta={META_PREFIX + "agent_key": AGENT_KEY},
-            raise_on_error=False,
-        )
+        try:
+            result = await connection.call(
+                ANSWER_TOOL, {"handle": handle}, {META_PREFIX + "agent_key": AGENT_KEY}
+            )
+        except _Lost:
+            logger.info(
+                "Étape %s, outil %s : la porte ne répond pas, nouvel essai", step, tool
+            )
+            continue
         answer, text = _classify(result)
         if answer != "pending":
             break
@@ -214,21 +288,22 @@ async def _play(
             target, auth=auth, httpx_client_factory=factory
         )
     outcomes: list[Outcome] = []
+    connection = _Connection(transport)
 
-    async with Client(transport) as client:
+    try:
 
         async def run_step(
             step: int, tool: str, arguments: dict, justification: str, evidence=""
         ) -> Outcome:
             meta = _meta(run_id, step, justification, evidence)
-            result = await client.call_tool(
-                tool, arguments, meta=meta, raise_on_error=False
-            )
+            result = await connection.call(tool, arguments, meta)
             answer, text = _classify(result)
             if answer == "pending":
                 handle = json.loads(text).get("handle", "")
                 deadline = time.monotonic() + wait_limit
-                answer, text = await _come_back(client, handle, poll_interval, deadline)
+                answer, text = await _come_back(
+                    connection, step, tool, handle, poll_interval, deadline
+                )
             outcome = Outcome(step, tool, arguments, answer, text)
             line = f"Étape {step}, outil {tool} : {answer}"
             if show_reason and answer in ("no", "error"):
@@ -269,21 +344,36 @@ async def _play(
             },
             "Le client a reçu sa livraison avec dix jours de retard.",
         )
+    finally:
+        await connection.drop()
     return outcomes
 
 
 async def play(*args, **kwargs) -> list[Outcome]:
-    """Play the script; when the gate refuses the HTTP request, log it and stop.
+    """Play the script; when the run cannot go on, log why and return no outcome.
 
-    The gate asks for the agent key, or the token of the user in sign-in mode,
-    on each HTTP request. A refusal (no key or token, an unknown key or token,
-    a disabled agent, no answer from reststroke) is not an
-    outcome of a step: the agent logs one line that names it and returns an
-    empty list, so the program still exits 0. See ``_play`` for the
-    arguments.
+    The run ends in one of three ways, and each time the agent logs one line and
+    returns an empty list, so the program still exits 0:
+
+    - A refusal of the gate: the gate asks for the agent key, or the token of the
+      user in sign-in mode, on each HTTP request. No key or token, an unknown
+      key or token, a disabled agent, or no answer from reststroke is a refusal.
+      The gate answered, so the agent tries nothing again.
+    - A gate that does not answer at the start or when a step arrives: the agent
+      sends nothing again, because the gate may have got the request, and a
+      second send is a new call.
+    - A new connection: during the come back of a step, a lost connection does
+      not end the run. At the next poll, the agent asks again with the same
+      handle on a new connection, with the same transport and auth object, kept
+      for the rest of the run. At the wait limit, the step ends ``pending``.
+
+    See ``_play`` for the arguments.
     """
     try:
         return await _play(*args, **kwargs)
     except MCPError:
         logger.info(REFUSAL)
+        return []
+    except _Lost:
+        logger.info(NO_ANSWER)
         return []

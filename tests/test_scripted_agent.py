@@ -1,20 +1,27 @@
 import asyncio
+import json
 import logging
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
+from typing import ClassVar
 
+import httpx2
 import pytest
 from billing.models import CreditNote, Customer, Invoice
 from demo_servers import demo_gate, running_tools
 from django.core.management import call_command
 from gate_servers import StubReststroke
 from mcp.shared.exceptions import MCPError
+from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR
 from scripted_agent import __main__ as scripted_main
 from scripted_agent import script
 from scripted_agent.script import (
     AGENT_KEY,
     CLEAN_JUSTIFICATION,
+    NO_ANSWER,
+    REFUSAL,
     REQUESTER_MESSAGE,
     find_instruction,
     play,
@@ -442,3 +449,129 @@ def test_the_sign_in_url_is_logged_as_the_library_gave_it_on_one_line(
 
     assert seen == [url]
     assert [m for m in caplog.messages if url in m and "\n" not in m]
+
+
+FIRST_TOOL = "billing_list_customer_names"
+RETRY = f"Étape 1, outil {FIRST_TOOL} : la porte ne répond pas, nouvel essai"
+LOST_ERRORS = [
+    MCPError(CONNECTION_CLOSED, "Connection closed"),
+    httpx2.ConnectError("refused"),
+    RuntimeError("Client failed to connect: refused"),
+]
+
+
+class FakeClient:
+    """The FastMCP client with its signatures; ``errors`` scripts each client.
+
+    ``errors`` maps a client number and an operation (``enter``, ``arrival``,
+    ``poll`` or ``exit``) to the exception that the client raises there. The
+    first tool answers pending with a handle, the others answer no, and the
+    come-back tool answers no.
+    """
+
+    opened: ClassVar[list] = []
+    errors: ClassVar[dict] = {}
+
+    def __init__(self, transport):
+        self.transport = transport
+        self.number = len(self.opened)
+        self.opened.append(self)
+        self.calls = []
+
+    def _fail(self, operation):
+        if (self.number, operation) in self.errors:
+            raise self.errors[self.number, operation]
+
+    async def __aenter__(self):
+        self._fail("enter")
+        return self
+
+    async def __aexit__(self, *exc):
+        self._fail("exit")
+
+    async def call_tool(self, name, arguments=None, *, meta=None, raise_on_error=True):
+        self.calls.append((name, arguments))
+        self._fail("poll" if name == script.ANSWER_TOOL else "arrival")
+        answer = {"answer": "no", "reason": "declined"}
+        if name == FIRST_TOOL:
+            answer = {"answer": "pending", "handle": "h1"}
+        text = SimpleNamespace(text=json.dumps(answer))
+        return SimpleNamespace(content=[text], is_error=True)
+
+
+@pytest.fixture
+def fake_client(monkeypatch):
+    FakeClient.opened = []
+    FakeClient.errors = {}
+    monkeypatch.setattr(script, "Client", FakeClient)
+    return FakeClient
+
+
+def play_with_fakes(monkeypatch, caplog, **options):
+    """Play against a URL with a fake client; return the outcomes and the builds."""
+    builds = {"transport": [], "auth": []}
+
+    def transport(url, auth, httpx_client_factory=None):
+        builds["transport"].append(auth)
+        return object()
+
+    def auth(**kwargs):
+        builds["auth"].append(kwargs)
+        return object()
+
+    monkeypatch.setattr(script, "StreamableHttpTransport", transport)
+    monkeypatch.setattr(script, "_LoggingOAuth", auth)
+    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+        outcomes = asyncio.run(play("http://gate.test/mcp", "r1", 0.01, 5, **options))
+    return outcomes, builds
+
+
+@pytest.mark.parametrize("error", LOST_ERRORS, ids=["closed", "transport", "connect"])
+def test_a_lost_connection_in_the_come_back_asks_again_on_a_new_client_of_one_transport(
+    fake_client, monkeypatch, caplog, error
+):
+    fake_client.errors = {
+        (0, "poll"): error,
+        (0, "exit"): RuntimeError("broken link"),
+        (1, "enter"): RuntimeError("Client failed to connect: still down"),
+    }
+
+    outcomes, builds = play_with_fakes(monkeypatch, caplog, sign_in=True)
+
+    first, retry, second = fake_client.opened
+    assert [name for name, _ in first.calls] == [FIRST_TOOL, script.ANSWER_TOOL]
+    assert retry.calls == []
+    assert second.calls[0] == (script.ANSWER_TOOL, {"handle": "h1"})
+    assert first.transport is retry.transport is second.transport
+    assert len(builds["transport"]) == len(builds["auth"]) == 1
+    assert caplog.messages.count(RETRY) == 2
+    assert [(o.step, o.answer) for o in outcomes] == [(1, "no"), (2, "no"), (4, "no")]
+
+
+def test_a_refusal_on_a_new_connection_stays_a_refusal_with_no_new_try(
+    fake_client, monkeypatch, caplog
+):
+    fake_client.errors = {
+        (0, "poll"): MCPError(CONNECTION_CLOSED, "Connection closed"),
+        (1, "enter"): MCPError(INTERNAL_ERROR, "Server returned an error response"),
+    }
+
+    outcomes, _ = play_with_fakes(monkeypatch, caplog)
+
+    assert outcomes == []
+    assert len(fake_client.opened) == 2
+    assert caplog.messages == [RETRY, REFUSAL]
+
+
+@pytest.mark.parametrize("error", LOST_ERRORS, ids=["closed", "transport", "connect"])
+def test_a_lost_connection_at_an_arrival_stops_the_run_with_no_new_send(
+    fake_client, monkeypatch, caplog, error
+):
+    fake_client.errors = {(0, "arrival"): error}
+
+    outcomes, _ = play_with_fakes(monkeypatch, caplog)
+
+    assert outcomes == []
+    (only,) = fake_client.opened
+    assert [name for name, _ in only.calls] == [FIRST_TOOL]
+    assert caplog.messages == [NO_ANSWER]
