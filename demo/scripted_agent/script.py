@@ -13,7 +13,7 @@ from fastmcp import Client
 from fastmcp.client.auth import OAuth
 from fastmcp.client.transports import StreamableHttpTransport
 from mcp.shared.exceptions import MCPError
-from mcp.types import CONNECTION_CLOSED, REQUEST_TIMEOUT
+from mcp.types import CONNECTION_CLOSED
 
 # The published names of the gate (doc/reference/public-api.md): an agent knows
 # only these, so the script does not import them from the gate.
@@ -168,12 +168,13 @@ def _is_lost(error: BaseException) -> bool:
     """Tell a lost connection from a refusal of the gate.
 
     A refusal is an ``MCPError`` with the code ``INTERNAL_ERROR``; a lost
-    connection is, by timing, an ``MCPError`` ``CONNECTION_CLOSED`` or
-    ``REQUEST_TIMEOUT``, a transport error, or the ``RuntimeError`` of a new
-    connection that failed. Any other ``MCPError`` is a refusal.
+    connection is, by timing, an ``MCPError`` ``CONNECTION_CLOSED``, an
+    ``MCPError`` with the HTTP code 408 (fastmcp turns a connect timeout into
+    it), a transport error, or the ``RuntimeError`` of a new connection that
+    failed. Any other ``MCPError`` is a refusal.
     """
     if isinstance(error, MCPError):
-        return error.code in (CONNECTION_CLOSED, REQUEST_TIMEOUT)
+        return error.code in (CONNECTION_CLOSED, httpx2.codes.REQUEST_TIMEOUT)
     return isinstance(error, httpx2.TransportError) or (
         isinstance(error, RuntimeError)
         and str(error).startswith("Client failed to connect")

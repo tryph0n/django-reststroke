@@ -14,7 +14,7 @@ from demo_servers import demo_gate, running_tools
 from django.core.management import call_command
 from gate_servers import StubReststroke
 from mcp.shared.exceptions import MCPError
-from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR, REQUEST_TIMEOUT
+from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR
 from scripted_agent import __main__ as scripted_main
 from scripted_agent import script
 from scripted_agent.script import (
@@ -455,7 +455,7 @@ FIRST_TOOL = "billing_list_customer_names"
 RETRY = f"Étape 1, outil {FIRST_TOOL} : la porte ne répond pas, nouvel essai"
 LOST_ERRORS = [
     MCPError(CONNECTION_CLOSED, "Connection closed"),
-    MCPError(REQUEST_TIMEOUT, "Timed out while waiting for response"),
+    MCPError(httpx2.codes.REQUEST_TIMEOUT, "Timed out while waiting for response."),
     httpx2.ConnectError("refused"),
     RuntimeError("Client failed to connect: refused"),
 ]
