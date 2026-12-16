@@ -48,13 +48,13 @@ A call that no longer waits (another person decided it, or it expired) shows no 
 
 A page that says "The decision came without the fingerprint of the call" asks you to open the call again, then decide. When you may not decide the call, the page answers as if the call did not exist (404), so it does not show that the call exists.
 
-When you open a call that no longer waits (also one that you just decided), the box shows the stamp "Accepted" or "Refused" ("Acceptée", "Refusée"), who decided and when, the status, and for a refusal the box "Reason sent back to the agent" ("Motif renvoyé à l'agent"). A refusal by a rule or at the arrival shows the label of its code, not a text that a person wrote.
+When you open a call that no longer waits (also one that you just decided), the box shows the status, and for a refusal the box "Reason sent back to the agent" ("Motif renvoyé à l'agent"). A call that a rule or a person closed also shows the stamp "Accepted" or "Refused" ("Accepté", "Refusé"), who decided and when. An expired call, and a call refused at the arrival or before the forward, show no stamp, no person and no time: only the status and the reason. A refusal by a rule or at the arrival shows the label of its code, not a text that a person wrote.
 
 ## 4. Do not ask me again
 
 When you decide a call of your own, within your rights, to a tool that is not marked "sends data out", the accept form can offer a box "Do not ask me again for this tool" ("Ne plus me demander pour cet outil"). It is never ticked in advance. Ticked, your accept also makes a personal rule that accepts your later calls to this tool. The rule acts only after a second person activates it: until then your calls wait. After the accept, the page tells you so in a second message, which starts with "The personal rule is made."
 
-The tab "My rules" ("Mes règles") lists your personal rules with their state, "Waits for activation" ("Attend l'activation") or "In force" ("En vigueur"), and a button "Remove the rule" ("Supprimer la règle"). After the removal, your next calls to the tool wait for a person again. The rules of the other kinds are written in the admin: see [Add a tool, step 7](add-a-tool.md#7-activate-the-rules-with-a-second-person). Tick the box only if you will accept every later call to the tool unread.
+The tab "My rules" ("Mes règles") lists your personal rules with their state, "Waits for activation" ("Attend l'activation") or "In force" ("En vigueur"), and a button "Remove the rule" ("Supprimer la règle"). After the removal, your next calls to the tool wait for a person again. The rules of the other kinds are written in the admin: see [Add a tool, step 7](add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person). Tick the box only if you will accept every later call to the tool unread.
 
 ## 5. Go on with the next call
 

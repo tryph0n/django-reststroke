@@ -64,6 +64,7 @@ def test_a_request_with_no_bearer_key_gets_401_and_reststroke_is_not_asked(
 
     assert answer.status_code == 401
     assert answer.headers["WWW-Authenticate"] == "Bearer"
+    assert answer.json() == {"error": "unauthorized"}
     assert reached_nothing(stub, docs, web)
     assert "no agent key" in caplog.text
     assert "dXNlcjpwdw==" not in caplog.text
@@ -78,6 +79,7 @@ def test_an_unknown_key_gets_401(stub, docs, web, caplog):
 
     assert answer.status_code == 401
     assert answer.headers["WWW-Authenticate"] == "Bearer"
+    assert answer.json() == {"error": "unauthorized"}
     assert "refused the agent key" in caplog.text
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
@@ -93,6 +95,7 @@ def test_a_disabled_agent_gets_403_and_no_tool_server_is_asked(stub, docs, web, 
 
     assert answer.status_code == 403
     assert answer.json() == {"error": "agent_disabled"}
+    assert "WWW-Authenticate" not in answer.headers
     assert "disabled" in caplog.text
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
@@ -136,6 +139,8 @@ def test_no_usable_answer_from_reststroke_gets_503_and_reaches_no_session(
         answer = list_tools(config)
 
     assert answer.status_code == 503
+    assert answer.json() == {"error": "no_answer"}
+    assert "WWW-Authenticate" not in answer.headers
     assert "no answer from reststroke" in caplog.text
     assert KEY not in caplog.text
     assert not docs.methods + web.methods

@@ -61,7 +61,7 @@
         <mxCell id="decide" parent="1" style="rounded=1;arcSize=20;html=1;whiteSpace=wrap;fontSize=13;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=2;fontColor=#000000;" value="Decides" vertex="1">
           <mxGeometry height="60" width="120" x="620" y="45" as="geometry" />
         </mxCell>
-        <mxCell id="ci" parent="1" style="rounded=1;arcSize=20;html=1;whiteSpace=wrap;fontSize=13;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=2;fontColor=#000000;" value="Runs the tests and the scans" vertex="1">
+        <mxCell id="ci" parent="1" style="rounded=1;arcSize=20;html=1;whiteSpace=wrap;fontSize=13;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=2;fontColor=#000000;" value="Runs the tests and the checks" vertex="1">
           <mxGeometry height="60" width="120" x="750" y="565" as="geometry" />
         </mxCell>
         <mxCell id="ok2" parent="1" style="rhombus;html=1;whiteSpace=wrap;fontSize=13;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=2;fontColor=#000000;" value="CI passes?" vertex="1">

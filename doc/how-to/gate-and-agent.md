@@ -8,7 +8,7 @@ The rules behind each step are in ADR-004, sections ["The identity of the gate"]
 
 ## 1. Make the key of the gate
 
-The gate sends its key to reststroke in each request. reststroke answers only a gate whose key it knows; any other client gets `unknown_gate` (401) on each route.
+The gate sends its key to reststroke in each request. reststroke answers only a gate whose key it knows; any other client gets `unknown_gate` on each route ([Errors](../reference/gate-interface.md#errors)).
 
 ```sh
 python manage.py new_gate_key gate.key
@@ -39,7 +39,7 @@ The gate reads a TOML file. Its format and its defaults are in the reference of 
 - `handle_secret_file`: the file that holds the handle secret, the secret that seals the handle of each waiting call, so that the gate keeps nothing for it. Make it where the gate runs, with no Django settings: `python -m reststroke.gate.new_handle_secret handle.secret`. The command writes 32 random bytes to the new file, readable only by its owner, prints nothing, and refuses a file that exists. The file holds `rsg1:` and 43 characters of base64url, so that a gate key copied in it makes the gate refuse to start. Keep it with the other key files, out of the settings of Django, and do not give it to reststroke: a broken-into reststroke that held it could make handles. A gate that has no `handle_secret_file`, or whose file is missing, empty, bad or whose last character sets the unused bits, does not start. All the instances of one gate share the secret; a new secret drops every handle that the old one sealed.
 - one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint (for example `http://127.0.0.1:9001/mcp`) and its `key_file`. The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server. The server must refuse a request without it ({py:func}`reststroke.gate.server.tool_transport`).
 
-Four more keys are optional: `time_limit`, `host`, `port` and `allowed_hosts`. The reference gives their defaults.
+Four more keys are optional: `time_limit`, `host`, `port` and `allowed_hosts`. Their defaults are the values of the example in the docstring of {py:mod}`reststroke.gate.config`.
 
 The gate checks the Host header of each request, and answers HTTP 421 to a host that is not allowed, so that a web page in a browser cannot reach it by DNS rebinding. It always allows 127.0.0.1, `localhost`, `::1` and the local address of the connection. Set `allowed_hosts` when the gate listens on an address other than 127.0.0.1 or runs behind a proxy: list each host name that the agents or the proxy put in the Host header, without the port and, for an IPv6 address, without brackets (`fd00::1`), for example `allowed_hosts = ["gate"]` for agents that call `http://gate:8100/mcp`. An agent sends no Origin header; the gate answers HTTP 403 to a request whose Origin header is not allowed.
 
@@ -81,7 +81,7 @@ Open the agent, click "Make a new key" ("Créer une nouvelle clé" in French), t
 
 In sign-in mode (step 12), the header holds the token of the user, not this key: the program sends the key only in the `_meta`, as below.
 
-Otherwise the program sends the key in the header `Authorization: Bearer <key>` of each HTTP request to the gate, `tools/list` and the come back included. A request with no key, with a scheme other than `Bearer`, or with an unknown key gets HTTP 401 at the gate, and the gate asks the tool servers nothing. If reststroke does not answer, the request gets 503 and the program can send it again later.
+Otherwise the program sends the key in the header `Authorization: Bearer <key>` of each HTTP request to the gate, `tools/list` and the come back included. A request with no key, with a scheme other than `Bearer`, or with an unknown key is refused at the gate, and the gate asks the tool servers nothing. If reststroke does not answer, the request is refused too and the program can send it again later ([The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)).
 
 The program also sends the key in the `_meta` of each `tools/call`, under the key `io.github.tryph0n.reststroke/agent_key`, and the gate passes it to reststroke. The program sends the same key in the `_meta` of each `reststroke-answer` call, so that only the agent that sent a pending call can come back for it; another key gets `unknown_handle`. In key mode, with a valid key in the header, a call with no key in the `_meta` still gets `missing_field`, and a call with an unknown key in the `_meta` still gets `no_answer`; neither is stored.
 
@@ -102,7 +102,7 @@ A person with the change permission on agents sees every user name and group nam
 
 ## 8. Disable an agent
 
-To stop an agent, clear "Active" ("Actif" in French) on its page. In key mode, its HTTP requests then get 403 `agent_disabled` at the gate, and no call is stored. In sign-in mode the gate does not check the key at the header, so the request passes. Each call of a requester in the list of the agent is refused at the arrival with the reason `agent_disabled` and is stored as a refusal; a requester outside the list gets `not_allowed` and is stored as a refusal, and a name with no account also gets `not_allowed` at the gate but nothing is stored, because reststroke answers the error `unknown_requester` ([Errors](../reference/gate-interface.md#errors)). Update the gate with reststroke: a gate of an earlier version does not read the new statuses of the errors, and gives the agent `no_answer` for an unknown name ([Errors](../reference/gate-interface.md#errors)). In key mode, a call whose request passed the check before the disable is also refused with the reason `agent_disabled`. In both modes, so are the calls of the agent that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
+To stop an agent, clear "Active" ("Actif" in French) on its page. In key mode, its HTTP requests then get the refusal `agent_disabled` at the gate ([The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)), and no call is stored. In sign-in mode the gate does not check the key at the header, so the request passes. Each call of a requester in the list of the agent is refused at the arrival with the reason `agent_disabled` and is stored as a refusal; a requester outside the list gets `not_allowed` and is stored as a refusal, and a name with no account also gets `not_allowed` at the gate but nothing is stored, because reststroke answers the error `unknown_requester` ([Errors](../reference/gate-interface.md#errors)). Update the gate with reststroke: a gate of an earlier version does not read the new statuses of the errors, and gives the agent `no_answer` for an unknown name ([Errors](../reference/gate-interface.md#errors)). In key mode, a call whose request passed the check before the disable is also refused with the reason `agent_disabled`. In both modes, so are the calls of the agent that wait or that a person accepted and that the gate did not forward yet. They stay refused if you enable the agent again, so the agent program sends a new call.
 
 A person who decides the calls of an agent can stop it too, from the page of one of its calls in the inbox, if you give them the permission "Can stop an agent from the inbox" (`reststroke.stop_agent`, on the model "agent"). Give it to a group in the admin, as for the other rights; it is apart from the permission to change an agent, which also makes keys and sets the requesters, and it counts for each agent whose call the person may decide. The page of the call then shows "Stop the agent" while the agent is active, and asks to confirm: all the open calls of the agent are refused for good, also the calls that the person cannot see. The inbox has no restart: an administrator enables the agent again here, as above.
 
@@ -121,7 +121,7 @@ The program of the agent speaks MCP to the gate, at the address that the gate lo
 
   [The arrival](../reference/gate-interface.md#the-arrival) gives the rule of each field. The names are listed in {py:data}`reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`reststroke.gate.server.OPTIONAL_FIELDS`. Step 6 gives `agent_key`, and its use at the come back.
 
-The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The decision view shows this text with the label "message from the requester", and reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
+The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The decision view shows this text with the label "Message of the requester, sent by the agent" and the tag "Not verified", and reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
 
 ## 10. Read what the agent gets back
 
@@ -133,7 +133,7 @@ The answer of a call depends on the decision:
 
 The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate):
 
-- It lives until the deadline. After the deadline, the come back gets `call_expired`.
+- It lives until the deadline. After the deadline, the come back gets `call_expired`. A call that a person accepted before the deadline is then not forwarded and keeps the status "accepted" ([Scheduled command](../explanation/security-model.md#limits)).
 - It belongs to the agent that sent the call: a come back with another agent key gets `unknown_handle`. In sign-in mode it also belongs to the user of the call: a come back with the key of the call and the token of another user (another `iss` and `sub`) gets `unknown_handle`. Neither changes anything. A refreshed token of the same user gets the call.
 - It runs the call once: a come back after the call ran gets `no` with an empty reason. After a refusal, a come back gets `no` with the reason.
 - A restart of the gate keeps it, when the gate reads the same handle secret. The MCP session ends with the restart: after a request that failed during a restart, the agent program opens a new connection and comes back with the same handle. A new handle secret makes it unknown (`unknown_handle`), and the agent program sends the call again.

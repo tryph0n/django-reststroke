@@ -41,9 +41,9 @@ The agent sends each tool call to the gate, an MCP gateway that runs apart from 
 <details>
 <summary><strong>Diagram:</strong> the path of one tool call, in key mode: a rule decides at once, or the call waits for a person; the key that each part holds</summary>
 
-![Sequence diagram of the path of one tool call in key mode, with five lifelines (the agent program, the gate, reststroke, the person who decides, the tool server), the key that each part holds (the gate holds the gate key, the tool keys and the handle secret), a call that a rule accepts at once and a call that waits for a person, the come back that opens the handle, asks the later answer and checks the content against the handle, then the forward with its requester, the call to the tool with the tool key and the result](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-readme.drawio.png)
+![Sequence diagram of the path of one tool call in key mode, with five lifelines (the agent program, the gate, reststroke, the person who decides, the tool server), the key that each part holds (the gate holds the gate key, the tool keys and the handle secret; only the gate reaches the tool server, a requirement of the host), a call that a rule accepts at once and a call that waits for a person (the answer pending with a deadline, the handle that the gate gives the agent, the come back that opens the handle, asks the later answer and checks the content against the handle), then, on both paths, the forward with its requester, the call to the tool with the tool key, the report of the outcome and the result](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-readme.drawio.png)
 
-The [full diagram](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html), with each choice, each error case and sign-in mode, is on the page "How it works".
+The [full diagram](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html), with each choice, the main error cases and sign-in mode, is on the page "How it works".
 
 </details>
 
@@ -56,7 +56,7 @@ Read the [security model](https://django-reststroke.readthedocs.io/en/latest/exp
 <details>
 <summary>The workflow</summary>
 
-The maintainer sets the plan and shapes each issue with an AI agent, which writes it. The maintainer reads each issue, and each pull request before its merge. One agent builds each issue, a separate agent checks each commit against its issue, and the CI runs the tests and the scans before each merge.
+The maintainer sets the plan and shapes each issue with an AI agent, which writes it. The maintainer reads each issue, and each pull request before its merge. One agent builds each issue, a separate agent checks each commit against its issue, and the CI runs the tests and the checks before each merge.
 
 ![Activity diagram of the workflow, with one lane for each actor: the maintainer, the agent that writes the issues, the agent that builds, the agent that checks each commit and the CI, and the loops when a check or the CI fails](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/workflow.drawio.png)
 
@@ -81,7 +81,7 @@ The last command then waits for a person. The [tutorial](https://django-reststro
 
 - Python 3.12 or later.
 - Django 5.2 (with Python 3.12 to 3.14) or 6.1. Django 6.0 is excluded.
-- PostgreSQL: the demo and the CI tests run on it.
+- PostgreSQL as the default database, and `USE_TZ = True` (the default of Django): both are required ([details](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#requirements)). The demo and the CI tests run on PostgreSQL.
 
 ## Quick start
 
@@ -98,11 +98,22 @@ Then follow [Install in your project](https://django-reststroke.readthedocs.io/e
 ## Links
 
 - Documentation: <https://django-reststroke.readthedocs.io/>
+- Package: [django-reststroke on PyPI](https://pypi.org/project/django-reststroke/)
 - Changelog: [CHANGELOG.md](https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md)
+- Roadmap: the [milestones](https://github.com/tryph0n/django-reststroke/milestones) of the repository show what comes before and after 0.1.0.
 - Security policy: report a vulnerability privately, as [SECURITY.md](https://github.com/tryph0n/django-reststroke/blob/main/.github/SECURITY.md) explains.
 - Contributing: [CONTRIBUTING.md](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md), the developer guide.
 - Issues: report a bug or ask a question in the [GitHub issues](https://github.com/tryph0n/django-reststroke/issues).
 - License: Apache-2.0, see [LICENSE](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE).
+
+### Background
+
+The sources of the design:
+
+- The [Model Context Protocol specification](https://modelcontextprotocol.io/specification/2026-07-28), revision 2026-07-28: the protocol that the gate speaks. The gate accepts this revision and 2025-11-25.
+- The OWASP Top 10 for LLM applications: [LLM01 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) and [LLM06 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/), the two risks that the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html#sources) cites first.
+- The [EU AI Act, article 14](https://artificialintelligenceact.eu/article/14/) (human oversight): reststroke is a component and makes no claim about it, as the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html#limits) says.
+- [The lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/) (Simon Willison, 2025): the three abilities of an agent (private data, text that it cannot trust, a way to send data out) that, together, let a prompt injection send private data out.
 
 ## About the name
 

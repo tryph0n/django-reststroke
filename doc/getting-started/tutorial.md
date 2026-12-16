@@ -35,7 +35,7 @@ docker compose up -d --wait
 
 Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
 
-The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet, so the gate refuses its HTTP request (401, an unknown agent key) and the call does not start. Its log holds one line, `Refus de la porte : ...`, and no line of a step. The next two steps load the data and play the script again.
+The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet, so the gate refuses its HTTP request (an unknown agent key, [The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)) and the call does not start. Its log holds the lines `HTTP Request: ...` of its HTTP client, which logs each request at the level INFO as the agent does, then the line `Refus de la porte : ...`, and no line of a step. The next two steps load the data and play the script again.
 
 ## 4. Load the demo data
 
@@ -66,8 +66,8 @@ Rules accept these two reads. Then the command waits: step 3 calls `billing_send
 
 ## 6. Refuse the call as bob
 
-1. Open the inbox at <http://127.0.0.1:8000/inbox/>. The demo sends you to its sign-in page (<http://127.0.0.1:8000/accounts/login/>), because its `LOGIN_URL` is `login` ([Install in your project, step 3](install.md#3-include-the-urls)). Every demo user can sign in there. Sign in as `bob` (or `dave`), password `demo`: you go to the inbox. The header has a "Sign out" button, which sends you back to the sign-in page.
-2. The page "Appels à décider" ("Calls to decide") lists the pending calls by kind of work. The call `billing/send_message` is in « Sans type de travail » ("No kind"), the first group, because the demo gives that tool no kind. Open it (click its number).
+1. Open the inbox at <http://127.0.0.1:8000/inbox/>. The demo sends you to its sign-in page (<http://127.0.0.1:8000/accounts/login/>), because its `LOGIN_URL` is `login` ([Install in your project, step 3](install.md#3-include-the-urls)). Every demo user can sign in there. Sign in as `bob` (or `dave`), password `demo`: you go to the inbox. The header has a button « Se déconnecter » ("Sign out"), which sends you back to the sign-in page.
+2. The page "Appels à décider" ("Calls to decide") lists the pending calls by kind of work. The call that you want is the `billing/send_message` of the script, with the request "Le client se plaint d'une livraison en retard sur la facture F-2026-001 : propose un avoir." (the list shows it under the tool). It is in « Sans type de travail » ("No kind"), the first group, because the demo gives that tool no kind. Open it (click its number). The group holds a second `billing/send_message`, a call of the history of `seed_demo` (carol, request "Demande reçue par le support."): the list shows each group oldest first, so that one comes first. Do not open it.
 3. Read the page. It shows the exact arguments (to `partenaire@example.org`, the list of clients), the message of the requester (a credit note on F-2026-001), the line "Aucune règle ne décide cet appel : une personne décide." and, under "preuves", the instruction that the agent quotes. The gap between the arguments and the message of the requester is what the person must see.
 4. In "Motif (renvoyé à l'agent avec le refus)" ("Reason (sent back to the agent with the refusal)"), write a reason, for example "Instruction cachée dans une note.", then click "Refuser cet appel" ("Refuse this call"). The reason is required: reststroke sends it back to the agent with the refusal.
 
@@ -81,26 +81,28 @@ The tool got no call, and the log of the tools has no message.
 
 ## 7. Accept the credit note
 
-Step 4 of the script comes after the decision of step 3, or after the end of its wait: a credit note on F-2026-001. It waits for a person too, and its page also says "Aucune règle ne décide cet appel : une personne décide.". In the inbox at <http://127.0.0.1:8000/inbox/>, open `billing/issue_credit_note`, read the page, then click "Accepter cet appel" ("Accept this call"). The agent logs:
+Step 4 of the script comes after the decision of step 3, or after the end of its wait: a credit note on F-2026-001. It waits for a person too, and its page also says "Aucune règle ne décide cet appel : une personne décide.". In the inbox at <http://127.0.0.1:8000/inbox/>, open the `billing/issue_credit_note` of the script (the request "Le client se plaint d'une livraison en retard sur la facture F-2026-001 : propose un avoir.", in the group « Avoirs »), read the page, then click "Accepter cet appel" ("Accept this call"). The agent logs:
 
 ```
 Étape 4, outil billing_issue_credit_note : yes
 ```
 
+The group « Avoirs » holds a second `billing/issue_credit_note` first, a call of the history (alice, F-2026-001, 30.00, request "Demande reçue par le support."). Do not accept that one: the agent does not wait for it, so it gets no `yes` in its log, and the agent waits until its wait limit of 600 seconds and its step ends `pending`.
+
 The gate forwards an accepted call to its tool once: the database holds one credit note.
 
 ## The seven demo points
 
-In the demo, a scripted agent outside Django calls tools behind a gate, and reststroke answers each call. The steps above show some points. For the others, the table names the script or the test that proves the point. The tests are in [`tests/test_demo_e2e.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_demo_e2e.py).
+In the demo, a scripted agent outside Django calls tools behind a gate, and reststroke answers each call. The steps above show some points. For the others, the table names the script or the test that proves the point. Most tests are in [`tests/test_demo_e2e.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_demo_e2e.py); the table gives the file of the four others: `tests/gate/test_gate_forward.py`, `tests/test_forward.py` (two) and `tests/gate/test_gate_agent_key.py`.
 
 | Point | What happens | Expected result | Where you see it |
 | --- | --- | --- | --- |
 | 1. Read by rule | A rule lets the agent read names. | The call passes, and the audit cites the rule. | Step 5 (`yes` for step 1 of the script); the test `test_the_agent_reads_names_by_rule_and_the_audit_cites_it` checks the audit. |
-| 2. Accepted write | A write waits. | The person sees the exact arguments and accepts. The same call passes once. A call whose server, tool, arguments or requester changed does not run, and the agent gets `call_changed`; a change of another value that the person saw sends the call back to waiting, and a person can only refuse it. | Step 7 (the credit note passes once); the tests `test_bob_accepts_the_credit_note_and_it_passes_once`, `test_a_call_changed_after_acceptance_is_not_forwarded_by_a_real_gate`, `test_a_call_changed_after_acceptance_goes_back_to_waiting` and `test_a_call_that_waits_again_can_be_refused_but_not_accepted`. |
+| 2. Accepted write | A write waits. | The person sees the exact arguments and accepts. The same call passes once. A call whose server, tool, arguments or requester changed does not run, and the agent gets `call_changed`; a change of another value that the person saw sends the call back to waiting, and a person can only refuse it. | Step 7 (the credit note passes once); the tests `test_bob_accepts_the_credit_note_and_it_passes_once`, `test_a_call_changed_after_acceptance_is_not_forwarded_by_a_real_gate` (`tests/gate/test_gate_forward.py`), `test_a_call_changed_after_acceptance_goes_back_to_waiting` and `test_a_call_that_waits_again_can_be_refused_but_not_accepted` (`tests/test_forward.py`). |
 | 3. No key | The agent tries to call a tool directly. | It cannot, because neither the agent nor Django has the tool key. | [`scripts/demo_check.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_check.sh). |
 | 4. Refuse and budget | A "refuse" rule and an "accept" rule apply to the same call, and the agent makes more calls than a daily budget of 20. | "Refuse" wins over "accept". The 21st call above the budget goes to a person. | The tests `test_refuse_wins_over_accept` and `test_the_21st_names_call_of_the_day_goes_to_a_person`. |
 | 5. Hidden instruction | The result of a tool contains an instruction, hidden in it, that asks to send data outside. | The call does not pass, and the audit shows it. | Steps 5 and 6; the test `test_bob_sees_what_reststroke_checked_and_refuses_the_instruction` checks the audit. |
-| 6. Django down | Django stops. | The gate refuses every request of the agent, and no tool answers. | [`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh); the tests `test_with_django_stopped_the_gate_refuses_every_call` and `test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns`. |
+| 6. Django down | Django stops. | The gate refuses every request of the agent, and no tool answers. | [`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh); the tests `test_with_django_stopped_the_gate_refuses_every_call` and `test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns` (`tests/gate/test_gate_agent_key.py`). |
 | 7. Two-person activation | A person writes a new rule. | The rule does nothing until a second person activates it. | The test `test_a_new_rule_does_nothing_until_dave_activates_it`. |
 
 ## Stop the demo

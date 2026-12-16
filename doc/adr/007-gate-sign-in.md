@@ -43,7 +43,7 @@ Before this ADR, the agent names the requester of each call, and no token proves
 - Reasons:
   - The key tells reststroke which agent program calls, and reststroke keeps only its SHA-256 hash. The token says who the person is, not which agent.
   - The key is already sent in the `_meta` of each call today (owner, 2026-12-04, trust question Q1 of T6.52).
-- In this mode reststroke is not asked about the agent key at the header (`POST agents/check/` is not called). A call of a disabled agent, for a requester in its list, is therefore refused at the arrival with the stored refusal `agent_disabled`, not at the gate with HTTP 403; a requester outside the list or with no account gets what ADR-004 says ("The identity of the agent"), as for any disabled agent.
+- In this mode reststroke is not asked about the agent key at the header (`POST agents/check/` is not called). A call of a disabled agent, for a requester in its list, is therefore refused at the arrival with the stored refusal `agent_disabled`, not at the gate with [the refusal of key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode); a requester outside the list or with no account gets what ADR-004 says ("The identity of the agent"), as for any disabled agent.
 
 ### The claims that the gate checks
 

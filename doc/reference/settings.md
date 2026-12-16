@@ -2,7 +2,7 @@
 
 reststroke reads these settings from the settings of the Django project. Each one has a default.
 
-The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is not checked again.
+The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. A host that edits its settings file never reaches this, because the start check stops the project first.
 
 | Setting | Unit | Default | Read by |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when th
 
 ## `RESTSTROKE_GATE_KEY_HASHES`
 
-The hash of the key of each gate that may call reststroke: the SHA-256 hash of the key, in lowercase hexadecimal, as `manage.py new_gate_key <file>` prints it. reststroke compares the hash of the key that each request carries with each item of the list. A request whose key hash is not in the list gets `unknown_gate` (401). When the setting is unset or empty, or is not a list, a tuple or a set, reststroke answers no gate. See [Run the gate and add an agent](../how-to/gate-and-agent.md).
+The hash of the key of each gate that may call reststroke: the SHA-256 hash of the key, in lowercase hexadecimal, as `manage.py new_gate_key <file>` prints it. reststroke compares the hash of the key that each request carries with each item of the list. A request whose key hash is not in the list gets `unknown_gate` ([Errors](gate-interface.md#errors)). When the setting is unset or empty, or is not a list, a tuple or a set, reststroke answers no gate. See [Run the gate and add an agent](../how-to/gate-and-agent.md).
 
 ## `RESTSTROKE_DEADLINE_SECONDS`
 

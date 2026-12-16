@@ -35,6 +35,8 @@ class Migration(migrations.Migration):
 
 {py:attr}`reststroke.models.Tool.arguments` holds the declared arguments of the tool. A call must match them. The shape is in the docstring of {py:mod}`reststroke.utils.declaration`. An empty declaration is a tool with no argument.
 
+The data migration of step 1 does not check the declaration. A migration uses the historical model of the tool ([Django, historical models](https://docs.djangoproject.com/en/6.1/topics/migrations/#historical-models)), which has no custom method, so `Tool.save()` and `Tool.clean()` do not run their check. A broken declaration is then stored and refuses each call that sends the argument of the broken entry, and a misspelt key does nothing, because the check of a call is less strict than the check of a declaration. The admin page of the tool shows the declaration and refuses a broken one with what breaks it, so read it there after the migration.
+
 ## 3. Set the visibility when an argument names a record
 
 When the declaration marks an argument `target`, add the tool to the setting `RESTSTROKE_TARGET_VISIBILITY` ([Settings](../reference/settings.md#reststroke_target_visibility)). Without that entry, reststroke refuses each call that names a record when the call arrives. The refusal is `target_not_declared` in the audit, and the agent gets `target_not_visible` ({py:func}`reststroke.rights.target_refusal`).
@@ -76,9 +78,11 @@ The admin records each grant and removal of a `DecisionRight` and of an `OwnCall
 
 For a first call that a person decides, one row is enough: a `DecisionRight` for the group of that person ({py:func}`reststroke.rights.can_decide`). A requester with no `CallRight` or `DecisionRight` still makes the call, but it is then "above their rights": another person decides it, and a daily limit applies ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)). Give the requester's group a `DecisionRight` too, or a `CallRight`, to avoid that. A call that a person decides needs no `AgentToolRight`.
 
-## 7. Activate the rules with a second person
+## 7. Write and activate the rules with a second person
 
-A rule on the tool does nothing until a second person activates it: the author cannot activate their own text. A superuser may activate a text that they wrote ({py:func}`reststroke.rules.activations.activate_rule`).
+A person writes a rule in the admin, on the page "Rules" ("Règles"), with its add page. The person needs the model permission on rules and the right to write rules on the tool ({py:class}`reststroke.models.RuleRight`, step 6): the add page needs that right on at least one tool, and a change or a delete needs it on the tool of the rule ({py:func}`reststroke.rights.can_write_rules`). The form writes the waiting text only, never the text in force. The fields of the waiting text ({py:class}`reststroke.models.WaitingRuleText`) are: the effect ("accept", "refuse" or "ask a person"), the argument name and the argument value (an empty argument name covers every call to the tool), the comparison ("is exactly the value" or "ends with one of the texts"), "does not match" and the texts (only for "ends with"), the daily budget, the start and end dates, the mode ("active" or "observation") and the kind of work.
+
+A rule on the tool does nothing until a second person activates it: the author cannot activate their own text. The second person opens the change page of the rule, follows the link "Activate the waiting text" in the field "activation", and presses the button "Activate". A superuser may activate a text that they wrote ({py:func}`reststroke.rules.activations.activate_rule`).
 
 Each removal of a rule, by any path, writes a {py:class}`reststroke.models.RuleRemoval` with the rule, its version in force, the tool names, the person that the rule covers and the person who removed it; a delete in code or with the tool writes it with no person who removed it. A personal rule (step 8) is removed by its person, on the page "My rules" of the inbox, whether it waits or is in force; by a person with the right to write the rules of its tool, in the rule admin, because the managers of a tool keep control of its rules (the rule admin shows the person that the rule covers); and by a superuser. Nobody else removes it. After the removal, the later calls of that person to the tool wait for a person again. The versions and the activation records of the rule stay, because an audit entry may cite them. As for any rule, only a superuser removes a "refuse" or "ask" rule in force.
 
