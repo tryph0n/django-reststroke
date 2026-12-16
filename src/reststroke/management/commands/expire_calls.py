@@ -37,8 +37,10 @@ class Command(BaseCommand):
         """Do the three passes, then write one summary line with numbers only.
 
         The reminder pass runs last and holds back no expiry and no outcome: an
-        error in it, such as a setting that is not a number, is logged and ends
-        the command with an error after the summary line.
+        error in it is logged and ends the command with an error after the
+        summary line. A bad ``RESTSTROKE_REMINDER_SECONDS`` stops the project
+        at start, so it reaches this pass only when code changes the setting
+        after the start, for example a test with ``override_settings``.
         """
         expired = expire_calls()
         unknown = give_unknown_outcomes()

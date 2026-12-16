@@ -3,7 +3,8 @@
 ``ReststrokeConfig.ready()`` runs it at each start, WSGI and ASGI included, so
 that a bad value stops the start with a message that names the setting, instead
 of failing later in a request or in ``expire_calls``. A value changed at run
-time (``override_settings``) is not checked again.
+time (``override_settings``) is not checked again, except
+that ``RESTSTROKE_REMINDER_SECONDS`` is checked at each reminder pass.
 """
 
 from typing import TypeGuard
