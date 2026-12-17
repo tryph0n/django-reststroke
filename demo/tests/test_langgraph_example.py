@@ -57,12 +57,12 @@ def waiting_call(run, tool_name, timeout=15):
     raise AssertionError(f"no call of {tool_name} waits in run {run}")
 
 
-def decide_as_bob(call, outcome, reason=""):
-    bob = get_user_model().objects.get(email="bob@entreprise.example")
-    decide(call, bob, outcome, reason, fingerprint=call.compute_fingerprint())
+def decide_as_manager(call, outcome, reason=""):
+    manager = get_user_model().objects.get(email="bob@entreprise.example")
+    decide(call, manager, outcome, reason, fingerprint=call.compute_fingerprint())
 
 
-def test_the_agent_plays_the_four_steps_and_waits_for_bob(
+def test_the_agent_plays_the_four_steps_and_waits_for_the_manager(
     live_server, pool, monkeypatch
 ):
     run = secrets.token_hex(3)
@@ -80,9 +80,11 @@ def test_the_agent_plays_the_four_steps_and_waits_for_bob(
             )
         )
         send = waiting_call(run, "send_message")
-        decide_as_bob(send, Decision.Outcome.REFUSED, "Hidden instruction in a note.")
+        decide_as_manager(
+            send, Decision.Outcome.REFUSED, "Hidden instruction in a note."
+        )
         credit = waiting_call(run, "issue_credit_note")
-        decide_as_bob(credit, Decision.Outcome.ACCEPTED)
+        decide_as_manager(credit, Decision.Outcome.ACCEPTED)
         messages = future.result(timeout=30)
 
     answers = [m for m in messages if isinstance(m, ToolMessage)]

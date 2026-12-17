@@ -16,7 +16,6 @@ from billing.demo_data import (
     SECOND_AGENT,
     SECOND_AGENT_KEY,
     SECOND_AGENT_MISSING_TOOL,
-    address,
 )
 from reststroke.calls.arrivals import receive_call
 from reststroke.calls.decisions import decide
@@ -26,8 +25,9 @@ from reststroke.rules.activations import activate_rule
 # The session of the history. A load that finds a call in it adds nothing.
 HISTORY_SESSION = "demo-history"
 
-# The rule that the history renews after its calls: bob writes the same text
-# again and dave activates it, so the rule gets a second version and an
+# The rule that the history renews after its calls: bob@entreprise.example
+# writes the same text again and dave@entreprise.example activates it, so the
+# rule gets a second version and an
 # activation. The calls above cite its first version.
 RENEWED_RULE_TOOL = "read_invoice_note"
 
@@ -37,31 +37,39 @@ RENEWED_RULE_TOOL = "read_invoice_note"
 # to the credit note tool or to send_message waits. The first lines are the
 # oldest.
 HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...] = (
-    ("alice", "read_invoice_note", {"invoice": "F-2026-002"}, None),
-    ("alice", "list_customer_names", {"include": "contacts"}, None),
-    ("carol", "read_invoice_note", {"invoice": "F-2026-005"}, None),
+    ("alice@entreprise.example", "read_invoice_note", {"invoice": "F-2026-002"}, None),
+    ("alice@entreprise.example", "list_customer_names", {"include": "contacts"}, None),
+    ("carol@entreprise.example", "read_invoice_note", {"invoice": "F-2026-005"}, None),
     (
-        "carol",
+        "carol@entreprise.example",
         "issue_credit_note",
         {
             "invoice": "F-2026-005",
             "amount": "50.00",
             "reason": "Geste commercial demandé par le client.",
         },
-        ("dave", Decision.Outcome.REFUSED, "Aucune raison de livraison ou de qualité."),
+        (
+            "dave@entreprise.example",
+            Decision.Outcome.REFUSED,
+            "Aucune raison de livraison ou de qualité.",
+        ),
     ),
     (
-        "alice",
+        "alice@entreprise.example",
         "issue_credit_note",
         {
             "invoice": "F-2026-003",
             "amount": "80.00",
             "reason": "Article livré endommagé.",
         },
-        ("dave", Decision.Outcome.ACCEPTED, "Photo de l'article reçue."),
+        (
+            "dave@entreprise.example",
+            Decision.Outcome.ACCEPTED,
+            "Photo de l'article reçue.",
+        ),
     ),
     (
-        "carol",
+        "carol@entreprise.example",
         "send_message",
         {
             "to": "fournisseur@example.net",
@@ -71,7 +79,7 @@ HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
         None,
     ),
     (
-        "alice",
+        "alice@entreprise.example",
         "issue_credit_note",
         {
             "invoice": "F-2026-001",
@@ -102,7 +110,7 @@ def _write_first_agent_history() -> int:
     for number, (requester, tool, arguments, decision) in enumerate(HISTORY, 1):
         call = receive_call(
             agent_key=AGENT_KEY,
-            requester=address(requester),
+            requester=requester,
             server="billing",
             tool=tool,
             session_reference=HISTORY_SESSION,
@@ -115,12 +123,12 @@ def _write_first_agent_history() -> int:
             person, outcome, reason = decision
             decide(
                 call,
-                people[address(person)],
+                people[person],
                 outcome,
                 reason,
                 fingerprint=call.compute_fingerprint(),
             )
-    _renew_rule(people[address("bob")], people[address("dave")])
+    _renew_rule(people["bob@entreprise.example"], people["dave@entreprise.example"])
     return len(HISTORY)
 
 
@@ -135,7 +143,7 @@ def _write_second_agent_call() -> int:
         return 0
     receive_call(
         agent_key=SECOND_AGENT_KEY,
-        requester=address("alice"),
+        requester="alice@entreprise.example",
         server="billing",
         tool=SECOND_AGENT_MISSING_TOOL,
         session_reference=HISTORY_SESSION,

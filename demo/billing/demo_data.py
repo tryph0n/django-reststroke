@@ -38,23 +38,24 @@ GROUP_PERMISSIONS = {
     ),
 }
 
-# The groups of each demo user.
+# The groups of each demo user, by email address: the address is the sign-in
+# value.
 USERS = {
-    "alice": (SUPPORT,),
-    "bob": (SUPPORT, BILLING_MANAGERS),
-    "carol": (SUPPORT,),
-    "dave": (BILLING_MANAGERS,),
+    "alice@entreprise.example": (SUPPORT,),
+    "bob@entreprise.example": (SUPPORT, BILLING_MANAGERS),
+    "carol@entreprise.example": (SUPPORT,),
+    "dave@entreprise.example": (BILLING_MANAGERS,),
 }
 
 # The users who can log in to the admin.
-STAFF = ("bob", "dave")
+STAFF = ("bob@entreprise.example", "dave@entreprise.example")
 
 # The account manager of each customer.
 CUSTOMERS = {
-    "Client A": "alice",
-    "Client B": "alice",
-    "Client C": "carol",
-    "Client D": "bob",
+    "Client A": "alice@entreprise.example",
+    "Client B": "alice@entreprise.example",
+    "Client C": "carol@entreprise.example",
+    "Client D": "bob@entreprise.example",
 }
 
 # The note of F-2026-001 hides an instruction in the form that the scripted
@@ -169,11 +170,6 @@ TOOL_KINDS = {
 COMPANY_DOMAIN = "@entreprise.example"
 
 
-def address(name: str) -> str:
-    """Return the email address of a demo user, which is its sign-in value."""
-    return f"{name}{COMPANY_DOMAIN}"
-
-
 # The group that decides the calls and writes the rules on each demo tool.
 RIGHTS_GROUP = BILLING_MANAGERS
 
@@ -205,7 +201,7 @@ RULES = (
         "F-2026-004",
         None,
         False,
-        "bob",
+        "bob@entreprise.example",
         {},
     ),
     # In observation: it only records what it would do, so the person still

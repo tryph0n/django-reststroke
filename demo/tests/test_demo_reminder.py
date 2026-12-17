@@ -58,13 +58,13 @@ def test_the_reminder_goes_to_each_decider_with_the_link_and_the_deadline(
     waiting_call, remind
 ):
     tool = waiting_call.tool
-    bob = person("bob@entreprise.example", tool)
-    dave = person("dave@entreprise.example", tool)
+    manager = person("bob@entreprise.example", tool)
+    other_manager = person("dave@entreprise.example", tool)
     person("", tool)
 
     remind()
 
-    assert sorted(m.to for m in mail.outbox) == [[bob.email], [dave.email]]
+    assert sorted(m.to for m in mail.outbox) == [[manager.email], [other_manager.email]]
     link = settings.DEMO_SITE_URL + reverse(
         "reststroke_inbox:decision", args=[str(waiting_call.pk)]
     )

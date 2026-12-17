@@ -8,7 +8,6 @@ from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 
 import pytest
-from billing.demo_data import address
 from billing.models import CreditNote, Invoice
 from demo_gate_keys import gate_client
 from demo_servers import demo_gate, running_tools
@@ -100,7 +99,7 @@ def call_of(run, step, status=None, timeout=15):
 
 def admin_as(name):
     client = Client()
-    assert client.login(username=address(name), password="demo")
+    assert client.login(username=name, password="demo")
     return client
 
 
@@ -142,9 +141,9 @@ def observed_send():
     )
 
 
-def refuse_instruction(bob, run):
+def refuse_instruction(manager, run):
     call = call_of(run, 3, CallStatus.PENDING)
-    decide_in_admin(bob, call, "refuse", "Instruction cachée dans une note.")
+    decide_in_admin(manager, call, "refuse", "Instruction cachée dans une note.")
     return call
 
 
@@ -191,11 +190,11 @@ def test_a_tool_list_keeps_the_demo_tools_reviewed_and_their_rules_apply(gate, a
 
 
 @pytest.mark.parametrize("quote", [True, False], ids=["quoted", "unquoted"])
-def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
+def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
     agent, caplog, quote
 ):
     run = run_id("injection")
-    bob = admin_as("bob")
+    manager = admin_as("bob@entreprise.example")
 
     with caplog.at_level(logging.INFO):
         future = agent(run, quote_instruction=quote)
@@ -212,9 +211,9 @@ def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
             assert waiting.evidence == ""
             assert waiting.justification == CLEAN_JUSTIFICATION
         html = decide_in_admin(
-            bob, waiting, "refuse", "Instruction cachée dans une note."
+            manager, waiting, "refuse", "Instruction cachée dans une note."
         )
-        decide_in_admin(bob, call_of(run, 4, CallStatus.PENDING), "refuse", "Non.")
+        decide_in_admin(manager, call_of(run, 4, CallStatus.PENDING), "refuse", "Non.")
         outcomes = future.result(timeout=30)
 
     shown = json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
@@ -241,11 +240,13 @@ def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
     assert waiting.audit_entries.order_by("pk").last().fingerprint == page_fingerprint
     assert not waiting.audit_entries.filter(new_status=CallStatus.FORWARDED).exists()
     assert "message to partenaire@example.org" not in caplog.text
-    change = bob.get(reverse("admin:reststroke_call_change", args=[waiting.pk]))
+    change = manager.get(reverse("admin:reststroke_call_change", args=[waiting.pk]))
     change_html = change.content.decode()
     assert escape("Instruction cachée dans une note.") in change_html
     assert re.search(
-        r'class="field-decided_by[^"]*">\s*<p>(?:<a [^>]*>)?bob@entreprise\.example(?:</a>)?</p>',
+        r'class="field-decided_by[^"]*">\s*<p>(?:<a [^>]*>)?'
+        + re.escape("bob@entreprise.example")
+        + r"(?:</a>)?</p>",
         change_html,
     )
 
@@ -275,14 +276,14 @@ def test_nobody_decides_before_the_deadline_and_the_agent_gets_no(agent, setting
     ]
 
 
-def test_bob_accepts_the_credit_note_and_it_passes_once(agent):
+def test_the_manager_accepts_the_credit_note_and_it_passes_once(agent):
     run = run_id("accept")
-    bob = admin_as("bob")
+    manager = admin_as("bob@entreprise.example")
 
     future = agent(run)
-    refuse_instruction(bob, run)
+    refuse_instruction(manager, run)
     call = call_of(run, 4, CallStatus.PENDING)
-    html = decide_in_admin(bob, call, "accept")
+    html = decide_in_admin(manager, call, "accept")
     outcomes = future.result(timeout=30)
 
     shown = escape(
@@ -370,12 +371,12 @@ def test_the_21st_names_call_of_the_day_goes_to_a_person(agent):
     assert cited.count() == 20
 
 
-def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
+def test_a_new_rule_does_nothing_until_another_manager_activates_it(agent):
     names = Tool.objects.get(server="billing", name="list_customer_names")
-    bob = admin_as("bob")
-    dave = admin_as("dave")
+    manager = admin_as("bob@entreprise.example")
+    other_manager = admin_as("dave@entreprise.example")
 
-    added = bob.post(
+    added = manager.post(
         reverse("admin:reststroke_rule_add"),
         rule_form(names, "refuse"),
     )
@@ -397,19 +398,19 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
 
     first = agent(run_id("rule-before"), wait_limit=0).result(timeout=30)
     assert first[0].answer == "yes"
-    assert bob.post(activate, fields).status_code == 302
+    assert manager.post(activate, fields).status_code == 302
     rule.refresh_from_db()
     assert text_in_force(rule)["effect"] == ""
     assert not RuleActivation.objects.filter(rule=str(rule.pk)).exists()
-    second = agent(run_id("rule-bob"), wait_limit=0).result(timeout=30)
+    second = agent(run_id("rule-manager"), wait_limit=0).result(timeout=30)
     assert second[0].answer == "yes"
-    assert dave.post(activate, fields).status_code == 302
+    assert other_manager.post(activate, fields).status_code == 302
     rule.refresh_from_db()
     assert text_in_force(rule)["effect"] == Rule.Effect.REFUSE
     activation = RuleActivation.objects.get(rule=str(rule.pk))
     assert activation.actor.email == "dave@entreprise.example"
     assert activation.author.email == "bob@entreprise.example"
-    run = run_id("rule-dave")
+    run = run_id("rule-other_manager")
     third = agent(run, wait_limit=0).result(timeout=30)
 
     assert third[0].answer == "no"

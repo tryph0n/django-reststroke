@@ -34,7 +34,6 @@ from billing.demo_data import (
     TOOL_KINDS,
     TOOLS,
     USERS,
-    address,
 )
 from billing.demo_history import write_history
 from billing.models import Customer, Invoice
@@ -115,22 +114,22 @@ class Command(BaseCommand):
         # purpose.
         password = make_password(PASSWORD)
         users = {}
-        for username, group_names in USERS.items():
+        for email, group_names in USERS.items():
             # A new run also removes the rights that a demo session gave: a
             # superuser has every permission, so the scenarios would not check
             # its rights.
             user, _ = get_user_model().objects.update_or_create(
-                email=address(username),
+                email=email,
                 defaults={
                     "password": password,
                     "is_active": True,
-                    "is_staff": username in STAFF,
+                    "is_staff": email in STAFF,
                     "is_superuser": False,
                 },
             )
             user.groups.set(groups[name] for name in group_names)
             user.user_permissions.clear()
-            users[username] = user
+            users[email] = user
 
         customers = {}
         for name, manager in CUSTOMERS.items():

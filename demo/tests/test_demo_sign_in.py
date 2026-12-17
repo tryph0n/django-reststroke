@@ -2,7 +2,6 @@ import re
 
 import django
 import pytest
-from billing.demo_data import address
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
@@ -28,11 +27,19 @@ def seeded():
 def sign_in(client, name, **extra):
     return client.post(
         reverse("login"),
-        {"username": address(name), "password": "demo", **extra},
+        {"username": name, "password": "demo", **extra},
     )
 
 
-@pytest.mark.parametrize("username", ["alice", "bob", "carol", "dave"])
+@pytest.mark.parametrize(
+    "username",
+    [
+        "alice@entreprise.example",
+        "bob@entreprise.example",
+        "carol@entreprise.example",
+        "dave@entreprise.example",
+    ],
+)
 def test_each_demo_user_signs_in_and_reaches_the_inbox(seeded, username):
     client = Client()
 
@@ -45,14 +52,14 @@ def test_each_demo_user_signs_in_and_reaches_the_inbox(seeded, username):
 def test_a_sign_in_goes_to_next_when_there_is_one(seeded):
     target = reverse("reststroke_inbox:mine")
 
-    response = sign_in(Client(), "alice", next=target)
+    response = sign_in(Client(), "alice@entreprise.example", next=target)
 
     assert response.url == target
 
 
 def test_a_wrong_password_shows_the_form_again(seeded):
     response = Client().post(
-        reverse("login"), {"username": address("alice"), "password": "x"}
+        reverse("login"), {"username": "alice@entreprise.example", "password": "x"}
     )
 
     assert response.status_code == 200
@@ -61,7 +68,7 @@ def test_a_wrong_password_shows_the_form_again(seeded):
 
 def test_sign_out_goes_to_the_sign_in_page_and_ends_the_session(seeded):
     client = Client()
-    sign_in(client, "alice")
+    sign_in(client, "alice@entreprise.example")
     inbox = client.get(reverse("reststroke_inbox:mine"))
     assert re.search(r'action="/accounts/logout/"', inbox.content.decode())
 
@@ -79,7 +86,7 @@ def test_the_sign_in_page_holds_no_inline_style_or_script_and_has_the_csp_header
     seeded,
 ):
     client = Client()
-    sign_in(client, "bob")
+    sign_in(client, "bob@entreprise.example")
     inbox = client.get(reverse("reststroke_inbox:list"))
 
     page = Client().get(reverse("login"))
@@ -106,7 +113,7 @@ def test_the_staff_users_keep_the_admin_login(seeded):
     assert response.url.startswith(reverse("admin:login"))
 
 
-def test_bob_sees_the_audit_entries_on_the_admin_page_of_a_call(seeded):
+def test_the_manager_sees_the_audit_entries_on_the_admin_page_of_a_call(seeded):
     call = receive_call(
         agent_key=script.AGENT_KEY,
         requester="alice@entreprise.example",
@@ -118,7 +125,7 @@ def test_bob_sees_the_audit_entries_on_the_admin_page_of_a_call(seeded):
     )
     assert call.audit_entries.exists()
     client = Client()
-    sign_in(client, "bob")
+    sign_in(client, "bob@entreprise.example")
 
     response = client.get(reverse("admin:reststroke_call_change", args=[call.pk]))
 

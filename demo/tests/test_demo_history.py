@@ -94,7 +94,9 @@ def test_the_decision_page_of_that_call_shows_the_wait_text_and_the_alert(
     assert "Hors de la liste d’outils de l’agent" in page
 
 
-def test_bob_sees_no_kind_first_with_the_send_then_the_credit_note_in_french(loaded):
+def test_the_manager_sees_no_kind_first_with_the_send_then_the_credit_note_in_french(
+    loaded,
+):
     client = Client(headers={"Accept-Language": "fr"})
     client.login(username="bob@entreprise.example", password="demo")
 

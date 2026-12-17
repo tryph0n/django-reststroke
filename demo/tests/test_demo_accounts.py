@@ -18,6 +18,12 @@ pytestmark = pytest.mark.django_db
 
 User = get_user_model()
 PASSWORD = "a-long-password-7"
+DEMO_ADDRESSES = (
+    "alice@entreprise.example",
+    "bob@entreprise.example",
+    "carol@entreprise.example",
+    "dave@entreprise.example",
+)
 
 
 class Terminal:
@@ -64,7 +70,7 @@ def test_the_demo_user_model_signs_in_with_the_email_and_has_no_user_name():
     assert "username" not in {field.name for field in User._meta.get_fields()}
 
 
-@pytest.mark.parametrize("email", ["", "bob", "bob@", "not an@address.org"])
+@pytest.mark.parametrize("email", ["", "jane", "jane@", "not an@address.org"])
 def test_the_add_page_refuses_a_value_that_is_not_an_address(admin_client, email):
     response = add_account(admin_client, email)
 
@@ -74,25 +80,25 @@ def test_the_add_page_refuses_a_value_that_is_not_an_address(admin_client, email
 
 
 def test_the_add_page_stores_the_address_in_lower_case(admin_client):
-    response = add_account(admin_client, "Bob.Martin@Example.ORG")
+    response = add_account(admin_client, "Jane.Martin@Example.ORG")
 
     assert response.status_code == 302
-    assert User.objects.get(email="bob.martin@example.org").pk
+    assert User.objects.get(email="jane.martin@example.org").pk
 
 
 def test_the_change_page_refuses_a_value_that_is_not_an_address(admin_client):
-    account = person("bob@example.org")
+    account = person("jane@example.org")
 
-    response = change_account(admin_client, account, "bob")
+    response = change_account(admin_client, account, "jane")
 
     assert response.status_code == 200
     assert response.context["adminform"].form.errors["email"]
     account.refresh_from_db()
-    assert account.email == "bob@example.org"
+    assert account.email == "jane@example.org"
 
 
 def test_the_change_page_stores_the_address_in_lower_case(admin_client):
-    account = person("bob@example.org")
+    account = person("jane@example.org")
 
     response = change_account(admin_client, account, "Robert@Example.org")
 
@@ -104,11 +110,11 @@ def test_the_change_page_stores_the_address_in_lower_case(admin_client):
 def test_the_pages_refuse_an_address_that_another_account_has_in_another_case(
     admin_client,
 ):
-    person("bob@example.org")
-    other = person("carol@example.org")
+    person("jane@example.org")
+    other = person("mia@example.org")
 
-    added = add_account(admin_client, "BOB@example.org")
-    changed = change_account(admin_client, other, "Bob@example.org")
+    added = add_account(admin_client, "JANE@example.org")
+    changed = change_account(admin_client, other, "Jane@example.org")
 
     assert added.status_code == changed.status_code == 200
     assert added.context["adminform"].form.errors["email"]
@@ -117,21 +123,21 @@ def test_the_pages_refuse_an_address_that_another_account_has_in_another_case(
 
 
 def test_the_database_refuses_an_address_that_another_account_has_in_another_case():
-    User.objects.create(email="bob@example.org")
+    User.objects.create(email="jane@example.org")
 
     with pytest.raises(IntegrityError), transaction.atomic():
-        User.objects.create(email="Bob@Example.org")
+        User.objects.create(email="Jane@Example.org")
 
 
 def test_the_database_accepts_a_sign_in_value_that_is_not_an_address():
-    User.objects.create(email="bob")
+    User.objects.create(email="jane")
 
-    assert User.objects.get(email="bob").pk
+    assert User.objects.get(email="jane").pk
 
 
 def test_createsuperuser_asks_again_until_it_gets_an_address(monkeypatch):
     prompts = []
-    answers = iter(["", "bob", "Bob@Example.ORG"])
+    answers = iter(["", "jane", "Jane@Example.ORG"])
 
     def ask(prompt):
         prompts.append(prompt)
@@ -147,7 +153,7 @@ def test_createsuperuser_asks_again_until_it_gets_an_address(monkeypatch):
 
     assert len(prompts) == 3
     assert prompts[0].startswith("Adresse e-mail")
-    account = User.objects.get(email="bob@example.org")
+    account = User.objects.get(email="jane@example.org")
     assert account.is_superuser
 
 
@@ -158,10 +164,10 @@ def test_createsuperuser_with_a_value_that_is_not_an_address_creates_nothing(
 
     with pytest.raises(CommandError):
         call_command(
-            "createsuperuser", interactive=False, email="bob", stdout=StringIO()
+            "createsuperuser", interactive=False, email="jane", stdout=StringIO()
         )
 
-    assert not User.objects.filter(email="bob").exists()
+    assert not User.objects.filter(email="jane").exists()
 
 
 @pytest.fixture
@@ -178,7 +184,7 @@ def at_the_first_migration():
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize(
     "emails",
-    [["Bob@x.org", "bob@x.org"], ["", ""]],
+    [["Jane@x.org", "jane@x.org"], ["", ""]],
     ids=["same_in_two_cases", "two_empty"],
 )
 def test_the_migration_stops_on_emails_that_are_the_same_in_any_case_and_changes_nothing(
@@ -201,8 +207,8 @@ def test_a_database_seeded_before_keeps_its_accounts_and_the_history_persons(
     at_the_first_migration,
 ):
     old_user = at_the_first_migration.get_model("accounts", "User")
-    for name in ("alice", "bob", "carol", "dave"):
-        old_user.objects.create(username=name, email=f"{name}@entreprise.example")
+    for number, email in enumerate(DEMO_ADDRESSES):
+        old_user.objects.create(username=f"u{number}", email=email)
     pks = set(old_user.objects.values_list("pk", flat=True))
 
     MigrationExecutor(connection).migrate([("accounts", "0002_email_as_sign_in")])
