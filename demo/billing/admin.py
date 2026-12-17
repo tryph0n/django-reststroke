@@ -1,12 +1,12 @@
 from django.contrib import admin
 from django.http import HttpRequest
 
-from billing.models import CreditNote, Customer, Invoice
+from billing.models import CreditNote, Customer, Invoice, Reminder
 
 
 @admin.register(Customer)
 class CustomerAdmin(admin.ModelAdmin):
-    list_display = ("name", "account_manager")
+    list_display = ("name", "account_manager", "billing_email")
     list_select_related = ("account_manager",)
     search_fields = ("name",)
 
@@ -31,3 +31,9 @@ class CreditNoteAdmin(admin.ModelAdmin):
     list_display = ("__str__", "invoice", "amount", "created_by", "created_at")
     list_select_related = ("invoice", "created_by")
     readonly_fields = ("created_at",)
+
+
+@admin.register(Reminder)
+class ReminderAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "invoice", "sent_at")
+    list_select_related = ("invoice",)

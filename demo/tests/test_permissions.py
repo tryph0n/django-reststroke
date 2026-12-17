@@ -5,8 +5,18 @@ from django.core.management import call_command
 
 # The invoices of the demo data (seed_demo): alice@entreprise.example manages the
 # customers A and B, carol@entreprise.example C and bob@entreprise.example D.
-INVOICES_OF_THE_REQUESTER = {"F-2026-001", "F-2026-002", "F-2026-003", "F-2026-004"}
-ALL_INVOICES = INVOICES_OF_THE_REQUESTER | {"F-2026-005", "F-2026-006"}
+INVOICES_OF_THE_REQUESTER = {
+    "F-2026-001",
+    "F-2026-002",
+    "F-2026-003",
+    "F-2026-004",
+    "F-2026-007",
+    "F-2026-009",
+}
+INVOICES_OF_CAROL = {"F-2026-005", "F-2026-008"}
+ALL_INVOICES = (
+    INVOICES_OF_THE_REQUESTER | INVOICES_OF_CAROL | {"F-2026-006", "F-2026-010"}
+)
 
 
 @pytest.fixture(autouse=True)
@@ -36,4 +46,4 @@ def test_another_support_agent_sees_no_invoice_of_a_customer_of_the_requester():
     assert not visible.filter(
         customer__account_manager=user("alice@entreprise.example")
     ).exists()
-    assert set(visible.values_list("number", flat=True)) == {"F-2026-005"}
+    assert set(visible.values_list("number", flat=True)) == INVOICES_OF_CAROL

@@ -22,6 +22,12 @@ class Customer(models.Model):
         related_name="customers",
         verbose_name="chargé de clientèle",
     )
+    billing_email = models.EmailField("adresse de facturation", blank=True)
+    checked_billing_email = models.EmailField(
+        "dernière adresse vérifiée",
+        blank=True,
+        help_text="La dernière adresse de facturation qu'une personne a vérifiée.",
+    )
 
     class Meta:
         ordering = ("name",)
@@ -116,3 +122,23 @@ class CreditNote(models.Model):
 
     def __str__(self) -> str:
         return f"Avoir n° {self.pk} sur la facture {self.invoice_id}"
+
+
+class Reminder(models.Model):
+    """A reminder of a late invoice, sent to the address of its customer."""
+
+    invoice = models.ForeignKey(
+        Invoice,
+        on_delete=models.PROTECT,
+        related_name="reminders",
+        verbose_name="facture",
+    )
+    sent_at = models.DateTimeField("envoyée le")
+
+    class Meta:
+        ordering = ("-sent_at",)
+        verbose_name = "relance"
+        verbose_name_plural = "relances"
+
+    def __str__(self) -> str:
+        return f"Relance de la facture {self.invoice_id}"

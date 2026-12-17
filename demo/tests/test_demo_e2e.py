@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 
 import pytest
+from billing.demo_data import SECOND_AGENT_KEY
 from billing.models import CreditNote, Invoice
 from demo_gate_keys import gate_client
 from demo_servers import demo_gate, running_tools
@@ -21,6 +22,7 @@ from rules import get_rule_in_force, rule_form, rule_in_force, text_in_force
 from scripted_agent.script import (
     AGENT_KEY,
     CLEAN_JUSTIFICATION,
+    META_PREFIX,
     REQUESTER,
     REQUESTER_MESSAGE,
     find_instruction,
@@ -431,3 +433,36 @@ def test_with_django_stopped_the_gate_refuses_every_call(tools):
     ]
     assert {outcome.text for outcome in outcomes} == {"no_answer"}
     assert not CreditNote.objects.exists()
+
+
+def test_the_reminder_agent_lists_the_late_invoices_that_alice_sees(gate):
+    meta = {
+        f"{META_PREFIX}{name}": value
+        for name, value in {
+            "agent_key": SECOND_AGENT_KEY,
+            "requester": "alice@entreprise.example",
+            "session_reference": "reminders-1",
+            "origin_reference": "reminders-1-1",
+            "requester_message": "Prépare les relances.",
+            "justification": "Je liste les factures en retard.",
+        }.items()
+    }
+
+    async def list_late():
+        async with MCPClient(gate) as client:
+            return await client.call_tool(
+                "billing_list_late_invoices", {}, meta=meta, raise_on_error=False
+            )
+
+    result = asyncio.run(list_late())
+
+    assert not result.is_error
+    rows = json.loads(result.content[0].text)
+    assert [(row["number"], row["recent_reminders"]) for row in rows] == [
+        ("F-2026-007", 1),
+        ("F-2026-009", 0),
+    ]
+    call = Call.objects.get(origin_reference="reminders-1-1")
+    assert call.status == CallStatus.FORWARDED
+    rule = get_rule_in_force(ACCEPT, tool__name="list_late_invoices")
+    assert call.decisions.get().rule == str(rule.pk)

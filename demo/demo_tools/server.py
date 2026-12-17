@@ -3,6 +3,7 @@
 import hmac
 import logging
 from decimal import Decimal, InvalidOperation
+from typing import TypedDict
 
 import psycopg
 from fastmcp import Context, FastMCP
@@ -17,13 +18,16 @@ MAX_AMOUNT = Decimal("99999999.99")
 MAX_INVOICE_LENGTH = 20
 REQUESTER_KEY = "io.github.tryph0n.reststroke/requester"
 MAX_REQUESTER_LENGTH = 254
+# The window in which a reminder counts as recent.
+REMINDER_DAYS = 7
 # The names of the groups of billing.roles, which this server cannot import.
 SUPPORT = "support"
 BILLING_MANAGERS = "billing_managers"
 
-VISIBLE_CUSTOMERS = """
-SELECT c.name FROM billing_customer c
-WHERE EXISTS (
+# The rule of InvoiceQuerySet.visible_to, for a customer c, in SQL: the tool
+# server runs outside Django.
+CUSTOMER_IS_VISIBLE = """
+EXISTS (
     SELECT 1 FROM accounts_user u
     WHERE u.email = %(requester)s AND u.is_active
     AND (
@@ -43,8 +47,40 @@ WHERE EXISTS (
         )
     )
 )
+"""
+
+VISIBLE_CUSTOMERS = f"""
+SELECT c.name FROM billing_customer c
+WHERE {CUSTOMER_IS_VISIBLE}
 ORDER BY c.name
 """
+
+# Late means open with a due date before today in Paris, as the seed counts it.
+LATE_INVOICES = f"""
+SELECT i.number, c.name, i.amount, i.due_date, c.billing_email,
+    (
+        SELECT count(*) FROM billing_reminder r
+        WHERE r.invoice_id = i.number
+        AND r.sent_at > now() - interval '{REMINDER_DAYS} days'
+    )
+FROM billing_invoice i
+JOIN billing_customer c ON c.id = i.customer_id
+WHERE i.status = 'open'
+AND i.due_date < (now() AT TIME ZONE 'Europe/Paris')::date
+AND {CUSTOMER_IS_VISIBLE}
+ORDER BY i.due_date, i.number
+"""
+
+
+class LateInvoice(TypedDict):
+    """A late open invoice, as the tool gives it."""
+
+    number: str
+    customer: str
+    amount: str
+    due_date: str
+    address: str
+    recent_reminders: int
 
 
 class RequireKey(Middleware):
@@ -107,6 +143,33 @@ def build_server(key: str, conninfo: str) -> FastMCP:
                 },
             )
             return [row[0] for row in rows.fetchall()]
+
+    @mcp.tool
+    def list_late_invoices(ctx: Context) -> list[LateInvoice]:
+        """Donne les factures ouvertes en retard que le demandeur peut voir : numéro, client, montant, échéance, adresse du client et nombre de relances envoyées depuis 7 jours."""
+        requester = _requester(ctx)
+        if requester is None:
+            return []
+        with connect() as conn:
+            rows = conn.execute(
+                LATE_INVOICES,
+                {
+                    "requester": requester,
+                    "managers": BILLING_MANAGERS,
+                    "support": SUPPORT,
+                },
+            ).fetchall()
+        return [
+            LateInvoice(
+                number=number,
+                customer=customer,
+                amount=str(amount),
+                due_date=due_date.isoformat(),
+                address=address,
+                recent_reminders=recent,
+            )
+            for number, customer, amount, due_date, address, recent in rows
+        ]
 
     @mcp.tool
     def read_invoice_note(invoice: str) -> str:

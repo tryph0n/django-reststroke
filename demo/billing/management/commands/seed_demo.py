@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from billing.demo_data import (
+    ADDRESSES,
     AGENT,
     AGENT_CONTACT,
     AGENT_KEY,
@@ -21,6 +22,7 @@ from billing.demo_data import (
     GROUPS,
     INVOICES,
     PASSWORD,
+    REMINDERS,
     REQUESTER_GROUPS,
     RIGHTS_GROUP,
     RULES,
@@ -36,7 +38,7 @@ from billing.demo_data import (
     USERS,
 )
 from billing.demo_history import write_history
-from billing.models import Customer, Invoice
+from billing.models import Customer, Invoice, Reminder
 from billing.notifications import muted
 from reststroke.agent_lists import one_change
 from reststroke.models import (
@@ -68,13 +70,13 @@ async def _read_definitions() -> dict[str, dict[str, Any]]:
 class Command(BaseCommand):
     help = (
         "Crée les utilisateurs, les groupes, les clients, les factures, les agents "
-        "assistant-support (les quatre outils) et assistant-relances (trois "
-        "outils sur quatre), leur but et leur groupe de contact, les droits des "
+        "assistant-support (les cinq outils) et assistant-relances (quatre "
+        "outils sur cinq), leur but et leur groupe de contact, les droits des "
         "outils et leurs règles. Une "
         "nouvelle exécution ne crée aucun doublon. Elle remet dans leur état "
         "initial le mot de passe, les groupes, le statut et les permissions de "
         "chaque utilisateur, les permissions des groupes, les chargés de "
-        "clientèle, les factures, les agents (but, contact, demandeurs), les outils (avec leur type de travail, leur marque « envoie des "
+        "clientèle, leurs adresses, les factures, les relances déjà envoyées, les agents (but, contact, demandeurs), les outils (avec leur type de travail, leur marque « envoie des "
         "données à l'extérieur », leurs arguments déclarés et leur définition "
         "examinée), leurs droits et leurs règles. Elle garde les "
         "appels, les décisions, l'historique et les avoirs. Une première "
@@ -134,7 +136,12 @@ class Command(BaseCommand):
         customers = {}
         for name, manager in CUSTOMERS.items():
             customers[name], _ = Customer.objects.update_or_create(
-                name=name, defaults={"account_manager": users[manager]}
+                name=name,
+                defaults={
+                    "account_manager": users[manager],
+                    "billing_email": ADDRESSES[name][0],
+                    "checked_billing_email": ADDRESSES[name][1],
+                },
             )
 
         today = timezone.localdate()
@@ -149,6 +156,15 @@ class Command(BaseCommand):
                     "notes": notes,
                 },
             )
+
+        # A new run removes the reminders of an earlier run: each reminder of the
+        # next run must be the first one of its invoice.
+        now = timezone.now()
+        Reminder.objects.all().delete()
+        Reminder.objects.bulk_create(
+            Reminder(invoice_id=number, sent_at=now - timedelta(days=days_ago))
+            for number, days_ago in REMINDERS
+        )
 
         agents = {}
         for name, key, purpose, contact in (

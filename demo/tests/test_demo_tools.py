@@ -2,16 +2,18 @@ import asyncio
 import logging
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import psycopg
 import pytest
-from billing.models import CreditNote, Customer, Invoice
+from billing.models import CreditNote, Customer, Invoice, Reminder
 from billing.roles import BILLING_MANAGERS, SUPPORT
 from demo_servers import KEY, running_tools, tools_account
 from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.utils import timezone
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from tools import person, superuser
@@ -177,6 +179,157 @@ def test_list_customer_names_follows_the_roles_at_each_call(server, staff):
     )
 
 
+def late_invoices_for(server, requester):
+    meta = None if requester is None else {REQUESTER_KEY: requester}
+    result = call(server, "list_late_invoices", {}, meta=meta)
+    assert not result.is_error
+    return result.structured_content["result"]
+
+
+@pytest.fixture
+def late(staff):
+    """Make the invoices of each state, on the customers of ``staff``.
+
+    L-1 (Client A) and L-2 (Alpha) are late for alice, L-3 (Zed) for bob.
+    """
+    today = timezone.localdate()
+    customers = {c.name: c for c in Customer.objects.all()}
+    for name, address in (("Client A", "a@client-a.example"), ("Zed", "z@zed.example")):
+        Customer.objects.filter(name=name).update(
+            billing_email=address, checked_billing_email="old@" + address.split("@")[1]
+        )
+
+    def make(number, name, status="open", days=-3, amount="10.00"):
+        return Invoice.objects.create(
+            number=number,
+            customer=customers[name],
+            amount=amount,
+            status=status,
+            due_date=today + timedelta(days=days),
+        )
+
+    make("L-1", "Client A", days=-3, amount="640.00")
+    make("L-2", "Alpha", days=-1)
+    make("L-3", "Zed", days=-30)
+    make("PAID", "Client A", status="paid", days=-20)
+    make("CANCELLED", "Client A", status="cancelled", days=-20)
+    make("TODAY", "Client A", days=0)
+    make("FUTURE", "Client A", days=5)
+
+
+def numbers(rows):
+    return [row["number"] for row in rows]
+
+
+def test_list_late_invoices_gives_the_fields_of_the_open_late_invoices(
+    server, staff, late
+):
+    rows = late_invoices_for(server, staff["dave"].email)
+
+    assert rows == [
+        {
+            "number": "L-3",
+            "customer": "Zed",
+            "amount": "10.00",
+            "due_date": (timezone.localdate() - timedelta(days=30)).isoformat(),
+            "address": "z@zed.example",
+            "recent_reminders": 0,
+        },
+        {
+            "number": "L-1",
+            "customer": "Client A",
+            "amount": "640.00",
+            "due_date": (timezone.localdate() - timedelta(days=3)).isoformat(),
+            "address": "a@client-a.example",
+            "recent_reminders": 0,
+        },
+        {
+            "number": "L-2",
+            "customer": "Alpha",
+            "amount": "10.00",
+            "due_date": (timezone.localdate() - timedelta(days=1)).isoformat(),
+            "address": "",
+            "recent_reminders": 0,
+        },
+    ]
+
+
+@pytest.mark.parametrize(
+    ("who", "expected"),
+    [
+        ("alice", ["L-1", "L-2"]),
+        ("bob", ["L-3"]),
+        ("dave", ["L-3", "L-1", "L-2"]),
+        ("both", ["L-3", "L-1", "L-2"]),
+        ("root", ["L-3", "L-1", "L-2"]),
+        ("nobody", []),
+        ("it", []),
+        ("gone", []),
+    ],
+)
+def test_list_late_invoices_gives_the_invoices_that_the_requester_sees(
+    server, staff, late, who, expected
+):
+    assert numbers(late_invoices_for(server, staff[who].email)) == expected
+
+
+@pytest.mark.parametrize(
+    "requester",
+    [None, "", "ALICE@entreprise.example", "ghost@entreprise.example", "a" * 255],
+)
+def test_list_late_invoices_gives_nothing_for_an_unusable_requester(
+    server, staff, late, requester
+):
+    assert late_invoices_for(server, requester) == []
+
+
+def test_list_late_invoices_follows_the_roles_at_each_call(server, staff, late):
+    alice = staff["alice"]
+    support = Group.objects.get(name=SUPPORT)
+
+    before = late_invoices_for(server, alice.email)
+    alice.groups.remove(support)
+    removed = late_invoices_for(server, alice.email)
+    alice.groups.add(support)
+    after = late_invoices_for(server, alice.email)
+
+    assert (numbers(before), removed, after) == (["L-1", "L-2"], [], before)
+
+
+@pytest.mark.parametrize(
+    ("age", "counted"),
+    [
+        (timedelta(days=6, hours=23), 1),
+        (timedelta(days=7, minutes=1), 0),
+    ],
+)
+def test_the_reminder_count_covers_the_last_7_days(server, staff, late, age, counted):
+    Reminder.objects.create(invoice_id="L-1", sent_at=timezone.now() - age)
+
+    rows = late_invoices_for(server, staff["dave"].email)
+
+    assert {row["number"]: row["recent_reminders"] for row in rows} == {
+        "L-1": counted,
+        "L-2": 0,
+        "L-3": 0,
+    }
+
+
+def test_the_reminder_count_is_that_of_each_invoice(server, staff, late):
+    for number, days in (("L-1", 1), ("L-1", 2), ("L-1", 30), ("L-2", 3)):
+        Reminder.objects.create(
+            invoice_id=number, sent_at=timezone.now() - timedelta(days=days)
+        )
+
+    rows = late_invoices_for(server, staff["dave"].email)
+
+    assert {row["number"]: row["recent_reminders"] for row in rows} == {
+        "L-1": 2,
+        "L-2": 1,
+        "L-3": 0,
+    }
+
+
 def test_read_invoice_note_gives_the_note(server, invoice):
     assert text(call(server, "read_invoice_note", {"invoice": "F-1"})) == "note-7f3a"
 
@@ -299,11 +452,13 @@ def test_send_message_only_writes_a_log(server, invoice, caplog):
     "statement",
     [
         "UPDATE billing_invoice SET notes = ''",
-        "SELECT amount FROM billing_invoice",
+        "SELECT updated_at FROM billing_invoice",
         "SELECT reason FROM billing_creditnote",
         "SELECT first_name FROM accounts_user",
         "SELECT password FROM accounts_user",
-        "SELECT id FROM billing_customer",
+        "SELECT checked_billing_email FROM billing_customer",
+        "SELECT id FROM billing_reminder",
+        "INSERT INTO billing_reminder (invoice_id, sent_at) VALUES ('F-1', now())",
         "SELECT id FROM accounts_user_groups",
         "SELECT codename FROM auth_permission",
     ],
