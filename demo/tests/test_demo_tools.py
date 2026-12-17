@@ -343,13 +343,15 @@ def test_the_count_of_a_reminder_follows_the_reminders_that_the_tool_recorded(
     ],
 )
 def test_send_reminder_sends_nothing_and_records_nothing_for_a_call_that_the_database_denies(
-    server, staff, late, number, to, recent, message
+    server, staff, late, number, to, recent, message, caplog
 ):
-    result = send_reminder(server, number, to, recent)
+    with caplog.at_level(logging.INFO):
+        result = send_reminder(server, number, to, recent)
 
     assert result.is_error
     assert message in text(result)
     assert Reminder.objects.count() == 0
+    assert "reminder to" not in caplog.text
 
 
 def test_the_count_of_a_reminder_that_is_not_in_the_database_is_refused_when_one_is_recent(
