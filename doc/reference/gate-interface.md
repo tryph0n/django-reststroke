@@ -41,7 +41,7 @@ This page gives the routes that a gate calls, the shape of each request and answ
 
 - reststroke ignores the keys that it does not know.
 - The numbers `NaN`, `Infinity`, `-Infinity`, a number with a point or an exponent that is out of the range of a float, and an integer of more than 4300 digits, are invalid JSON. (Python `json.loads` accepts them; PostgreSQL `jsonb` and the fingerprint refuse them.)
-- Lookups: the agent by the hash of its key; the requester with `get_user_model()._default_manager.get_by_natural_key(value)`, whose `get_username()` must be the name sent; the tool by `(server, name)`. The session is found or created by `(agent, session_reference)`: the first call of a session creates it.
+- Lookups: the agent by the hash of its key; the requester by the lookup of [what reststroke needs from the user model](../getting-started/install.md#what-reststroke-needs-from-the-user-model); the tool by `(server, name)`. The session is found or created by `(agent, session_reference)`: the first call of a session creates it.
 - The answer is `201 Created` with [the answer](#the-answer). Each arrival that gets it stores one call.
 - reststroke checks in this order and answers the first problem: the key of the gate, the media type, the JSON, the keys in the order of the table, the agent of the key, the characters of the requester, the server, the tool and the two references (`invalid_character`), the requester, then the tool. The codes are in [Errors](#errors).
 
