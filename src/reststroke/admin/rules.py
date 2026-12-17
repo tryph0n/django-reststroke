@@ -87,7 +87,8 @@ def _plain(value: object) -> object:
     and the form of the activation reads a point only.
     """
     if isinstance(value, Decimal):
-        return format(value.normalize(), "f")
+        text = format(value, "f")
+        return text.rstrip("0").rstrip(".") if "." in text else text
     return value
 
 
@@ -173,7 +174,9 @@ class _RuleFormBase(forms.ModelForm):
         """Check the waiting text as a whole, on the tool of the rule.
 
         A rule with no tool yet passes the check of the tool, because the
-        waiting fields are also checked when the tool field failed.
+        waiting fields are also checked when the tool field failed. A field that
+        failed its own check keeps that error only, because a value that did not
+        parse reads as missing in the check of the whole text.
         """
         cleaned = super().clean()
         tool = cleaned.get("tool") or getattr(self.instance, "tool", None)
@@ -184,7 +187,9 @@ class _RuleFormBase(forms.ModelForm):
             ).clean()
         except ValidationError as error:
             for name, errors in error.error_dict.items():
-                self.add_error(f"{_WAITING_PREFIX}{name}", errors)
+                field = f"{_WAITING_PREFIX}{name}"
+                if field not in self.errors:
+                    self.add_error(field, errors)
         return cleaned
 
 
