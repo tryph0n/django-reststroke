@@ -131,6 +131,8 @@ jobs:
         run: uv run --no-sync demo/manage.py check --deploy
       - name: Tests
         run: uv run --no-sync pytest
+      - name: Demo tests
+        run: uv run --no-sync pytest demo/tests
 
   demo:
     name: Demo isolation and replay
