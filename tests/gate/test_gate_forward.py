@@ -347,7 +347,7 @@ def change_arguments(call, requester):
 
 
 def rename_requester(call, requester):
-    requester.username = "renamed-7f3a"
+    setattr(requester, requester.USERNAME_FIELD, "renamed-7f3a")
     requester.save()
 
 

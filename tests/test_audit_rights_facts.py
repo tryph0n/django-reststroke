@@ -69,7 +69,7 @@ def trail(call):
         (
             entry.old_status,
             entry.new_status,
-            entry.actor and entry.actor.username,
+            entry.actor and entry.actor.get_username(),
             entry.reason_code,
         )
         for entry in call.audit_entries.order_by("pk")

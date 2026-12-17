@@ -8,7 +8,7 @@ from reststroke.rights import persons_with_visible_counts
 
 
 def names(reader):
-    return {user.username for user in persons_with_visible_counts(reader)}
+    return {user.get_username() for user in persons_with_visible_counts(reader)}
 
 
 @pytest.fixture
@@ -63,7 +63,9 @@ def test_a_manager_who_is_a_member_sees_their_own_figures_once(sales):
     person("ann", groups=[sales])
     manage(boss, sales)
 
-    assert sorted(user.username for user in persons_with_visible_counts(boss)) == [
+    assert sorted(
+        user.get_username() for user in persons_with_visible_counts(boss)
+    ) == [
         "ann",
         "boss",
     ]

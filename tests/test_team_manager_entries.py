@@ -4,7 +4,7 @@ from django.contrib.auth.models import Group
 from django.db import DatabaseError
 from django.db.models import ProtectedError
 from django.urls import reverse
-from tools import person
+from tools import named, person, sign_in_filter
 
 from reststroke.models import TeamManager, TeamManagerEntry
 from reststroke.right_entries import acting_as
@@ -57,7 +57,7 @@ def url(page, *args):
 
 def entries():
     return [
-        (e.named, e.group_name, e.person.username, e.actor_id)
+        (e.named, e.group_name, e.person.get_username(), e.actor_id)
         for e in TeamManagerEntry.objects.select_related("person")
     ]
 
@@ -107,7 +107,7 @@ def test_a_change_of_the_pair_removes_the_old_and_names_the_new(
     )
 
     new = TeamManagerEntry.objects.order_by("pk")[before:]
-    assert [(e.named, e.group_name, e.person.username) for e in new] == expected
+    assert [(e.named, e.group_name, e.person.get_username()) for e in new] == expected
     assert {e.actor_id for e in new} <= {admin_user.pk}
     assert TeamManager.objects.get().person == manager
 
@@ -187,7 +187,9 @@ def test_a_save_in_code_records_the_change_that_it_stores(
 
     assert entries()[1:] == expected_records
     assert (
-        sorted((n.group.name, n.person.username) for n in TeamManager.objects.all())
+        sorted(
+            (n.group.name, n.person.get_username()) for n in TeamManager.objects.all()
+        )
         == stored_pairs
     )
 
@@ -280,7 +282,8 @@ def test_the_delete_of_a_group_writes_one_removed_for_each_naming_with_no_actor(
 
     new = TeamManagerEntry.objects.order_by("pk")[before:]
     assert sorted(
-        (e.named, e.group_id, e.group_name, e.person.username, e.actor_id) for e in new
+        (e.named, e.group_id, e.group_name, e.person.get_username(), e.actor_id)
+        for e in new
     ) == [
         (False, None, "sales", "ann", None),
         (False, None, "sales", "boss", None),
@@ -289,24 +292,24 @@ def test_the_delete_of_a_group_writes_one_removed_for_each_naming_with_no_actor(
 
 
 @pytest.mark.parametrize(
-    ("username", "protected_by"),
+    ("sign_in", "protected_by"),
     [
         pytest.param("boss", "TeamManagerEntry.person", id="manager"),
         pytest.param("ann", "TeamManagerEntry.actor", id="actor"),
     ],
 )
 def test_a_person_whom_a_record_cites_cannot_be_deleted_and_nothing_changes(
-    sales, boss, username, protected_by
+    sales, boss, sign_in, protected_by
 ):
     ann = person("ann")
     with acting_as(ann):
         TeamManager.objects.create(person=boss, group=sales)
-    cited = get_user_model().objects.get(username=username)
+    cited = named(sign_in)
 
     with pytest.raises(ProtectedError, match=protected_by):
         cited.delete()
 
-    assert sorted(get_user_model().objects.values_list("username", flat=True)) == [
+    assert sorted(user.get_username() for user in get_user_model().objects.all()) == [
         "ann",
         "boss",
     ]
@@ -333,7 +336,7 @@ def test_the_delete_of_a_manager_whom_no_record_cites_writes_one_removed_with_no
         for e in TeamManagerEntry.objects.all()
     ] == [(False, sales, "sales", None, None)]
     assert not TeamManager.objects.exists()
-    assert not get_user_model().objects.filter(username="boss").exists()
+    assert not get_user_model().objects.filter(**sign_in_filter("boss")).exists()
 
 
 def test_a_save_of_a_naming_that_a_delete_removed_stores_nothing(sales, boss):

@@ -61,7 +61,7 @@ def rows_of(reader, **period):
     response = shown(reader, **period)
     assert response.status_code == 200
     return [
-        (row.user.username, row.accepted, row.refused)
+        (row.user.get_username(), row.accepted, row.refused)
         for row in response.context["rows"]
     ]
 

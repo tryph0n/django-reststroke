@@ -26,7 +26,7 @@ SEEN = []
 
 
 def sees_only_known(user, target):
-    SEEN.append((user.username, target))
+    SEEN.append((user.get_username(), target))
     return {"known": True, "hidden": False}.get(target)
 
 

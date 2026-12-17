@@ -75,7 +75,7 @@ def test_the_content_can_be_emptied_and_the_references_stay(call, decider):
     assert call.arguments is None
     assert all(getattr(call, name) == "" for name in TEXTS)
     assert call.origin_reference == "origin-1"
-    assert call.requester.username == "requester"
+    assert call.requester.get_username() == "requester"
     assert decision.reason == ""
     assert decision.decided_by == decider
     assert decision.decided_at == decided_at

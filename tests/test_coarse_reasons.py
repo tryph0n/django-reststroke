@@ -260,7 +260,9 @@ def test_no_right_to_decide_follows_the_person_of_the_last_acceptance(gate, tool
 
     assert get_answer(call.pk, gate).json() == refused_body(call, NOT_ALLOWED)
     assert call.audit_entries.order_by("pk").last().reason_code == "no_right_to_decide"
-    assert list(call.decisions.values_list("decided_by__username", flat=True)) == [
+    assert [
+        d.decided_by.get_username() for d in call.decisions.select_related("decided_by")
+    ] == [
         "first",
         "last",
     ]
