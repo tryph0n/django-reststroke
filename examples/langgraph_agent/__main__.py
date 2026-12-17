@@ -14,7 +14,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m langgraph_agent")
     parser.add_argument("--gate-url", default="http://127.0.0.1:8100/mcp")
     parser.add_argument("--agent-key", default="demo-agent-key-not-a-secret")
-    parser.add_argument("--requester", default="alice")
+    parser.add_argument("--requester", default="alice@entreprise.example")
     parser.add_argument("--run-id", default=secrets.token_hex(4))
     parser.add_argument("--poll-interval", type=float, default=2.0)
     options = parser.parse_args()

@@ -26,7 +26,7 @@ def send_credit_note(commit):
     with commit():
         receive_call(
             agent_key=script.AGENT_KEY,
-            requester="alice",
+            requester="alice@entreprise.example",
             server="billing",
             tool="issue_credit_note",
             session_reference="session-notify",
@@ -103,7 +103,7 @@ def test_with_no_person_the_recipients_of_the_demo_get_a_notice_and_no_one_else(
 
 
 def test_a_decider_without_an_address_gets_no_email(loaded, commit, mailoutbox):
-    get_user_model().objects.filter(username="bob").update(email="")
+    get_user_model().objects.filter(email="bob@entreprise.example").update(email="")
 
     send_credit_note(commit)
 

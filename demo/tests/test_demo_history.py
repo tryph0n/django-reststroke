@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 def ask(tool, arguments, reference):
     return receive_call(
         agent_key=script.AGENT_KEY,
-        requester="alice",
+        requester="alice@entreprise.example",
         server="billing",
         tool=tool,
         session_reference="session-1",
@@ -32,7 +32,7 @@ def loaded():
 
 def test_the_history_has_calls_of_two_requesters_in_each_state(loaded):
     calls = Call.objects.select_related("requester")
-    assert len({call.requester.username for call in calls}) >= 2
+    assert len({call.requester.email for call in calls}) >= 2
     waiting = calls.filter(status=CallStatus.PENDING)
     accepted = calls.filter(status=CallStatus.ACCEPTED)
     refused = calls.filter(status=CallStatus.REFUSED)
@@ -84,7 +84,7 @@ def test_the_decision_page_of_that_call_shows_the_wait_text_and_the_alert(
     waiting_call,
 ):
     client = Client()
-    client.login(username="dave", password="demo")
+    client.login(username="dave@entreprise.example", password="demo")
 
     page = client.get(
         reverse("reststroke_inbox:decision", args=[waiting_call.pk])
@@ -94,9 +94,11 @@ def test_the_decision_page_of_that_call_shows_the_wait_text_and_the_alert(
     assert "Hors de la liste d’outils de l’agent" in page
 
 
-def test_bob_sees_no_kind_first_with_the_send_then_the_credit_note_in_french(loaded):
+def test_the_manager_sees_no_kind_first_with_the_send_then_the_credit_note_in_french(
+    loaded,
+):
     client = Client(headers={"Accept-Language": "fr"})
-    client.login(username="bob", password="demo")
+    client.login(username="bob@entreprise.example", password="demo")
 
     page = client.get(reverse("reststroke_inbox:list")).content.decode()
 

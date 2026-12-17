@@ -107,6 +107,10 @@ DATABASES = {
 # does not accept a change of this value.
 AUTH_USER_MODEL = "accounts.User"
 
+# The only backend: ModelBackend left in the list would still accept a value
+# that is not an address.
+AUTHENTICATION_BACKENDS = ["accounts.backends.EmailBackend"]
+
 # The hash of the key of each gate that may call reststroke: the demo gate
 # reads its key from docker/demo/gate.key, which is not a secret. Make the key
 # of another gate with: python manage.py new_gate_key <file>

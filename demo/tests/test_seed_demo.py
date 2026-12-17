@@ -81,17 +81,24 @@ RULE_PERMISSIONS = [
 ]
 EXPECTED = {
     "users": {
-        "alice": (True, False, False, ["support"], [], True),
-        "bob": (True, True, False, ["billing_managers", "support"], [], True),
-        "carol": (True, False, False, ["support"], [], True),
-        "dave": (True, True, False, ["billing_managers"], [], True),
+        "alice@entreprise.example": (True, False, False, ["support"], [], True),
+        "bob@entreprise.example": (
+            True,
+            True,
+            False,
+            ["billing_managers", "support"],
+            [],
+            True,
+        ),
+        "carol@entreprise.example": (True, False, False, ["support"], [], True),
+        "dave@entreprise.example": (True, True, False, ["billing_managers"], [], True),
     },
     "groups": {"support": [], "billing_managers": RULE_PERMISSIONS, "it_service": []},
     "customers": {
-        "Client A": "alice",
-        "Client B": "alice",
-        "Client C": "carol",
-        "Client D": "bob",
+        "Client A": "alice@entreprise.example",
+        "Client B": "alice@entreprise.example",
+        "Client C": "carol@entreprise.example",
+        "Client D": "bob@entreprise.example",
     },
     "invoices": {
         "F-2026-001": ("Client A", "1200.00", "open", 30, NOTE),
@@ -182,7 +189,17 @@ EXPECTED = {
         ],
         "read_invoice_note": [
             ("accept", "", "", None, None, None, None, None, None),
-            ("", "", "", None, "refuse", "invoice", "F-2026-004", None, "bob"),
+            (
+                "",
+                "",
+                "",
+                None,
+                "refuse",
+                "invoice",
+                "F-2026-004",
+                None,
+                "bob@entreprise.example",
+            ),
         ],
         "issue_credit_note": [],
         "send_message": [
@@ -206,8 +223,8 @@ def permissions_of(holder):
 def demo_state():
     today = timezone.localdate()
     users = {}
-    for user in get_user_model().objects.order_by("username"):
-        users[user.username] = (
+    for user in get_user_model().objects.order_by("email"):
+        users[user.email] = (
             user.is_active,
             user.is_staff,
             user.is_superuser,
@@ -238,14 +255,14 @@ def demo_state():
                 (
                     *(force[name] for name in FIELDS),
                     *(getattr(row, name, None) for name in FIELDS),
-                    row.author.username if row else None,
+                    row.author.email if row else None,
                 )
             )
     return {
         "users": users,
         "groups": {group.name: permissions_of(group) for group in Group.objects.all()},
         "customers": {
-            customer.name: customer.account_manager.username
+            customer.name: customer.account_manager.email
             for customer in Customer.objects.select_related("account_manager")
         },
         "invoices": invoices,
@@ -302,7 +319,7 @@ def rule_of(tool, index):
 def ask_names(reference):
     return receive_call(
         agent_key=script.AGENT_KEY,
-        requester="alice",
+        requester="alice@entreprise.example",
         server="billing",
         tool="list_customer_names",
         session_reference="session-1",
@@ -316,9 +333,9 @@ def test_the_seed_gives_each_active_rule_its_version_and_the_waiting_rule_its_ro
 
     waiting = rule_of("read_invoice_note", 1)
     row = WaitingRuleText.objects.get()
-    assert (row.rule, row.author.username, row.effect, row.argument, row.value) == (
+    assert (row.rule, row.author.email, row.effect, row.argument, row.value) == (
         waiting,
-        "bob",
+        "bob@entreprise.example",
         "refuse",
         "invoice",
         "F-2026-004",
@@ -352,11 +369,16 @@ def test_the_seed_creates_the_demo_data():
     for name in ("ToolMarkEntry", "CreditNote"):
         assert written[name] == []
     activation = RuleActivation.objects.get()
-    assert (activation.actor.username, activation.author.username) == ("dave", "bob")
+    assert (activation.actor.email, activation.author.email) == (
+        "dave@entreprise.example",
+        "bob@entreprise.example",
+    )
     assert activation.rule == str(rule_of("read_invoice_note", 0).pk)
 
 
-@pytest.mark.parametrize("requester", ["alice", "dave"])
+@pytest.mark.parametrize(
+    "requester", ["alice@entreprise.example", "dave@entreprise.example"]
+)
 def test_each_demo_user_is_in_the_list_of_the_demo_agent_through_a_group(requester):
     seed()
     Agent.objects.get(name="assistant-support").requesters.clear()
@@ -377,15 +399,15 @@ def test_each_demo_user_is_in_the_list_of_the_demo_agent_through_a_group(request
 def test_a_seed_that_moves_a_person_to_another_group_of_the_list_keeps_the_call():
     seed()
     Agent.objects.get(name="assistant-support").requesters.clear()
-    alice = get_user_model().objects.get(username="alice")
-    alice.groups.set([Group.objects.get(name="billing_managers")])
+    support_agent = get_user_model().objects.get(email="alice@entreprise.example")
+    support_agent.groups.set([Group.objects.get(name="billing_managers")])
     call = ask_names("origin-1")
     status = call.status
     assert status in (CallStatus.PENDING, CallStatus.ACCEPTED)
 
     seed()
 
-    assert list(alice.groups.values_list("name", flat=True)) == ["support"]
+    assert list(support_agent.groups.values_list("name", flat=True)) == ["support"]
     call.refresh_from_db()
     assert call.status == status
 
@@ -393,7 +415,7 @@ def test_a_seed_that_moves_a_person_to_another_group_of_the_list_keeps_the_call(
 def test_the_names_are_those_of_the_script_and_the_gate():
     seed()
     assert Agent.objects.filter(key_hash=key_hash(script.AGENT_KEY)).exists()
-    assert get_user_model().objects.filter(username=script.REQUESTER).exists()
+    assert get_user_model().objects.filter(email=script.REQUESTER).exists()
     assert Invoice.objects.filter(number=script.INVOICE).exists()
     servers = tomllib.loads(GATE_TOML.read_text())["servers"]
     assert set(servers) == {"billing"}
@@ -421,9 +443,9 @@ def test_a_second_seed_changes_nothing():
 def test_a_seed_after_a_demo_session_gives_the_first_state():
     seed()
     first = demo_state()
-    alice = get_user_model().objects.get(username="alice")
-    bob = get_user_model().objects.get(username="bob")
-    dave = get_user_model().objects.get(username="dave")
+    support_agent = get_user_model().objects.get(email="alice@entreprise.example")
+    manager = get_user_model().objects.get(email="bob@entreprise.example")
+    other_manager = get_user_model().objects.get(email="dave@entreprise.example")
     support = Group.objects.get(name="support")
     managers = Group.objects.get(name="billing_managers")
     names = Tool.objects.get(name="list_customer_names")
@@ -439,16 +461,16 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     Invoice.objects.filter(number="F-2026-002").update(
         customer=Customer.objects.get(name="Client D")
     )
-    Customer.objects.filter(name="Client C").update(account_manager=alice)
-    alice.is_superuser = True
-    alice.is_staff = True
-    alice.set_password("other")
-    alice.save()
-    alice.groups.add(managers)
-    alice.user_permissions.add(Permission.objects.get(codename="view_call"))
-    bob.is_staff = False
-    bob.save()
-    bob.groups.clear()
+    Customer.objects.filter(name="Client C").update(account_manager=support_agent)
+    support_agent.is_superuser = True
+    support_agent.is_staff = True
+    support_agent.set_password("other")
+    support_agent.save()
+    support_agent.groups.add(managers)
+    support_agent.user_permissions.add(Permission.objects.get(codename="view_call"))
+    manager.is_staff = False
+    manager.save()
+    manager.groups.clear()
     support.permissions.add(Permission.objects.get(codename="add_rule"))
     managers.permissions.remove(Permission.objects.get(codename="view_call"))
     Tool.objects.filter(pk=names.pk).update(sends_data_out=True, arguments={"x": 1})
@@ -460,11 +482,11 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     RuleRight.objects.create(tool=send, group=support)
     rule_1 = rule_of("list_customer_names", 0)
     WaitingRuleText.objects.create(
-        rule=rule_1, author=bob, **rule_text("accept", daily_budget=1000)
+        rule=rule_1, author=manager, **rule_text("accept", daily_budget=1000)
     )
     activate(
         rule_of("read_invoice_note", 1),
-        dave,
+        other_manager,
         effect="refuse",
         argument="invoice",
         value="F-2026-004",
@@ -472,8 +494,8 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     rule_of("read_invoice_note", 0).delete()
     Rule.objects.filter(pk=rule_of("list_customer_names", 1).pk).update(in_force=None)
     rule_in_force(credit, "accept")
-    dave.is_active = False
-    dave.save()
+    other_manager.is_active = False
+    other_manager.save()
     for number, agent in enumerate(Agent.objects.all()):
         Agent.objects.filter(pk=agent.pk).update(
             key_hash=key_hash(f"other-{number}"),
@@ -523,10 +545,10 @@ def test_a_seed_keeps_the_other_rows_and_the_history():
     Agent.objects.create(name="autre")
     call = ask_names("origin-1")
     assert call.status == CallStatus.ACCEPTED
-    dave = get_user_model().objects.get(username="dave")
+    other_manager = get_user_model().objects.get(email="dave@entreprise.example")
     activate(
         rule_of("read_invoice_note", 1),
-        dave,
+        other_manager,
         effect="refuse",
         argument="invoice",
         value="F-2026-004",
@@ -543,14 +565,14 @@ def test_a_seed_keeps_the_other_rows_and_the_history():
         invoice=Invoice.objects.get(number="F-2026-001"),
         amount=Decimal("120.00"),
         reason="Livraison en retard",
-        created_by=dave,
+        created_by=other_manager,
     )
 
     def others():
         return {
             model.__name__: list(model.objects.filter(**flt).order_by("pk").values())
             for model, flt in (
-                (get_user_model(), {"username": "admin"}),
+                (get_user_model(), {"email": "admin"}),
                 (Group, {"name": "auditeurs"}),
                 (Tool, {"server": "docs"}),
                 (Rule, {"tool__server": "docs"}),

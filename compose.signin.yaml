@@ -11,7 +11,9 @@
 # service only waits, as a host for the commands of scripts/demo_check.sh.
 #
 # Keycloak loads the realm "demo" at start (docker/keycloak/demo-realm.json):
-# the four demo users and eve, who has no account in reststroke, all with the
+# the four demo users, who sign in by their address (alice@entreprise.example,
+# bob@entreprise.example, carol@entreprise.example and dave@entreprise.example),
+# and eve@entreprise.example, who has no account in reststroke, all with the
 # password of seed_demo; and the public client "demo-agent". It is a dev server
 # (start-dev, plain HTTP, its data in the container): never expose it.
 #

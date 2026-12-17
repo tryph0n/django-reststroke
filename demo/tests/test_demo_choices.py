@@ -49,9 +49,9 @@ def refuse(call, code, commit):
 def test_a_decider_who_turned_the_event_off_gets_no_email_and_the_others_do(
     call, event
 ):
-    bob = person("bob", call.tool, email="bob@entreprise.example")
-    dave = person("dave", call.tool, email="dave@entreprise.example")
-    NotificationChoice.objects.create(person=bob, events=[])
+    manager = person("bob@entreprise.example", call.tool)
+    other_manager = person("dave@entreprise.example", call.tool)
+    NotificationChoice.objects.create(person=manager, events=[])
     values = {
         "call_id": str(call.pk),
         "server": call.tool.server,
@@ -63,29 +63,31 @@ def test_a_decider_who_turned_the_event_off_gets_no_email_and_the_others_do(
     else:
         SIGNALS[event].send(sender=Call, deadline=call.deadline, **values)
 
-    assert [m.to for m in mail.outbox] == [[dave.email]]
+    assert [m.to for m in mail.outbox] == [[other_manager.email]]
 
 
 def test_every_event_gets_one_email_for_the_refusal_at_the_deadline_not_two(
     call, django_capture_on_commit_callbacks
 ):
-    bob = person("bob", call.tool, email="bob@entreprise.example")
-    NotificationChoice.objects.create(person=bob, every_event=True)
+    manager = person("bob@entreprise.example", call.tool)
+    NotificationChoice.objects.create(person=manager, every_event=True)
 
     refuse(call, "deadline_passed", django_capture_on_commit_callbacks)
 
-    assert [m.to for m in mail.outbox] == [[bob.email]]
+    assert [m.to for m in mail.outbox] == [[manager.email]]
 
 
 def test_a_decider_who_chose_the_refusal_code_gets_one_email_without_secrets(
     call, django_capture_on_commit_callbacks
 ):
-    bob = person("bob", call.tool, email="bob@entreprise.example")
-    NotificationChoice.objects.create(person=bob, events=["refused:refused_by_rule"])
+    manager = person("bob@entreprise.example", call.tool)
+    NotificationChoice.objects.create(
+        person=manager, events=["refused:refused_by_rule"]
+    )
 
     refuse(call, "refused_by_rule", django_capture_on_commit_callbacks)
 
-    assert [m.to for m in mail.outbox] == [[bob.email]]
+    assert [m.to for m in mail.outbox] == [[manager.email]]
     text = mail.outbox[0].subject + mail.outbox[0].body
     link = settings.DEMO_SITE_URL + reverse(
         "reststroke_inbox:decision", args=[str(call.pk)]
@@ -98,9 +100,9 @@ def test_a_decider_who_chose_the_refusal_code_gets_one_email_without_secrets(
 def test_every_event_gets_the_refusal_and_another_code_or_no_choice_gets_none(
     call, django_capture_on_commit_callbacks
 ):
-    everything = person("all", call.tool, email="all@entreprise.example")
-    other = person("other", call.tool, email="other@entreprise.example")
-    person("default", call.tool, email="default@entreprise.example")
+    everything = person("all@entreprise.example", call.tool)
+    other = person("other@entreprise.example", call.tool)
+    person("default@entreprise.example", call.tool)
     NotificationChoice.objects.create(person=everything, every_event=True)
     NotificationChoice.objects.create(person=other, events=["refused:agent_disabled"])
 
@@ -110,8 +112,8 @@ def test_every_event_gets_the_refusal_and_another_code_or_no_choice_gets_none(
 
 
 def test_a_refusal_of_a_call_that_no_longer_exists_sends_no_email(call):
-    bob = person("bob", call.tool, email="bob@entreprise.example")
-    NotificationChoice.objects.create(person=bob, every_event=True)
+    manager = person("bob@entreprise.example", call.tool)
+    NotificationChoice.objects.create(person=manager, every_event=True)
 
     call_refused.send(
         sender=Call,
@@ -127,7 +129,7 @@ def test_a_refusal_of_a_call_that_no_longer_exists_sends_no_email(call):
 def test_the_load_of_the_demo_mutes_the_refusal_receiver_and_connects_it_again(
     call, django_capture_on_commit_callbacks
 ):
-    person_ = person("bob", call.tool, email="bob@entreprise.example")
+    person_ = person("bob@entreprise.example", call.tool)
     NotificationChoice.objects.create(person=person_, every_event=True)
 
     with muted():
