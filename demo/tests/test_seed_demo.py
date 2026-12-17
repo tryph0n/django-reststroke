@@ -60,6 +60,7 @@ DEMO_TOOLS = (
     "list_customer_names",
     "list_late_invoices",
     "read_invoice_note",
+    "send_reminder",
     "issue_credit_note",
     "send_message",
 )
@@ -154,6 +155,15 @@ EXPECTED = {
             False,
             "Lecture de données",
         ),
+        ("billing", "send_reminder"): (
+            {
+                "invoice": {"type": "string", "target": True},
+                "to": {"type": "string"},
+                "recent_reminders": {"type": "integer"},
+            },
+            False,
+            "Relances",
+        ),
         ("billing", "issue_credit_note"): (
             {
                 "invoice": {"type": "string", "target": True},
@@ -173,7 +183,7 @@ EXPECTED = {
             None,
         ),
     },
-    "kinds": ["Avoirs", "Lecture de données"],
+    "kinds": ["Avoirs", "Lecture de données", "Relances"],
     "decision_rights": [
         ("billing", name, "billing_managers") for name in sorted(DEMO_TOOLS)
     ],
@@ -219,6 +229,11 @@ EXPECTED = {
         ],
         "issue_credit_note": [
             ("accept", "amount", "", None, None, None, None, None, None),
+        ],
+        "send_reminder": [
+            ("accept", "", "", 20, None, None, None, None, None),
+            ("ask", "to", "", None, None, None, None, None, None),
+            ("ask", "recent_reminders", "", None, None, None, None, None, None),
         ],
         "send_message": [
             ("refuse", "to", "", None, None, None, None, None, None),
@@ -565,6 +580,7 @@ def test_a_seed_gives_each_demo_tool_its_kind_again_and_makes_no_second_kind():
     assert sorted(KindOfWork.objects.values_list("name", flat=True)) == [
         "Autre",
         "Lecture de données",
+        "Relances",
         "avoirs",
     ]
     assert kinds["issue_credit_note"] == "avoirs"

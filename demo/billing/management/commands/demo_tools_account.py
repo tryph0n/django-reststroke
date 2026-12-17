@@ -53,6 +53,9 @@ class Command(BaseCommand):
                 f"GRANT SELECT (invoice_id, sent_at) ON billing_reminder TO {name}"
             )
             cursor.execute(
+                f"GRANT INSERT (invoice_id, sent_at) ON billing_reminder TO {name}"
+            )
+            cursor.execute(
                 "GRANT INSERT (invoice_id, amount, reason, created_at), "
                 f"SELECT (id) ON billing_creditnote TO {name}"
             )

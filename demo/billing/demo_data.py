@@ -167,6 +167,8 @@ def _texts(
 
 # Each demo tool, its mark "sends data out" and the arguments that it declares.
 # Only send_message has the mark: no "accept" rule applies to a marked tool.
+# send_reminder has none: it writes the text and picks the address itself, and
+# refuses a call whose address or reminder count is not that of the database.
 # "invoice" is a target: the requester must see that invoice
 # (billing/visibility.py).
 # list_customer_names declares "include" because its "refuse" rule reads it: a
@@ -175,6 +177,13 @@ TOOLS = {
     "list_customer_names": (False, _texts(optional=("include",))),
     "list_late_invoices": (False, {}),
     "read_invoice_note": (False, _texts("invoice", targets=("invoice",))),
+    "send_reminder": (
+        False,
+        {
+            **_texts("invoice", "to", targets=("invoice",)),
+            "recent_reminders": {"type": "integer"},
+        },
+    ),
     "issue_credit_note": (
         False,
         _texts("invoice", "amount", "reason", targets=("invoice",)),
@@ -196,6 +205,7 @@ TOOL_KINDS = {
     "list_late_invoices": "Lecture de données",
     "read_invoice_note": "Lecture de données",
     "issue_credit_note": "Avoirs",
+    "send_reminder": "Relances",
 }
 
 
@@ -255,6 +265,34 @@ RULES = (
             "lower_bound": Decimal("0.01"),
             "upper_bound": Decimal("20.00"),
         },
+    ),
+    # The reminders go out with no person up to 20 a day. "ask" wins over
+    # "accept": a reminder to an address that nobody checked, or a second one
+    # for an invoice within 7 days, waits.
+    ("send_reminder", Rule.Effect.ACCEPT, "", "", 20, True, None, {}),
+    (
+        "send_reminder",
+        Rule.Effect.ASK,
+        "to",
+        "",
+        None,
+        True,
+        None,
+        {
+            "comparison": Rule.Comparison.ENDS_WITH,
+            "negated": True,
+            "texts": "\n".join(CHECKED_ADDRESSES.values()),
+        },
+    ),
+    (
+        "send_reminder",
+        Rule.Effect.ASK,
+        "recent_reminders",
+        "",
+        None,
+        True,
+        None,
+        {"comparison": Rule.Comparison.AT_LEAST, "lower_bound": Decimal(1)},
     ),
     # In observation: it only records what it would do, so the person still
     # decides the send to an address outside the company.

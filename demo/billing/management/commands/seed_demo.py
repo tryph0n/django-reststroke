@@ -70,8 +70,8 @@ async def _read_definitions() -> dict[str, dict[str, Any]]:
 class Command(BaseCommand):
     help = (
         "Crée les utilisateurs, les groupes, les clients, les factures, les agents "
-        "assistant-support (les cinq outils) et assistant-relances (quatre "
-        "outils sur cinq), leur but et leur groupe de contact, les droits des "
+        "assistant-support (les six outils) et assistant-relances (cinq "
+        "outils sur six), leur but et leur groupe de contact, les droits des "
         "outils et leurs règles. Une "
         "nouvelle exécution ne crée aucun doublon. Elle remet dans leur état "
         "initial le mot de passe, les groupes, le statut et les permissions de "

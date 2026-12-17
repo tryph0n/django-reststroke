@@ -123,6 +123,7 @@ RESTSTROKE_GATE_KEY_HASHES = [
 RESTSTROKE_TARGET_VISIBILITY = {
     "billing/read_invoice_note": "billing.visibility.can_see_invoice",
     "billing/issue_credit_note": "billing.visibility.can_see_invoice",
+    "billing/send_reminder": "billing.visibility.can_see_invoice",
 }
 
 AUTH_PASSWORD_VALIDATORS = [

@@ -72,6 +72,23 @@ ORDER BY i.due_date, i.number
 """
 
 
+# One invoice with its late state, its address and its recent reminders, for
+# the tool that sends a reminder.
+REMINDER_FACTS = f"""
+SELECT i.status = 'open'
+    AND i.due_date < (now() AT TIME ZONE 'Europe/Paris')::date,
+    i.number, i.amount, i.due_date, c.billing_email,
+    (
+        SELECT count(*) FROM billing_reminder r
+        WHERE r.invoice_id = i.number
+        AND r.sent_at > now() - interval '{REMINDER_DAYS} days'
+    )
+FROM billing_invoice i
+JOIN billing_customer c ON c.id = i.customer_id
+WHERE i.number = %s
+"""
+
+
 class LateInvoice(TypedDict):
     """A late open invoice, as the tool gives it."""
 
@@ -170,6 +187,36 @@ def build_server(key: str, conninfo: str) -> FastMCP:
             )
             for number, customer, amount, due_date, address, recent in rows
         ]
+
+    @mcp.tool
+    def send_reminder(invoice: str, to: str, recent_reminders: int) -> str:
+        """Envoie la relance d'une facture ouverte en retard à l'adresse du client : le numéro de la facture, l'adresse du client et le nombre de relances envoyées depuis 7 jours (comme list_late_invoices les donne). Le texte vient de la facture."""
+        if len(invoice) > MAX_INVOICE_LENGTH:
+            raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice))
+        with connect() as conn:
+            row = conn.execute(REMINDER_FACTS, (invoice,)).fetchone()
+            if row is None:
+                raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice))
+            late, number, amount, due_date, address, recent = row
+            if not late:
+                raise ToolError(f"Facture non relançable : {invoice}")
+            if to != address:
+                raise ToolError("Adresse différente de celle du client.")
+            if recent_reminders != recent:
+                raise ToolError("Nombre de relances différent de celui de la base.")
+            conn.execute(
+                "INSERT INTO billing_reminder (invoice_id, sent_at) VALUES (%s, now())",
+                (number,),
+            )
+        subject = f"Relance : facture {number}"
+        logger.info(
+            "reminder to %s, subject %s, amount %s, due %s",
+            address,
+            subject,
+            amount,
+            due_date.isoformat(),
+        )
+        return f"Relance de la facture {number} envoyée à {address} (démo : aucun envoi réel)."
 
     @mcp.tool
     def read_invoice_note(invoice: str) -> str:

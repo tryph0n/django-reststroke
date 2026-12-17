@@ -293,6 +293,76 @@ def test_the_reminder_count_is_that_of_each_invoice(server, staff, late):
     }
 
 
+def send_reminder(server, invoice, to, recent):
+    return call(
+        server,
+        "send_reminder",
+        {"invoice": invoice, "to": to, "recent_reminders": recent},
+    )
+
+
+def test_send_reminder_records_the_reminder_and_writes_a_log(
+    server, staff, late, caplog
+):
+    with caplog.at_level(logging.INFO):
+        result = send_reminder(server, "L-1", "a@client-a.example", 0)
+
+    assert not result.is_error
+    assert "aucun envoi réel" in text(result)
+    assert Reminder.objects.get().invoice_id == "L-1"
+    assert "a@client-a.example" in caplog.text
+    assert "Relance : facture L-1" in caplog.text
+    assert "640.00" in caplog.text
+
+
+def test_the_count_of_a_reminder_follows_the_reminders_that_the_tool_recorded(
+    server, staff, late
+):
+    first = send_reminder(server, "L-1", "a@client-a.example", 0)
+    again = send_reminder(server, "L-1", "a@client-a.example", 0)
+    second = send_reminder(server, "L-1", "a@client-a.example", 1)
+
+    assert (first.is_error, again.is_error, second.is_error) == (False, True, False)
+    assert Reminder.objects.filter(invoice_id="L-1").count() == 2
+
+
+@pytest.mark.parametrize(
+    ("number", "to", "recent", "message"),
+    [
+        ("NOPE", "a@client-a.example", 0, "Facture inconnue : NOPE"),
+        ("F" * 21, "a@client-a.example", 0, f"Facture inconnue : {'F' * 21}"),
+        ("PAID", "a@client-a.example", 0, "Facture non relançable : PAID"),
+        ("CANCELLED", "a@client-a.example", 0, "Facture non relançable : CANCELLED"),
+        ("TODAY", "a@client-a.example", 0, "Facture non relançable : TODAY"),
+        ("FUTURE", "a@client-a.example", 0, "Facture non relançable : FUTURE"),
+        ("L-1", "z@zed.example", 0, "Adresse différente de celle du client."),
+        ("L-1", "x@outside.example, a@client-a.example", 0, "Adresse différente"),
+        ("L-1", "", 0, "Adresse différente"),
+        ("L-1", "a@client-a.example", 1, "Nombre de relances différent"),
+        ("L-1", "a@client-a.example", -1, "Nombre de relances différent"),
+    ],
+)
+def test_send_reminder_sends_nothing_and_records_nothing_for_a_call_that_the_database_denies(
+    server, staff, late, number, to, recent, message
+):
+    result = send_reminder(server, number, to, recent)
+
+    assert result.is_error
+    assert message in text(result)
+    assert Reminder.objects.count() == 0
+
+
+def test_the_count_of_a_reminder_that_is_not_in_the_database_is_refused_when_one_is_recent(
+    server, staff, late
+):
+    Reminder.objects.create(invoice_id="L-1", sent_at=timezone.now())
+
+    result = send_reminder(server, "L-1", "a@client-a.example", 0)
+
+    assert result.is_error
+    assert Reminder.objects.count() == 1
+
+
 def test_read_invoice_note_gives_the_note(server, invoice):
     assert text(call(server, "read_invoice_note", {"invoice": "F-1"})) == "note-7f3a"
 
@@ -420,7 +490,8 @@ def test_send_message_only_writes_a_log(server, invoice, caplog):
         "SELECT first_name FROM accounts_user",
         "SELECT password FROM accounts_user",
         "SELECT id FROM billing_reminder",
-        "INSERT INTO billing_reminder (invoice_id, sent_at) VALUES ('F-1', now())",
+        "INSERT INTO billing_reminder (id, invoice_id, sent_at) VALUES (1, 'F-1', now())",
+        "UPDATE billing_reminder SET sent_at = now()",
         "SELECT id FROM accounts_user_groups",
         "SELECT codename FROM auth_permission",
     ],

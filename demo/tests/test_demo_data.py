@@ -2,6 +2,7 @@ import json
 import re
 
 import pytest
+from billing.demo_data import ADDRESSES, CHECKED_ADDRESSES, SECOND_AGENT_KEY
 from billing.demo_data import AGENT_KEY as DEMO_AGENT_KEY
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
@@ -64,10 +65,12 @@ def seed():
 def arrive(gate):
     origins = iter(range(1, 1000))
 
-    def arrive(tool, arguments):
+    def arrive(
+        tool, arguments, requester="alice@entreprise.example", key=DEMO_AGENT_KEY
+    ):
         body = {
-            "agent_key": DEMO_AGENT_KEY,
-            "requester": "alice@entreprise.example",
+            "agent_key": key,
+            "requester": requester,
             "server": "billing",
             "tool": tool,
             "arguments": arguments,
@@ -466,3 +469,96 @@ def test_an_above_call_passes_until_the_requester_cannot_see_the_target(arrive, 
     assert Call.objects.get(pk=second.pk).status == CallStatus.REFUSED
     entry = second.audit_entries.order_by("pk").last()
     assert entry.reason_code == TARGET_NOT_VISIBLE
+
+
+def reminder(invoice, address, recent):
+    return {"invoice": invoice, "to": address, "recent_reminders": recent}
+
+
+@pytest.mark.parametrize(
+    ("requester", "invoice", "customer"),
+    [
+        ("alice@entreprise.example", "F-2026-009", "Client B"),
+        ("bob@entreprise.example", "F-2026-010", "Client D"),
+    ],
+)
+def test_a_reminder_to_a_checked_address_with_no_recent_reminder_passes_by_the_accept_rule(
+    arrive, requester, invoice, customer
+):
+    rule = get_rule_in_force(ACCEPT, tool__name="send_reminder")
+
+    answer = arrive(
+        "send_reminder",
+        reminder(invoice, ADDRESSES[customer], 0),
+        requester=requester,
+        key=SECOND_AGENT_KEY,
+    )
+
+    call = last_call()
+    assert answer == {"call": str(call.pk), "answer": "yes"}
+    assert call.status == CallStatus.ACCEPTED
+    assert call.rights_class == Call.RightsClass.WITHIN
+    assert call.decisions.get().rule == str(rule.pk)
+    assert call.audit_entries.get().rule == str(rule.pk)
+
+
+@pytest.mark.parametrize(
+    ("requester", "invoice", "address", "recent", "argument"),
+    [
+        (
+            "carol@entreprise.example",
+            "F-2026-008",
+            ADDRESSES["Client C"],
+            0,
+            "to",
+        ),
+        (
+            "alice@entreprise.example",
+            "F-2026-007",
+            ADDRESSES["Client A"],
+            1,
+            "recent_reminders",
+        ),
+    ],
+)
+def test_an_unusual_reminder_waits_and_its_audit_cites_the_ask_rule_that_it_matches(
+    arrive, requester, invoice, address, recent, argument
+):
+    ask = Rule.objects.get(
+        tool__name="send_reminder",
+        in_force__effect=Rule.Effect.ASK,
+        in_force__argument=argument,
+    )
+
+    answer = arrive(
+        "send_reminder",
+        reminder(invoice, address, recent),
+        requester=requester,
+        key=SECOND_AGENT_KEY,
+    )
+
+    call = last_call()
+    assert answer["answer"] == "pending"
+    assert call.status == CallStatus.PENDING
+    assert call.decisions.count() == 0
+    assert call.audit_entries.get().rule == str(ask.pk)
+
+
+def test_the_address_rule_lists_the_addresses_that_a_person_checked():
+    ask = Rule.objects.get(tool__name="send_reminder", in_force__argument="to").in_force
+
+    assert ask.text_lines() == list(CHECKED_ADDRESSES.values())
+    assert ADDRESSES["Client C"] not in ask.text_lines()
+
+
+def test_a_reminder_of_an_invoice_that_the_requester_cannot_see_is_refused_at_entry(
+    arrive,
+):
+    answer = arrive(
+        "send_reminder",
+        reminder("F-2026-008", ADDRESSES["Client C"], 0),
+        key=SECOND_AGENT_KEY,
+    )
+
+    assert answer["answer"] == "no"
+    assert last_call().status == CallStatus.REFUSED
