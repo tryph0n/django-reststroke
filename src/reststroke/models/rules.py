@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
@@ -17,7 +18,7 @@ from reststroke.utils.days import day_of
 class RuleText(models.Model):
     """The text of a rule: what it decides, on which calls, and when.
 
-    An abstract model for the eleven fields that a version in force
+    An abstract model for the thirteen fields that a version in force
     (``RuleVersion``) and a waiting text (``WaitingRuleText``) both hold.
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
@@ -27,7 +28,14 @@ class RuleText(models.Model):
     each line, ignoring the case of the ASCII letters as DNS does (RFC 4343);
     with ``negated`` it covers the calls whose argument ends with none of them.
     It needs an argument name and at least one text, no text is empty, its
-    ``value`` is empty and it cannot have the effect "accept". An
+    ``value`` is empty and it cannot have the effect "accept". The comparisons
+    "at most", "at least" and "between" (#587) cover the calls whose argument is
+    a number, or a text of digits with no leading zero, that is not above ``upper_bound``, not below
+    ``lower_bound``, or between them. A bound counts as inside the range.
+    Each of these comparisons needs an argument name and the bounds that it
+    uses, and has no value, no texts and no "does not match"; only "between"
+    can have the effect "accept", because a bound on one side also covers the
+    far values on the other side. An
     "accept" rule may have a daily budget: past it, each call waits for a
     person. A rule may have a start date and an end date (#193): outside them
     it has no effect. Both dates are included, and a day is a day of the
@@ -59,6 +67,11 @@ class RuleText(models.Model):
     class Comparison(models.TextChoices):
         EXACT = "exact", pgettext_lazy("rule", "Is exactly the value")
         ENDS_WITH = "ends_with", pgettext_lazy("rule", "Ends with one of the texts")
+        AT_MOST = "at_most", pgettext_lazy("rule", "Is at most the upper bound")
+        AT_LEAST = "at_least", pgettext_lazy("rule", "Is at least the lower bound")
+        BETWEEN = "between", pgettext_lazy("rule", "Is between the two bounds")
+
+    NUMBER_COMPARISONS = (Comparison.AT_MOST, Comparison.AT_LEAST, Comparison.BETWEEN)
 
     ENDED = "ended"
     NOT_YET = "not_yet"
@@ -76,7 +89,8 @@ class RuleText(models.Model):
         blank=True,
         help_text=_(
             "The rule covers a call whose argument is this exact text. Leave it "
-            'empty for the comparison "ends with", which uses the texts.'
+            'empty for the other comparisons: "ends with" uses the texts, and the '
+            "comparisons with bounds use the bounds."
         ),
     )
     comparison = models.CharField(
@@ -85,8 +99,8 @@ class RuleText(models.Model):
         choices=Comparison.choices,
         default=Comparison.EXACT,
         help_text=_(
-            "How the rule compares the argument: with the argument value, or with "
-            "the texts."
+            "How the rule compares the argument: with the argument value, with the "
+            "texts, or with a lower or an upper bound."
         ),
     )
     negated = models.BooleanField(
@@ -104,6 +118,28 @@ class RuleText(models.Model):
             'Only for the comparison "ends with": one text on each line, for '
             "example @company.example. The case of the ASCII letters does not "
             "count. No line is empty."
+        ),
+    )
+    lower_bound = models.DecimalField(
+        _("lower bound"),
+        max_digits=30,
+        decimal_places=10,
+        null=True,
+        blank=True,
+        help_text=_(
+            'Only for the comparisons "at least" and "between": the lowest number '
+            "that the rule covers. The bound itself is covered."
+        ),
+    )
+    upper_bound = models.DecimalField(
+        _("upper bound"),
+        max_digits=30,
+        decimal_places=10,
+        null=True,
+        blank=True,
+        help_text=_(
+            'Only for the comparisons "at most" and "between": the highest number '
+            "that the rule covers. The bound itself is covered."
         ),
     )
     daily_budget = models.PositiveIntegerField(
@@ -202,7 +238,7 @@ class RuleText(models.Model):
             raise ValidationError(errors)
 
     def _comparison_errors(self) -> dict[str, Any]:
-        errors: dict[str, Any] = {}
+        errors = self._bound_errors()
         if self.comparison == RuleText.Comparison.EXACT:
             if self.texts:
                 errors["texts"] = _('Only the comparison "ends with" has texts.')
@@ -211,6 +247,8 @@ class RuleText(models.Model):
                     'Only the comparison "ends with" can be "does not match".'
                 )
             return errors
+        if self.comparison in RuleText.NUMBER_COMPARISONS:
+            return errors | self._number_errors()
         if not self.argument:
             errors["argument"] = _('The comparison "ends with" needs an argument name.')
         if self.value:
@@ -234,6 +272,65 @@ class RuleText(models.Model):
             )
         return errors
 
+    def _bound_errors(self) -> dict[str, Any]:
+        """Refuse a bound that the comparison does not use."""
+        errors: dict[str, Any] = {}
+        uses_lower = self.comparison in (
+            RuleText.Comparison.AT_LEAST,
+            RuleText.Comparison.BETWEEN,
+        )
+        uses_upper = self.comparison in (
+            RuleText.Comparison.AT_MOST,
+            RuleText.Comparison.BETWEEN,
+        )
+        if self.lower_bound is not None and not uses_lower:
+            errors["lower_bound"] = _(
+                'Only the comparisons "at least" and "between" have a lower bound.'
+            )
+        if self.upper_bound is not None and not uses_upper:
+            errors["upper_bound"] = _(
+                'Only the comparisons "at most" and "between" have an upper bound.'
+            )
+        return errors
+
+    def _number_errors(self) -> dict[str, Any]:
+        errors: dict[str, Any] = {}
+        comparison = self.comparison
+        if not self.argument:
+            errors["argument"] = _("A comparison with bounds needs an argument name.")
+        if self.value:
+            errors["value"] = _(
+                "A comparison with bounds uses the bounds, not the value."
+            )
+        if self.texts:
+            errors["texts"] = _('Only the comparison "ends with" has texts.')
+        if self.negated:
+            errors["negated"] = _(
+                'Only the comparison "ends with" can be "does not match".'
+            )
+        if comparison != RuleText.Comparison.AT_MOST and self.lower_bound is None:
+            errors["lower_bound"] = _("The comparison needs a lower bound.")
+        if comparison != RuleText.Comparison.AT_LEAST and self.upper_bound is None:
+            errors["upper_bound"] = _("The comparison needs an upper bound.")
+        if (
+            comparison == RuleText.Comparison.BETWEEN
+            and self.lower_bound is not None
+            and self.upper_bound is not None
+            and Decimal(self.lower_bound) > Decimal(self.upper_bound)
+        ):
+            errors["lower_bound"] = _(
+                "The lower bound cannot be above the upper bound."
+            )
+        if (
+            comparison != RuleText.Comparison.BETWEEN
+            and self.effect == RuleText.Effect.ACCEPT
+        ):
+            errors["effect"] = _(
+                'Only the comparison "between" can have the effect "accept": a '
+                "bound on one side also covers the far values on the other side."
+            )
+        return errors
+
 
 class Rule(models.Model):
     """A rule that answers the calls to one tool, for every person or for one.
@@ -242,8 +339,9 @@ class Rule(models.Model):
     person. An empty argument covers every call to the tool. Else the rule
     covers the calls whose argument has this name and exactly this text, or,
     with the comparison "ends with" (#359), the calls whose argument ends with
-    one of its texts (or with none of them, when it is negated); see
-    ``RuleText``. An
+    one of its texts (or with none of them, when it is negated), or, with
+    "at most", "at least" or "between" (#587), the calls whose argument is a
+    number inside the bounds; see ``RuleText``. An
     "accept" rule may have a daily budget: past it, each call waits for a
     person. A rule may have a start date and an end date (#193): outside them
     it has no effect. Both dates are included, and a day is a day of the

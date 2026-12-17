@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from django import forms
@@ -79,6 +80,20 @@ class _ActivationForm(forms.Form):
         return normalize_newlines(self.cleaned_data["texts"])
 
 
+def _plain(value: object) -> object:
+    """Return a number as plain digits: the template would localize it.
+
+    A French page would write the comma of the language in the hidden input,
+    and the form of the activation reads a point only. The change page also
+    starts from plain digits: a stored bound would show as ``0E-10`` or
+    ``100.0000000000``.
+    """
+    if isinstance(value, Decimal):
+        text = format(value, "f")
+        return text.rstrip("0").rstrip(".") if "." in text else text
+    return value
+
+
 def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
     """Return a row for each field of the text: label, both texts, hidden value."""
     rows = []
@@ -91,11 +106,13 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
                 value = dict(field.flatchoices).get(value, value)
             elif isinstance(value, bool):
                 value = _("Yes") if value else _("No")
-            shown.append("" if value is None else value)
+            shown.append("" if value is None else _plain(value))
         if isinstance(waiting, date):
             waiting = waiting.isoformat()
         elif isinstance(field, ForeignKey):
             waiting = field.value_from_object(rule.waiting)
+        else:
+            waiting = _plain(waiting)
         rows.append(
             {
                 "name": name,
@@ -136,7 +153,7 @@ class _RuleFormBase(forms.ModelForm):
         source = getattr(self.instance, "waiting", None) or self.instance.in_force
         if source is not None:
             for name in RuleText.text_field_names():
-                self.initial[f"{_WAITING_PREFIX}{name}"] = getattr(source, name)
+                self.initial[f"{_WAITING_PREFIX}{name}"] = _plain(getattr(source, name))
 
     def waiting_text(self) -> dict[str, Any]:
         """Return the values of the waiting fields that passed their checks."""
@@ -159,7 +176,9 @@ class _RuleFormBase(forms.ModelForm):
         """Check the waiting text as a whole, on the tool of the rule.
 
         A rule with no tool yet passes the check of the tool, because the
-        waiting fields are also checked when the tool field failed.
+        waiting fields are also checked when the tool field failed. A field that
+        failed its own check keeps that error only, because a value that did not
+        parse reads as missing in the check of the whole text.
         """
         cleaned = super().clean()
         tool = cleaned.get("tool") or getattr(self.instance, "tool", None)
@@ -170,7 +189,9 @@ class _RuleFormBase(forms.ModelForm):
             ).clean()
         except ValidationError as error:
             for name, errors in error.error_dict.items():
-                self.add_error(f"{_WAITING_PREFIX}{name}", errors)
+                field = f"{_WAITING_PREFIX}{name}"
+                if field not in self.errors:
+                    self.add_error(field, errors)
         return cleaned
 
 

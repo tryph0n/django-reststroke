@@ -16,7 +16,7 @@ def _parse_float(text: str) -> float:
 
 
 def loads(data: bytes) -> object:
-    """Parse JSON bytes, refusing ``NaN``, ``Infinity`` and a number out of range.
+    """Parse JSON bytes, refusing ``NaN``, ``Infinity`` and a float out of range.
 
     ``json.JSONDecodeError`` and ``UnicodeDecodeError`` pass through: both are
     ``ValueError``. A body nested too deep for the parser raises ``ValueError``
