@@ -6,7 +6,9 @@ import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
+import httpx2
 import pytest
 from demo_servers import running_tools
 from gate_helpers import PENDING
@@ -20,9 +22,11 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph_agent.agent import run_agent
 from langgraph_agent.gate_calls import (
+    ANSWER_TOOL,
     POLL_INTERVAL_MAX,
     WAIT_LIMIT_MAX,
     poll_interval_value,
+    send_call,
     wait_limit_value,
 )
 from langgraph_agent.scripted_model import LIST_TOOL, ScriptedChatModel
@@ -250,3 +254,59 @@ def test_the_modules_that_send_and_wait_import_no_agent_framework(module):
 
     assert not imported & {"langgraph", "langchain", "langchain_core"}
     assert "langgraph_agent.scripted_model" not in source
+
+
+class FakeConnection:
+    """A ``GateConnection`` that gives one scripted outcome to each request."""
+
+    def __init__(self, *outcomes):
+        self.outcomes = list(outcomes)
+        self.requests = []
+
+    async def call_tool(self, name: str, arguments: dict, meta: dict):
+        self.requests.append(name)
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+def answer(body, *, is_error=True):
+    text = SimpleNamespace(text=json.dumps(body))
+    return SimpleNamespace(is_error=is_error, content=[text])
+
+
+SENDING = {
+    "agent_key": "key",
+    "requester": "alice@entreprise.example",
+    "session_reference": "session",
+    "origin_reference": "origin",
+}
+
+
+def test_a_lost_connection_on_the_first_send_is_not_sent_again():
+    connection = FakeConnection(httpx2.ReadError("lost"))
+
+    with pytest.raises(httpx2.ReadError):
+        asyncio.run(send_call(connection, LIST_TOOL, {}, **SENDING))
+
+    assert connection.requests == [LIST_TOOL]
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        {"answer": "no", "error": "call_expired"},
+        {"call": "42", "answer": "no", "reason": "declined"},
+    ],
+    ids=["expired", "refused-by-a-person"],
+)
+def test_a_refusal_on_a_come_back_reaches_the_model_with_no_new_send(refusal):
+    connection = FakeConnection(answer(PENDING), answer(refusal))
+
+    text = asyncio.run(
+        send_call(connection, LIST_TOOL, {}, poll_interval=0.01, **SENDING)
+    )
+
+    assert json.loads(text) == refusal
+    assert connection.requests == [LIST_TOOL, ANSWER_TOOL]
