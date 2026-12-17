@@ -1,8 +1,10 @@
 """The answer of the rules of a tool to a call that arrives."""
 
+import re
 import string
 from collections.abc import Collection, Sequence
 from datetime import date
+from decimal import Decimal
 from typing import NamedTuple
 
 from reststroke.models import Rule, RuleText
@@ -52,6 +54,38 @@ class _Result:
 _ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
+_NUMBER_TEXT = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?")
+
+
+def _number(value: object) -> Decimal | None:
+    """Return the number that an argument holds, or None when it holds none.
+
+    A number is a JSON integer or float (not a boolean), or a text of an
+    optional ``-``, ASCII digits with no leading zero (``"010"`` is 10 here and
+    8 for a tool that reads octal) and an optional ``.`` with ASCII digits.
+    ``Decimal()`` alone also reads spaces, ``_``, ``+``, an exponent, other
+    digits, ``NaN`` and ``Infinity``, so it does not decide the form. A float is
+    read through its shortest text, so ``0.1`` equals the text ``"0.1"``:
+    ``Decimal(0.1)`` would be its exact binary value, above ``Decimal("0.1")``.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return Decimal(value)
+    if isinstance(value, float):
+        return Decimal(repr(value))
+    if isinstance(value, str) and _NUMBER_TEXT.fullmatch(value):
+        return Decimal(value)
+    return None
+
+
+def _in_bounds(text: RuleText, number: Decimal) -> bool:
+    """Return whether ``number`` is inside the bounds of the comparison, both included."""
+    if text.comparison != RuleText.Comparison.AT_MOST and number < text.lower_bound:
+        return False
+    return text.comparison == RuleText.Comparison.AT_LEAST or number <= text.upper_bound
+
+
 def _matches(text: RuleText, value: str) -> bool:
     if text.comparison == RuleText.Comparison.EXACT:
         return value == text.value
@@ -68,6 +102,11 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
     if text.argument not in arguments:
         return _Result.NO_MATCH
     value = arguments[text.argument]
+    if text.comparison in RuleText.NUMBER_COMPARISONS:
+        number = _number(value)
+        if number is None:
+            return _Result.FAILURE
+        return _Result.MATCH if _in_bounds(text, number) else _Result.NO_MATCH
     if not isinstance(value, str):
         return _Result.FAILURE
     return _Result.MATCH if _matches(text, value) else _Result.NO_MATCH

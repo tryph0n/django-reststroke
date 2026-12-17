@@ -1,6 +1,7 @@
 import re
 import threading
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from arrival_requests import arrival_answer
@@ -266,6 +267,8 @@ def test_an_activation_with_nothing_waiting_is_refused(tool, writer, second_writ
         pytest.param({"comparison": "ends_with"}, id="comparison"),
         pytest.param({"negated": True}, id="negated"),
         pytest.param({"texts": "@company.example"}, id="texts"),
+        pytest.param({"lower_bound": Decimal(1)}, id="lower_bound"),
+        pytest.param({"upper_bound": Decimal(10)}, id="upper_bound"),
         pytest.param({"start_date": None, "end_date": None}, id="dates omitted"),
         pytest.param({"mode": MISSING}, id="a missing field"),
         pytest.param({"colour": "red"}, id="an unknown field"),

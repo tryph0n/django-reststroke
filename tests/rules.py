@@ -1,8 +1,8 @@
 """Helpers for the tests of rules: make, activate, check and read the text of a rule.
 
-The text of a rule is its eleven fields: ``effect``, ``argument``, ``value``,
+The text of a rule is its thirteen fields: ``effect``, ``argument``, ``value``,
 ``daily_budget``, ``start_date``, ``end_date``, ``mode``, ``comparison``,
-``negated``, ``texts`` and ``kind``. Every helper
+``negated``, ``texts``, ``kind``, ``lower_bound`` and ``upper_bound``. Every helper
 names them without a prefix, so a change in the way that a rule stores its
 text changes this module, not the tests.
 """
@@ -28,6 +28,8 @@ TEXT_FIELDS = (
     "negated",
     "texts",
     "kind",
+    "lower_bound",
+    "upper_bound",
 )
 
 
@@ -43,6 +45,8 @@ def rule_text(
     negated=False,
     texts="",
     kind=None,
+    lower_bound=None,
+    upper_bound=None,
 ):
     """Return a text of a rule, with the defaults of a rule that matches every call."""
     return {
@@ -57,6 +61,8 @@ def rule_text(
         "negated": negated,
         "texts": texts,
         "kind": kind,
+        "lower_bound": lower_bound,
+        "upper_bound": upper_bound,
     }
 
 
@@ -122,6 +128,8 @@ def rule_form(
     negated=False,
     texts="",
     kind="",
+    lower_bound="",
+    upper_bound="",
 ):
     """Return the data that the admin form of a rule takes, for an add or a change.
 
@@ -139,6 +147,8 @@ def rule_form(
         negated,
         texts,
         kind,
+        lower_bound,
+        upper_bound,
     )
     data = {f"waiting_{name}": value for name, value in text.items()}
     if tool is not None:

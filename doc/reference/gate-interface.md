@@ -40,8 +40,8 @@ This page gives the routes that a gate calls, the shape of each request and answ
 | `requester_proven` | boolean | no; absent means `false` | `true` or `false`; any other value is `invalid_field` | `Call.requester_proof`: `true` is "proven by a sign-in", `false` is "named by the agent" |
 
 - reststroke ignores the keys that it does not know.
-- The numbers `NaN`, `Infinity`, `-Infinity`, and a number out of the range of a float, are invalid JSON. (Python `json.loads` accepts them; PostgreSQL `jsonb` and the fingerprint refuse them.)
-- Lookups: the agent by the hash of its key; the requester with `get_user_model()._default_manager.get_by_natural_key(value)`, whose `get_username()` must be the name sent; the tool by `(server, name)`. The session is found or created by `(agent, session_reference)`: the first call of a session creates it.
+- The numbers `NaN`, `Infinity`, `-Infinity`, and a number with a point or an exponent that is out of the range of a float, are invalid JSON (Python `json.loads` accepts them; PostgreSQL `jsonb` and the fingerprint refuse them). An integer of more than 4300 digits is invalid JSON too: Python `json.loads` refuses it.
+- Lookups: the agent by the hash of its key; the requester by the lookup of [what reststroke needs from the user model](../getting-started/install.md#what-reststroke-needs-from-the-user-model); the tool by `(server, name)`. The session is found or created by `(agent, session_reference)`: the first call of a session creates it.
 - The answer is `201 Created` with [the answer](#the-answer). Each arrival that gets it stores one call.
 - reststroke checks in this order and answers the first problem: the key of the gate, the media type, the JSON, the keys in the order of the table, the agent of the key, the characters of the requester, the server, the tool and the two references (`invalid_character`), the requester, then the tool. The codes are in [Errors](#errors).
 
@@ -100,7 +100,7 @@ reststroke checks in this order: the key of the gate, the media type, the JSON (
 |---|---|---|
 | `unknown_gate` | 401 | the request does not carry the key of a known gate; on each route |
 | `unsupported_media_type` | 415 | the `Content-Type` of a `POST` is not `application/json` |
-| `invalid_json` | 400 | the body is not JSON, not a JSON object, holds `NaN`, `Infinity` or a number out of range, or is nested too deep to parse |
+| `invalid_json` | 400 | the body is not JSON, not a JSON object, holds `NaN`, `Infinity`, a float out of range or an integer of more than 4300 digits, or is nested too deep to parse |
 | `invalid_field` | 422 | a key breaks its rule: at the arrival, a required key is absent, a key has the wrong JSON type, a required string is empty, or a reference, a server or a tool is longer than 255 characters; on the other routes, the rule that their section gives |
 | `invalid_character` | 422 | the requester, server, tool, session reference or origin reference of an arrival holds U+0000 or a surrogate code point (U+D800 to U+DFFF); also such a character in a tool report, and in the server of a notice of a refused report |
 | `unknown_agent` | 403 | no `Agent` has the key `agent_key`, at the arrival and at the check of an agent key |
