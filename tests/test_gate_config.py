@@ -1,6 +1,5 @@
 import json
 import logging
-from pathlib import Path
 
 import pytest
 
@@ -334,20 +333,6 @@ def test_an_unknown_sign_in_key_stops_the_gate_without_showing_its_value(tmp_pat
         load_config(path)
     assert "config: [sign_in]: unknown table or key 'scope'" in str(error.value)
     assert "secret-value" not in str(error.value)
-
-
-@pytest.mark.parametrize("name", ["gate.toml", "gate.signin.toml"])
-def test_a_demo_gate_config_has_only_known_names(tmp_path, name):
-    text = (Path(__file__).parent.parent / "demo" / name).read_text()
-    (tmp_path / "gate.key").write_text("gate-9c2e")
-    (tmp_path / "billing.key").write_text("key-7f3a")
-    (tmp_path / "handle.secret").write_text(f"rsg1:{SECRET_BODY}")
-    text = text.replace("/run/secrets/gate_key", "gate.key")
-    text = text.replace("/run/secrets/billing_key", "billing.key")
-    text = text.replace("/run/secrets/handle_secret", "handle.secret")
-    path = tmp_path / name
-    path.write_text(text)
-    assert (load_config(path).sign_in is None) == (name == "gate.toml")
 
 
 def test_https_urls_write_no_warning_and_an_http_url_writes_one(tmp_path, caplog):

@@ -14,6 +14,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 FIRST_TOOL = "billing_list_customer_names"
 RETRY = f"Étape 1, outil {FIRST_TOOL} : la porte ne répond pas, nouvel essai"
+CHECK_ROUTE = ("POST", "/agents/check/")
 DECLINED = {"call": "42", "answer": "no", "reason": "declined"}
 
 
@@ -131,3 +132,20 @@ def test_a_gate_that_does_not_answer_at_the_start_stops_the_run(log):
 
     assert outcomes == []
     assert log.messages == [NO_ANSWER]
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(403, {"error": "unknown_agent"}), (500, {})],
+)
+def test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns(
+    stub, gate_url, caplog, status, body
+):
+    stub.set_route(*CHECK_ROUTE, status, body)
+
+    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+        outcomes = asyncio.run(play(gate_url, "run", 0.1, 0))
+
+    assert outcomes == []
+    assert len(caplog.records) == 1
+    assert "Refus de la porte" in caplog.text
