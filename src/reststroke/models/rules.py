@@ -1,14 +1,17 @@
+from datetime import date
 from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
 from reststroke.models.base import _AppendOnlyModel
 from reststroke.models.tools import KindOfWork, Tool
+from reststroke.utils.days import day_of
 
 
 class RuleText(models.Model):
@@ -56,6 +59,9 @@ class RuleText(models.Model):
     class Comparison(models.TextChoices):
         EXACT = "exact", pgettext_lazy("rule", "Is exactly the value")
         ENDS_WITH = "ends_with", pgettext_lazy("rule", "Ends with one of the texts")
+
+    ENDED = "ended"
+    NOT_YET = "not_yet"
 
     effect = models.CharField(_("effect"), max_length=16, choices=Effect.choices)
     argument = models.CharField(
@@ -106,7 +112,7 @@ class RuleText(models.Model):
         blank=True,
         help_text=_(
             "Leave empty for no limit. Past this number of calls accepted by this "
-            "rule since midnight (time zone of the host), each call waits for a "
+            "rule since midnight (time zone of the project), each call waits for a "
             "person."
         ),
     )
@@ -116,7 +122,7 @@ class RuleText(models.Model):
         blank=True,
         help_text=_(
             "Leave empty for no start. The rule has no effect before this day. "
-            "The day is a day of the time zone of the host, and it is included."
+            "The day is a day of the time zone of the project, and it is included."
         ),
     )
     end_date = models.DateField(
@@ -125,7 +131,7 @@ class RuleText(models.Model):
         blank=True,
         help_text=_(
             "Leave empty for no end. The rule has no effect after this day. "
-            "The day is a day of the time zone of the host, and it is included."
+            "The day is a day of the time zone of the project, and it is included."
         ),
     )
     mode = models.CharField(
@@ -158,6 +164,17 @@ class RuleText(models.Model):
     def text_lines(self) -> list[str]:
         """Return the texts of ``texts``, one for each line."""
         return self.texts.split("\n") if self.texts else []
+
+    def dates_state(self, today: date) -> str | None:
+        """Return ``ENDED`` or ``NOT_YET`` when ``today`` is outside the dates, else None.
+
+        Both dates are included.
+        """
+        if self.start_date is not None and today < self.start_date:
+            return self.NOT_YET
+        if self.end_date is not None and self.end_date < today:
+            return self.ENDED
+        return None
 
     @classmethod
     def text_field_names(cls) -> tuple[str, ...]:
@@ -290,12 +307,27 @@ class Rule(models.Model):
 
     @property
     def state(self) -> str:
-        """Return the state of the rule, as a translated label."""
-        if self.in_force is None:
+        """Return the state of the rule today, as a translated label.
+
+        A text in force that has ended, is not yet in force or is in
+        observation decides no call, so the state says it. Today is the day
+        of the default time zone, the day that decides the calls.
+        """
+        text = self.in_force
+        if text is None:
             return _("Waits for activation")
+        dates = text.dates_state(day_of(timezone.now()))
+        if dates == RuleText.ENDED:
+            state = _("Ended")
+        elif dates == RuleText.NOT_YET:
+            state = _("Not yet in force")
+        elif text.mode == RuleText.Mode.OBSERVATION:
+            state = _("In observation")
+        else:
+            state = _("Active")
         if getattr(self, "waiting", None) is not None:
-            return _("Active, a change waits")
-        return _("Active")
+            return format_lazy(_("{state}, a change waits"), state=state)
+        return state
 
 
 class RuleActivation(_AppendOnlyModel):

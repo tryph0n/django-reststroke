@@ -12,6 +12,8 @@ from django.forms import ModelChoiceField
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
+from django.utils import timezone
+from django.utils.functional import lazy
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.text import format_lazy, normalize_newlines
@@ -172,8 +174,15 @@ class _RuleFormBase(forms.ModelForm):
         return cleaned
 
 
+_DAY_FIELDS = ("daily_budget", "start_date", "end_date")
+_zone_name = lazy(timezone.get_default_timezone_name, str)
+
+
 def _waiting_formfield(name: str) -> forms.Field:
     """Return the form field of a text field, with the maximum of the model field.
+
+    The help text of a field of a day adds the name of the time zone of the
+    project: ``TIME_ZONE`` is not in the model, so no migration depends on it.
 
     ``formfield()`` of an integer field gives its minimum only; the maximum
     (2147483647 for a positive integer) is in the validators of the model
@@ -185,7 +194,16 @@ def _waiting_formfield(name: str) -> forms.Field:
         for validator in model_field.validators
         if isinstance(validator, MaxValueValidator)
     ]
-    return model_field.formfield(**({"max_value": min(maxima)} if maxima else {}))
+    field = model_field.formfield(**({"max_value": min(maxima)} if maxima else {}))
+    if name in _DAY_FIELDS:
+        field.help_text = format_lazy(
+            "{} {}",
+            field.help_text,
+            format_lazy(
+                _("The time zone of the project is {zone}."), zone=_zone_name()
+            ),
+        )
+    return field
 
 
 # One declared field for each field of the text, named with the prefix.
