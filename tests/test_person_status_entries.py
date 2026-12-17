@@ -4,8 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.db import DatabaseError, connection
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
-from tools import person
+from tools import person, sign_in_filter, user_change_url
 
 from reststroke.models import PersonStatusEntry
 
@@ -15,8 +14,8 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def entries(of=None):
     rows = PersonStatusEntry.objects.select_related("person")
     if of is not None:
-        rows = rows.filter(person__username=of)
-    return [(e.person.username, e.flag, e.is_set, e.actor_id) for e in rows]
+        rows = rows.filter(**sign_in_filter(of, "person__"))
+    return [(e.person.get_username(), e.flag, e.is_set, e.actor_id) for e in rows]
 
 
 def save_user_page(client, user, **fields):
@@ -26,9 +25,9 @@ def save_user_page(client, user, **fields):
         if fields.pop(name, getattr(user, name))
     }
     response = client.post(
-        reverse("admin:accounts_user_change", args=[user.pk]),
+        user_change_url(user),
         {
-            "username": user.username,
+            user.USERNAME_FIELD: user.get_username(),
             "first_name": fields.pop("first_name", user.first_name),
             "date_joined_0": "2026-01-01",
             "date_joined_1": "00:00:00",

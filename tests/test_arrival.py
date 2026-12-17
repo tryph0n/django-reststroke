@@ -216,7 +216,7 @@ def test_a_requester_found_under_another_spelling_stores_nothing(
     monkeypatch.setattr(
         manager,
         "get_by_natural_key",
-        lambda self, name: self.get(username__iexact=name),
+        lambda self, name: self.get(**{f"{self.model.USERNAME_FIELD}__iexact": name}),
     )
 
     response = post_body({**FULL_BODY, "requester": "REQUESTER"}, gate)

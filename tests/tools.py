@@ -85,12 +85,28 @@ def client_of(user, **options):
     return client
 
 
+def sign_in_filter(value, prefix=""):
+    """Return the lookup that finds a person by the sign-in value ``value``."""
+    return {prefix + get_user_model().USERNAME_FIELD: value}
+
+
+def named(value):
+    """Return the person with the sign-in value ``value``."""
+    return get_user_model()._default_manager.get_by_natural_key(value)
+
+
+def user_change_url(user):
+    """Return the URL of the admin page of ``user``."""
+    meta = user._meta
+    return reverse(f"admin:{meta.app_label}_{meta.model_name}_change", args=[user.pk])
+
+
 def allow_decisions(user, tool):
     """Give ``user`` the right to decide the calls to ``tool``; return the new group.
 
     Call it once for each user: the name of the group comes from the user name.
     """
-    group = Group.objects.create(name=f"{user.username}-group")
+    group = Group.objects.create(name=f"{user.get_username()}-group")
     DecisionRight.objects.create(tool=tool, group=group)
     user.groups.add(group)
     return group
