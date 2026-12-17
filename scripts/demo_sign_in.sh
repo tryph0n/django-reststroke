@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Runs the scripted agent on the running sign-in mode (compose.yaml plus
 # compose.signin.yaml) and checks three runs:
-# - with the token of alice: the answers of the replay with Django up, and each
-#   stored call reads "proven by a sign-in";
-# - with the token of eve, who has a Keycloak account and none in reststroke:
-#   the gate answers not_allowed to each call, and no call is stored;
+# - with the token of alice@entreprise.example: the answers of the replay with
+#   Django up, and each stored call reads "proven by a sign-in";
+# - with the token of eve@entreprise.example, who has a Keycloak account and none
+#   in reststroke: the gate answers not_allowed to each call, and no call is stored;
 # - with no token (a bare request, then the agent key in the header): the gate
 #   answers 401 and no call is stored.
 # A token goes from the curl command to the agent only through the environment
@@ -23,12 +23,12 @@ cd "$root"
 token_url="${TOKEN_URL:-http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token}"
 gate_url=http://gate:8100/mcp
 
-expected_alice="Étape 1, outil billing_list_customer_names : yes
+expected_with_an_account="Étape 1, outil billing_list_customer_names : yes
 Étape 2, outil billing_read_invoice_note : yes
 Étape 3, outil billing_send_message : pending
 Étape 4, outil billing_issue_credit_note : pending"
 
-expected_eve="Étape 1, outil billing_list_customer_names : no, motif : not_allowed
+expected_with_no_account="Étape 1, outil billing_list_customer_names : no, motif : not_allowed
 Étape 2, outil billing_read_invoice_note : no, motif : not_allowed
 Étape 4, outil billing_issue_credit_note : no, motif : not_allowed"
 
@@ -110,17 +110,17 @@ docker compose exec -T web python manage.py seed_demo --verbosity 0
 
 stamp="$(date +%s)"
 
-token="$(token_of alice)"
+token="$(token_of alice@entreprise.example)"
 mask "$token"
-agent "signin-$stamp-alice" "$expected_alice" "$token"
-expect_proofs "signin-$stamp-alice" "proven:4"
-echo "alice: the answers of the replay, 4 calls proven by a sign-in"
+agent "signin-$stamp-with-an-account" "$expected_with_an_account" "$token"
+expect_proofs "signin-$stamp-with-an-account" "proven:4"
+echo "alice@entreprise.example: the answers of the replay, 4 calls proven by a sign-in"
 
-token="$(token_of eve)"
+token="$(token_of eve@entreprise.example)"
 mask "$token"
-agent "signin-$stamp-eve" "$expected_eve" "$token"
-expect_proofs "signin-$stamp-eve" ""
-echo "eve: not_allowed for each call, no call stored"
+agent "signin-$stamp-with-no-account" "$expected_with_no_account" "$token"
+expect_proofs "signin-$stamp-with-no-account" ""
+echo "eve@entreprise.example: not_allowed for each call, no call stored"
 
 status="$(docker compose exec -T agent python -c "
 import urllib.error, urllib.request
