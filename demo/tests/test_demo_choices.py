@@ -1,6 +1,7 @@
 import pytest
 from arrival_requests import arrival_answer, arrival_body
 from billing.notifications import muted
+from demo_gate_keys import gate_client
 from django.conf import settings
 from django.core import mail
 from django.urls import reverse
@@ -25,12 +26,13 @@ SIGNALS = {"call_waiting": call_waiting, "call_deadline_near": call_deadline_nea
 def call():
     make_known(search_tool())
     answer = arrival_answer(
+        gate_client(),
         **arrival_body(
             arguments={"query": SECRET},
             requester_message=SECRET,
             justification=SECRET,
             evidence=SECRET,
-        )
+        ),
     )
     mail.outbox.clear()
     return Call.objects.get(pk=answer["call"])

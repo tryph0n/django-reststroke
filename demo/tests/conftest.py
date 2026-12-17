@@ -9,6 +9,9 @@ file registers them as plugins instead of copying them.
 import importlib.util
 from pathlib import Path
 
+import pytest
+from demo_gate_keys import gate_client
+
 TESTS = Path(__file__).resolve().parents[2] / "tests"
 SHARED = {
     "tests_conftest": TESTS / "conftest.py",
@@ -22,3 +25,13 @@ def pytest_configure(config):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         config.pluginmanager.register(module, name)
+
+
+@pytest.fixture
+def gate():
+    """A client of the routes of reststroke, with the key of the demo gate.
+
+    It takes the place of the fixture of ``tests/conftest.py``, which sends the
+    key of the test gate.
+    """
+    return gate_client(enforce_csrf_checks=True)

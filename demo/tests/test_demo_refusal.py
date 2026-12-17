@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from arrival_requests import arrival_answer, arrival_body, change_field
+from demo_gate_keys import gate_client
 from django.conf import settings
 from django.core import mail
 from django.core.management import call_command
@@ -24,12 +25,13 @@ def late_call():
     """Return a waiting call whose deadline has passed, with texts of the agent."""
     make_known(search_tool())
     answer = arrival_answer(
+        gate_client(),
         **arrival_body(
             arguments={"query": SECRET},
             requester_message=SECRET,
             justification=SECRET,
             evidence=SECRET,
-        )
+        ),
     )
     call = Call.objects.get(pk=answer["call"])
     change_field(call, deadline=timezone.now() - timedelta(minutes=1))

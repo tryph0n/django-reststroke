@@ -4,10 +4,10 @@ import time
 from contextlib import contextmanager
 
 import uvicorn
+from demo_gate_keys import GATE_KEY, HANDLE_SECRET
 from demo_tools.server import build_server
 from django.core.management import call_command
 from django.db import connection
-from gate_keys import GATE_KEY, HANDLE_SECRET
 from gate_servers import closed_port
 
 from reststroke.gate.config import GateConfig, ToolServer
