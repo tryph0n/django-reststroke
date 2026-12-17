@@ -50,20 +50,24 @@ repos:
       # DJANGO_SETTINGS_MODULE, so a value in the shell has no effect.
       # POSTGRES_HOST names no server, so makemigrations skips its database
       # history check. makemigrations also reads the untracked migration files,
-      # which are not in the commit: the check refuses them.
+      # which are not in the commit: the check refuses them. It runs on the demo
+      # settings, then on the test settings (tests/testproject).
       - id: django-migrations
         name: no missing migration
         entry: >-
-          bash -c 'new="$(git ls-files --others -- "src/*/migrations/*.py" "demo/*/migrations/*.py")";
+          bash -c 'new="$(git ls-files --others -- "src/*/migrations/*.py" "demo/*/migrations/*.py" "tests/*/migrations/*.py")";
           if [ -n "$new" ]; then printf "Migration files not in the commit (git add them, or move them away):\n%s\n" "$new" >&2; exit 1; fi;
-          exec env DJANGO_SETTINGS_MODULE=config.settings DJANGO_DEBUG=false
+          env DJANGO_SETTINGS_MODULE=config.settings DJANGO_DEBUG=false
           DJANGO_SECRET_KEY=ci-dummy-value-not-a-secret-0123456789-abcdefghijklmnop
           DJANGO_ALLOWED_HOSTS=demo.example.com
           POSTGRES_HOST=/nonexistent
-          uv run --locked --no-env-file demo/manage.py makemigrations --check --dry-run'
+          uv run --locked --no-env-file demo/manage.py makemigrations --check --dry-run || exit 1;
+          exec env POSTGRES_HOST=/nonexistent
+          uv run --locked --no-env-file django-admin makemigrations --check --dry-run
+          --pythonpath tests --settings testproject.settings'
         language: system
         pass_filenames: false
-        files: ^(src/|demo/|uv\.lock$|\.pre-commit-config\.yaml$)
+        files: ^(src/|demo/|tests/testproject/|uv\.lock$|\.pre-commit-config\.yaml$)
 
       - id: django-check-deploy
         name: django check --deploy

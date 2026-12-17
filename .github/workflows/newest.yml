@@ -63,6 +63,8 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Migrations are up to date
         run: uv run --no-sync demo/manage.py makemigrations --check --dry-run
+      - name: Migrations are up to date on the test settings
+        run: uv run --no-sync django-admin makemigrations --check --dry-run --pythonpath tests --settings testproject.settings
       - name: Deployment checks
         run: uv run --no-sync demo/manage.py check --deploy
       - name: Tests
