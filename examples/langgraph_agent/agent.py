@@ -7,6 +7,7 @@ itself. When a call waits for a person, the node comes back to it by itself,
 with no model turn, and gives the model only the final answer.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from fastmcp.client.transports import StreamableHttpTransport
@@ -62,8 +63,13 @@ def build_graph(
     poll_interval: float,
     wait_limit: float,
     schemas: list[dict[str, Any]],
+    on_answer: Callable[[str, str], None] | None = None,
 ):
-    """Return the compiled graph of the agent, over a connection to the gate."""
+    """Return the compiled graph of the agent, over a connection to the gate.
+
+    ``on_answer(tool, text)`` runs when a call gets its final answer, so that a
+    program can log each step as it ends.
+    """
     bound = model.bind_tools(schemas)
     session_reference = f"langgraph-{run_id}"
 
@@ -89,6 +95,8 @@ def build_graph(
                 poll_interval=poll_interval,
                 wait_limit=wait_limit,
             )
+            if on_answer is not None:
+                on_answer(call["name"], text)
             answers.append(
                 ToolMessage(text, name=call["name"], tool_call_id=call["id"])
             )
@@ -117,6 +125,7 @@ async def run_agent(
     poll_interval: float = 2.0,
     wait_limit: float = 600.0,
     recursion_limit: int = 200,
+    on_answer: Callable[[str, str], None] | None = None,
 ) -> list[BaseMessage]:
     """Run the agent once and return the messages of the conversation.
 
@@ -132,6 +141,7 @@ async def run_agent(
         wait_limit: The most seconds to wait for one call, above 0 and at most
             one day. The wait also ends at the deadline of the handle.
         recursion_limit: The most steps of the graph. A wait is one step.
+        on_answer: Called with the tool and the text of each final answer.
 
     Raises:
         ValueError: ``poll_interval`` or ``wait_limit`` is out of its range.
@@ -153,6 +163,7 @@ async def run_agent(
             poll_interval=poll_interval,
             wait_limit=wait_limit,
             schemas=[model_schema(tool) for tool in tools if tool.name != ANSWER_TOOL],
+            on_answer=on_answer,
         )
         state = await graph.ainvoke(
             {"messages": [HumanMessage(request)]},
