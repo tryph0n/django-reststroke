@@ -1,4 +1,11 @@
-from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+from typing import ClassVar
+
+from django.contrib.admin.forms import AdminAuthenticationForm
+from django.contrib.auth.forms import (
+    AdminUserCreationForm,
+    AuthenticationForm,
+    UserChangeForm,
+)
 
 from accounts.models import User
 
@@ -16,3 +23,24 @@ class AccountChangeForm(UserChangeForm):
 
     class Meta(UserChangeForm.Meta):
         model = User
+
+
+class SignInForm(AuthenticationForm):
+    """The form of the sign-in page: its error is in French and names the address."""
+
+    error_messages: ClassVar[dict[str, str]] = {
+        **AuthenticationForm.error_messages,
+        "invalid_login": "Saisissez une adresse e-mail et un mot de passe valides.",
+    }
+
+
+class AdminSignInForm(AdminAuthenticationForm):
+    """The form of the admin login; it keeps the refusal of an account that is
+    not staff."""
+
+    error_messages: ClassVar[dict[str, str]] = {
+        **AdminAuthenticationForm.error_messages,
+        "invalid_login": (
+            "Saisissez l'adresse e-mail et le mot de passe d'un compte autorisé."
+        ),
+    }
