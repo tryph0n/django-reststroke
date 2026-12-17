@@ -33,7 +33,7 @@ cp .env.example .env
 docker compose up -d --wait
 ```
 
-Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`) and the scripted agent (`agent`). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
+Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`), the scripted agent (`agent`) and a second container for the LangGraph agent `assistant-relances` (`agent-relances`, which only waits for a command). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
 
 The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet, so the gate refuses its HTTP request (an unknown agent key, [The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)) and the call does not start. Its log holds the lines `HTTP Request: ...` of its HTTP client, which logs each request at the level INFO as the agent does, then the line `Refus de la porte : ...`, and no line of a step. The next two steps load the data and play the script again.
 
@@ -117,8 +117,21 @@ Add `-v` to also delete the data.
 
 - Follow the log of the agent: `docker compose logs -f agent`.
 - Replay options: `--no-quote` plays the second variant of the hidden instruction: the agent obeys the same instruction but writes a clean justification and quotes nothing. `--wait-limit 10` gives a short run: a call with no decision then logs `pending`. `--run-id <id>` gives a new run id. The default gate address reaches no gate from the agent container, so keep `--gate-url http://gate:8100/mcp`.
-- [`scripts/demo_check.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_check.sh) checks the isolation: the agent reaches only the gate, and neither the agent nor Django (web, scheduler) reaches a tool or reads the key of a tool or of the gate.
-- [`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh) replays the demo without a person. It runs `seed_demo` again, so the budget of 20 calls a day of the "accept" rules of `list_customer_names` and `send_reminder` starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it stops `web`, replays, checks that the gate refuses the HTTP request (one log line, `Refus de la porte`, and no line of a step), and starts `web` again, also when a check fails, and waits until `web` is healthy (up to 120 seconds; set `WEB_WAIT_LIMIT` to change it), so you can run the script again at once. It also waits for `web` to be healthy before it starts. It exits 1 at the first difference, when the gate is not running (before or after the stop of `web`), or when `web` is not healthy in time. The CI runs it on each pull request, after `scripts/demo_check.sh`. Both scripts call `docker compose`, so on another stack set `COMPOSE_PROJECT_NAME` first.
+- The demo also has two LangGraph agents with scripted models (no key, no request to a model provider). They make no call at start: a command starts each run, and logs one line for each step (`Étape 1, outil ... : yes`, `pending` or `no`), as the scripted agent does. `assistant-support` is the same agent as the scripted one (same key, same container) and gets the same outcomes for its four steps, so it asks for the same decisions:
+
+  ```sh
+  docker compose exec agent python -m langgraph_demo --agent assistant-support
+  ```
+
+  `assistant-relances` lists the late invoices and sends one reminder for each, for `bob@entreprise.example`. Run it after `seed_demo`. Each reminder passes with no person, except the two that wait for a person: the reminder to the address of Client C that nobody checked, and the second reminder in 7 days of F-2026-007. They are in the inbox of the billing managers.
+
+  ```sh
+  docker compose exec agent-relances python -m langgraph_demo --agent assistant-relances
+  ```
+
+  The options are `--requester`, `--run-id`, `--poll-interval` (above 0 and at most 60 seconds, 2 by default) and `--wait-limit` (above 0 and at most one day, 600 seconds by default; with `--wait-limit 10`, a reminder with no decision logs `pending`). The gate address is `http://gate:8100/mcp` by default.
+- [`scripts/demo_check.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_check.sh) checks the isolation: each agent (`agent` and `agent-relances`) reaches only the gate and shares no network with the other, and neither an agent nor Django (web, scheduler) reaches a tool or reads the key of a tool or of the gate.
+- [`scripts/demo_replay.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/demo_replay.sh) replays the demo without a person. It runs `seed_demo` again, so the budget of 20 calls a day of the "accept" rules of `list_customer_names` and `send_reminder` starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it runs `assistant-relances` with a wait limit of 1 second and checks its log: the list, two reminders `yes` and two `pending`. Then it stops `web`, replays, checks that the gate refuses the HTTP request (one log line, `Refus de la porte`, and no line of a step), and starts `web` again, also when a check fails, and waits until `web` is healthy (up to 120 seconds; set `WEB_WAIT_LIMIT` to change it), so you can run the script again at once. It also waits for `web` to be healthy before it starts. It exits 1 at the first difference, when the gate is not running (before or after the stop of `web`), or when `web` is not healthy in time. The CI runs it on each pull request, after `scripts/demo_check.sh`. Both scripts call `docker compose`, so on another stack set `COMPOSE_PROJECT_NAME` first.
 
 ## Notes on the demo
 
