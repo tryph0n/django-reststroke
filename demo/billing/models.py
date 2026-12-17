@@ -113,9 +113,6 @@ class CreditNote(models.Model):
         ordering = ("-created_at",)
         verbose_name = "avoir"
         verbose_name_plural = "avoirs"
-        # Django adds billing.add_creditnote; the demo adds the right to
-        # approve.
-        permissions = (("approve_creditnote", "Peut approuver un avoir"),)
 
     def __str__(self) -> str:
         return f"Avoir n° {self.pk} sur la facture {self.invoice_id}"
