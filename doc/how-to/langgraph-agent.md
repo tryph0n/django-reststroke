@@ -1,6 +1,6 @@
 # Connect a LangGraph agent to the gate
 
-This guide shows how an agent written with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) sends its calls through the gate. Each step is in the example `examples/langgraph_agent/` of the repository, which the CI runs against a real gate and reststroke (`tests/test_langgraph_example.py`), so the code below is code that passes. The example needs no model key: a scripted model plays the four steps of the demo agent (a list of the customers, the read of an invoice note, the call that the note asks for, and a credit note), with the calls that wait for a person included.
+This guide shows how an agent written with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) sends its calls through the gate. Each step is in the example `examples/langgraph_agent/` of the repository, which the CI runs against a real gate and reststroke (`demo/tests/test_langgraph_example.py`), so the code below is code that passes. The example needs no model key: a scripted model plays the four steps of the demo agent (a list of the customers, the read of an invoice note, the call that the note asks for, and a credit note), with the calls that wait for a person included.
 
 The gate, an agent with its key, and its requesters must exist first: [Run the gate and add an agent](gate-and-agent.md), steps 1 to 7. The example uses the demo agent, whose key `demo-agent-key-not-a-secret` is in the repository and is not a secret.
 
@@ -123,7 +123,7 @@ What the example does not do:
 The test runs a gate in the process, the demo tool server and reststroke, plays the agent against them, and decides the calls as bob:
 
 ```sh
-uv run --locked --all-extras --group example --env-file .env.example pytest tests/test_langgraph_example.py
+uv run --locked --all-extras --group example --env-file .env.example pytest demo/tests/test_langgraph_example.py
 ```
 
 It skips itself when the group `example` is not installed. After a run with `--group example`, `uv sync --locked --all-extras` removes the group again from `.venv`.
