@@ -267,3 +267,93 @@ def test_the_dates_go_from_the_form_through_the_activation_page_to_the_version_l
     assert gettext("start date").capitalize() in listing
     assert "10 juillet 2026" in listing
     assert "12 juillet 2026" in listing
+
+
+@pytest.mark.parametrize(
+    ("moment", "text", "state"),
+    [
+        pytest.param(
+            datetime(2026, 7, 11, 12, tzinfo=UTC), {}, "Active", id="no dates"
+        ),
+        pytest.param(
+            datetime(2026, 7, 11, 12, tzinfo=UTC),
+            {"start_date": date(2026, 7, 11), "end_date": date(2026, 7, 11)},
+            "Active",
+            id="inside its dates, both limits included",
+        ),
+        pytest.param(
+            datetime(2026, 7, 11, 12, tzinfo=UTC),
+            {"end_date": date(2026, 7, 10)},
+            "Ended",
+            id="end date past",
+        ),
+        pytest.param(
+            datetime(2026, 7, 11, 12, tzinfo=UTC),
+            {"start_date": date(2026, 7, 12)},
+            "Not yet in force",
+            id="start date to come",
+        ),
+        pytest.param(
+            datetime(2026, 7, 11, 22, 30, tzinfo=UTC),
+            {"end_date": date(2026, 7, 11)},
+            "Ended",
+            id="the day is the day of the project, not of UTC",
+        ),
+        pytest.param(
+            datetime(2026, 7, 11, 12, tzinfo=UTC),
+            {"mode": Rule.Mode.OBSERVATION},
+            "In observation",
+            id="observation",
+        ),
+        pytest.param(
+            datetime(2026, 7, 11, 12, tzinfo=UTC),
+            {"mode": Rule.Mode.OBSERVATION, "end_date": date(2026, 7, 10)},
+            "Ended",
+            id="observation outside its dates",
+        ),
+    ],
+)
+def test_the_state_of_a_rule_says_if_it_decides_calls_today(
+    tool, monkeypatch, moment, text, state
+):
+    rule = rule_in_force(tool, ACCEPT, **text)
+    at(monkeypatch, moment)
+
+    assert str(Rule.objects.get(pk=rule.pk).state) == gettext(state)
+
+
+def test_the_state_of_a_rule_that_has_ended_keeps_the_mark_of_a_waiting_change(
+    tool, people, monkeypatch
+):
+    at(monkeypatch, datetime(2026, 7, 11, 12, tzinfo=UTC))
+    rule = rule_in_force(tool, ACCEPT, end_date=date(2026, 7, 10))
+    propose(rule, people[0], end_date=None)
+
+    assert str(Rule.objects.get(pk=rule.pk).state) == gettext(
+        "{state}, a change waits"
+    ).format(state=gettext("Ended"))
+
+
+def test_the_rule_list_shows_the_state_of_each_rule_today(tool, monkeypatch):
+    at(monkeypatch, datetime(2026, 7, 11, 12, tzinfo=UTC))
+    rule_in_force(tool, ACCEPT, end_date=date(2026, 7, 10))
+    reader = make_writer("reader", tool)
+
+    page = reader.get(reverse("admin:reststroke_rule_changelist")).text
+
+    assert gettext("Ended") in page
+
+
+@pytest.mark.parametrize("name", ["daily_budget", "start_date", "end_date"])
+def test_the_help_text_of_a_day_field_names_the_time_zone_of_the_project(
+    tool, settings, name
+):
+    settings.TIME_ZONE = "Asia/Tokyo"
+    writer = make_writer("writer", tool)
+
+    response = writer.get(reverse("admin:reststroke_rule_add"))
+
+    form = response.context["adminform"].form
+    assert "Asia/Tokyo" in str(form[f"waiting_{name}"].help_text)
+    assert "Asia/Tokyo" in response.text
+    assert "Asia/Tokyo" not in str(form["waiting_effect"].help_text)

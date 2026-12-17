@@ -469,9 +469,7 @@ def test_a_deletion_that_waited_for_an_activation_checks_the_text_now_in_force(
             None, ACCEPT, "Waits for activation", ACCEPT, id="never activated"
         ),
         pytest.param(REFUSE, None, "Active", REFUSE, id="active"),
-        pytest.param(
-            REFUSE, ACCEPT, "Active, a change waits", REFUSE, id="a change waits"
-        ),
+        pytest.param(REFUSE, ACCEPT, "Active", REFUSE, id="a change waits"),
     ],
 )
 def test_the_state_and_the_name_of_a_rule_read_the_text_in_force_first(
@@ -482,7 +480,10 @@ def test_the_state_and_the_name_of_a_rule_read_the_text_in_force_first(
         propose(rule, writer, effect=waiting)
     rule = Rule.objects.get(pk=rule.pk)
 
-    assert rule.state == gettext(state)
+    expected = gettext(state)
+    if waiting and in_force:
+        expected = gettext("{state}, a change waits").format(state=gettext("Active"))
+    assert rule.state == expected
     assert str(rule).startswith(f"{Rule.Effect(named).label}:")
 
 
