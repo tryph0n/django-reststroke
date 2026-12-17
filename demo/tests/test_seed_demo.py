@@ -674,3 +674,15 @@ def test_a_gate_config_of_the_demo_has_only_known_names(tmp_path, name):
     path = tmp_path / name
     path.write_text(text)
     assert (load_config(path).sign_in is None) == (name == "gate.toml")
+
+
+def test_a_seed_starts_again_an_agent_that_a_person_stopped():
+    seed()
+    names = set(Agent.objects.values_list("name", flat=True))
+    Agent.objects.update(is_active=False)
+
+    seed()
+
+    assert dict(Agent.objects.values_list("name", "is_active")) == dict.fromkeys(
+        names, True
+    )
