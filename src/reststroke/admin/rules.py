@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from django import forms
@@ -79,6 +80,17 @@ class _ActivationForm(forms.Form):
         return normalize_newlines(self.cleaned_data["texts"])
 
 
+def _plain(value: object) -> object:
+    """Return a number as plain digits: the template would localize it.
+
+    A French page would write the comma of the language in the hidden input,
+    and the form of the activation reads a point only.
+    """
+    if isinstance(value, Decimal):
+        return format(value.normalize(), "f")
+    return value
+
+
 def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
     """Return a row for each field of the text: label, both texts, hidden value."""
     rows = []
@@ -91,11 +103,13 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
                 value = dict(field.flatchoices).get(value, value)
             elif isinstance(value, bool):
                 value = _("Yes") if value else _("No")
-            shown.append("" if value is None else value)
+            shown.append("" if value is None else _plain(value))
         if isinstance(waiting, date):
             waiting = waiting.isoformat()
         elif isinstance(field, ForeignKey):
             waiting = field.value_from_object(rule.waiting)
+        else:
+            waiting = _plain(waiting)
         rows.append(
             {
                 "name": name,
