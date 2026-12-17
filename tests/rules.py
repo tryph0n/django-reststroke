@@ -10,7 +10,7 @@ text changes this module, not the tests.
 import re
 
 from django.contrib.auth import get_user_model
-from tools import person, superuser
+from tools import person, sign_in_filter, superuser
 
 from reststroke.calls import arrivals
 from reststroke.models import Rule, RuleVersion, WaitingRuleText
@@ -80,7 +80,9 @@ def waiting_rule(tool, author=None, effect=Rule.Effect.ACCEPT, **text):
     With no ``author``, a person made for the purpose writes it.
     """
     if author is None:
-        author = get_user_model().objects.filter(username="waiting-author").first()
+        author = (
+            get_user_model().objects.filter(**sign_in_filter("waiting-author")).first()
+        )
         author = author or person("waiting-author")
     rule = Rule.objects.create(tool=tool)
     WaitingRuleText.objects.create(

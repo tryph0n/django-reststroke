@@ -16,7 +16,7 @@ from django.urls import reverse
 from gate_keys import GATE_KEY, HANDLE_SECRET
 from requesters import make_requester
 from rules import rule_in_force
-from tools import person, reviewed_tool, search_tool
+from tools import person, reviewed_tool, search_tool, user_change_url
 
 from reststroke.agent_lists import one_change
 from reststroke.calls.arrivals import REQUESTER_NOT_ALLOWED, receive_call
@@ -442,9 +442,9 @@ def to_another_group_on_the_user_page(agent, requester, listed, admin_client):
     yield
     kept = requester.groups.exclude(pk=listed.pk)
     response = admin_client.post(
-        reverse("admin:accounts_user_change", args=[requester.pk]),
+        user_change_url(requester),
         {
-            "username": requester.username,
+            requester.USERNAME_FIELD: requester.get_username(),
             "is_active": "on",
             "date_joined_0": "2026-01-01",
             "date_joined_1": "00:00:00",

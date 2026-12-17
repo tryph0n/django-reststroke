@@ -10,7 +10,14 @@ from inbox_calls import accepted_by, refused_at_arrival
 from inbox_helpers import arrive
 from requesters import make_known
 from rules import rule_in_force
-from tools import client_of, person, reviewed_tool, search_tool, superuser
+from tools import (
+    client_of,
+    person,
+    reviewed_tool,
+    search_tool,
+    sign_in_filter,
+    superuser,
+)
 
 from reststroke.calls.decisions import decide
 from reststroke.calls.forwards import forward_call
@@ -192,7 +199,7 @@ def test_a_tool_name_and_a_user_name_with_a_hidden_character_show_it_as_an_escap
     arrive(known)
     Tool.objects.filter(pk=tool.pk).update(name="se" + chr(0x202E) + "arch")
     get_user_model().objects.filter(pk=known.pk).update(
-        username="re" + chr(0x200B) + "q"
+        **sign_in_filter("re" + chr(0x200B) + "q")
     )
 
     on_list = client_of(decider).get(reverse(LIST)).content.decode()
@@ -310,7 +317,7 @@ def test_a_person_with_only_the_rule_right_sees_the_observation_page_and_no_call
     assert [row.url for row in on_list.context["rows"]] == [""]
     assert 'aria-current="page">History</a>' in html
     assert "/calls/" not in html
-    assert known.username not in html
+    assert known.get_username() not in html
     assert history_of(writer, tool).status_code == 404
     assert (
         client_of(writer).get(reverse(OBSERVATION, args=[other.pk])).status_code == 404

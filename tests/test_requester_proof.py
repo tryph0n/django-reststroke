@@ -7,7 +7,7 @@ from django.urls import reverse
 from gate_keys import GATE_KEY, HANDLE_SECRET
 from inbox_helpers import arrive, url
 from requesters import make_known
-from tools import client_of, person, search_tool
+from tools import client_of, person, search_tool, sign_in_filter
 
 from reststroke.calls.arrivals import REQUESTER_NOT_ALLOWED
 from reststroke.gate.client import send_call
@@ -122,9 +122,9 @@ def test_a_proven_requester_outside_the_list_or_unknown_gets_not_allowed(
         ("no", "not_allowed")
     ] * 2
     call = Call.objects.get(
-        requester__username="requester", origin_reference="origin-1"
+        origin_reference="origin-1", **sign_in_filter("requester", "requester__")
     )
     assert call.status == CallStatus.REFUSED
     assert call.requester_proof == Call.RequesterProof.PROVEN
     assert call.audit_entries.get().reason_code == REQUESTER_NOT_ALLOWED
-    assert not Call.objects.filter(requester__username="ghost").exists()
+    assert not Call.objects.filter(**sign_in_filter("ghost", "requester__")).exists()

@@ -35,7 +35,7 @@ def test_each_inbox_page_shows_the_agent_and_user_names_in_their_visible_form(
     second = arrive(requester)
     other = person(f"other {text}", tool)
     Agent.objects.update(name=f"agent {text}")
-    requester.username = f"requester {text}"
+    setattr(requester, requester.USERNAME_FIELD, f"requester {text}")
     requester.save()
     pages = {
         "list": page_of(decider, "reststroke_inbox:list"),

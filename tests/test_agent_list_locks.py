@@ -12,7 +12,7 @@ from django.urls import reverse
 from race_threads import a_connection_waits_for_a_lock, run_threads, start_threads
 from requesters import make_requester
 from rules import rule_in_force
-from tools import person, search_tool
+from tools import named, person, search_tool
 
 from reststroke import agent_lists
 from reststroke.calls.arrivals import receive_call
@@ -244,7 +244,7 @@ def read_the_list_while_the_page_of_the_agent_is_saved(admin_client, agent, read
 
     reading = start_threads(read, timeout=30, names=("reader",))
     assert first_read.wait(timeout=10)
-    requester = get_user_model().objects.get(username="requester")
+    requester = named("requester")
     try:
         response = admin_client.post(
             reverse("admin:reststroke_agent_change", args=[agent.pk]),
@@ -327,7 +327,7 @@ def test_two_additions_whose_actors_are_each_other_do_not_deadlock():
     run_threads(add(bob, carol), add(carol, bob), timeout=30)
 
     assert sorted(
-        (e.person.username, e.actor.username)
+        (e.person.get_username(), e.actor.get_username())
         for e in GroupMembershipEntry.objects.select_related("person", "actor")
     ) == [("bob", "carol"), ("carol", "bob")]
 

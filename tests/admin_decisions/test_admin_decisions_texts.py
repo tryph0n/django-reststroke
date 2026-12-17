@@ -201,7 +201,7 @@ def test_the_heading_line_and_the_agent_row_show_a_hidden_character_as_an_escape
 ):
     make_agent("hidden\u202eagent")
     call = arrive(known, agent_key=agent_key("hidden\u202eagent"))
-    known.username = "hidden\u200brequester"
+    setattr(known, known.USERNAME_FIELD, "hidden\u200brequester")
     known.save()
 
     page = client_of(decider).get(refuse_url(call)).content.decode()

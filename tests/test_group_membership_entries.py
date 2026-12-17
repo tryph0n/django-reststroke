@@ -5,9 +5,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, transaction
 from django.db.models import ProtectedError
-from django.urls import reverse
 from race_threads import a_connection_waits_for_a_lock, start_threads
-from tools import person
+from tools import person, user_change_url
 
 from reststroke.models import GroupMembershipEntry
 
@@ -31,16 +30,16 @@ def auditors():
 
 def entries():
     return [
-        (e.person.username, e.group_name, e.added, e.actor_id)
+        (e.person.get_username(), e.group_name, e.added, e.actor_id)
         for e in GroupMembershipEntry.objects.select_related("person")
     ]
 
 
 def save_user_page(client, user, groups):
     response = client.post(
-        reverse("admin:accounts_user_change", args=[user.pk]),
+        user_change_url(user),
         {
-            "username": user.username,
+            user.USERNAME_FIELD: user.get_username(),
             "is_active": "on",
             "date_joined_0": "2026-01-01",
             "date_joined_1": "00:00:00",

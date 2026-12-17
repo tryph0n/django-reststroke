@@ -15,7 +15,6 @@ from arrival_requests import (
     post_body,
 )
 from django.contrib.admin.models import LogEntry
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.signals import got_request_exception
 from django.test import Client
@@ -23,7 +22,7 @@ from django.urls import reverse
 from django.views.debug import ExceptionReporter
 from requesters import make_requester
 from rules import rule_in_force
-from tools import person, search_tool, superuser
+from tools import named, person, search_tool, superuser
 
 from reststroke import views
 from reststroke.calls import arrivals
@@ -174,7 +173,7 @@ def test_a_disabled_agent_still_gets_the_error_of_an_unknown_name(tool, changes,
 
 def test_an_administrator_adds_disables_and_enables_an_agent_again(tool, admin_client):
     add_url = reverse("admin:reststroke_agent_add")
-    listed = [get_user_model().objects.get(username="requester").pk]
+    listed = [named("requester").pk]
     admin_client.post(
         add_url,
         {"name": "helper", "is_active": "on", "purpose": "Helps", "requesters": listed},
