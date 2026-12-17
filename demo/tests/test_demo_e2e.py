@@ -153,7 +153,7 @@ def test_the_agent_reads_names_by_rule_and_the_audit_cites_it(agent):
     outcomes = agent(run, wait_limit=0).result(timeout=30)
 
     assert [outcome.answer for outcome in outcomes[:2]] == ["yes", "yes"]
-    assert "Client A" in outcomes[0].text
+    assert outcomes[0].text == '["Client A","Client B"]'
     names_rule = get_rule_in_force(ACCEPT, tool__name="list_customer_names")
     note_rule = get_rule_in_force(ACCEPT, tool__name="read_invoice_note")
     first = call_of(run, 1)

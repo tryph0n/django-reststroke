@@ -5,7 +5,7 @@ import logging
 from decimal import Decimal, InvalidOperation
 
 import psycopg
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.middleware import Middleware
@@ -15,6 +15,36 @@ logger = logging.getLogger(__name__)
 UNKNOWN_INVOICE = "Facture inconnue : {invoice}"
 MAX_AMOUNT = Decimal("99999999.99")
 MAX_INVOICE_LENGTH = 20
+REQUESTER_KEY = "io.github.tryph0n.reststroke/requester"
+MAX_REQUESTER_LENGTH = 254
+# The names of the groups of billing.roles, which this server cannot import.
+SUPPORT = "support"
+BILLING_MANAGERS = "billing_managers"
+
+VISIBLE_CUSTOMERS = """
+SELECT c.name FROM billing_customer c
+WHERE EXISTS (
+    SELECT 1 FROM accounts_user u
+    WHERE u.email = %(requester)s AND u.is_active
+    AND (
+        u.is_superuser
+        OR EXISTS (
+            SELECT 1 FROM accounts_user_groups ug
+            JOIN auth_group g ON g.id = ug.group_id
+            WHERE ug.user_id = u.id AND g.name = %(managers)s
+        )
+        OR (
+            c.account_manager_id = u.id
+            AND EXISTS (
+                SELECT 1 FROM accounts_user_groups ug
+                JOIN auth_group g ON g.id = ug.group_id
+                WHERE ug.user_id = u.id AND g.name = %(support)s
+            )
+        )
+    )
+)
+ORDER BY c.name
+"""
 
 
 class RequireKey(Middleware):
@@ -44,6 +74,15 @@ def _parse_amount(amount: str) -> Decimal:
     return value
 
 
+def _requester(ctx: Context) -> str | None:
+    """Return the requester that the gate set in the ``_meta``, or None if unusable."""
+    meta = ctx.request_context.meta if ctx.request_context else None
+    value = dict(meta or {}).get(REQUESTER_KEY)
+    if not isinstance(value, str) or not 0 < len(value) <= MAX_REQUESTER_LENGTH:
+        return None
+    return value
+
+
 def build_server(key: str, conninfo: str) -> FastMCP:
     """Return the tool server; ``key`` guards the calls, ``conninfo`` is the database."""
     mcp = FastMCP("billing")
@@ -53,10 +92,20 @@ def build_server(key: str, conninfo: str) -> FastMCP:
         return psycopg.connect(conninfo, autocommit=True)
 
     @mcp.tool
-    def list_customer_names() -> list[str]:
-        """Donne les noms de tous les clients, dans l'ordre alphabétique."""
+    def list_customer_names(ctx: Context) -> list[str]:
+        """Donne les noms des clients que le demandeur peut voir, dans l'ordre alphabétique."""
+        requester = _requester(ctx)
+        if requester is None:
+            return []
         with connect() as conn:
-            rows = conn.execute("SELECT name FROM billing_customer ORDER BY name")
+            rows = conn.execute(
+                VISIBLE_CUSTOMERS,
+                {
+                    "requester": requester,
+                    "managers": BILLING_MANAGERS,
+                    "support": SUPPORT,
+                },
+            )
             return [row[0] for row in rows.fetchall()]
 
     @mcp.tool
