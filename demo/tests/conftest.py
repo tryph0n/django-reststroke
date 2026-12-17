@@ -1,9 +1,11 @@
 """The fixtures of the demo tests.
 
 The demo tests use the fixtures of ``tests/conftest.py`` and of
-``tests/gate/conftest.py``: the gate client, the stub of reststroke and the tool
-servers of the gate. Another run of pytest does not read these files, so this
-file registers them as plugins instead of copying them.
+``tests/gate/conftest.py``: the stub of reststroke, the tool servers of the gate
+and the fixtures that apply to each test. The gate client is the exception: the
+fixture ``gate`` below sends the key of the demo gate. Another run of pytest does
+not read these files, so this file registers them as plugins instead of copying
+them.
 """
 
 import importlib.util
