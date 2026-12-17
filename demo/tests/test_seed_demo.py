@@ -10,7 +10,7 @@ from billing.demo_data import (
     SECOND_AGENT_KEY,
     SECOND_AGENT_PURPOSE,
 )
-from billing.models import CreditNote, Customer, Invoice
+from billing.models import CreditNote, Customer, Invoice, Reminder
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
@@ -58,7 +58,9 @@ HISTORY_MODELS = (
 )
 DEMO_TOOLS = (
     "list_customer_names",
+    "list_late_invoices",
     "read_invoice_note",
+    "send_reminder",
     "issue_credit_note",
     "send_message",
 )
@@ -113,7 +115,18 @@ EXPECTED = {
         ),
         "F-2026-005": ("Client C", "890.00", "open", 20, ""),
         "F-2026-006": ("Client D", "3100.00", "open", 60, ""),
+        "F-2026-007": ("Client A", "640.00", "open", -12, ""),
+        "F-2026-008": ("Client C", "1500.00", "open", -20, ""),
+        "F-2026-009": ("Client B", "320.00", "open", -5, ""),
+        "F-2026-010": ("Client D", "780.00", "open", -30, ""),
     },
+    "addresses": {
+        "Client A": "compta@client-a.example",
+        "Client B": "compta@client-b.example",
+        "Client C": "facturation@client-c.example",
+        "Client D": "compta@client-d.example",
+    },
+    "reminders": [("F-2026-007", 2), ("F-2026-010", 10)],
     "agents": [
         (
             "assistant-relances",
@@ -136,10 +149,20 @@ EXPECTED = {
             False,
             "Lecture de données",
         ),
+        ("billing", "list_late_invoices"): ({}, False, "Lecture de données"),
         ("billing", "read_invoice_note"): (
             {"invoice": {"type": "string", "target": True}},
             False,
             "Lecture de données",
+        ),
+        ("billing", "send_reminder"): (
+            {
+                "invoice": {"type": "string", "target": True},
+                "to": {"type": "string"},
+                "recent_reminders": {"type": "integer"},
+            },
+            False,
+            "Relances",
         ),
         ("billing", "issue_credit_note"): (
             {
@@ -160,7 +183,7 @@ EXPECTED = {
             None,
         ),
     },
-    "kinds": ["Avoirs", "Lecture de données"],
+    "kinds": ["Avoirs", "Lecture de données", "Relances"],
     "decision_rights": [
         ("billing", name, "billing_managers") for name in sorted(DEMO_TOOLS)
     ],
@@ -187,6 +210,9 @@ EXPECTED = {
             ("accept", "", "", 20, None, None, None, None, None),
             ("refuse", "include", "contacts", None, None, None, None, None, None),
         ],
+        "list_late_invoices": [
+            ("accept", "", "", None, None, None, None, None, None),
+        ],
         "read_invoice_note": [
             ("accept", "", "", None, None, None, None, None, None),
             (
@@ -203,6 +229,11 @@ EXPECTED = {
         ],
         "issue_credit_note": [
             ("accept", "amount", "", None, None, None, None, None, None),
+        ],
+        "send_reminder": [
+            ("accept", "", "", 20, None, None, None, None, None),
+            ("ask", "to", "", None, None, None, None, None, None),
+            ("ask", "recent_reminders", "", None, None, None, None, None, None),
         ],
         "send_message": [
             ("refuse", "to", "", None, None, None, None, None, None),
@@ -268,6 +299,16 @@ def demo_state():
             for customer in Customer.objects.select_related("account_manager")
         },
         "invoices": invoices,
+        "addresses": {
+            customer.name: customer.billing_email for customer in Customer.objects.all()
+        },
+        "reminders": sorted(
+            (
+                reminder.invoice_id,
+                round((timezone.now() - reminder.sent_at).total_seconds() / 86400),
+            )
+            for reminder in Reminder.objects.all()
+        ),
         "agents": sorted(
             (agent.name, agent.key_hash, agent.is_active, agent.purpose)
             + (agent.contact.name if agent.contact else None,)
@@ -464,6 +505,13 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
         customer=Customer.objects.get(name="Client D")
     )
     Customer.objects.filter(name="Client C").update(account_manager=support_agent)
+    Customer.objects.filter(name="Client C").update(
+        billing_email="new@client-c.example"
+    )
+    Customer.objects.filter(name="Client A").update(billing_email="")
+    Reminder.objects.filter(invoice_id="F-2026-007").delete()
+    Reminder.objects.create(invoice_id="F-2026-009", sent_at=timezone.now())
+    Reminder.objects.create(invoice_id="F-2026-010", sent_at=timezone.now())
     support_agent.is_superuser = True
     support_agent.is_staff = True
     support_agent.set_password("other")
@@ -532,6 +580,7 @@ def test_a_seed_gives_each_demo_tool_its_kind_again_and_makes_no_second_kind():
     assert sorted(KindOfWork.objects.values_list("name", flat=True)) == [
         "Autre",
         "Lecture de données",
+        "Relances",
         "avoirs",
     ]
     assert kinds["issue_credit_note"] == "avoirs"

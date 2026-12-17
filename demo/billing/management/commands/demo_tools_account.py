@@ -34,8 +34,27 @@ class Command(BaseCommand):
                 cursor.execute(f"CREATE ROLE {name}")
             cursor.execute(f"ALTER ROLE {name} LOGIN PASSWORD %s", [password])
             cursor.execute(f"GRANT USAGE ON SCHEMA public TO {name}")
-            cursor.execute(f"GRANT SELECT (name) ON billing_customer TO {name}")
-            cursor.execute(f"GRANT SELECT (number, notes) ON billing_invoice TO {name}")
+            cursor.execute(
+                f"GRANT SELECT (id, name, account_manager_id, billing_email) "
+                f"ON billing_customer TO {name}"
+            )
+            cursor.execute(
+                f"GRANT SELECT (id, email, is_active, is_superuser) ON accounts_user TO {name}"
+            )
+            cursor.execute(
+                f"GRANT SELECT (user_id, group_id) ON accounts_user_groups TO {name}"
+            )
+            cursor.execute(f"GRANT SELECT (id, name) ON auth_group TO {name}")
+            cursor.execute(
+                "GRANT SELECT (number, notes, customer_id, amount, status, due_date) "
+                f"ON billing_invoice TO {name}"
+            )
+            cursor.execute(
+                f"GRANT SELECT (invoice_id, sent_at) ON billing_reminder TO {name}"
+            )
+            cursor.execute(
+                f"GRANT INSERT (invoice_id, sent_at) ON billing_reminder TO {name}"
+            )
             cursor.execute(
                 "GRANT INSERT (invoice_id, amount, reason, created_at), "
                 f"SELECT (id) ON billing_creditnote TO {name}"

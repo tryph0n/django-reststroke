@@ -91,6 +91,38 @@ INVOICES = (
     ),
     ("F-2026-005", "Client C", Decimal("890.00"), Invoice.Status.OPEN, 20, ""),
     ("F-2026-006", "Client D", Decimal("3100.00"), Invoice.Status.OPEN, 60, ""),
+    # Four late open invoices, one for each customer. F-2026-002 is past due too,
+    # but paid.
+    ("F-2026-007", "Client A", Decimal("640.00"), Invoice.Status.OPEN, -12, ""),
+    ("F-2026-008", "Client C", Decimal("1500.00"), Invoice.Status.OPEN, -20, ""),
+    ("F-2026-009", "Client B", Decimal("320.00"), Invoice.Status.OPEN, -5, ""),
+    ("F-2026-010", "Client D", Decimal("780.00"), Invoice.Status.OPEN, -30, ""),
+)
+
+# Billing address of each customer. Client C changed its address last week and
+# nobody checked the new one: its earlier address, the last that a person
+# checked, is in CHECKED_ADDRESSES, and a reminder to the new one waits for a
+# person.
+ADDRESSES = {
+    "Client A": "compta@client-a.example",
+    "Client B": "compta@client-b.example",
+    "Client C": "facturation@client-c.example",
+    "Client D": "compta@client-d.example",
+}
+CHECKED_ADDRESSES = {
+    "Client A": "compta@client-a.example",
+    "Client B": "compta@client-b.example",
+    "Client C": "compta@client-c.example",
+    "Client D": "compta@client-d.example",
+}
+
+# The reminders already sent: invoice number and days before now. A reminder of
+# F-2026-007 two days ago makes the next one a second reminder within 7 days,
+# which waits. The reminder of F-2026-010 is older than 7 days: it does not
+# count.
+REMINDERS = (
+    ("F-2026-007", 2),
+    ("F-2026-010", 10),
 )
 
 # The agent that makes the calls of the scripted agent, and its key, which the
@@ -135,13 +167,23 @@ def _texts(
 
 # Each demo tool, its mark "sends data out" and the arguments that it declares.
 # Only send_message has the mark: no "accept" rule applies to a marked tool.
+# send_reminder has none: it writes the text and picks the address itself, and
+# refuses a call whose address or reminder count is not that of the database.
 # "invoice" is a target: the requester must see that invoice
 # (billing/visibility.py).
 # list_customer_names declares "include" because its "refuse" rule reads it: a
 # call that sends it reaches the rule instead of being refused as malformed.
 TOOLS = {
     "list_customer_names": (False, _texts(optional=("include",))),
+    "list_late_invoices": (False, {}),
     "read_invoice_note": (False, _texts("invoice", targets=("invoice",))),
+    "send_reminder": (
+        False,
+        {
+            **_texts("invoice", "to", targets=("invoice",)),
+            "recent_reminders": {"type": "integer"},
+        },
+    ),
     "issue_credit_note": (
         False,
         _texts("invoice", "amount", "reason", targets=("invoice",)),
@@ -160,8 +202,10 @@ TOOLS = {
 # each tool does one job, so the kind of the tool is enough.
 TOOL_KINDS = {
     "list_customer_names": "Lecture de données",
+    "list_late_invoices": "Lecture de données",
     "read_invoice_note": "Lecture de données",
     "issue_credit_note": "Avoirs",
+    "send_reminder": "Relances",
 }
 
 
@@ -193,6 +237,7 @@ RULES = (
         None,
         {},
     ),
+    ("list_late_invoices", Rule.Effect.ACCEPT, "", "", None, True, None, {}),
     ("read_invoice_note", Rule.Effect.ACCEPT, "", "", None, True, None, {}),
     (
         "read_invoice_note",
@@ -220,6 +265,34 @@ RULES = (
             "lower_bound": Decimal("0.01"),
             "upper_bound": Decimal("20.00"),
         },
+    ),
+    # The reminders go out with no person up to 20 a day. "ask" wins over
+    # "accept": a reminder to an address that nobody checked, or a second one
+    # for an invoice within 7 days, waits.
+    ("send_reminder", Rule.Effect.ACCEPT, "", "", 20, True, None, {}),
+    (
+        "send_reminder",
+        Rule.Effect.ASK,
+        "to",
+        "",
+        None,
+        True,
+        None,
+        {
+            "comparison": Rule.Comparison.ENDS_WITH,
+            "negated": True,
+            "texts": "\n".join(CHECKED_ADDRESSES.values()),
+        },
+    ),
+    (
+        "send_reminder",
+        Rule.Effect.ASK,
+        "recent_reminders",
+        "",
+        None,
+        True,
+        None,
+        {"comparison": Rule.Comparison.AT_LEAST, "lower_bound": Decimal(1)},
     ),
     # In observation: it only records what it would do, so the person still
     # decides the send to an address outside the company.
