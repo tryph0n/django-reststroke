@@ -217,8 +217,6 @@ def test_a_missing_invoice_and_an_invoice_that_the_requester_cannot_see_are_refu
 
 
 def test_a_call_that_issues_a_credit_note_waits_for_a_person(arrive):
-    assert not Rule.objects.filter(tool__name="issue_credit_note").exists()
-
     answer = arrive("issue_credit_note", CREDIT_NOTE)
 
     call = last_call()
@@ -245,6 +243,31 @@ def test_a_call_that_issues_a_credit_note_waits_for_a_person(arrive):
     decision = call.decisions.get()
     assert decision.decided_by == user("bob@entreprise.example")
     assert decision.rule == ""
+
+
+@pytest.mark.parametrize(
+    ("amount", "answer"),
+    [
+        ("0.00", "pending"),
+        ("0.01", "yes"),
+        ("20.00", "yes"),
+        ("20.01", "pending"),
+        ("120.00", "pending"),
+    ],
+)
+def test_the_credit_note_rule_accepts_the_amounts_between_its_bounds(
+    arrive, amount, answer
+):
+    rule = get_rule_in_force(ACCEPT, tool__name="issue_credit_note")
+
+    body = arrive("issue_credit_note", {**CREDIT_NOTE, "amount": amount})
+
+    assert body["answer"] == answer
+    decision = last_call().decisions.first()
+    if answer == "yes":
+        assert decision.rule == str(rule.pk)
+    else:
+        assert decision is None
 
 
 def test_the_rule_that_waits_has_no_effect(arrive):
