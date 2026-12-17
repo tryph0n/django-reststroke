@@ -18,6 +18,7 @@ from gate_servers import closed_port
 pytest.importorskip("langgraph", reason="run with `uv run --locked --group example`")
 
 import langgraph_agent
+import langgraph_demo
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph_agent.agent import run_agent
@@ -207,9 +208,17 @@ def test_a_poll_interval_or_wait_limit_out_of_range_is_refused(check, good, bad)
         check(bad)
 
 
-@pytest.mark.parametrize("module", ["gate_calls", "connection"])
-def test_the_modules_that_send_and_wait_import_no_agent_framework(module):
-    source = Path(langgraph_agent.__file__).with_name(f"{module}.py").read_text()
+@pytest.mark.parametrize(
+    "path",
+    [
+        Path(langgraph_agent.__file__).with_name("gate_calls.py"),
+        Path(langgraph_agent.__file__).with_name("connection.py"),
+        Path(langgraph_demo.__file__).with_name("outcomes.py"),
+    ],
+    ids=["gate_calls", "connection", "outcomes"],
+)
+def test_the_modules_that_send_wait_and_read_import_no_agent_framework(path):
+    source = path.read_text()
     imported = {
         name.split(".")[0]
         for node in ast.walk(ast.parse(source))
@@ -274,11 +283,12 @@ def test_a_lost_connection_on_the_first_send_is_not_sent_again():
 def test_a_refusal_on_a_come_back_reaches_the_model_with_no_new_send(refusal):
     connection = FakeConnection(answer(PENDING), answer(refusal))
 
-    text = asyncio.run(
+    final = asyncio.run(
         send_call(connection, LIST_TOOL, {}, poll_interval=0.01, **SENDING)
     )
 
-    assert json.loads(text) == refusal
+    assert json.loads(final.text) == refusal
+    assert (final.is_error, final.waited) == (True, True)
     assert connection.requests == [LIST_TOOL, ANSWER_TOOL]
 
 
@@ -294,7 +304,7 @@ def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so(
     pending = {**PENDING, "handle": "h", "deadline": deadline.isoformat()}
     connection = FakeConnection(answer(pending), *[answer(pending)] * 200)
 
-    text = asyncio.run(
+    final = asyncio.run(
         send_call(
             connection,
             LIST_TOOL,
@@ -305,7 +315,7 @@ def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so(
         )
     )
 
-    assert json.loads(text) == {
+    assert json.loads(final.text) == {
         "answer": "pending",
         "stopped": "deadline",
         "handle": "h",

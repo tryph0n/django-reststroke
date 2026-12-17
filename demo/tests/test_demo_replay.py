@@ -184,9 +184,17 @@ def test_the_replay_runs_the_relances_agent_with_a_short_wait_before_web_stops(r
     assert calls.index(first) < calls.index(relances) < calls.index("compose stop web")
 
 
-def test_the_replay_fails_when_a_reminder_gets_another_outcome(replay):
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Étape 3, outil billing_send_reminder : yes",
+        "Étape 3, outil billing_send_reminder : error",
+    ],
+    ids=["passes-with-no-person", "tool-error-after-the-gate"],
+)
+def test_the_replay_fails_when_a_reminder_gets_another_outcome(replay, line):
     wrong = list(RELANCES)
-    wrong[2] = "Étape 3, outil billing_send_reminder : yes"
+    wrong[2] = line
     replay.set_lines("relances", wrong)
 
     result = replay.run()

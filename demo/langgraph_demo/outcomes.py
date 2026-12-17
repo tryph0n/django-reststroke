@@ -1,27 +1,80 @@
 """Read the outcome of a call in the final answer of the gate, for the log.
 
-Nothing here imports LangGraph or LangChain: it reads the text that the gate
-gave, so a program of another framework reads the outcome the same way.
+Nothing here imports LangGraph or LangChain, also through another module: it
+reads the answer that the gate gave (``GateAnswer`` of ``langgraph_agent
+.gate_calls``, which needs only FastMCP), so a program of another framework
+reads the outcome the same way.
 """
 
 import json
 
+from langgraph_agent.gate_calls import GateAnswer
 
-def outcome_of(text: str) -> str:
-    """Return ``pending``, ``no`` or ``yes`` for the final answer of a call.
+AGENT_DISABLED = "agent_disabled"
 
-    ``pending`` is a wait that ended with no decision, ``no`` a refusal of the
-    gate or of a person, and ``yes`` the text of the tool.
-    """
+# The longest reason that the log keeps: a person writes it.
+MAX_REASON_LENGTH = 200
+
+STOPPED = (
+    "Agent arrêté par une personne : la porte refuse ses appels, le programme s'arrête."
+)
+GATE_REFUSAL = (
+    "Refus de la porte : elle a refusé la requête HTTP (agent arrêté ou "
+    "désactivé, clé d'agent inconnue, ou reststroke sans réponse), le programme "
+    "s'arrête."
+)
+
+
+class AgentStopped(Exception):
+    """The gate refused a call because a person stopped the agent."""
+
+
+def _body(text: str) -> dict:
     try:
         body = json.loads(text)
     except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def outcome_of(answer: GateAnswer) -> str:
+    """Return ``yes``, ``pending``, ``no`` or ``error`` for the answer of a call.
+
+    ``yes`` is a result of the tool, ``pending`` a wait that ended with no
+    decision, ``no`` a refusal of the gate or of a person, and ``error`` a tool
+    that failed after the gate let the call pass.
+    """
+    if not answer.is_error:
         return "yes"
-    if isinstance(body, dict) and body.get("answer") in ("pending", "no"):
-        return body["answer"]
-    return "yes"
+    kind = _body(answer.text).get("answer")
+    return kind if kind in ("pending", "no") else "error"
 
 
-def step_line(step: int, tool: str, text: str) -> str:
-    """Return the French log line of a step, as the scripted agent writes it."""
-    return f"Étape {step}, outil {tool} : {outcome_of(text)}"
+def refusal_reason(answer: GateAnswer) -> str:
+    """Return the reason of a refusal, on one line and short, or an empty text."""
+    body = _body(answer.text)
+    reason = " ".join(str(body.get("reason") or body.get("error") or "").split())
+    return reason[:MAX_REASON_LENGTH]
+
+
+def is_stop(answer: GateAnswer) -> bool:
+    """Tell a call refused because a person stopped the agent."""
+    return (
+        outcome_of(answer) == "no"
+        and _body(answer.text).get("reason") == AGENT_DISABLED
+    )
+
+
+def step_line(step: int, tool: str, answer: GateAnswer) -> str:
+    """Return the French log line of a step, as the scripted agent writes it.
+
+    A result after a wait says that a person accepted the call, and a refusal
+    gives its reason.
+    """
+    outcome = outcome_of(answer)
+    line = f"Étape {step}, outil {tool} : {outcome}"
+    if outcome == "yes" and answer.waited:
+        return f"{line}, après l'accord d'une personne"
+    if outcome == "no" and (reason := refusal_reason(answer)):
+        return f"{line}, motif : {reason}"
+    return line

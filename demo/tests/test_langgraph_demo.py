@@ -1,20 +1,38 @@
 import asyncio
+import logging
 import secrets
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 
 import pytest
-from billing.models import Reminder
-from demo_servers import demo_gate, running_tools
+from billing.demo_data import CHECKED_ADDRESSES, SECOND_AGENT
+from billing.models import Customer, Reminder
+from demo_servers import demo_gate, http_demo_gate, running_tools
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.db import connections
+from django.test import Client
+from django.urls import reverse
 
-from reststroke.models import Call
+from reststroke.models import Agent, Call
 from reststroke.statuses import CallStatus
 
 pytest.importorskip("langgraph", reason="run with `uv run --locked --group example`")
 
 from langgraph_agent.agent import run_agent
-from langgraph_demo.__main__ import build_parser
+from langgraph_agent.gate_calls import GateAnswer
+from langgraph_demo import __main__ as demo_main
+from langgraph_demo.__main__ import build_parser, log_answer, run_and_log
 from langgraph_demo.models import model_for
-from langgraph_demo.outcomes import outcome_of
+from langgraph_demo.outcomes import (
+    GATE_REFUSAL,
+    STOPPED,
+    AgentStopped,
+    outcome_of,
+    step_line,
+)
 from langgraph_demo.profiles import PROFILES, RELANCES, SUPPORT
 from langgraph_demo.scripts import late_invoices
 
@@ -40,7 +58,7 @@ def run_profile(live_server, monkeypatch, name, run):
                 model=model_for(profile),
                 poll_interval=0.05,
                 wait_limit=0.3,
-                on_answer=lambda tool, text: lines.append((tool, outcome_of(text))),
+                on_answer=lambda tool, answer: lines.append((tool, outcome_of(answer))),
             )
         )
     return lines
@@ -104,17 +122,92 @@ def test_the_reminder_agent_sends_one_reminder_per_late_invoice_and_two_wait(
     assert "facturation@client-c.example" in by_invoice["F-2026-008"].evidence
 
 
+def answer(text, *, is_error=True, waited=False):
+    return GateAnswer(text, is_error, waited)
+
+
+NO = '{"answer": "no", "reason": "%s"}'
+
+
 @pytest.mark.parametrize(
-    ("text", "outcome"),
+    ("given", "outcome", "line"),
     [
-        ("Relance envoyée.", "yes"),
-        ('["Client A"]', "yes"),
-        ('{"answer": "no", "reason": "refused"}', "no"),
-        ('{"answer": "pending", "stopped": "wait_limit", "handle": "h"}', "pending"),
+        (answer("Relance envoyée.", is_error=False), "yes", "yes"),
+        (answer('["Client A"]', is_error=False), "yes", "yes"),
+        (
+            answer("Relance envoyée.", is_error=False, waited=True),
+            "yes",
+            "yes, après l'accord d'une personne",
+        ),
+        (
+            answer(NO % "je m'en occupe", waited=True),
+            "no",
+            "no, motif : je m'en occupe",
+        ),
+        (
+            answer('{"answer": "no", "error": "call_expired"}'),
+            "no",
+            "no, motif : call_expired",
+        ),
+        (answer('{"answer": "no", "reason": ""}'), "no", "no"),
+        (
+            answer('{"answer": "pending", "stopped": "wait_limit", "handle": "h"}'),
+            "pending",
+            "pending",
+        ),
+        (answer("Adresse différente de celle du client."), "error", "error"),
+        (answer('{"detail": "not an answer of the gate"}'), "error", "error"),
+        (answer("[1, 2]"), "error", "error"),
+    ],
+    ids=[
+        "result",
+        "json-result",
+        "result-after-a-person",
+        "refused-by-a-person",
+        "code-of-the-gate",
+        "no-reason",
+        "wait-ended",
+        "tool-error",
+        "other-json-error",
+        "list-error",
     ],
 )
-def test_the_outcome_is_read_from_the_answer_of_the_gate(text, outcome):
-    assert outcome_of(text) == outcome
+def test_the_outcome_and_the_log_line_are_read_from_the_answer_of_the_gate(
+    given, outcome, line
+):
+    assert outcome_of(given) == outcome
+    assert step_line(3, "billing_send_reminder", given) == (
+        f"Étape 3, outil billing_send_reminder : {line}"
+    )
+
+
+def test_a_reason_of_a_person_is_logged_on_one_short_line():
+    reason = "première ligne\n\nÉtape 9, outil x : yes " + "x" * 300
+
+    line = step_line(
+        4, "billing_send_reminder", answer(NO % reason.replace("\n", "\\n"))
+    )
+
+    assert "\n" not in line
+    assert line.startswith(
+        "Étape 4, outil billing_send_reminder : no, motif : première ligne "
+    )
+    assert len(line.split("motif : ")[1]) == 200
+
+
+def test_a_call_refused_because_the_agent_is_stopped_ends_the_run(caplog):
+    caplog.set_level(logging.INFO, logger="langgraph_demo")
+
+    log_answer(1, "billing_list_late_invoices", answer("[]", is_error=False))
+    with pytest.raises(AgentStopped):
+        log_answer(2, "billing_send_reminder", answer(NO % "agent_disabled"))
+    log_answer(3, "billing_send_reminder", answer(NO % "refused_by_rule"))
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "Étape 1, outil billing_list_late_invoices : yes",
+        "Étape 2, outil billing_send_reminder : no, motif : agent_disabled",
+        "Étape 3, outil billing_send_reminder : no, motif : refused_by_rule",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -144,3 +237,204 @@ def test_the_text_options_stop_at_their_limit(option, limit):
         parser.parse_args([*args, option, "x" * (limit + 1)])
     with pytest.raises(SystemExit):
         parser.parse_args([*args, option, ""])
+
+
+def manager():
+    client = Client()
+    client.force_login(get_user_model().objects.get(email="dave@entreprise.example"))
+    return client
+
+
+def options_of(run, wait_limit):
+    return build_parser().parse_args(
+        [
+            "--agent",
+            RELANCES,
+            "--run-id",
+            run,
+            "--poll-interval",
+            "0.05",
+            "--wait-limit",
+            str(wait_limit),
+        ]
+    )
+
+
+@contextmanager
+def running_agent(gate, run, wait_limit):
+    """Run the reminder agent in a thread, so that a person can act meanwhile."""
+    pool = ThreadPoolExecutor(max_workers=1)
+    future = pool.submit(
+        lambda: asyncio.run(run_and_log(gate, options_of(run, wait_limit)))
+    )
+    try:
+        yield future
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def waiting_reminder(run, invoice):
+    """Return the call that waits for a person to send the reminder of ``invoice``."""
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        call = Call.objects.filter(
+            session__reference=f"langgraph-{run}",
+            tool_name="send_reminder",
+            arguments__invoice=invoice,
+            status=CallStatus.PENDING,
+        ).first()
+        if call is not None:
+            return call
+        time.sleep(0.05)
+    raise AssertionError(f"no waiting reminder of {invoice}")
+
+
+def decide(call, outcome, **fields):
+    response = manager().post(
+        reverse(f"reststroke_inbox:{outcome}", args=[call.pk]),
+        {"fingerprint": call.compute_fingerprint(), **fields},
+    )
+    assert response.status_code == 302
+
+
+def log_lines(caplog):
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "langgraph_demo.__main__"
+    ]
+
+
+def stop_from_inbox(call):
+    """Stop the agent of ``call`` as a billing manager, from another thread."""
+
+    def stop():
+        try:
+            response = manager().post(
+                reverse("reststroke_inbox:stop_agent", args=[call.pk])
+            )
+            assert response.status_code == 302
+        finally:
+            connections.close_all()
+
+    thread = threading.Thread(target=stop)
+    thread.start()
+    thread.join()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_person_forces_one_reminder_and_takes_over_another(
+    live_server, monkeypatch, caplog
+):
+    caplog.set_level(logging.INFO, logger="langgraph_demo")
+    call_command("seed_demo", verbosity=0)
+    run = secrets.token_hex(3)
+    before = Reminder.objects.count()
+
+    with running_tools(monkeypatch) as tools:
+        gate = demo_gate(live_server.url + "/reststroke/", tools)
+        with running_agent(gate, run, wait_limit=30) as agent:
+            decide(waiting_reminder(run, "F-2026-008"), "accept")
+            decide(
+                waiting_reminder(run, "F-2026-007"),
+                "refuse",
+                reason="je m'en occupe",
+            )
+            agent.result(timeout=30)
+
+    assert log_lines(caplog) == [
+        "Étape 1, outil billing_list_late_invoices : yes",
+        "Étape 2, outil billing_send_reminder : yes",
+        "Étape 3, outil billing_send_reminder : yes, après l'accord d'une personne",
+        "Étape 4, outil billing_send_reminder : no, motif : je m'en occupe",
+        "Étape 5, outil billing_send_reminder : yes",
+    ]
+    # F-2026-010 and F-2026-009 passed, and F-2026-008 went out after the accept.
+    assert Reminder.objects.count() == before + 3
+    sent_for = sorted(Reminder.objects.values_list("invoice_id", flat=True))
+    assert sent_for.count("F-2026-008") == 1
+    assert (
+        sent_for.count("F-2026-007") == 1
+    )  # the one of the seed: none for the refused
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_next_run_sends_a_taken_over_reminder_after_the_checked_address_is_back(
+    live_server, monkeypatch, caplog
+):
+    caplog.set_level(logging.INFO, logger="langgraph_demo")
+    call_command("seed_demo", verbosity=0)
+    client_c = Customer.objects.get(name="Client C")
+    response = manager().post(
+        reverse("admin:billing_customer_change", args=[client_c.pk]),
+        {"billing_email": CHECKED_ADDRESSES["Client C"]},
+    )
+    assert response.status_code == 302
+    run = secrets.token_hex(3)
+
+    with running_tools(monkeypatch) as tools:
+        gate = demo_gate(live_server.url + "/reststroke/", tools)
+        with running_agent(gate, run, wait_limit=0.3) as agent:
+            agent.result(timeout=30)
+
+    assert log_lines(caplog) == [
+        "Étape 1, outil billing_list_late_invoices : yes",
+        "Étape 2, outil billing_send_reminder : yes",
+        "Étape 3, outil billing_send_reminder : yes",
+        "Étape 4, outil billing_send_reminder : pending",
+        "Étape 5, outil billing_send_reminder : yes",
+    ]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_stop_while_the_agent_waits_ends_the_run_with_a_log_line(
+    live_server, monkeypatch, caplog
+):
+    caplog.set_level(logging.INFO, logger="langgraph_demo")
+    call_command("seed_demo", verbosity=0)
+    run = secrets.token_hex(3)
+
+    with (
+        running_tools(monkeypatch) as tools,
+        http_demo_gate(live_server.url + "/reststroke/", tools) as gate,
+        running_agent(gate.url, run, wait_limit=30) as agent,
+    ):
+        stop_from_inbox(waiting_reminder(run, "F-2026-008"))
+        agent.result(timeout=30)
+
+    assert log_lines(caplog) == [
+        "Étape 1, outil billing_list_late_invoices : yes",
+        "Étape 2, outil billing_send_reminder : yes",
+        GATE_REFUSAL,
+    ]
+    assert not Agent.objects.get(name=SECOND_AGENT).is_active
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_call_sent_after_a_stop_ends_the_run_with_a_log_line(
+    live_server, monkeypatch, caplog
+):
+    caplog.set_level(logging.INFO, logger="langgraph_demo")
+    call_command("seed_demo", verbosity=0)
+    waiting = Call.objects.get(agent__name=SECOND_AGENT, status=CallStatus.PENDING)
+    stopped = []
+
+    def line_then_stop(step, tool, given):
+        line = step_line(step, tool, given)
+        if not stopped:
+            stopped.append(step)
+            stop_from_inbox(waiting)
+        return line
+
+    monkeypatch.setattr(demo_main, "step_line", line_then_stop)
+
+    with running_tools(monkeypatch) as tools:
+        gate = demo_gate(live_server.url + "/reststroke/", tools)
+        with running_agent(gate, secrets.token_hex(3), wait_limit=30) as agent:
+            agent.result(timeout=30)
+
+    assert log_lines(caplog) == [
+        "Étape 1, outil billing_list_late_invoices : yes",
+        "Étape 2, outil billing_send_reminder : no, motif : agent_disabled",
+        STOPPED,
+    ]
