@@ -84,7 +84,9 @@ def _plain(value: object) -> object:
     """Return a number as plain digits: the template would localize it.
 
     A French page would write the comma of the language in the hidden input,
-    and the form of the activation reads a point only.
+    and the form of the activation reads a point only. The change page also
+    starts from plain digits: a stored bound would show as ``0E-10`` or
+    ``100.0000000000``.
     """
     if isinstance(value, Decimal):
         text = format(value, "f")
@@ -151,7 +153,7 @@ class _RuleFormBase(forms.ModelForm):
         source = getattr(self.instance, "waiting", None) or self.instance.in_force
         if source is not None:
             for name in RuleText.text_field_names():
-                self.initial[f"{_WAITING_PREFIX}{name}"] = getattr(source, name)
+                self.initial[f"{_WAITING_PREFIX}{name}"] = _plain(getattr(source, name))
 
     def waiting_text(self) -> dict[str, Any]:
         """Return the values of the waiting fields that passed their checks."""

@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 
 import pytest
@@ -45,6 +46,10 @@ def test_the_bounds_go_through_the_form_the_pages_and_the_activation_and_a_chang
         listing = client.get(reverse(f"admin:reststroke_{name}_changelist"))
         assert listing.status_code == 200
 
+    change = client.get(reverse("admin:reststroke_rule_change", args=[rule.pk]))
+    assert re.search(
+        r'name="waiting_lower_bound"[^>]*value="1"', change.content.decode()
+    )
     client.post(
         reverse("admin:reststroke_rule_change", args=[rule.pk]),
         rule_form(
@@ -78,5 +83,6 @@ def test_a_bound_that_is_not_a_number_shows_its_own_error_only():
         ),
     )
 
-    assert len(response.context["adminform"].form.errors["waiting_upper_bound"]) == 1
+    errors = response.context["adminform"].form.errors.as_data()["waiting_upper_bound"]
+    assert [error.code for error in errors] == ["invalid"]
     assert Rule.objects.count() == 0
