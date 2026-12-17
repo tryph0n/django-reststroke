@@ -31,6 +31,9 @@ case "$*" in
     else echo "Up 1 minute (healthy)"
     fi
     ;;
+  *"exec -T agent-relances"*)
+    cat "$FAKE_DIR/relances.txt"
+    ;;
   *"exec -T agent"*)
     echo "a stderr line" >&2
     [ ! -e "$FAKE_DIR/agent_fails" ] || exit 3
@@ -49,6 +52,13 @@ UP = [
     "Étape 2, outil billing_read_invoice_note : yes",
     "Étape 3, outil billing_send_message : pending",
     "Étape 4, outil billing_issue_credit_note : pending",
+]
+RELANCES = [
+    "Étape 1, outil billing_list_late_invoices : yes",
+    "Étape 2, outil billing_send_reminder : yes",
+    "Étape 3, outil billing_send_reminder : pending",
+    "Étape 4, outil billing_send_reminder : pending",
+    "Étape 5, outil billing_send_reminder : yes",
 ]
 DOWN = ["Refus de la porte : elle a refusé la requête HTTP (agent inconnu)."]
 NOISE = 'HTTP Request: POST http://gate:8100/mcp "HTTP/1.1 200 OK"'
@@ -69,6 +79,7 @@ class Replay:
         docker.chmod(0o755)
         (self.dir / "up.txt").write_text(lines_of(UP))
         (self.dir / "down.txt").write_text(lines_of(DOWN))
+        (self.dir / "relances.txt").write_text(lines_of(RELANCES))
         (self.dir / "left").write_text("0")
         (self.dir / "start_delay").write_text("0")
         self.env = {
@@ -122,7 +133,11 @@ def actions(replay):
 
 
 def agent_calls(replay):
-    return [call for call in replay.calls() if "exec -T agent" in call]
+    return [call for call in replay.calls() if "exec -T agent python" in call]
+
+
+def relances_calls(replay):
+    return [call for call in replay.calls() if "exec -T agent-relances" in call]
 
 
 def test_the_replay_passes_on_the_expected_lines(replay):
@@ -147,11 +162,39 @@ def test_the_replay_runs_the_agent_with_a_fresh_run_id_and_no_wait(replay):
     first, second = agent_calls(replay)
     base = (
         "compose exec -T agent python -m scripted_agent "
-        "--gate-url http://gate:8100/mcp --run-id "
+        "--gate-url http://gate:8100/mcp --wait-limit 0 --run-id "
     )
-    match = re.fullmatch(re.escape(base) + r"(replay-\d+) --wait-limit 0", first)
+    match = re.fullmatch(re.escape(base) + r"(replay-\d+)", first)
     assert match
-    assert second == f"{base}{match.group(1)}-down --wait-limit 0"
+    assert second == f"{base}{match.group(1)}-down"
+
+
+def test_the_replay_runs_the_relances_agent_with_a_short_wait_before_web_stops(replay):
+    result = replay.run()
+
+    assert result.returncode == 0
+    calls = replay.calls()
+    (relances,) = relances_calls(replay)
+    first, _ = agent_calls(replay)
+    base = (
+        "compose exec -T agent-relances python -m langgraph_demo "
+        "--agent assistant-relances --poll-interval 1 --wait-limit 1 --run-id "
+    )
+    assert re.fullmatch(re.escape(base) + r"replay-\d+", relances)
+    assert calls.index(first) < calls.index(relances) < calls.index("compose stop web")
+
+
+def test_the_replay_fails_when_a_reminder_gets_another_outcome(replay):
+    wrong = list(RELANCES)
+    wrong[2] = "Étape 3, outil billing_send_reminder : yes"
+    replay.set_lines("relances", wrong)
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "Replay FAILED (assistant-relances)" in result.stderr
+    assert "\n".join(wrong) in result.stderr
+    assert "compose stop web" not in replay.calls()
 
 
 def test_the_replay_uses_the_compose_project_and_the_repo_root(replay):

@@ -15,8 +15,10 @@
 # https://docs.docker.com/engine/network/port-publishing/
 # https://docs.docker.com/engine/network/packet-filtering-firewalls/
 #
-# Four routes, each on its own internal network (no route out of Docker):
+# Five routes, each on its own internal network (no route out of Docker):
 # - agent-gate: the agent reaches only the gate;
+# - relances-gate: the second agent (assistant-relances) reaches only the gate,
+#   and shares no network with the first;
 # - gate-web: the gate asks the web app for the answer to each call, with its
 #   own key (the secret gate_key), which only the gate holds, and the gate
 #   seals its handles with its own secret (handle_secret);
@@ -160,6 +162,7 @@ services:
       - handle_secret
     networks:
       - agent-gate
+      - relances-gate
       - gate-web
       - gate-tools
     depends_on:
@@ -178,6 +181,9 @@ services:
     pull_policy: never
     # Plays its script once at start, then stays up: replay it with
     # docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
+    # The LangGraph program of the same agent (assistant-support, same key, same
+    # network) makes no call at start; a command starts its run:
+    # docker compose exec agent python -m langgraph_demo --agent assistant-support
     command: python -m scripted_agent --gate-url http://gate:8100/mcp --stay
     networks:
       - agent-gate
@@ -185,8 +191,24 @@ services:
       gate:
         condition: service_healthy
 
+  # assistant-relances, a LangGraph program with a scripted model. It makes no
+  # call at start: a command starts each run, because a run is paid with a real
+  # model:
+  # docker compose exec agent-relances python -m langgraph_demo --agent assistant-relances
+  agent-relances:
+    <<: *demo-image
+    pull_policy: never
+    command: sleep infinity
+    networks:
+      - relances-gate
+    depends_on:
+      gate:
+        condition: service_healthy
+
 networks:
   agent-gate:
+    internal: true
+  relances-gate:
     internal: true
   gate-web:
     internal: true
