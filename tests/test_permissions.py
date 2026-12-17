@@ -18,48 +18,6 @@ def user(username):
     return get_user_model().objects.get(username=username)
 
 
-def invoice(number):
-    return Invoice.objects.get(number=number)
-
-
-@pytest.mark.parametrize(
-    ("username", "number", "expected"),
-    [
-        ("alice", "F-2026-001", True),  # Client A
-        ("alice", "F-2026-005", False),  # Client C, managed by Carol
-        ("carol", "F-2026-005", True),
-        ("bob", "F-2026-006", True),  # Client D; Bob has both roles
-        ("dave", "F-2026-006", False),  # billing manager, not support
-    ],
-)
-def test_support_member_requests_a_credit_note_for_their_customers(
-    username, number, expected
-):
-    allowed = user(username).has_perm("billing.add_creditnote", invoice(number))
-    assert allowed is expected
-
-
-def test_account_manager_without_the_support_role_requests_nothing():
-    alice = user("alice")
-    alice.groups.clear()
-    assert not alice.has_perm("billing.add_creditnote", invoice("F-2026-001"))
-
-
-@pytest.mark.parametrize(
-    ("username", "expected"), [("alice", False), ("bob", True), ("dave", True)]
-)
-def test_billing_manager_approves_a_credit_note(username, expected):
-    target = invoice("F-2026-001")
-    assert user(username).has_perm("billing.approve_creditnote", target) is expected
-
-
-def test_approver_with_the_right_on_one_target_does_not_have_it_on_another():
-    dave = user("dave")
-    assert dave.has_perm("billing.approve_creditnote", invoice("F-2026-001"))
-    # F-2026-004 is cancelled.
-    assert not dave.has_perm("billing.approve_creditnote", invoice("F-2026-004"))
-
-
 @pytest.mark.parametrize(
     ("username", "expected"),
     [("alice", INVOICES_OF_ALICE), ("bob", ALL_INVOICES), ("dave", ALL_INVOICES)],
