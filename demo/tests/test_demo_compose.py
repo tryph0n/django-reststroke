@@ -7,7 +7,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 KEY_VALUE = "demo-billing-key-not-a-secret"
-NEW_SERVICES = ("tools", "gate", "agent")
+NEW_SERVICES = ("tools", "gate", "agent", "agent-relances")
 
 pytestmark = pytest.mark.skipif(
     shutil.which("docker") is None, reason="docker is not installed"
@@ -77,8 +77,18 @@ def test_the_agent_shares_a_network_only_with_the_gate(config):
     assert sharing(config, "agent") == {"gate"}
 
 
+def test_the_reminder_agent_shares_a_network_only_with_the_gate(config):
+    assert sharing(config, "agent-relances") == {"gate"}
+
+
+def test_the_reminder_agent_makes_no_call_at_start(config):
+    command = config["services"]["agent-relances"]["command"]
+
+    assert "langgraph_demo" not in command
+
+
 def test_the_new_networks_are_internal(config):
-    for name in ("agent-gate", "gate-web", "gate-tools", "tools-db"):
+    for name in ("agent-gate", "relances-gate", "gate-web", "gate-tools", "tools-db"):
         assert config["networks"][name]["internal"] is True
 
 
@@ -97,7 +107,7 @@ def test_no_environment_holds_the_key_or_the_database_owner_password_for_the_too
     for name, service in config["services"].items():
         environment = service.get("environment", {})
         assert KEY_VALUE not in json.dumps(environment), name
-        if name in ("tools", "gate", "agent"):
+        if name in ("tools", "gate", "agent", "agent-relances"):
             assert owner not in json.dumps(environment), name
             assert "POSTGRES_PASSWORD" not in environment, name
             assert "POSTGRES_USER" not in environment, name

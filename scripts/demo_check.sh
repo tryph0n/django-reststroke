@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Checks the isolation of the running demo (compose.yaml): the agent reaches
-# only the gate, no container but the gate and the tools reads the key of the
+# Checks the isolation of the running demo (compose.yaml): each agent (agent
+# and agent-relances) reaches only the gate and shares no network with the
+# other agent, no container but the gate and the tools reads the key of the
 # tools, no container but the gate reads the key of the gate, and Django (web
 # and scheduler) reaches neither the tools nor a key.
 # With the sign-in override (COMPOSE_FILE=compose.yaml:compose.signin.yaml), it
@@ -70,9 +71,35 @@ run() {
   docker compose exec -T "$service" $check "$@" || status=1
 }
 
-run agent --reach gate:8100 --no-reach tools:9001 "${by_ip[@]}" \
-  --no-reach web:8000 --no-reach db:5432 "${idp_no_reach[@]}" "${by_idp_ip[@]}" \
-  --no-file "$key" --no-file "$gate_key" --no-file "$handle_secret"
+agent_checks=(--reach gate:8100 --no-reach tools:9001 "${by_ip[@]}"
+  --no-reach web:8000 --no-reach db:5432 "${idp_no_reach[@]}" "${by_idp_ip[@]}"
+  --no-file "$key" --no-file "$gate_key" --no-file "$handle_secret")
+run agent "${agent_checks[@]}"
+run agent-relances "${agent_checks[@]}"
+
+# The networks of a container, one name on each line.
+network_names() {
+  local id
+  id="$(docker compose ps -q "$1")"
+  if [ -z "$id" ]; then
+    echo "The $1 service is not running: start the demo with docker compose up -d --wait" >&2
+    exit 1
+  fi
+  docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{"\n"}}{{end}}' "$id" | sort
+}
+
+echo "== agent and agent-relances share no network"
+# Each list is read on its own: an exit in a process substitution would not stop
+# the script, so a missing service would give an empty list and "share nothing".
+agent_networks="$(network_names agent)"
+relances_networks="$(network_names agent-relances)"
+shared="$(comm -12 <(printf '%s\n' "$agent_networks") <(printf '%s\n' "$relances_networks"))"
+if [ -n "$shared" ]; then
+  echo "FAIL the agents share a network: $shared"
+  status=1
+else
+  echo "ok the agents share no network"
+fi
 run web --reach db:5432 --no-reach tools:9001 "${by_ip[@]}" \
   "${idp_no_reach[@]}" "${by_idp_ip[@]}" --no-file "$key" --no-file "$gate_key" \
   --no-file "$handle_secret"

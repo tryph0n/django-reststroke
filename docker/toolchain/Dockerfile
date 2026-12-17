@@ -6,7 +6,8 @@
 #   builds it with its build arguments and runs a command in it.
 # - demo: the image of the web, scheduler, tools, gate and agent
 #   services (with the gate extra, for the tool server, the gate and the
-#   agent); compose.yaml builds it from the repository root.
+#   agents, and the group example, for the two LangGraph agents of
+#   demo/langgraph_demo); compose.yaml builds it from the repository root.
 # The toolchain build skips the demo stage, which needs the repository root as
 # its context: this needs BuildKit, the default builder since Docker Engine 23.0.
 # To change a digest:
@@ -27,12 +28,15 @@ WORKDIR /app
 # that a change of the code reuses their layer.
 COPY .python-version pyproject.toml uv.lock ./
 RUN uv python install --no-bin --no-cache \
-    && uv sync --locked --no-dev --group demo --extra gate --no-install-project --no-cache
+    && uv sync --locked --no-dev --group demo --group example --extra gate --no-install-project --no-cache
 COPY README.md LICENSE ./
 COPY src src
-RUN uv sync --locked --no-dev --group demo --extra gate --no-editable --compile-bytecode --no-cache
+RUN uv sync --locked --no-dev --group demo --group example --extra gate --no-editable --compile-bytecode --no-cache
 COPY demo demo
+# The LangGraph example, which the two LangGraph agents of the demo import.
+COPY examples examples
 ENV PATH=/app/.venv/bin:$PATH \
+    PYTHONPATH=/app/examples \
     PYTHONUNBUFFERED=1
 USER nobody
 WORKDIR /app/demo

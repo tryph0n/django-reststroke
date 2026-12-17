@@ -1,14 +1,15 @@
 """Send a call to the gate and wait for a person, for any agent framework.
 
 Nothing here imports LangGraph or LangChain: a program that drives its own
-model, with any framework, calls ``send_call`` and gets the final answer as
-text. The module needs only FastMCP (through ``GateConnection``).
+model, with any framework, calls ``send_call`` and gets the final answer as a
+``GateAnswer``. The module needs only FastMCP (through ``GateConnection``).
 """
 
 import asyncio
 import json
 import logging
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from langgraph_agent.connection import GateConnection, is_lost
@@ -20,6 +21,24 @@ META_PREFIX = "io.github.tryph0n.reststroke/"
 
 POLL_INTERVAL_MAX = 60.0
 WAIT_LIMIT_MAX = 86400.0
+
+
+@dataclass(frozen=True)
+class GateAnswer:
+    """The final answer of a call, as the gate gave it.
+
+    Attributes:
+        text: The text of the answer: the result of the tool, or the JSON object
+            of a refusal or of a wait that ended with no decision.
+        is_error: The gate marked the answer as an error: a refusal, a wait
+            with no decision, or a tool that failed after the gate let the call
+            pass.
+        waited: The call waited for a person before this answer.
+    """
+
+    text: str
+    is_error: bool
+    waited: bool = False
 
 
 def text_of(result) -> str:
@@ -78,7 +97,7 @@ async def wait_for_decision(
     agent_key: str,
     poll_interval: float,
     wait_limit: float,
-) -> str:
+) -> GateAnswer:
     """Come back to a call that waits for a person, with no model turn.
 
     The program asks with the handle each ``poll_interval`` seconds, on a new
@@ -86,8 +105,9 @@ async def wait_for_decision(
     deadline of the handle passes, or ``wait_limit`` seconds pass.
 
     Returns:
-        The text of the final answer, or a JSON text ``{"answer": "pending",
-        "stopped": "deadline" | "wait_limit", "handle": ...}``.
+        The final answer, or an answer in error whose text is the JSON text
+        ``{"answer": "pending", "stopped": "deadline" | "wait_limit", "handle":
+        ...}``.
     """
     handle = pending.get("handle", "")
     remaining = _seconds_to(pending.get("deadline"))
@@ -98,7 +118,7 @@ async def wait_for_decision(
     while True:
         await asyncio.sleep(max(0.0, min(poll_interval, end - time.monotonic())))
         if time.monotonic() >= end:
-            return _stopped(reason, handle)
+            return GateAnswer(_stopped(reason, handle), is_error=True, waited=True)
         try:
             result = await connection.call_tool(
                 ANSWER_TOOL,
@@ -111,7 +131,7 @@ async def wait_for_decision(
             logger.info("The gate does not answer: asking again with the same handle")
             continue
         if _pending_body(result) is None:
-            return text_of(result)
+            return GateAnswer(text_of(result), result.is_error, waited=True)
 
 
 async def send_call(
@@ -127,8 +147,10 @@ async def send_call(
     evidence: str = "",
     poll_interval: float = 2.0,
     wait_limit: float = 600.0,
-) -> str:
-    """Send one call to the gate and return the text of its final answer.
+) -> GateAnswer:
+    """Send one call to the gate and return its final answer.
+
+    ``GateAnswer.is_error`` tells a result from a refusal or a tool error.
 
     The gate reads the fields below only from ``_meta``, so they are not
     arguments of the tool. A call that waits for a person is asked again with
@@ -168,4 +190,4 @@ async def send_call(
             poll_interval=poll_interval,
             wait_limit=wait_limit,
         )
-    return text_of(result)
+    return GateAnswer(text_of(result), result.is_error)

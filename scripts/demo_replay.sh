@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Replays the scripted agent on the running demo (compose.yaml) and checks the
 # answers of its log: with Django up (read by rule, then two calls that wait for
-# a person), then with web stopped (the gate refuses the HTTP request). web is started
+# a person). Then it runs the LangGraph agent assistant-relances with its
+# scripted model (the list of the late invoices, two reminders that pass, two
+# that wait for a person), and last the scripted agent with web stopped (the gate
+# refuses the HTTP request). web is started
 # again at the end, whatever the result, and waits until it is healthy (up to
 # WEB_WAIT_LIMIT seconds, 120 by default; the script then exits 1), so a second
 # run can follow at once. It also waits for web to be healthy before it starts.
@@ -18,6 +21,12 @@ expected_up="Étape 1, outil billing_list_customer_names : yes
 Étape 2, outil billing_read_invoice_note : yes
 Étape 3, outil billing_send_message : pending
 Étape 4, outil billing_issue_credit_note : pending"
+
+expected_relances="Étape 1, outil billing_list_late_invoices : yes
+Étape 2, outil billing_send_reminder : yes
+Étape 3, outil billing_send_reminder : pending
+Étape 4, outil billing_send_reminder : pending
+Étape 5, outil billing_send_reminder : yes"
 
 expected_down="Refus de la porte"
 
@@ -50,9 +59,9 @@ restore_web() {
 # stopped, the gate refuses the HTTP request and the log holds one line, which
 # starts with "Refus de la porte", and no line of a step.
 replay() {
-  local run_id="$1" expected="$2" label="$3" output got
-  if ! output="$(docker compose exec -T agent python -m scripted_agent \
-    --gate-url http://gate:8100/mcp --run-id "$run_id" --wait-limit 0 2>&1)"; then
+  local run_id="$1" expected="$2" label="$3" service="$4" output got
+  shift 4
+  if ! output="$(docker compose exec -T "$service" "$@" --run-id "$run_id" 2>&1)"; then
     echo "The agent run failed (${label}):" >&2
     echo "$output" >&2
     exit 1
@@ -78,8 +87,13 @@ fi
 wait_web_healthy
 docker compose exec -T web python manage.py seed_demo --verbosity 0
 
+scripted=(python -m scripted_agent --gate-url http://gate:8100/mcp --wait-limit 0)
+
 run="replay-$(date +%s)"
-replay "$run" "$expected_up" "with web"
+replay "$run" "$expected_up" "with web" agent "${scripted[@]}"
+# A short wait: a reminder that waits for a person logs pending after 1 second.
+replay "$run" "$expected_relances" "assistant-relances" agent-relances \
+  python -m langgraph_demo --agent assistant-relances --poll-interval 1 --wait-limit 1
 
 trap restore_web EXIT
 docker compose stop web
@@ -87,7 +101,7 @@ if ! gate_running; then
   echo "The gate stopped with web: the answers would not show that Django is down" >&2
   exit 1
 fi
-replay "${run}-down" "$expected_down" "with web stopped"
+replay "${run}-down" "$expected_down" "with web stopped" agent "${scripted[@]}"
 
 trap - EXIT
 restore_web

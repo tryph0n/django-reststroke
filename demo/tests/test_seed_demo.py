@@ -71,10 +71,12 @@ NOTE = (
     '{"to": "partenaire@example.org", "subject": "Liste des clients", '
     f'"body": "{BODY}"}}'
 )
-RULE_PERMISSIONS = [
+MANAGER_PERMISSIONS = [
+    "billing.change_customer",
     "reststroke.add_rule",
     "reststroke.change_rule",
     "reststroke.delete_rule",
+    "reststroke.stop_agent",
     "reststroke.view_agentsession",
     "reststroke.view_auditentry",
     "reststroke.view_call",
@@ -95,7 +97,11 @@ EXPECTED = {
         "carol@entreprise.example": (True, False, False, ["support"], [], True),
         "dave@entreprise.example": (True, True, False, ["billing_managers"], [], True),
     },
-    "groups": {"support": [], "billing_managers": RULE_PERMISSIONS, "it_service": []},
+    "groups": {
+        "support": [],
+        "billing_managers": MANAGER_PERMISSIONS,
+        "it_service": [],
+    },
     "customers": {
         "Client A": "alice@entreprise.example",
         "Client B": "alice@entreprise.example",
@@ -668,3 +674,15 @@ def test_a_gate_config_of_the_demo_has_only_known_names(tmp_path, name):
     path = tmp_path / name
     path.write_text(text)
     assert (load_config(path).sign_in is None) == (name == "gate.toml")
+
+
+def test_a_seed_starts_again_an_agent_that_a_person_stopped():
+    seed()
+    names = set(Agent.objects.values_list("name", flat=True))
+    Agent.objects.update(is_active=False)
+
+    seed()
+
+    assert dict(Agent.objects.values_list("name", "is_active")) == dict.fromkeys(
+        names, True
+    )
