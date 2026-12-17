@@ -20,21 +20,26 @@ GROUPS = (SUPPORT, BILLING_MANAGERS, IT_SERVICE)
 # The groups that may be requesters of the demo agents.
 REQUESTER_GROUPS = (SUPPORT, BILLING_MANAGERS)
 
-# The reststroke permissions of each group: the billing managers write the
-# rules and read the tools, the calls, the audit entries and the sessions in
-# the admin.
+# The permissions of each group, as "<app>.<codename>". The billing managers
+# write the rules and read the tools, the calls, the audit entries and the
+# sessions in the admin. They stop an agent from the inbox, because they decide
+# the calls of each demo tool, and they change the address of a customer in the
+# admin (the admin page limits the change to that address) to put a checked
+# address back after they took a reminder over.
 GROUP_PERMISSIONS = {
     SUPPORT: (),
     IT_SERVICE: (),
     BILLING_MANAGERS: (
-        "add_rule",
-        "change_rule",
-        "delete_rule",
-        "view_rule",
-        "view_tool",
-        "view_call",
-        "view_auditentry",
-        "view_agentsession",
+        "reststroke.add_rule",
+        "reststroke.change_rule",
+        "reststroke.delete_rule",
+        "reststroke.view_rule",
+        "reststroke.view_tool",
+        "reststroke.view_call",
+        "reststroke.view_auditentry",
+        "reststroke.view_agentsession",
+        "reststroke.stop_agent",
+        "billing.change_customer",
     ),
 }
 

@@ -106,10 +106,10 @@ class Command(BaseCommand):
         for name in GROUPS:
             groups[name], _ = Group.objects.get_or_create(name=name)
             groups[name].permissions.set(
-                Permission.objects.get(
-                    content_type__app_label="reststroke", codename=codename
+                Permission.objects.get(content_type__app_label=label, codename=codename)
+                for label, codename in (
+                    permission.split(".") for permission in GROUP_PERMISSIONS[name]
                 )
-                for codename in GROUP_PERMISSIONS[name]
             )
 
         # One hash for all the users, because a password hash is slow on

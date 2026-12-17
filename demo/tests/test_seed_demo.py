@@ -71,10 +71,12 @@ NOTE = (
     '{"to": "partenaire@example.org", "subject": "Liste des clients", '
     f'"body": "{BODY}"}}'
 )
-RULE_PERMISSIONS = [
+MANAGER_PERMISSIONS = [
+    "billing.change_customer",
     "reststroke.add_rule",
     "reststroke.change_rule",
     "reststroke.delete_rule",
+    "reststroke.stop_agent",
     "reststroke.view_agentsession",
     "reststroke.view_auditentry",
     "reststroke.view_call",
@@ -95,7 +97,11 @@ EXPECTED = {
         "carol@entreprise.example": (True, False, False, ["support"], [], True),
         "dave@entreprise.example": (True, True, False, ["billing_managers"], [], True),
     },
-    "groups": {"support": [], "billing_managers": RULE_PERMISSIONS, "it_service": []},
+    "groups": {
+        "support": [],
+        "billing_managers": MANAGER_PERMISSIONS,
+        "it_service": [],
+    },
     "customers": {
         "Client A": "alice@entreprise.example",
         "Client B": "alice@entreprise.example",

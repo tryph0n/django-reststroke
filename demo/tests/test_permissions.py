@@ -1,7 +1,9 @@
 import pytest
-from billing.models import Invoice
+from billing.models import Customer, Invoice
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.test import Client
+from django.urls import reverse
 
 # The invoices of the demo data (seed_demo): alice@entreprise.example manages the
 # customers A and B, carol@entreprise.example C and bob@entreprise.example D.
@@ -47,3 +49,27 @@ def test_another_support_agent_sees_no_invoice_of_a_customer_of_the_requester():
         customer__account_manager=user("alice@entreprise.example")
     ).exists()
     assert set(visible.values_list("number", flat=True)) == INVOICES_OF_CAROL
+
+
+ADMIN_FORM = {
+    "name": "Renamed",
+    "account_manager": "",
+    "billing_email": "new@client-c.example",
+}
+
+
+def test_a_billing_manager_changes_the_address_of_a_customer_and_no_other_field():
+    customer = Customer.objects.get(name="Client C")
+    before = (customer.name, customer.account_manager_id)
+    client = Client()
+    client.force_login(user("dave@entreprise.example"))
+    url = reverse("admin:billing_customer_change", args=[customer.pk])
+
+    page = client.get(url)
+    posted = client.post(url, ADMIN_FORM)
+
+    customer.refresh_from_db()
+    assert page.status_code == 200
+    assert posted.status_code == 302
+    assert customer.billing_email == "new@client-c.example"
+    assert (customer.name, customer.account_manager_id) == before
