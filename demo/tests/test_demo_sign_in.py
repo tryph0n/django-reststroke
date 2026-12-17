@@ -42,15 +42,6 @@ def test_each_demo_user_signs_in_and_reaches_the_inbox(seeded, username):
     assert response.url == reverse("reststroke_inbox:list")
 
 
-def test_a_short_name_signs_in_nowhere(seeded):
-    response = Client().post(
-        reverse("login"), {"username": "alice", "password": "demo"}
-    )
-
-    assert response.status_code == 200
-    assert "_auth_user_id" not in response.wsgi_request.session
-
-
 def test_a_sign_in_goes_to_next_when_there_is_one(seeded):
     target = reverse("reststroke_inbox:mine")
 

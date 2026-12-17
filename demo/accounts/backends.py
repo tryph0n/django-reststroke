@@ -1,9 +1,6 @@
 from typing import Any
 
-from django.contrib.auth import (
-    acheck_password_with_timing_attack_mitigation,
-    check_password_with_timing_attack_mitigation,
-)
+from asgiref.sync import sync_to_async
 from django.contrib.auth.backends import ModelBackend
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -11,11 +8,9 @@ from django.views.decorators.debug import sensitive_variables
 
 from accounts.models import User
 
-EMAIL_MAX_LENGTH = 254
-
 
 def _is_address(value: Any) -> bool:
-    if not isinstance(value, str) or not 0 < len(value) <= EMAIL_MAX_LENGTH:
+    if not isinstance(value, str) or not value:
         return False
     try:
         validate_email(value)
@@ -35,7 +30,10 @@ class EmailBackend(ModelBackend):
     It takes the place of ``ModelBackend``, which would still accept a value
     that is not an address. The permissions, ``get_user()`` and the refusal of
     an inactive account are those of ``ModelBackend``. A value that is not an
-    address, or that matches two accounts, signs nobody in.
+    address, or that matches two accounts, signs nobody in. When no account is
+    found, the password hasher runs once, as in ``ModelBackend``, so that the
+    time does not tell an unknown address from a wrong password (the helpers of
+    Django 6.1 for this are not in Django 5.2).
     """
 
     @sensitive_variables("password")
@@ -48,9 +46,10 @@ class EmailBackend(ModelBackend):
         if _is_address(username):
             matches = User._default_manager.filter(email__iexact=username)[:2]
             user = _only(list(matches))
-        if check_password_with_timing_attack_mitigation(
-            user, password
-        ) and self.user_can_authenticate(user):
+        if user is None:
+            User().set_password(password)
+            return None
+        if user.check_password(password) and self.user_can_authenticate(user):
             return user
         return None
 
@@ -64,8 +63,9 @@ class EmailBackend(ModelBackend):
         if _is_address(username):
             matches = User._default_manager.filter(email__iexact=username)[:2]
             user = _only([found async for found in matches])
-        if await acheck_password_with_timing_attack_mitigation(
-            user, password
-        ) and self.user_can_authenticate(user):
+        if user is None:
+            await sync_to_async(User().set_password, thread_sensitive=False)(password)
+            return None
+        if await user.acheck_password(password) and self.user_can_authenticate(user):
             return user
         return None
