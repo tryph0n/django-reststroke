@@ -323,39 +323,39 @@ def stop_from_inbox(call):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_a_person_forces_one_reminder_and_takes_over_another(
+def test_a_person_takes_over_the_unchecked_reminder_and_accepts_the_second_one(
     live_server, monkeypatch, caplog
 ):
     caplog.set_level(logging.INFO, logger="langgraph_demo")
     call_command("seed_demo", verbosity=0)
     run = secrets.token_hex(3)
-    before = Reminder.objects.count()
+    sent_before = sorted(Reminder.objects.values_list("invoice_id", flat=True))
 
     with running_tools(monkeypatch) as tools:
         gate = demo_gate(live_server.url + "/reststroke/", tools)
         with running_agent(gate, run, wait_limit=30) as agent:
-            decide(waiting_reminder(run, "F-2026-008"), "accept")
             decide(
-                waiting_reminder(run, "F-2026-007"),
+                waiting_reminder(run, "F-2026-008"),
                 "refuse",
                 reason="je m'en occupe",
             )
+            decide(waiting_reminder(run, "F-2026-007"), "accept")
             agent.result(timeout=30)
 
     assert log_lines(caplog) == [
         "Étape 1, outil billing_list_late_invoices : yes",
         "Étape 2, outil billing_send_reminder : yes",
-        "Étape 3, outil billing_send_reminder : yes, après l'accord d'une personne",
-        "Étape 4, outil billing_send_reminder : no, motif : je m'en occupe",
+        "Étape 3, outil billing_send_reminder : no, motif : je m'en occupe",
+        "Étape 4, outil billing_send_reminder : yes, après l'accord d'une personne",
         "Étape 5, outil billing_send_reminder : yes",
     ]
-    # F-2026-010 and F-2026-009 passed, and F-2026-008 went out after the accept.
-    assert Reminder.objects.count() == before + 3
-    sent_for = sorted(Reminder.objects.values_list("invoice_id", flat=True))
-    assert sent_for.count("F-2026-008") == 1
-    assert (
-        sent_for.count("F-2026-007") == 1
-    )  # the one of the seed: none for the refused
+    sent_after = sorted(Reminder.objects.values_list("invoice_id", flat=True))
+    # F-2026-010 and F-2026-009 passed, F-2026-007 went out after the accept,
+    # and nothing went out for the refused F-2026-008.
+    assert sent_after == sorted(
+        [*sent_before, "F-2026-010", "F-2026-007", "F-2026-009"]
+    )
+    assert "F-2026-008" not in sent_after
 
 
 @pytest.mark.django_db(transaction=True)
@@ -402,11 +402,20 @@ def test_a_stop_while_the_agent_waits_ends_the_run_with_a_log_line(
         stop_from_inbox(waiting_reminder(run, "F-2026-008"))
         agent.result(timeout=30)
 
-    assert log_lines(caplog) == [
+    # The poll that follows the stop gets the HTTP refusal of the gate, or the
+    # stored refusal of the waiting call when it was already in flight.
+    lines = log_lines(caplog)
+    assert lines[:2] == [
         "Étape 1, outil billing_list_late_invoices : yes",
         "Étape 2, outil billing_send_reminder : yes",
-        GATE_REFUSAL,
     ]
+    assert lines[2:] in (
+        [GATE_REFUSAL],
+        [
+            "Étape 3, outil billing_send_reminder : no, motif : agent_disabled",
+            STOPPED,
+        ],
+    )
     assert not Agent.objects.get(name=SECOND_AGENT).is_active
 
 
