@@ -333,3 +333,27 @@ def test_the_state_of_a_rule_that_has_ended_keeps_the_mark_of_a_waiting_change(
         "{state}, a change waits"
     ).format(state=gettext("Ended"))
 
+
+def test_the_rule_list_shows_the_state_of_each_rule_today(tool, monkeypatch):
+    at(monkeypatch, datetime(2026, 7, 11, 12, tzinfo=UTC))
+    rule_in_force(tool, ACCEPT, end_date=date(2026, 7, 10))
+    reader = make_writer("reader", tool)
+
+    page = reader.get(reverse("admin:reststroke_rule_changelist")).text
+
+    assert gettext("Ended") in page
+
+
+@pytest.mark.parametrize("name", ["daily_budget", "start_date", "end_date"])
+def test_the_help_text_of_a_day_field_names_the_time_zone_of_the_project(
+    tool, settings, name
+):
+    settings.TIME_ZONE = "Asia/Tokyo"
+    writer = make_writer("writer", tool)
+
+    response = writer.get(reverse("admin:reststroke_rule_add"))
+
+    form = response.context["adminform"].form
+    assert "Asia/Tokyo" in str(form[f"waiting_{name}"].help_text)
+    assert "Asia/Tokyo" in response.text
+    assert "Asia/Tokyo" not in str(form["waiting_effect"].help_text)
