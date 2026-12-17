@@ -75,10 +75,7 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
 
 def _in_dates(rule: Rule, today: date) -> bool:
     """Return whether ``today`` is between the dates of the rule, both included."""
-    text = rule.in_force
-    return (text.start_date is None or text.start_date <= today) and (
-        text.end_date is None or today <= text.end_date
-    )
+    return rule.in_force.dates_state(today) is None
 
 
 def _decides(rule: Rule, today: date) -> bool:

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 15:43+0000\n"
+"POT-Creation-Date: 2026-12-17 10:31+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -83,6 +83,10 @@ msgstr "Oui"
 
 msgid "No"
 msgstr "Non"
+
+#, python-brace-format
+msgid "The time zone of the project is {zone}."
+msgstr "Le fuseau horaire du projet est {zone}."
 
 #, python-brace-format
 msgid "{field} in force"
@@ -553,10 +557,10 @@ msgstr "budget quotidien"
 
 msgid ""
 "Leave empty for no limit. Past this number of calls accepted by this rule "
-"since midnight (time zone of the host), each call waits for a person."
+"since midnight (time zone of the project), each call waits for a person."
 msgstr ""
 "Laisser vide pour aucune limite. Au-delà de ce nombre d'appels acceptés par "
-"cette règle depuis minuit (fuseau horaire de l'hôte), chaque appel attend "
+"cette règle depuis minuit (fuseau horaire du projet), chaque appel attend "
 "une personne."
 
 msgid "start date"
@@ -564,20 +568,20 @@ msgstr "date de début"
 
 msgid ""
 "Leave empty for no start. The rule has no effect before this day. The day is "
-"a day of the time zone of the host, and it is included."
+"a day of the time zone of the project, and it is included."
 msgstr ""
 "Laisser vide pour aucun début. La règle n'a aucun effet avant ce jour. Le "
-"jour est un jour du fuseau horaire de l'hôte, et il est inclus."
+"jour est un jour du fuseau horaire du projet, et il est inclus."
 
 msgid "end date"
 msgstr "date de fin"
 
 msgid ""
 "Leave empty for no end. The rule has no effect after this day. The day is a "
-"day of the time zone of the host, and it is included."
+"day of the time zone of the project, and it is included."
 msgstr ""
 "Laisser vide pour aucune fin. La règle n'a aucun effet après ce jour. Le "
-"jour est un jour du fuseau horaire de l'hôte, et il est inclus."
+"jour est un jour du fuseau horaire du projet, et il est inclus."
 
 msgid "mode"
 msgstr "mode"
@@ -642,11 +646,21 @@ msgstr "règles"
 msgid "Waits for activation"
 msgstr "Attend l'activation"
 
-msgid "Active, a change waits"
-msgstr "Active, une modification attend"
+msgid "Ended"
+msgstr "Terminée"
+
+msgid "Not yet in force"
+msgstr "Pas encore en vigueur"
+
+msgid "In observation"
+msgstr "En observation"
 
 msgid "Active"
 msgstr "Active"
+
+#, python-brace-format
+msgid "{state}, a change waits"
+msgstr "{state}, une modification attend"
 
 msgid "person who activated"
 msgstr "personne qui a activé"
@@ -898,6 +912,10 @@ msgid "rule %(rule)s"
 msgstr "règle %(rule)s"
 
 #, python-format
+msgid "rule %(rule)s, version %(version)s"
+msgstr "règle %(rule)s, version %(version)s"
+
+#, python-format
 msgid "%(name)s (you)"
 msgstr "%(name)s (vous)"
 
@@ -1112,10 +1130,6 @@ msgstr "Le dernier jour est trop tardif."
 msgid "The first day is after the last day."
 msgstr "Le premier jour est après le dernier jour."
 
-#, python-format
-msgid "rule %(rule)s, version %(version)s"
-msgstr "règle %(rule)s, version %(version)s"
-
 msgctxt "call status"
 msgid "Pending"
 msgstr "En attente"
@@ -1327,6 +1341,9 @@ msgstr ""
 msgid "Older calls of this session are not shown."
 msgstr "Les appels plus anciens de cette session ne sont pas affichés."
 
+msgid "decided by"
+msgstr "décidé par"
+
 #, python-format
 msgid "requester %(requester)s"
 msgstr "demandeur %(requester)s"
@@ -1455,9 +1472,6 @@ msgid "The calls to this tool, newest first, and what decided them."
 msgstr ""
 "Les appels à cet outil, du plus récent au plus ancien, et ce qui les a "
 "décidés."
-
-msgid "decided by"
-msgstr "décidé par"
 
 msgid "No call to this tool yet."
 msgstr "Aucun appel à cet outil pour l’instant."
