@@ -129,7 +129,7 @@ uv run --locked --env-file .env pytest demo/tests
 uv run --locked prek run --all-files
 ```
 
-Output: `<n> passed` for each of the two test runs, then `Passed` per check. The first run tests reststroke (`tests/`). The second runs the tests of the demo (`demo/tests/`) on the settings of the demo: one pytest process configures Django once, so the two runs are separate, each with its own configuration (`demo/tests/pytest.toml` for the demo). The CI runs both in each cell of its test matrix.
+Output: `<n> passed` for each of the two test runs, then `Passed` per check. The first run tests reststroke (`tests/`) on its own settings and its own user model (`tests/testproject/`), which do not use the demo. The second runs the tests of the demo (`demo/tests/`) on the settings of the demo: one pytest process configures Django once, so the two runs are separate, each with its own configuration (`demo/tests/pytest.toml` for the demo). The CI runs both in each cell of its test matrix.
 
 - The first run is slower: it builds a Docker image.
 - After a new migration, run `uv run --locked ruff format` once.
