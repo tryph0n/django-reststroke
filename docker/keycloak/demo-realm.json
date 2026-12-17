@@ -6,52 +6,52 @@
   "registrationAllowed": false,
   "users": [
     {
-      "username": "alice",
+      "username": "alice@entreprise.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Alice",
       "lastName": "Demo",
-      "email": "alice@example.org",
+      "email": "alice@entreprise.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     },
     {
-      "username": "bob",
+      "username": "bob@entreprise.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Bob",
       "lastName": "Demo",
-      "email": "bob@example.org",
+      "email": "bob@entreprise.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     },
     {
-      "username": "carol",
+      "username": "carol@entreprise.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Carol",
       "lastName": "Demo",
-      "email": "carol@example.org",
+      "email": "carol@entreprise.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     },
     {
-      "username": "dave",
+      "username": "dave@entreprise.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Dave",
       "lastName": "Demo",
-      "email": "dave@example.org",
+      "email": "dave@entreprise.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     },
     {
-      "username": "eve",
+      "username": "eve@entreprise.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Eve",
       "lastName": "Demo",
-      "email": "eve@example.org",
+      "email": "eve@entreprise.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     }
