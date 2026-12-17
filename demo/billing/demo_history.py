@@ -33,8 +33,9 @@ RENEWED_RULE_TOOL = "read_invoice_note"
 
 # Requester, tool, arguments, the decision of a person on the call (the person,
 # the outcome and the reason) or None. The rules answer the others: a read of a
-# note is accepted, a list of names that asks for "contacts" is refused, a call
-# to the credit note tool or to send_message waits. The first lines are the
+# note is accepted, a list of names that asks for "contacts" is refused, a
+# credit note of at most 20.00 is accepted, a credit note above 20.00 or a call
+# to send_message waits. The first lines are the
 # oldest.
 HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...] = (
     ("alice@entreprise.example", "read_invoice_note", {"invoice": "F-2026-002"}, None),
@@ -85,6 +86,16 @@ HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
             "invoice": "F-2026-001",
             "amount": "30.00",
             "reason": "Retard de livraison de trois jours.",
+        },
+        None,
+    ),
+    (
+        "carol@entreprise.example",
+        "issue_credit_note",
+        {
+            "invoice": "F-2026-005",
+            "amount": "15.00",
+            "reason": "Emballage abîmé.",
         },
         None,
     ),
