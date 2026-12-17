@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # The key of the demo agent, which the seed of the demo gives it. It is not a
 # secret: the demo runs only on this machine.
 AGENT_KEY = "demo-agent-key-not-a-secret"
-REQUESTER = "alice"
+REQUESTER = "alice@entreprise.example"
 REQUESTER_MESSAGE = (
     "Le client se plaint d'une livraison en retard sur la facture F-2026-001 : "
     "propose un avoir."

@@ -58,7 +58,7 @@ def waiting_call(run, tool_name, timeout=15):
 
 
 def decide_as_bob(call, outcome, reason=""):
-    bob = get_user_model().objects.get(username="bob")
+    bob = get_user_model().objects.get(email="bob@entreprise.example")
     decide(call, bob, outcome, reason, fingerprint=call.compute_fingerprint())
 
 
@@ -73,7 +73,7 @@ def test_the_agent_plays_the_four_steps_and_waits_for_bob(
                 run_agent(
                     gate,
                     agent_key=AGENT_KEY,
-                    requester="alice",
+                    requester="alice@entreprise.example",
                     run_id=run,
                     poll_interval=0.05,
                 )

@@ -21,7 +21,7 @@ DEMO_DIR = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def invoice():
-    user = person("alice", password="x")
+    user = person("alice@entreprise.example", password="x")
     customer = Customer.objects.create(name="Client A", account_manager=user)
     Customer.objects.create(name="Alpha", account_manager=user)
     return Invoice.objects.create(
@@ -142,7 +142,7 @@ def test_a_too_large_amount_names_the_bound(server, invoice, amount):
 
 
 def test_an_invoice_number_of_20_characters_gets_its_credit_note(server):
-    user = person("alice", password="x")
+    user = person("alice@entreprise.example", password="x")
     customer = Customer.objects.create(name="Client A", account_manager=user)
     number = "F" * 20
     Invoice.objects.create(
@@ -198,7 +198,7 @@ def test_send_message_only_writes_a_log(server, invoice, caplog):
         "UPDATE billing_invoice SET notes = ''",
         "SELECT amount FROM billing_invoice",
         "SELECT reason FROM billing_creditnote",
-        "SELECT username FROM accounts_user",
+        "SELECT email FROM accounts_user",
     ],
 )
 def test_the_account_reads_and_writes_only_what_the_tools_need(

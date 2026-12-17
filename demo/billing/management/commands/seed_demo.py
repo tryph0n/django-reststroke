@@ -16,7 +16,6 @@ from billing.demo_data import (
     AGENT_KEY,
     AGENT_PURPOSE,
     CALLERS_GROUP,
-    COMPANY_DOMAIN,
     CUSTOMERS,
     GROUP_PERMISSIONS,
     GROUPS,
@@ -35,6 +34,7 @@ from billing.demo_data import (
     TOOL_KINDS,
     TOOLS,
     USERS,
+    address,
 )
 from billing.demo_history import write_history
 from billing.models import Customer, Invoice
@@ -120,10 +120,9 @@ class Command(BaseCommand):
             # superuser has every permission, so the scenarios would not check
             # its rights.
             user, _ = get_user_model().objects.update_or_create(
-                username=username,
+                email=address(username),
                 defaults={
                     "password": password,
-                    "email": f"{username}{COMPANY_DOMAIN}",
                     "is_active": True,
                     "is_staff": username in STAFF,
                     "is_superuser": False,

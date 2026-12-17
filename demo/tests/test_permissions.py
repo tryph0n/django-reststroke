@@ -15,7 +15,7 @@ def demo_data(db):
 
 
 def user(username):
-    return get_user_model().objects.get(username=username)
+    return get_user_model().objects.get(email=f"{username}@entreprise.example")
 
 
 @pytest.mark.parametrize(

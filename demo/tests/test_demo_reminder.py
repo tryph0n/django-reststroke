@@ -58,9 +58,9 @@ def test_the_reminder_goes_to_each_decider_with_the_link_and_the_deadline(
     waiting_call, remind
 ):
     tool = waiting_call.tool
-    bob = person("bob", tool, email="bob@entreprise.example")
-    dave = person("dave", tool, email="dave@entreprise.example")
-    person("no-address", tool)
+    bob = person("bob@entreprise.example", tool)
+    dave = person("dave@entreprise.example", tool)
+    person("", tool)
 
     remind()
 

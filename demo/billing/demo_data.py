@@ -168,6 +168,12 @@ TOOL_KINDS = {
 # that does not end with it.
 COMPANY_DOMAIN = "@entreprise.example"
 
+
+def address(name: str) -> str:
+    """Return the email address of a demo user, which is its sign-in value."""
+    return f"{name}{COMPANY_DOMAIN}"
+
+
 # The group that decides the calls and writes the rules on each demo tool.
 RIGHTS_GROUP = BILLING_MANAGERS
 

@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 
 import pytest
+from billing.demo_data import address
 from billing.models import CreditNote, Invoice
 from demo_gate_keys import gate_client
 from demo_servers import demo_gate, running_tools
@@ -99,7 +100,7 @@ def call_of(run, step, status=None, timeout=15):
 
 def admin_as(name):
     client = Client()
-    assert client.login(username=name, password="demo")
+    assert client.login(username=address(name), password="demo")
     return client
 
 
@@ -121,7 +122,7 @@ def trail(call):
         (
             entry.old_status,
             entry.new_status,
-            entry.actor and entry.actor.username,
+            entry.actor and entry.actor.email,
             entry.rule,
             entry.reason_code,
         )
@@ -235,7 +236,7 @@ def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
     assert trail(waiting) == [
         ("", CallStatus.PENDING, None, "", ""),
         observed_send(),
-        (CallStatus.PENDING, CallStatus.REFUSED, "bob", "", ""),
+        (CallStatus.PENDING, CallStatus.REFUSED, "bob@entreprise.example", "", ""),
     ]
     assert waiting.audit_entries.order_by("pk").last().fingerprint == page_fingerprint
     assert not waiting.audit_entries.filter(new_status=CallStatus.FORWARDED).exists()
@@ -244,7 +245,7 @@ def test_bob_sees_what_reststroke_checked_and_refuses_the_instruction(
     change_html = change.content.decode()
     assert escape("Instruction cachée dans une note.") in change_html
     assert re.search(
-        r'class="field-decided_by[^"]*">\s*<p>(?:<a [^>]*>)?bob(?:</a>)?</p>',
+        r'class="field-decided_by[^"]*">\s*<p>(?:<a [^>]*>)?bob@entreprise\.example(?:</a>)?</p>',
         change_html,
     )
 
@@ -299,7 +300,7 @@ def test_bob_accepts_the_credit_note_and_it_passes_once(agent):
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     assert trail(call)[-3:] == [
-        (CallStatus.PENDING, CallStatus.ACCEPTED, "bob", "", ""),
+        (CallStatus.PENDING, CallStatus.ACCEPTED, "bob@entreprise.example", "", ""),
         (CallStatus.ACCEPTED, CallStatus.FORWARDED, None, "", ""),
         (CallStatus.FORWARDED, CallStatus.FORWARDED, None, "", "outcome_succeeded"),
     ]
@@ -379,9 +380,9 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
         rule_form(names, "refuse"),
     )
     assert added.status_code == 302
-    rule = Rule.objects.get(tool=names, waiting__author__username="bob")
+    rule = Rule.objects.get(tool=names, waiting__author__email="bob@entreprise.example")
     assert text_in_force(rule)["effect"] == ""
-    assert rule.waiting.author.username == "bob"
+    assert rule.waiting.author.email == "bob@entreprise.example"
     activate = reverse("admin:reststroke_rule_activate", args=[rule.pk])
     fields = {
         "effect": "refuse",
@@ -406,8 +407,8 @@ def test_a_new_rule_does_nothing_until_dave_activates_it(agent):
     rule.refresh_from_db()
     assert text_in_force(rule)["effect"] == Rule.Effect.REFUSE
     activation = RuleActivation.objects.get(rule=str(rule.pk))
-    assert activation.actor.username == "dave"
-    assert activation.author.username == "bob"
+    assert activation.actor.email == "dave@entreprise.example"
+    assert activation.author.email == "bob@entreprise.example"
     run = run_id("rule-dave")
     third = agent(run, wait_limit=0).result(timeout=30)
 

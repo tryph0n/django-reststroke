@@ -2,6 +2,7 @@ import re
 
 import django
 import pytest
+from billing.demo_data import address
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
@@ -24,9 +25,10 @@ def seeded():
     call_command("seed_demo", verbosity=0)
 
 
-def sign_in(client, username, **extra):
+def sign_in(client, name, **extra):
     return client.post(
-        reverse("login"), {"username": username, "password": "demo", **extra}
+        reverse("login"),
+        {"username": address(name), "password": "demo", **extra},
     )
 
 
@@ -40,6 +42,15 @@ def test_each_demo_user_signs_in_and_reaches_the_inbox(seeded, username):
     assert response.url == reverse("reststroke_inbox:list")
 
 
+def test_a_short_name_signs_in_nowhere(seeded):
+    response = Client().post(
+        reverse("login"), {"username": "alice", "password": "demo"}
+    )
+
+    assert response.status_code == 200
+    assert "_auth_user_id" not in response.wsgi_request.session
+
+
 def test_a_sign_in_goes_to_next_when_there_is_one(seeded):
     target = reverse("reststroke_inbox:mine")
 
@@ -49,7 +60,9 @@ def test_a_sign_in_goes_to_next_when_there_is_one(seeded):
 
 
 def test_a_wrong_password_shows_the_form_again(seeded):
-    response = Client().post(reverse("login"), {"username": "alice", "password": "x"})
+    response = Client().post(
+        reverse("login"), {"username": address("alice"), "password": "x"}
+    )
 
     assert response.status_code == 200
     assert "_auth_user_id" not in response.wsgi_request.session
@@ -105,7 +118,7 @@ def test_the_staff_users_keep_the_admin_login(seeded):
 def test_bob_sees_the_audit_entries_on_the_admin_page_of_a_call(seeded):
     call = receive_call(
         agent_key=script.AGENT_KEY,
-        requester="alice",
+        requester="alice@entreprise.example",
         server="billing",
         tool="send_message",
         session_reference="session-1",

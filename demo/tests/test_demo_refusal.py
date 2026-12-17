@@ -54,9 +54,9 @@ def test_the_expiry_goes_to_each_decider_with_the_link_and_the_deadline(
     late_call, expire
 ):
     tool = late_call.tool
-    bob = person("bob", tool, email="bob@entreprise.example")
-    dave = person("dave", tool, email="dave@entreprise.example")
-    person("no-address", tool)
+    bob = person("bob@entreprise.example", tool)
+    dave = person("dave@entreprise.example", tool)
+    person("", tool)
     deadline = late_call.deadline
 
     expire()
@@ -82,7 +82,7 @@ def test_an_expiry_with_no_decider_goes_to_the_demo_recipients(late_call, expire
 def test_a_refusal_that_is_not_the_deadline_sends_no_email(
     late_call, django_capture_on_commit_callbacks
 ):
-    person("bob", late_call.tool, email="bob@entreprise.example")
+    person("bob@entreprise.example", late_call.tool)
     mail.outbox.clear()
 
     with django_capture_on_commit_callbacks(execute=True):

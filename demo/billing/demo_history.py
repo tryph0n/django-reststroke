@@ -16,6 +16,7 @@ from billing.demo_data import (
     SECOND_AGENT,
     SECOND_AGENT_KEY,
     SECOND_AGENT_MISSING_TOOL,
+    address,
 )
 from reststroke.calls.arrivals import receive_call
 from reststroke.calls.decisions import decide
@@ -97,11 +98,11 @@ def write_history() -> int:
 def _write_first_agent_history() -> int:
     if _has_call(AGENT):
         return 0
-    people = {user.username: user for user in get_user_model().objects.all()}
+    people = {user.email: user for user in get_user_model().objects.all()}
     for number, (requester, tool, arguments, decision) in enumerate(HISTORY, 1):
         call = receive_call(
             agent_key=AGENT_KEY,
-            requester=requester,
+            requester=address(requester),
             server="billing",
             tool=tool,
             session_reference=HISTORY_SESSION,
@@ -114,12 +115,12 @@ def _write_first_agent_history() -> int:
             person, outcome, reason = decision
             decide(
                 call,
-                people[person],
+                people[address(person)],
                 outcome,
                 reason,
                 fingerprint=call.compute_fingerprint(),
             )
-    _renew_rule(people["bob"], people["dave"])
+    _renew_rule(people[address("bob")], people[address("dave")])
     return len(HISTORY)
 
 
@@ -134,7 +135,7 @@ def _write_second_agent_call() -> int:
         return 0
     receive_call(
         agent_key=SECOND_AGENT_KEY,
-        requester="alice",
+        requester=address("alice"),
         server="billing",
         tool=SECOND_AGENT_MISSING_TOOL,
         session_reference=HISTORY_SESSION,

@@ -3,6 +3,7 @@ import re
 
 import pytest
 from billing.demo_data import AGENT_KEY as DEMO_AGENT_KEY
+from billing.demo_data import address
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
 from django.contrib.auth import get_user_model
@@ -67,7 +68,7 @@ def arrive(gate):
     def arrive(tool, arguments):
         body = {
             "agent_key": DEMO_AGENT_KEY,
-            "requester": "alice",
+            "requester": "alice@entreprise.example",
             "server": "billing",
             "tool": tool,
             "arguments": arguments,
@@ -84,7 +85,7 @@ def arrive(gate):
 
 
 def user(name):
-    return get_user_model().objects.get(username=name)
+    return get_user_model().objects.get(email=address(name))
 
 
 def demo_decisions():
@@ -307,7 +308,7 @@ def test_bob_accepts_a_credit_note_in_the_admin_and_it_passes_once(arrive, gate)
     login_url = reverse("admin:login")
     for name in ("alice", "carol"):
         outsider = Client()
-        assert outsider.login(username=name, password="demo")
+        assert outsider.login(username=address(name), password="demo")
         for response in (
             outsider.get(accept_url),
             outsider.post(accept_url, {"fingerprint": call.fingerprint}),
@@ -319,7 +320,7 @@ def test_bob_accepts_a_credit_note_in_the_admin_and_it_passes_once(arrive, gate)
     assert not call.decisions.exists()
 
     admin = Client()
-    assert admin.login(username="bob", password="demo")
+    assert admin.login(username="bob@entreprise.example", password="demo")
     change_page = admin.get(reverse("admin:reststroke_call_change", args=[call.pk]))
     buttons = change_page.content.decode()
     assert f'<a href="{accept_url}">Accepter</a>' in buttons
@@ -332,7 +333,7 @@ def test_bob_accepts_a_credit_note_in_the_admin_and_it_passes_once(arrive, gate)
         json.dumps(CREDIT_NOTE, ensure_ascii=False, indent=2, sort_keys=True)
     )
     assert shown in html
-    for text in ("billing", "issue_credit_note", "alice"):
+    for text in ("billing", "issue_credit_note", "alice@entreprise.example"):
         assert f"<td>{text}</td>" in html
     hidden = re.search(r'name="fingerprint" value="([^"]*)"', html)
     assert hidden.group(1) == call.compute_fingerprint()
@@ -375,7 +376,7 @@ def forward(gate, call):
 def set_right(name, right, held):
     """Give back or take away the group ``right``, or the active flag."""
     if right == "active":
-        get_user_model().objects.filter(username=name).update(is_active=held)
+        get_user_model().objects.filter(email=address(name)).update(is_active=held)
     elif held:
         user(name).groups.add(Group.objects.get(name=right))
     else:
