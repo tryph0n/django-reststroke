@@ -30,7 +30,7 @@ class RuleText(models.Model):
     It needs an argument name and at least one text, no text is empty, its
     ``value`` is empty and it cannot have the effect "accept". The comparisons
     "at most", "at least" and "between" (#587) cover the calls whose argument is
-    a number, or a text of digits, that is not above ``upper_bound``, not below
+    a number, or a text of digits with no leading zero, that is not above ``upper_bound``, not below
     ``lower_bound``, or between them. A bound counts as inside the range.
     Each of these comparisons needs an argument name and the bounds that it
     uses, and has no value, no texts and no "does not match"; only "between"

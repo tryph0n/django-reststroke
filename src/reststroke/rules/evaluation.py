@@ -54,14 +54,15 @@ class _Result:
 _ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
-_NUMBER_TEXT = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+_NUMBER_TEXT = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?")
 
 
 def _number(value: object) -> Decimal | None:
     """Return the number that an argument holds, or None when it holds none.
 
     A number is a JSON integer or float (not a boolean), or a text of an
-    optional ``-``, ASCII digits and an optional ``.`` with ASCII digits.
+    optional ``-``, ASCII digits with no leading zero (``"010"`` is 10 here and
+    8 for a tool that reads octal) and an optional ``.`` with ASCII digits.
     ``Decimal()`` alone also reads spaces, ``_``, ``+``, an exponent, other
     digits, ``NaN`` and ``Infinity``, so it does not decide the form. A float is
     read through its shortest text, so ``0.1`` equals the text ``"0.1"``:

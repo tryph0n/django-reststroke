@@ -18,6 +18,8 @@ AT_LEAST = Rule.Comparison.AT_LEAST
 BETWEEN = Rule.Comparison.BETWEEN
 FAILED = "rule_evaluation_failed"
 ONE = Decimal(1)
+ZERO = Decimal(0)
+MINUS_ONE = Decimal(-1)
 TEN = Decimal(10)
 TENTH = Decimal("0.1")
 THREE_TENTHS = Decimal("0.3")
@@ -79,6 +81,13 @@ def answer(comparison, lower, upper, arguments):
         pytest.param(BETWEEN, ONE, TEN, "5e0", "failure", id="an exponent"),
         pytest.param(BETWEEN, ONE, TEN, "٥", "failure", id="a digit not ASCII"),
         pytest.param(BETWEEN, ONE, TEN, "5\n", "failure", id="a final newline"),
+        pytest.param(BETWEEN, ONE, TEN, "010", "failure", id="a leading zero"),
+        pytest.param(BETWEEN, ONE, TEN, "-01", "failure", id="a leading zero, minus"),
+        pytest.param(
+            BETWEEN, ONE, TEN, "00.5", "failure", id="two zeros before the point"
+        ),
+        pytest.param(BETWEEN, ZERO, TEN, "0", "match", id="zero"),
+        pytest.param(BETWEEN, MINUS_ONE, ONE, "-0.5", "match", id="minus a half"),
         pytest.param(
             BETWEEN, ONE, TEN, ".5", "failure", id="no digit before the point"
         ),
