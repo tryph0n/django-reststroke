@@ -1,6 +1,5 @@
 """The answer of the rules of a tool to a call that arrives."""
 
-import math
 import re
 import string
 from collections.abc import Collection, Sequence
@@ -73,7 +72,7 @@ def _number(value: object) -> Decimal | None:
     if isinstance(value, int):
         return Decimal(value)
     if isinstance(value, float):
-        return Decimal(repr(value)) if math.isfinite(value) else None
+        return Decimal(repr(value))
     if isinstance(value, str) and _NUMBER_TEXT.fullmatch(value):
         return Decimal(value)
     return None

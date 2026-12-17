@@ -89,7 +89,8 @@ class RuleText(models.Model):
         blank=True,
         help_text=_(
             "The rule covers a call whose argument is this exact text. Leave it "
-            'empty for the comparison "ends with", which uses the texts.'
+            'empty for the other comparisons: "ends with" uses the texts, and the '
+            "comparisons with bounds use the bounds."
         ),
     )
     comparison = models.CharField(
@@ -98,8 +99,8 @@ class RuleText(models.Model):
         choices=Comparison.choices,
         default=Comparison.EXACT,
         help_text=_(
-            "How the rule compares the argument: with the argument value, or with "
-            "the texts."
+            "How the rule compares the argument: with the argument value, with the "
+            "texts, or with a lower or an upper bound."
         ),
     )
     negated = models.BooleanField(
@@ -338,8 +339,9 @@ class Rule(models.Model):
     person. An empty argument covers every call to the tool. Else the rule
     covers the calls whose argument has this name and exactly this text, or,
     with the comparison "ends with" (#359), the calls whose argument ends with
-    one of its texts (or with none of them, when it is negated); see
-    ``RuleText``. An
+    one of its texts (or with none of them, when it is negated), or, with
+    "at most", "at least" or "between" (#587), the calls whose argument is a
+    number inside the bounds; see ``RuleText``. An
     "accept" rule may have a daily budget: past it, each call waits for a
     person. A rule may have a start date and an end date (#193): outside them
     it has no effect. Both dates are included, and a day is a day of the

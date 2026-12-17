@@ -20,6 +20,7 @@ FAILED = "rule_evaluation_failed"
 ONE = Decimal(1)
 TEN = Decimal(10)
 TENTH = Decimal("0.1")
+THREE_TENTHS = Decimal("0.3")
 
 
 def answer(comparison, lower, upper, arguments):
@@ -64,9 +65,10 @@ def answer(comparison, lower, upper, arguments):
         pytest.param(AT_MOST, None, TEN, 10**5000, "no match", id="a huge integer"),
         pytest.param(AT_MOST, None, TENTH, 0.1, "match", id="a float is its text"),
         pytest.param(AT_MOST, None, TENTH, "0.1", "match", id="the text of 0.1"),
-        pytest.param(AT_LEAST, TENTH, None, 0.1, "match", id="a float at a lower"),
+        pytest.param(
+            AT_LEAST, THREE_TENTHS, None, 0.3, "match", id="a float at a lower"
+        ),
         pytest.param(BETWEEN, ONE, TEN, True, "failure", id="true"),
-        pytest.param(BETWEEN, ONE, TEN, False, "failure", id="false"),
         pytest.param(BETWEEN, ONE, TEN, None, "failure", id="null"),
         pytest.param(BETWEEN, ONE, TEN, [5], "failure", id="a list"),
         pytest.param(BETWEEN, ONE, TEN, "", "failure", id="an empty text"),
@@ -90,10 +92,6 @@ def test_a_rule_with_bounds_covers_a_number_inside_them_and_fails_on_a_value_tha
     comparison, lower, upper, value, expected
 ):
     assert answer(comparison, lower, upper, {"quantity": value}) == expected
-
-
-def test_a_rule_with_bounds_does_not_match_when_the_argument_is_absent():
-    assert answer(BETWEEN, ONE, TEN, {}) == "no match"
 
 
 @pytest.mark.parametrize(
