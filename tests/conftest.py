@@ -15,15 +15,15 @@ def admin_user(db):
 
 @pytest.fixture
 def gate():
-    """A client of the routes of reststroke, with the key of the demo gate."""
+    """A client of the routes of reststroke, with the key of the test gate."""
     return gate_client(enforce_csrf_checks=True)
 
 
 @pytest.fixture(autouse=True)
 def _fast_password_hasher(settings):
-    """Hash test passwords with MD5, not with the slow hasher of the demo settings.
+    """Hash test passwords with MD5, not with the default slow hasher.
 
-    The demo settings keep their hasher. The change of the setting clears the
+    The settings keep the default hasher. The change of the setting clears the
     hasher cache of Django, and the ``settings`` fixture undoes it after each test.
     """
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

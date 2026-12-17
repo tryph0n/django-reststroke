@@ -141,9 +141,9 @@ convention = "google"
 "src/reststroke/gate/**" = ["TID251"]
 
 [tool.pytest]
-DJANGO_SETTINGS_MODULE = "config.settings"
+DJANGO_SETTINGS_MODULE = "testproject.settings"
 django_find_project = false
-pythonpath = ["demo", "examples"]
+pythonpath = ["tests"]
 testpaths = ["tests"]
 strict = true
 # A warning fails the test, so that the removal of a deprecated feature does
