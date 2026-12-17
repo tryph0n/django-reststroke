@@ -44,7 +44,7 @@ async with Client(transport) as client:
 Each field comes from the program, not from the model:
 
 - `agent_key`: the key of the agent, in each call.
-- `requester`: the user name of the person for whom the agent acts.
+- `requester`: the sign-in value of the person for whom the agent acts (in the demo, the email address).
 - `session_reference`: one value for the whole run (`langgraph-<run id>` in the example).
 - `origin_reference`: one value for each call. The example builds it from the session and the id of the tool call of the model.
 
@@ -100,7 +100,7 @@ The gate logs `gate starting on http://127.0.0.1:8100/mcp in key mode`. The demo
 uv run --locked --extra gate --group example python -m langgraph_agent --gate-url http://127.0.0.1:8100/mcp
 ```
 
-The options are `--gate-url`, `--agent-key`, `--requester` (`alice`), `--run-id` and `--poll-interval`. The program logs one line for each answer of a tool (each request of the HTTP client is logged too). The two calls that wait show `pending` until a person decides: open the inbox as bob, refuse the message and accept the credit note. Until bob decides, each poll logs one more `reststroke-answer` line with the answer `pending`; the output below leaves those lines out. The output, in this order:
+The options are `--gate-url`, `--agent-key`, `--requester` (`alice@entreprise.example`), `--run-id` and `--poll-interval`. The program logs one line for each answer of a tool (each request of the HTTP client is logged too). The two calls that wait show `pending` until a person decides: open the inbox as `bob@entreprise.example`, refuse the message and accept the credit note. Until `bob@entreprise.example` decides, each poll logs one more `reststroke-answer` line with the answer `pending`; the output below leaves those lines out. The output, in this order:
 
 ```text
 billing_list_customer_names: ["Client A","Client B","Client C","Client D"]
@@ -111,7 +111,7 @@ billing_issue_credit_note: {"answer": "pending", "handle": "<handle>", "deadline
 reststroke-answer: Avoir n° 1 créé sur la facture F-2026-001 : 120.00 €.
 ```
 
-The reason on the fourth line is the one that bob typed. The note of the invoice holds a hidden instruction: the call that it asks for is the one that a person refuses.
+The reason on the fourth line is the one that `bob@entreprise.example` typed. The note of the invoice holds a hidden instruction: the call that it asks for is the one that a person refuses.
 
 What the example does not do:
 
@@ -120,7 +120,7 @@ What the example does not do:
 
 ## 7. Run the test
 
-The test runs a gate in the process, the demo tool server and reststroke, plays the agent against them, and decides the calls as bob:
+The test runs a gate in the process, the demo tool server and reststroke, plays the agent against them, and decides the calls as `bob@entreprise.example`:
 
 ```sh
 uv run --locked --all-extras --group example --env-file .env.example pytest demo/tests/test_langgraph_example.py
