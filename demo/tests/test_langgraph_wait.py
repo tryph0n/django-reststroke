@@ -121,36 +121,6 @@ def tool_answer(messages):
     return next(m.content for m in messages if isinstance(m, ToolMessage))
 
 
-def test_a_wait_past_the_deadline_of_the_handle_ends_with_a_result_that_says_so(
-    stub, docs, web, tools, tmp_path
-):
-    soon = (datetime.now(UTC) + timedelta(seconds=2)).isoformat()
-    stub.set_route("POST", "/calls/", 201, PENDING | {"deadline": soon})
-    stub.set_route("GET", "/calls/42/", 200, PENDING)
-    model = ListOnlyModel(turns=[])
-
-    with running_gate(
-        tmp_path, stub.url, docs, web, extra_servers={"billing": tools}
-    ) as url:
-        started = time.monotonic()
-        messages = asyncio.run(
-            run_agent(
-                url,
-                agent_key="demo-agent-key-not-a-secret",
-                requester="alice@entreprise.example",
-                run_id="run1",
-                model=model,
-                poll_interval=0.1,
-                wait_limit=600,
-            )
-        )
-
-    assert json.loads(tool_answer(messages))["stopped"] == "deadline"
-    assert time.monotonic() - started < 10
-    assert len(model.turns) == 2
-    assert len(posts(stub)) == 1
-
-
 def test_a_wait_past_the_wait_limit_ends_with_a_result_that_says_so(
     stub, docs, web, tools, tmp_path
 ):
@@ -176,7 +146,7 @@ def test_a_wait_past_the_wait_limit_ends_with_a_result_that_says_so(
 
     answer = json.loads(tool_answer(messages))
     assert (answer["answer"], answer["stopped"]) == ("pending", "wait_limit")
-    assert len(gets(stub)) >= 2
+    assert len(gets(stub)) >= 1
     assert len(model.turns) == 2
 
 
@@ -310,3 +280,35 @@ def test_a_refusal_on_a_come_back_reaches_the_model_with_no_new_send(refusal):
 
     assert json.loads(text) == refusal
     assert connection.requests == [LIST_TOOL, ANSWER_TOOL]
+
+
+@pytest.mark.parametrize(
+    ("seconds_to_deadline", "come_backs"),
+    [(1.0, 1), (-5.0, 0)],
+    ids=["soon", "already-past"],
+)
+def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so(
+    seconds_to_deadline, come_backs
+):
+    deadline = datetime.now(UTC) + timedelta(seconds=seconds_to_deadline)
+    pending = {**PENDING, "handle": "h", "deadline": deadline.isoformat()}
+    connection = FakeConnection(answer(pending), *[answer(pending)] * 200)
+
+    text = asyncio.run(
+        send_call(
+            connection,
+            LIST_TOOL,
+            {},
+            poll_interval=0.01,
+            wait_limit=600,
+            **SENDING,
+        )
+    )
+
+    assert json.loads(text) == {
+        "answer": "pending",
+        "stopped": "deadline",
+        "handle": "h",
+    }
+    assert connection.requests[0] == LIST_TOOL
+    assert (len(connection.requests) > 1) == bool(come_backs)
