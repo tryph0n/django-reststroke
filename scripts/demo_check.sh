@@ -89,7 +89,11 @@ network_names() {
 }
 
 echo "== agent and agent-relances share no network"
-shared="$(comm -12 <(network_names agent) <(network_names agent-relances))"
+# Each list is read on its own: an exit in a process substitution would not stop
+# the script, so a missing service would give an empty list and "share nothing".
+agent_networks="$(network_names agent)"
+relances_networks="$(network_names agent-relances)"
+shared="$(comm -12 <(printf '%s\n' "$agent_networks") <(printf '%s\n' "$relances_networks"))"
 if [ -n "$shared" ]; then
   echo "FAIL the agents share a network: $shared"
   status=1
