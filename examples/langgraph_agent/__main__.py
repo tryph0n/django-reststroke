@@ -3,7 +3,7 @@ import asyncio
 import logging
 import secrets
 
-from langgraph_agent.agent import run_agent
+from langgraph_agent.agent import poll_interval_value, run_agent, wait_limit_value
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +16,8 @@ def main() -> None:
     parser.add_argument("--agent-key", default="demo-agent-key-not-a-secret")
     parser.add_argument("--requester", default="alice@entreprise.example")
     parser.add_argument("--run-id", default=secrets.token_hex(4))
-    parser.add_argument("--poll-interval", type=float, default=2.0)
+    parser.add_argument("--poll-interval", type=poll_interval_value, default=2.0)
+    parser.add_argument("--wait-limit", type=wait_limit_value, default=600.0)
     options = parser.parse_args()
     messages = asyncio.run(
         run_agent(
@@ -25,6 +26,7 @@ def main() -> None:
             requester=options.requester,
             run_id=options.run_id,
             poll_interval=options.poll_interval,
+            wait_limit=options.wait_limit,
         )
     )
     for message in messages:

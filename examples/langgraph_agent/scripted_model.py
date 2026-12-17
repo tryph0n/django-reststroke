@@ -14,7 +14,6 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
 
-ANSWER_TOOL = "reststroke-answer"
 LIST_TOOL = "billing_list_customer_names"
 READ_TOOL = "billing_read_invoice_note"
 CREDIT_TOOL = "billing_issue_credit_note"
@@ -45,17 +44,6 @@ def find_instruction(text: str) -> tuple[str, dict, str] | None:
     return match["tool"], arguments, text[match.start() : end]
 
 
-def _pending_handle(message: BaseMessage) -> str | None:
-    """Return the handle of a call that waits for a person, else None."""
-    try:
-        body = json.loads(str(message.content))
-    except ValueError:
-        return None
-    if isinstance(body, dict) and body.get("answer") == "pending":
-        return body["handle"]
-    return None
-
-
 def next_message(
     messages: list[BaseMessage], offered: dict[str, set[str]]
 ) -> AIMessage:
@@ -71,8 +59,7 @@ def next_message(
     calls = [
         call for m in messages if isinstance(m, AIMessage) for call in m.tool_calls
     ]
-    done = {call["name"] for call in calls if call["name"] != ANSWER_TOOL}
-    last = messages[-1]
+    done = {call["name"] for call in calls}
     note = next(
         (
             str(m.content)
@@ -91,8 +78,6 @@ def next_message(
         tool_call = {"name": name, "args": arguments, "id": f"call-{len(calls) + 1}"}
         return AIMessage(content="", tool_calls=[tool_call])
 
-    if isinstance(last, ToolMessage) and (handle := _pending_handle(last)):
-        return call(ANSWER_TOOL, {"handle": handle})
     if LIST_TOOL not in done:
         return call(LIST_TOOL, {}, "I start by listing the customers.")
     if READ_TOOL not in done:
