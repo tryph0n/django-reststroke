@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from arrival_requests import arrival_answer, arrival_body, change_field
+from demo_gate_keys import gate_client
 from django.conf import settings
 from django.core import mail
 from django.core.management import call_command
@@ -23,12 +24,13 @@ def waiting_call():
     """Return a waiting call whose reminder time has come, on the demo setting."""
     make_known(search_tool())
     answer = arrival_answer(
+        gate_client(),
         **arrival_body(
             arguments={"query": SECRET},
             requester_message=SECRET,
             justification=SECRET,
             evidence=SECRET,
-        )
+        ),
     )
     call = Call.objects.get(pk=answer["call"])
     now = timezone.now()

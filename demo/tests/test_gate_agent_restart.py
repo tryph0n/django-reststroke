@@ -14,6 +14,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 FIRST_TOOL = "billing_list_customer_names"
 RETRY = f"Étape 1, outil {FIRST_TOOL} : la porte ne répond pas, nouvel essai"
+CHECK_ROUTE = ("POST", "/agents/check/")
 DECLINED = {"call": "42", "answer": "no", "reason": "declined"}
 
 
@@ -85,7 +86,13 @@ def test_the_agent_asks_again_on_a_new_connection_after_a_restart_of_the_gate(
     port = closed_port()
     options = {"poll_interval": 0.1, "wait_limit": 30}
     with running_gate(
-        tmp_path, stub.url, docs, web, name="first", port=port, billing=tools
+        tmp_path,
+        stub.url,
+        docs,
+        web,
+        name="first",
+        port=port,
+        extra_servers={"billing": tools},
     ) as url:
         agent = Agent(url, **options)
         wait_until(lambda: gets(stub))
@@ -94,7 +101,13 @@ def test_the_agent_asks_again_on_a_new_connection_after_a_restart_of_the_gate(
     stub.set_route("GET", "/calls/42/", 200, DECLINED)
     stub.set_route("POST", "/calls/", 422, {"error": "unknown_requester"})
     with running_gate(
-        tmp_path, stub.url, docs, web, name="second", port=port, billing=tools
+        tmp_path,
+        stub.url,
+        docs,
+        web,
+        name="second",
+        port=port,
+        extra_servers={"billing": tools},
     ):
         outcomes = agent.join()
 
@@ -111,7 +124,9 @@ def test_a_gate_down_past_the_wait_limit_ends_the_step_pending_then_the_run(
     stub, docs, web, tools, tmp_path, waiting_call, log
 ):
     options = {"poll_interval": 0.1, "wait_limit": 0.8}
-    with running_gate(tmp_path, stub.url, docs, web, billing=tools) as url:
+    with running_gate(
+        tmp_path, stub.url, docs, web, extra_servers={"billing": tools}
+    ) as url:
         agent = Agent(url, **options)
         wait_until(lambda: gets(stub))
 
@@ -131,3 +146,20 @@ def test_a_gate_that_does_not_answer_at_the_start_stops_the_run(log):
 
     assert outcomes == []
     assert log.messages == [NO_ANSWER]
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(403, {"error": "unknown_agent"}), (500, {})],
+)
+def test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns(
+    stub, gate_url, caplog, status, body
+):
+    stub.set_route(*CHECK_ROUTE, status, body)
+
+    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+        outcomes = asyncio.run(play(gate_url, "run", 0.1, 0))
+
+    assert outcomes == []
+    assert len(caplog.records) == 1
+    assert "Refus de la porte" in caplog.text

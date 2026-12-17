@@ -81,16 +81,16 @@ def test_the_message_of_the_flag_says_true_or_false(unset, settings):
 )
 def test_a_wsgi_application_does_not_build_with_a_bad_value(tmp_path, line, fails):
     (tmp_path / "bad_settings.py").write_text(
-        f"from config.settings import *\n{line}\n"
+        f"from testproject.settings import *\n{line}\n"
     )
-    demo = Path(__file__).parent.parent / "demo"
+    tests = Path(__file__).parent
     env = {
         **os.environ,
         "DJANGO_SETTINGS_MODULE": "bad_settings",
-        "PYTHONPATH": os.pathsep.join([str(tmp_path), str(demo)]),
+        "PYTHONPATH": os.pathsep.join([str(tmp_path), str(tests)]),
     }
     result = subprocess.run(
-        [sys.executable, "-c", "from config.wsgi import application"],
+        [sys.executable, "-c", "from testproject.wsgi import application"],
         env=env,
         capture_output=True,
         text=True,

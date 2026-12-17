@@ -17,9 +17,11 @@ from django.core.management import call_command
 from django.utils import timezone
 from rules import activate, rule_in_force, rule_text, text_in_force
 from scripted_agent import script
+from test_gate_config import SECRET_BODY
 from tools import superuser
 
 from reststroke.calls.arrivals import receive_call
+from reststroke.gate.config import load_config
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -44,7 +46,7 @@ from reststroke.utils.keys import key_hash
 pytestmark = pytest.mark.django_db
 
 FIELDS = ("effect", "argument", "value", "daily_budget")
-GATE_TOML = Path(__file__).parent.parent / "demo" / "gate.toml"
+GATE_TOML = Path(__file__).resolve().parents[1] / "gate.toml"
 HISTORY_MODELS = (
     Call,
     AgentSession,
@@ -579,3 +581,17 @@ def test_the_dates_follow_the_day_in_paris(monkeypatch):
     }
     assert due["F-2026-001"] == "2026-04-10"
     assert due["F-2026-002"] == "2026-02-24"
+
+
+@pytest.mark.parametrize("name", ["gate.toml", "gate.signin.toml"])
+def test_a_gate_config_of_the_demo_has_only_known_names(tmp_path, name):
+    text = (GATE_TOML.parent / name).read_text()
+    (tmp_path / "gate.key").write_text("gate-9c2e")
+    (tmp_path / "billing.key").write_text("key-7f3a")
+    (tmp_path / "handle.secret").write_text(f"rsg1:{SECRET_BODY}")
+    text = text.replace("/run/secrets/gate_key", "gate.key")
+    text = text.replace("/run/secrets/billing_key", "billing.key")
+    text = text.replace("/run/secrets/handle_secret", "handle.secret")
+    path = tmp_path / name
+    path.write_text(text)
+    assert (load_config(path).sign_in is None) == (name == "gate.toml")

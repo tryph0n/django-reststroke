@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "demo_replay.sh"
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demo_replay.sh"
 
 FAKE_DOCKER = """#!/usr/bin/env bash
 echo "$COMPOSE_PROJECT_NAME|$PWD|$*" >> "$FAKE_DIR/log"

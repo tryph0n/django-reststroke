@@ -69,7 +69,7 @@ spikes = [
     "pydantic-ai-slim>=2.68,<3",
 ]
 # The runnable LangGraph agent example (examples/langgraph_agent/). The CI jobs
-# install this group and run its test (tests/test_langgraph_example.py). A
+# install this group and run its test (demo/tests/test_langgraph_example.py). A
 # group, not an extra and not in dev: the package does not publish it, and the
 # core imports no agent framework. No `langchain`: the MCP tools of LangChain
 # send no `_meta`, which the gate requires. Run the example or its test with
@@ -80,6 +80,9 @@ example = [
 ]
 dev = [
     { include-group = "demo" },
+    # The tests run on PostgreSQL on their own settings (tests/testproject):
+    # they must not depend on the demo group for the driver.
+    "psycopg[binary]>=3.3.9,<4",
     "pytest>=9.2.0",
     "pytest-django>=4.14.0",
     # Runs the checks before the commit (.pre-commit-config.yaml). In dev, so
@@ -138,9 +141,9 @@ convention = "google"
 "src/reststroke/gate/**" = ["TID251"]
 
 [tool.pytest]
-DJANGO_SETTINGS_MODULE = "config.settings"
+DJANGO_SETTINGS_MODULE = "testproject.settings"
 django_find_project = false
-pythonpath = ["demo", "examples"]
+pythonpath = ["tests"]
 testpaths = ["tests"]
 strict = true
 # A warning fails the test, so that the removal of a deprecated feature does

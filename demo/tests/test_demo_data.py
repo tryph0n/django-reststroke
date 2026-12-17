@@ -2,7 +2,7 @@ import json
 import re
 
 import pytest
-from agents import DEMO_AGENT_KEY
+from billing.demo_data import AGENT_KEY as DEMO_AGENT_KEY
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
 from django.contrib.auth import get_user_model
@@ -125,6 +125,20 @@ def test_a_call_that_reads_names_passes_by_rule(arrive):
     assert entry.rule == str(rule.pk)
     assert entry.reason_code == ""
     assert entry.new_status == CallStatus.ACCEPTED
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [("list_customer_names", {}), ("read_invoice_note", INVOICE_1)],
+)
+def test_the_reads_of_the_demo_requester_pass_by_rule_within_the_rights(
+    arrive, tool, arguments
+):
+    answer = arrive(tool, arguments)
+
+    call = Call.objects.get(pk=answer["call"])
+    assert call.status == CallStatus.ACCEPTED
+    assert call.rights_class == Call.RightsClass.WITHIN
 
 
 def test_a_new_seed_starts_the_budget_again(arrive):

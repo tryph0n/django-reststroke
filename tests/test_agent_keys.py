@@ -373,7 +373,7 @@ def rename_with_update_fields(agent):
     agent.save(update_fields=["name", "key_hash"])
 
 
-def load_the_demo_agent_again(agent):
+def load_the_agent_again(agent):
     Agent.objects.update_or_create(
         name=agent.name, defaults={"key_hash": key_hash(KEY), "is_active": True}
     )
@@ -381,8 +381,8 @@ def load_the_demo_agent_again(agent):
 
 @pytest.mark.parametrize(
     "save",
-    [rename_and_save, rename_with_update_fields, load_the_demo_agent_again],
-    ids=["rename", "rename-with-key-field", "seed-demo"],
+    [rename_and_save, rename_with_update_fields, load_the_agent_again],
+    ids=["rename", "rename-with-key-field", "load-again"],
 )
 def test_a_save_that_keeps_the_key_leaves_the_open_calls(tool, save):
     Rule.objects.all().delete()

@@ -1,3 +1,4 @@
+import re
 import time
 
 import pytest
@@ -25,7 +26,7 @@ from gate_helpers import (
     tool_calls,
 )
 from gate_keys import gate_client
-from tools import person
+from tools import client_of, person
 
 from reststroke.calls.decisions import decide
 from reststroke.gate import handle as gate_handle
@@ -321,7 +322,16 @@ def test_a_real_reststroke_forwards_an_accepted_call_once(live_server, docs, web
 
     handle = pending_handle(session.arrive(LARGE_NUMBERS))
     call = Call.objects.get()
-    decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    person_client = client_of(decider)
+    page = person_client.get(reverse("reststroke_inbox:decision", args=[call.pk]))
+    shown = re.search(
+        r'name="fingerprint" value="([0-9a-zA-Z]*)"', page.content.decode()
+    )
+    assert shown
+    person_client.post(
+        reverse("reststroke_inbox:accept", args=[call.pk]),
+        {"fingerprint": shown.group(1)},
+    )
     result = session.come_back(handle)
 
     assert not result.is_error
@@ -340,6 +350,16 @@ def test_a_real_reststroke_forwards_an_accepted_call_once(live_server, docs, web
     assert read.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     assert agent_text(session.come_back(handle)) == {"answer": "no", "reason": ""}
     assert len(docs.calls) == 1
+    steps = [
+        (entry.old_status, entry.new_status, entry.actor, entry.fingerprint)
+        for entry in AuditEntry.objects.filter(call=call).order_by("pk")
+        if entry.reason_code == ""
+    ]
+    assert steps == [
+        ("", CallStatus.PENDING, None, ""),
+        (CallStatus.PENDING, CallStatus.ACCEPTED, decider, shown.group(1)),
+        (CallStatus.ACCEPTED, CallStatus.FORWARDED, None, shown.group(1)),
+    ]
 
 
 def change_arguments(call, requester):

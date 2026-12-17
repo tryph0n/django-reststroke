@@ -16,7 +16,7 @@ from tools import person
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
-DEMO_DIR = Path(__file__).resolve().parent.parent / "demo"
+DEMO_DIR = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture

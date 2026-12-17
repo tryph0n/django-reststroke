@@ -93,7 +93,7 @@ The gate forwards an accepted call to its tool once: the database holds one cred
 
 ## The seven demo points
 
-In the demo, a scripted agent outside Django calls tools behind a gate, and reststroke answers each call. The steps above show some points. For the others, the table names the script or the test that proves the point. Most tests are in [`tests/test_demo_e2e.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_demo_e2e.py); the table gives the file of the four others: `tests/gate/test_gate_forward.py`, `tests/test_forward.py` (two) and `tests/gate/test_gate_agent_key.py`.
+In the demo, a scripted agent outside Django calls tools behind a gate, and reststroke answers each call. The steps above show some points. For the others, the table names the script or the test that proves the point. Most tests are in [`demo/tests/test_demo_e2e.py`](https://github.com/tryph0n/django-reststroke/blob/main/demo/tests/test_demo_e2e.py); the table gives the file of the four others: `tests/gate/test_gate_forward.py`, `tests/test_forward.py` (two) and `tests/gate/test_gate_agent_key.py`.
 
 | Point | What happens | Expected result | Where you see it |
 | --- | --- | --- | --- |

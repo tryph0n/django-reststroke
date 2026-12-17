@@ -1,20 +1,18 @@
 import pytest
-from agents import DEMO_AGENT_KEY, agent_key, make_agent
-from django.contrib.auth import get_user_model
+from agents import agent_key, make_agent
 from django.contrib.auth.models import Group
-from django.core.management import call_command
-from django.test import Client, override_settings
 from django.urls import reverse
 from gate_keys import gate_client
+from inbox_helpers import url
+from requesters import make_requester
 from rules import rule_in_force
-from tools import person, search_tool
+from tools import client_of, person, search_tool
 
 from reststroke.calls.arrivals import INACTIVE_REQUESTER, receive_call
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import (
     Call,
     Decision,
-    DecisionRight,
     OwnCallRight,
     Rule,
 )
@@ -123,113 +121,37 @@ def test_a_requester_with_the_reserved_right_decides_their_own_call(tool):
     assert call.status == CallStatus.ACCEPTED
 
 
-@pytest.fixture
-def demo():
-    call_command("seed_demo", verbosity=0)
+def test_a_decider_accepts_a_call_above_the_rights_where_the_requester_may_not(tool):
+    decider = person("decider", tool)
+    requester = person("erin")
+    call = arrive("erin")
+    assert call.rights_class == Call.RightsClass.ABOVE
+    requester.groups.set(decider.groups.all())
 
-
-def sees_every_invoice(user, target):
-    return True
-
-
-CREDIT_NOTE = {"invoice": "F-2026-001", "amount": "10", "reason": "x"}
-
-
-@override_settings(
-    RESTSTROKE_TARGET_VISIBILITY={
-        "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
-    }
-)
-def test_in_the_demo_a_decider_accepts_a_call_above_the_rights_and_sees_the_mark(
-    demo,
-):
-    erin = person("erin")
-    call = arrive(
-        "erin",
-        server="billing",
-        tool="issue_credit_note",
-        key=DEMO_AGENT_KEY,
-        arguments=CREDIT_NOTE,
-    )
     with pytest.raises(DecisionRefused):
-        decided_by(erin, call)
-    bob = Client()
-    assert bob.login(username="bob", password="demo")
+        decided_by(requester, call)
+    decided_by(decider, call)
 
-    page = bob.get(reverse("admin:reststroke_call_change", args=[call.pk]))
-
-    assert "Au-delà des droits du demandeur" in page.content.decode()
-    decided_by(get_user_model().objects.get(username="bob"), call)
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
 
 
-@override_settings(
-    RESTSTROKE_TARGET_VISIBILITY={
-        "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
-    }
-)
 @pytest.mark.parametrize(
-    ("requester", "marked"), [("erin", True), ("alice", False)], ids=["above", "within"]
+    ("requester_has_the_call_right", "marked"),
+    [(False, True), (True, False)],
+    ids=["above", "within"],
 )
-def test_in_the_demo_the_decision_view_marks_only_a_call_above_the_rights(
-    demo, requester, marked
+def test_the_decision_page_marks_only_a_call_above_the_rights(
+    tool, requester_has_the_call_right, marked
 ):
-    if requester == "erin":
-        person("erin")
-    call = arrive(
-        requester,
-        server="billing",
-        tool="issue_credit_note",
-        key=DEMO_AGENT_KEY,
-        arguments=CREDIT_NOTE,
-    )
-    assert call.status == CallStatus.PENDING
-    bob = Client()
-    assert bob.login(username="bob", password="demo")
+    decider = person("decider", tool)
+    if requester_has_the_call_right:
+        make_requester(tool, "requester")
+    else:
+        person("requester")
+    call = arrive("requester")
 
-    page = bob.get(reverse("admin:reststroke_call_accept", args=[call.pk]))
+    page = client_of(decider).get(url("decision", call))
 
     assert page.status_code == 200
     assert ("Au-delà des droits du demandeur" in page.content.decode()) is marked
-
-
-@override_settings(
-    RESTSTROKE_TARGET_VISIBILITY={
-        "billing/issue_credit_note": f"{__name__}.sees_every_invoice"
-    }
-)
-def test_in_the_demo_a_call_above_the_rights_with_no_decider_stays_pending(demo):
-    person("erin")
-    DecisionRight.objects.filter(tool__name="issue_credit_note").delete()
-
-    call = arrive(
-        "erin",
-        server="billing",
-        tool="issue_credit_note",
-        key=DEMO_AGENT_KEY,
-        arguments=CREDIT_NOTE,
-    )
-
-    assert call.status == CallStatus.PENDING
-    assert call.rights_class == Call.RightsClass.ABOVE
-    assert not call.decisions.exists()
-
-
-@pytest.mark.parametrize(
-    ("tool", "arguments"),
-    [("list_customer_names", {}), ("read_invoice_note", {"invoice": "F-2026-001"})],
-)
-def test_in_the_demo_the_reads_of_the_demo_requester_still_pass_by_rule(
-    demo, tool, arguments
-):
-    call = arrive(
-        "alice",
-        server="billing",
-        tool=tool,
-        key=DEMO_AGENT_KEY,
-        arguments=arguments,
-    )
-
-    assert call.status == CallStatus.ACCEPTED
-    assert call.rights_class == Call.RightsClass.WITHIN
