@@ -110,3 +110,22 @@ def test_the_manager_sees_no_kind_first_with_the_send_then_the_credit_note_in_fr
 
 def test_the_held_call_has_the_kind_of_its_tool(waiting_call):
     assert waiting_call.kind.name == "Lecture de données"
+
+
+def test_each_credit_note_of_the_history_keeps_its_outcome(loaded):
+    outcomes = {
+        call.arguments["amount"]: (call.status, call.decisions.first())
+        for call in Call.objects.filter(tool__name="issue_credit_note")
+        if call.session.reference == "demo-history"
+    }
+
+    assert {amount: status for amount, (status, _) in outcomes.items()} == {
+        "15.00": CallStatus.ACCEPTED,
+        "30.00": CallStatus.PENDING,
+        "50.00": CallStatus.REFUSED,
+        "80.00": CallStatus.ACCEPTED,
+    }
+    assert outcomes["15.00"][1].decided_by is None
+    assert outcomes["15.00"][1].rule != ""
+    assert outcomes["80.00"][1].decided_by.email == "dave@entreprise.example"
+    assert outcomes["50.00"][1].decided_by.email == "dave@entreprise.example"

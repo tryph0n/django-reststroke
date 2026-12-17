@@ -201,7 +201,9 @@ EXPECTED = {
                 "bob@entreprise.example",
             ),
         ],
-        "issue_credit_note": [],
+        "issue_credit_note": [
+            ("accept", "amount", "", None, None, None, None, None, None),
+        ],
         "send_message": [
             ("refuse", "to", "", None, None, None, None, None, None),
         ],

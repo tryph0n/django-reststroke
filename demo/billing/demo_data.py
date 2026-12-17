@@ -204,6 +204,23 @@ RULES = (
         "bob@entreprise.example",
         {},
     ),
+    # The small credit notes go through at once: "between" is the only
+    # comparison that may accept (#587). A credit note above 20.00 waits for a
+    # person, as before.
+    (
+        "issue_credit_note",
+        Rule.Effect.ACCEPT,
+        "amount",
+        "",
+        None,
+        True,
+        None,
+        {
+            "comparison": Rule.Comparison.BETWEEN,
+            "lower_bound": Decimal("0.01"),
+            "upper_bound": Decimal("20.00"),
+        },
+    ),
     # In observation: it only records what it would do, so the person still
     # decides the send to an address outside the company.
     (
