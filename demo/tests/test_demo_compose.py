@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 KEY_VALUE = "demo-billing-key-not-a-secret"
 NEW_SERVICES = ("tools", "gate", "agent")
 
@@ -103,8 +103,9 @@ def test_no_environment_holds_the_key_or_the_database_owner_password_for_the_too
             assert "POSTGRES_USER" not in environment, name
 
 
-def test_the_build_context_leaves_out_the_key():
+def test_the_build_context_leaves_out_the_key_and_the_demo_tests():
     lines = (ROOT / ".dockerignore").read_text().splitlines()
 
     assert "docker/demo" in lines
+    assert "demo/tests" in lines
     assert (ROOT / "docker/demo/billing.key").read_text().strip() == KEY_VALUE

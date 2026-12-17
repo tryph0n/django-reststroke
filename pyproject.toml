@@ -69,7 +69,7 @@ spikes = [
     "pydantic-ai-slim>=2.68,<3",
 ]
 # The runnable LangGraph agent example (examples/langgraph_agent/). The CI jobs
-# install this group and run its test (tests/test_langgraph_example.py). A
+# install this group and run its test (demo/tests/test_langgraph_example.py). A
 # group, not an extra and not in dev: the package does not publish it, and the
 # core imports no agent framework. No `langchain`: the MCP tools of LangChain
 # send no `_meta`, which the gate requires. Run the example or its test with

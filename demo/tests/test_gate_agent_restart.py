@@ -86,7 +86,13 @@ def test_the_agent_asks_again_on_a_new_connection_after_a_restart_of_the_gate(
     port = closed_port()
     options = {"poll_interval": 0.1, "wait_limit": 30}
     with running_gate(
-        tmp_path, stub.url, docs, web, name="first", port=port, billing=tools
+        tmp_path,
+        stub.url,
+        docs,
+        web,
+        name="first",
+        port=port,
+        extra_servers={"billing": tools},
     ) as url:
         agent = Agent(url, **options)
         wait_until(lambda: gets(stub))
@@ -95,7 +101,13 @@ def test_the_agent_asks_again_on_a_new_connection_after_a_restart_of_the_gate(
     stub.set_route("GET", "/calls/42/", 200, DECLINED)
     stub.set_route("POST", "/calls/", 422, {"error": "unknown_requester"})
     with running_gate(
-        tmp_path, stub.url, docs, web, name="second", port=port, billing=tools
+        tmp_path,
+        stub.url,
+        docs,
+        web,
+        name="second",
+        port=port,
+        extra_servers={"billing": tools},
     ):
         outcomes = agent.join()
 
@@ -112,7 +124,9 @@ def test_a_gate_down_past_the_wait_limit_ends_the_step_pending_then_the_run(
     stub, docs, web, tools, tmp_path, waiting_call, log
 ):
     options = {"poll_interval": 0.1, "wait_limit": 0.8}
-    with running_gate(tmp_path, stub.url, docs, web, billing=tools) as url:
+    with running_gate(
+        tmp_path, stub.url, docs, web, extra_servers={"billing": tools}
+    ) as url:
         agent = Agent(url, **options)
         wait_until(lambda: gets(stub))
 

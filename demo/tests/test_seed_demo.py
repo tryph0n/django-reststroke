@@ -46,7 +46,7 @@ from reststroke.utils.keys import key_hash
 pytestmark = pytest.mark.django_db
 
 FIELDS = ("effect", "argument", "value", "daily_budget")
-GATE_TOML = Path(__file__).parent.parent / "demo" / "gate.toml"
+GATE_TOML = Path(__file__).resolve().parents[1] / "gate.toml"
 HISTORY_MODELS = (
     Call,
     AgentSession,

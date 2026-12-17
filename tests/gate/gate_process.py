@@ -18,25 +18,27 @@ def running_gate(
     secret_file=HANDLE_SECRET_FILE,
     name="gate",
     port=None,
-    billing=None,
+    extra_servers=None,
 ):
     """Run the gate as a process; yield its URL; stop the process at the end.
 
     The config and the log of the process are ``<name>.toml`` and ``<name>.log``
     in ``folder``. Two processes of one test use two names and may share
     ``secret_file``. With ``port``, the process listens there, so that a second
-    process takes the place of the first at the same URL. With ``billing`` (a
-    tool server with ``url`` and ``key``), the gate also serves it.
+    process takes the place of the first at the same URL. With ``extra_servers``
+    (a dict from a name to a tool server with ``url`` and ``key``), the gate
+    also serves each of them.
     """
     port = port or closed_port()
     (folder / "docs_key").write_text(DOCS_KEY + "\n")
     (folder / "web_key").write_text(WEB_KEY + "\n")
     (folder / "gate_key").write_text(GATE_KEY + "\n")
-    billing_section = ""
-    if billing is not None:
-        (folder / "billing_key").write_text(billing.key + "\n")
-        billing_section = (
-            f'[servers.billing]\nurl = "{billing.url}"\nkey_file = "billing_key"\n'
+    extra_sections = ""
+    for server_name, server in (extra_servers or {}).items():
+        (folder / f"{server_name}_key").write_text(server.key + "\n")
+        extra_sections += (
+            f'[servers.{server_name}]\nurl = "{server.url}"\n'
+            f'key_file = "{server_name}_key"\n'
         )
     config = folder / f"{name}.toml"
     config.write_text(
@@ -46,7 +48,7 @@ def running_gate(
         f"port = {port}\n"
         f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
         f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'
-        f"{billing_section}"
+        f"{extra_sections}"
     )
     with (folder / f"{name}.log").open("w") as log:
         process = subprocess.Popen(

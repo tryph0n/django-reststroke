@@ -1,0 +1,10 @@
+[pytest]
+# The demo tests run on the settings of the demo, in a run of their own: one
+# pytest process configures Django once, so they cannot share a run with the
+# tests of reststroke, which run on their own settings.
+addopts = ["--ds=config.settings"]
+django_find_project = false
+pythonpath = [".", "..", "../../examples", "../../tests", "../../tests/gate"]
+testpaths = ["."]
+strict = true
+filterwarnings = ["error"]
