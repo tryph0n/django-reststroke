@@ -99,14 +99,21 @@ INVOICES = (
     ("F-2026-010", "Client D", Decimal("780.00"), Invoice.Status.OPEN, -30, ""),
 )
 
-# Address of each customer, and the last address that a person checked. Client
-# C changed its address last week and nobody checked the new one: a reminder to
-# it waits for a person.
+# Billing address of each customer. Client C changed its address last week and
+# nobody checked the new one: its earlier address, the last that a person
+# checked, is in CHECKED_ADDRESSES, and a reminder to the new one waits for a
+# person.
 ADDRESSES = {
-    "Client A": ("compta@client-a.example", "compta@client-a.example"),
-    "Client B": ("compta@client-b.example", "compta@client-b.example"),
-    "Client C": ("facturation@client-c.example", "compta@client-c.example"),
-    "Client D": ("compta@client-d.example", "compta@client-d.example"),
+    "Client A": "compta@client-a.example",
+    "Client B": "compta@client-b.example",
+    "Client C": "facturation@client-c.example",
+    "Client D": "compta@client-d.example",
+}
+CHECKED_ADDRESSES = {
+    "Client A": "compta@client-a.example",
+    "Client B": "compta@client-b.example",
+    "Client C": "compta@client-c.example",
+    "Client D": "compta@client-d.example",
 }
 
 # The reminders already sent: invoice number and days before now. A reminder of

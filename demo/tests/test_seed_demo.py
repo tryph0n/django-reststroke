@@ -120,10 +120,10 @@ EXPECTED = {
         "F-2026-010": ("Client D", "780.00", "open", -30, ""),
     },
     "addresses": {
-        "Client A": ("compta@client-a.example", "compta@client-a.example"),
-        "Client B": ("compta@client-b.example", "compta@client-b.example"),
-        "Client C": ("facturation@client-c.example", "compta@client-c.example"),
-        "Client D": ("compta@client-d.example", "compta@client-d.example"),
+        "Client A": "compta@client-a.example",
+        "Client B": "compta@client-b.example",
+        "Client C": "facturation@client-c.example",
+        "Client D": "compta@client-d.example",
     },
     "reminders": [("F-2026-007", 2), ("F-2026-010", 10)],
     "agents": [
@@ -285,8 +285,7 @@ def demo_state():
         },
         "invoices": invoices,
         "addresses": {
-            customer.name: (customer.billing_email, customer.checked_billing_email)
-            for customer in Customer.objects.all()
+            customer.name: customer.billing_email for customer in Customer.objects.all()
         },
         "reminders": sorted(
             (
@@ -492,8 +491,7 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     )
     Customer.objects.filter(name="Client C").update(account_manager=support_agent)
     Customer.objects.filter(name="Client C").update(
-        billing_email="new@client-c.example",
-        checked_billing_email="new@client-c.example",
+        billing_email="new@client-c.example"
     )
     Customer.objects.filter(name="Client A").update(billing_email="")
     Reminder.objects.filter(invoice_id="F-2026-007").delete()

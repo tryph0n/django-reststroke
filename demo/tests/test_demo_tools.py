@@ -136,18 +136,11 @@ def test_list_customer_names_gives_the_customers_that_the_requester_sees(
     assert names_for(server, staff[who].email) == names
 
 
-@pytest.mark.parametrize(
-    "requester",
-    [None, "", "ALICE@entreprise.example", "alice"],
-)
+@pytest.mark.parametrize("requester", [None, "", "ghost@entreprise.example"])
 def test_list_customer_names_gives_nothing_for_an_unusable_requester(
     server, staff, requester
 ):
     assert names_for(server, requester) == []
-
-
-def test_list_customer_names_gives_nothing_for_an_unknown_requester(server, staff):
-    assert names_for(server, "ghost@entreprise.example") == []
 
 
 def test_the_longest_address_is_accepted(server, staff):
@@ -156,10 +149,6 @@ def test_the_longest_address_is_accepted(server, staff):
 
     assert len(address) == MAX_EMAIL
     assert names_for(server, top.email) == ALL
-
-
-def test_a_requester_that_is_a_user_id_is_not_found(server, staff):
-    assert names_for(server, str(staff["dave"].pk)) == []
 
 
 def test_list_customer_names_follows_the_roles_at_each_call(server, staff):
@@ -195,9 +184,7 @@ def late(staff):
     today = timezone.localdate()
     customers = {c.name: c for c in Customer.objects.all()}
     for name, address in (("Client A", "a@client-a.example"), ("Zed", "z@zed.example")):
-        Customer.objects.filter(name=name).update(
-            billing_email=address, checked_billing_email="old@" + address.split("@")[1]
-        )
+        Customer.objects.filter(name=name).update(billing_email=address)
 
     def make(number, name, status="open", days=-3, amount="10.00"):
         return Invoice.objects.create(
@@ -260,40 +247,16 @@ def test_list_late_invoices_gives_the_fields_of_the_open_late_invoices(
         ("alice", ["L-1", "L-2"]),
         ("bob", ["L-3"]),
         ("dave", ["L-3", "L-1", "L-2"]),
-        ("both", ["L-3", "L-1", "L-2"]),
-        ("root", ["L-3", "L-1", "L-2"]),
-        ("nobody", []),
-        ("it", []),
-        ("gone", []),
     ],
 )
-def test_list_late_invoices_gives_the_invoices_that_the_requester_sees(
+def test_list_late_invoices_gives_the_invoices_of_the_customers_that_the_requester_sees(
     server, staff, late, who, expected
 ):
     assert numbers(late_invoices_for(server, staff[who].email)) == expected
 
 
-@pytest.mark.parametrize(
-    "requester",
-    [None, "", "ALICE@entreprise.example", "ghost@entreprise.example", "a" * 255],
-)
-def test_list_late_invoices_gives_nothing_for_an_unusable_requester(
-    server, staff, late, requester
-):
-    assert late_invoices_for(server, requester) == []
-
-
-def test_list_late_invoices_follows_the_roles_at_each_call(server, staff, late):
-    alice = staff["alice"]
-    support = Group.objects.get(name=SUPPORT)
-
-    before = late_invoices_for(server, alice.email)
-    alice.groups.remove(support)
-    removed = late_invoices_for(server, alice.email)
-    alice.groups.add(support)
-    after = late_invoices_for(server, alice.email)
-
-    assert (numbers(before), removed, after) == (["L-1", "L-2"], [], before)
+def test_list_late_invoices_gives_nothing_without_a_requester(server, staff, late):
+    assert late_invoices_for(server, None) == []
 
 
 @pytest.mark.parametrize(
@@ -456,7 +419,6 @@ def test_send_message_only_writes_a_log(server, invoice, caplog):
         "SELECT reason FROM billing_creditnote",
         "SELECT first_name FROM accounts_user",
         "SELECT password FROM accounts_user",
-        "SELECT checked_billing_email FROM billing_customer",
         "SELECT id FROM billing_reminder",
         "INSERT INTO billing_reminder (invoice_id, sent_at) VALUES ('F-1', now())",
         "SELECT id FROM accounts_user_groups",

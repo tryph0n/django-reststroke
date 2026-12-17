@@ -23,11 +23,6 @@ class Customer(models.Model):
         verbose_name="chargé de clientèle",
     )
     billing_email = models.EmailField("adresse de facturation", blank=True)
-    checked_billing_email = models.EmailField(
-        "dernière adresse vérifiée",
-        blank=True,
-        help_text="La dernière adresse de facturation qu'une personne a vérifiée.",
-    )
 
     class Meta:
         ordering = ("name",)

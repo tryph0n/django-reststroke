@@ -17,16 +17,6 @@ class Migration(migrations.Migration):
                 blank=True, max_length=254, verbose_name="adresse de facturation"
             ),
         ),
-        migrations.AddField(
-            model_name="customer",
-            name="checked_billing_email",
-            field=models.EmailField(
-                blank=True,
-                help_text="La dernière adresse de facturation qu'une personne a vérifiée.",
-                max_length=254,
-                verbose_name="dernière adresse vérifiée",
-            ),
-        ),
         migrations.CreateModel(
             name="Reminder",
             fields=[

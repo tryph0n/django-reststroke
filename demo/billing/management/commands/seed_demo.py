@@ -139,8 +139,7 @@ class Command(BaseCommand):
                 name=name,
                 defaults={
                     "account_manager": users[manager],
-                    "billing_email": ADDRESSES[name][0],
-                    "checked_billing_email": ADDRESSES[name][1],
+                    "billing_email": ADDRESSES[name],
                 },
             )
 
