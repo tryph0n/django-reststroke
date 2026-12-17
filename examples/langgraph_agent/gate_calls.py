@@ -1,0 +1,171 @@
+"""Send a call to the gate and wait for a person, for any agent framework.
+
+Nothing here imports LangGraph or LangChain: a program that drives its own
+model, with any framework, calls ``send_call`` and gets the final answer as
+text. The module needs only FastMCP (through ``GateConnection``).
+"""
+
+import asyncio
+import json
+import logging
+import time
+from datetime import UTC, datetime
+
+from langgraph_agent.connection import GateConnection, is_lost
+
+logger = logging.getLogger(__name__)
+
+ANSWER_TOOL = "reststroke-answer"
+META_PREFIX = "io.github.tryph0n.reststroke/"
+
+POLL_INTERVAL_MAX = 60.0
+WAIT_LIMIT_MAX = 86400.0
+
+
+def text_of(result) -> str:
+    return "".join(block.text for block in result.content if hasattr(block, "text"))
+
+
+def _bounded(name: str, value: float, high: float) -> float:
+    """Return ``value`` if it is above 0 and at most ``high``, else raise."""
+    if not 0 < value <= high:
+        raise ValueError(f"{name} must be above 0 and at most {high:g}: {value}")
+    return value
+
+
+def poll_interval_value(text: str | float) -> float:
+    """Return a poll interval in seconds, above 0 and at most 60."""
+    return _bounded("poll_interval", float(text), POLL_INTERVAL_MAX)
+
+
+def wait_limit_value(text: str | float) -> float:
+    """Return a wait limit in seconds, above 0 and at most one day."""
+    return _bounded("wait_limit", float(text), WAIT_LIMIT_MAX)
+
+
+def _pending_body(result) -> dict | None:
+    """Return the body of a result that says a person has not decided yet."""
+    if not result.is_error:
+        return None
+    try:
+        body = json.loads(text_of(result))
+    except ValueError:
+        return None
+    if isinstance(body, dict) and body.get("answer") == "pending":
+        return body
+    return None
+
+
+def _seconds_to(deadline: object) -> float | None:
+    """Return the seconds until the ISO date ``deadline``, or None if unreadable."""
+    try:
+        moment = datetime.fromisoformat(str(deadline))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        return None
+    return (moment - datetime.now(UTC)).total_seconds()
+
+
+def _stopped(reason: str, handle: str) -> str:
+    return json.dumps({"answer": "pending", "stopped": reason, "handle": handle})
+
+
+async def wait_for_decision(
+    connection: GateConnection,
+    pending: dict,
+    *,
+    agent_key: str,
+    poll_interval: float,
+    wait_limit: float,
+) -> str:
+    """Come back to a call that waits for a person, with no model turn.
+
+    The program asks with the handle each ``poll_interval`` seconds, on a new
+    connection when the last one is lost, until the answer is final, the
+    deadline of the handle passes, or ``wait_limit`` seconds pass.
+
+    Returns:
+        The text of the final answer, or a JSON text ``{"answer": "pending",
+        "stopped": "deadline" | "wait_limit", "handle": ...}``.
+    """
+    handle = pending.get("handle", "")
+    remaining = _seconds_to(pending.get("deadline"))
+    reason = "wait_limit"
+    if remaining is not None and remaining < wait_limit:
+        wait_limit, reason = remaining, "deadline"
+    end = time.monotonic() + wait_limit
+    while True:
+        await asyncio.sleep(max(0.0, min(poll_interval, end - time.monotonic())))
+        if time.monotonic() >= end:
+            return _stopped(reason, handle)
+        try:
+            result = await connection.call_tool(
+                ANSWER_TOOL,
+                {"handle": handle},
+                {META_PREFIX + "agent_key": agent_key},
+            )
+        except Exception as error:
+            if not is_lost(error):
+                raise
+            logger.info("The gate does not answer: asking again with the same handle")
+            continue
+        if _pending_body(result) is None:
+            return text_of(result)
+
+
+async def send_call(
+    connection: GateConnection,
+    tool: str,
+    arguments: dict,
+    *,
+    agent_key: str,
+    requester: str,
+    session_reference: str,
+    origin_reference: str,
+    justification: str = "",
+    evidence: str = "",
+    poll_interval: float = 2.0,
+    wait_limit: float = 600.0,
+) -> str:
+    """Send one call to the gate and return the text of its final answer.
+
+    The gate reads the fields below only from ``_meta``, so they are not
+    arguments of the tool. A call that waits for a person is asked again with
+    its handle by ``wait_for_decision``, with no model turn.
+
+    Args:
+        connection: The connection to the gate.
+        tool: The name of the tool.
+        arguments: The arguments of the tool.
+        agent_key: The key of the agent.
+        requester: The person for whom the agent acts.
+        session_reference: One value for the whole run.
+        origin_reference: One value for each call.
+        justification: Why the agent calls the tool; left out when empty.
+        evidence: The text that told it to; left out when empty.
+        poll_interval: Seconds between two come-backs, see ``poll_interval_value``.
+        wait_limit: The most seconds to wait, see ``wait_limit_value``.
+    """
+    fields = {
+        "agent_key": agent_key,
+        "requester": requester,
+        "session_reference": session_reference,
+        "origin_reference": origin_reference,
+    }
+    if justification:
+        fields["justification"] = justification
+    if evidence:
+        fields["evidence"] = evidence
+    result = await connection.call_tool(
+        tool, arguments, {META_PREFIX + name: value for name, value in fields.items()}
+    )
+    if pending := _pending_body(result):
+        return await wait_for_decision(
+            connection,
+            pending,
+            agent_key=agent_key,
+            poll_interval=poll_interval,
+            wait_limit=wait_limit,
+        )
+    return text_of(result)

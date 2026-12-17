@@ -1,9 +1,11 @@
+import ast
 import asyncio
 import json
 import logging
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from demo_servers import running_tools
@@ -13,13 +15,14 @@ from gate_servers import closed_port
 
 pytest.importorskip("langgraph", reason="run with `uv run --locked --group example`")
 
+import langgraph_agent
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
-from langgraph_agent.agent import (
+from langgraph_agent.agent import run_agent
+from langgraph_agent.gate_calls import (
     POLL_INTERVAL_MAX,
     WAIT_LIMIT_MAX,
     poll_interval_value,
-    run_agent,
     wait_limit_value,
 )
 from langgraph_agent.scripted_model import LIST_TOOL, ScriptedChatModel
@@ -54,7 +57,7 @@ def tools(monkeypatch):
 
 @pytest.fixture
 def log(caplog):
-    with caplog.at_level(logging.INFO, logger="langgraph_agent.agent"):
+    with caplog.at_level(logging.INFO, logger="langgraph_agent.gate_calls"):
         yield caplog
 
 
@@ -228,3 +231,22 @@ def test_a_poll_interval_or_wait_limit_out_of_range_is_refused(check, good, bad)
     assert check(good) == good
     with pytest.raises(ValueError, match=check.__name__.removesuffix("_value")):
         check(bad)
+
+
+@pytest.mark.parametrize("module", ["gate_calls", "connection"])
+def test_the_modules_that_send_and_wait_import_no_agent_framework(module):
+    source = Path(langgraph_agent.__file__).with_name(f"{module}.py").read_text()
+    imported = {
+        name.split(".")[0]
+        for node in ast.walk(ast.parse(source))
+        for name in (
+            [alias.name for alias in node.names]
+            if isinstance(node, ast.Import)
+            else [node.module or ""]
+            if isinstance(node, ast.ImportFrom)
+            else []
+        )
+    }
+
+    assert not imported & {"langgraph", "langchain", "langchain_core"}
+    assert "langgraph_agent.scripted_model" not in source
