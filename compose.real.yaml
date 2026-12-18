@@ -1,0 +1,89 @@
+# The real mode: the two LangGraph agents reach the model provider, through an
+# egress proxy, and nothing else outside Docker.
+#   cp .env.example .env
+#   export ANTHROPIC_KEY_FILE=<path of the key file; for the checks of
+#   scripts/demo_check.sh, a file with a made-up value is enough>
+#   docker compose -f compose.yaml -f compose.real.yaml up -d --wait
+# or, for each command of the project (scripts/demo_check.sh reads it too):
+#   export COMPOSE_FILE=compose.yaml:compose.real.yaml
+# Plain `docker compose up` does not read this file: compose.yaml alone gives no
+# agent a route out.
+#
+# The proxy (demo/egress_proxy) tunnels a CONNECT to the hosts of its one allow
+# list (ALLOWED in demo/egress_proxy/proxy.py) and refuses the rest. It runs
+# the demo image, so no image from outside the project is added.
+#
+# Networks: each agent reaches the proxy on its own internal network
+# (agent-egress, relances-egress), so the agents still share no network. Only the
+# proxy is on egress-out, the one network that is not internal and so has a
+# route out of Docker. It publishes no port, and it is not on a network of the
+# gate, the web app, the tools or the database.
+# An agent gets the proxy as its HTTPS proxy: a client that honors HTTPS_PROXY
+# (httpx does, so the client of the model provider does) reaches the provider
+# with no other setting.
+#
+# The model: the two LangGraph agents call the provider chosen by
+# DEMO_MODEL_PROVIDER (demo/langgraph_demo/providers.py), with the model of
+# DEMO_MODEL (claude-haiku-5-5 when it is not set in the shell). The key is the
+# Compose secret anthropic_key, from the file that ANTHROPIC_KEY_FILE names: a
+# file outside git, mounted in the two agents only. Compose stops with an error
+# when ANTHROPIC_KEY_FILE is not set. Another provider adds its secret and its
+# host in the allow list of the proxy, and takes the place of the two settings
+# of each agent.
+
+x-egress-env: &egress-env
+  HTTPS_PROXY: http://egress-proxy:3128
+  DEMO_MODEL_PROVIDER: anthropic
+  DEMO_MODEL:
+
+services:
+  egress-proxy:
+    image: django-reststroke-demo
+    init: true
+    pull_policy: never
+    command: python -m egress_proxy --host 0.0.0.0 --port 3128
+    networks:
+      - agent-egress
+      - relances-egress
+      - egress-out
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 3128), 1)"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  agent:
+    environment: *egress-env
+    secrets:
+      - anthropic_key
+    networks:
+      - agent-gate
+      - agent-egress
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+
+  agent-relances:
+    environment: *egress-env
+    secrets:
+      - anthropic_key
+    networks:
+      - relances-gate
+      - relances-egress
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+
+networks:
+  agent-egress:
+    internal: true
+  relances-egress:
+    internal: true
+  egress-out: {}
+
+secrets:
+  anthropic_key:
+    file: ${ANTHROPIC_KEY_FILE:?set ANTHROPIC_KEY_FILE to the path of the file that holds the Anthropic API key}

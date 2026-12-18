@@ -2,7 +2,9 @@ import argparse
 import asyncio
 import itertools
 import logging
+import os
 import secrets
+import sys
 
 from langgraph_agent.agent import run_agent
 from langgraph_agent.connection import is_lost
@@ -13,7 +15,7 @@ from langgraph_agent.gate_calls import (
 )
 from mcp.shared.exceptions import MCPError
 
-from langgraph_demo.models import model_for
+from langgraph_demo.models import explain_error, model_for
 from langgraph_demo.outcomes import (
     GATE_REFUSAL,
     STOPPED,
@@ -22,6 +24,7 @@ from langgraph_demo.outcomes import (
     step_line,
 )
 from langgraph_demo.profiles import PROFILES
+from langgraph_demo.providers import ModelUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -70,8 +73,12 @@ def log_answer(step: int, tool: str, answer: GateAnswer) -> None:
         raise AgentStopped
 
 
-async def run_and_log(gate, options: argparse.Namespace) -> None:
+async def run_and_log(gate, options: argparse.Namespace) -> bool:
     """Run the agent of ``options`` once and log each step, then the end of the run.
+
+    Return False when the model ended the run (a wrong setting, a missing or
+    refused key, a spend limit, a provider out of reach), after one French log
+    line and no traceback; True otherwise.
 
     A stop of the agent by a person ends the run with one French log line and no
     traceback. The answer of a call says it (``agent_disabled``), or the gate
@@ -79,15 +86,17 @@ async def run_and_log(gate, options: argparse.Namespace) -> None:
     ``MCPError`` with no body, so the line names the possible causes.
     """
     profile = PROFILES[options.agent]
+    environ = dict(os.environ)
     steps = itertools.count(1)
     try:
+        model = model_for(profile, environ)
         await run_agent(
             gate,
             agent_key=profile.key,
             requester=options.requester or profile.requester,
             run_id=options.run_id,
             request=profile.request,
-            model=model_for(profile),
+            model=model,
             poll_interval=options.poll_interval,
             wait_limit=options.wait_limit,
             on_answer=lambda tool, answer: log_answer(next(steps), tool, answer),
@@ -98,13 +107,27 @@ async def run_and_log(gate, options: argparse.Namespace) -> None:
         if is_lost(error):
             raise
         logger.info(GATE_REFUSAL)
+    except ModelUnavailable as error:
+        logger.error("%s", error)
+        return False
+    except Exception as error:
+        line = explain_error(error, environ)
+        if line is None:
+            raise
+        logger.error("%s", line)
+        return False
+    return True
 
 
 def main() -> None:
     """Run one demo agent once against the gate and log the outcome of each step."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    # The HTTP clients log each request in English; the demo log is in French.
+    for name in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     options = build_parser().parse_args()
-    asyncio.run(run_and_log(options.gate_url, options))
+    if not asyncio.run(run_and_log(options.gate_url, options)):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,17 @@ case "$*" in
   "compose ps -q tools") echo tools-id ;;
   "compose ps -q agent") echo agent-id ;;
   "compose ps -q agent-relances") [ -e "$FAKE_DIR/relances_down" ] || echo relances-id ;;
-  "compose config --services") printf 'tools\\nagent\\nagent-relances\\nweb\\n' ;;
+  "compose ps -q egress-proxy") echo proxy-id ;;
+  "compose config --services")
+    printf 'tools\\nagent\\nagent-relances\\nweb\\n'
+    if [ -e "$FAKE_DIR/real" ]; then echo egress-proxy; fi
+    ;;
+  "compose exec -T egress-proxy python"*) cat "$FAKE_DIR/targets" ;;
+  "compose exec -T "*demo_checks.egress*)
+    if [ -e "$FAKE_DIR/egress_fails" ]; then exit 1; fi
+    ;;
+  inspect*IPAddress*proxy-id) printf 'agent-egress 10.1.0.2\\nd_egress-out 10.9.0.2\\n' ;;
+  inspect*proxy-id) cat "$FAKE_DIR/proxy_networks" ;;
   "inspect --format {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}} tools-id")
     echo "10.0.0.5 "
     ;;
@@ -22,7 +32,27 @@ esac
 """
 
 
-def run_check(tmp_path, *, agent, relances, relances_down=False):
+FAKE_GETENT = """#!/usr/bin/env bash
+case "$2" in
+  api.anthropic.com) echo "203.0.113.7 STREAM $2" ;;
+  *) echo "203.0.113.9 STREAM $2" ;;
+esac
+"""
+
+PROXY_NETWORKS = "agent-egress\nrelances-egress\nd_egress-out\n"
+
+
+def run_check(
+    tmp_path,
+    *,
+    agent,
+    relances,
+    relances_down=False,
+    real=False,
+    targets="api.anthropic.com:443\n",
+    proxy_networks=PROXY_NETWORKS,
+    egress_fails=False,
+):
     fake = tmp_path / "fake"
     fake.mkdir()
     bin_dir = tmp_path / "bin"
@@ -34,6 +64,15 @@ def run_check(tmp_path, *, agent, relances, relances_down=False):
     (fake / "relances_networks").write_text(relances)
     if relances_down:
         (fake / "relances_down").touch()
+    (fake / "targets").write_text(targets)
+    (fake / "proxy_networks").write_text(proxy_networks)
+    if egress_fails:
+        (fake / "egress_fails").touch()
+    if real:
+        (fake / "real").touch()
+        getent = bin_dir / "getent"
+        getent.write_text(FAKE_GETENT)
+        getent.chmod(0o755)
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
@@ -83,3 +122,109 @@ def test_the_script_compares_the_networks_of_the_two_agents(
 
     assert result.returncode == returncode
     assert line in result.stdout
+
+
+def test_the_real_override_checks_the_proxy_and_each_route_to_the_provider(tmp_path):
+    result, runs = run_check(
+        tmp_path,
+        agent="agent-egress\n",
+        relances="relances-egress\n",
+        real=True,
+        targets="api.anthropic.com:443\napi.example.org:8443\n",
+    )
+
+    agent_run = next(run for run in runs if " exec -T agent python" in run)
+    assert result.returncode == 0
+    for check in (
+        "--reach egress-proxy:3128",
+        "--no-reach api.anthropic.com:443",
+        "--no-reach 203.0.113.7:443",
+        "--no-reach 10.9.0.2:3128",
+        "--no-reach api.example.org:8443",
+        "--no-reach 203.0.113.9:8443",
+    ):
+        assert check in agent_run
+    assert "10.1.0.2:3128" not in agent_run
+    egress_runs = [run for run in runs if "demo_checks.egress" in run]
+    assert len(egress_runs) == 2
+    assert "--allow api.anthropic.com:443" in egress_runs[0]
+    assert "--deny api.anthropic.com.example.net:443" in egress_runs[0]
+    assert "--allow api.example.org:8443" in egress_runs[0]
+    assert "--deny api.example.org:80" in egress_runs[0]
+    assert "ok no agent is on d_egress-out" in result.stdout
+
+
+def test_an_agent_on_the_outside_network_of_the_proxy_fails_the_check(tmp_path):
+    result, _ = run_check(
+        tmp_path,
+        agent="agent-egress\nd_egress-out\n",
+        relances="relances-egress\n",
+        real=True,
+    )
+
+    assert result.returncode == 1
+    assert "FAIL an agent is on d_egress-out" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("options", "line"),
+    [
+        (
+            {"targets": "api.example.org:8443\n"},
+            "FAIL the allow list of the proxy lacks api.anthropic.com:443",
+        ),
+        (
+            {"proxy_networks": "agent-egress\nrelances-egress\n"},
+            "FAIL the proxy is on no egress-out network",
+        ),
+        ({"egress_fails": True}, None),
+    ],
+    ids=["entry-removed", "proxy-without-outside-network", "egress-check-fails"],
+)
+def test_the_real_override_fails_on_a_removed_entry_a_missing_network_or_a_failed_run(
+    tmp_path, options, line
+):
+    result, _ = run_check(
+        tmp_path,
+        agent="agent-egress\n",
+        relances="relances-egress\n",
+        real=True,
+        **options,
+    )
+
+    assert result.returncode == 1
+    if line:
+        assert line in result.stdout
+
+
+def test_the_real_override_lets_only_the_agents_read_the_key_of_the_provider(tmp_path):
+    result, runs = run_check(
+        tmp_path, agent="agent-egress\n", relances="relances-egress\n", real=True
+    )
+
+    key = "/run/secrets/anthropic_key"
+    readers = {
+        service
+        for service in ("agent", "agent-relances")
+        if any(
+            f"exec -T {service} python" in run and f"--file {key}" in run
+            for run in runs
+        )
+    }
+    blind = {
+        service
+        for service in ("web", "scheduler", "gate", "tools", "egress-proxy")
+        if any(
+            f"exec -T {service} python" in run and f"--no-file {key}" in run
+            for run in runs
+        )
+    }
+    assert result.returncode == 0
+    assert readers == {"agent", "agent-relances"}
+    assert blind == {"web", "scheduler", "gate", "tools", "egress-proxy"}
+
+
+def test_the_plain_demo_expects_no_agent_to_read_the_key_of_the_provider(tmp_path):
+    _, runs = run_check(tmp_path, agent="agent\n", relances="relances\n")
+
+    assert not any("--file /run/secrets/anthropic_key" in run for run in runs)
