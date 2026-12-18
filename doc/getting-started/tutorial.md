@@ -143,5 +143,9 @@ Add `-v` to also delete the data.
 
 ## Notes on the demo
 
+![Diagram of the containers of the demo with compose.yaml and compose.real.yaml: each service, each network with its members and whether it is internal, each published port on 127.0.0.1 (the web app on 8000, the database on 5432; the gate and the tools publish none), the secret that each service mounts (only the gate and the tools mount billing_key; only the two agents mount anthropic_key), the calls between them with what goes on each and its key (the agents reach only the gate and the egress proxy, never a tool, the web app, the scheduler or the database), and the one link that leaves the host, from the egress proxy to the model provider)](../diagrams/demo-containers.drawio.png)
+
+The diagram shows the demo with `compose.yaml` and the override file `compose.real.yaml` (dashed orange: the real mode only), not the sign-in overlay. An arrow is a call that the demo makes, not a `depends_on`.
+
 - The key of the tools is the file `docker/demo/billing.key`, the key of the gate is the file `docker/demo/gate.key`, and the handle secret of the gate is the file `docker/demo/handle.secret`. They are committed and they are not secrets: the point is that only the gate and the tools mount the key of the tools, and only the gate mounts its own key (the web app has only its hash) and its handle secret. The files must be readable by all (mode 644), because the gate and the tools run as `nobody`.
 - The tools and the gate publish no port. The tools that send a message (`send_message`) or a reminder (`send_reminder`) send nothing: each writes a log line.
