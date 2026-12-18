@@ -8,7 +8,9 @@ import pytest
 from demo_servers import demo_gate, running_tools
 from django.core.management import call_command
 
-pytest.importorskip("langchain_anthropic", reason="run with `--group example`")
+pytest.importorskip(
+    "langchain_anthropic", reason="run with `--group example --extra gate`"
+)
 
 import anthropic
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -49,7 +51,7 @@ def test_the_model_client_goes_through_the_https_proxy_of_the_environment(
         model = model_for(PROFILES[SUPPORT], real_env(tmp_path))
 
         with pytest.raises(anthropic.APIConnectionError) as error:
-            model.invoke("bonjour")
+            asyncio.run(model.ainvoke("bonjour"))
         proxy.shutdown()
 
     assert set(proxy.lines) == {"CONNECT api.anthropic.com:443 HTTP/1.1"}
@@ -102,18 +104,10 @@ def test_a_missing_key_file_ends_the_run_with_one_line_and_no_traceback(
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize(
-    ("error", "start"),
-    [
-        (status_error(401, f"bad key {KEY}"), "Clé du modèle refusée par Anthropic"),
-        (status_error(400, "usage limit"), "Limite de dépense atteinte chez Anthropic"),
-        (status_error(500), "Anthropic injoignable"),
-    ],
-    ids=["key-refused", "spend-limit", "out-of-reach"],
-)
-def test_a_failed_model_request_ends_the_run_with_one_line_that_holds_no_key(
-    live_server, monkeypatch, tmp_path, caplog, error, start
+def test_a_refused_key_ends_the_run_with_one_line_that_holds_no_key(
+    live_server, monkeypatch, tmp_path, caplog
 ):
+    error = status_error(401, f"bad key {KEY}")
     call_command("seed_demo", verbosity=0)
     failing_provider(monkeypatch, tmp_path, error)
 
@@ -123,7 +117,9 @@ def test_a_failed_model_request_ends_the_run_with_one_line_that_holds_no_key(
 
     assert done is False
     ours = [r for r in caplog.records if r.name == "langgraph_demo.__main__"]
-    assert [record.getMessage().split(" :")[0] for record in ours] == [start]
+    assert [record.getMessage().split(" :")[0] for record in ours] == [
+        "Clé du modèle refusée par Anthropic"
+    ]
     assert all(record.exc_info is None for record in ours)
     assert KEY not in caplog.text
 

@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import itertools
 import logging
+import os
 import secrets
 import sys
 
@@ -85,9 +86,10 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
     ``MCPError`` with no body, so the line names the possible causes.
     """
     profile = PROFILES[options.agent]
+    environ = dict(os.environ)
     steps = itertools.count(1)
     try:
-        model = model_for(profile)
+        model = model_for(profile, environ)
         await run_agent(
             gate,
             agent_key=profile.key,
@@ -109,7 +111,7 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
         logger.error("%s", error)
         return False
     except Exception as error:
-        line = explain_error(error)
+        line = explain_error(error, environ)
         if line is None:
             raise
         logger.error("%s", line)
@@ -120,6 +122,9 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
 def main() -> None:
     """Run one demo agent once against the gate and log the outcome of each step."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    # The HTTP clients log each request in English; the demo log is in French.
+    for name in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     options = build_parser().parse_args()
     if not asyncio.run(run_and_log(options.gate_url, options)):
         sys.exit(1)

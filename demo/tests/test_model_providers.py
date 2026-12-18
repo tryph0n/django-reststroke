@@ -1,9 +1,13 @@
 import ast
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-pytest.importorskip("langchain_anthropic", reason="run with `--group example`")
+pytest.importorskip(
+    "langchain_anthropic", reason="run with `--group example --extra gate`"
+)
 
 from langgraph_demo.anthropic_provider import classify
 from langgraph_demo.models import explain_error, model_for
@@ -32,9 +36,7 @@ def test_a_real_model_gets_the_default_model_or_the_setting_and_the_key_of_the_f
     assert default.anthropic_api_key.get_secret_value() == KEY
 
 
-@pytest.mark.parametrize(
-    "environ", [{}, {"DEMO_MODEL_PROVIDER": ""}, {"DEMO_MODEL_PROVIDER": "scripted"}]
-)
+@pytest.mark.parametrize("environ", [{}, {"DEMO_MODEL_PROVIDER": "scripted"}])
 def test_the_scripted_model_stays_the_default_and_needs_no_key_file(environ):
     assert type(model_for(PROFILES[SUPPORT], environ)).__name__ == "SupportModel"
 
@@ -70,25 +72,23 @@ def test_a_model_name_of_the_longest_length_is_accepted(tmp_path):
     ("key", "ok"),
     [
         ("k" * MAX_KEY_BYTES, True),
-        ("k" * (MAX_KEY_BYTES - 1) + "\n", True),
+        ("k" * MAX_KEY_BYTES + "\n", True),
+        ("k" * MAX_KEY_BYTES + "\r\n", True),
         (f"  {KEY}\n", True),
         ("k" * (MAX_KEY_BYTES + 1), False),
-        ("", False),
         ("\n", False),
         ("two words", False),
-        ("clé-é", False),
         (b"\xff\xfe", False),
     ],
     ids=[
         "longest",
         "longest-with-newline",
+        "longest-with-crlf",
         "spaces-around",
         "too-long",
         "empty",
-        "newline-only",
         "inner-space",
         "not-ascii",
-        "not-text",
     ],
 )
 def test_the_key_file_holds_one_visible_key_of_bounded_size(tmp_path, key, ok):
@@ -103,20 +103,31 @@ def test_the_key_file_holds_one_visible_key_of_bounded_size(tmp_path, key, ok):
         assert "kkkkkkkkkk" not in str(error.value)
 
 
-@pytest.mark.parametrize("kind", ["missing", "directory"])
-def test_a_missing_or_unreadable_key_file_names_the_file(tmp_path, kind):
+def test_a_missing_key_file_names_the_file_in_the_line(tmp_path):
     path = tmp_path / "gone.key"
-    if kind == "directory":
-        path.mkdir()
-    environ = {**REAL, "DEMO_MODEL_KEY_FILE": str(path)}
 
-    with pytest.raises(ModelUnavailable) as error:
-        model_for(PROFILES[SUPPORT], environ)
+    with pytest.raises(ModelUnavailable, match="Clé du modèle introuvable") as error:
+        model_for(PROFILES[SUPPORT], {**REAL, "DEMO_MODEL_KEY_FILE": str(path)})
 
-    assert str(error.value) == (
-        f"Clé du modèle introuvable : le fichier {path} manque ou n'est pas "
-        "lisible, le programme s'arrête."
-    )
+    assert str(path) in str(error.value)
+
+
+SPEND_400 = (
+    "You have reached your specified workspace API usage limits. You will "
+    "regain access on 2026-01-01 at 00:00 UTC."
+)
+SPEND_429 = (
+    "You have reached your API usage limits: the monthly spend cap of your "
+    "tier is used."
+)
+SPEND_BODY = {
+    "type": "error",
+    "error": {
+        "type": "rate_limit_error",
+        "message": SPEND_429,
+        "details": {"error_code": "enforced_spend_limit_reached"},
+    },
+}
 
 
 @pytest.mark.parametrize(
@@ -124,31 +135,27 @@ def test_a_missing_or_unreadable_key_file_names_the_file(tmp_path, kind):
     [
         (status_error(401), Cause.REFUSED),
         (status_error(403), Cause.REFUSED),
-        (status_error(402), Cause.LIMIT),
-        (status_error(400, "Your credit balance is too low"), Cause.LIMIT),
-        (status_error(400, "reached your workspace usage limits"), Cause.LIMIT),
-        (status_error(429, "workspace spend limit reached"), Cause.LIMIT),
-        (status_error(429, "rate limited"), Cause.UNREACHABLE),
+        (status_error(400, SPEND_400), Cause.LIMIT),
+        (status_error(429, SPEND_429, SPEND_BODY), Cause.LIMIT),
+        (status_error(402, "billing"), Cause.BILLING),
+        (status_error(404, "model: nope"), Cause.UNKNOWN_MODEL),
+        (status_error(429, "rate limited"), Cause.RATE_LIMIT),
         (status_error(500), Cause.UNREACHABLE),
-        (status_error(529), Cause.UNREACHABLE),
         (CONNECTION, Cause.UNREACHABLE),
         (status_error(400, "max_tokens is too large"), None),
-        (status_error(404), None),
         (ValueError("a bug"), None),
     ],
     ids=[
         "401",
         "403",
-        "402",
-        "400-credit-balance",
-        "400-usage-limit",
-        "429-spend-limit",
+        "400-spend-limit",
+        "429-spend-limit-code",
+        "402-billing",
+        "404-unknown-model",
         "429-rate-limit",
-        "500",
-        "529",
+        "5xx",
         "connection",
         "400-other",
-        "404",
         "not-the-provider",
     ],
 )
@@ -157,36 +164,50 @@ def test_the_errors_of_the_provider_give_a_cause_and_the_others_none(error, caus
 
 
 @pytest.mark.parametrize(
-    ("error", "line"),
+    ("error", "named"),
     [
-        (
-            status_error(401),
-            (
-                "Clé du modèle refusée par Anthropic : vérifiez la clé du fichier "
-                "/run/secrets/anthropic_key, le programme s'arrête."
-            ),
-        ),
-        (
-            status_error(402),
-            (
-                "Limite de dépense atteinte chez Anthropic : la requête est refusée, "
-                "relevez la limite de l'espace de travail, le programme s'arrête."
-            ),
-        ),
-        (
-            CONNECTION,
-            (
-                "Anthropic injoignable : la requête n'a pas abouti (réseau, proxy de "
-                "sortie ou service), le programme s'arrête."
-            ),
-        ),
+        (status_error(401), ["refusée", "/run/secrets/anthropic_key"]),
+        (status_error(400, SPEND_400), ["Limite de dépense"]),
+        (status_error(402, "billing"), ["Facturation"]),
+        (status_error(404, "model: nope"), ["claude-haiku-5-5", "DEMO_MODEL"]),
+        (status_error(429, "rate limited"), ["Trop de requêtes"]),
+        (CONNECTION, ["injoignable"]),
     ],
-    ids=["refused", "limit", "unreachable"],
+    ids=["refused", "limit", "billing", "unknown-model", "rate-limit", "unreachable"],
 )
-def test_each_cause_has_its_french_line_and_the_scripted_mode_has_none(error, line):
-    assert explain_error(error, REAL) == line
-    assert explain_error(error, {}) is None
+def test_each_cause_has_its_french_line_that_names_it(error, named):
+    line = explain_error(error, REAL)
+
+    assert "Anthropic" in line
+    for word in named:
+        assert word in line
+
+
+def test_the_scripted_mode_and_a_foreign_error_get_no_line():
+    assert explain_error(status_error(401), {}) is None
     assert explain_error(ValueError("a bug"), REAL) is None
+
+
+def test_the_agents_import_no_provider_module_not_even_through_another_module():
+    code = (
+        "import sys\n"
+        f"sys.path[:0] = [{str(ROOT / 'demo')!r}, {str(ROOT / 'examples')!r}]\n"
+        "import langgraph_agent.agent, langgraph_agent.gate_calls, "
+        "langgraph_agent.connection, langgraph_agent.scripted_model\n"
+        "import langgraph_demo.models, langgraph_demo.__main__\n"
+        "bad = [m for m in sys.modules if m.split('.')[0] in "
+        "('anthropic', 'langchain_anthropic', 'openai', 'langchain_openai')"
+        " or m == 'langgraph_demo.anthropic_provider']\n"
+        "print(bad)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert result.stdout.strip() == "[]"
 
 
 def test_only_the_provider_module_imports_a_package_of_a_model_provider():

@@ -11,17 +11,17 @@ def real_env(tmp_path, key=KEY, **more):
     return {**REAL, "DEMO_MODEL_KEY_FILE": str(path), **more}
 
 
-def status_error(status, text="boom"):
+def status_error(status, text="boom", body=None):
     request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
     response = httpx.Response(status, request=request)
     kind = {
         401: anthropic.AuthenticationError,
         403: anthropic.PermissionDeniedError,
         429: anthropic.RateLimitError,
+        404: anthropic.NotFoundError,
         500: anthropic.InternalServerError,
-        529: anthropic.InternalServerError,
     }.get(status, anthropic.APIStatusError)
-    return kind(text, response=response, body=None)
+    return kind(text, response=response, body=body)
 
 
 CONNECTION = anthropic.APIConnectionError(

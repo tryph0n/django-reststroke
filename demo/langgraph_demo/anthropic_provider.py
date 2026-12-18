@@ -15,9 +15,12 @@ from langgraph_demo.providers import Cause, Provider
 REQUEST_TIMEOUT = 60.0
 MAX_RETRIES = 2
 
-# A spend limit of the workspace answers 400 (or 429, or 402), with a text that
-# says so: only these texts tell it from another bad request.
-LIMIT_TEXTS = ("usage limit", "spend limit", "credit balance")
+# The 429 of the monthly spend cap of the tier carries this code in
+# ``error.details``; the SDK class for it is absent in the lowest supported
+# version, so the code is read from the body. The 400 of a workspace or
+# organization spend limit has no code: its message says "usage limits".
+SPEND_LIMIT_CODE = "enforced_spend_limit_reached"
+LIMIT_TEXT = "usage limit"
 
 
 def build(model: str, key: str) -> BaseChatModel:
@@ -30,6 +33,15 @@ def build(model: str, key: str) -> BaseChatModel:
     )
 
 
+def error_code(error: anthropic.APIStatusError) -> str | None:
+    """Return ``error.details.error_code`` of the body of an error, or None."""
+    body = error.body
+    detail = body.get("error") if isinstance(body, dict) else None
+    details = detail.get("details") if isinstance(detail, dict) else None
+    code = details.get("error_code") if isinstance(details, dict) else None
+    return code if isinstance(code, str) else None
+
+
 def classify(error: Exception) -> Cause | None:
     """Return the cause of an error of an Anthropic request, or None."""
     if isinstance(
@@ -37,12 +49,18 @@ def classify(error: Exception) -> Cause | None:
     ):
         return Cause.REFUSED
     if isinstance(error, anthropic.APIStatusError):
-        text = str(error).lower()
-        if error.status_code == 402 or (
-            error.status_code in (400, 429) and any(t in text for t in LIMIT_TEXTS)
+        status = error.status_code
+        if error_code(error) == SPEND_LIMIT_CODE or (
+            status == 400 and LIMIT_TEXT in str(error).lower()
         ):
             return Cause.LIMIT
-        if error.status_code == 429 or error.status_code >= 500:
+        if status == 402:
+            return Cause.BILLING
+        if status == 404:
+            return Cause.UNKNOWN_MODEL
+        if status == 429:
+            return Cause.RATE_LIMIT
+        if status >= 500:
             return Cause.UNREACHABLE
         return None
     if isinstance(error, anthropic.APIConnectionError):

@@ -35,6 +35,9 @@ class Cause(Enum):
 
     REFUSED = "refused"
     LIMIT = "limit"
+    BILLING = "billing"
+    UNKNOWN_MODEL = "unknown_model"
+    RATE_LIMIT = "rate_limit"
     UNREACHABLE = "unreachable"
 
 
@@ -69,6 +72,18 @@ REFUSED_LINE = (
 LIMIT_LINE = (
     "Limite de dépense atteinte chez {label} : la requête est refusée, "
     "relevez la limite de l'espace de travail, le programme s'arrête."
+)
+BILLING_LINE = (
+    "Facturation refusée par {label} : vérifiez le crédit et les informations "
+    "de paiement de l'organisation, le programme s'arrête."
+)
+UNKNOWN_MODEL_LINE = (
+    "Modèle {model} inconnu de {label} : corrigez le réglage {setting} (faute "
+    "de frappe ou modèle retiré), le programme s'arrête."
+)
+RATE_LIMIT_LINE = (
+    "Trop de requêtes envoyées à {label} : attendez avant de relancer, le "
+    "programme s'arrête."
 )
 UNREACHABLE_LINE = (
     "{label} injoignable : la requête n'a pas abouti (réseau, proxy de sortie "
@@ -125,17 +140,24 @@ def model_name(provider: Provider, environ: dict[str, str]) -> str:
 
 
 def read_key(path: str) -> str:
-    """Read the key of the file at ``path``; the key is never logged."""
+    """Read the key of the file at ``path``; the key is never logged.
+
+    One final newline is allowed after the key, as ``printf '%s\\n'`` writes it.
+    """
     try:
         with Path(path).open("rb") as file:
-            data = file.read(MAX_KEY_BYTES + 1)
+            data = file.read(MAX_KEY_BYTES + 3)
     except OSError as error:
         raise ModelUnavailable(KEY_MISSING_LINE.format(path=path)) from error
     try:
         key = data.decode("ascii").strip()
     except UnicodeDecodeError:
         key = ""
-    if len(data) > MAX_KEY_BYTES or not KEY_TEXT.fullmatch(key):
+    if (
+        len(data) > MAX_KEY_BYTES + 2
+        or len(key) > MAX_KEY_BYTES
+        or not KEY_TEXT.fullmatch(key)
+    ):
         raise ModelUnavailable(KEY_INVALID_LINE.format(path=path))
     return key
 
@@ -157,22 +179,27 @@ def build_model(environ: dict[str, str]) -> BaseChatModel | None:
 def error_line(error: Exception, environ: dict[str, str]) -> str | None:
     """Return the French log line of an error of a model request, or None.
 
+    ``environ`` is the one that built the model, so its settings are valid.
     None means that the error is not the provider's, so the caller lets it
     through.
     """
-    try:
-        _, provider = chosen(environ)
-    except ModelUnavailable:
-        return None
+    _, provider = chosen(environ)
     if provider is None:
         return None
     cause = provider.classify(error)
     if cause is None:
         return None
-    path = environ.get(KEY_FILE_SETTING) or provider.key_file
     line = {
         Cause.REFUSED: REFUSED_LINE,
         Cause.LIMIT: LIMIT_LINE,
+        Cause.BILLING: BILLING_LINE,
+        Cause.UNKNOWN_MODEL: UNKNOWN_MODEL_LINE,
+        Cause.RATE_LIMIT: RATE_LIMIT_LINE,
         Cause.UNREACHABLE: UNREACHABLE_LINE,
     }[cause]
-    return line.format(label=provider.label, path=path)
+    return line.format(
+        label=provider.label,
+        path=environ.get(KEY_FILE_SETTING) or provider.key_file,
+        model=model_name(provider, environ),
+        setting=MODEL_SETTING,
+    )
