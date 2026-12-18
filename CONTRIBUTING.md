@@ -159,7 +159,7 @@ To run the two LangGraph agents with a real model, Claude Haiku (`claude-haiku-5
   ```
 
   The model comes from `DEMO_MODEL` in your shell (1 to 64 letters, digits and `.`, `_`, `:`, `-`): `DEMO_MODEL=<another model> docker compose up -d`.
-- A missing or unreadable key file, a key that Anthropic refuses, a reached spend limit and an Anthropic that does not answer each end the run with one French log line that names the cause (a model name that Anthropic does not know, too many requests, a billing problem and any other refusal, with its status, are four more), and the exit code 1.
+- A missing or unreadable key file, a key that Anthropic refuses, a reached spend limit and an Anthropic that does not answer each end the run with one French log line that names the cause (a model name that Anthropic does not know, too many requests, a billing problem and any other error of Anthropic, with its status, are four more), and the exit code 1.
 
 The conversation and the results of the tools go to Anthropic: keep the data of the demo fictitious, and never load a real customer into it.
 

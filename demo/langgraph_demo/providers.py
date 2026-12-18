@@ -92,7 +92,7 @@ UNREACHABLE_LINE = (
     "ou service), le programme s'arrête."
 )
 OTHER_LINE = (
-    "Requête refusée par {label} (statut {status}) : le programme s'arrête, "
+    "Erreur de {label} (statut {status}) : le programme s'arrête, "
     "le détail est dans la réponse du service."
 )
 KEY_MISSING_LINE = (
