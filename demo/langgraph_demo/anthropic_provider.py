@@ -43,7 +43,7 @@ def error_code(error: anthropic.APIStatusError) -> str | None:
 
 
 def classify(error: Exception) -> Cause | None:
-    """Return the cause of an error of an Anthropic request, or None."""
+    """Return the cause of an error of an Anthropic request, or None for another error."""
     if isinstance(
         error, anthropic.AuthenticationError | anthropic.PermissionDeniedError
     ):
@@ -62,9 +62,11 @@ def classify(error: Exception) -> Cause | None:
             return Cause.RATE_LIMIT
         if status >= 500:
             return Cause.UNREACHABLE
-        return None
+        return Cause.OTHER
     if isinstance(error, anthropic.APIConnectionError):
         return Cause.UNREACHABLE
+    if isinstance(error, anthropic.APIError):
+        return Cause.OTHER
     return None
 
 

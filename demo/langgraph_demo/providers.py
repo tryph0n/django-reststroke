@@ -39,6 +39,7 @@ class Cause(Enum):
     UNKNOWN_MODEL = "unknown_model"
     RATE_LIMIT = "rate_limit"
     UNREACHABLE = "unreachable"
+    OTHER = "other"
 
 
 @dataclass(frozen=True)
@@ -50,8 +51,9 @@ class Provider:
         default_model: the model of the agents when ``DEMO_MODEL`` is not set.
         key_file: where the Compose secret of the key is mounted.
         build: return the chat model for a model name and a key.
-        classify: return the cause of an error of a request, or None for an
-            error that is not the provider's.
+        classify: return the cause of an error of a request (OTHER for a
+            provider error with no cause of its own), or None for an error
+            that is not the provider's.
     """
 
     label: str
@@ -70,8 +72,8 @@ REFUSED_LINE = (
     "le programme s'arrête."
 )
 LIMIT_LINE = (
-    "Limite de dépense atteinte chez {label} : la requête est refusée, "
-    "relevez la limite de l'espace de travail, le programme s'arrête."
+    "Limite de dépense atteinte chez {label} (espace de travail ou "
+    "organisation) : la requête est refusée, le programme s'arrête."
 )
 BILLING_LINE = (
     "Facturation refusée par {label} : vérifiez le crédit et les informations "
@@ -88,6 +90,10 @@ RATE_LIMIT_LINE = (
 UNREACHABLE_LINE = (
     "{label} injoignable : la requête n'a pas abouti (réseau, proxy de sortie "
     "ou service), le programme s'arrête."
+)
+OTHER_LINE = (
+    "Requête refusée par {label} (statut {status}) : le programme s'arrête, "
+    "le détail est dans la réponse du service."
 )
 KEY_MISSING_LINE = (
     "Clé du modèle introuvable : le fichier {path} manque ou n'est pas lisible, "
@@ -142,7 +148,8 @@ def model_name(provider: Provider, environ: dict[str, str]) -> str:
 def read_key(path: str) -> str:
     """Read the key of the file at ``path``; the key is never logged.
 
-    One final newline is allowed after the key, as ``printf '%s\\n'`` writes it.
+    The whitespace around the key is dropped, so the newline that
+    ``printf '%s\\n'`` writes is allowed; the key itself holds none.
     """
     try:
         with Path(path).open("rb") as file:
@@ -196,10 +203,12 @@ def error_line(error: Exception, environ: dict[str, str]) -> str | None:
         Cause.UNKNOWN_MODEL: UNKNOWN_MODEL_LINE,
         Cause.RATE_LIMIT: RATE_LIMIT_LINE,
         Cause.UNREACHABLE: UNREACHABLE_LINE,
+        Cause.OTHER: OTHER_LINE,
     }[cause]
     return line.format(
         label=provider.label,
         path=environ.get(KEY_FILE_SETTING) or provider.key_file,
         model=model_name(provider, environ),
         setting=MODEL_SETTING,
+        status=getattr(error, "status_code", "inconnu"),
     )

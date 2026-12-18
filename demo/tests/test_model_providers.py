@@ -142,7 +142,8 @@ SPEND_BODY = {
         (status_error(429, "rate limited"), Cause.RATE_LIMIT),
         (status_error(500), Cause.UNREACHABLE),
         (CONNECTION, Cause.UNREACHABLE),
-        (status_error(400, "max_tokens is too large"), None),
+        (status_error(400, "max_tokens is too large"), Cause.OTHER),
+        (status_error(413, "too big"), Cause.OTHER),
         (ValueError("a bug"), None),
     ],
     ids=[
@@ -156,6 +157,7 @@ SPEND_BODY = {
         "5xx",
         "connection",
         "400-other",
+        "413",
         "not-the-provider",
     ],
 )
@@ -172,8 +174,17 @@ def test_the_errors_of_the_provider_give_a_cause_and_the_others_none(error, caus
         (status_error(404, "model: nope"), ["claude-haiku-5-5", "DEMO_MODEL"]),
         (status_error(429, "rate limited"), ["Trop de requêtes"]),
         (CONNECTION, ["injoignable"]),
+        (status_error(413, "too big"), ["statut 413"]),
     ],
-    ids=["refused", "limit", "billing", "unknown-model", "rate-limit", "unreachable"],
+    ids=[
+        "refused",
+        "limit",
+        "billing",
+        "unknown-model",
+        "rate-limit",
+        "unreachable",
+        "other",
+    ],
 )
 def test_each_cause_has_its_french_line_that_names_it(error, named):
     line = explain_error(error, REAL)
