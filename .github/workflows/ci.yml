@@ -195,8 +195,15 @@ jobs:
         with:
           persist-credentials: false
       - name: Start the real mode
+        # The checks need no real key: a file with a made-up value stands in
+        # for it, readable by the user of the container (nobody). GITHUB_ENV
+        # gives the path to the next steps; this step exports it too.
         run: |
           cp .env.example .env
+          echo "not-a-real-key" > "$RUNNER_TEMP/anthropic.key"
+          chmod 644 "$RUNNER_TEMP/anthropic.key"
+          echo "ANTHROPIC_KEY_FILE=$RUNNER_TEMP/anthropic.key" >> "$GITHUB_ENV"
+          export ANTHROPIC_KEY_FILE="$RUNNER_TEMP/anthropic.key"
           docker compose up -d --wait --wait-timeout 300
       - name: Check the isolation and the egress proxy
         run: scripts/demo_check.sh

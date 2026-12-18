@@ -12,7 +12,8 @@
 # checks that each agent reaches the egress proxy, that the proxy tunnels only
 # to the model provider, that no agent reaches the provider without the proxy
 # (by name or by address), and that no agent shares a network with the network
-# of the proxy that leaves Docker.
+# of the proxy that leaves Docker, and that only the two agents read the key of
+# the model provider (the secret anthropic_key).
 # Start the demo first: docker compose up -d --wait
 # Usage: scripts/demo_check.sh
 set -euo pipefail
@@ -23,6 +24,7 @@ cd "$root"
 key=/run/secrets/billing_key
 gate_key=/run/secrets/gate_key
 handle_secret=/run/secrets/handle_secret
+model_key=/run/secrets/anthropic_key
 check="python -m demo_checks.isolation"
 
 tools_id="$(docker compose ps -q tools)"
@@ -77,6 +79,7 @@ proxy_targets=()
 proxy_allow=()
 proxy_reach=()
 proxy_no_reach=()
+agent_model_key=()
 if grep -qx egress-proxy <<<"$services"; then
   proxy_id="$(docker compose ps -q egress-proxy)"
   if [ -z "$proxy_id" ]; then
@@ -84,6 +87,7 @@ if grep -qx egress-proxy <<<"$services"; then
     exit 1
   fi
   proxy_reach=(--reach egress-proxy:3128)
+  agent_model_key=(--file "$model_key")
   mapfile -t proxy_targets < <(docker compose exec -T egress-proxy python -c \
     'from egress_proxy.proxy import ALLOWED; print(*sorted(ALLOWED), sep="\n")')
   if ! printf '%s\n' "${proxy_targets[@]}" | grep -qxF "$expected_target"; then
@@ -119,8 +123,8 @@ agent_checks=(--reach gate:8100 --no-reach tools:9001 "${by_ip[@]}"
   --no-reach web:8000 --no-reach db:5432 "${idp_no_reach[@]}" "${by_idp_ip[@]}"
   --no-file "$key" --no-file "$gate_key" --no-file "$handle_secret"
   "${proxy_no_reach[@]}")
-run agent "${agent_checks[@]}" "${proxy_reach[@]}"
-run agent-relances "${agent_checks[@]}" "${proxy_reach[@]}"
+run agent "${agent_checks[@]}" "${proxy_reach[@]}" "${agent_model_key[@]}"
+run agent-relances "${agent_checks[@]}" "${proxy_reach[@]}" "${agent_model_key[@]}"
 
 # The networks of a container, one name on each line.
 network_names() {
@@ -167,10 +171,14 @@ if [ ${#proxy_reach[@]} -gt 0 ]; then
 fi
 run web --reach db:5432 --no-reach tools:9001 "${by_ip[@]}" \
   "${idp_no_reach[@]}" "${by_idp_ip[@]}" --no-file "$key" --no-file "$gate_key" \
-  --no-file "$handle_secret"
+  --no-file "$handle_secret" --no-file "$model_key"
 run scheduler --no-reach tools:9001 "${by_ip[@]}" "${idp_no_reach[@]}" \
   "${by_idp_ip[@]}" --no-file "$key" --no-file "$gate_key" \
-  --no-file "$handle_secret"
+  --no-file "$handle_secret" --no-file "$model_key"
 run gate --reach tools:9001 --reach web:8000 "${idp_reach[@]}" --file "$key" \
-  --file "$gate_key" --file "$handle_secret"
+  --file "$gate_key" --file "$handle_secret" --no-file "$model_key"
+run tools --no-file "$model_key"
+if [ ${#proxy_reach[@]} -gt 0 ]; then
+  run egress-proxy --no-file "$model_key"
+fi
 exit "$status"

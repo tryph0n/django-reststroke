@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -14,7 +15,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def compose_config(*files):
+def compose_config(*files, env=None):
     result = subprocess.run(
         [
             "docker",
@@ -33,19 +34,26 @@ def compose_config(*files):
         text=True,
         timeout=60,
         check=False,
+        env=env,
     )
+    return result
+
+
+def config_of(*files, env=None):
+    result = compose_config(*files, env=env)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
 
 @pytest.fixture(scope="module")
 def config():
-    return compose_config("compose.yaml")
+    return config_of("compose.yaml")
 
 
 @pytest.fixture(scope="module")
 def real():
-    return compose_config("compose.yaml", "compose.real.yaml")
+    env = {**os.environ, "ANTHROPIC_KEY_FILE": "/keys/anthropic.key"}
+    return config_of("compose.yaml", "compose.real.yaml", env=env)
 
 
 def networks(config, service):
@@ -158,3 +166,34 @@ def test_the_plain_demo_has_no_proxy_and_no_route_out(config):
         network.get("internal") or name == "default"
         for name, network in config["networks"].items()
     )
+
+
+def test_only_the_two_langgraph_agents_mount_the_key_of_the_provider(real):
+    holders = {
+        name
+        for name, service in real["services"].items()
+        if any(item["source"] == "anthropic_key" for item in service.get("secrets", []))
+    }
+
+    assert holders == {"agent", "agent-relances"}
+    assert real["secrets"]["anthropic_key"]["file"] == "/keys/anthropic.key"
+
+
+def test_the_agents_get_the_provider_by_setting_and_no_key_in_their_environment(real):
+    for name in ("agent", "agent-relances"):
+        environment = real["services"][name]["environment"]
+
+        assert environment == {
+            "HTTPS_PROXY": "http://egress-proxy:3128",
+            "DEMO_MODEL_PROVIDER": "anthropic",
+            "DEMO_MODEL": None,
+        }
+
+
+def test_the_real_mode_stops_with_an_error_that_names_the_missing_key_file():
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_KEY_FILE"}
+
+    result = compose_config("compose.yaml", "compose.real.yaml", env=env)
+
+    assert result.returncode != 0
+    assert "ANTHROPIC_KEY_FILE" in result.stderr

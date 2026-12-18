@@ -195,3 +195,36 @@ def test_the_real_override_fails_on_a_removed_entry_a_missing_network_or_a_faile
     assert result.returncode == 1
     if line:
         assert line in result.stdout
+
+
+def test_the_real_override_lets_only_the_agents_read_the_key_of_the_provider(tmp_path):
+    result, runs = run_check(
+        tmp_path, agent="agent-egress\n", relances="relances-egress\n", real=True
+    )
+
+    key = "/run/secrets/anthropic_key"
+    readers = {
+        service
+        for service in ("agent", "agent-relances")
+        if any(
+            f"exec -T {service} python" in run and f"--file {key}" in run
+            for run in runs
+        )
+    }
+    blind = {
+        service
+        for service in ("web", "scheduler", "gate", "tools", "egress-proxy")
+        if any(
+            f"exec -T {service} python" in run and f"--no-file {key}" in run
+            for run in runs
+        )
+    }
+    assert result.returncode == 0
+    assert readers == {"agent", "agent-relances"}
+    assert blind == {"web", "scheduler", "gate", "tools", "egress-proxy"}
+
+
+def test_the_plain_demo_expects_no_agent_to_read_the_key_of_the_provider(tmp_path):
+    _, runs = run_check(tmp_path, agent="agent\n", relances="relances\n")
+
+    assert not any("--file /run/secrets/anthropic_key" in run for run in runs)
