@@ -181,3 +181,25 @@ jobs:
       - name: Logs
         if: failure()
         run: docker compose logs
+
+  demo-real:
+    name: Demo real mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      COMPOSE_FILE: compose.yaml:compose.real.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the real mode
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait --wait-timeout 300
+      - name: Check the isolation and the egress proxy
+        run: scripts/demo_check.sh
+      - name: Logs
+        if: failure()
+        run: docker compose logs

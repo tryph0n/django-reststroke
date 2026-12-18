@@ -123,6 +123,15 @@ The agent opens the sign-in page of Keycloak in your browser and waits on `http:
 
 With WSL2 and a browser on Windows, the agent and its callback run in WSL2. Windows forwards `localhost` to WSL2 by default, so the browser should reach `http://localhost:8250/callback`; this is not checked yet. If the page does not come back, check the networking mode of WSL2 (`.wslconfig`) or copy the address of the failed redirect and open it with curl in WSL2.
 
+To run the real mode in Docker, add the override file `compose.real.yaml`. The two LangGraph agents then reach the model provider, through an egress proxy, and nothing else outside Docker. The proxy (`demo/egress_proxy`) tunnels a `CONNECT` only to the targets of its allow list (`ALLOWED` in `demo/egress_proxy/proxy.py`, now `api.anthropic.com:443`) and answers 403 to any other host, port or method. Each agent reaches it on its own internal network, so the agents still share no network, and only the proxy is on the network that leaves Docker. Plain `docker compose up` does not read the override, so the agents have no route out. The checks need no key:
+
+```sh
+docker compose -f compose.yaml -f compose.real.yaml up -d --wait
+COMPOSE_FILE=compose.yaml:compose.real.yaml scripts/demo_check.sh
+```
+
+Output: `ok` lines for the two agents and for the proxy (it tunnels `api.anthropic.com:443` and refuses `example.com:443`, `api.anthropic.com:80` and `api.anthropic.com.example.net:443`), and no `FAIL` line (the CI job "Demo real mode" runs them).
+
 ## 8. Run the tests and checks
 
 ```sh
