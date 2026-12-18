@@ -3,9 +3,9 @@
 The real mode (``compose.real.yaml``) gives each LangGraph agent a route to the
 model provider through this proxy and to nothing else, so an agent that obeys an
 injected instruction cannot send data out with no call through the gate. The
-proxy reads only the request line and the headers of a CONNECT; it never reads
-the bytes of the tunnel, which stay encrypted between the agent and the
-provider.
+proxy parses only the request line and the headers of a CONNECT; it copies the
+bytes of the tunnel without parsing them, and they stay encrypted between the
+agent and the provider.
 """
 
 import asyncio
@@ -45,16 +45,27 @@ def target_of(request_line: str) -> str | None:
 
 
 async def read_head(reader: asyncio.StreamReader) -> str | None:
-    """Read the request line and drop the headers; None when they are too big."""
-    line = await reader.readline()
-    if len(line) > MAX_LINE or not line.endswith(b"\n"):
-        return None
-    for _ in range(MAX_HEADERS):
-        header = await reader.readline()
-        if len(header) > MAX_LINE:
+    """Read the request line and drop the headers.
+
+    Return the request line, an empty string when the client sent nothing, or
+    None when the head is too big or cut.
+    """
+    try:
+        line = await reader.readline()
+        if not line:
+            return ""
+        if len(line) > MAX_LINE or not line.endswith(b"\n"):
             return None
-        if header in (b"\r\n", b"\n"):
-            return line.decode("latin-1").rstrip("\r\n")
+        # The blank line that ends the head is read too, so it takes one more.
+        for _ in range(MAX_HEADERS + 1):
+            header = await reader.readline()
+            if len(header) > MAX_LINE:
+                return None
+            if header in (b"\r\n", b"\n"):
+                return line.decode("latin-1").rstrip("\r\n")
+    except ValueError:
+        # A line longer than the limit of the stream.
+        return None
     return None
 
 
@@ -88,12 +99,22 @@ def handler(connect: Connect = asyncio.open_connection):
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
         if slots.locked():
+            # The client may see a reset in place of the 503: its bytes stay
+            # unread when the proxy closes.
+            logger.warning("refused: %d connections are open", MAX_CONNECTIONS)
             await refuse(writer, "503 Service Unavailable")
             return
         async with slots:
             try:
                 line = await asyncio.wait_for(read_head(reader), HEADER_TIMEOUT)
-            except (OSError, TimeoutError):
+            except TimeoutError:
+                logger.warning("refused: no complete head in %s s", HEADER_TIMEOUT)
+                writer.close()
+                return
+            except OSError:
+                writer.close()
+                return
+            if line == "":
                 writer.close()
                 return
             target = target_of(line) if line is not None else None
