@@ -1,6 +1,8 @@
 # The real mode: the two LangGraph agents reach the model provider, through an
 # egress proxy, and nothing else outside Docker.
 #   cp .env.example .env
+#   export ANTHROPIC_KEY_FILE=<path of the key file; for the checks of
+#   scripts/demo_check.sh, a file with a made-up value is enough>
 #   docker compose -f compose.yaml -f compose.real.yaml up -d --wait
 # or, for each command of the project (scripts/demo_check.sh reads it too):
 #   export COMPOSE_FILE=compose.yaml:compose.real.yaml
