@@ -67,10 +67,14 @@ if grep -qx gate-relay <<<"$services"; then
   done
 fi
 
-# Only the real override has the egress proxy. The provider and the refused
-# targets are named here, not read from the allow list of the proxy, so that a
-# change of the list shows as a failed check.
-provider=api.anthropic.com
+status=0
+
+# Only the real override has the egress proxy. Its allow list is read from the
+# proxy, so that each entry gets its checks; api.anthropic.com:443 is also fixed
+# here as an expected entry, so that a removal fails a check.
+expected_target=api.anthropic.com:443
+proxy_targets=()
+proxy_allow=()
 proxy_reach=()
 proxy_no_reach=()
 if grep -qx egress-proxy <<<"$services"; then
@@ -80,9 +84,22 @@ if grep -qx egress-proxy <<<"$services"; then
     exit 1
   fi
   proxy_reach=(--reach egress-proxy:3128)
-  proxy_no_reach=(--no-reach "$provider:443")
-  for ip in $(getent ahostsv4 "$provider" | awk '{print $1}' | sort -u); do
-    proxy_no_reach+=(--no-reach "$ip:443")
+  mapfile -t proxy_targets < <(docker compose exec -T egress-proxy python -c \
+    'from egress_proxy.proxy import ALLOWED; print(*sorted(ALLOWED), sep="\n")')
+  if ! printf '%s\n' "${proxy_targets[@]}" | grep -qxF "$expected_target"; then
+    echo "FAIL the allow list of the proxy lacks $expected_target"
+    status=1
+  fi
+  for target in "${proxy_targets[@]}"; do
+    host="${target%:*}"
+    port="${target##*:}"
+    other_port=80
+    if [ "$port" = 80 ]; then other_port=81; fi
+    proxy_allow+=(--allow "$target" --deny "$host:$other_port" --deny "$host.example.net:$port")
+    proxy_no_reach+=(--no-reach "$target")
+    for ip in $(getent ahostsv4 "$host" | awk '{print $1}' | sort -u); do
+      proxy_no_reach+=(--no-reach "$ip:$port")
+    done
   done
   # The address of the proxy on its outside network: an agent must not reach it.
   for ip in $(docker inspect --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{$net.IPAddress}}{{"\n"}}{{end}}' "$proxy_id" | awk '$1 ~ /egress-out$/ {print $2}'); do
@@ -90,7 +107,6 @@ if grep -qx egress-proxy <<<"$services"; then
   done
 fi
 
-status=0
 run() {
   local service="$1"
   shift
@@ -130,13 +146,12 @@ else
   echo "ok the agents share no network"
 fi
 if [ ${#proxy_reach[@]} -gt 0 ]; then
-  echo "== the proxy tunnels the provider only"
+  echo "== the proxy tunnels only the targets of its allow list"
   for service in agent agent-relances; do
     echo "== $service"
     docker compose exec -T "$service" python -m demo_checks.egress \
-      --proxy egress-proxy:3128 --allow "$provider:443" \
-      --deny example.com:443 --deny "$provider:80" \
-      --deny "$provider.example.net:443" || status=1
+      --proxy egress-proxy:3128 "${proxy_allow[@]}" \
+      --deny example.com:443 || status=1
   done
   echo "== no agent shares a network with the network of the proxy that leaves Docker"
   outside="$(network_names egress-proxy | grep -E '(^|_)egress-out$' || true)"

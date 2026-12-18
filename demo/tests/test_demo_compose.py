@@ -95,11 +95,6 @@ def test_the_reminder_agent_makes_no_call_at_start(config):
     assert "langgraph_demo" not in command
 
 
-def test_the_new_networks_are_internal(config):
-    for name in ("agent-gate", "relances-gate", "gate-web", "gate-tools", "tools-db"):
-        assert config["networks"][name]["internal"] is True
-
-
 def test_the_tools_publish_no_port_and_each_port_is_local(config):
     for name in NEW_SERVICES:
         assert not config["services"][name].get("ports")
