@@ -14,14 +14,12 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-@pytest.fixture(scope="module")
-def config():
+def compose_config(*files):
     result = subprocess.run(
         [
             "docker",
             "compose",
-            "--file",
-            "compose.yaml",
+            *[arg for file in files for arg in ("--file", file)],
             "--project-directory",
             str(ROOT),
             "--env-file",
@@ -38,6 +36,16 @@ def config():
     )
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
+
+
+@pytest.fixture(scope="module")
+def config():
+    return compose_config("compose.yaml")
+
+
+@pytest.fixture(scope="module")
+def real():
+    return compose_config("compose.yaml", "compose.real.yaml")
 
 
 def networks(config, service):
@@ -119,3 +127,39 @@ def test_the_build_context_leaves_out_the_key_and_the_demo_tests():
     assert "docker/demo" in lines
     assert "demo/tests" in lines
     assert (ROOT / "docker/demo/billing.key").read_text().strip() == KEY_VALUE
+
+
+def test_the_real_mode_gives_each_agent_a_route_to_the_proxy_alone(real):
+    assert sharing(real, "agent") == {"gate", "egress-proxy"}
+    assert sharing(real, "agent-relances") == {"gate", "egress-proxy"}
+    assert sharing(real, "egress-proxy") == {"agent", "agent-relances"}
+
+
+def test_in_the_real_mode_only_the_proxy_is_on_the_network_that_leaves_docker(real):
+    outside = {
+        name
+        for name, network in real["networks"].items()
+        if not network.get("internal")
+    }
+    holders = {
+        name for name in real["services"] if networks(real, name) & {"egress-out"}
+    }
+
+    assert "egress-out" in outside
+    assert holders == {"egress-proxy"}
+    assert outside - {"default", "egress-out"} == set()
+
+
+def test_the_proxy_holds_no_secret_and_publishes_no_port(real):
+    proxy = real["services"]["egress-proxy"]
+
+    assert not proxy.get("secrets")
+    assert not proxy.get("ports")
+
+
+def test_the_plain_demo_has_no_proxy_and_no_route_out(config):
+    assert "egress-proxy" not in config["services"]
+    assert all(
+        network.get("internal") or name == "default"
+        for name, network in config["networks"].items()
+    )

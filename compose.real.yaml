@@ -1,0 +1,67 @@
+# The real mode: the two LangGraph agents reach the model provider, through an
+# egress proxy, and nothing else outside Docker.
+#   cp .env.example .env
+#   docker compose -f compose.yaml -f compose.real.yaml up -d --wait
+# or, for each command of the project (scripts/demo_check.sh reads it too):
+#   export COMPOSE_FILE=compose.yaml:compose.real.yaml
+# Plain `docker compose up` does not read this file: compose.yaml alone gives no
+# agent a route out.
+#
+# The proxy (demo/egress_proxy) tunnels a CONNECT to the hosts of its one allow
+# list (ALLOWED in demo/egress_proxy/proxy.py) and refuses the rest. It runs
+# the demo image, so no image from outside the project is added.
+#
+# Networks: each agent reaches the proxy on its own internal network
+# (agent-egress, relances-egress), so the agents still share no network. Only the
+# proxy is on egress-out, the one network that is not internal and so has a
+# route out of Docker. It publishes no port, and it is not on a network of the
+# gate, the web app, the tools or the database.
+# An agent gets the proxy as its HTTPS proxy: a client that honors HTTPS_PROXY
+# (httpx does) reaches the provider with no other setting.
+
+x-egress-env: &egress-env
+  HTTPS_PROXY: http://egress-proxy:3128
+
+services:
+  egress-proxy:
+    image: django-reststroke-demo
+    init: true
+    pull_policy: never
+    command: python -m egress_proxy --host 0.0.0.0 --port 3128
+    networks:
+      - agent-egress
+      - relances-egress
+      - egress-out
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 3128), 1)"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  agent:
+    environment: *egress-env
+    networks:
+      - agent-gate
+      - agent-egress
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+
+  agent-relances:
+    environment: *egress-env
+    networks:
+      - relances-gate
+      - relances-egress
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+
+networks:
+  agent-egress:
+    internal: true
+  relances-egress:
+    internal: true
+  egress-out: {}
