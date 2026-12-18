@@ -179,15 +179,15 @@ def test_only_the_two_langgraph_agents_mount_the_key_of_the_provider(real):
     assert real["secrets"]["anthropic_key"]["file"] == "/keys/anthropic.key"
 
 
-def test_the_agents_get_the_provider_by_setting_and_no_key_in_their_environment(real):
-    for name in ("agent", "agent-relances"):
-        environment = real["services"][name]["environment"]
-
-        assert environment == {
-            "HTTPS_PROXY": "http://egress-proxy:3128",
-            "DEMO_MODEL_PROVIDER": "anthropic",
-            "DEMO_MODEL": None,
-        }
+@pytest.mark.parametrize("name", ["agent", "agent-relances"])
+def test_the_agents_get_the_provider_by_setting_and_no_key_in_their_environment(
+    real, name
+):
+    assert real["services"][name]["environment"] == {
+        "HTTPS_PROXY": "http://egress-proxy:3128",
+        "DEMO_MODEL_PROVIDER": "anthropic",
+        "DEMO_MODEL": None,
+    }
 
 
 def test_the_real_mode_stops_with_an_error_that_names_the_missing_key_file():
