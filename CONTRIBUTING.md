@@ -130,7 +130,34 @@ docker compose -f compose.yaml -f compose.real.yaml up -d --wait
 COMPOSE_FILE=compose.yaml:compose.real.yaml scripts/demo_check.sh
 ```
 
-Output: `ok` lines for the two agents and for the proxy (it tunnels `api.anthropic.com:443` and refuses `example.com:443`, `api.anthropic.com:80` and `api.anthropic.com.example.net:443`), and no `FAIL` line (the CI job "Demo real mode" runs them).
+Output: `ok` lines for the two agents and for the proxy (it tunnels `api.anthropic.com:443` and refuses `example.com:443`, `api.anthropic.com:80` and `api.anthropic.com.example.net:443`), and no `FAIL` line (the CI job "Demo real mode" runs them, with a file of a made-up value in place of the key).
+
+To run the two LangGraph agents with a real model, Claude Haiku (`claude-haiku-5-5`), give the override a key file. Each request is paid on your API credit, so:
+
+- Create a key of its own in a workspace of the Anthropic console with a monthly spend limit, and use that key for the demo only. A reached limit ends a run with a log line, not a charge above it.
+- Put the key alone in a file outside the repository, in a folder only you can open. The container user is `nobody`, so the file itself must be readable by others:
+
+  ```sh
+  mkdir -p -m 700 ~/.config/reststroke-demo
+  printf '%s\n' '<your key>' > ~/.config/reststroke-demo/anthropic.key
+  chmod 644 ~/.config/reststroke-demo/anthropic.key
+  ```
+
+- Start the demo with the path in `ANTHROPIC_KEY_FILE`. Without it, `docker compose` stops with an error that names the variable. Only the two LangGraph agents mount the key, as the secret `anthropic_key` (`/run/secrets/anthropic_key`); it is in no environment variable and no log line:
+
+  ```sh
+  export COMPOSE_FILE=compose.yaml:compose.real.yaml
+  export ANTHROPIC_KEY_FILE=~/.config/reststroke-demo/anthropic.key
+  docker compose up -d --wait
+  docker compose exec -T web python manage.py seed_demo
+  docker compose exec agent python -m langgraph_demo --agent assistant-support
+  docker compose exec agent-relances python -m langgraph_demo --agent assistant-relances
+  ```
+
+  The model comes from `DEMO_MODEL` in your shell (1 to 64 letters, digits and `.`, `_`, `:`, `-`): `DEMO_MODEL=<another model> docker compose up -d`.
+- A missing or unreadable key file, a key that Anthropic refuses, a reached spend limit and an Anthropic that does not answer each end the run with one French log line that names the cause, and the exit code 1.
+
+The conversation and the results of the tools go to Anthropic: keep the data of the demo fictitious, and never load a real customer into it.
 
 ## 8. Run the tests and checks
 
