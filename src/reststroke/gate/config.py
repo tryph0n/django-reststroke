@@ -73,8 +73,9 @@ start. With none, the defaults of FastMCP apply (30 s to connect, 300 s to read)
 that a long tool call is not cut by a new default. At the end of the limit during a
 forward (the list before the call included), the agent gets ``forward_failed``, the
 gate reports no outcome and does not send the call again, because the call may have
-run. During the list, the tool
-server stays closed, as for any failure of the list. When the tool server does
+run (at the end of the limit during that list, it has not run, and the gate does
+not send it either). During the list, the tool server stays closed, as for any
+failure of the list. When the tool server does
 not answer the close of the session either, FastMCP waits up to 5 s more
 (``client_disconnect_timeout``). One call of an agent can make several of these
 operations (FastMCP lists the tools again before it answers ``Unknown tool``, and

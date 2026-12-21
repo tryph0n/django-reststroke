@@ -197,8 +197,9 @@ class _TimeLimited:
 
     An operation is the connect and then the list of the tools, or the connect
     and then the call; at the come back on a 2026-07-28 link it is the connect,
-    the list of all the pages (``_list_for_headers``) and the call. It ends at ``time_limit`` seconds from the start of the
-    connect, with a ``TimeoutError``; with ``None`` nothing changes. This is the
+    the list of all the pages (``_list_for_headers``) and the call. It ends at
+    ``time_limit`` seconds from the start of the connect, with a
+    ``TimeoutError``; with ``None`` nothing changes. This is the
     one place that bounds every operation toward a tool server, the lists that
     FastMCP runs itself to find a called tool included. The read timeout of
     the FastMCP 4.2.6 client cannot do it: it can only extend its default of
@@ -297,8 +298,10 @@ def tool_client(server: ToolServer) -> ToolProxyClient:
     - ``roots=None``, ``sampling_handler=None``, ``elicitation_handler=None``:
       the link declares none of them, so a tool server cannot ask the agent.
     - ``log_handler=_drop_log_message``: a log message of the tool server goes
-      nowhere: not to the agent, and not to the log of the gate, where
-      ``None`` would send it (the text can hold data of the call).
+      nowhere: not to the agent, and the gate does not log it, where ``None``
+      would send it (the text can hold data of the call). The library under
+      the gate still logs it at DEBUG, and a short extract of a malformed one
+      at WARNING.
     - ``message_handler=None``: a change notice of a tool server stops at the
       gate, which announces no ``listChanged``.
     - ``progress_handler``: left at its default on purpose: the progress of the
@@ -711,17 +714,18 @@ def build_gate(config: GateConfig) -> FastMCP:
             "Ask if a person accepted a call that was pending. Pass the handle "
             "from the pending result. On yes, the call is sent to its tool once "
             "and this gives the tool result; on no, this gives the reason (empty "
-            "when the call already ran); on pending, ask again later with the "
+            "when reststroke already recorded its forward); on pending, ask again later with the "
             "same handle. Send the agent key in the _meta key "
             "io.github.tryph0n.reststroke/agent_key of this call, as for a tool "
             "call: only the agent that sent the call may come back for it. A "
             "handle lives until the deadline of its call, given as deadline in "
             f"the pending result (ISO 8601, UTC); after it, this gives the error "
             f"{CALL_EXPIRED}. A restart of the gate keeps the handle. A handle "
-            "works once: a come back after the call ran gets no with an empty "
-            "reason. After a failure of reststroke, or when you cancel this call "
-            "before the gate starts to send the call to its tool, the handle "
-            "stays: ask again with the same handle (after a failure, this gives "
+            "works once: once reststroke has recorded the forward of the call, a "
+            "come back gets no with an empty reason. This does not say that the "
+            "call ran: the forward may have failed or been cancelled before the "
+            "call reached its tool. After a failure of reststroke, or when you "
+            "cancel this call before that record, the handle stays: ask again with the same handle (after a failure, this gives "
             "pending again). If the call changed after a person accepted it, this "
             f"gives the error {CALL_CHANGED} and the call does not run."
         ),

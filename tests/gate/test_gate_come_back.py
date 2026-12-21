@@ -280,12 +280,14 @@ def test_the_come_back_tool_states_how_long_a_handle_lives(stub, docs, web):
     assert "A handle lives until the deadline of its call" in tool.description
     assert "call_expired" in tool.description
     assert "A restart of the gate keeps the handle" in tool.description
-    assert "a come back after the call ran gets no with an empty" in tool.description
+    assert (
+        "once reststroke has recorded the forward of the call, a come back gets no"
+        in tool.description
+    )
+    assert "This does not say that the call ran" in tool.description
     assert "call_changed" in tool.description
     assert "After a failure of reststroke" in tool.description
-    assert (
-        "cancel this call before the gate starts to send the call" in tool.description
-    )
+    assert "cancel this call before that record" in tool.description
 
 
 def test_the_pending_result_gives_the_deadline_of_the_handle_rounded_down(
