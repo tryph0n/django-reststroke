@@ -46,11 +46,7 @@ def second(tool):
 
 @pytest.fixture
 def call(tool, first, second):
-    make_known(tool, call_right=False)
-    created = arrive()
-    Call.objects.filter(pk=created.pk).update(approvals_needed=2)
-    created.refresh_from_db()
-    return created
+    return a_call_for_two_approvals(tool)
 
 
 def act(call, user, outcome):
@@ -233,11 +229,8 @@ def test_two_acceptances_at_the_same_time_count_right(
 def test_the_forward_checks_each_person_who_accepted_and_keeps_a_fact_for_each(
     tool,
 ):
-    make_known(tool, call_right=False)
     first, second = superuser("first"), superuser("second")
-    created = arrive()
-    Call.objects.filter(pk=created.pk).update(approvals_needed=2)
-    created.refresh_from_db()
+    created = a_call_for_two_approvals(tool)
     act(created, first, ACCEPTED)
     act(created, second, ACCEPTED)
 
@@ -249,20 +242,6 @@ def test_the_forward_checks_each_person_who_accepted_and_keeps_a_fact_for_each(
         call=created, reason_code=SUPERUSER_ONLY_DECISION, actor=None
     ).count()
     assert facts == 2
-
-
-def test_the_forward_refuses_a_call_when_the_earlier_person_who_accepted_lost_the_right(
-    call, first, second
-):
-    act(call, first, ACCEPTED)
-    act(call, second, ACCEPTED)
-    first.groups.clear()
-
-    refused, passed = forward_call(call.pk)
-
-    assert not passed
-    assert refused.status == CallStatus.REFUSED
-    assert refused.audit_entries.last().reason_code == NO_RIGHT_TO_DECIDE
 
 
 def a_call_for_two_approvals(tool):
@@ -301,8 +280,10 @@ def test_the_forward_refusal_for_a_lost_right_names_the_first_person_who_lost_it
         first.groups.clear()
     second.groups.clear()
 
-    forward_call(call.pk)
+    refused, passed = forward_call(call.pk)
 
+    assert not passed
+    assert refused.status == CallStatus.REFUSED
     entry = call.audit_entries.last()
     assert (entry.reason_code, entry.actor, entry.person.get_username()) == (
         NO_RIGHT_TO_DECIDE,
@@ -321,18 +302,14 @@ def test_the_decision_entries_name_the_person_only_for_the_codes_of_the_right(to
     with pytest.raises(DecisionRefused):
         act(created, outsider, ACCEPTED)
 
-    named = {
+    named = [
         (entry.reason_code, entry.person.get_username())
-        for entry in AuditEntry.objects.filter(person__isnull=False)
-    }
-    assert named == {
+        for entry in AuditEntry.objects.filter(person__isnull=False).order_by("pk")
+    ]
+    assert named == [
         (SUPERUSER_ONLY_DECISION, "root"),
         (NO_RIGHT_TO_DECIDE, "outsider"),
-    }
-    assert not AuditEntry.objects.filter(
-        reason_code__in=[ALREADY_APPROVED, ALREADY_DECIDED, APPROVAL_RECORDED],
-        person__isnull=False,
-    ).exists()
+    ]
 
 
 def test_the_admin_shows_the_person_of_an_entry_in_the_list_and_on_the_call_page(
