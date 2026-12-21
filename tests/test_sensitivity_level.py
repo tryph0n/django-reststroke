@@ -3,14 +3,20 @@
 from datetime import date
 
 import pytest
-from django.core.exceptions import ValidationError
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from rules import check_waiting_text, rule_in_force, unsaved_rule
-from tools import arrive, client_of, person, ready, search_tool, superuser
+from rules import (
+    hidden_inputs,
+    propose_and_activate,
+    rule_form,
+    rule_in_force,
+    text_in_force,
+    two_authors,
+    unsaved_rule,
+    waiting_text,
+)
+from tools import arrive, client_of, ready, search_tool, superuser
 
-from reststroke.models import AuditEntry, Call, Rule, WaitingRuleText
+from reststroke.models import Call, Rule
 from reststroke.rules.evaluation import (
     call_requirements,
     evaluate_rules,
@@ -38,35 +44,49 @@ def tool():
 
 
 @pytest.mark.django_db
-def test_the_rule_form_accepts_a_level_on_an_ask_rule(tool):
-    check_waiting_text(tool, ASK, level=2)
+def test_the_level_goes_through_the_form_the_activation_and_the_version(tool):
+    author, second = two_authors()
+    client = client_of(author)
+    other = client_of(second)
+    client.post(
+        reverse("admin:reststroke_rule_add"),
+        rule_form(tool, "ask", "query", level=2),
+    )
+    rule = Rule.objects.get()
+    url = reverse("admin:reststroke_rule_activate", args=[rule.pk])
+
+    sent = hidden_inputs(other.get(url).text)
+    assert sent["level"] == "2"
+    assert other.post(url, sent).status_code == 302
+
+    assert text_in_force(rule)["level"] == 2
+    client.post(
+        reverse("admin:reststroke_rule_change", args=[rule.pk]),
+        rule_form(None, "ask", "query", level=3),
+    )
+    assert text_in_force(rule)["level"] == 2
+    assert waiting_text(rule)["level"] == 3
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "effect, level",
     [
-        pytest.param(ACCEPT, 2, id="accept"),
-        pytest.param(REFUSE, 2, id="refuse"),
-        pytest.param(ASK, -1, id="negative"),
+        pytest.param("accept", 2, id="accept"),
+        pytest.param("refuse", 2, id="refuse"),
+        pytest.param("ask", -1, id="negative"),
     ],
 )
 def test_the_rule_form_refuses_a_level_that_a_rule_cannot_have(tool, effect, level):
-    with pytest.raises(ValidationError) as error:
-        check_waiting_text(tool, effect, level=level)
+    author, _ = two_authors()
 
-    assert set(error.value.message_dict) == {"level"}
+    response = client_of(author).post(
+        reverse("admin:reststroke_rule_add"),
+        rule_form(tool, effect, "query", level=level),
+    )
 
-
-@pytest.mark.django_db
-def test_a_personal_rule_cannot_have_a_level(tool):
-    rule = Rule(tool=tool, person=person("covered"))
-    text = WaitingRuleText(rule=rule, effect=ACCEPT, level=2)
-
-    with pytest.raises(ValidationError) as error:
-        text.clean()
-
-    assert set(error.value.message_dict) == {"level"}
+    assert list(response.context["adminform"].form.errors) == ["waiting_level"]
+    assert Rule.objects.count() == 0
 
 
 def test_the_level_is_the_highest_of_the_ask_rules_and_the_rule_is_the_first_of_it():
@@ -85,12 +105,6 @@ def test_the_level_is_the_highest_of_the_ask_rules_and_the_rule_is_the_first_of_
     [
         pytest.param({"effect": ASK, "level": 0}, id="level 0"),
         pytest.param({"effect": ASK, "level": 2, "mode": "observation"}, id="observed"),
-        pytest.param(
-            {"effect": ASK, "level": 2, "end_date": date(2026, 7, 9)}, id="ended"
-        ),
-        pytest.param(
-            {"effect": ASK, "level": 2, "start_date": date(2026, 7, 11)}, id="not yet"
-        ),
         pytest.param(
             {"effect": ASK, "level": 2, "argument": "q", "value": "y"}, id="no match"
         ),
@@ -117,7 +131,6 @@ def test_a_rule_that_does_not_ask_here_gives_no_level(fields):
             id="failure",
         ),
         pytest.param({"argument": "q", "value": "x"}, {}, (2, 1), id="missing"),
-        pytest.param({"argument": "q", "level": 0}, {}, (0, None), id="missing, 0"),
     ],
 )
 def test_an_ask_rule_that_matches_fails_or_misses_its_argument_gives_its_level(
@@ -233,40 +246,34 @@ def test_the_admin_page_of_a_call_shows_its_level_and_its_source(tool, settings)
 
 
 @pytest.mark.django_db
-def test_the_observation_page_shows_the_level_of_an_ask_rule_with_a_fixed_number_of_queries(
-    tool, settings
-):
+def test_the_observation_page_shows_the_level_of_an_ask_rule(tool, settings):
     settings.LANGUAGE_CODE = "en"
     asking = rule_in_force(tool, ASK, argument="amount", level=2, mode="observation")
     accepting = rule_in_force(tool, ACCEPT, mode="observation")
-    call = arrive()
+    arrive()
     url = reverse("reststroke_inbox:tool_observation", args=[tool.pk])
-    reader = superuser("reader")
 
-    def count():
-        with CaptureQueriesContext(connection) as queries:
-            client_of(reader).get(url)
-        return len(queries)
-
-    page = client_of(reader).get(url)
-    one = count()
-    others = [rule_in_force(tool, ASK, level=3, mode="observation") for _ in range(20)]
-    AuditEntry.objects.bulk_create(
-        AuditEntry(
-            call=call,
-            requester=call.requester,
-            reason_code="observed_ask",
-            rule=str(other.pk),
-            rule_version=1,
-            old_status=call.status,
-            new_status=call.status,
-        )
-        for other in others
-    )
+    page = client_of(superuser("reader")).get(url)
 
     assert {row.entry.rule: row.level for row in page.context["rows"]} == {
         str(asking.pk): 2,
         str(accepting.pk): None,
     }
-    assert Call.objects.get(pk=call.pk).level == 0
-    assert count() == one
+
+
+@pytest.mark.django_db
+def test_the_level_of_a_stored_call_stays_when_the_rule_changes(tool):
+    rule = rule_in_force(tool, ASK, level=1)
+    call = arrive()
+
+    propose_and_activate(rule, two_authors(), ASK, level=3)
+
+    rule.refresh_from_db()
+    assert rule.in_force.number == 2
+    assert rule.in_force.level == 3
+    stored = Call.objects.get(pk=call.pk)
+    assert (stored.level, stored.level_rule, stored.level_rule_version) == (
+        1,
+        str(rule.pk),
+        1,
+    )

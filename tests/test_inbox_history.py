@@ -398,11 +398,11 @@ def test_the_observation_page_has_one_hundred_rows_and_a_fixed_number_of_queries
             call=call,
             requester=call.requester,
             reason_code="observed_ask",
-            rule="7",
+            rule=str(100 + index),
             rule_version=1,
             new_status=call.status,
         )
-        for _ in range(100)
+        for index in range(100)
     )
 
     page_one = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
