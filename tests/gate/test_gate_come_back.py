@@ -285,6 +285,10 @@ def test_the_come_back_tool_states_how_long_a_handle_lives(stub, docs, web):
         in tool.description
     )
     assert "This does not say that the call ran" in tool.description
+    assert (
+        "Do not send the call again before a person has checked whether it ran"
+        in tool.description
+    )
     assert "call_changed" in tool.description
     assert "After a failure of reststroke" in tool.description
     assert "cancel this call before that record" in tool.description
