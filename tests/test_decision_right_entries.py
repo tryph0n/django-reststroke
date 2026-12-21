@@ -38,6 +38,14 @@ def url(model, page, *args):
     return reverse(f"admin:reststroke_{model._meta.model_name}_{page}", args=args)
 
 
+def right_form(tool, group, level=0):
+    return {"tool": tool.pk, "group": group.pk, "level": level}
+
+
+def levels():
+    return [(e.kind, e.granted, e.level) for e in DecisionRightEntry.objects.all()]
+
+
 def entries():
     return [
         (e.kind, e.granted, e.server_name, e.tool_name, e.group_name, e.actor_id)
@@ -49,8 +57,9 @@ def entries():
 def test_an_addition_writes_one_granted_record_with_the_person(
     admin_client, admin_user, tool, deciders, model, kind
 ):
-    admin_client.post(url(model, "add"), {"tool": tool.pk, "group": deciders.pk})
+    admin_client.post(url(model, "add"), right_form(tool, deciders, level=2))
     assert entries() == [(kind, True, "docs", "search", "deciders", admin_user.pk)]
+    assert levels() == [(kind, True, 2 if model is DecisionRight else None)]
 
 
 @pytest.mark.parametrize(
@@ -71,10 +80,37 @@ def test_a_change_of_the_pair_removes_the_old_and_grants_the_new(
     new_group = auditors if moves == "group" else deciders
     admin_client.post(
         url(DecisionRight, "change", right.pk),
-        {"tool": tool.pk, "group": new_group.pk},
+        right_form(tool, new_group),
     )
     assert [(e[0], e[1], e[4]) for e in entries()] == expected
     assert DecisionRight.objects.get().group == new_group
+
+
+def test_a_change_of_the_level_alone_removes_the_old_level_and_grants_the_new(
+    admin_client, admin_user, tool, deciders
+):
+    right = DecisionRight.objects.create(tool=tool, group=deciders, level=2)
+    admin_client.post(
+        url(DecisionRight, "change", right.pk), right_form(tool, deciders, level=3)
+    )
+    assert levels() == [("decide", False, 2), ("decide", True, 3)]
+    assert [e.actor_id for e in DecisionRightEntry.objects.all()] == [admin_user.pk] * 2
+    assert DecisionRight.objects.get().level == 3
+
+
+def test_the_admin_refuses_a_negative_level(admin_client, tool, deciders):
+    response = admin_client.post(
+        url(DecisionRight, "add"), right_form(tool, deciders, level=-1)
+    )
+    assert response.context["adminform"].form.errors["level"]
+    assert not DecisionRight.objects.exists()
+    assert not DecisionRightEntry.objects.exists()
+
+
+def test_a_delete_records_the_level_as_stored(admin_client, tool, deciders):
+    right = DecisionRight.objects.create(tool=tool, group=deciders, level=3)
+    admin_client.post(url(DecisionRight, "delete", right.pk), {"post": "yes"})
+    assert levels() == [("decide", False, 3)]
 
 
 @pytest.mark.parametrize(("model", "kind"), KINDS)
@@ -172,9 +208,7 @@ def test_a_tool_deleted_takes_its_rights_with_a_record_that_keeps_the_names(
 
 
 def test_a_user_who_acted_cannot_be_deleted(admin_client, admin_user, tool, deciders):
-    admin_client.post(
-        url(DecisionRight, "add"), {"tool": tool.pk, "group": deciders.pk}
-    )
+    admin_client.post(url(DecisionRight, "add"), right_form(tool, deciders))
 
     with pytest.raises(ProtectedError, match=r"'DecisionRightEntry\.actor'"):
         admin_user.delete()

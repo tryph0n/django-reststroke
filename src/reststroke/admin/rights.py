@@ -31,17 +31,22 @@ class _RecordedRightAdmin(LockedChangeAdmin):
     ``reststroke.right_entries``, so no path writes a second record. These paths
     only name the person with ``acting_as()``. Each record is written in the
     transaction of the change, so an error leaves the right as it was.
+
+    ``compared`` lists the fields that make a right differ from its stored
+    form: a change of one of them removes the old right and grants the new one.
     """
+
+    compared: tuple[str, ...] = ("tool_id", "group_id")
 
     def save_model(
         self, request: HttpRequest, obj: Any, form: ModelForm, change: bool
     ) -> None:
-        """Save the right, and record the grant, or the move to a new pair.
+        """Save the right, and record the grant, or the move to a new right.
 
-        The stored pair is read under a lock on the row, on every change, and a
+        The stored values of ``compared`` are read under a lock on the row, on every change, and a
         record is written when it differs from the saved one: two requests on
         the same right at the same time read the pair one after the other, so
-        the second one removes the pair that the first one granted. The read has no
+        the second one removes what the first one granted. The read has no
         join: after a wait, PostgreSQL would check a join again with the row that
         the first request changed, and would drop the row.
         """
@@ -49,7 +54,7 @@ class _RecordedRightAdmin(LockedChangeAdmin):
             old = None
             if change:
                 stored = type(obj).objects.select_for_update(no_key=True).get(pk=obj.pk)
-                if (stored.tool_id, stored.group_id) != (obj.tool_id, obj.group_id):
+                if any(getattr(stored, f) != getattr(obj, f) for f in self.compared):
                     old = stored
             super().save_model(request, obj, form, change)
             if old is not None:
@@ -75,9 +80,10 @@ class DecisionRightAdmin(_RecordedRightAdmin):
     The standard model permissions control who sets the rights.
     """
 
-    fields = ("tool", "group")
-    list_display = ("tool", "group", "created_at")
+    fields = ("tool", "group", "level")
+    list_display = ("tool", "group", "level", "created_at")
     list_filter = ("group", "tool")
+    compared = ("tool_id", "group_id", "level")
 
 
 @admin.register(CallRight)
@@ -172,6 +178,7 @@ class DecisionRightEntryAdmin(_ReadOnlyAdmin):
         "server_name",
         "tool_name",
         "group_name",
+        "level",
         "actor",
     )
     list_filter = ("kind", "granted", "created_at")

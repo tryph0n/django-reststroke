@@ -24,6 +24,13 @@ def logged_in(admin_user):
     return client
 
 
+def with_level(client, right, level):
+    url = reverse("admin:reststroke_decisionright_change", args=[right.pk])
+    return lambda: client.post(
+        url, {"tool": right.tool_id, "group": right.group_id, "level": level}
+    )
+
+
 def removed_and_granted():
     return [
         (e.granted, e.group_name) for e in DecisionRightEntry.objects.order_by("pk")
@@ -49,7 +56,9 @@ def test_two_moves_of_one_right_at_the_same_time_remove_the_pair_that_the_other_
     second_client = logged_in(admin_user)
 
     def move_to(client, group):
-        return lambda: client.post(url, {"tool": right.tool_id, "group": group.pk})
+        return lambda: client.post(
+            url, {"tool": right.tool_id, "group": group.pk, "level": 0}
+        )
 
     with transaction.atomic():
         DecisionRight.objects.select_for_update().get(pk=right.pk)
@@ -117,3 +126,46 @@ def test_a_delete_after_a_move_records_the_pair_that_the_delete_removed(
 
     assert not DecisionRight.objects.exists()
     assert removed_and_granted() == [(False, "second")]
+
+
+def test_two_changes_of_the_level_at_the_same_time_each_name_the_level_they_replaced(
+    admin_user, right
+):
+    DecisionRight.objects.filter(pk=right.pk).update(level=2)
+    first_client = logged_in(admin_user)
+    second_client = logged_in(admin_user)
+    with transaction.atomic():
+        DecisionRight.objects.select_for_update().get(pk=right.pk)
+        first = start_threads(with_level(first_client, right, 3), timeout=30)
+        assert a_connection_waits_for_a_lock(connections_waiting=1)
+        second = start_threads(with_level(second_client, right, 4), timeout=30)
+        assert a_connection_waits_for_a_lock(connections_waiting=2)
+    first.join()
+    second.join()
+
+    assert DecisionRight.objects.get().level == 4
+    assert [
+        (e.granted, e.level) for e in DecisionRightEntry.objects.order_by("pk")
+    ] == [
+        (False, 2),
+        (True, 3),
+        (False, 3),
+        (True, 4),
+    ]
+
+
+def test_a_delete_after_a_change_of_the_level_records_the_level_that_it_removed(
+    admin_user, right
+):
+    page = logged_in(admin_user)
+    url = reverse("admin:reststroke_decisionright_delete", args=[right.pk])
+
+    with transaction.atomic():
+        DecisionRight.objects.select_for_update().get(pk=right.pk)
+        workers = start_threads(lambda: page.post(url, {"post": "yes"}), timeout=30)
+        assert a_connection_waits_for_a_lock()
+        DecisionRight.objects.filter(pk=right.pk).update(level=5)
+    workers.join()
+
+    assert not DecisionRight.objects.exists()
+    assert [e.level for e in DecisionRightEntry.objects.all()] == [5]

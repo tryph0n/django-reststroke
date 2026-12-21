@@ -67,6 +67,7 @@ def record_right(
         tool_name=right.tool.name,
         group=right.group if keep_links else None,
         group_name=right.group.name,
+        level=right.level if isinstance(right, DecisionRight) else None,
         actor=actor,
     )
 
@@ -74,20 +75,24 @@ def record_right(
 def _right_locked(
     sender: type, instance: DecisionRight | OwnCallRight, **kwargs: Any
 ) -> None:
-    """Lock the row of a right before its delete, and read its stored pair.
+    """Lock the row of a right before its delete, and read its stored values.
 
     The Collector sends ``post_delete`` even when the DELETE removed no row, so
     two deletes of one right at the same time would both write a record. The
     second one waits here for the first one, finds no row and writes none. A
     move that commits between the load of the instance and the lock changes the
-    pair, so the instance takes the stored pair, and the record names the pair
-    that the delete removes.
+    pair or the level, so the instance takes the stored values, and the record
+    names what the delete removes.
     """
+    names = ("tool_id", "group_id")
+    if issubclass(sender, DecisionRight):
+        names += ("level",)
     rows = sender._base_manager.select_for_update().filter(pk=instance.pk)
-    stored = rows.values_list("tool_id", "group_id").first()
+    stored = rows.values(*names).first()
     instance.still_stored = stored is not None
     if stored is not None:
-        instance.tool_id, instance.group_id = stored
+        for name, value in stored.items():
+            setattr(instance, name, value)
 
 
 def _right_removed(
