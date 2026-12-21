@@ -7,7 +7,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 from reststroke.models import Call, Rule
-from reststroke.rules.evaluation import Requirements, call_requirements, rule_decides
+from reststroke.rules.evaluation import (
+    Requirements,
+    RuleSource,
+    call_requirements,
+    rule_decides,
+)
 from reststroke.utils.days import day_of
 
 
@@ -49,28 +54,53 @@ def rules_in_force(
 
 
 def requirements_now(call: Call, rules: Sequence[Rule] | None = None) -> Requirements:
-    """Return what a stored call needs now from the person who decides it (#671).
+    """Return what a stored call needs now from the persons who decide it (#671, #674).
 
-    The level is the larger of the level that the call got at its arrival and
-    the one that ``call_requirements()`` gives today for its stored arguments.
-    So a stricter rule covers the calls that already wait, from the commit of
-    its activation, and a weaker or deleted rule never takes a call below the
-    level of its arrival. A call whose tool was removed has no rule to read, and
-    keeps its stored level.
+    The level and the number of approvals are each the larger of the one that
+    the call got at its arrival and the one that ``call_requirements()`` gives
+    today, for its stored arguments and the number of its tool now. So a
+    stricter rule or tool covers the calls that already wait, from its commit,
+    and a weaker or deleted rule, or a lower number of the tool, never takes a
+    call below what it got at its arrival. A call whose tool was removed has no
+    rule to read, and keeps its stored level and number. The decision, the
+    forward and the pages all read this function.
 
     Args:
-        call: The call, as stored.
+        call: The call, as stored. It reads ``tool``: a list of calls loads it
+            with ``select_related("tool")``.
         rules: The rules in force of the tool of the call, when the caller
             already loaded them (``rules_in_force()``); ``None`` reads them now.
 
     Returns:
-        The level, and the rule in force that raised it above the stored one;
-        no rule when the stored level holds (``Call.level_rule`` is its source).
+        The level and the number, each with its source. The stored source holds
+        unless a rule in force, or the tool for the number, gives more now.
     """
     if rules is None:
         rules = rules_in_force([call.tool_id])[call.tool_id]
-    found = call_requirements(rules, call.arguments or {}, day_of(timezone.now()))
-    return found if found.level > call.level else Requirements(call.level, None)
+    found = call_requirements(
+        rules,
+        call.arguments or {},
+        day_of(timezone.now()),
+        tool_approvals=1 if call.tool is None else call.tool.approvals_needed,
+    )
+    if found.level <= call.level:
+        found = found._replace(
+            level=call.level,
+            level_source=_stored_source(call.level_rule, call.level_rule_version),
+        )
+    if found.approvals <= call.approvals_needed:
+        found = found._replace(
+            approvals=call.approvals_needed,
+            approvals_source=_stored_source(
+                call.approvals_rule, call.approvals_rule_version
+            ),
+        )
+    return found
+
+
+def _stored_source(rule: str, version: int | None) -> RuleSource | None:
+    """Return the source that a call stores, or None when it stores no rule."""
+    return RuleSource(rule, version) if rule else None
 
 
 def levels_given(rules: Sequence[Rule], today: date) -> list[int]:

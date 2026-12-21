@@ -16,8 +16,8 @@
 
 {% block form_top %}
 {{ block.super }}
-{% if approvals_needed %}
-{% include "reststroke/approvals.html" with needed=approvals_needed approvers=approvers %}
+{% if approvals %}
+{% include "reststroke/approvals.html" %}
 {% endif %}
 {% endblock %}
 

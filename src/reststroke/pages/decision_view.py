@@ -1,7 +1,8 @@
 import json
-from collections.abc import Iterable
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import datetime
+from typing import NamedTuple
 
 from django import forms
 from django.contrib.auth.models import AbstractUser
@@ -12,7 +13,7 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
-from reststroke.models import AgentToolRight, AuditEntry, Call, Decision
+from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
 from reststroke.rights import call_visibility, covering_rights
 from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
@@ -20,6 +21,7 @@ from reststroke.rules.evaluation import (
     SENDS_DATA_OUT,
     SEVERAL_APPROVALS,
     TOOL_TO_REVIEW,
+    Requirements,
 )
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.statuses import CallStatus
@@ -125,6 +127,22 @@ class EarlierCall:
     requester: str = ""
 
 
+class ApprovalState(NamedTuple):
+    """What a page says of the approvals of a pending call that needs several.
+
+    Attributes:
+        needed: The number of approvals that the call needs, above 1.
+        approvers: The name of each person whose acceptance counts for the
+            current fingerprint of the call, in the order of their acceptance,
+            the reader's own name followed by "(you)".
+        source: What gives the number: the tool, or a rule with its version.
+    """
+
+    needed: int
+    approvers: list[str]
+    source: str
+
+
 @dataclass(frozen=True)
 class DecisionView:
     """The content of the decision view of one call.
@@ -183,12 +201,9 @@ class DecisionView:
             call to the same tool in the same session, newest first. The
             reason is the one that the agent received with "no": the text of a
             person or of a rule, or else a code, as the gate gets it.
-        approvals_needed: The number of approvals that the call needs when it
-            is pending and needs more than one, else 0 (the page then shows
-            nothing about approvals).
-        approvers: The persons who accepted the pending call with its current
-            fingerprint, in the order of their acceptance, the reader's own
-            name followed by "(you)"; empty when ``approvals_needed`` is 0.
+        approvals: The approvals of a pending call that needs more than one
+            (``approval_state()``), else None (the page then shows nothing
+            about approvals).
 
     Each text has its hidden characters shown as visible escapes, and keeps its
     line feeds.
@@ -218,8 +233,7 @@ class DecisionView:
     deciding_groups: list[str]
     level_text: str
     earlier_refusals: list[tuple[str, str]]
-    approvals_needed: int = 0
-    approvers: list[str] = field(default_factory=list)
+    approvals: ApprovalState | None
 
 
 def _waiting_entry(call: Call) -> AuditEntry | None:
@@ -517,27 +531,12 @@ def level_text(level: int, rule: str, version: int | None) -> str:
     }
 
 
-def _level_and_groups(call: Call) -> tuple[str, list[str]]:
-    """Return the level text of the call and the groups that may decide it.
-
-    Both come from one read of the rules, ``requirements_now()``, so the groups
-    are those that the check of a decision lets through. The source of a level
-    above the stored one is the rule in force that raised it; else it is the
-    rule that the arrival stored.
-    """
-    rules = rules_in_force([call.tool_id])[call.tool_id]
-    requirements = requirements_now(call, rules)
-    if requirements.rule is not None:
-        rule, version = str(requirements.rule.pk), requirements.rule_version
-    elif requirements.level > 0:
-        rule, version = call.level_rule, call.level_rule_version
-    else:
-        rule, version = "", None
-    text = level_text(requirements.level, rule, version)
+def _deciding_groups(call: Call, rules: Sequence[Rule]) -> list[str]:
+    """Return the groups that may decide the call at its level now, in order."""
     if call.tool_id is None:
-        return text, []
+        return []
     names = covering_rights(call, rules).values_list("group__name", flat=True)
-    return text, [_shown(name) for name in sorted(names)]
+    return [_shown(name) for name in sorted(names)]
 
 
 def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall], bool]:
@@ -596,41 +595,44 @@ def _approver_names(
     return [decided_by_text(decision, user) for decision in persons.values()]
 
 
-def approval_state(call: Call, reader: AbstractUser) -> tuple[int, list[str]]:
-    """Return what a page says of the approvals of a call: the number and who accepted.
+def approval_state(
+    call: Call, reader: AbstractUser, requirements: Requirements
+) -> ApprovalState | None:
+    """Return what a page says of the approvals of a call: number, source, persons.
 
     Only a pending call that needs more than one approval has something to
-    say: for any other call the result is ``(0, [])``.
+    say: for any other call the result is None.
 
     Args:
         call: The call.
         reader: The person who reads the page, whose own name is followed by
             "(you)".
-
-    Returns:
-        The number of approvals that the call needs, and the name of each
-        person whose acceptance counts for its current fingerprint, in the
-        order of their acceptance.
+        requirements: What the call needs now (``requirements_now()``), which
+            the decision checks too.
     """
-    if call.status != CallStatus.PENDING or call.required_approvals < 2:
-        return 0, []
+    if call.status != CallStatus.PENDING or requirements.approvals < 2:
+        return None
     decisions = call.decisions.select_related("decided_by")
-    names = _approver_names(decisions, call.compute_fingerprint(), reader)
-    return call.required_approvals, names
+    source = requirements.approvals_source
+    return ApprovalState(
+        needed=requirements.approvals,
+        approvers=_approver_names(decisions, call.compute_fingerprint(), reader),
+        source=gettext("the tool") if source is None else rule_text(*source),
+    )
 
 
-def approval_lines(needed: int, approvers: list[str]) -> list[str]:
-    """Return the sentences on the approvals of a call: the count, then the names.
+def approval_lines(approvals: ApprovalState) -> list[str]:
+    """Return the sentences on the approvals of a call: count, source, then names.
 
-    Args:
-        needed: The number of approvals that the call needs, not 0.
-        approvers: The names of the persons whose acceptance counts
-            (``approval_state()``). With none, there is no sentence on names.
+    With no acceptance, there is no sentence on names.
     """
-    count = {"done": len(approvers), "needed": needed}
-    lines = [gettext("Approvals: %(done)s of %(needed)s") % count]
-    if approvers:
-        names = ", ".join(approvers)
+    count = {"done": len(approvals.approvers), "needed": approvals.needed}
+    lines = [
+        gettext("Approvals: %(done)s of %(needed)s") % count,
+        gettext("Number set by: %(source)s") % {"source": approvals.source},
+    ]
+    if approvals.approvers:
+        names = ", ".join(approvals.approvers)
         lines.append(gettext("Accepted by: %(names)s") % {"names": names})
     return lines
 
@@ -649,8 +651,10 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     agent_tools, tool_outside_list = _agent_tools(call)
     contact = call.agent.contact
     entry = _waiting_entry(call) if pending else None
-    approvals_needed, approvers = approval_state(call, reader)
-    shown_level, deciding_groups = _level_and_groups(call)
+    # One read of the rules, so that the level, the groups and the approvals of
+    # the page are those that the check of a decision uses.
+    rules = rules_in_force([call.tool_id])[call.tool_id]
+    requirements = requirements_now(call, rules)
     return DecisionView(
         sends_data_out=call.tool is None or call.tool.sends_data_out,
         why_it_waits=_why_it_waits(entry),
@@ -679,9 +683,10 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         agent_tools=agent_tools,
         tool_outside_list=tool_outside_list,
         tool_removed=call.tool_id is None,
-        deciding_groups=deciding_groups,
-        level_text=shown_level,
+        deciding_groups=_deciding_groups(call, rules),
+        level_text=level_text(
+            requirements.level, *(requirements.level_source or ("", None))
+        ),
         earlier_refusals=_earlier_refusals(call, reader),
-        approvals_needed=approvals_needed,
-        approvers=approvers,
+        approvals=approval_state(call, reader, requirements),
     )

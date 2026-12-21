@@ -9,10 +9,10 @@
 <p class="reststroke-alert"><strong>{% translate "Outside the tool list of the agent" %}</strong> {% translate "The tool list of the agent does not hold this tool." %}</p>
 {% endif %}
 <ol class="reststroke-sections">
-  {% if decision_view.approvals_needed %}
+  {% if decision_view.approvals %}
   <li>
     <h2>{% translate "Approvals" %}</h2>
-    {% include "reststroke/approvals.html" with needed=decision_view.approvals_needed approvers=decision_view.approvers %}
+    {% include "reststroke/approvals.html" with approvals=decision_view.approvals %}
   </li>
   {% endif %}
   {% if decision_view.why_it_waits %}

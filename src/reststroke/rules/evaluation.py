@@ -21,7 +21,7 @@ SENDS_DATA_OUT = "sends_data_out"
 TOOL_TO_REVIEW = "tool_to_review"
 # An "accept" rule matched a tool that needs the approval of several persons, and
 # a rule is not a person, so persons decide (#599). The forward also refuses a
-# call that has fewer persons who accepted than its tool needs now.
+# call that has fewer persons who accepted than its tool or a rule needs now.
 SEVERAL_APPROVALS = "several_approvals"
 # An "accept" rule is past its daily budget, so a person decides.
 DAILY_BUDGET_USED_UP = "daily_budget_used_up"
@@ -49,26 +49,32 @@ class RuleOutcome(NamedTuple):
     reason_code: str
 
 
+class RuleSource(NamedTuple):
+    """A rule as a stored row cites it: its pk as text and its version, if known."""
+
+    rule: str
+    version: int | None
+
+
 class Requirements(NamedTuple):
-    """What a call needs from the person who decides it (#668).
+    """What a call needs from the persons who decide it (#668, #674).
+
+    The level and the number of approvals are apart: each has its own source,
+    because two rules can give them.
 
     Attributes:
         level: The sensitivity level of the call, 0 when no rule gives one.
-        rule: The "ask" rule that gave the level, the first of that level in pk
-            order. ``None`` with level 0, and when the level is the one that a
-            stored call keeps from its arrival (``requirements_now()``).
+        level_source: The "ask" rule that gave the level, ``None`` with level 0.
+        approvals: The number of distinct persons who must accept the call, at
+            least 1.
+        approvals_source: The "ask" rule that gave the number, ``None`` when it
+            is the number of the tool.
     """
 
     level: int
-    rule: Rule | None
-
-    @property
-    def rule_version(self) -> int | None:
-        """Return the number of the version of the rule that gave the level."""
-        return None if self.rule is None else self.rule.in_force.number
-
-
-NO_REQUIREMENTS = Requirements(0, None)
+    level_source: RuleSource | None
+    approvals: int
+    approvals_source: RuleSource | None
 
 
 class _Result:
@@ -126,7 +132,7 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
     if not text.argument:
         return _Result.MATCH
     if text.argument not in arguments:
-        if text.asks_with_a_level():
+        if text.gives_requirements():
             return _Result.MATCH
         return _Result.NO_MATCH
     value = arguments[text.argument]
@@ -151,39 +157,53 @@ def rule_decides(rule: Rule, today: date) -> bool:
 
 
 def call_requirements(
-    rules: Sequence[Rule], arguments: dict[str, object], today: date
+    rules: Sequence[Rule],
+    arguments: dict[str, object],
+    today: date,
+    *,
+    tool_approvals: int,
 ) -> Requirements:
-    """Return the requirements of a call from the rules in force of its tool.
+    """Return the requirements of a call from its tool and the rules in force on it.
 
-    The only place that computes the sensitivity level of a call from the
-    rules (#668): the arrival stores its answer, and ``requirements_now()``
-    asks it again for a stored call. The level is the highest among the "ask"
-    rules that decide on ``today`` (active, within their dates, as
-    ``evaluate_rules()`` reads them) and that match the call, fail on it or miss
-    their argument. A failed rule counts, because a value that a rule cannot
-    read must not lower the level; a missing argument counts through
-    ``_result()``, because a missing setting must block the call. The rule is
-    the first, in pk order, of those with that level. No database access.
+    The only place that computes the sensitivity level of a call and its number
+    of approvals from the rules (#668, #674): the arrival stores its answer, and
+    ``requirements_now()`` asks it again for a stored call. The level and the
+    number are each the highest among the "ask" rules that decide on ``today``
+    (active, within their dates, as ``evaluate_rules()`` reads them) and that
+    match the call, fail on it or miss their argument. A failed rule counts,
+    because a value that a rule cannot read must not lower them; a missing
+    argument counts through ``_result()``, because a missing setting must block
+    the call. The source is the first rule, in pk order, of those with that
+    level or that number. The number of the tool holds unless a rule asks for
+    more. No database access.
 
     Args:
         rules: The rules of the tool, in pk order, each with its version in
             force.
         arguments: The arguments of the call.
         today: The day of the call in the default time zone.
+        tool_approvals: The number of approvals of the tool.
 
     Returns:
-        The level and its rule; level 0 and no rule when no rule gives one.
+        The level and the number, each with its source; level 0 and the number
+        of the tool, with no source, when no rule asks for more.
     """
-    found = NO_REQUIREMENTS
+    found = Requirements(0, None, tool_approvals, None)
     for rule in rules:
         text = rule.in_force
         if (
-            text.asks_with_a_level()
-            and text.level > found.level
-            and rule_decides(rule, today)
-            and _result(rule, arguments) != _Result.NO_MATCH
+            not text.gives_requirements()
+            or not rule_decides(rule, today)
+            or _result(rule, arguments) == _Result.NO_MATCH
         ):
-            found = Requirements(text.level, rule)
+            continue
+        source = RuleSource(str(rule.pk), text.number)
+        if text.level > found.level:
+            found = found._replace(level=text.level, level_source=source)
+        if text.approvals_needed > found.approvals:
+            found = found._replace(
+                approvals=text.approvals_needed, approvals_source=source
+            )
     return found
 
 
@@ -256,10 +276,12 @@ def evaluate_rules(
     ``approvals_needed`` above 1 does the same with the code
     ``several_approvals``, after the two codes above and before the daily
     budget: a rule is not a person, and a budget code would clear the next day
-    for a call that no rule may accept (#599). The cited rule is the first of
-    its effect in ``rules``. An "ask" rule with a level above 0 matches a call
-    that lacks its argument (``_result()``), so the call waits and no "accept"
-    rule passes it (#668). No database access.
+    for a call that no rule may accept (#599). It is the number of the tool: a
+    rule that asks for several approvals is an "ask" rule, which wins over an
+    "accept" rule by itself. The cited rule is the first of its effect in
+    ``rules``. An "ask" rule with a level above 0 or a number of approvals above
+    1 matches a call that lacks its argument (``_result()``), so the call waits
+    and no "accept" rule passes it (#668, #674). No database access.
     """
     results = [
         (rule, _result(rule, arguments)) for rule in rules if rule_decides(rule, today)

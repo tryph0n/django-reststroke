@@ -200,12 +200,12 @@ def test_the_forward_refuses_when_one_who_accepted_no_longer_covers_the_level(
 
 
 def test_a_stored_call_with_no_tool_keeps_its_level(tool):
-    rule_in_force(tool, ASK, level=2)
+    rule = rule_in_force(tool, ASK, level=2)
     call = arrive()
     tool.delete()
     call.refresh_from_db()
 
-    assert requirements_now(call) == (2, None)
+    assert requirements_now(call) == (2, (str(rule.pk), 1), 1, None)
 
 
 def test_a_call_with_emptied_arguments_counts_as_a_call_that_lacks_them(tool):
@@ -213,7 +213,7 @@ def test_a_call_with_emptied_arguments_counts_as_a_call_that_lacks_them(tool):
     rule = rule_in_force(tool, ASK, **ON_HIGH, level=2)
     call.arguments = None
 
-    assert requirements_now(call) == (2, rule)
+    assert requirements_now(call) == (2, (str(rule.pk), 1), 1, None)
 
 
 def test_the_list_reads_the_rules_in_force_once_for_all_its_tools(tool):

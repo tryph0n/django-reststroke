@@ -51,6 +51,7 @@ from reststroke.rights import (
 from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
 )
+from reststroke.rules.in_force import requirements_now
 from reststroke.rules.personal import offers_personal_rule
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
@@ -431,8 +432,8 @@ class CallAdmin(_ReadOnlyAdmin):
         passed (#183), or because the person already accepted it and it waits
         for others, gets only the refusal link.
 
-        A call that waits and needs more than one approval also gets the count
-        and who accepted (``approval_state()``).
+        A call that waits and needs more than one approval also gets the count,
+        its source and who accepted (``approval_state()``).
         """
         if obj is not None:
             context["call_label"] = context["subtitle"] = show_hidden(str(obj))
@@ -449,8 +450,8 @@ class CallAdmin(_ReadOnlyAdmin):
                 "admin:reststroke_call_refuse", args=[obj.pk]
             )
         if obj is not None:
-            context["approvals_needed"], context["approvers"] = approval_state(
-                obj, request.user
+            context["approvals"] = approval_state(
+                obj, request.user, requirements_now(obj)
             )
         return super().render_change_form(request, context, add, change, form_url, obj)
 
