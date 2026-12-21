@@ -406,6 +406,7 @@ def test_a_bad_amount_is_refused(server, invoice, amount):
     )
 
     assert result.is_error
+    assert text(result).startswith("Montant invalide")
     assert CreditNote.objects.count() == 0
 
 

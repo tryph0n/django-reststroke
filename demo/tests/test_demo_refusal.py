@@ -56,7 +56,6 @@ def test_the_expiry_goes_to_each_decider_with_the_link_and_the_deadline(
     tool = late_call.tool
     manager = person("bob@entreprise.example", tool)
     other_manager = person("dave@entreprise.example", tool)
-    person("", tool)
     deadline = late_call.deadline
 
     expire()

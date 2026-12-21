@@ -60,7 +60,6 @@ def test_the_reminder_goes_to_each_decider_with_the_link_and_the_deadline(
     tool = waiting_call.tool
     manager = person("bob@entreprise.example", tool)
     other_manager = person("dave@entreprise.example", tool)
-    person("", tool)
 
     remind()
 

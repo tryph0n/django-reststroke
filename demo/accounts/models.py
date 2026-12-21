@@ -2,9 +2,10 @@ from typing import Any, ClassVar
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
-from django.db.models.functions import Lower
+from django.db.models.functions import Length, Lower, Trim
 
 TAKEN = "Un compte porte déjà cette adresse e-mail."
+BLANK = "L'adresse e-mail ne peut pas être vide."
 
 
 class AccountManager(BaseUserManager["User"]):
@@ -41,7 +42,8 @@ class User(AbstractUser):
     case: Keycloak names its users in lower case, and reststroke finds a
     requester by the sign-in field with an exact match. The forms and
     ``createsuperuser`` require an address; the database refuses two addresses
-    that differ only by case, but accepts a value that is not an address.
+    that differ only by case and an empty address or one of spaces only, but
+    accepts a value that is not an address.
     It runs with a custom user model, as a host project can have. Django can set
     a custom user model only before the first migration of the database.
     """
@@ -66,6 +68,11 @@ class User(AbstractUser):
                 Lower("email"),
                 name="accounts_user_email_lower_unique",
                 violation_error_message=TAKEN,
+            ),
+            models.CheckConstraint(
+                condition=models.lookups.GreaterThan(Length(Trim("email")), 0),
+                name="accounts_user_email_not_blank",
+                violation_error_message=BLANK,
             ),
         ]
 
