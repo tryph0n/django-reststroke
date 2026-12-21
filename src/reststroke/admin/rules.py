@@ -154,8 +154,9 @@ def _decider_notices(tool: Tool, waiting: WaitingRuleText) -> dict[str, Any]:
     ``too_few_deciders``: the text asks for several approvals and fewer
     persons than the call needs (``persons_who_may_decide()``) may decide the
     calls that it covers, so a call waits until its deadline unless superusers
-    give the missing approvals. The number to reach is the larger of the number of the text and
-    the one of the tool, which the calls get as well (``call_requirements()``).
+    give the missing approvals. The number to reach is the larger of the number
+    of the text and the one of the tool, which the calls get as well
+    (``call_requirements()``).
     Both are notices: they block nothing, and the groups change at any time.
 
     Args:
