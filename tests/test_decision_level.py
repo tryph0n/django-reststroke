@@ -3,6 +3,7 @@
 import pytest
 from arrival_requests import post_forward
 from declarations import OPEN
+from django.contrib.auth.models import Group
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -29,6 +30,7 @@ from tools import (
 from reststroke.calls.decisions import DecisionRefused
 from reststroke.calls.forwards import forward_call
 from reststroke.models import Call, DecisionRight, Rule
+from reststroke.pages.decision_view import build_decision_view
 from reststroke.pages.inbox import decidable_calls
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
@@ -233,3 +235,65 @@ def test_the_list_reads_the_rules_in_force_once_for_all_its_tools(tool):
     arrive(tool="third")
 
     assert (one_tool, reads_of_the_rules()) == (1, 1)
+
+
+@pytest.fixture
+def groups_and_level():
+    reader = superuser("reader")
+
+    def read(call):
+        view = build_decision_view(Call.objects.get(pk=call.pk), reader)
+        return view.deciding_groups, view.level_text
+
+    return read
+
+
+def test_the_decision_view_names_only_the_groups_whose_right_covers_the_level(
+    tool, settings, groups_and_level
+):
+    settings.LANGUAGE_CODE = "en"
+    for name, level in (("a", 1), ("b", 2)):
+        group = Group.objects.create(name=name)
+        DecisionRight.objects.create(tool=tool, group=group, level=level)
+    plain = arrive()
+    rule = rule_in_force(tool, ASK, **ON_HIGH, level=2)
+    high = arrive_with("high")
+
+    assert groups_and_level(plain) == (["a", "b"], "0")
+    assert groups_and_level(high) == (["b"], f"2 (rule {rule.pk}, version 1)")
+    DecisionRight.objects.filter(group__name="b").update(level=1)
+    assert groups_and_level(high) == ([], f"2 (rule {rule.pk}, version 1)")
+
+
+def test_the_decision_view_shows_the_rule_that_raised_the_level_after_the_arrival(
+    tool, settings, groups_and_level
+):
+    settings.LANGUAGE_CODE = "en"
+    first = rule_in_force(tool, ASK, level=2)
+    call = arrive()
+    assert groups_and_level(call)[1] == f"2 (rule {first.pk}, version 1)"
+
+    stricter = rule_in_force(tool, ASK, level=3)
+
+    assert groups_and_level(call)[1] == f"3 (rule {stricter.pk}, version 1)"
+
+
+@pytest.mark.parametrize("page", ["decision", "admin"])
+def test_the_inbox_and_the_admin_show_the_level_and_the_groups(tool, settings, page):
+    settings.LANGUAGE_CODE = "en"
+    rule = rule_in_force(tool, ASK, level=2)
+    group = Group.objects.create(name="seniors")
+    DecisionRight.objects.create(tool=tool, group=group, level=2)
+    Group.objects.create(name="juniors")
+    DecisionRight.objects.create(tool=tool, group=Group.objects.get(name="juniors"))
+    call = arrive()
+    address = {
+        "decision": url("decision", call),
+        "admin": reverse("admin:reststroke_call_refuse", args=[call.pk]),
+    }[page]
+
+    html = client_of(superuser("reader")).get(address).content.decode()
+
+    assert f"2 (rule {rule.pk}, version 1)" in html
+    assert "seniors" in html
+    assert "juniors" not in html

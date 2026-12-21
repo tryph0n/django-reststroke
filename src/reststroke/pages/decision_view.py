@@ -12,8 +12,8 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
-from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, DecisionRight
-from reststroke.rights import call_visibility
+from reststroke.models import AgentToolRight, AuditEntry, Call, Decision
+from reststroke.rights import call_visibility, covering_rights
 from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
@@ -21,6 +21,7 @@ from reststroke.rules.evaluation import (
     SEVERAL_APPROVALS,
     TOOL_TO_REVIEW,
 )
+from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
@@ -172,8 +173,12 @@ class DecisionView:
             list of the agent, as it is now. False when the tool was removed:
             nothing remains to compare.
         tool_removed: True when the tool of the call was removed.
-        deciding_groups: The names of the groups with a ``DecisionRight`` on the
-            tool, in sorted order; empty when the tool was removed.
+        deciding_groups: The names of the groups whose ``DecisionRight`` on the
+            tool covers the level of the call (``covering_rights()``), in sorted
+            order; empty when the tool was removed or no right covers it.
+        level_text: The sensitivity level of the call that the check of the
+            decision uses (``requirements_now()``), with the rule and version
+            that gave it when the level is above 0 (see ``level_text()``).
         earlier_refusals: The time and the reason of each earlier refusal of a
             call to the same tool in the same session, newest first. The
             reason is the one that the agent received with "no": the text of a
@@ -211,6 +216,7 @@ class DecisionView:
     tool_outside_list: bool
     tool_removed: bool
     deciding_groups: list[str]
+    level_text: str
     earlier_refusals: list[tuple[str, str]]
     approvals_needed: int = 0
     approvers: list[str] = field(default_factory=list)
@@ -495,14 +501,43 @@ def _agent_tools(call: Call) -> tuple[list[str], bool]:
     return [_shown(name) for name in names], outside
 
 
-def _deciding_groups(call: Call) -> list[str]:
-    """Return the names of the groups that may decide the call, sorted."""
+def level_text(level: int, rule: str, version: int | None) -> str:
+    """Return the level, with "(rule N, version V)" after it when a rule gave it.
+
+    Args:
+        level: The sensitivity level.
+        rule: The number of the rule that gave it, "" when none is known.
+        version: The version of that rule, or None.
+    """
+    if not rule:
+        return str(level)
+    return gettext("%(level)s (%(rule)s)") % {
+        "level": level,
+        "rule": rule_text(rule, version),
+    }
+
+
+def _level_and_groups(call: Call) -> tuple[str, list[str]]:
+    """Return the level text of the call and the groups that may decide it.
+
+    Both come from one read of the rules, ``requirements_now()``, so the groups
+    are those that the check of a decision lets through. The source of a level
+    above the stored one is the rule in force that raised it; else it is the
+    rule that the arrival stored.
+    """
+    rules = rules_in_force([call.tool_id])[call.tool_id]
+    requirements = requirements_now(call, rules)
+    if requirements.rule is not None:
+        rule, version = str(requirements.rule.pk), requirements.rule_version
+    elif requirements.level > 0:
+        rule, version = call.level_rule, call.level_rule_version
+    else:
+        rule, version = "", None
+    text = level_text(requirements.level, rule, version)
     if call.tool_id is None:
-        return []
-    names = DecisionRight.objects.filter(tool=call.tool_id).values_list(
-        "group__name", flat=True
-    )
-    return [_shown(name) for name in sorted(names)]
+        return text, []
+    names = covering_rights(call, rules).values_list("group__name", flat=True)
+    return text, [_shown(name) for name in sorted(names)]
 
 
 def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall], bool]:
@@ -615,6 +650,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     contact = call.agent.contact
     entry = _waiting_entry(call) if pending else None
     approvals_needed, approvers = approval_state(call, reader)
+    shown_level, deciding_groups = _level_and_groups(call)
     return DecisionView(
         sends_data_out=call.tool is None or call.tool.sends_data_out,
         why_it_waits=_why_it_waits(entry),
@@ -643,7 +679,8 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         agent_tools=agent_tools,
         tool_outside_list=tool_outside_list,
         tool_removed=call.tool_id is None,
-        deciding_groups=_deciding_groups(call),
+        deciding_groups=deciding_groups,
+        level_text=shown_level,
         earlier_refusals=_earlier_refusals(call, reader),
         approvals_needed=approvals_needed,
         approvers=approvers,
