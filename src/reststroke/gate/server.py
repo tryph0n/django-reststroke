@@ -150,7 +150,8 @@ def announced_capabilities() -> ServerCapabilities:
 
     No ``listChanged``: the gate opens a new session to a tool server for each
     request, and drops each change notice that a tool server sends during one. In
-    2026-07-28 it also refuses ``subscriptions/listen``. No ``logging``: the gate passes no log message.
+    2026-07-28 it also refuses ``subscriptions/listen``.
+    No ``logging``: the gate passes no log message.
     """
     return ServerCapabilities(tools=ToolsCapability())
 

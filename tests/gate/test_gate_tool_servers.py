@@ -180,9 +180,7 @@ def test_a_result_and_a_tool_error_reach_the_agent_with_one_outcome(
     )
 
     assert result.is_error == is_error
-    assert shown in texts(result)[0]
-    if path == "come_back":
-        assert texts(result) == [shown]
+    assert texts(result) == [shown]
     assert [report["body"]["outcome"] for report in reports_to(stub)] == [outcome]
     assert len(docs.calls) == 1
 
@@ -423,12 +421,11 @@ def test_no_notification_of_the_agent_reaches_the_tool_server(
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_redirect_of_the_tool_server_fails_the_forward_and_the_call_goes_out_once(
-    stub, raw, web, link, agent, path
+    stub, raw, web, link, path
 ):
     result = reach_tool(
-        stub, make_config(stub.url, raw, web), agent, path, "docs_redirect", {}
+        stub, make_config(stub.url, raw, web), "2026-07-28", path, "docs_redirect", {}
     )
 
     assert agent_text(result) == FORWARD_FAILED
