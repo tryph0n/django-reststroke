@@ -9,6 +9,12 @@
 <p class="reststroke-alert"><strong>{% translate "Outside the tool list of the agent" %}</strong> {% translate "The tool list of the agent does not hold this tool." %}</p>
 {% endif %}
 <ol class="reststroke-sections">
+  {% if decision_view.approvals_needed %}
+  <li>
+    <h2>{% translate "Approvals" %}</h2>
+    {% include "reststroke/approvals.html" with needed=decision_view.approvals_needed approvers=decision_view.approvers %}
+  </li>
+  {% endif %}
   {% if decision_view.why_it_waits %}
   <li>
     <h2>{% translate "Why the call waits" %}</h2>

@@ -2,7 +2,7 @@
 
 import pytest
 from django.urls import reverse
-from tools import reviewed_tool, staff
+from tools import reviewed_tool, staff, tool_form_data
 
 from reststroke.models import KindOfWork, Tool, ToolMarkEntry
 
@@ -44,7 +44,7 @@ def _filter_block(page):
 
 
 def _set_kind(client, tool, kind):
-    data = {"arguments": "{}", "kind": kind.pk if kind else ""}
+    data = tool_form_data(kind=kind.pk if kind else "")
     return client.post(_tool_url("change", tool.pk), data)
 
 

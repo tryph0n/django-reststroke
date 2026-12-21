@@ -91,6 +91,7 @@ def test_an_audit_entry_has_only_references_and_codes(call):
         "origin_reference",
         "rights_class",
         "actor",
+        "person",
         "rule",
         "rule_version",
         "old_status",

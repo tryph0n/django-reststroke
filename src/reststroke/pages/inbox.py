@@ -29,22 +29,23 @@ from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     DecisionRefused,
-    acceptance_refusal,
+    acceptance_blocker,
+    approved_by,
     decide,
 )
 from reststroke.models import Call, Decision, Rule
 from reststroke.pages.decision_messages import (
-    DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
     PERSONAL_RULE_MADE,
+    decision_done_message,
     fingerprint_was_missing,
 )
 from reststroke.pages.decision_view import (
     RefusalForm,
     build_decision_view,
     closing_decision,
-    decided_by_text,
+    deciders_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import reason_label
@@ -202,15 +203,15 @@ def _decide(
         else:
             messages.error(request, str(DECISION_MESSAGES[refused.reason_code]))
     else:
-        messages.success(request, str(DECISION_DONE[outcome]))
+        messages.success(request, decision_done_message(decision))
         if decision.personal_rule is not None:
             messages.info(request, str(PERSONAL_RULE_MADE))
     return HttpResponseRedirect(page_url)
 
 
-def _accept_blocked(call: Call, fingerprint: str) -> str:
+def _accept_blocked(call: Call, user: AbstractUser, fingerprint: str) -> str:
     """Return why a pending call cannot be accepted, or "" when it can."""
-    code = acceptance_refusal(call, fingerprint)
+    code = acceptance_blocker(call, user, fingerprint)
     return "" if code is None else str(DECISION_MESSAGES[code])
 
 
@@ -223,7 +224,9 @@ class Closing:
             status of the call, else "" (no stamp, no person, no time).
         by: Who decided: the user name, with "(you)" for the reader, or
             the rule with its version ("rule N, version V", "rule N" when the
-            decision stores no version); "" when ``outcome`` is "".
+            decision stores no version); for an accepted call that needed several
+            approvals, each person who accepted, apart by commas (see
+            ``deciders_text()``); "" when ``outcome`` is "".
         at: The time of that decision, or None.
         reason: For a refused call, the reason that the gate got with "no", in
             its visible form: the text that a person wrote, or the label of a
@@ -274,7 +277,7 @@ def closing_of(
         return Closing(outcome="", by="", at=None, reason=reason)
     return Closing(
         outcome=last.outcome,
-        by=decided_by_text(last, user),
+        by=deciders_text(call, user),
         at=last.decided_at,
         reason=reason,
     )
@@ -325,7 +328,7 @@ def _show(
                 )
             ),
             "not_pending_message": DECISION_MESSAGES[ALREADY_DECIDED],
-            "accept_blocked": _accept_blocked(call, fingerprint),
+            "accept_blocked": _accept_blocked(call, request.user, fingerprint),
             "offer_personal_rule": pending and offers_personal_rule(request.user, call),
             "fingerprint": fingerprint,
             "refusal_form": form or RefusalForm(),
@@ -415,6 +418,11 @@ def decidable_calls(user: AbstractUser) -> list[Call]:
     rights: it is asked once for each such combination, not once for each call,
     so the number of queries does not grow with the number of calls.
 
+    A call that waits for more acceptances after the user's own is left out,
+    because the user cannot accept it again; its decision page still opens, for
+    the refusal. That answer depends on the call, so it is not in the cache
+    above: ``approved_by()`` reads it for all the calls in one query.
+
     Args:
         user: The logged-in person.
     """
@@ -429,7 +437,8 @@ def decidable_calls(user: AbstractUser) -> list[Call]:
             answers[key] = decision_refusal(user, call) is None
         if answers[key]:
             decidable.append(call)
-    return decidable
+    approved = approved_by(user, decidable)
+    return [call for call in decidable if call.pk not in approved]
 
 
 @dataclass(frozen=True)
@@ -652,11 +661,12 @@ class NamedCall:
 def named_list(request: HttpRequest) -> HttpResponse:
     """List the calls that name the logged-in person as the requester.
 
-    Newest first. The rows hold no link: a requester may not open the decision
-    page of a call that they cannot decide. The decisions and the audit entries
-    of the page are loaded at once, and ``refusals_of()`` reads the lists of the
-    agents for all the rows in one query, so the number of queries does not
-    grow with the number of rows.
+    Newest first. The rows hold no link: a requester may not open the decision page of a
+    call that they cannot decide. The decisions and the audit entries of the page are
+    loaded at once, and ``refusals_of()`` reads the lists of the agents for all the rows
+    in one query, and the lists of the persons who accepted in one more when a row has
+    ``no_right_to_decide``, so the number of queries does not grow with the number of
+    rows.
 
     Args:
         request: The request of a logged-in person. ``page`` gives the page of

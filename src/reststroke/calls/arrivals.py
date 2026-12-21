@@ -8,9 +8,10 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection, transaction
-from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
+from reststroke.calls.decisions import approvals_of_calls
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -86,7 +87,7 @@ DEFAULT_DAILY_LIMIT = 1000
 # The codes that tell a fact about a named person: an account state or a right.
 # The gate gets the stored code only when the list of the agent of the call names
 # that person at the time of the answer, else ``NOT_ALLOWED`` (``refusals_of()``,
-# #510): the requester, or the person who accepted for ``NO_RIGHT_TO_DECIDE``.
+# #510): the requester, or each person who accepted for ``NO_RIGHT_TO_DECIDE``.
 # ``REQUESTER_NOT_ALLOWED`` is one of them so that the gate gets, for a requester
 # outside the list of the agent, the answer that it gets for an unknown requester
 # (``reststroke.gate.client``).
@@ -335,6 +336,7 @@ def _save_call(
         ),
         rights_class=rights_class,
         kind_id=_kind_id_of(tool, outcome.rule),
+        approvals_needed=1 if tool is None else tool.approvals_needed,
         status=outcome.status,
     )
     if call.status == CallStatus.PENDING:
@@ -627,6 +629,7 @@ def receive_call(
                 today,
                 sends_data_out=found_tool.sends_data_out,
                 to_review=found_tool.to_review,
+                approvals_needed=found_tool.approvals_needed,
             )
             # 12. Class the call.
             if not above_rights:
@@ -696,7 +699,7 @@ def refusal_of(call: Call) -> tuple[str, datetime]:
 
     It is ``refusals_of()`` for one call: a code about a named person stays as
     it is only while the list of the agent names that person (the requester,
-    or for ``NO_RIGHT_TO_DECIDE`` the person of the last acceptance), else the
+    or for ``NO_RIGHT_TO_DECIDE`` each person who accepted), else the
     gate gets ``NOT_ALLOWED``.
 
     Args:
@@ -706,6 +709,33 @@ def refusal_of(call: Call) -> tuple[str, datetime]:
         The reason text and the time of the refusal.
     """
     return refusals_of([call])[call.pk]
+
+
+def _unlisted_acceptors(coarse: dict[int, tuple[Call, AuditEntry]]) -> set[int]:
+    """Return the keys of the calls whose acceptors the agent list does not all name.
+
+    The acceptors of a call are the persons of ``approval_filter()`` for the
+    fingerprint of its refusal entry, as the forward checked them; a call with
+    none counts as unlisted. The calls whose code is not ``NO_RIGHT_TO_DECIDE``
+    are left out. One query reads the lists of all the acceptors.
+    """
+    asked = {
+        pk: entry.fingerprint
+        for pk, (_, entry) in coarse.items()
+        if entry.reason_code == NO_RIGHT_TO_DECIDE
+    }
+    if not asked:
+        return set()
+    rows = (
+        approvals_of_calls(asked)
+        .annotate(acceptor=F("decided_by"), agent=F("call__agent"))
+        .annotate(listed=Agent.list_names("agent", "acceptor"))
+        .values_list("call_id", "listed")
+    )
+    listed: dict[int, bool] = {}
+    for pk, named in rows:
+        listed[pk] = listed.get(pk, True) and named
+    return {pk for pk in asked if not listed.get(pk, False)}
 
 
 def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
@@ -721,15 +751,16 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
     list of the agent of the call names that person, as a person or through a
     group (``Agent.list_names()``), and goes through ``public_reason()``, which
     gives ``NOT_ALLOWED``, when it does not.
-    The person is the requester, except for ``NO_RIGHT_TO_DECIDE``: the person
-    of the last accepted decision, in the order of the decisions, whose right
-    the forward checks. The list is read at each call of this function, so a
+    The person is the requester, except for ``NO_RIGHT_TO_DECIDE``: each person
+    whose acceptance the forward checked, so the code stays only when the list
+    names all of them. The list is read at each call of this function, so a
     key whose list no longer names the person learns nothing more about them
     (#510).
 
-    It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a
-    caller that prefetches them for many calls adds no query per call. The
-    lists of the calls with a code of ``COARSE_CODES`` are read in one query.
+    It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a caller that
+    prefetches them for many calls adds no query per call. The lists of the calls with a
+    code of ``COARSE_CODES`` are read in one query, and the lists of the persons who
+    accepted in one more query when a call has ``NO_RIGHT_TO_DECIDE``.
 
     Args:
         calls: Calls in any status, such as a page of a list; the calls that
@@ -764,26 +795,19 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
             reason = public_reason(entry.reason_code, call.tool)
             refusals[call.pk] = reason, entry.created_at
     if coarse:
-        last_acceptor = (
-            Decision.objects.filter(
-                call=OuterRef("pk"), outcome=Decision.Outcome.ACCEPTED
-            )
-            .order_by("-decided_at", "-pk")
-            .values("decided_by")[:1]
-        )
         listed = (
             Call.objects.filter(pk__in=coarse)
-            .annotate(acceptor=Subquery(last_acceptor))
-            .annotate(
-                requester_listed=Agent.list_names("agent", "requester"),
-                acceptor_listed=Agent.list_names("agent", "acceptor"),
-            )
-            .values_list("pk", "requester_listed", "acceptor_listed")
+            .annotate(requester_listed=Agent.list_names("agent", "requester"))
+            .values_list("pk", "requester_listed")
         )
-        for pk, requester_listed, acceptor_listed in listed:
+        unlisted_acceptors = _unlisted_acceptors(coarse)
+        for pk, requester_listed in listed:
             call, entry = coarse[pk]
             code = entry.reason_code
-            named = acceptor_listed if code == NO_RIGHT_TO_DECIDE else requester_listed
+            if code == NO_RIGHT_TO_DECIDE:
+                named = pk not in unlisted_acceptors
+            else:
+                named = requester_listed
             reason = code if named else public_reason(code, call.tool)
             refusals[pk] = reason, entry.created_at
     return refusals
