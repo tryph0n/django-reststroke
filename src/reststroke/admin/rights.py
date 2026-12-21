@@ -41,8 +41,9 @@ class _RecordedRightAdmin(LockedChangeAdmin):
         The stored right is read under a lock on the row, on every change, and
         records are written when it differs from the saved one: two requests on
         the same right at the same time read it one after the other, so the
-        second one removes what the first one granted. The read has no join: after a wait, PostgreSQL would check a join again with the row that
-        the first request changed, and would drop the row.
+        second one removes what the first one granted. The read has no join:
+        after a wait, PostgreSQL would check a join again with the row that the
+        first request changed, and would drop the row.
         """
         with transaction.atomic():
             old = None
