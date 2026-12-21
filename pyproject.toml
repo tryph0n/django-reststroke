@@ -91,6 +91,9 @@ dev = [
     # Runs the checks before the commit (.pre-commit-config.yaml). In dev, so
     # that `uv sync` keeps it: the installed git hooks call it.
     "prek>=0.5.10",
+    # Property tests (tests/test_call_sequences.py); a test tool, so not in the
+    # published metadata.
+    "hypothesis>=6.177.1",
     { include-group = "lint" },
 ]
 # Workflow correctness check, run only before the commit, through
