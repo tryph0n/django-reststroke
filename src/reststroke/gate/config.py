@@ -10,6 +10,17 @@ Format::
     port = 8100
     allowed_hosts = []
 
+    [logging]
+    version = 1
+
+    [logging.handlers.file]
+    class = "logging.FileHandler"
+    filename = "/var/log/reststroke-gate.log"
+
+    [logging.root]
+    handlers = ["file"]
+    level = "INFO"
+
     [servers.docs]
     url = "http://127.0.0.1:9001/mcp"
     key_file = "/run/secrets/docs_key"
@@ -57,6 +68,15 @@ character outside visible ASCII (`!` to `~`) stop the gate at start, for the
 key of the gate and for the key of each tool alike, so that no call goes to a
 tool without its key and no request goes to reststroke without the key of the
 gate.
+
+The table ``[logging]`` is optional. It is a dictionary of
+``logging.config.dictConfig``, the form of the ``LOGGING`` setting of Django: the
+level, the format and the handlers of each logger. Without it, the gate logs at
+the level INFO to standard error, in the default format of
+``logging.basicConfig``. The setup holds for the loggers of FastMCP and uvicorn
+too. A table that is not a dictionary of ``dictConfig``, or that names a class
+or a file that the gate cannot use, stops the gate at start with ``gate not
+started: logging: ...``. See ``reststroke.gate.log_setup``.
 
 The table ``[sign_in]`` is optional. Without it, the gate works with the agent
 key only. When it is present, each key is required, and a missing key or a bad
@@ -110,8 +130,9 @@ name in ``TOP_LEVEL_NAMES`` or ``SIGN_IN_NAMES``.
 
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
-fragment). Each ``http`` URL writes one WARNING at start, because MCP requires
-HTTPS for the authorization server, and plain HTTP is for one machine only.
+fragment). Each ``http`` URL writes one WARNING at start (``log_plain_http``),
+because MCP requires HTTPS for the authorization server, and plain HTTP is for
+one machine only.
 """
 
 import base64
@@ -159,6 +180,7 @@ TOP_LEVEL_NAMES = frozenset(
         "allowed_hosts",
         "servers",
         "sign_in",
+        "logging",
     }
 )
 SIGN_IN_NAMES = frozenset(
@@ -213,6 +235,7 @@ class GateConfig:
     allowed_hosts: tuple[str, ...] = ()
     servers: tuple[ToolServer, ...] = ()
     sign_in: SignInConfig | None = None
+    logging: dict[str, object] | None = field(default=None, repr=False)
 
 
 def read_key(path: Path) -> str:
@@ -311,13 +334,22 @@ def _url(table: dict[str, object], name: str) -> str:
         raise ConfigError(message) from None
     if parts.scheme not in ("http", "https") or not host or "#" in value:
         raise ConfigError(message)
-    if parts.scheme == "http":
-        logger.warning(
-            "[sign_in] %s uses plain http: MCP requires HTTPS for the "
-            "authorization server; use http on one machine only",
-            name,
-        )
     return value
+
+
+def log_plain_http(sign_in: SignInConfig) -> None:
+    """Write one WARNING for each sign-in URL that uses plain http.
+
+    The start calls it after the logging setup of the host is applied, so that
+    the lines reach the handlers of the host and not the start setup.
+    """
+    for name in ("issuer", "jwks_url", "resource_url"):
+        if urlsplit(getattr(sign_in, name)).scheme == "http":
+            logger.warning(
+                "[sign_in] %s uses plain http: MCP requires HTTPS for the "
+                "authorization server; use http on one machine only",
+                name,
+            )
 
 
 def _reject_unknown(
@@ -430,6 +462,9 @@ def load_config(path: str | Path) -> GateConfig:
         key = read_key(config_path.parent / str(key_file))
         servers.append(ToolServer(name=name, url=str(url), key=key))
     sign_in = _sign_in(data)
+    logging_setup = data.get("logging")
+    if logging_setup is not None and not isinstance(logging_setup, dict):
+        raise ConfigError("config: 'logging' must be a table")
     return GateConfig(
         reststroke_url=str(reststroke_url),
         reststroke_key=reststroke_key,
@@ -440,4 +475,5 @@ def load_config(path: str | Path) -> GateConfig:
         allowed_hosts=tuple(allowed_hosts),
         servers=tuple(servers),
         sign_in=sign_in,
+        logging=logging_setup,
     )
