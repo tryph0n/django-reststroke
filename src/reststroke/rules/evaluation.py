@@ -173,7 +173,7 @@ def evaluate_rules(
     *,
     sends_data_out: bool,
     to_review: bool,
-    approvals_needed: int = 1,
+    approvals_needed: int,
 ) -> RuleOutcome:
     """Return the outcome of the rules of a tool for the arguments of a call.
 

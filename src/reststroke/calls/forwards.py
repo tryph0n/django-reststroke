@@ -6,7 +6,7 @@ from reststroke.calls.arrivals import (
     INACTIVE_REQUESTER,
     waiting_deadline,
 )
-from reststroke.calls.decisions import FINGERPRINT_MISMATCH, approvals_of
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH, approvals_of, approvers_of
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import (
     DECLARATION_CHANGED,
@@ -85,11 +85,7 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
     elif tool.to_review:
         return TOOL_TO_REVIEW, []
     if call.required_approvals > 1 and (
-        approvals_of(call, accepted.fingerprint)
-        .values("decided_by_id")
-        .distinct()
-        .count()
-        < call.required_approvals
+        len(approvers_of(call, accepted.fingerprint)) < call.required_approvals
     ):
         return SEVERAL_APPROVALS, []
     refusal = target_refusal(requester, tool, call.arguments)
