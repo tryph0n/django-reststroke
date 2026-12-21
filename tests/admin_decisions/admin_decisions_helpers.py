@@ -9,7 +9,7 @@ from reststroke.models import AuditEntry
 REFUSED_MESSAGE = "L'appel est refusé."
 
 
-def arrive(known, answer="pending", **changes):
+def arrive(answer="pending", **changes):
     return arrived_call(answer, **changes)
 
 

@@ -75,7 +75,7 @@ def test_the_rule_of_the_rows_follows_the_routes_that_open_a_call(
     known, tool, make_reader, sees, active
 ):
     reader = make_reader(tool, known)
-    call = arrive(known)
+    call = arrive()
     get_user_model().objects.filter(pk=reader.pk).update(is_active=active)
     reader.refresh_from_db()
 
@@ -86,7 +86,7 @@ def test_an_active_superuser_who_is_not_staff_does_not_see_a_call_of_a_removed_t
     known, tool
 ):
     reader = person("super", is_superuser=True)
-    call = arrive(known)
+    call = arrive()
     Tool.objects.filter(pk=tool.pk).delete()
 
     assert call_visibility(reader)(Call.objects.get(pk=call.pk)) is False
@@ -94,7 +94,7 @@ def test_an_active_superuser_who_is_not_staff_does_not_see_a_call_of_a_removed_t
 
 def test_a_staff_person_with_view_call_sees_a_call_of_a_removed_tool(known, tool):
     reader = staff("viewer", ("view_call",))
-    call = arrive(known)
+    call = arrive()
     Tool.objects.filter(pk=tool.pk).delete()
 
     assert call_visibility(reader)(Call.objects.get(pk=call.pk)) is True

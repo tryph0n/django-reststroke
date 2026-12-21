@@ -5,7 +5,7 @@ from django.contrib.auth.models import Permission
 from django.urls import reverse
 from django.utils import translation
 from django.utils.html import escape
-from tools import person
+from tools import person, staff
 
 from reststroke import rights, statuses
 from reststroke.calls import arrivals, decisions, outcomes
@@ -182,8 +182,7 @@ def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(
     AuditEntry.objects.create(
         call=call, new_status=CallStatus.REFUSED, reason_code="wrong_type"
     )
-    viewer = person("viewer", is_staff=True)
-    viewer.user_permissions.add(Permission.objects.get(codename="view_call"))
+    viewer = staff("viewer", ("view_call",))
     client.force_login(viewer)
 
     without = page(client, PAGE, call.pk).content

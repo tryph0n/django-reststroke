@@ -128,7 +128,7 @@ ignore = ["ANN401"]
 convention = "google"
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"pydantic_ai".msg = "The core never imports pydantic_ai. Put this code in reststroke.contrib.pydantic_ai."
+"pydantic_ai".msg = "The core never imports pydantic_ai. Keep an agent framework in the host project."
 "fastmcp".msg = "Only reststroke.gate imports fastmcp. Put this code in reststroke.gate."
 "httpx2".msg = "Only reststroke.gate imports httpx2. Put this code in reststroke.gate."
 
@@ -140,7 +140,6 @@ convention = "google"
 # ruff check with no change.
 "!src/reststroke/**" = ["ANN", "D", "TID251"]
 "**/migrations/**" = ["ANN", "D", "I001", "RUF012"]
-"src/reststroke/contrib/pydantic_ai/**" = ["TID251"]
 "src/reststroke/gate/**" = ["TID251"]
 
 [tool.pytest]

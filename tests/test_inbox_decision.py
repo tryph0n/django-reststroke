@@ -81,7 +81,7 @@ def decider(tool):
 
 @pytest.fixture
 def call(known):
-    return arrive(known)
+    return arrive()
 
 
 def form_value(response, name):
@@ -207,7 +207,7 @@ def person_without_right(known, tool, decider):
 def test_a_person_who_may_not_decide_gets_the_response_of_a_missing_call(
     known, tool, decider, who, code, above, name, method
 ):
-    call = arrive(known)
+    call = arrive()
     if not above:
         Call.objects.filter(pk=call.pk).update(rights_class=Call.RightsClass.WITHIN)
     client = client_of(who(known, tool, decider))
@@ -269,7 +269,7 @@ def test_a_person_who_lost_the_right_gets_the_404_response_and_the_entry_stays(
     ids=["no-fingerprint", "other-fingerprint"],
 )
 def test_a_refused_decision_says_why_and_changes_nothing(known, decider, data, message):
-    call = arrive(known)
+    call = arrive()
 
     response = client_of(decider).post(url("accept", call), data, follow=True)
 
@@ -291,7 +291,7 @@ def test_the_page_offers_only_the_decisions_that_are_open(
     known, decider, settings, state, accept, refuse
 ):
     settings.RESTSTROKE_DEADLINE_SECONDS = 0 if state == "deadline" else 3600
-    call = arrive(known)
+    call = arrive()
     if state == "changed":
         Call.objects.filter(pk=call.pk).update(justification="changed")
     if state == "decided":
@@ -318,14 +318,14 @@ RULE = object()
 
 
 def accepted_by_the_reader(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     accepted_by(call, decider)
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call
 
 
 def refused_by_another_person(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     decide(
         call,
         person("other", tool),
@@ -338,11 +338,11 @@ def refused_by_another_person(known, tool, decider):
 
 def refused_by_a_rule(known, tool, decider):
     rule_in_force(tool, Rule.Effect.REFUSE)
-    return arrive(known, answer="no")
+    return arrive(answer="no")
 
 
 def expired_with_no_decision(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     Call.objects.filter(pk=call.pk).update(
         deadline=timezone.now() - timedelta(seconds=1)
     )
@@ -394,17 +394,17 @@ def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_versio
 
 
 def accepted_not_forwarded(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     accepted_by(call, decider)
     return call
 
 
 def waiting_at_arrival(known, tool, decider):
-    return arrive(known)
+    return arrive()
 
 
 def waiting_again_after_an_acceptance(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     accepted_by(call, decider)
     waiting_again(call)
     return call
@@ -481,7 +481,7 @@ def test_a_refusal_with_no_reason_shows_the_error_at_the_field_and_decides_nothi
 def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none(
     known, decider
 ):
-    first, second, third = (arrive(known) for _ in range(3))
+    first, second, third = (arrive() for _ in range(3))
     client = client_of(decider)
 
     before = client.get(url("decision", first)).content.decode()
@@ -524,8 +524,8 @@ def test_a_decision_done_is_a_status_banner_and_an_error_is_an_alert(
 def test_the_page_has_the_tabs_with_the_count_and_none_is_the_current_page(
     known, decider
 ):
-    first = arrive(known)
-    arrive(known)
+    first = arrive()
+    arrive()
 
     page = client_of(decider).get(url("decision", first)).content.decode()
 

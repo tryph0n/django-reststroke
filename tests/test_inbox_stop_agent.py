@@ -23,7 +23,8 @@ def tool():
 
 @pytest.fixture
 def call(tool):
-    return arrive(make_known(tool, call_right=False))
+    make_known(tool, call_right=False)
+    return arrive()
 
 
 def stopper(tool=None, perm=True):

@@ -1,9 +1,8 @@
 import re
 
 import pytest
-from django.contrib.auth.models import Permission
 from django.urls import reverse
-from tools import person
+from tools import person, staff
 
 from reststroke.models import Agent, AgentSession, Call, Decision, Tool
 from reststroke.statuses import CallStatus
@@ -34,13 +33,7 @@ def _url(model, action, *args):
 
 @pytest.fixture
 def viewer_client(client, db):
-    viewer = person("viewer", is_staff=True)
-    viewer.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=["view_call", "view_agentsession"],
-            content_type__app_label="reststroke",
-        )
-    )
+    viewer = staff("viewer", ("view_call", "view_agentsession"))
     client.force_login(viewer)
     return client
 

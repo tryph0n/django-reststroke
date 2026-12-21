@@ -548,8 +548,8 @@ def deep_body(depth):
     return body.replace("null", '{"query": ' + "[" * depth + "]" * depth + "}")
 
 
-def test_arguments_nested_too_deep_are_refused_and_stored_with_none(gate, url, known):
-    response = gate.post(url, deep_body(500), content_type="application/json")
+def test_arguments_nested_too_deep_are_refused_and_stored_with_none(gate, known):
+    response = post_body(deep_body(500), gate)
 
     call = Call.objects.get()
     expected = {"call": str(call.pk), "answer": "no", "reason": "arguments_too_deep"}
@@ -560,22 +560,22 @@ def test_arguments_nested_too_deep_are_refused_and_stored_with_none(gate, url, k
 
 
 def test_a_body_that_the_parser_cannot_nest_is_invalid_json_and_stores_nothing(
-    gate, url, known, monkeypatch
+    gate, known, monkeypatch
 ):
     def too_deep(*args, **kwargs):
         raise RecursionError
 
     monkeypatch.setattr(strict_json, "json", SimpleNamespace(loads=too_deep))
 
-    response = gate.post(url, deep_body(5), content_type="application/json")
+    response = post_body(deep_body(5), gate)
 
     assert response.status_code == 400
     assert response.json() == {"error": "invalid_json"}
     assert not Call.objects.exists()
 
 
-def test_a_very_deep_body_never_fails_with_a_server_error(gate, url, known):
-    response = gate.post(url, deep_body(100_000), content_type="application/json")
+def test_a_very_deep_body_never_fails_with_a_server_error(gate, known):
+    response = post_body(deep_body(100_000), gate)
 
     if response.status_code == 400:
         assert response.json() == {"error": "invalid_json"}
