@@ -242,6 +242,6 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
 
     call = arrive(gate)
     call_page = second.get(reverse("admin:reststroke_call_change", args=[call.pk]))
-    assert "Une règle en observation aurait accepté l'appel" in html.unescape(
+    assert "Une règle en observation aurait accepté l’appel" in html.unescape(
         call_page.text
     )

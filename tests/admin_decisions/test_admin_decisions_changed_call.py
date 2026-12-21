@@ -60,7 +60,7 @@ def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
 
 
 NO_FINGERPRINT_MESSAGE = (
-    "La décision est arrivée sans l'empreinte de l'appel. Ouvrez l'appel de "
+    "La décision est arrivée sans l’empreinte de l’appel. Ouvrez l’appel de "
     "nouveau, puis acceptez-le ou refusez-le."
 )
 

@@ -90,7 +90,7 @@ def test_the_decision_page_of_that_call_shows_the_wait_text_and_the_alert(
         reverse("reststroke_inbox:decision", args=[waiting_call.pk])
     ).content.decode()
 
-    assert "l'agent n'a pas le droit" in page.replace("&#x27;", "'")
+    assert "l’agent n’a pas le droit" in page.replace("&#x27;", "'")
     assert "Hors de la liste d’outils de l’agent" in page
 
 

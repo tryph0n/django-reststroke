@@ -25,7 +25,7 @@ from reststroke.utils.codes import DEADLINE_PASSED
 pytestmark = pytest.mark.django_db
 
 
-ACCEPTED_MESSAGE = "L'appel est accepté."
+ACCEPTED_MESSAGE = "L’appel est accepté."
 
 
 DEADLINE_MESSAGE = (
@@ -95,7 +95,7 @@ def test_a_refusal_without_a_reason_stores_nothing(call, decider, data):
 
 def test_the_refusal_form_warns_where_the_reason_goes(call, decider):
     page = client_of(decider).get(refuse_url(call)).content.decode()
-    assert "Attention : reststroke renvoie ce motif à l&#x27;agent" in page
+    assert "Attention : reststroke renvoie ce motif à l’agent" in page
     assert re.search(r'<textarea[^>]*name="reason"[^>]*required', page)
     assert re.search(r'<p[^>]*id="id_reason_helptext"', page)
 
