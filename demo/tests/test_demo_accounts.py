@@ -1,4 +1,4 @@
-"""The email address is the sign-in field of a demo account (#478)."""
+"""The email address is the sign-in field of a demo account (#478), and never blank (#479)."""
 
 from io import StringIO
 
@@ -129,6 +129,22 @@ def test_the_database_refuses_an_address_that_another_account_has_in_another_cas
         User.objects.create(email="Jane@Example.org")
 
 
+@pytest.mark.parametrize("email", ["", "   "], ids=["empty", "spaces_only"])
+@pytest.mark.parametrize(
+    "save",
+    [
+        lambda email: User.objects.create(email=email),
+        lambda email: User.objects.create_user(email),
+    ],
+    ids=["direct_save", "create_user"],
+)
+def test_the_database_refuses_an_empty_email_and_an_email_of_spaces_only(save, email):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        save(email)
+
+    assert not User.objects.exists()
+
+
 def test_the_database_accepts_a_sign_in_value_that_is_not_an_address():
     User.objects.create(email="jane")
 
@@ -170,15 +186,25 @@ def test_createsuperuser_with_a_value_that_is_not_an_address_creates_nothing(
     assert not User.objects.filter(email="jane").exists()
 
 
-@pytest.fixture
-def at_the_first_migration():
-    """Undo the migration of the sign-in field; afterwards, migrate to the latest."""
+def migrated_back_to(name):
+    """Undo the migrations after ``name``; afterwards, migrate to the latest."""
+    node = ("accounts", name)
     executor = MigrationExecutor(connection)
-    executor.migrate([("accounts", "0001_initial")])
-    yield executor.loader.project_state([("accounts", "0001_initial")]).apps
+    executor.migrate([node])
+    yield executor.loader.project_state([node]).apps
     call_command("flush", interactive=False, verbosity=0)
     executor = MigrationExecutor(connection)
     executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+@pytest.fixture
+def at_the_first_migration():
+    yield from migrated_back_to("0001_initial")
+
+
+@pytest.fixture
+def at_the_sign_in_migration():
+    yield from migrated_back_to("0002_email_as_sign_in")
 
 
 @pytest.mark.django_db(transaction=True)
@@ -222,3 +248,21 @@ def test_a_database_seeded_before_keeps_its_accounts_and_the_history_persons(
     call_command("seed_demo", verbosity=0)
 
     assert Call.objects.count() == written
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("blank", ["", "  "], ids=["empty", "spaces_only"])
+def test_the_migration_stops_on_a_blank_email_and_changes_nothing(
+    at_the_sign_in_migration, blank
+):
+    old_user = at_the_sign_in_migration.get_model("accounts", "User")
+    old_user.objects.create(email="jane@example.org")
+    old_user.objects.create(email=blank)
+    before = sorted(old_user.objects.values_list("pk", "email"))
+
+    with pytest.raises(CommandError, match="docker compose down -v"):
+        MigrationExecutor(connection).migrate([("accounts", "0003_email_not_blank")])
+
+    assert sorted(old_user.objects.values_list("pk", "email")) == before
+    applied = MigrationExecutor(connection).loader.applied_migrations
+    assert ("accounts", "0003_email_not_blank") not in applied
