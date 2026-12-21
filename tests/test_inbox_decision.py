@@ -200,6 +200,7 @@ def person_without_right(known, tool, decider):
     ("name", "method"),
     [
         ("decision", "get"),
+        ("state", "get"),
         ("accept", "post"),
         ("refuse", "post"),
     ],

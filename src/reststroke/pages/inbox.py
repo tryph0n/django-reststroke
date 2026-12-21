@@ -21,6 +21,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils.http import urlencode
 from django.utils.translation import gettext
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
 
@@ -49,6 +50,7 @@ from reststroke.pages.decision_view import (
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import reason_label
+from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.team_counts import (
     PeriodForm,
     count_decisions,
@@ -126,6 +128,26 @@ def decision_page(
     if outcome is not None:
         return HttpResponseRedirect(page_url)
     return _show(request, call)
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def decision_state(request: HttpRequest, call_id: int) -> HttpResponse:
+    """Return the state of a call as JSON, for its open decision page.
+
+    It changes nothing. A call that does not exist and a call that the person may
+    not decide both get the not-found response, as on the page.
+
+    Args:
+        request: The request of a logged-in person, with what the page showed
+            (``reststroke.pages.refresh.state_url()``).
+        call_id: The pk of the call.
+    """
+    call = Call.objects.select_related("tool", "agent").filter(pk=call_id).first()
+    if call is None or decision_refusal(request.user, call) is not None:
+        return _not_found(request)
+    return refresh_answer(request, call)
 
 
 @login_required
@@ -303,6 +325,8 @@ def _show(
 ) -> HttpResponse:
     pending = call.status == CallStatus.PENDING
     fingerprint = call.compute_fingerprint()
+    accept_blocked = _accept_blocked(call, request.user, fingerprint)
+    decision_view = build_decision_view(call, request.user)
     decidable = decidable_calls(request.user)
     following = next((other for other in decidable if other.pk != call.pk), None)
     return render(
@@ -311,7 +335,7 @@ def _show(
         {
             "call": call,
             "call_label": show_hidden(str(call)),
-            "decision_view": build_decision_view(call, request.user),
+            "decision_view": decision_view,
             "pending": pending,
             "status": call.get_status_display(),
             "closing": (
@@ -328,12 +352,18 @@ def _show(
                 )
             ),
             "not_pending_message": DECISION_MESSAGES[ALREADY_DECIDED],
-            "accept_blocked": _accept_blocked(call, request.user, fingerprint),
+            "accept_blocked": accept_blocked,
             "offer_personal_rule": pending and offers_personal_rule(request.user, call),
             "fingerprint": fingerprint,
             "refusal_form": form or RefusalForm(),
             "accept_url": reverse("reststroke_inbox:accept", args=[call.pk]),
             "refuse_url": reverse("reststroke_inbox:refuse", args=[call.pk]),
+            "state_url": state_url(
+                reverse("reststroke_inbox:state", args=[call.pk]),
+                decision_view,
+                fingerprint,
+                offers_acceptance=not accept_blocked,
+            ),
             "list_url": reverse("reststroke_inbox:list"),
             "stop_agent_url": (
                 reverse("reststroke_inbox:stop_agent", args=[call.pk])

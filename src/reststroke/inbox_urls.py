@@ -36,6 +36,7 @@ urlpatterns = [
     path("rules/", inbox.personal_rules, name="rules"),
     path("rules/<int:rule_id>/remove/", inbox.remove_rule_page, name="remove_rule"),
     path("calls/<int:call_id>/", inbox.decision_page, name="decision"),
+    path("calls/<int:call_id>/state/", inbox.decision_state, name="state"),
     path(
         "calls/<int:call_id>/stop-agent/",
         inbox.stop_agent_page,
