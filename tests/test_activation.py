@@ -6,7 +6,6 @@ from decimal import Decimal
 import pytest
 from arrival_requests import arrival_answer
 from django.contrib.admin.models import DELETION, LogEntry
-from django.contrib.auth.models import Group, Permission
 from django.contrib.messages import get_messages
 from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
@@ -30,7 +29,7 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
-from tools import person, search_tool
+from tools import RULE_PERMISSIONS, search_tool, staff
 
 from reststroke.admin.rules import _ACTIVATION_MESSAGES, RuleAdmin
 from reststroke.models import (
@@ -69,29 +68,14 @@ def known(tool):
     make_known(tool)
 
 
-def make_staff(name, tool=None):
-    user = person(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=["add_rule", "change_rule", "delete_rule", "view_rule"],
-            content_type__app_label="reststroke",
-        )
-    )
-    if tool is not None:
-        group = Group.objects.create(name=f"{name}-group")
-        RuleRight.objects.create(tool=tool, group=group)
-        user.groups.add(group)
-    return user
-
-
 @pytest.fixture
 def writer(tool):
-    return make_staff("writer", tool)
+    return staff("writer", RULE_PERMISSIONS, right_on=tool)
 
 
 @pytest.fixture
 def second_writer(tool):
-    return make_staff("second-writer", tool)
+    return staff("second-writer", RULE_PERMISSIONS, right_on=tool)
 
 
 def admin_url(action, *args):
@@ -236,7 +220,11 @@ def test_without_the_right_to_write_rules_on_its_tool_nobody_activates_a_rule(
     tool, writer, kind
 ):
     rule = waiting_rule(tool, writer)
-    user = make_staff("elsewhere", Tool.objects.create(server="web", name="fetch"))
+    user = staff(
+        "elsewhere",
+        RULE_PERMISSIONS,
+        right_on=Tool.objects.create(server="web", name="fetch"),
+    )
     assert_refused(rule, user, NO_RIGHT_TO_WRITE_RULES)
 
 
@@ -359,8 +347,8 @@ def test_a_person_named_by_an_activation_record_cannot_be_deleted(
 
 @pytest.mark.django_db(transaction=True)
 def test_two_activations_at_the_same_time_count_once(tool, writer, monkeypatch):
-    first = make_staff("first", tool)
-    second = make_staff("second", tool)
+    first = staff("first", RULE_PERMISSIONS, right_on=tool)
+    second = staff("second", RULE_PERMISSIONS, right_on=tool)
     rule = waiting_rule(tool, writer)
     barrier = threading.Barrier(2, timeout=1)
     original = activations.can_write_rules
@@ -390,8 +378,8 @@ def test_two_activations_at_the_same_time_count_once(tool, writer, monkeypatch):
 
 @pytest.mark.django_db(transaction=True)
 def test_a_deletion_waits_for_an_activation_of_the_same_rule(tool, writer, monkeypatch):
-    activator = make_staff("activator", tool)
-    deleter = make_staff("deleter", tool)
+    activator = staff("activator", RULE_PERMISSIONS, right_on=tool)
+    deleter = staff("deleter", RULE_PERMISSIONS, right_on=tool)
     rule = waiting_rule(tool, writer)
     locked = threading.Event()
     release = threading.Event()
@@ -442,8 +430,8 @@ def test_a_deletion_waits_for_an_activation_of_the_same_rule(tool, writer, monke
 def test_a_deletion_that_waited_for_an_activation_checks_the_text_now_in_force(
     tool, writer
 ):
-    activator = make_staff("activator", tool)
-    deleter = make_staff("deleter", tool)
+    activator = staff("activator", RULE_PERMISSIONS, right_on=tool)
+    deleter = staff("deleter", RULE_PERMISSIONS, right_on=tool)
     rule = waiting_rule(tool, writer, effect=Rule.Effect.REFUSE)
 
     with transaction.atomic():
@@ -494,8 +482,8 @@ def test_the_state_and_the_name_of_a_rule_read_the_text_in_force_first(
 def test_an_edit_of_the_waiting_text_waits_for_an_activation_of_the_same_rule(
     tool, writer, monkeypatch
 ):
-    activator = make_staff("activator", tool)
-    editor = make_staff("editor", tool)
+    activator = staff("activator", RULE_PERMISSIONS, right_on=tool)
+    editor = staff("editor", RULE_PERMISSIONS, right_on=tool)
     rule = waiting_rule(tool, writer, ACCEPT)
     compared = threading.Event()
     release = threading.Event()
@@ -585,8 +573,7 @@ def test_a_person_who_cannot_change_a_rule_reads_its_waiting_text(tool, writer):
     rule = waiting_rule(
         tool, writer, REFUSE, argument="zzarg", start_date=date(2026, 2, 3)
     )
-    viewer = person("viewer", is_staff=True)
-    viewer.user_permissions.set(Permission.objects.filter(codename="view_rule"))
+    viewer = staff("viewer", ("view_rule",))
 
     response = login(viewer).get(admin_url("change", rule.pk))
 
@@ -637,9 +624,12 @@ def test_a_new_rule_decides_after_a_second_person_activates_it(
 
 def test_the_activation_page_refuses_a_person_without_the_right(tool, writer):
     rule = waiting_rule(tool, writer)
-    elsewhere = make_staff("elsewhere", Tool.objects.create(server="web", name="f"))
-    viewer = person("viewer", is_staff=True)
-    viewer.user_permissions.set(Permission.objects.filter(codename="view_rule"))
+    elsewhere = staff(
+        "elsewhere",
+        RULE_PERMISSIONS,
+        right_on=Tool.objects.create(server="web", name="f"),
+    )
+    viewer = staff("viewer", ("view_rule",))
     for user in (elsewhere, viewer):
         client = login(user)
         assert client.get(admin_url("activate", rule.pk)).status_code == 403

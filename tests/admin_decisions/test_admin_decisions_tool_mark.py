@@ -40,7 +40,7 @@ def test_the_view_shows_no_mark_when_it_is_removed_after_the_arrival(
     known, tool, decider
 ):
     Tool.objects.filter(pk=tool.pk).update(sends_data_out=True)
-    marked_at_arrival = arrive(known)
+    marked_at_arrival = arrive()
     set_mark(marked_at_arrival, False)
 
     view = build_decision_view(Call.objects.get(pk=marked_at_arrival.pk), decider)

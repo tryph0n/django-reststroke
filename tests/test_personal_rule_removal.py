@@ -2,18 +2,16 @@ import re
 
 import pytest
 from arrival_requests import arrival_answer
-from django.contrib.auth.models import Group, Permission
 from django.urls import reverse
 from django.utils import translation
 from requesters import make_known, make_requester
 from rules import activate, rule_form, rule_in_force
-from tools import client_of, person, search_tool, superuser
+from tools import client_of, search_tool, staff, superuser
 
 from reststroke.models import (
     Call,
     Rule,
     RuleActivation,
-    RuleRight,
     RuleVersion,
     Tool,
 )
@@ -36,19 +34,7 @@ def arrive(gate, requester="requester"):
     return arrival_answer(gate, requester=requester, origin_reference=requester)
 
 
-def staff(name, tool=None):
-    user = person(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=["change_rule", "delete_rule", "view_rule"],
-            content_type__app_label="reststroke",
-        )
-    )
-    if tool is not None:
-        group = Group.objects.create(name=f"{name}-group")
-        RuleRight.objects.create(tool=tool, group=group)
-        user.groups.add(group)
-    return user
+REMOVAL_PERMISSIONS = ("change_rule", "delete_rule", "view_rule")
 
 
 def remove_url(rule):
@@ -123,11 +109,13 @@ def test_who_removes_a_personal_rule_in_the_admin(
 ):
     other_tool = Tool.objects.create(server="web", name="fetch", sends_data_out=False)
     users = {
-        "person": staff("person"),
-        "writer": staff("writer", tool),
+        "person": staff("person", REMOVAL_PERMISSIONS),
+        "writer": staff("writer", REMOVAL_PERMISSIONS, right_on=tool),
         "superuser": superuser("root"),
-        "writer_elsewhere": staff("elsewhere", other_tool),
-        "stranger": staff("stranger"),
+        "writer_elsewhere": staff(
+            "elsewhere", REMOVAL_PERMISSIONS, right_on=other_tool
+        ),
+        "stranger": staff("stranger", REMOVAL_PERMISSIONS),
     }
     covered = users["person"] if actor == "person" else requester
     rule = make_personal_rule(covered, tool)
@@ -145,7 +133,7 @@ def test_only_a_superuser_removes_a_personal_rule_that_a_writer_made_refuse(
         rule=str(rule.pk), number=2, effect="refuse"
     )
     rule.save()
-    writer = staff("writer", tool)
+    writer = staff("writer", REMOVAL_PERMISSIONS, right_on=tool)
 
     assert admin_delete(writer, rule) == 403
     assert not remove_personal_rule(rule.pk, requester)
@@ -192,7 +180,7 @@ def test_an_entry_that_cites_a_removed_rule_still_reads(gate, requester, tool):
 
 def test_the_admin_form_refuses_to_turn_a_personal_rule_into_a_refusal(requester, tool):
     rule = make_personal_rule(requester, tool)
-    writer = staff("writer", tool)
+    writer = staff("writer", REMOVAL_PERMISSIONS, right_on=tool)
     url = reverse("admin:reststroke_rule_change", args=[rule.pk])
 
     response = client_of(writer).post(url, rule_form(effect="refuse"))

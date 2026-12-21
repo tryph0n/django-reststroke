@@ -20,9 +20,8 @@ pytestmark = pytest.mark.django_db
 
 def test_two_calls_with_the_same_tool_and_arguments_are_told_apart(known, decider):
     make_agent("second-agent")
-    first = arrive(known, session_reference="session-a", origin_reference="origin-a")
+    first = arrive(session_reference="session-a", origin_reference="origin-a")
     second = arrive(
-        known,
         agent_key=agent_key("second-agent"),
         session_reference="session-b",
         origin_reference="origin-b",
@@ -44,7 +43,7 @@ def test_two_calls_with_the_same_tool_and_arguments_are_told_apart(known, decide
 
 
 def test_the_page_escapes_the_references_that_name_the_call(known, decider):
-    call = arrive(known, session_reference="<b>s</b>", origin_reference="<i>o</i>")
+    call = arrive(session_reference="<b>s</b>", origin_reference="<i>o</i>")
     page = client_of(decider).get(refuse_url(call)).content.decode()
     for raw in ("<b>s</b>", "<i>o</i>"):
         assert f"<td>{raw}</td>" not in page
@@ -146,7 +145,7 @@ def test_the_arguments_show_as_rows_and_as_the_same_indented_json_as_before(
     known, decider
 ):
     arguments = {"b": "x\ny", "a": {"z": [1]}, "e": ""}
-    call = arrive(known)
+    call = arrive()
     change_field(call, arguments=arguments)
     expected = escape(
         json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
@@ -189,7 +188,7 @@ def test_the_texts_of_the_agent_are_labelled_apart_from_the_message_of_the_reque
 
 
 def test_the_breadcrumb_links_to_the_page_of_the_call(known, decider):
-    for call in (arrive(known), arrive(known)):
+    for call in (arrive(), arrive()):
         for url in (accept_url(call), refuse_url(call)):
             page = client_of(decider).get(url).content.decode()
             assert f'<li><a href="{change_url(call)}">{call}</a></li>' in page
@@ -200,7 +199,7 @@ def test_the_heading_line_and_the_agent_row_show_a_hidden_character_as_an_escape
     known, decider
 ):
     make_agent("hidden\u202eagent")
-    call = arrive(known, agent_key=agent_key("hidden\u202eagent"))
+    call = arrive(agent_key=agent_key("hidden\u202eagent"))
     setattr(known, known.USERNAME_FIELD, "hidden\u200brequester")
     known.save()
 

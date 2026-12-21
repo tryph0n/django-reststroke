@@ -1,7 +1,7 @@
 from datetime import date
 
 import pytest
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.translation import gettext
@@ -13,7 +13,7 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
-from tools import person
+from tools import RULE_PERMISSIONS, person, staff
 
 from reststroke.models import Rule, RuleRight, Tool, WaitingRuleText
 from reststroke.rights import can_write_rules, rule_tools
@@ -29,34 +29,19 @@ def other_tool(db):
     return Tool.objects.create(server="web", name="fetch", sends_data_out=False)
 
 
-def _staff(name, tool=None):
-    user = person(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=["add_rule", "change_rule", "delete_rule", "view_rule"],
-            content_type__app_label="reststroke",
-        )
-    )
-    if tool is not None:
-        group = Group.objects.create(name=f"{name}-group")
-        RuleRight.objects.create(tool=tool, group=group)
-        user.groups.add(group)
-    return user
-
-
 @pytest.fixture
 def writer(tool):
-    return _staff("writer", tool)
+    return staff("writer", RULE_PERMISSIONS, right_on=tool)
 
 
 @pytest.fixture
 def other_writer(other_tool):
-    return _staff("other_writer", other_tool)
+    return staff("other_writer", RULE_PERMISSIONS, right_on=other_tool)
 
 
 @pytest.fixture
 def stranger(db):
-    return _staff("stranger")
+    return staff("stranger", RULE_PERMISSIONS)
 
 
 @pytest.fixture
@@ -107,15 +92,7 @@ def test_without_the_right_a_rule_cannot_be_changed_or_deleted(
 def test_the_right_to_write_rules_is_not_enough_without_the_model_permission(
     client, tool, rule
 ):
-    user = person("no-permission", is_staff=True)
-    group = Group.objects.create(name="no-permission-group")
-    RuleRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
-    user.user_permissions.add(
-        Permission.objects.get(
-            codename="view_rule", content_type__app_label="reststroke"
-        )
-    )
+    user = staff("no-permission", ("view_rule",), right_on=tool)
     client.force_login(user)
     assert client.post(_url("add"), rule_form(tool)).status_code == 403
     assert (
@@ -135,7 +112,7 @@ def test_an_inactive_user_with_a_right_has_no_tool_to_write_rules_on(writer, too
 
 
 def test_the_tool_of_a_rule_cannot_change(client, rule, tool, other_tool):
-    both = _staff("both", tool)
+    both = staff("both", RULE_PERMISSIONS, right_on=tool)
     group = Group.objects.get(name="both-group")
     RuleRight.objects.create(tool=other_tool, group=group)
     client.force_login(both)

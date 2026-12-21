@@ -26,8 +26,8 @@ TEXTS = {
 @pytest.fixture
 def pending_call():
     tool = search_tool()
-    known = make_known(tool, call_right=False)
-    return arrive(known), person("decider", tool)
+    make_known(tool, call_right=False)
+    return arrive(), person("decider", tool)
 
 
 def with_proof(call, proof):

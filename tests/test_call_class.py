@@ -1,8 +1,7 @@
 import pytest
 from agents import agent_key, make_agent
+from arrival_requests import get_answer
 from django.contrib.auth.models import Group
-from django.urls import reverse
-from gate_keys import gate_client
 from inbox_helpers import url
 from requesters import make_requester
 from rules import rule_in_force
@@ -51,7 +50,7 @@ def test_the_call_of_an_inactive_requester_is_refused_at_entry(tool):
     assert call.rights_class == ""
     assert not Decision.objects.exists()
     assert call.audit_entries.get().reason_code == INACTIVE_REQUESTER
-    body = gate_client().get(reverse("reststroke:answer", args=[call.pk])).json()
+    body = get_answer(call.pk).json()
     assert body == {"call": str(call.pk), "answer": "no", "reason": INACTIVE_REQUESTER}
 
 
