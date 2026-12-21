@@ -1,4 +1,6 @@
+import re
 from datetime import UTC, datetime, timedelta
+from html import unescape
 
 import pytest
 from arrival_requests import change_arguments
@@ -268,3 +270,29 @@ def test_the_admin_state_needs_the_view_permission_and_the_right_to_decide(call,
     ]
 
     assert statuses == [403, 403]
+
+
+def region_urls(page):
+    """Return each URL that the script reads from the page, as a browser reads it."""
+    found = re.findall(r'data-reststroke-refresh="([^"]*)"', page.content.decode())
+    return [unescape(value) for value in found]
+
+
+@pytest.mark.parametrize("site", ["inbox", "admin"])
+def test_the_page_of_a_waiting_call_gives_its_state_url_to_the_script(
+    call, reader, site
+):
+    path = url("decision", call) if site == "inbox" else admin_page("refuse", call)
+
+    page = client_of(reader).get(path)
+
+    assert region_urls(page) == [page.context["state_url"]]
+
+
+def test_the_page_of_a_call_that_does_not_wait_asks_nothing(call, reader, other):
+    refused_by(call, other)
+
+    page = client_of(reader).get(url("decision", call))
+
+    assert page.status_code == 200
+    assert region_urls(page) == []

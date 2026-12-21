@@ -18,6 +18,12 @@ PACKAGE = Path(reststroke.__file__).parent
 TEMPLATES = sorted((PACKAGE / "templates").rglob("*.html"))
 SHEET = PACKAGE / "static" / "reststroke" / "reststroke.css"
 
+SCRIPT = PACKAGE / "static" / "reststroke" / "refresh.js"
+SCRIPT_TEMPLATE = PACKAGE / "templates" / "reststroke" / "refresh.html"
+SCRIPT_ELEMENT = (
+    """<script src="{% static 'reststroke/refresh.js' %}" defer></script>"""
+)
+
 CSP_BLOCKED = {
     "style element": r"<style\b",
     "style attribute": r"\sstyle\s*=",
@@ -65,13 +71,27 @@ def inbox_page(**settings):
     ),
 )
 def test_no_template_holds_what_a_strict_csp_blocks(template):
+    """The one script element of the package is the one of ADR-008."""
     text = python_html() if template == PACKAGE else template.read_text()
+    if template == SCRIPT_TEMPLATE:
+        assert SCRIPT_ELEMENT in text
+        text = text.replace(SCRIPT_ELEMENT, "", 1)
     found = [
         name
         for name, pattern in CSP_BLOCKED.items()
         if re.search(pattern, text, re.IGNORECASE)
     ]
     assert found == []
+
+
+def test_the_script_writes_no_markup_no_style_and_runs_no_code_from_a_string():
+    blocked = (
+        r"\beval\b|\bFunction\b|(inner|outer)HTML|insertAdjacentHTML|setHTMLUnsafe"
+        r"|document\.write|createContextualFragment|srcdoc|\.style\b|cssText"
+        r"|setAttribute|createElement|\bimport\b|https?:"
+        r"|set(Timeout|Interval)\(\s*[\"'`]"
+    )
+    assert re.search(blocked, SCRIPT.read_text()) is None
 
 
 @pytest.mark.django_db

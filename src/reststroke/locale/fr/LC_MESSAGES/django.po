@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 14:24+0000\n"
+"POT-Creation-Date: 2026-12-21 14:25+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1777,6 +1777,9 @@ msgstr "refusés"
 
 msgid "No person of your teams decided a call in this period."
 msgstr "Aucune personne de vos équipes n’a décidé d’appel sur cette période."
+
+msgid "Show the call as it is now"
+msgstr "Afficher l’appel dans son état actuel"
 
 msgid ""
 "The declaration has U+0000 or a surrogate code point, which cannot be stored."

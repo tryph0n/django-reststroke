@@ -364,6 +364,7 @@ def _show(
                 fingerprint,
                 offers_acceptance=not accept_blocked,
             ),
+            "page_url": reverse("reststroke_inbox:decision", args=[call.pk]),
             "list_url": reverse("reststroke_inbox:list"),
             "stop_agent_url": (
                 reverse("reststroke_inbox:stop_agent", args=[call.pk])

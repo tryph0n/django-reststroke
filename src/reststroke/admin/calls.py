@@ -548,6 +548,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 request, self.admin_site, decision_view.rule_citation
             ),
             "change_url": change_url,
+            "outcome": outcome,
             "state_url": state_url(
                 reverse("admin:reststroke_call_state", args=[call.pk]),
                 decision_view,

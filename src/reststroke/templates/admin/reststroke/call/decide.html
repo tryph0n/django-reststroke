@@ -17,6 +17,7 @@
 
 {% block content %}
 <p>{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
+<p><span class="reststroke-tag" data-reststroke-status="{{ call.status }}">{{ call.get_status_display }}</span></p>
 {% include "reststroke/decision_view.html" with scroll_boxes=True %}
 <form method="post">
   {% csrf_token %}
@@ -34,6 +35,7 @@
   </p>
   <p class="help" id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after a second person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p>
   {% endif %}
-  <input type="submit" class="default" value="{{ submit_label }}">
+  <input type="submit" class="default" data-reststroke-outcome="{{ outcome }}" value="{{ submit_label }}">
 </form>
+{% include "reststroke/refresh.html" with page_url=change_url %}
 {% endblock %}
