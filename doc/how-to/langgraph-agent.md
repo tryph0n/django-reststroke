@@ -46,6 +46,7 @@ Each field comes from the program, not from the model:
 - `requester`: the user name of the person for whom the agent acts.
 - `session_reference`: one value for the whole run (`langgraph-<run id>` in the example).
 - `origin_reference`: one value for each call. The example builds it from the session and the id of the tool call of the model.
+- `requester_message`: the message of the person who started the run, optional (step 4).
 
 ## 4. Let the model write the justification and the evidence
 
@@ -57,7 +58,7 @@ for field in ("justification", "evidence"):
         fields[field] = value
 ```
 
-The tool server never sees them in its arguments. In the example, the scripted model writes a justification for each call, and the `evidence` of the call that the notes asked for is the sentence of the notes; the test checks that both arrive in the stored call. The example also sends, as `requester_message`, the `request` that the program got from the person (`run_agent(request=...)`), for each call of the run. It passes the value from `run_agent` to `build_graph` and to `send_call`, and does not read it from the state of the graph, which also holds the text of the model and the results of the tools: a text in a result can ask for a call, and its call still carries the request of the person. Never send, as `requester_message`, text that the model or a tool wrote ([Run the gate and add an agent](gate-and-agent.md), step 9). A program of another framework that calls `send_call` with no `requester_message` sends none.
+The tool server never sees them in its arguments. In the example, the scripted model writes a justification for each call, and the `evidence` of the call that the notes asked for is the sentence of the notes; the test checks that both arrive in the stored call. The example also sends, as `requester_message`, the `request` that the program got from the person (`run_agent(request=...)`), for each call of the run. The command of step 6 has no option for this message, so it sends the default `request` of `run_agent`; your own program passes the real message of the person. The example passes the value from `run_agent` to `build_graph` and to `send_call`, and does not read it from the state of the graph, which also holds the text of the model and the results of the tools: a text in a result can ask for a call, and its call still carries the request of the person. Never send, as `requester_message`, text that the model or a tool wrote ([Run the gate and add an agent](gate-and-agent.md), step 9). A program of another framework that calls `send_call` with no `requester_message` sends none.
 
 ## 5. Wait for a person, and send the call once
 
