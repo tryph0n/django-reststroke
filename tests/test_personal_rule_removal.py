@@ -1,11 +1,12 @@
 import re
+from datetime import date
 
 import pytest
 from arrival_requests import arrival_answer
 from django.urls import reverse
 from django.utils import translation
 from requesters import make_known, make_requester
-from rules import activate, rule_form, rule_in_force
+from rules import activate, propose, rule_form, rule_in_force
 from tools import client_of, search_tool, staff, superuser
 
 from reststroke.models import (
@@ -57,7 +58,7 @@ def test_a_person_lists_and_removes_their_rule_and_their_next_call_waits(
     client = client_of(requester)
     with translation.override("en"):
         page = client.get(reverse("reststroke_inbox:rules")).content.decode()
-    state = "In force" if in_force else "Waits for activation"
+    state = "Active" if in_force else "Waits for activation"
     assert f"<td>docs/search</td>\n      <td>{state}</td>" in page
 
     response = client.post(remove_url(rule))
@@ -65,6 +66,37 @@ def test_a_person_lists_and_removes_their_rule_and_their_next_call_waits(
     assert response.status_code == 302
     assert not Rule.objects.exists()
     assert arrive(gate)["answer"] == "pending"
+
+
+@pytest.mark.parametrize(
+    ("text", "state"),
+    [
+        pytest.param({}, "Active", id="no dates"),
+        pytest.param({"end_date": date(2000, 1, 1)}, "Ended", id="end date past"),
+        pytest.param(
+            {"start_date": date(2999, 1, 1)}, "Not yet in force", id="start to come"
+        ),
+        pytest.param(
+            {"mode": Rule.Mode.OBSERVATION}, "In observation", id="observation"
+        ),
+        pytest.param(
+            {"mode": Rule.Mode.OBSERVATION, "end_date": date(2000, 1, 1)},
+            "Ended",
+            id="observation outside its dates",
+        ),
+    ],
+)
+def test_the_list_shows_if_a_rule_in_force_decides_calls_today(
+    requester, tool, text, state
+):
+    rule = make_personal_rule(requester, tool)
+    propose(rule, requester, **text)
+    activate(rule, superuser("second"))
+
+    with translation.override("en"):
+        page = client_of(requester).get(reverse("reststroke_inbox:rules"))
+
+    assert f"<td>docs/search</td>\n      <td>{state}</td>" in (page.content.decode())
 
 
 def test_the_list_shows_only_the_rules_of_the_person(requester, tool):

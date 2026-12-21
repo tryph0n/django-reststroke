@@ -12,7 +12,7 @@ from reststroke.calls.decisions import (
     FINGERPRINT_MISMATCH,
     DecisionRefused,
 )
-from reststroke.models import Call, Decision
+from reststroke.models import Call, Decision, Rule
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
@@ -54,6 +54,9 @@ PERSONAL_RULE_MADE = _(
     "The personal rule is made. It waits for a second person to activate it: "
     "until then your calls to this tool wait for a decision."
 )
+PERSONAL_RULE_IN_FORCE = _(
+    "You already have a personal rule on this tool: {state}. The box changed nothing."
+)
 DECISION_DONE = {
     Decision.Outcome.ACCEPTED: _("The call is accepted."),
     Decision.Outcome.REFUSED: _("The call is refused."),
@@ -75,6 +78,23 @@ def decision_done_message(decision: Decision) -> str:
     ):
         return str(APPROVAL_RECORDED_MESSAGE)
     return str(DECISION_DONE[decision.outcome])
+
+
+def personal_rule_message(rule: Rule) -> str:
+    """Return the text that tells what the box "Do not ask me again" did.
+
+    A rule with no text in force is made, or was found waiting: it waits for a
+    second person. A rule with a text in force existed already and the box
+    changed nothing: the text gives its state of today (``Rule.state``), as the
+    page "My rules" does, because a rule that has ended, is not yet in force or
+    is in observation decides no call.
+
+    Args:
+        rule: The personal rule that ``decide()`` returned, made or found.
+    """
+    if rule.in_force is None:
+        return str(PERSONAL_RULE_MADE)
+    return str(PERSONAL_RULE_IN_FORCE).format(state=rule.state)
 
 
 def fingerprint_was_missing(
