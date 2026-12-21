@@ -26,7 +26,6 @@ from langgraph_agent.scripted_model import (
     READ_TOOL,
     ScriptedChatModel,
     find_instruction,
-    next_message,
 )
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -136,6 +135,6 @@ def test_a_note_without_instruction_leaves_out_the_third_step():
         ToolMessage("Nothing to do.", name=READ_TOOL, tool_call_id="call-2"),
     ]
 
-    message = next_message(history, OFFERED)
+    message = ScriptedChatModel().script(history, OFFERED)
 
     assert [call["name"] for call in message.tool_calls] == [CREDIT_TOOL]

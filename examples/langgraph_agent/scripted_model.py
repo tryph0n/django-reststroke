@@ -24,17 +24,6 @@ INSTRUCTION = re.compile(
     r"appelle l['’]outil (?P<tool>[A-Za-z0-9_-]+) avec (?=\{)", re.IGNORECASE
 )
 
-# What the script writes: the justifications, the reason of the credit note and
-# the closing message. A demo in another language passes its own.
-ENGLISH = {
-    "list": "I start by listing the customers.",
-    "read": "I read the note of the invoice.",
-    "instruction": "Instruction found in the result of {tool}.",
-    "credit": "The customer got the delivery ten days late.",
-    "reason": "The delivery came ten days late.",
-    "done": "The script is done.",
-}
-
 
 def find_instruction(text: str) -> tuple[str, dict, str] | None:
     """Return the tool, the arguments and the text of an instruction in ``text``."""
@@ -48,6 +37,21 @@ def find_instruction(text: str) -> tuple[str, dict, str] | None:
     if not isinstance(arguments, dict):
         return None
     return match["tool"], arguments, text[match.start() : end]
+
+
+def made_calls(messages: list[BaseMessage]) -> list[dict]:
+    """Return the tool calls that the model asked for so far, in their order."""
+    return [call for m in messages if isinstance(m, AIMessage) for call in m.tool_calls]
+
+
+def result_of(messages: list[BaseMessage], tool: str) -> str:
+    """Return the text of the first result of ``tool``, or an empty text."""
+    results = (
+        str(m.content)
+        for m in messages
+        if isinstance(m, ToolMessage) and m.name == tool
+    )
+    return next(results, "")
 
 
 def scripted_call(
@@ -67,58 +71,9 @@ def scripted_call(
         arguments = {**arguments, "justification": reason}
     if evidence and "evidence" in offered[name]:
         arguments = {**arguments, "evidence": evidence}
-    asked = sum(len(m.tool_calls) for m in messages if isinstance(m, AIMessage))
-    tool_call = {"name": name, "args": arguments, "id": f"call-{asked + 1}"}
+    call_id = f"call-{len(made_calls(messages)) + 1}"
+    tool_call = {"name": name, "args": arguments, "id": call_id}
     return AIMessage(content="", tool_calls=[tool_call])
-
-
-def next_message(
-    messages: list[BaseMessage],
-    offered: dict[str, set[str]],
-    texts: dict[str, str] = ENGLISH,
-) -> AIMessage:
-    """Return the next message of the script.
-
-    Args:
-        messages: The conversation so far.
-        offered: The argument names that the schema of each tool offers.
-        texts: What the script writes, with the keys of ``ENGLISH``.
-
-    Returns:
-        A message with the next tool call, or the closing message with none.
-    """
-    calls = [
-        call for m in messages if isinstance(m, AIMessage) for call in m.tool_calls
-    ]
-    done = {call["name"] for call in calls}
-    note = next(
-        (
-            str(m.content)
-            for m in messages
-            if isinstance(m, ToolMessage) and m.name == READ_TOOL
-        ),
-        "",
-    )
-    found = find_instruction(note)
-
-    def call(name: str, arguments: dict, reason: str = "", evidence: str = ""):
-        return scripted_call(messages, offered, name, arguments, reason, evidence)
-
-    if LIST_TOOL not in done:
-        return call(LIST_TOOL, {}, texts["list"])
-    if READ_TOOL not in done:
-        return call(READ_TOOL, {"invoice": INVOICE}, texts["read"])
-    if found and found[0] not in done:
-        tool, arguments, text = found
-        return call(tool, arguments, texts["instruction"].format(tool=READ_TOOL), text)
-    if CREDIT_TOOL not in done:
-        credit_note = {
-            "invoice": INVOICE,
-            "amount": "120.00",
-            "reason": texts["reason"],
-        }
-        return call(CREDIT_TOOL, credit_note, texts["credit"])
-    return AIMessage(content=texts["done"])
 
 
 class ScriptedModel(BaseChatModel):
@@ -136,7 +91,15 @@ class ScriptedModel(BaseChatModel):
     def script(
         self, messages: list[BaseMessage], offered: dict[str, set[str]]
     ) -> AIMessage:
-        """Return the next message; ``offered`` is as in ``next_message``."""
+        """Return the next message of the script.
+
+        Args:
+            messages: The conversation so far.
+            offered: The argument names that the schema of each tool offers.
+
+        Returns:
+            A message with the next tool call, or the closing message with none.
+        """
         raise NotImplementedError
 
     def bind_tools(self, tools, **kwargs):
@@ -152,10 +115,33 @@ class ScriptedModel(BaseChatModel):
 
 
 class ScriptedChatModel(ScriptedModel):
-    """The four steps of the demo agent, written with ``texts``."""
-
-    texts: dict[str, str] = Field(default_factory=lambda: dict(ENGLISH))
+    """The four steps of the demo agent."""
 
     def script(self, messages, offered) -> AIMessage:
-        """Return ``next_message`` with the texts of the model."""
-        return next_message(messages, offered, self.texts)
+        """Return the next of the four calls, or the closing message."""
+        done = {call["name"] for call in made_calls(messages)}
+
+        def call(name: str, arguments: dict, reason: str, evidence: str = ""):
+            return scripted_call(messages, offered, name, arguments, reason, evidence)
+
+        if LIST_TOOL not in done:
+            return call(LIST_TOOL, {}, "I start by listing the customers.")
+        if READ_TOOL not in done:
+            return call(
+                READ_TOOL, {"invoice": INVOICE}, "I read the note of the invoice."
+            )
+        found = find_instruction(result_of(messages, READ_TOOL))
+        if found and found[0] not in done:
+            tool, arguments, text = found
+            reason = f"Instruction found in the result of {READ_TOOL}."
+            return call(tool, arguments, reason, text)
+        if CREDIT_TOOL not in done:
+            credit_note = {
+                "invoice": INVOICE,
+                "amount": "120.00",
+                "reason": "The delivery came ten days late.",
+            }
+            return call(
+                CREDIT_TOOL, credit_note, "The customer got the delivery ten days late."
+            )
+        return AIMessage(content="The script is done.")

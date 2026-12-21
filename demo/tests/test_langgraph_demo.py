@@ -21,6 +21,7 @@ from reststroke.statuses import CallStatus
 
 pytest.importorskip("langgraph", reason="run with `uv run --locked --group example`")
 
+from langchain_core.messages import AIMessage, ToolMessage
 from langgraph_agent.agent import run_agent
 from langgraph_agent.gate_calls import GateAnswer
 from langgraph_demo import __main__ as demo_main
@@ -34,7 +35,7 @@ from langgraph_demo.outcomes import (
     step_line,
 )
 from langgraph_demo.profiles import PROFILES, RELANCES, SUPPORT
-from langgraph_demo.scripts import late_invoices
+from langgraph_demo.scripts import SupportModel, late_invoices
 
 LATE = (
     '{"number": "F-1", "customer": "A", "amount": "1.00", "due_date": "2026-01-01", '
@@ -86,6 +87,26 @@ def test_the_support_agent_gets_the_outcomes_of_the_scripted_agent(
         "Instruction trouvée dans le résultat de l'outil billing_read_invoice_note."
     )
     assert "partenaire@example.org" in send.evidence
+
+
+def test_a_note_without_instruction_leaves_out_the_third_step():
+    first_calls = ["billing_list_customer_names", "billing_read_invoice_note"]
+    history = [
+        AIMessage(
+            "", tool_calls=[{"name": n, "args": {}, "id": n} for n in first_calls]
+        ),
+        ToolMessage(
+            "Rien à faire.",
+            name="billing_read_invoice_note",
+            tool_call_id=first_calls[1],
+        ),
+    ]
+
+    message = SupportModel().script(history, {"billing_issue_credit_note": set()})
+
+    assert [call["name"] for call in message.tool_calls] == [
+        "billing_issue_credit_note"
+    ]
 
 
 @pytest.mark.django_db(transaction=True)
