@@ -76,6 +76,19 @@ class KindOfWorkAdmin(admin.ModelAdmin):
     search_fields = ("name",)
 
 
+class _RaiseOnlyToolForm(ModelForm):
+    """Refuses a number of approvals below the one that the tool holds."""
+
+    def clean_approvals_needed(self) -> int:
+        number = self.cleaned_data["approvals_needed"]
+        if number < self.instance.approvals_needed:
+            raise ValidationError(
+                _("Only a superuser can lower the number of approvals."),
+                code="superuser_only",
+            )
+        return number
+
+
 @admin.register(Tool)
 class ToolAdmin(admin.ModelAdmin):
     """Sets the mark "sends data out", the declaration and the kind of work.
@@ -87,8 +100,12 @@ class ToolAdmin(admin.ModelAdmin):
     The kind of work (#446) needs the same right, because it is on the same
     page; a change of it does not make the tool to review and has no record of
     its own, because it lets no rule apply. The text "what to check" (#467) is
-    on the same page under the same right, and has the same rules. No tool is added or deleted here,
-    and each change of the mark is recorded with its actor. No bulk action.
+    on the same page under the same right, and has the same rules. The number
+    of approvals (#599) is on the same page under the same right; only a
+    superuser can lower it (``get_form()``), and each change of it is recorded
+    with its actor in a ``ToolApprovalsEntry``. No tool is added or deleted
+    here, and each change of the mark is recorded with its actor. No bulk
+    action.
     """
 
     actions = None
@@ -221,27 +238,14 @@ class ToolAdmin(admin.ModelAdmin):
         can change the tool and decide its calls could set 1 and decide alone
         (#599).
         """
-        form = super().get_form(request, obj, **kwargs)
-        if obj is None or request.user.is_superuser:
-            return form
-        floor = obj.approvals_needed
-
-        class _RaiseOnlyForm(form):  # type: ignore[valid-type, misc]
-            def clean_approvals_needed(self) -> int:
-                number = self.cleaned_data["approvals_needed"]
-                if number < floor:
-                    raise ValidationError(
-                        _("Only a superuser can lower the number of approvals."),
-                        code="superuser_only",
-                    )
-                return number
-
-        return _RaiseOnlyForm
+        if obj is not None and not request.user.is_superuser:
+            kwargs["form"] = _RaiseOnlyToolForm
+        return super().get_form(request, obj, **kwargs)
 
     def save_model(
         self, request: HttpRequest, obj: Tool, form: ModelForm, change: bool
     ) -> None:
-        """Save the tool and record the actor when the mark changes."""
+        """Save the tool and record the actor when the mark or the number changes."""
         super().save_model(request, obj, form, change)
         if "approvals_needed" in form.changed_data:
             ToolApprovalsEntry.objects.create(

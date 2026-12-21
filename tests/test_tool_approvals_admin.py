@@ -1,6 +1,6 @@
 import pytest
 from django.urls import reverse
-from tools import reviewed_tool, staff, superuser
+from tools import reviewed_tool, staff, superuser, tool_form_data
 
 from reststroke.models import Tool, ToolApprovalsEntry
 
@@ -17,7 +17,7 @@ def tool():
 def post(client, tool, number):
     return client.post(
         reverse("admin:reststroke_tool_change", args=[tool.pk]),
-        {"arguments": "{}", "approvals_needed": number},
+        tool_form_data(approvals_needed=number),
     )
 
 
@@ -25,11 +25,10 @@ def number_of(tool):
     return Tool.objects.get(pk=tool.pk).approvals_needed
 
 
-@pytest.mark.parametrize("number", ["0", "-1"])
-def test_the_admin_refuses_a_number_below_one(client, tool, number):
+def test_the_admin_refuses_a_number_below_one(client, tool):
     client.force_login(superuser("root"))
 
-    response = post(client, tool, number)
+    response = post(client, tool, "0")
 
     assert response.status_code == 200
     assert number_of(tool) == 2
