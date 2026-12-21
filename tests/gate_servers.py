@@ -170,8 +170,8 @@ class FakeToolServer:
     arguments, the keys of the request ``_meta`` and the request headers. Each
     request that has a session records its MCP revision in ``versions``. When
     ``probe_on_list`` is true, the tool list also sends the three requests and
-    records their outcomes in ``list_probes``. ``list_delay`` (seconds) delays
-    the answer of the tool list. A call without
+    records their outcomes in ``list_probes``. ``list_delay`` and ``initialize_delay`` (seconds) delay
+    the answer of the tool list and of the handshake. A call without
     ``Authorization: Bearer <key>`` gets a tool error and is not recorded as a
     call to the tool.
     """
@@ -184,6 +184,7 @@ class FakeToolServer:
         self.versions = []
         self.probe_on_list = False
         self.list_delay = 0
+        self.initialize_delay = 0
         self.list_probes = []
         fake = self
         mcp = FastMCP(name)
@@ -217,6 +218,13 @@ class FakeToolServer:
                 return await call_next(context)
 
         mcp.add_middleware(Record())
+
+        class DelayInitialize(Middleware):
+            async def on_initialize(self, context, call_next):
+                await asyncio.sleep(fake.initialize_delay)
+                return await call_next(context)
+
+        mcp.add_middleware(DelayInitialize())
 
         class ProbeList(Middleware):
             async def on_list_tools(self, context, call_next):

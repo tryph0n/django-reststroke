@@ -154,31 +154,40 @@ def tool_transport(server: ToolServer) -> StreamableHttpTransport:
 
 
 class _TimeLimited:
-    """A mixin for a FastMCP client: each request of the gate has a time limit.
+    """A mixin for a FastMCP client: each operation of the gate has a time limit.
 
-    The connect, the list of the tools and the call each end at ``time_limit``
-    seconds with a ``TimeoutError``; with ``None`` nothing changes. This is the
-    one place that bounds every request to a tool server, the lists that
+    An operation is the connect and then the list of the tools, or the connect
+    and then the call. It ends at ``time_limit`` seconds from the start of the
+    connect, with a ``TimeoutError``; with ``None`` nothing changes. This is the
+    one place that bounds every operation toward a tool server, the lists that
     FastMCP runs itself to find a called tool included. The read timeout of
     the FastMCP 4.2.6 client cannot do it: it can only extend its default of
-    300 s, and it bounds each read, not the request. Closing the session stays
+    300 s, and it bounds each read, not the operation. Closing the session stays
     outside the limit: FastMCP waits for it up to its ``client_disconnect_timeout``.
+
+    One deadline for one operation holds because the proxy opens a new copy of
+    the client (``Client.new()``) for each operation, and because the clients
+    run ``TOOL_SERVER_MODE``: the modern-era proxy call of FastMCP does not go
+    through ``call_tool_mcp``.
     """
 
     def __init__(self, *args: Any, time_limit: float | None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.time_limit = time_limit
+        self._deadline: float | None = None
 
     async def __aenter__(self) -> Any:
-        async with asyncio.timeout(self.time_limit):
+        if self.time_limit is not None:
+            self._deadline = asyncio.get_running_loop().time() + self.time_limit
+        async with asyncio.timeout_at(self._deadline):
             return await super().__aenter__()
 
     async def list_tools_mcp(self, *args: Any, **kwargs: Any) -> Any:
-        async with asyncio.timeout(self.time_limit):
+        async with asyncio.timeout_at(self._deadline):
             return await super().list_tools_mcp(*args, **kwargs)
 
     async def call_tool_mcp(self, *args: Any, **kwargs: Any) -> Any:
-        async with asyncio.timeout(self.time_limit):
+        async with asyncio.timeout_at(self._deadline):
             return await super().call_tool_mcp(*args, **kwargs)
 
 

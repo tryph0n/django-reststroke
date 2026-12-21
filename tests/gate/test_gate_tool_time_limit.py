@@ -18,7 +18,7 @@ from gate_helpers import (
 from reststroke.gate.server import build_gate
 
 FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
-LIST_DELAY = 4
+HANG = 4
 
 
 def slow_call(stub, docs, web, moment, **options):
@@ -44,19 +44,20 @@ def test_with_no_limit_a_slow_tool_call_gets_its_result(stub, docs, web):
     assert len(reports_to(stub)) == 1
 
 
-@pytest.mark.parametrize("listed_first", [False, True], ids=["fresh", "after-list"])
-def test_a_tool_server_that_hangs_past_its_limit_on_the_list_stays_closed(
-    stub, docs, web, listed_first
+@pytest.mark.parametrize("hung_step", ["handshake", "list"])
+def test_a_tool_server_that_hangs_past_its_limit_before_a_call_stays_closed(
+    stub, docs, web, hung_step
 ):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    docs.list_delay = LIST_DELAY
+    if hung_step == "handshake":
+        docs.initialize_delay = HANG
+    else:
+        docs.list_delay = HANG
     config = make_config(stub.url, docs, web, docs_limit=0.5)
 
     async def run():
         async with Client(build_gate(config)) as client:
-            if listed_first:
-                await client.list_tools()
             started = time.monotonic()
             called = await client.call_tool(
                 "docs_search", ARGUMENTS, meta=META, raise_on_error=False
@@ -66,7 +67,7 @@ def test_a_tool_server_that_hangs_past_its_limit_on_the_list_stays_closed(
     called, elapsed, listed = asyncio.run(run())
 
     assert called.is_error
-    assert elapsed < LIST_DELAY - 1
+    assert elapsed < HANG - 1
     assert not [tool for tool in listed if tool.name.startswith("docs_")]
     assert tool_calls(docs, web) == []
     assert stub.requests == []
