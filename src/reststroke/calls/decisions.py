@@ -115,7 +115,8 @@ def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[int]:
 
     A call is in the set when the user holds one of its approvals with the
     fingerprint that the call has now (``approval_filter()``), so the user
-    cannot accept it again. It does not read the number of approvals, as
+    cannot accept it again. Only the calls that the user accepted are
+    fingerprinted, so the cost does not grow with the other calls. It does not read the number of approvals, as
     ``decide()`` does not before ``ALREADY_APPROVED``: a call that waits with
     an approval needed several when the user gave it, and a lower number later
     closes no call. One query reads all the calls.
@@ -124,12 +125,19 @@ def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[int]:
         user: The person.
         calls: The pending calls to look at.
     """
-    fingerprints = {call.pk: call.compute_fingerprint() for call in calls}
-    return set(
-        approvals_of_calls(fingerprints)
-        .filter(decided_by=user)
-        .values_list("call_id", flat=True)
+    by_pk = {call.pk: call for call in calls}
+    accepted = Decision.objects.filter(
+        call_id__in=by_pk, decided_by=user, outcome=Decision.Outcome.ACCEPTED
     )
+    computed: dict[int, str] = {}
+    held = set()
+    for decision in accepted:
+        pk = decision.call_id
+        if pk not in computed:
+            computed[pk] = by_pk[pk].compute_fingerprint()
+        if is_approval(decision, computed[pk]):
+            held.add(pk)
+    return held
 
 
 def acceptance_blocker(call: Call, user: AbstractUser, computed: str) -> str | None:

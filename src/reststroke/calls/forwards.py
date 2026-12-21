@@ -119,15 +119,15 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
     its last accepted decision has its rights checked again (``_rights_check()``), for
     each person who accepted with that fingerprint, and the number of those persons is
     checked against the approvals that the call needs now (#599, #674). It becomes
-    FORWARDED when they hold, with one more audit entry for each fact that the check gives (#44), and REFUSED with
-    an audit entry that has the reason code when they do not. No rule and no person
-    decides this refusal, so it has no decision, as a refusal at entry. An accepted call
-    that differs waits again (PENDING) with an audit entry that has a reason code and
-    the fingerprint that the forward compared. If it has no deadline, because a rule
-    accepted it at arrival, it gets one in the same step, from its arrival time as at
-    arrival (#211). The stored fingerprint stays the fingerprint of the arrival, so a
-    person can refuse the call but not accept it. A call in another status is not
-    changed and gets no entry.
+    FORWARDED when they hold, with one more audit entry for each fact that the check
+    gives (#44), and REFUSED with an audit entry that has the reason code when they do
+    not. No rule and no person decides this refusal, so it has no decision, as a
+    refusal at entry. An accepted call that differs waits again (PENDING) with an
+    audit entry that has a reason code and the fingerprint that the forward compared.
+    If it has no deadline, because a rule accepted it at arrival, it gets one in the
+    same step, from its arrival time as at arrival (#211). The stored fingerprint
+    stays the fingerprint of the arrival, so a person can refuse the call but not
+    accept it. A call in another status is not changed and gets no entry.
 
     ``Call.DoesNotExist`` or ``ValueError`` tells that no call has this
     identifier.
