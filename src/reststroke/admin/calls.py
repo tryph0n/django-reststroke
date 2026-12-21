@@ -41,6 +41,7 @@ from reststroke.pages.decision_view import (
     RefusalForm,
     approval_state,
     build_decision_view,
+    rule_text,
 )
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.rights import (
@@ -272,7 +273,15 @@ class CallAdmin(_ReadOnlyAdmin):
     fieldsets = (
         (
             _("Call"),
-            {"fields": ("shown_call", "status", "outcome", "rights_class")},
+            {
+                "fields": (
+                    "shown_call",
+                    "status",
+                    "outcome",
+                    "rights_class",
+                    "shown_level",
+                )
+            },
         ),
         (
             _("Requester and agent"),
@@ -304,6 +313,7 @@ class CallAdmin(_ReadOnlyAdmin):
     )
     readonly_fields = (
         "shown_call",
+        "shown_level",
         "shown_session",
         "shown_origin_reference",
         "shown_requester_message",
@@ -316,6 +326,16 @@ class CallAdmin(_ReadOnlyAdmin):
     def shown_call(self, call: Call) -> str:
         """Return the server, the tool and the number, hidden characters shown."""
         return show_hidden(str(call))
+
+    @admin.display(description=Call._meta.get_field("level").verbose_name)
+    def shown_level(self, call: Call) -> str:
+        """Return the sensitivity level, with the rule and version that gave it."""
+        if not call.level_rule:
+            return str(call.level)
+        return _("%(level)s (%(rule)s)") % {
+            "level": call.level,
+            "rule": rule_text(call.level_rule, call.level_rule_version),
+        }
 
     @admin.display(description=Call._meta.get_field("session").verbose_name)
     def shown_session(self, call: Call) -> str:

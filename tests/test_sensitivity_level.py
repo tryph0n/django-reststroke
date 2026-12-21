@@ -4,10 +4,13 @@ from datetime import date
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from rules import check_waiting_text, rule_in_force, unsaved_rule
-from tools import arrive, person, ready, search_tool
+from tools import arrive, client_of, person, ready, search_tool, superuser
 
-from reststroke.models import Rule, WaitingRuleText
+from reststroke.models import AuditEntry, Call, Rule, WaitingRuleText
 from reststroke.rules.evaluation import (
     call_requirements,
     evaluate_rules,
@@ -215,3 +218,55 @@ def test_the_fingerprint_of_a_call_does_not_change_with_its_level(tool):
     call.level_rule_version = 2
 
     assert call.compute_fingerprint() == plain
+
+
+@pytest.mark.django_db
+def test_the_admin_page_of_a_call_shows_its_level_and_its_source(tool, settings):
+    settings.LANGUAGE_CODE = "en"
+    rule = rule_in_force(tool, ASK, level=2)
+    call = arrive()
+    url = reverse("admin:reststroke_call_change", args=[call.pk])
+
+    page = client_of(superuser("reader")).get(url)
+
+    assert f"2 (rule {rule.pk}, version 1)" in page.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_observation_page_shows_the_level_of_an_ask_rule_with_a_fixed_number_of_queries(
+    tool, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    asking = rule_in_force(tool, ASK, argument="amount", level=2, mode="observation")
+    accepting = rule_in_force(tool, ACCEPT, mode="observation")
+    call = arrive()
+    url = reverse("reststroke_inbox:tool_observation", args=[tool.pk])
+    reader = superuser("reader")
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            client_of(reader).get(url)
+        return len(queries)
+
+    page = client_of(reader).get(url)
+    one = count()
+    others = [rule_in_force(tool, ASK, level=3, mode="observation") for _ in range(20)]
+    AuditEntry.objects.bulk_create(
+        AuditEntry(
+            call=call,
+            requester=call.requester,
+            reason_code="observed_ask",
+            rule=str(other.pk),
+            rule_version=1,
+            old_status=call.status,
+            new_status=call.status,
+        )
+        for other in others
+    )
+
+    assert {row.entry.rule: row.level for row in page.context["rows"]} == {
+        str(asking.pk): 2,
+        str(accepting.pk): None,
+    }
+    assert Call.objects.get(pk=call.pk).level == 0
+    assert count() == one

@@ -398,6 +398,8 @@ def test_the_observation_page_has_one_hundred_rows_and_a_fixed_number_of_queries
             call=call,
             requester=call.requester,
             reason_code="observed_ask",
+            rule="7",
+            rule_version=1,
             new_status=call.status,
         )
         for _ in range(100)
