@@ -20,6 +20,7 @@ def running_gate(
     port=None,
     extra_servers=None,
     extra_config="",
+    crash=False,
 ):
     """Run the gate as a process; yield its URL; stop the process at the end.
 
@@ -29,7 +30,9 @@ def running_gate(
     process takes the place of the first at the same URL. With ``extra_servers``
     (a dict from a name to a tool server with ``url`` and ``key``), the gate
     also serves each of them. ``extra_config`` is TOML text added at the end of
-    the config file, for example a ``[logging]`` table.
+    the config file, for example a ``[logging]`` table. With ``crash``, the end
+    kills the process (SIGKILL) and does not let it stop by itself, as a crash
+    of the host does.
     """
     port = port or closed_port()
     (folder / "docs_key").write_text(DOCS_KEY + "\n")
@@ -68,5 +71,8 @@ def running_gate(
                 time.sleep(0.1)
             yield f"http://127.0.0.1:{port}/mcp"
         finally:
-            process.terminate()
+            if crash:
+                process.kill()
+            else:
+                process.terminate()
             process.wait(timeout=15)
