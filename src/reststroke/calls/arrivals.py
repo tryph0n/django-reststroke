@@ -569,12 +569,15 @@ def receive_call(
         # The requester row comes before the agent row, so a change of the groups
         # of a person from the user page, which holds the user row before it locks
         # the agents, does not deadlock with an arrival above the rights (#267).
-        # Two cycles remain (ADR-004): a right lost between this read and the
-        # later one, and a rename on the user page against an arrival within the
-        # rights. Only a call above the rights locks the requester
-        # (``_daily_limit_reached()``), and only a requester in the list: a call
-        # outside it reads no right and takes no lock of its own on the row of the
-        # person (#152).
+        # Of the lock cycles that ADR-004 lists under "Accepted limits", three
+        # involve an arrival: the first (a right lost between this read and the
+        # later one), the second (a rename on the user page against an arrival
+        # within the rights) and the third (code that locks an agent row, then
+        # changes the groups of a person, against an arrival above the rights of
+        # that person, #472). The ADR lists the others. Only a call above the
+        # rights locks the requester (``_daily_limit_reached()``), and only a
+        # requester in the list: a call outside it reads no right and takes no
+        # lock of its own on the row of the person (#152).
         if (
             allowed
             and found_tool is not None
@@ -587,10 +590,11 @@ def receive_call(
         if agent_refusal is not None:
             refusal = agent_refusal
         # 7. Check the list of the requester.
-        # Before anything that depends on the requester, the tool or the call: the
-        # agent must get the answer that an unknown requester gets (#152). The list
-        # is read again under the lock of the agent, so a requester who leaves it
-        # after the first read leaves no open call (#267).
+        # Before anything that depends on the account of the requester or on the
+        # call, except the checks that make the arguments storable: the agent must
+        # get the answer that an unknown requester gets (#152). The list is read
+        # again under the lock of the agent, so a requester who leaves it after
+        # the first read leaves no open call (#267).
         if not allowed or not found_agent.may_act_for(found_requester):
             refusal = REQUESTER_NOT_ALLOWED
         # 8. Check that the requester is active.
