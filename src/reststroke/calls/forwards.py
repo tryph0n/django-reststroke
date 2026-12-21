@@ -20,7 +20,7 @@ from reststroke.rights import (
     target_refusal,
 )
 from reststroke.rules.evaluation import SEVERAL_APPROVALS, TOOL_TO_REVIEW
-from reststroke.rules.in_force import rules_in_force
+from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.declaration import check_arguments
@@ -40,9 +40,11 @@ def _rights_check(
     a right that covers the level that the rules in force give now, #671),
     a call that a rule accepted goes to a tool that a person reviewed
     (``TOOL_TO_REVIEW``, #292), the number of distinct persons who accepted the call
-    reaches ``Call.required_approvals`` when that number is above 1
-    (``SEVERAL_APPROVALS``, #599), and last the requester can still see each target
-    (``target_refusal()``). The list comes first, as at the arrival, so the answer for a
+    reaches the number that the call needs now (``requirements_now()``: of its arrival,
+    of its tool or of a rule in force) when that number is above 1
+    (``SEVERAL_APPROVALS``, #599, #674), and last the requester can still see each target
+    (``target_refusal()``). A call that a rule accepted has no person, so a number above
+    1 refuses it. The list comes first, as at the arrival, so the answer for a
     requester whom the list no longer names depends on no other check. It catches a
     change of the list that ``reststroke.agent_lists`` did not refuse: a write that
     skips its signals, or a race with an arrival (#267). The tool and the declaration
@@ -52,7 +54,8 @@ def _rights_check(
     it wait again: a call that a rule accepted has no deadline, and a call that waits
     again gets one, which the fingerprint covers, so a person could refuse it but not
     accept it. The function of the host runs last, only when all the rights hold. Each
-    check reads the database: no cache.
+    check reads the database: no cache. The rules in force are read once, so the persons
+    and their number are judged by the same rules.
 
     The person is the first person who accepted and lost the right to decide, when the
     code comes from that check, else None (#667). Each fact comes with its person:
@@ -83,8 +86,8 @@ def _rights_check(
         if not may_call:
             return REQUESTER_RIGHT_LOST, None, []
         facts.append((fact, None))
+    rules = rules_in_force([tool.pk])[tool.pk]
     if accepted.decided_by is not None:
-        rules = rules_in_force([tool.pk])[tool.pk]
         for approval in approvals_of(call, accepted.fingerprint).select_related(
             "decided_by"
         ):
@@ -96,9 +99,8 @@ def _rights_check(
             )
     elif tool.to_review:
         return TOOL_TO_REVIEW, None, []
-    if call.required_approvals > 1 and (
-        len(approvers_of(call, accepted.fingerprint)) < call.required_approvals
-    ):
+    needed = requirements_now(call, rules).approvals
+    if needed > 1 and len(approvers_of(call, accepted.fingerprint)) < needed:
         return SEVERAL_APPROVALS, None, []
     refusal = target_refusal(requester, tool, call.arguments)
     if refusal is not None:
@@ -116,8 +118,8 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
     passes. An accepted call whose fingerprint, computed again, is the fingerprint of
     its last accepted decision has its rights checked again (``_rights_check()``), for
     each person who accepted with that fingerprint, and the number of those persons is
-    checked against the approvals that the call needs now (#599). It becomes FORWARDED when they hold,
-    with one more audit entry for each fact that the check gives (#44), and REFUSED with
+    checked against the approvals that the call needs now (#599, #674). It becomes
+    FORWARDED when they hold, with one more audit entry for each fact that the check gives (#44), and REFUSED with
     an audit entry that has the reason code when they do not. No rule and no person
     decides this refusal, so it has no decision, as a refusal at entry. An accepted call
     that differs waits again (PENDING) with an audit entry that has a reason code and

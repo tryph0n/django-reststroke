@@ -160,20 +160,6 @@ class Call(_StatusModel):
     def __str__(self) -> str:
         return f"{self.server_name}/{self.tool_name} #{self.pk}"
 
-    @property
-    def required_approvals(self) -> int:
-        """Return the number of distinct persons who must accept the call now.
-
-        It is the larger of the number that the call got at its arrival and the
-        number of its tool now (#599), so a raise of the tool also covers the
-        calls that wait, and a drop does not lower them. A call whose tool is
-        gone keeps its own number. It reads ``tool``: a list of calls loads it
-        with ``select_related("tool")``.
-        """
-        if self.tool is None:
-            return self.approvals_needed
-        return max(self.approvals_needed, self.tool.approvals_needed)
-
     def compute_fingerprint(self) -> str:
         """Return the fingerprint of the stored values that the person sees."""
         return compute_fingerprint(

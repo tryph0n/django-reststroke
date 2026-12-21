@@ -197,8 +197,8 @@ def test_two_acceptances_at_the_same_time_count_right(
     barrier = threading.Barrier(2, timeout=1)
     original = rights.decision_refusal
 
-    def check_the_right_then_wait(user, call):
-        result = original(user, call)
+    def check_the_right_then_wait(user, call, rules):
+        result = original(user, call, rules)
         try:
             barrier.wait()
         except threading.BrokenBarrierError:

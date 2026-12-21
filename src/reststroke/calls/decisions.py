@@ -8,6 +8,7 @@ from django.db.models import Q, QuerySet
 
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import decision_fact, decision_refusal
+from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.rules.personal import make_personal_rule, offers_personal_rule
 from reststroke.signals import send_call_refused
 from reststroke.statuses import CallStatus
@@ -112,21 +113,18 @@ def approvers_of(call: Call, fingerprint: str) -> set[int]:
 def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[int]:
     """Return the pks of the calls that wait for more acceptances after the user's.
 
-    A call is in the set when it needs several approvals and the user holds one
-    of them with the fingerprint that the call has now (``approval_filter()``),
-    so the user cannot accept it again. One query reads all the calls. A call
-    that needs one approval is never in the set: it is decided with its first
-    acceptance.
+    A call is in the set when the user holds one of its approvals with the
+    fingerprint that the call has now (``approval_filter()``), so the user
+    cannot accept it again. It does not read the number of approvals, as
+    ``decide()`` does not before ``ALREADY_APPROVED``: a call that waits with
+    an approval needed several when the user gave it, and a lower number later
+    closes no call. One query reads all the calls.
 
     Args:
         user: The person.
         calls: The pending calls to look at.
     """
-    fingerprints = {
-        call.pk: call.compute_fingerprint()
-        for call in calls
-        if call.required_approvals > 1
-    }
+    fingerprints = {call.pk: call.compute_fingerprint() for call in calls}
     return set(
         approvals_of_calls(fingerprints)
         .filter(decided_by=user)
@@ -138,10 +136,9 @@ def acceptance_blocker(call: Call, user: AbstractUser, computed: str) -> str | N
     """Return the code of why the user cannot accept the pending call now, or None.
 
     It is ``acceptance_refusal()`` (the call changed, or its deadline passed),
-    else ``ALREADY_APPROVED`` for a user who holds one of the approvals of a
-    call that needs several. The user can still refuse the call. The pages use
-    it to offer or hide the acceptance; ``decide()`` checks the same two things
-    under its row lock.
+    else ``ALREADY_APPROVED`` for a user who holds one of the approvals of the
+    call. The user can still refuse the call. The pages use it to offer or hide
+    the acceptance; ``decide()`` checks the same two things under its row lock.
 
     Args:
         call: The pending call.
@@ -195,7 +192,8 @@ def decide(
     gate forwards the call that it holds. An acceptance stores the fingerprint
     in its decision; every audit entry carries the computed fingerprint.
 
-    A call that needs several approvals (``Call.required_approvals``) stays waiting
+    A call that needs several approvals (``requirements_now()``: the number of
+    its arrival, of its tool now or of a rule in force now, #674) stays waiting
     after an acceptance before the last one: the acceptance writes its decision
     and an audit entry with ``APPROVAL_RECORDED``, and the call keeps its status.
     The acceptance that makes the number of approvers reach the number needed
@@ -221,7 +219,10 @@ def decide(
     with transaction.atomic():
         locked = Call.objects.select_for_update().get(pk=call.pk)
         computed = locked.compute_fingerprint()
-        refusal = decision_refusal(user, locked)
+        # Read once, after the lock: the right, the number of approvals, the fact
+        # and the personal rule then judge the call by the same rules.
+        rules = rules_in_force([locked.tool_id])[locked.tool_id]
+        refusal = decision_refusal(user, locked, rules)
         if refusal is not None:
             code = refusal
         elif locked.status != CallStatus.PENDING:
@@ -234,7 +235,10 @@ def decide(
             code = ALREADY_APPROVED
         else:
             new_status = _STATUS_OF_OUTCOME[outcome]
-            if accepting and len(approvers) + 1 < locked.required_approvals:
+            if (
+                accepting
+                and len(approvers) + 1 < requirements_now(locked, rules).approvals
+            ):
                 new_status = CallStatus.PENDING
                 AuditEntry.objects.create(
                     call=locked,
@@ -255,7 +259,7 @@ def decide(
                 reason=reason,
                 fingerprint=computed if accepting else "",
             )
-            fact = decision_fact(user, locked)
+            fact = decision_fact(user, locked, rules)
             if fact is not None:
                 AuditEntry.objects.create(
                     call=locked,
@@ -267,7 +271,11 @@ def decide(
                     fingerprint=computed,
                 )
             decision.personal_rule = None
-            if personal_rule and accepting and offers_personal_rule(user, locked):
+            if (
+                personal_rule
+                and accepting
+                and offers_personal_rule(user, locked, rules)
+            ):
                 decision.personal_rule = make_personal_rule(user, locked.tool)
             return decision
         AuditEntry.objects.create(

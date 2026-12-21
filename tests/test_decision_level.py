@@ -199,6 +199,23 @@ def test_the_forward_refuses_when_one_who_accepted_no_longer_covers_the_level(
     assert call.audit_entries.order_by("pk").last().person == below
 
 
+def test_an_acceptance_before_a_higher_level_counts_and_the_forward_refuses_the_call(
+    tool,
+):
+    rule_in_force(tool, ASK, approvals_needed=2)
+    below, equal = member("below", tool, 1), member("equal", tool, 2)
+    call = arrive()
+    accepted_by(call, below)
+    rule_in_force(tool, ASK, level=2)
+
+    accepted_by(call, equal)
+
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
+    assert post_forward(call.pk).json()["reason"] == "no_right_to_decide"
+    assert call.audit_entries.order_by("pk").last().person == below
+
+
 def test_a_stored_call_with_no_tool_keeps_its_level(tool):
     rule = rule_in_force(tool, ASK, level=2)
     call = arrive()
