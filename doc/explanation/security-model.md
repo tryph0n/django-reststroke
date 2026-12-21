@@ -8,6 +8,17 @@ This page lists what reststroke does not protect. Read it before you use reststr
 
 **One person decides alone.** A person who can accept a call can accept it with no second look. A tool can ask for several approvals: the call is forwarded only after that many different persons accepted it, and the forward checks it again, so a raise of the number between the last acceptance and the forward stops the call. Only a superuser can lower the number, because a person who can change the tool and decide its calls could otherwise set 1 and decide alone. An "accept" rule never passes a call to such a tool. A call that fewer persons may decide than its number cannot be accepted: it waits until a person refuses it or its deadline passes, which fails closed.
 
+**Sensitivity level.** The level of a call says who may decide it ([Rules and requester rights](how-it-works.md#rules-and-requester-rights)). It has these limits:
+
+- **No running total:** reststroke reads each call alone, so an amount split into several calls, each under the threshold of a rule, passes at the lower level.
+- **One argument for each rule:** a rule reads one top-level argument, so no rule reads an amount together with its currency.
+- **Sign and unit:** the host chooses them in its rules. For example, a rule "at least 1000" does not match -5000, nor 10 when the tool counts in thousands.
+- **Earlier calls:** the tool history and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the status, who decided and the reason of a call above their level. The tool history also shows its requester, and so does the section on the earlier calls when that requester is not the one of the open call. The person does not see its arguments, because its decision page answers "not found".
+- **Admin:** the level does not restrict the admin pages of the calls. They show every call with its arguments to active staff with the permission to view or change calls.
+- **Own calls:** a requester may decide their own call at each level that their right covers, unless the call is above their rights or the tool reserves own calls. No rule reserves own calls above a value. A host that wants another person there reserves the own calls of the tool ({py:class}`reststroke.models.OwnCallRight`, for every level) or asks for more than one approval on the tool.
+- **Call that a rule accepted:** it is forwarded even when a rule that gives it a level is activated between its arrival and its forward, because no person accepted it, so there is no right to compare.
+- **No new message:** a raise of the level of a call that waits sends no new signal `call_waiting` ([host advice](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits)).
+
 **Leak through the read tools.** Filtering what the agent can read stays the work of the host app and its tools. The read tools of the agent return only what the requester can see. The acceptance of another person, for a call above the rights of the requester, does not widen these reads ([host advice](../how-to/host-advice.md#the-reads-stay-within-the-rights-of-the-requester)).
 
 **Tools called with no person.** reststroke checks only the calls that go through the gate. A tool that is not behind the gate must have no side effect and send nothing out of the host. If not, an agent that reads private data and a booby-trapped text can make the data leave with no human. A tool marked "sends data out" never gets an "accept" rule ([host advice](../how-to/host-advice.md#tools-that-send-data-out-and-the-system-prompt)). The system prompt contains no secret and no access rule, because it can leak. See [Willison, The lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/) and [OWASP LLM07](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/).
@@ -22,7 +33,7 @@ This page lists what reststroke does not protect. Read it before you use reststr
 
 **Tool keys.** A tool that has a route around the gate, or a key outside the secret store of the host, is not protected. Only the gate reads the tool keys, from this secret store. Django never sees a key, so a broken-into Django gives no key and no route to the tools.
 
-**Window on the rights.** reststroke checks the rights again just before the gate forwards a call. A datum on which these rights rest can still change during this short interval. See [CWE-367](https://cwe.mitre.org/data/definitions/367.html).
+**Window on the rights.** reststroke checks the rights again just before the gate forwards a call. A datum on which these rights rest, or a rule that raises the sensitivity level of the call, can still change during this short interval. See [CWE-367](https://cwe.mitre.org/data/definitions/367.html).
 
 **Technical team.** reststroke assumes a sensible and responsible technical team. It protects against the errors of the users and of the agent, not against a developer who bypasses it on purpose. So the audit is protected in the ORM and the admin, not against raw SQL.
 
