@@ -3,7 +3,12 @@ import logging
 
 import pytest
 
-from reststroke.gate.config import ConfigError, SignInConfig, load_config
+from reststroke.gate.config import (
+    ConfigError,
+    SignInConfig,
+    load_config,
+    log_plain_http,
+)
 
 SECRET_BODY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
 SECRET = bytes(range(32))
@@ -337,10 +342,11 @@ def test_an_unknown_sign_in_key_stops_the_gate_without_showing_its_value(tmp_pat
 
 def test_https_urls_write_no_warning_and_an_http_url_writes_one(tmp_path, caplog):
     with caplog.at_level(logging.WARNING):
-        load_config(sign_in_config(tmp_path))
+        log_plain_http(load_config(sign_in_config(tmp_path)).sign_in)
     assert caplog.records == []
     with caplog.at_level(logging.WARNING):
-        load_config(sign_in_config(tmp_path, jwks_url="http://idp:8080/certs"))
+        config = load_config(sign_in_config(tmp_path, jwks_url="http://idp:8080/certs"))
+        log_plain_http(config.sign_in)
     (record,) = caplog.records
     assert "jwks_url" in record.getMessage()
 
@@ -365,4 +371,19 @@ def test_a_bad_time_limit_stops_the_gate(tmp_path, literal):
     path = write_config(tmp_path)
     path.write_text(f"time_limit = {literal}\n" + path.read_text())
     with pytest.raises(ConfigError, match="config: 'time_limit' must be a finite"):
+        load_config(path)
+
+
+def test_the_logging_table_is_read_as_a_dictionary_and_is_off_by_default(tmp_path):
+    path = write_config(tmp_path)
+    base = path.read_text()
+    assert load_config(path).logging is None
+    path.write_text(base + '[logging]\nversion = 1\nroot.level = "INFO"\n')
+    assert load_config(path).logging == {"version": 1, "root": {"level": "INFO"}}
+
+
+def test_a_logging_value_that_is_not_a_table_stops_the_gate(tmp_path):
+    path = write_config(tmp_path)
+    path.write_text('logging = "INFO"\n' + path.read_text())
+    with pytest.raises(ConfigError, match="config: 'logging' must be a table"):
         load_config(path)
