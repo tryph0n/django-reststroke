@@ -66,35 +66,35 @@ def forwarded_by_a_rule(known, tool, decider):
     CallRight.objects.create(tool=tool, group=group)
     known.groups.add(group)
     rule_in_force(tool, Rule.Effect.ACCEPT)
-    call = arrive(known, answer="yes")
+    call = arrive(answer="yes")
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call
 
 
 def refused_by_a_person(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     decide(call, decider, REFUSE, "Too late", fingerprint=call.compute_fingerprint())
     return call
 
 
 def refused_by_a_rule(known, tool, decider):
     rule_in_force(tool, Rule.Effect.REFUSE)
-    return arrive(known, answer="no")
+    return arrive(answer="no")
 
 
 def pending(known, tool, decider):
-    return arrive(known)
+    return arrive()
 
 
 def expired(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     Call.objects.filter(pk=call.pk).update(deadline=timezone.now() - timedelta(1))
     assert expire_calls() == 1
     return call
 
 
 def pending_again_after_a_change(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     accepted_by(call, decider)
     waiting_again(call)
     return call
@@ -137,7 +137,7 @@ def test_the_page_shows_the_list_text_or_the_empty_text_in_each_language(
 ):
     settings.LANGUAGE_CODE = language
     for _ in range(calls):
-        arrive(known)
+        arrive()
     texts = {
         "en": (
             "The calls that name you as the requester, newest first, and what was decided.",
@@ -158,8 +158,8 @@ def test_the_page_shows_the_list_text_or_the_empty_text_in_each_language(
 def test_the_page_lists_the_calls_of_the_reader_newest_first(known, decider):
     other = person("other")
     Agent.objects.get().requesters.add(other)
-    older, newer = arrive(known), arrive(known)
-    arrive(known, requester="other")
+    older, newer = arrive(), arrive()
+    arrive(requester="other")
 
     rows = named_response(known).context["rows"]
 
@@ -169,7 +169,7 @@ def test_the_page_lists_the_calls_of_the_reader_newest_first(known, decider):
 def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
     known, decider, settings
 ):
-    refused, waiting = arrive(known), arrive(known)
+    refused, waiting = arrive(), arrive()
     decide(
         refused,
         decider,
@@ -187,7 +187,7 @@ def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
 
 
 def test_the_rows_hold_no_link_to_the_decision_page(known, decider):
-    call = arrive(known)
+    call = arrive()
 
     page = named_response(known).content.decode()
 
@@ -229,8 +229,8 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, deci
         return len(queries)
 
     def add_four_calls():
-        arrive(known)
-        call = arrive(known)
+        arrive()
+        call = arrive()
         decide(call, decider, REFUSE, "reason", fingerprint=call.compute_fingerprint())
         refused_above_the_daily_limit(known, None, decider)
 

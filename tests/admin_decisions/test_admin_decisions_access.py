@@ -55,11 +55,11 @@ def make_requester_staff(requester, decider):
 def reserved_own_call(known, tool, decider):
     make_requester_staff(known, decider)
     OwnCallRight.objects.create(tool=tool, group=Group.objects.create(name="reserved"))
-    return arrive(known)
+    return arrive()
 
 
 def own_call_above_the_rights(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     assert call.rights_class == Call.RightsClass.ABOVE
     make_requester_staff(known, decider)
     return call

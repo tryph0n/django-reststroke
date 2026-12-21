@@ -28,7 +28,8 @@ def counts_on(settings):
 
 @pytest.fixture
 def call():
-    return arrive(make_known(search_tool(), call_right=False))
+    make_known(search_tool(), call_right=False)
+    return arrive()
 
 
 @pytest.fixture

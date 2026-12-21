@@ -23,7 +23,7 @@ pytestmark = pytest.mark.django_db
 
 
 def refuse_by_person(known, decider, **changes):
-    refused = arrive(known, **changes)
+    refused = arrive(**changes)
     decide(
         refused,
         decider,
@@ -36,14 +36,14 @@ def refuse_by_person(known, decider, **changes):
 
 def refuse_by_rule(known, decider, **changes):
     rule = rule_in_force(Tool.objects.get(), Rule.Effect.REFUSE)
-    refused = arrive(known, answer="no", **changes)
+    refused = arrive(answer="no", **changes)
     rule.delete()
     return refused, "refused_by_rule"
 
 
 def refuse_at_entry(known, decider, **changes):
     get_user_model().objects.filter(pk=known.pk).update(is_active=False)
-    refused = arrive(known, answer="no", **changes)
+    refused = arrive(answer="no", **changes)
     get_user_model().objects.filter(pk=known.pk).update(is_active=True)
     return refused, "inactive_requester"
 
@@ -52,7 +52,7 @@ def refuse_outside_the_list(known, decider, **changes):
     """Refuse at entry the call of another requester, whom the list does not name."""
     other = person("other")
     Agent.requesters.through.objects.filter(user=other).delete()
-    return arrive(known, answer="no", requester="other", **changes), "not_allowed"
+    return arrive(answer="no", requester="other", **changes), "not_allowed"
 
 
 REFUSALS = {
@@ -74,7 +74,7 @@ def test_a_new_call_shows_the_earlier_refusal_as_the_agent_got_it(kind, known, d
     gate_answer = get_answer(refused.pk)
     assert gate_answer.json()["reason"] == reason
 
-    page = client_of(decider).get(refuse_url(arrive(known))).content.decode()
+    page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert "Refus précédents de cet outil dans cette session" in page
     assert f"<td>{reason}</td>" in page
@@ -85,7 +85,7 @@ def test_a_new_call_shows_the_earlier_refusal_as_the_agent_got_it(kind, known, d
 
 
 def test_the_reason_of_a_person_shows_its_hidden_characters(known, decider):
-    refused = arrive(known)
+    refused = arrive()
     decide(
         refused,
         decider,
@@ -94,7 +94,7 @@ def test_the_reason_of_a_person_shows_its_hidden_characters(known, decider):
         fingerprint=refused.fingerprint,
     )
 
-    page = client_of(decider).get(refuse_url(arrive(known))).content.decode()
+    page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert "<td>a\\u202eb\\u0001c</td>" in page
     assert not {"\u202e", "\x01"} & set(page)
@@ -102,7 +102,7 @@ def test_the_reason_of_a_person_shows_its_hidden_characters(known, decider):
 
 def test_two_earlier_refusals_show_newest_first(known, decider):
     for reason in ("reason-first", "reason-second"):
-        refused = arrive(known)
+        refused = arrive()
         decide(
             refused,
             decider,
@@ -111,7 +111,7 @@ def test_two_earlier_refusals_show_newest_first(known, decider):
             fingerprint=refused.fingerprint,
         )
 
-    page = client_of(decider).get(refuse_url(arrive(known))).content.decode()
+    page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert page.index("reason-second") < page.index("reason-first")
 
@@ -129,12 +129,12 @@ def earlier_other_tool(known, decider):
 
 
 def earlier_expired(known, decider):
-    expired = arrive(known)
+    expired = arrive()
     Call.objects.filter(pk=expired.pk).update(status=CallStatus.EXPIRED)
 
 
 def earlier_accepted(known, decider):
-    accepted = arrive(known)
+    accepted = arrive()
     decide(
         accepted,
         decider,
@@ -150,14 +150,14 @@ def earlier_accepted(known, decider):
 def test_other_calls_are_not_earlier_refusals(earlier, known, decider):
     earlier(known, decider)
 
-    page = client_of(decider).get(refuse_url(arrive(known))).content.decode()
+    page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert "Refus précédents" not in page
     assert "reason-of-a-person" not in page
 
 
 def test_a_refusal_that_arrived_after_the_call_is_not_shown(known, decider):
-    viewed = arrive(known)
+    viewed = arrive()
     refuse_by_person(known, decider)
 
     page = client_of(decider).get(refuse_url(viewed)).content.decode()
@@ -178,15 +178,15 @@ def test_two_calls_with_the_same_time_count_by_their_pk(known, decider):
 def test_the_view_makes_no_query_per_earlier_refusal(known, decider):
     refuse_by_person(known, decider)
     refuse_at_entry(known, decider)
-    build_decision_view(arrive(known), decider)
-    viewed = arrive(known)
+    build_decision_view(arrive(), decider)
+    viewed = arrive()
     with CaptureQueriesContext(connection) as one:
         build_decision_view(viewed, decider)
     queries_with_one_step = len(one)
     for _ in range(3):
         refuse_by_person(known, decider)
         refuse_at_entry(known, decider)
-    viewed = arrive(known)
+    viewed = arrive()
     with CaptureQueriesContext(connection) as four:
         assert len(build_decision_view(viewed, decider).earlier_refusals) == 8
 
@@ -203,7 +203,7 @@ def test_a_staff_reader_with_view_call_sees_the_refusal_of_a_call_whose_tool_was
     )
     DecisionRight.objects.create(tool=new_tool, group=Group.objects.get())
 
-    page = client_of(decider).get(refuse_url(arrive(known))).content.decode()
+    page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert "Refus précédents de cet outil dans cette session" in page
     assert f"<td>{reason}</td>" in page

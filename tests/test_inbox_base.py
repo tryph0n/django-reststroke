@@ -131,11 +131,11 @@ def test_each_list_table_scrolls_in_a_named_box_that_the_keyboard_reaches(page):
     tool = search_tool()
     known = make_known(tool, call_right=False)
     decider = person("decider", tool)
-    call = arrive(known)
+    call = arrive()
     Decision.objects.create(
         call=call, outcome=Decision.Outcome.ACCEPTED, decided_by=decider
     )
-    arrive(known)
+    arrive()
     user = known if page == "mine" else decider
     with translation.override("en"):
         html = client_of(user).get(reverse(f"reststroke_inbox:{page}")).content.decode()

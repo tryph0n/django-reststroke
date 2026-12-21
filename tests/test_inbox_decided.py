@@ -53,7 +53,7 @@ def decided_response(user, settings=None):
 
 def test_the_page_lists_the_decisions_of_the_reader_newest_first(known, decider):
     other = person("other")
-    older, newer, ruled, theirs = (arrive(known) for _ in range(4))
+    older, newer, ruled, theirs = (arrive() for _ in range(4))
     decide_as(decider, older, ago=10)
     decide_as(decider, newer, ago=1)
     decide_as(other, theirs)
@@ -67,7 +67,7 @@ def test_the_page_lists_the_decisions_of_the_reader_newest_first(known, decider)
 def test_an_acceptance_shows_a_dash_and_a_refusal_its_reason_in_visible_form(
     known, decider, settings
 ):
-    accepted, refused = arrive(known), arrive(known)
+    accepted, refused = arrive(), arrive()
     decide_as(decider, accepted, ACCEPTED, ago=2)
     decide_as(decider, refused, REFUSED, "no" + chr(0x202E) + "way", ago=1)
 
@@ -94,7 +94,7 @@ def test_the_tab_shows_to_a_person_who_may_decide_and_is_the_current_page(
 
 
 def test_a_person_who_lost_the_right_still_sees_their_past_decisions(known, decider):
-    call = arrive(known)
+    call = arrive()
     decide_as(decider, call)
     decider.groups.clear()
 
@@ -110,16 +110,16 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, deci
             client.get(reverse("reststroke_inbox:decided"))
         return len(queries)
 
-    decide_as(decider, arrive(known))
+    decide_as(decider, arrive())
     one = count()
     for _ in range(4):
-        decide_as(decider, arrive(known), REFUSED, "reason")
+        decide_as(decider, arrive(), REFUSED, "reason")
 
     assert count() == one
 
 
 def test_the_list_has_one_hundred_rows_to_a_page(known, decider):
-    call = arrive(known)
+    call = arrive()
     Decision.objects.bulk_create(
         Decision(call=call, outcome=ACCEPTED, decided_by=decider) for _ in range(101)
     )
