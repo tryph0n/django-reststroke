@@ -1,0 +1,221 @@
+"""A text that can lower the sensitivity level needs a superuser to activate (#670)."""
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from django.contrib.messages import get_messages
+from django.db import models
+from django.urls import reverse
+from django.utils.translation import gettext
+from rules import (
+    activate,
+    hidden_inputs,
+    propose,
+    rule_in_force,
+    text_in_force,
+    waiting_author,
+    waiting_text,
+)
+from tools import RULE_PERMISSIONS, client_of, search_tool, staff, superuser
+
+from reststroke.admin.rules import _ACTIVATION_MESSAGES
+from reststroke.models import KindOfWork, Rule, RuleActivation, RuleText
+from reststroke.rules.activations import WEAKER_TEXT_NEEDS_SUPERUSER, ActivationRefused
+
+pytestmark = pytest.mark.django_db
+
+ASK = Rule.Effect.ASK
+LEVEL_2 = {"effect": ASK, "argument": "query", "value": "été", "level": 2}
+
+
+@pytest.fixture
+def tool():
+    return search_tool()
+
+
+@pytest.fixture
+def writer(tool):
+    return staff("writer", RULE_PERMISSIONS, right_on=tool)
+
+
+@pytest.fixture
+def second_writer(tool):
+    return staff("second-writer", RULE_PERMISSIONS, right_on=tool)
+
+
+def another_value(field, value):
+    """Return a value of ``field`` that differs from ``value``."""
+    if field.choices:
+        return next(c for c, _ in field.choices if c != value)
+    if isinstance(field, models.BooleanField):
+        return not value
+    if isinstance(field, models.DateField):
+        return (value or date(2026, 1, 1)) + timedelta(days=1)
+    if isinstance(field, models.DecimalField):
+        return (value or Decimal(0)) + 1
+    if isinstance(field, models.IntegerField):
+        return (value or 0) + 1
+    return f"{value}x"
+
+
+WEAKER_FIELDS = [
+    name for name in RuleText.text_field_names() if name not in ("kind", "level")
+]
+
+
+def assert_refused_as_weaker(rule, user):
+    before = text_in_force(rule)
+    waiting = waiting_text(rule)
+    author = waiting_author(rule)
+    with pytest.raises(ActivationRefused) as refused:
+        activate(rule, user)
+    assert refused.value.reason_code == WEAKER_TEXT_NEEDS_SUPERUSER
+    assert text_in_force(rule) == before
+    assert waiting_text(rule) == waiting
+    assert waiting_author(rule) == author
+    assert not RuleActivation.objects.exists()
+
+
+@pytest.mark.parametrize("name", [*WEAKER_FIELDS, "level"])
+def test_a_rule_writer_cannot_activate_a_text_that_changes_a_field_other_than_the_kind_or_raises_the_level(
+    tool, writer, second_writer, name
+):
+    rule = rule_in_force(tool, **{**LEVEL_2, "level": 2})
+    if name == "level":
+        change = {"level": 1}
+    else:
+        change = {
+            name: another_value(
+                RuleText._meta.get_field(name), text_in_force(rule)[name]
+            )
+        }
+    propose(rule, writer, **{**text_in_force(rule), **change})
+
+    assert_refused_as_weaker(rule, second_writer)
+
+    admin = superuser("admin")
+    activate(rule, admin)
+    assert text_in_force(rule) == {**text_in_force(rule), **change}
+    assert RuleActivation.objects.get().actor == admin
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"level": 2}, {"level": 3}, {"kind": "Pay"}],
+    ids=["same", "higher", "kind"],
+)
+def test_a_text_that_keeps_the_level_activates_as_today(
+    tool, writer, second_writer, change
+):
+    rule = rule_in_force(tool, **LEVEL_2)
+    if "kind" in change:
+        change = {"kind": KindOfWork.objects.create(name="Pay")}
+    propose(rule, writer, **{**text_in_force(rule), **change})
+
+    activate(rule, second_writer)
+
+    assert text_in_force(rule) == {**text_in_force(rule), **change}
+    assert RuleActivation.objects.get().actor == second_writer
+
+
+@pytest.mark.parametrize(
+    "in_force",
+    [
+        {**LEVEL_2, "mode": Rule.Mode.OBSERVATION},
+        {**LEVEL_2, "level": 0},
+        {**LEVEL_2, "effect": Rule.Effect.REFUSE, "level": 0},
+        {"effect": Rule.Effect.ACCEPT, "argument": "query", "value": "été"},
+    ],
+    ids=["observation", "level-0", "refuse", "accept"],
+)
+def test_a_rule_that_gives_no_level_activates_any_text_as_today(
+    tool, writer, second_writer, in_force
+):
+    rule = rule_in_force(tool, **in_force)
+    propose(rule, writer, **{**text_in_force(rule), "value": "other", "level": 0})
+
+    activate(rule, second_writer)
+
+    assert text_in_force(rule)["value"] == "other"
+
+
+def test_a_rule_with_no_text_in_force_activates_as_today(tool, writer, second_writer):
+    rule = Rule.objects.create(tool=tool)
+    propose(rule, writer, **LEVEL_2)
+
+    activate(rule, second_writer)
+
+    assert text_in_force(rule)["level"] == 2
+
+
+def activation_url(rule):
+    return reverse("admin:reststroke_rule_activate", args=[rule.pk])
+
+
+def notice():
+    return gettext(
+        "This text can lower the sensitivity level of the calls that this rule "
+        "gives. It changes: %(fields)s. Only a superuser can activate it."
+    )
+
+
+@pytest.mark.parametrize(
+    ("change", "fields"),
+    [
+        ({"level": 1}, ["level"]),
+        ({"effect": Rule.Effect.ACCEPT, "level": 0}, ["effect", "level"]),
+        ({"value": "other"}, ["value"]),
+        ({"mode": Rule.Mode.OBSERVATION, "level": 0}, ["mode", "level"]),
+    ],
+    ids=["level", "effect", "value", "mode"],
+)
+def test_the_activation_page_names_the_fields_of_a_weaker_text_and_offers_the_button_to_a_superuser_only(
+    tool, writer, second_writer, change, fields
+):
+    rule = rule_in_force(tool, **LEVEL_2)
+    propose(rule, writer, **{**text_in_force(rule), **change})
+    labels = ", ".join(
+        str(RuleText._meta.get_field(name).verbose_name) for name in fields
+    )
+    sentence = notice() % {"fields": labels}
+
+    as_writer = client_of(second_writer).get(activation_url(rule)).text
+    as_admin = client_of(superuser("admin")).get(activation_url(rule)).text
+
+    assert sentence in as_writer
+    assert 'class="default"' not in as_writer
+    assert sentence in as_admin
+    assert 'class="default"' in as_admin
+
+
+@pytest.mark.parametrize("change", [{"level": 3}, {}], ids=["higher level", "same"])
+def test_the_activation_page_of_a_text_that_keeps_the_level_has_no_notice_and_a_button(
+    tool, writer, second_writer, change
+):
+    rule = rule_in_force(tool, **LEVEL_2)
+    propose(rule, writer, **{**text_in_force(rule), **change})
+
+    page = client_of(second_writer).get(activation_url(rule)).text
+
+    assert "errornote" not in page
+    assert 'class="default"' in page
+
+
+def test_a_post_of_a_rule_writer_to_the_page_of_a_weaker_text_shows_the_message_and_writes_nothing(
+    tool, writer, second_writer
+):
+    rule = rule_in_force(tool, **LEVEL_2)
+    propose(rule, writer, **{**text_in_force(rule), "level": 1})
+    sent = hidden_inputs(client_of(superuser("admin")).get(activation_url(rule)).text)
+    before = text_in_force(rule)
+
+    response = client_of(second_writer).post(activation_url(rule), sent)
+
+    assert response.status_code == 302
+    assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        str(_ACTIVATION_MESSAGES[WEAKER_TEXT_NEEDS_SUPERUSER])
+    ]
+    assert text_in_force(rule) == before
+    assert waiting_text(rule)["level"] == 1
+    assert not RuleActivation.objects.exists()

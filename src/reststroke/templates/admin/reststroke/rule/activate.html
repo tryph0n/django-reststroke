@@ -11,6 +11,9 @@
 {% elif second_person_needed %}
 <p>{% translate "You wrote this text: a second person must activate it." %}</p>
 {% endif %}
+{% if weaker_fields %}
+<p class="errornote">{% blocktranslate with fields=weaker_fields %}This text can lower the sensitivity level of the calls that this rule gives. It changes: {{ fields }}. Only a superuser can activate it.{% endblocktranslate %}</p>
+{% endif %}
 <table>
   <thead>
     <tr><th></th><th>{% translate "In force" %}</th><th>{% translate "Waiting" %}</th></tr>
@@ -21,7 +24,7 @@
     {% endfor %}
   </tbody>
 </table>
-{% if not second_person_needed %}
+{% if not second_person_needed and not superuser_needed %}
 <form method="post">
   {% csrf_token %}
   {% for row in rows %}

@@ -39,10 +39,12 @@ from reststroke.rules.activations import (
     NO_RIGHT_TO_WRITE_RULES,
     NOTHING_WAITS,
     TEXT_CHANGED,
+    WEAKER_TEXT_NEEDS_SUPERUSER,
     ActivationRefused,
     activate_rule,
 )
 from reststroke.rules.personal import may_remove_personal_rule
+from reststroke.rules.weakening import weaker_fields
 from reststroke.utils.characters import show_hidden
 
 _ACTIVATION_MESSAGES = {
@@ -50,6 +52,10 @@ _ACTIVATION_MESSAGES = {
     NOTHING_WAITS: _("No text waits for activation on this rule."),
     AUTHOR_CANNOT_ACTIVATE: _("You wrote this text: a second person must activate it."),
     TEXT_CHANGED: _("The waiting text changed. Read it again before you activate it."),
+    WEAKER_TEXT_NEEDS_SUPERUSER: _(
+        "This text can lower the sensitivity level of the calls: only a "
+        "superuser can activate it."
+    ),
 }
 
 
@@ -390,6 +396,7 @@ class RuleAdmin(admin.ModelAdmin):
             )
             return HttpResponseRedirect(change_url)
         is_author = waiting.author_id == request.user.pk
+        weaker = weaker_fields(rule.in_force, waiting)
         context = {
             **self.admin_site.each_context(request),
             "title": _("Activate a rule"),
@@ -400,6 +407,10 @@ class RuleAdmin(admin.ModelAdmin):
             "author": waiting.author,
             "alone": is_author and request.user.is_superuser,
             "second_person_needed": is_author and not request.user.is_superuser,
+            "weaker_fields": ", ".join(
+                str(RuleText._meta.get_field(name).verbose_name) for name in weaker
+            ),
+            "superuser_needed": bool(weaker) and not request.user.is_superuser,
         }
         return TemplateResponse(request, "admin/reststroke/rule/activate.html", context)
 
