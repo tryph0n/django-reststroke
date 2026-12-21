@@ -133,6 +133,7 @@ def test_a_tool_of_the_same_name_on_another_server_is_to_review_on_its_own():
 def test_a_new_declaration_in_the_admin_makes_the_tool_to_review(
     admin_client, declaration, mark, to_review
 ):
+    """The case mark-only changes only the sends-data-out mark: the tool stays reviewed."""
     tool = reviewed_tool(server="docs", name="search", arguments=OPEN)
 
     assert change_in_admin(admin_client, tool, declaration, mark).status_code == 302
