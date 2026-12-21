@@ -16,6 +16,7 @@ getting-started/install
 
 how-to/gate-and-agent
 how-to/add-a-tool
+how-to/add-a-rule-type
 how-to/decide-calls-in-the-inbox
 how-to/langgraph-agent
 how-to/host-advice
