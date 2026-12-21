@@ -153,14 +153,41 @@ def tool_transport(server: ToolServer) -> StreamableHttpTransport:
     )
 
 
-def tool_time_limit(server: ToolServer) -> asyncio.Timeout:
-    """Return the limit of one operation toward a tool server, as a context manager.
+class _TimeLimited:
+    """A mixin for a FastMCP client: each request of the gate has a time limit.
 
-    With no ``time_limit`` on the server it never ends, and the defaults of
-    FastMCP apply. Its own limit is needed because the HTTP read timeout of the
-    FastMCP client can only extend its default of 300 s, never shorten it.
+    The connect, the list of the tools and the call each end at ``time_limit``
+    seconds with a ``TimeoutError``; with ``None`` nothing changes. This is the
+    one place that bounds every request to a tool server, the lists that
+    FastMCP runs itself to find a called tool included. The read timeout of
+    the FastMCP 4.2.6 client cannot do it: it can only extend its default of
+    300 s, and it bounds each read, not the request. Closing the session stays
+    outside the limit: FastMCP waits for it up to its ``client_disconnect_timeout``.
     """
-    return asyncio.timeout(server.time_limit)
+
+    def __init__(self, *args: Any, time_limit: float | None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.time_limit = time_limit
+
+    async def __aenter__(self) -> Any:
+        async with asyncio.timeout(self.time_limit):
+            return await super().__aenter__()
+
+    async def list_tools_mcp(self, *args: Any, **kwargs: Any) -> Any:
+        async with asyncio.timeout(self.time_limit):
+            return await super().list_tools_mcp(*args, **kwargs)
+
+    async def call_tool_mcp(self, *args: Any, **kwargs: Any) -> Any:
+        async with asyncio.timeout(self.time_limit):
+            return await super().call_tool_mcp(*args, **kwargs)
+
+
+class ToolClient(_TimeLimited, Client):
+    """The client of the gate toward a tool server, for a forward at a come back."""
+
+
+class ToolProxyClient(_TimeLimited, ProxyClient):
+    """The client of the proxy of a tool server: the list and the forward."""
 
 
 def _agent_field(meta: dict | None, field: str) -> str:
@@ -298,17 +325,15 @@ class AnnouncementMiddleware(Middleware):
 
 
 class GateMiddleware(Middleware):
-    """Ask reststroke before a call reaches the tool server ``server``.
+    """Ask reststroke before a call reaches the tool server ``server_name``.
 
-    The list and the forward of this tool server end at its ``time_limit``, if
-    it has one (``tool_time_limit``). ``proxy`` is the proxy of that tool server, which runs this middleware.
+    ``proxy`` is the proxy of that tool server, which runs this middleware.
     ``stored`` is true while the tool server is open: the last report of its
     tools is stored. One list and its report run at a time (``report_lock``).
     """
 
-    def __init__(self, server: ToolServer, config: GateConfig, proxy: FastMCP) -> None:
-        self.server = server
-        self.server_name = server.name
+    def __init__(self, server_name: str, config: GateConfig, proxy: FastMCP) -> None:
+        self.server_name = server_name
         self.config = config
         self.proxy = proxy
         self.stored = False
@@ -330,8 +355,7 @@ class GateMiddleware(Middleware):
         """
         async with self.report_lock:
             self.stored = False
-            async with tool_time_limit(self.server):
-                served = await call_next(context)
+            served = await call_next(context)
             definitions = [
                 tool.to_mcp_tool().model_dump(
                     mode="json", by_alias=True, exclude_none=True
@@ -414,8 +438,7 @@ class GateMiddleware(Middleware):
             meta.clear()
             meta[REQUESTER_KEY] = answer.requester
             try:
-                async with tool_time_limit(self.server):
-                    result = await call_next(context)
+                result = await call_next(context)
             except Exception as error:  # noqa: BLE001
                 _log_forward_failure(self.server_name, error)
                 raise _refuse(error=FORWARD_FAILED) from None
@@ -477,10 +500,9 @@ async def _forward(
     such a failure.
     """
     try:
-        async with (
-            tool_time_limit(server),
-            Client(tool_transport(server), mode=TOOL_SERVER_MODE) as client,
-        ):
+        async with ToolClient(
+            tool_transport(server), mode=TOOL_SERVER_MODE, time_limit=server.time_limit
+        ) as client:
             result = await client.call_tool_mcp(
                 content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )
@@ -532,8 +554,9 @@ def build_gate(config: GateConfig) -> FastMCP:
     servers = {server.name: server for server in config.servers}
     for server in config.servers:
         proxy = create_proxy(
-            ProxyClient(
+            ToolProxyClient(
                 tool_transport(server),
+                time_limit=server.time_limit,
                 forward_incoming_headers=False,
                 mode=TOOL_SERVER_MODE,
                 roots=None,
@@ -547,7 +570,7 @@ def build_gate(config: GateConfig) -> FastMCP:
             # it into an empty list, which reststroke stores.
             provider_error_strategy="raise",
         )
-        proxy.add_middleware(GateMiddleware(server, config, proxy))
+        proxy.add_middleware(GateMiddleware(server.name, config, proxy))
         gate.mount(proxy, namespace=server.name)
 
     @gate.tool(
