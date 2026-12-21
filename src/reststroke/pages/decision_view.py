@@ -531,6 +531,19 @@ def level_text(level: int, rule: str, version: int | None) -> str:
     }
 
 
+def requirements_level_text(requirements: Requirements) -> str:
+    """Return the level of the requirements, with the rule that gave it (#675).
+
+    The one place that writes the level that a check uses now: the decision
+    page and the admin page of a waiting call both call it, so they name the
+    same level and the same source.
+
+    Args:
+        requirements: What the call needs now (``requirements_now()``).
+    """
+    return level_text(requirements.level, *(requirements.level_source or ("", None)))
+
+
 def _deciding_groups(call: Call, rules: Sequence[Rule]) -> list[str]:
     """Return the groups that may decide the call at its level now, in order."""
     if call.tool_id is None:
@@ -684,9 +697,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         tool_outside_list=tool_outside_list,
         tool_removed=call.tool_id is None,
         deciding_groups=_deciding_groups(call, rules),
-        level_text=level_text(
-            requirements.level, *(requirements.level_source or ("", None))
-        ),
+        level_text=requirements_level_text(requirements),
         earlier_refusals=_earlier_refusals(call, reader),
         approvals=approval_state(call, reader, requirements),
     )

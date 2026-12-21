@@ -42,6 +42,7 @@ from reststroke.pages.decision_view import (
     approval_state,
     build_decision_view,
     level_text,
+    requirements_level_text,
 )
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.rights import (
@@ -330,7 +331,16 @@ class CallAdmin(_ReadOnlyAdmin):
 
     @admin.display(description=Call._meta.get_field("level").verbose_name)
     def shown_level(self, call: Call) -> str:
-        """Return the sensitivity level, with the rule and version that gave it."""
+        """Return the sensitivity level, with the rule and version that gave it.
+
+        A call that waits shows the level that the check uses now
+        (``requirements_now()``), as the decision page and the block of its
+        approvals do: a rule activated after the arrival can have raised it. A
+        call that is decided shows the level of its arrival, the one that it
+        was decided under.
+        """
+        if call.status == CallStatus.PENDING:
+            return requirements_level_text(requirements_now(call))
         return level_text(call.level, call.level_rule, call.level_rule_version)
 
     @admin.display(description=Call._meta.get_field("session").verbose_name)

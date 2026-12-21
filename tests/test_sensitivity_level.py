@@ -286,6 +286,27 @@ def test_the_admin_page_of_a_call_shows_its_level_and_its_source(tool, settings)
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("status", "shown"),
+    [
+        pytest.param("pending", "3", id="waiting-call-shows-the-level-now"),
+        pytest.param("refused", "0", id="decided-call-keeps-the-level-of-arrival"),
+    ],
+)
+def test_the_admin_page_of_a_call_after_a_stricter_rule(tool, settings, status, shown):
+    settings.LANGUAGE_CODE = "en"
+    call = arrive()
+    rule = rule_in_force(tool, ASK, level=3, approvals_needed=2)
+    Call.objects.filter(pk=call.pk).update(status=status)
+    url = reverse("admin:reststroke_call_change", args=[call.pk])
+
+    page = client_of(superuser("reader")).get(url).content.decode()
+
+    assert f'<div class="readonly">{shown}' in page
+    assert (f"{shown} (rule {rule.pk}, version 1)" in page) is (status == "pending")
+
+
+@pytest.mark.django_db
 def test_the_observation_page_shows_the_level_and_the_number_of_an_ask_rule(
     tool, settings
 ):
