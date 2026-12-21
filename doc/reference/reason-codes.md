@@ -120,3 +120,4 @@ A refused review of a tool, or a refused activation of the waiting text of a rul
 | `nothing_waits` | an activation | No text waits for activation on this rule. | `NOTHING_WAITS` in `src/reststroke/rules/activations.py` |
 | `author_cannot_activate` | an activation | You wrote this text: a second person must activate it. | `AUTHOR_CANNOT_ACTIVATE` in `src/reststroke/rules/activations.py` |
 | `text_changed` | an activation | The waiting text changed. Read it again before you activate it. | `TEXT_CHANGED` in `src/reststroke/rules/activations.py` |
+| `weaker_text_needs_superuser` | an activation | This text can lower the sensitivity level of the calls: only a superuser can activate it. | `WEAKER_TEXT_NEEDS_SUPERUSER` in `src/reststroke/rules/activations.py` |
