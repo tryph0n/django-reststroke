@@ -412,10 +412,12 @@ def deciders_text(call: Call, user: AbstractUser | None) -> str:
     """Return who closed the call, as the pages say it: "" when nobody did.
 
     It is ``decided_by_text()`` of the closing decision. An accepted or
-    forwarded call that needed several approvals names each person who accepted
-    it with the fingerprint of the closing acceptance (``is_approval()`` reads
-    the same persons as ``approval_filter()``), in the order of their
-    acceptance, apart by commas.
+    forwarded call that a person closed names each person who accepted it with
+    the fingerprint of the closing acceptance (``is_approval()`` reads the same
+    persons as ``approval_filter()``), in the order of their acceptance, apart
+    by commas: one name for a call that needed one approval. It does not read
+    the number of approvals, which a superuser can lower after the call closed
+    (#599).
 
     Args:
         call: The call, with its ``decisions`` and their ``decided_by``
@@ -427,8 +429,7 @@ def deciders_text(call: Call, user: AbstractUser | None) -> str:
     if closing is None:
         return ""
     if (
-        call.required_approvals > 1
-        and closing.outcome == Decision.Outcome.ACCEPTED
+        closing.outcome == Decision.Outcome.ACCEPTED
         and closing.decided_by_id is not None
     ):
         names = _approver_names(call.decisions.all(), closing.fingerprint, user)

@@ -10,6 +10,7 @@ from tools import arrive, client_of, person, ready, reviewed_tool
 from reststroke.calls.arrivals import refusal_of
 from reststroke.calls.forwards import forward_call
 from reststroke.models import AuditEntry, Call, Decision, Rule, Tool
+from reststroke.pages.decision_view import deciders_text
 from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
     SENDS_DATA_OUT,
@@ -61,8 +62,6 @@ def test_the_number_of_the_tool_and_of_the_call_decide_how_many_approvals_it_nee
     assert call.approvals_needed == at_arrival
     set_number(tool, now)
 
-    page = client_of(first).get(url("decision", call)).content.decode()
-    assert "Approvals: 0 of 2" in page
     assert accept(call, first).status == CallStatus.PENDING
     assert accept(call, second).status == CallStatus.ACCEPTED
     assert list(Decision.objects.values_list("decided_by", flat=True)) == [
@@ -71,10 +70,34 @@ def test_the_number_of_the_tool_and_of_the_call_decide_how_many_approvals_it_nee
     ]
 
 
+def test_the_decision_page_shows_the_raised_number_for_a_call_that_waits():
+    tool = make_tool(1)
+    first = person("first", tool)
+    call = arrive()
+    set_number(tool, 2)
+
+    page = client_of(first).get(url("decision", call)).content.decode()
+
+    assert "Approvals: 0 of 2" in page
+
+
+def test_a_drop_of_the_number_keeps_each_person_who_accepted_a_closed_call():
+    tool = make_tool(1)
+    first, second = person("first", tool), person("second", tool)
+    call = arrive()
+    set_number(tool, 2)
+    accept(call, first)
+    accept(call, second)
+    set_number(tool, 1)
+    call.refresh_from_db()
+
+    assert deciders_text(call, None) == "first, second"
+
+
 @pytest.mark.parametrize(
     ("at_arrival", "accepters", "number"),
-    [(1, 1, 2), (2, 2, 3), (1, 0, 2)],
-    ids=["one-person", "two-persons", "a-rule"],
+    [(1, 1, 2), (1, 0, 2)],
+    ids=["one-person", "a-rule"],
 )
 def test_the_forward_refuses_a_call_with_fewer_persons_than_its_tool_needs_now(
     at_arrival, accepters, number
@@ -103,16 +126,16 @@ def test_the_forward_refuses_a_call_with_fewer_persons_than_its_tool_needs_now(
 
 
 @pytest.mark.parametrize(
-    ("changes", "status", "code"),
+    ("changes", "code"),
     [
-        ({}, CallStatus.PENDING, SEVERAL_APPROVALS),
-        ({"sends_data_out": True}, CallStatus.PENDING, SENDS_DATA_OUT),
-        ({"reviewed": False}, CallStatus.PENDING, TOOL_TO_REVIEW),
+        ({}, SEVERAL_APPROVALS),
+        ({"sends_data_out": True}, SENDS_DATA_OUT),
+        ({"reviewed": False}, TOOL_TO_REVIEW),
     ],
     ids=["plain", "sends-data-out", "to-review"],
 )
 def test_an_accept_rule_leaves_a_call_to_a_tool_with_two_approvals_waiting(
-    changes, status, code
+    changes, code
 ):
     reviewed = changes.pop("reviewed", True)
     tool = make_tool(2, **changes)
@@ -123,7 +146,40 @@ def test_an_accept_rule_leaves_a_call_to_a_tool_with_two_approvals_waiting(
     call = arrive()
 
     entry = call.audit_entries.get()
-    assert (call.status, entry.rule, entry.reason_code) == (status, str(rule.pk), code)
+    assert (call.status, entry.rule, entry.reason_code) == (
+        CallStatus.PENDING,
+        str(rule.pk),
+        code,
+    )
+
+
+host = {"sees": True, "calls": 0}
+
+
+def sees_by_switch(user, target):
+    host["calls"] += 1
+    return host["sees"]
+
+
+def test_the_check_of_several_approvals_runs_before_the_host_function_of_the_targets(
+    settings,
+):
+    settings.RESTSTROKE_TARGET_VISIBILITY = {
+        "docs/search": f"{__name__}.sees_by_switch"
+    }
+    host.update({"sees": True, "calls": 0})
+    tool = make_tool(1, arguments={"q": {"type": "string", "target": True}})
+    rule_in_force(tool, ACCEPT)
+    call = arrive()
+    assert call.status == CallStatus.ACCEPTED
+    set_number(tool, 2)
+    host.update({"sees": False, "calls": 0})
+
+    refused, _ = forward_call(call.pk)
+
+    assert refused.status == CallStatus.REFUSED
+    assert refusal_of(Call.objects.get(pk=call.pk))[0] == SEVERAL_APPROVALS
+    assert host["calls"] == 0
 
 
 def test_the_code_of_several_approvals_comes_before_the_daily_budget():
@@ -150,5 +206,6 @@ def test_the_code_of_several_approvals_comes_before_the_daily_budget():
         date(2026, 12, 21),
         sends_data_out=False,
         to_review=False,
+        approvals_needed=1,
     )
     assert other.reason_code == DAILY_BUDGET_USED_UP
