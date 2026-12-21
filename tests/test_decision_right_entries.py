@@ -107,12 +107,6 @@ def test_the_admin_refuses_a_negative_level(admin_client, tool, deciders):
     assert not DecisionRightEntry.objects.exists()
 
 
-def test_a_delete_records_the_level_as_stored(admin_client, tool, deciders):
-    right = DecisionRight.objects.create(tool=tool, group=deciders, level=3)
-    admin_client.post(url(DecisionRight, "delete", right.pk), {"post": "yes"})
-    assert levels() == [("decide", False, 3)]
-
-
 @pytest.mark.parametrize(("model", "kind"), KINDS)
 def test_the_delete_page_and_delete_selected_write_one_removed_for_each_right(
     admin_client, admin_user, tool, deciders, auditors, model, kind

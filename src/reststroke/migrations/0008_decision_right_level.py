@@ -4,7 +4,8 @@ from django.db import migrations, models
 def give_level_0_to_the_records_of_a_right_to_decide(apps, schema_editor):
     """The rights of before decide the calls of level 0, which is every call."""
     entry = apps.get_model("reststroke", "DecisionRightEntry")
-    entry._base_manager.filter(kind="decide").update(level=0)
+    rows = entry._base_manager.using(schema_editor.connection.alias)
+    rows.filter(kind="decide").update(level=0)
 
 
 class Migration(migrations.Migration):

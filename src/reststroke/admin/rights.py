@@ -18,7 +18,7 @@ from reststroke.models import (
     TeamManager,
     TeamManagerEntry,
 )
-from reststroke.right_entries import acting_as, record_right
+from reststroke.right_entries import acting_as, record_right, recorded_values
 
 
 class _RecordedRightAdmin(LockedChangeAdmin):
@@ -31,30 +31,24 @@ class _RecordedRightAdmin(LockedChangeAdmin):
     ``reststroke.right_entries``, so no path writes a second record. These paths
     only name the person with ``acting_as()``. Each record is written in the
     transaction of the change, so an error leaves the right as it was.
-
-    ``compared`` lists the fields that make a right differ from its stored
-    form: a change of one of them removes the old right and grants the new one.
     """
-
-    compared: tuple[str, ...] = ("tool_id", "group_id")
 
     def save_model(
         self, request: HttpRequest, obj: Any, form: ModelForm, change: bool
     ) -> None:
         """Save the right, and record the grant, or the move to a new right.
 
-        The stored values of ``compared`` are read under a lock on the row, on every change, and a
-        record is written when it differs from the saved one: two requests on
-        the same right at the same time read the pair one after the other, so
-        the second one removes what the first one granted. The read has no
-        join: after a wait, PostgreSQL would check a join again with the row that
+        The stored right is read under a lock on the row, on every change, and
+        records are written when it differs from the saved one: two requests on
+        the same right at the same time read it one after the other, so the
+        second one removes what the first one granted. The read has no join: after a wait, PostgreSQL would check a join again with the row that
         the first request changed, and would drop the row.
         """
         with transaction.atomic():
             old = None
             if change:
                 stored = type(obj).objects.select_for_update(no_key=True).get(pk=obj.pk)
-                if any(getattr(stored, f) != getattr(obj, f) for f in self.compared):
+                if recorded_values(stored) != recorded_values(obj):
                     old = stored
             super().save_model(request, obj, form, change)
             if old is not None:
@@ -75,7 +69,7 @@ class _RecordedRightAdmin(LockedChangeAdmin):
 
 @admin.register(DecisionRight)
 class DecisionRightAdmin(_RecordedRightAdmin):
-    """Sets which groups decide the calls to which tools.
+    """Sets which groups decide the calls to which tools, and up to which level.
 
     The standard model permissions control who sets the rights.
     """
@@ -83,7 +77,6 @@ class DecisionRightAdmin(_RecordedRightAdmin):
     fields = ("tool", "group", "level")
     list_display = ("tool", "group", "level", "created_at")
     list_filter = ("group", "tool")
-    compared = ("tool_id", "group_id", "level")
 
 
 @admin.register(CallRight)

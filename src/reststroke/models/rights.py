@@ -345,12 +345,11 @@ class DecisionRightEntry(_AppendOnlyModel):
     the right to decide (``DecisionRight``) or the right to decide one's own
     calls (``OwnCallRight``). Records are only added: the model refuses a change
     and a deletion. The record copies the names of the tool and the group, so
-    it stays readable when either is deleted (the links empty), and the
-    sensitivity level of a right to decide (empty for the other kind).
-    ``actor`` is
-    empty when reststroke does not know who acted, as for a right that goes
-    with the delete of its group or its tool. PROTECT keeps the records when a
-    user is deleted.
+    it stays readable when either is deleted (the links empty). It also copies
+    the sensitivity level of a right to decide (empty for the other kind).
+    ``actor`` is empty when reststroke does not know who acted, as for a right
+    that goes with the delete of its group or its tool. PROTECT keeps the
+    records when a user is deleted.
     """
 
     class Kind(models.TextChoices):

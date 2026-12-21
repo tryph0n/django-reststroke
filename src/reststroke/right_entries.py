@@ -27,6 +27,13 @@ _KINDS = {
     OwnCallRight: DecisionRightEntry.Kind.DECIDE_OWN,
 }
 
+# The fields that a record copies. A change of one of them removes the old right
+# and grants the new one. Only a right to decide has a level.
+_RECORDED_FIELDS = {
+    DecisionRight: ("tool_id", "group_id", "level"),
+    OwnCallRight: ("tool_id", "group_id"),
+}
+
 _actor: ContextVar[AbstractBaseUser | None] = ContextVar(
     "reststroke_right_actor", default=None
 )
@@ -45,6 +52,12 @@ def acting_as(user: AbstractBaseUser) -> Iterator[None]:
 def current_actor() -> AbstractBaseUser | None:
     """Return the person of the enclosing ``acting_as()`` block, or None."""
     return _actor.get()
+
+
+def recorded_values(right: DecisionRight | OwnCallRight) -> dict[str, Any]:
+    """Return the values of the right that its record copies, by field name."""
+    names = _RECORDED_FIELDS[type(right)._meta.concrete_model]
+    return {name: getattr(right, name) for name in names}
 
 
 def record_right(
@@ -67,7 +80,7 @@ def record_right(
         tool_name=right.tool.name,
         group=right.group if keep_links else None,
         group_name=right.group.name,
-        level=right.level if isinstance(right, DecisionRight) else None,
+        level=recorded_values(right).get("level"),
         actor=actor,
     )
 
@@ -84,9 +97,7 @@ def _right_locked(
     pair or the level, so the instance takes the stored values, and the record
     names what the delete removes.
     """
-    names = ("tool_id", "group_id")
-    if issubclass(sender, DecisionRight):
-        names += ("level",)
+    names = _RECORDED_FIELDS[sender._meta.concrete_model]
     rows = sender._base_manager.select_for_update().filter(pk=instance.pk)
     stored = rows.values(*names).first()
     instance.still_stored = stored is not None
