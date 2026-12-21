@@ -37,7 +37,11 @@ from reststroke.pages.decision_messages import (
     decision_done_message,
     fingerprint_was_missing,
 )
-from reststroke.pages.decision_view import RefusalForm, build_decision_view
+from reststroke.pages.decision_view import (
+    RefusalForm,
+    approval_state,
+    build_decision_view,
+)
 from reststroke.rights import (
     decision_refusal,
     may_view_calls,
@@ -417,6 +421,10 @@ class CallAdmin(_ReadOnlyAdmin):
                 )
             context["refuse_url"] = reverse(
                 "admin:reststroke_call_refuse", args=[obj.pk]
+            )
+        if obj is not None:
+            context["approvals_needed"], context["approvers"] = approval_state(
+                obj, request.user
             )
         return super().render_change_form(request, context, add, change, form_url, obj)
 

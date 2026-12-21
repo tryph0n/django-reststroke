@@ -45,12 +45,18 @@ def test_the_admin_page_offers_the_refusal_only_to_the_person_who_accepted(
     assert response.url == change_url(call)
 
 
-def test_the_admin_decision_page_says_how_many_approvals_and_who_accepted(
-    call, decider, other
-):
+def test_the_admin_page_says_how_many_approvals_and_who_accepted(call, decider, other):
     accepted_by(call, decider)
 
-    page = client_of(other).get(refuse_url(call)).content.decode()
+    page = client_of(other).get(change_url(call)).content.decode()
 
     assert "Approvals: 1 of 2" in page
     assert "Accepted by: decider" in page
+
+
+def test_the_admin_page_of_a_call_that_needs_one_approval_says_nothing_of_them(
+    call, decider
+):
+    Call.objects.filter(pk=call.pk).update(approvals_needed=1)
+
+    assert "Approvals" not in client_of(decider).get(change_url(call)).content.decode()

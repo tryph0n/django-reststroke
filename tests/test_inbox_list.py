@@ -155,8 +155,9 @@ def test_a_tool_name_with_a_hidden_character_shows_in_the_visible_form(known):
     assert "docs/se\\u202earch" in response.content.decode()
 
 
+@pytest.mark.parametrize("approvals", [1, 3])
 def test_the_number_of_queries_does_not_grow_with_the_number_of_calls(
-    known, tool, decider
+    known, tool, decider, approvals
 ):
     def count():
         client = client_of(decider)
@@ -164,10 +165,13 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_calls(
             client.get(reverse("reststroke_inbox:list"))
         return len(queries)
 
-    arrive()
+    def arrive_needing():
+        Call.objects.filter(pk=arrive().pk).update(approvals_needed=approvals)
+
+    arrive_needing()
     one = count()
     for _ in range(4):
-        arrive()
+        arrive_needing()
 
     assert count() == one
 

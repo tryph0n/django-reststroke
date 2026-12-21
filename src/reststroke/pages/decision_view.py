@@ -1,4 +1,5 @@
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -10,7 +11,7 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusals_of
-from reststroke.calls.decisions import FINGERPRINT_MISMATCH, approvals_of
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, DecisionRight
 from reststroke.rights import call_visibility
 from reststroke.rules.evaluation import (
@@ -176,8 +177,8 @@ class DecisionView:
             is pending and needs more than one, else 0 (the page then shows
             nothing about approvals).
         approvers: The persons who accepted the pending call with its current
-            fingerprint, in the order of their acceptance, each followed by
-            "(you)" for the reader; empty when ``approvals_needed`` is 0.
+            fingerprint, in the order of their acceptance, the reader's own
+            name followed by "(you)"; empty when ``approvals_needed`` is 0.
 
     Each text has its hidden characters shown as visible escapes, and keeps its
     line feeds.
@@ -407,8 +408,9 @@ def deciders_text(call: Call, user: AbstractUser | None) -> str:
 
     It is ``decided_by_text()`` of the closing decision. An accepted or
     forwarded call that needed several approvals names each person who accepted
-    it with the fingerprint of the closing acceptance (``approval_filter()``
-    reads the same persons), in the order of their acceptance, apart by commas.
+    it with the fingerprint of the closing acceptance (``is_approval()`` reads
+    the same persons as ``approval_filter()``), in the order of their
+    acceptance, apart by commas.
 
     Args:
         call: The call, with its ``decisions`` and their ``decided_by``
@@ -424,14 +426,8 @@ def deciders_text(call: Call, user: AbstractUser | None) -> str:
         and closing.outcome == Decision.Outcome.ACCEPTED
         and closing.decided_by_id is not None
     ):
-        persons = {
-            decision.decided_by_id: decision
-            for decision in call.decisions.all()
-            if decision.outcome == Decision.Outcome.ACCEPTED
-            and decision.decided_by_id is not None
-            and decision.fingerprint == closing.fingerprint
-        }
-        return ", ".join(decided_by_text(d, user) for d in persons.values())
+        names = _approver_names(call.decisions.all(), closing.fingerprint, user)
+        return ", ".join(names)
     return decided_by_text(closing, user)
 
 
@@ -541,13 +537,39 @@ def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall],
     return rows, more
 
 
-def _approvers_text(call: Call, reader: AbstractUser) -> list[str]:
-    """Return the persons who accepted the pending call, in the order of their acceptance."""
-    accepted = approvals_of(call, call.compute_fingerprint()).select_related(
-        "decided_by"
-    )
-    persons = {decision.decided_by_id: decision for decision in accepted}
-    return [decided_by_text(decision, reader) for decision in persons.values()]
+def _approver_names(
+    decisions: Iterable[Decision], fingerprint: str, user: AbstractUser | None
+) -> list[str]:
+    """Return the name of each person whose acceptance counts, in their order."""
+    persons = {
+        decision.decided_by_id: decision
+        for decision in decisions
+        if is_approval(decision, fingerprint)
+    }
+    return [decided_by_text(decision, user) for decision in persons.values()]
+
+
+def approval_state(call: Call, reader: AbstractUser) -> tuple[int, list[str]]:
+    """Return what a page says of the approvals of a call: the number and who accepted.
+
+    Only a pending call that needs more than one approval has something to
+    say: for any other call the result is ``(0, [])``.
+
+    Args:
+        call: The call.
+        reader: The person who reads the page, whose own name is followed by
+            "(you)".
+
+    Returns:
+        The number of approvals that the call needs, and the name of each
+        person whose acceptance counts for its current fingerprint, in the
+        order of their acceptance.
+    """
+    if call.status != CallStatus.PENDING or call.approvals_needed < 2:
+        return 0, []
+    decisions = call.decisions.select_related("decided_by")
+    names = _approver_names(decisions, call.compute_fingerprint(), reader)
+    return call.approvals_needed, names
 
 
 def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
@@ -564,8 +586,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     agent_tools, tool_outside_list = _agent_tools(call)
     contact = call.agent.contact
     entry = _waiting_entry(call) if pending else None
-    several = pending and call.approvals_needed > 1
-    approvers = _approvers_text(call, reader) if several else []
+    approvals_needed, approvers = approval_state(call, reader)
     return DecisionView(
         sends_data_out=call.tool is None or call.tool.sends_data_out,
         why_it_waits=_why_it_waits(entry),
@@ -596,6 +617,6 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         tool_removed=call.tool_id is None,
         deciding_groups=_deciding_groups(call),
         earlier_refusals=_earlier_refusals(call, reader),
-        approvals_needed=call.approvals_needed if several else 0,
+        approvals_needed=approvals_needed,
         approvers=approvers,
     )

@@ -1,6 +1,6 @@
 """The decision of a person on a call that waits."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
@@ -52,6 +52,8 @@ def acceptance_refusal(call: Call, computed: str) -> str | None:
 def approval_filter(fingerprint: str) -> Q:
     """Return the condition that makes an acceptance count as an approval.
 
+    ``is_approval()`` is the same condition for a decision in memory.
+
     An acceptance counts when a person made it and its fingerprint is
     ``fingerprint``, the one of the call now: the acceptance of an earlier
     version of the call, or by a rule, counts for none. This is the one
@@ -65,9 +67,41 @@ def approval_filter(fingerprint: str) -> Q:
     )
 
 
+def is_approval(decision: Decision, fingerprint: str) -> bool:
+    """Return whether the acceptance counts as an approval, in memory.
+
+    It is the Python form of ``approval_filter()``, for decisions that a page
+    already loaded: the same three conditions, so the two read the same
+    persons.
+    """
+    return (
+        decision.outcome == Decision.Outcome.ACCEPTED
+        and decision.fingerprint == fingerprint
+        and decision.decided_by_id is not None
+    )
+
+
 def approvals_of(call: Call, fingerprint: str) -> QuerySet[Decision]:
     """Return the acceptances that count as approvals of the call, in order."""
     return call.decisions.filter(approval_filter(fingerprint))
+
+
+def approvals_of_calls(fingerprints: Mapping[int, str]) -> QuerySet[Decision]:
+    """Return the approvals of several calls, each with its own fingerprint.
+
+    One queryset reads them all: for each call, the decisions of
+    ``approval_filter()`` with the fingerprint that ``fingerprints`` gives it.
+
+    Args:
+        fingerprints: The fingerprint to use for each call, by call pk. With
+            no call, the result is empty.
+    """
+    wanted = Q()
+    for pk, fingerprint in fingerprints.items():
+        wanted |= Q(call_id=pk) & approval_filter(fingerprint)
+    if not wanted:
+        return Decision.objects.none()
+    return Decision.objects.filter(wanted)
 
 
 def approvers_of(call: Call, fingerprint: str) -> set[int]:
@@ -75,7 +109,7 @@ def approvers_of(call: Call, fingerprint: str) -> set[int]:
     return set(approvals_of(call, fingerprint).values_list("decided_by_id", flat=True))
 
 
-def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[str]:
+def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[int]:
     """Return the pks of the calls that wait for more acceptances after the user's.
 
     A call is in the set when it needs several approvals and the user holds one
@@ -88,16 +122,15 @@ def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[str]:
         user: The person.
         calls: The pending calls to look at.
     """
-    wanted = Q()
-    for call in calls:
-        if call.approvals_needed > 1:
-            wanted |= Q(call_id=call.pk) & approval_filter(call.compute_fingerprint())
-    if not wanted:
-        return set()
+    fingerprints = {
+        call.pk: call.compute_fingerprint()
+        for call in calls
+        if call.approvals_needed > 1
+    }
     return set(
-        Decision.objects.filter(wanted, decided_by=user).values_list(
-            "call_id", flat=True
-        )
+        approvals_of_calls(fingerprints)
+        .filter(decided_by=user)
+        .values_list("call_id", flat=True)
     )
 
 

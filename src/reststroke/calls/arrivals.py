@@ -11,7 +11,7 @@ from django.db import connection, transaction
 from django.db.models import Count, F, Q
 from django.utils import timezone
 
-from reststroke.calls.decisions import approval_filter
+from reststroke.calls.decisions import approvals_of_calls
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -724,11 +724,8 @@ def _unlisted_acceptors(coarse: dict[int, tuple[Call, AuditEntry]]) -> set[int]:
     }
     if not asked:
         return set()
-    condition = Q()
-    for pk, fingerprint in asked.items():
-        condition |= Q(call=pk) & approval_filter(fingerprint)
     rows = (
-        Decision.objects.filter(condition)
+        approvals_of_calls(asked)
         .annotate(acceptor=F("decided_by"), agent=F("call__agent"))
         .annotate(listed=Agent.list_names("agent", "acceptor"))
         .values_list("call_id", "listed")

@@ -1,8 +1,6 @@
 from datetime import timedelta
 
 import pytest
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from inbox_calls import accepted_by
 from inbox_helpers import arrive, url
@@ -68,10 +66,11 @@ def listed_for(user):
 def test_after_the_first_acceptance_the_inbox_hides_the_accept_from_that_person_only(
     call, first, second
 ):
+    other = arrive_needing(2)
     accepted_by(call, first)
 
-    assert listed_for(first) == []
-    assert listed_for(second) == [call.pk]
+    assert listed_for(first) == [other.pk]
+    assert listed_for(second) == [call.pk, other.pk]
 
     mine = page_of(first, call)
     assert "Approvals: 1 of 2" in mine
@@ -86,14 +85,10 @@ def test_after_the_first_acceptance_the_inbox_hides_the_accept_from_that_person_
     assert url("accept", call) in theirs
 
 
-def test_a_call_that_needs_one_approval_shows_no_approvals_and_stays_listed(
-    tool, first, second
-):
+def test_a_call_that_needs_one_approval_shows_no_approvals(tool, first):
     make_known(tool, call_right=False)
-    one = arrive()
 
-    assert "Approvals" not in page_of(first, one)
-    assert listed_for(first) == [one.pk]
+    assert "Approvals" not in page_of(first, arrive())
 
 
 def test_the_list_keeps_a_call_for_a_person_whose_acceptance_is_of_an_earlier_version(
@@ -103,21 +98,6 @@ def test_the_list_keeps_a_call_for_a_person_whose_acceptance_is_of_an_earlier_ve
     Call.objects.filter(pk=call.pk).update(requester_message="changed")
 
     assert listed_for(first) == [call.pk]
-
-
-def test_the_queries_of_the_list_do_not_grow_with_the_calls_that_need_several(
-    call, first
-):
-    def count():
-        with CaptureQueriesContext(connection) as queries:
-            listed_for(first)
-        return len(queries)
-
-    one = count()
-    for _ in range(4):
-        arrive_needing(3)
-
-    assert count() == one
 
 
 def test_the_accepted_call_names_each_person_who_accepted(call, first, second):

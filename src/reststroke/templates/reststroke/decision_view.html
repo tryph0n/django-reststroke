@@ -12,10 +12,7 @@
   {% if decision_view.approvals_needed %}
   <li>
     <h2>{% translate "Approvals" %}</h2>
-    <p>{% blocktranslate with done=decision_view.approvers|length needed=decision_view.approvals_needed %}Approvals: {{ done }} of {{ needed }}{% endblocktranslate %}</p>
-    {% if decision_view.approvers %}
-    <p>{% blocktranslate with names=decision_view.approvers|join:", " %}Accepted by: {{ names }}{% endblocktranslate %}</p>
-    {% endif %}
+    {% include "reststroke/approvals.html" with needed=decision_view.approvals_needed approvers=decision_view.approvers %}
   </li>
   {% endif %}
   {% if decision_view.why_it_waits %}

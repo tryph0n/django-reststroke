@@ -135,6 +135,10 @@ def test_a_refusal_after_an_acceptance_refuses_the_call_and_sends_the_signal(
     assert call.status == CallStatus.REFUSED
     assert len(got) == 1
     assert got[0]["call_id"] == str(call.pk)
+    assert list(Decision.objects.values_list("decided_by", "outcome")) == [
+        (first.pk, ACCEPTED),
+        (second.pk, REFUSED),
+    ]
 
 
 def a_rule_acceptance(call, first):
