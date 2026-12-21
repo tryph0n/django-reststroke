@@ -127,7 +127,7 @@ With the first choice, the `login` route above needs its URL name, because `LOGI
 
 The inbox shows the button "Sign out" only when a URL is named `logout` ([`base.html`](https://github.com/tryph0n/django-reststroke/blob/a2c794d4fe7564e873d6b589f370e2396b43d886/src/reststroke/templates/reststroke/base.html#L21-L27)): the second `accounts/` route above gives it.
 
-The inbox pages also need `django.contrib.staticfiles` in `INSTALLED_APPS`, because they load the style sheet `reststroke/reststroke.css` with the `static` tag. In production, run `collectstatic`. The sheet works with `ManifestStaticFilesStorage` ([Django, `ManifestStaticFilesStorage`](https://docs.djangoproject.com/en/6.1/ref/contrib/staticfiles/#manifeststaticfilesstorage)), because it has no `url()` and no `@import`.
+The inbox pages also need `django.contrib.staticfiles` in `INSTALLED_APPS`, because they load the style sheet `reststroke/reststroke.css` and the script `reststroke/refresh.js` with the `static` tag. In production, run `collectstatic`, also after each upgrade of reststroke. The two files work with `ManifestStaticFilesStorage` ([Django, `ManifestStaticFilesStorage`](https://docs.djangoproject.com/en/6.1/ref/contrib/staticfiles/#manifeststaticfilesstorage)), because the sheet has no `url()` and no `@import`, and the script has no `import`.
 
 ## 4. Create the tables
 
