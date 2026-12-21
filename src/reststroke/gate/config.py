@@ -63,14 +63,17 @@ is a host name with no ``*``, ``?``, ``[`` or space, because the check reads
 each entry as a pattern; it is not empty and does not start with ``:``. Write an IPv6
 address without brackets. Each table of ``servers`` is one tool server: its name, the
 URL of its MCP endpoint and the file that holds its key, and an optional
-``tool_time_limit``. ``tool_time_limit`` is the limit in seconds of each operation toward
-that tool server (the list of its tools, and a forward of a call), a finite number
+``tool_time_limit``. ``tool_time_limit`` is the limit in seconds of each request toward
+that tool server (the connect, each list of its tools, also the one that the gate
+runs to find a called tool, and the call), a finite number
 above 0 with the same bad values as ``time_limit``; a bad value stops the gate at
 start. With none, the defaults of FastMCP apply (30 s to connect, 300 s to read), so
 that a long tool call is not cut by a new default. At the end of the limit during a
 forward, the agent gets ``forward_failed``, the gate reports no outcome and does not
 send the call again, because the call may have run. During the list, the tool
-server stays closed, as for any failure of the list. A relative
+server stays closed, as for any failure of the list. When the tool server does
+not answer the close of the session either, FastMCP waits up to 5 s more
+(``client_disconnect_timeout``). A relative
 ``key_file`` or ``reststroke_key_file`` is relative to the directory of the
 config file. The key is the content of the file without the final newline. A
 missing or empty file, a file that is not valid UTF-8 and a key that holds a
