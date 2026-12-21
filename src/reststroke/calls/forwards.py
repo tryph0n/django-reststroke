@@ -27,36 +27,32 @@ from reststroke.utils.declaration import check_arguments
 def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]]:
     """Return the code that bars the forward of the accepted call, and the facts.
 
-    The checks run in this order: the list of the agent still names the
-    requester (``REQUESTER_LEFT_LIST``), the tool still exists
-    (``TOOL_REMOVED``), the arguments still match its declaration
-    (``DECLARATION_CHANGED``), the requester is active (``INACTIVE_REQUESTER``),
-    the requester of a call that is not above their rights can still make calls
-    to the tool (``REQUESTER_RIGHT_LOST``), each person who accepted can still
-    decide the call (``decision_refusal()``, in the order of their decisions), a
-    call that a rule accepted goes to a tool that a person reviewed (``TOOL_TO_REVIEW``, #292), and last the
-    requester can still see each target (``target_refusal()``). The list comes
-    first, as at the arrival, so the answer for a requester whom the list no
-    longer names depends on no other check. It catches a change of the list that
-    ``reststroke.agent_lists`` did not refuse: a write that skips its signals,
-    or a race with an arrival (#267). The tool and the declaration come next,
-    because the other checks need them. The review check applies only to a call
-    that a rule accepted, because a person who accepted decided that call, and
-    the review guards only the "accept" rules (#187). It refuses the call and
-    does not make it wait again: a call that a rule accepted has no deadline,
-    and a call that waits again gets one, which the fingerprint covers, so a
-    person could refuse it but not accept it. The function of the host runs
-    last, only when all the rights hold. Each check reads the database: no
-    cache.
+    The checks run in this order: the list of the agent still names the requester
+    (``REQUESTER_LEFT_LIST``), the tool still exists (``TOOL_REMOVED``), the arguments
+    still match its declaration (``DECLARATION_CHANGED``), the requester is active
+    (``INACTIVE_REQUESTER``), the requester of a call that is not above their rights can
+    still make calls to the tool (``REQUESTER_RIGHT_LOST``), each person who accepted
+    can still decide the call (``decision_refusal()``, in the order of their decisions),
+    a call that a rule accepted goes to a tool that a person reviewed
+    (``TOOL_TO_REVIEW``, #292), and last the requester can still see each target
+    (``target_refusal()``). The list comes first, as at the arrival, so the answer for a
+    requester whom the list no longer names depends on no other check. It catches a
+    change of the list that ``reststroke.agent_lists`` did not refuse: a write that
+    skips its signals, or a race with an arrival (#267). The tool and the declaration
+    come next, because the other checks need them. The review check applies only to a
+    call that a rule accepted, because a person who accepted decided that call, and the
+    review guards only the "accept" rules (#187). It refuses the call and does not make
+    it wait again: a call that a rule accepted has no deadline, and a call that waits
+    again gets one, which the fingerprint covers, so a person could refuse it but not
+    accept it. The function of the host runs last, only when all the rights hold. Each
+    check reads the database: no cache.
 
-    When all the rights hold, the code is None and the list holds the facts
-    that the audit keeps about them (#44): the fact of ``call_right_and_fact()``
-    for the requester of a call that is not above their rights, the fact of
-    ``decision_fact()`` for each person who accepted, in the order of their
-    decisions, then the fact of
-    ``target_fact()`` for the requester. The fact of the requester's right
-    comes from the reads of the check of this right. When a right does not
-    hold, the list is empty.
+    When all the rights hold, the code is None and the list holds the facts that the
+    audit keeps about them (#44): the fact of ``call_right_and_fact()`` for the
+    requester of a call that is not above their rights, the fact of ``decision_fact()``
+    for each person who accepted, in the order of their decisions, then the fact of
+    ``target_fact()`` for the requester. The fact of the requester's right comes from
+    the reads of the check of this right. When a right does not hold, the list is empty.
     """
     # Reads the agent row and the rows of its list, and locks none of them: the
     # forward holds only the lock of the call, the last in the lock order.
@@ -98,20 +94,19 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
 
     Return the call and whether this forward passed it to its tool.
 
-    The call is read under a row lock, so of two forwards at the same time only
-    one passes. An accepted call whose fingerprint, computed again, is the
-    fingerprint of its last accepted decision has its rights checked again
-    (``_rights_check()``), for each person who accepted with that fingerprint.
-    It becomes FORWARDED when they hold, with one more audit entry for each fact
-    that the check gives (#44), and REFUSED with an audit entry that has the reason code when they do not. No rule and
-    no person decides this refusal, so it has no decision, as a refusal at
-    entry. An accepted call that differs waits again (PENDING) with an audit
-    entry that has a reason code and the fingerprint that the forward compared.
-    If it has no deadline, because a rule accepted it at arrival, it gets one in
-    the same step, from its arrival time as at arrival (#211). The stored
-    fingerprint stays the fingerprint of the arrival, so a person can refuse the
-    call but not accept it. A call in another status is not changed and gets no
-    entry.
+    The call is read under a row lock, so of two forwards at the same time only one
+    passes. An accepted call whose fingerprint, computed again, is the fingerprint of
+    its last accepted decision has its rights checked again (``_rights_check()``), for
+    each person who accepted with that fingerprint. It becomes FORWARDED when they hold,
+    with one more audit entry for each fact that the check gives (#44), and REFUSED with
+    an audit entry that has the reason code when they do not. No rule and no person
+    decides this refusal, so it has no decision, as a refusal at entry. An accepted call
+    that differs waits again (PENDING) with an audit entry that has a reason code and
+    the fingerprint that the forward compared. If it has no deadline, because a rule
+    accepted it at arrival, it gets one in the same step, from its arrival time as at
+    arrival (#211). The stored fingerprint stays the fingerprint of the arrival, so a
+    person can refuse the call but not accept it. A call in another status is not
+    changed and gets no entry.
 
     ``Call.DoesNotExist`` or ``ValueError`` tells that no call has this
     identifier.

@@ -338,8 +338,9 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     that the page shows, then the pk of the call, newest first. The reason is
     the one that the gate gets (``refusals_of()``). It runs three queries, then
     what ``call_visibility`` reads once, then one query for the lists of the
-    agents when a refusal has a code about a person, whatever the number of
-    refusals.
+    agents when a refusal has a code about a person, and one more for the lists
+    of the persons who accepted when a refusal has ``no_right_to_decide``,
+    whatever the number of refusals.
     """
     calls = (
         Call.objects.filter(

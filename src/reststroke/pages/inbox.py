@@ -652,11 +652,12 @@ class NamedCall:
 def named_list(request: HttpRequest) -> HttpResponse:
     """List the calls that name the logged-in person as the requester.
 
-    Newest first. The rows hold no link: a requester may not open the decision
-    page of a call that they cannot decide. The decisions and the audit entries
-    of the page are loaded at once, and ``refusals_of()`` reads the lists of the
-    agents for all the rows in one query, so the number of queries does not
-    grow with the number of rows.
+    Newest first. The rows hold no link: a requester may not open the decision page of a
+    call that they cannot decide. The decisions and the audit entries of the page are
+    loaded at once, and ``refusals_of()`` reads the lists of the agents for all the rows
+    in one query, and the lists of the persons who accepted in one more when a row has
+    ``no_right_to_decide``, so the number of queries does not grow with the number of
+    rows.
 
     Args:
         request: The request of a logged-in person. ``page`` gives the page of

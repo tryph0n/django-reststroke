@@ -758,10 +758,10 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
     key whose list no longer names the person learns nothing more about them
     (#510).
 
-    It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a
-    caller that prefetches them for many calls adds no query per call. The
-    lists of the calls with a code of ``COARSE_CODES`` are read in one query, and the lists of the persons who accepted in one more
-    query when a call has ``NO_RIGHT_TO_DECIDE``.
+    It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a caller that
+    prefetches them for many calls adds no query per call. The lists of the calls with a
+    code of ``COARSE_CODES`` are read in one query, and the lists of the persons who
+    accepted in one more query when a call has ``NO_RIGHT_TO_DECIDE``.
 
     Args:
         calls: Calls in any status, such as a page of a list; the calls that
