@@ -1,12 +1,13 @@
 """The rules in force of the tools, and what they ask now of a stored call."""
 
 from collections.abc import Collection, Sequence
+from datetime import date
 
 from django.db.models import Q
 from django.utils import timezone
 
-from reststroke.models import Call, Rule, RuleText
-from reststroke.rules.evaluation import Requirements, call_requirements
+from reststroke.models import Call, Rule
+from reststroke.rules.evaluation import Requirements, call_requirements, rule_decides
 from reststroke.utils.days import day_of
 
 
@@ -72,16 +73,18 @@ def requirements_now(call: Call, rules: Sequence[Rule] | None = None) -> Require
     return found if found.level > call.level else Requirements(call.level, None)
 
 
-def levels_given(rules: Sequence[Rule]) -> list[int]:
+def levels_given(rules: Sequence[Rule], today: date) -> list[int]:
     """Return the sensitivity levels that the rules in force give, lowest first (#673).
 
     A rule gives a level when its text in force is "ask", active, with a level
-    above 0 (``RuleText.asks_with_a_level()``): a rule in observation gives
-    none, and a text that waits is not in force. Dates are not read: the
-    reader sees the levels that the rules of the tool can give.
+    above 0 (``RuleText.asks_with_a_level()``) and it decides on ``today``
+    (``rule_decides()``, as ``call_requirements()`` reads it): a rule in
+    observation, an ended rule and a rule not yet started give none, and a text
+    that waits is not in force.
 
     Args:
         rules: The rules in force of one tool (``rules_in_force()``).
+        today: The day, as ``requirements_now()`` takes it.
 
     Returns:
         Each level once.
@@ -90,7 +93,6 @@ def levels_given(rules: Sequence[Rule]) -> list[int]:
         {
             rule.in_force.level
             for rule in rules
-            if rule.in_force.mode == RuleText.Mode.ACTIVE
-            and rule.in_force.asks_with_a_level()
+            if rule.in_force.asks_with_a_level() and rule_decides(rule, today)
         }
     )

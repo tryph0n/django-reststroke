@@ -145,7 +145,8 @@ def _in_dates(rule: Rule, today: date) -> bool:
     return rule.in_force.dates_state(today) is None
 
 
-def _decides(rule: Rule, today: date) -> bool:
+def rule_decides(rule: Rule, today: date) -> bool:
+    """Return whether the rule in force decides on ``today``: active, within its dates."""
     return rule.in_force.mode == Rule.Mode.ACTIVE and _in_dates(rule, today)
 
 
@@ -179,7 +180,7 @@ def call_requirements(
         if (
             text.asks_with_a_level()
             and text.level > found.level
-            and _decides(rule, today)
+            and rule_decides(rule, today)
             and _result(rule, arguments) != _Result.NO_MATCH
         ):
             found = Requirements(text.level, rule)
@@ -261,7 +262,7 @@ def evaluate_rules(
     rule passes it (#668). No database access.
     """
     results = [
-        (rule, _result(rule, arguments)) for rule in rules if _decides(rule, today)
+        (rule, _result(rule, arguments)) for rule in rules if rule_decides(rule, today)
     ]
 
     def first(effect: str | None, result: str) -> Rule | None:

@@ -47,6 +47,7 @@ from reststroke.rules.activations import (
 from reststroke.rules.personal import may_remove_personal_rule
 from reststroke.rules.weakening import weaker_fields
 from reststroke.utils.characters import show_hidden
+from reststroke.utils.days import day_of
 
 _ACTIVATION_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on the tool of this rule."),
@@ -414,6 +415,7 @@ class RuleAdmin(admin.ModelAdmin):
             "superuser_needed": bool(weaker) and not request.user.is_superuser,
             "only_a_superuser_decides": waiting.mode == RuleText.Mode.ACTIVE
             and waiting.asks_with_a_level()
+            and waiting.dates_state(day_of(timezone.now())) != RuleText.ENDED
             and only_a_superuser_decides(rule.tool, waiting.level),
         }
         return TemplateResponse(request, "admin/reststroke/rule/activate.html", context)

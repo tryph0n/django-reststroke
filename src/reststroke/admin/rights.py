@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.db import models, transaction
 from django.forms import ModelForm
 from django.http import HttpRequest
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import LockedChangeAdmin, _ReadOnlyAdmin
@@ -21,6 +22,7 @@ from reststroke.models import (
 )
 from reststroke.right_entries import acting_as, record_right, recorded_values
 from reststroke.rules.in_force import levels_given, rules_in_force
+from reststroke.utils.days import day_of
 
 
 class _RecordedRightAdmin(LockedChangeAdmin):
@@ -92,9 +94,12 @@ class DecisionRightAdmin(_RecordedRightAdmin):
         """Say which levels the rules in force on the tool of the right give (#673).
 
         So that the person who raises a right sees which calls it opens. A
-        notice only: the check of a decision reads the rules of the moment.
+        notice only: the check of a decision reads the rules of the moment. A rule
+        that has ended or not yet started is not counted, as for a call.
         """
-        levels = levels_given(rules_in_force([right.tool_id])[right.tool_id])
+        levels = levels_given(
+            rules_in_force([right.tool_id])[right.tool_id], day_of(timezone.now())
+        )
         if not levels:
             return str(_("No rule in force on this tool gives a level."))
         return ", ".join(str(level) for level in levels)

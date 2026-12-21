@@ -313,10 +313,9 @@ def covering_rights(
 ) -> QuerySet[DecisionRight]:
     """Return the rights to decide that cover the call: its tool and its level (#671).
 
-    The level is
-    the one of ``requirements_now()``: the larger of the stored level and of the
-    level that the rules in force give now. A call whose tool was removed has
-    none.
+    The level is the one of ``requirements_now()``: the larger of the stored
+    level and of the level that the rules in force give now. A call whose tool
+    was removed has none.
 
     Args:
         call: The call, as stored.
