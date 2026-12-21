@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 14:25+0000\n"
+"POT-Creation-Date: 2026-12-21 15:14+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1026,6 +1026,14 @@ msgid "%(name)s (you)"
 msgstr "%(name)s (vous)"
 
 #, python-format
+msgid "Approvals: %(done)s of %(needed)s"
+msgstr "Approbations : %(done)s sur %(needed)s"
+
+#, python-format
+msgid "Accepted by: %(names)s"
+msgstr "Accepté par : %(names)s"
+
+#, python-format
 msgid "The agent %(name)s is stopped. Its open calls are refused."
 msgstr "L’agent %(name)s est arrêté. Ses appels ouverts sont refusés."
 
@@ -1239,14 +1247,6 @@ msgid ""
 msgstr ""
 "Le contenu de cet appel a changé depuis l’affichage de la page. Relisez-le "
 "avant de décider."
-
-#, python-format
-msgid "Approvals: %(done)s of %(needed)s"
-msgstr "Approbations : %(done)s sur %(needed)s"
-
-#, python-format
-msgid "Accepted by: %(names)s"
-msgstr "Accepté par : %(names)s"
 
 #, python-format
 msgid "Status: %(status)s."

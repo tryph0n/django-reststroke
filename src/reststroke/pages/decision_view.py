@@ -578,6 +578,22 @@ def approval_state(call: Call, reader: AbstractUser) -> tuple[int, list[str]]:
     return call.required_approvals, names
 
 
+def approval_lines(needed: int, approvers: list[str]) -> list[str]:
+    """Return the sentences on the approvals of a call: the count, then the names.
+
+    Args:
+        needed: The number of approvals that the call needs, not 0.
+        approvers: The names of the persons whose acceptance counts
+            (``approval_state()``). With none, there is no sentence on names.
+    """
+    count = {"done": len(approvers), "needed": needed}
+    lines = [gettext("Approvals: %(done)s of %(needed)s") % count]
+    if approvers:
+        names = ", ".join(approvers)
+        lines.append(gettext("Accepted by: %(names)s") % {"names": names})
+    return lines
+
+
 def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     """Return the content of the decision view of a call.
 

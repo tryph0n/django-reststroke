@@ -18,6 +18,7 @@ from reststroke.models import Call, Decision
 from reststroke.pages.decision_messages import DECISION_MESSAGES
 from reststroke.pages.decision_view import (
     DecisionView,
+    approval_lines,
     approval_state,
     closing_decision,
     deciders_text,
@@ -113,14 +114,7 @@ def _changes(
             lines.append(str(DECISION_MESSAGES[blocker]))
     needed, approvers = approval_state(call, reader)
     if needed and shown.get("approvals") != _approvals_text(needed, approvers):
-        lines.append(
-            gettext("Approvals: %(done)s of %(needed)s")
-            % {"done": len(approvers), "needed": needed}
-        )
-        if approvers:
-            lines.append(
-                gettext("Accepted by: %(names)s") % {"names": ", ".join(approvers)}
-            )
+        lines += approval_lines(needed, approvers)
     return lines, decisions
 
 
