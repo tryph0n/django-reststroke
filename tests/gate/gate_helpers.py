@@ -81,14 +81,14 @@ AT_DEADLINE = datetime(2100, 1, 1, tzinfo=UTC)
 EXPIRED = {"answer": "no", "error": "call_expired"}
 
 
-def make_config(url, docs, web, time_limit=5.0, **options):
+def make_config(url, docs, web, time_limit=5.0, docs_limit=None, **options):
     return GateConfig(
         reststroke_url=url,
         reststroke_key=GATE_KEY,
         handle_secret=HANDLE_SECRET,
         time_limit=time_limit,
         servers=(
-            ToolServer("docs", docs.url, DOCS_KEY),
+            ToolServer("docs", docs.url, DOCS_KEY, docs_limit),
             ToolServer("web", web.url, WEB_KEY),
         ),
         **options,
