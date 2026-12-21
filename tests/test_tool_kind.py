@@ -44,7 +44,7 @@ def _filter_block(page):
 
 
 def _set_kind(client, tool, kind):
-    data = {"arguments": "{}", "kind": kind.pk if kind else ""}
+    data = {"arguments": "{}", "approvals_needed": 1, "kind": kind.pk if kind else ""}
     return client.post(_tool_url("change", tool.pk), data)
 
 

@@ -30,7 +30,7 @@ def search_tool():
 
 def change_in_admin(client, tool, declaration, mark):
     """Post a new declaration and mark for ``tool`` to its admin change page."""
-    data = {"arguments": json.dumps(declaration)}
+    data = {"arguments": json.dumps(declaration), "approvals_needed": 1}
     if mark:
         data["sends_data_out"] = "on"
     url = reverse("admin:reststroke_tool_change", args=[tool.pk])

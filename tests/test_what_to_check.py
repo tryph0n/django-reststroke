@@ -97,7 +97,12 @@ def test_a_call_whose_tool_was_removed_has_no_text_of_the_tool_and_keeps_its_kin
 
 
 def tool_form(tool, **fields):
-    return {"arguments": "{}", "sends_data_out": "", **fields}
+    return {
+        "arguments": "{}",
+        "approvals_needed": 1,
+        "sends_data_out": "",
+        **fields,
+    }
 
 
 def test_a_writer_changes_the_text_of_a_reviewed_tool_and_it_stays_reviewed(client):

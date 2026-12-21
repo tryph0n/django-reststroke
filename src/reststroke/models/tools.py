@@ -2,6 +2,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -67,6 +68,10 @@ class Tool(models.Model):
     a change back to a reviewed value. While it is to review, no "accept" rule
     applies to it (#187).
 
+    ``approvals_needed`` is the number of distinct persons who must accept a call
+    to the tool, 1 by default (#599). A tool that needs more than one never lets
+    an "accept" rule pass a call: persons decide it.
+
     The optional ``kind`` says what kind of work the tool does; a tool with none
     has "no kind". It is for display and grouping (#446): a change of the kind
     does not make the tool to review, because the kind is no part of the
@@ -91,6 +96,20 @@ class Tool(models.Model):
         help_text=_(
             'A call to a marked tool never passes by an "accept" rule: a person '
             'decides it, unless a "refuse" rule refuses it.'
+        ),
+    )
+    # The number of distinct persons who must accept a call to the tool (#599).
+    # The arrival copies it onto the call; ``Call.required_approvals`` reads the
+    # larger of the two.
+    approvals_needed = models.PositiveSmallIntegerField(
+        _("approvals needed"),
+        default=1,
+        validators=[MinValueValidator(1)],
+        help_text=_(
+            "The number of different persons who must accept a call to this tool "
+            'before it is forwarded. An "accept" rule does not pass a call to a '
+            "tool that needs more than one: persons decide it. Only a superuser "
+            "can lower the number."
         ),
     )
     kind = models.ForeignKey(
@@ -132,6 +151,10 @@ class Tool(models.Model):
             models.UniqueConstraint(
                 fields=("server", "name"),
                 name="reststroke_one_tool_per_server_and_name",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(approvals_needed__gte=1),
+                name="reststroke_tool_approvals_needed_at_least_one",
             ),
         )
         ordering = ("created_at", "pk")
@@ -234,6 +257,43 @@ class ToolMarkEntry(_AppendOnlyModel):
         ordering = ("created_at", "pk")
         verbose_name = _("tool mark entry")
         verbose_name_plural = _("tool mark entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class ToolApprovalsEntry(_AppendOnlyModel):
+    """An entry that records who set the number of approvals of a tool (#599).
+
+    Entries are only added: the model refuses a change and a deletion. It is the
+    record of ``ToolMarkEntry`` for ``Tool.approvals_needed``: the entry copies
+    the names of the tool, so it stays readable when the tool is deleted (the
+    tool link empties), and PROTECT keeps the entries when a user is deleted.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="approvals_entries",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_tool_approvals_entries",
+        verbose_name=_("actor"),
+    )
+    # The new number of approvals.
+    approvals_needed = models.PositiveSmallIntegerField(_("approvals needed"))
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool approvals entry")
+        verbose_name_plural = _("tool approvals entries")
 
     def __str__(self) -> str:
         return f"#{self.pk}"

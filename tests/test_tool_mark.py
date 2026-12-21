@@ -33,6 +33,7 @@ def _post(client, tool, mark, **changes):
         "server": tool.server,
         "name": tool.name,
         "arguments": "{}",
+        "approvals_needed": 1,
         **changes,
     }
     if mark:
