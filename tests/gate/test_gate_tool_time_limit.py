@@ -6,6 +6,7 @@ from fastmcp import Client
 from gate_helpers import (
     ARGUMENTS,
     DOCS_KEY,
+    FORWARD_FAILED,
     META,
     YES,
     agent_text,
@@ -19,7 +20,6 @@ from gate_helpers import (
 from reststroke.gate.config import ToolServer
 from reststroke.gate.server import build_gate, tool_client
 
-FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
 HANG = 4
 
 

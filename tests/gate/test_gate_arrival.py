@@ -14,10 +14,8 @@ from gate_helpers import (
     DEADLINE,
     DOCS_KEY,
     FIELDS,
-    KEY_META,
     META,
     PENDING,
-    RECORDED,
     REFUSAL,
     WEB_KEY,
     YES,
@@ -34,7 +32,7 @@ from gate_keys import GATE_KEY, HANDLE_SECRET_FILE
 from gate_servers import closed_port
 from tools import person
 
-from reststroke.gate.server import META_PREFIX, PENDING_NEXT, REQUESTER_KEY, build_gate
+from reststroke.gate.server import META_PREFIX, PENDING_NEXT, build_gate
 from reststroke.models import Call, Tool
 
 
@@ -107,35 +105,6 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
     }
     assert [call["arguments"] for call in docs.calls] == [arguments]
     assert web.calls == []
-
-
-AGENT_META = {
-    "com.example/vendor": "vendor-7f3a",
-    "io.modelcontextprotocol/logLevel": "debug",
-    "traceparent": "00-4bf92f3577b34da6a3c259e1e9bd6e53-00f067aa0c3b2d1c-01",
-    "tracestate": "vendor=7f3a",
-}
-
-
-@pytest.mark.parametrize("moment", ["arrival", "come_back"])
-def test_no_meta_value_of_the_agent_reaches_the_tool(stub, docs, web, moment):
-    arguments = {"query": "a", "limit": 3}
-    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
-    stub.set_route("GET", "/calls/42/", 200, accepted("docs_search", arguments))
-    stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    session = Session(make_config(stub.url, docs, web))
-
-    if moment == "arrival":
-        session.call("docs_search", arguments, {**META, **AGENT_META})
-    else:
-        handle = pending_handle(session.call("docs_search", arguments, META))
-        session.come_back(handle, {**KEY_META, **AGENT_META})
-
-    recorded = docs.calls[0]
-    link_meta = dict(recorded["meta"])
-    link_meta.pop("progressToken", None)
-    assert link_meta == {REQUESTER_KEY: RECORDED}
-    assert recorded["arguments"] == arguments
 
 
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])

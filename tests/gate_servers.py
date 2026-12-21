@@ -346,7 +346,9 @@ class RawToolServer:
     a made-up ``resultType``), ``no_type`` (a result with no ``resultType``,
     also on a 2026-07-28 link), ``drop`` (it closes the connection with no
     answer), ``sse_drop`` (a stream with one empty event, then the connection
-    closes) and ``structured`` (a result that breaks its output schema).
+    closes), ``structured`` (a result that breaks its output schema),
+    ``redirect`` (a 307 to ``/moved``, which is a 307 to itself) and ``notify``
+    (a stream with a ``tools/list_changed`` notice, then the result).
 
     ``calls`` holds each ``tools/call``: the tool name, its arguments, the keys
     of its ``_meta`` with their values, the request headers and the whole
@@ -460,6 +462,29 @@ class RawToolServer:
                     self.wfile.write(b"id: ev-1\nretry: 10\ndata: \n\n")
                     self.wfile.flush()
                     self.close_connection = True
+                elif name == "redirect":
+                    self.send_response(307)
+                    self.send_header("Location", "/moved")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                elif name == "notify":
+                    notice = {
+                        "jsonrpc": "2.0",
+                        "method": "notifications/tools/list_changed",
+                    }
+                    answer = {
+                        "jsonrpc": "2.0",
+                        "id": message["id"],
+                        "result": {**text, **final},
+                    }
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    for event in (notice, answer):
+                        self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+                    self.wfile.flush()
+                    self.close_connection = True
                 elif name == "structured":
                     self.result(
                         message, {**text, "structuredContent": {"n": "x"}, **final}
@@ -486,4 +511,13 @@ class RawToolServer:
         self.thread.join()
 
 
-RAW_TOOLS = ("search", "made_up", "no_type", "drop", "sse_drop", "structured")
+RAW_TOOLS = (
+    "search",
+    "made_up",
+    "no_type",
+    "drop",
+    "sse_drop",
+    "structured",
+    "redirect",
+    "notify",
+)

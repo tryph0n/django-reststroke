@@ -28,6 +28,8 @@ WEB_KEY = "web-key-7f3a"
 
 REFUSAL = {"answer": "no", "error": "no_answer"}
 
+FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
+
 
 FIELDS = {
     "agent_key": agent_key("assistant"),
@@ -61,11 +63,11 @@ YES = {"call": "42", "answer": "yes", "requester": RECORDED}
 
 def accepted(tool="docs_search", arguments=ARGUMENTS, requester=FIELDS["requester"]):
     """Return the later answer "yes" of an accepted call, with its stored content."""
-    server, _, name = tool.partition("_")
+    prefix, _, name = tool.partition("_")
     return {
         "call": "42",
         "answer": "yes",
-        "server": server,
+        "server": prefix,
         "tool": name,
         "arguments": arguments,
         "requester": requester,

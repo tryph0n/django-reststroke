@@ -10,6 +10,7 @@ from gate_helpers import (
     AGENTS,
     ARGUMENTS,
     DOCS_KEY,
+    FORWARD_FAILED,
     KEY_META,
     META,
     PENDING,
@@ -51,24 +52,17 @@ def test_the_tool_server_gets_protocol_2025_11_25_whatever_the_agent(
     assert set(docs.versions) == {"2025-11-25"}
 
 
-FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
-
-
-async def record_input_request(message, response_type, params, context):
-    ASKED.append(message)
-    return ElicitResult(action="decline")
-
-
-ASKED = []
-
-
 @pytest.mark.parametrize("tool", ["docs_ask_input", "docs_ask_state"])
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
 @pytest.mark.parametrize("agent", AGENTS)
 def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
     stub, docs, web, link, agent, path, tool
 ):
-    ASKED.clear()
+    asked = []
+
+    async def record_input_request(message, response_type, params, context):
+        asked.append(message)
+        return ElicitResult(action="decline")
 
     result = reach_tool(
         stub,
@@ -81,7 +75,7 @@ def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
     )
 
     assert agent_text(result) == FORWARD_FAILED
-    assert ASKED == []
+    assert asked == []
     assert [call["tool"] for call in docs.calls] == [tool.removeprefix("docs_")]
     assert not reports_to(stub)
 
@@ -187,6 +181,8 @@ def test_a_result_and_a_tool_error_reach_the_agent_with_one_outcome(
 
     assert result.is_error == is_error
     assert shown in texts(result)[0]
+    if path == "come_back":
+        assert texts(result) == [shown]
     assert [report["body"]["outcome"] for report in reports_to(stub)] == [outcome]
     assert len(docs.calls) == 1
 
@@ -215,7 +211,7 @@ def test_the_progress_of_the_tool_reaches_the_agent(stub, docs, web, link, agent
 
 AGENT_META = {
     "com.example/vendor": "vendor-7f3a",
-    "io.modelcontextprotocol/logLevel": "debug",
+    "io.modelcontextprotocol/logLevel": "critical",
     "traceparent": "00-4bf92f3577b34da6a3c259e1e9bd6e53-00f067aa0c3b2d1c-01",
     "tracestate": "vendor=7f3a",
 }
@@ -250,6 +246,7 @@ def test_the_tool_server_gets_the_requester_and_the_keys_of_the_link_only(
     assert meta[REQUESTER_KEY] == RECORDED
     if link == "2026-07-28":
         assert meta["io.modelcontextprotocol/clientCapabilities"] == {}
+        assert meta["io.modelcontextprotocol/logLevel"] == "debug"
     assert set(call["params"]) == {"name", "arguments", "_meta"}
 
 
@@ -360,7 +357,9 @@ AGENT_INPUT = {"answer": {"action": "accept", "content": {"answer": "agent-7f3a"
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
 @pytest.mark.parametrize("agent", AGENTS)
-def test_no_input_response_of_the_agent_reaches_the_tool(stub, docs, web, agent, path):
+def test_no_input_response_of_the_agent_reaches_the_tool(
+    stub, docs, web, link, agent, path
+):
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted("docs_read_input", {}))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
@@ -384,9 +383,12 @@ def test_no_input_response_of_the_agent_reaches_the_tool(stub, docs, web, agent,
     assert [call["tool"] for call in docs.calls] == ["read_input"]
 
 
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
 @pytest.mark.parametrize("agent", AGENTS)
-def test_no_notification_of_the_agent_reaches_the_tool_server(stub, docs, web, agent):
-    stub.set_route("POST", "/calls/", 201, YES)
+def test_no_notification_of_the_agent_reaches_the_tool_server(
+    stub, docs, web, link, agent, path
+):
+    stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted())
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
     notifications = [
@@ -401,7 +403,15 @@ def test_no_notification_of_the_agent_reaches_the_tool_server(stub, docs, web, a
         await client.list_tools()
         for notification in notifications:
             await client.session.send_notification(notification)
-        await client.call_tool("docs_search", ARGUMENTS, meta=META)
+        result = await client.call_tool(
+            "docs_search", ARGUMENTS, meta=META, raise_on_error=False
+        )
+        if path == "come_back":
+            await client.call_tool(
+                "reststroke-answer",
+                {"handle": pending_handle(result)},
+                meta=KEY_META,
+            )
 
     run_agent(make_config(stub.url, docs, web), agent, steps)
 
@@ -410,3 +420,41 @@ def test_no_notification_of_the_agent_reaches_the_tool_server(stub, docs, web, a
     assert not {"notifications/roots/list_changed", "notifications/progress"} & set(
         docs.methods
     )
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_a_redirect_of_the_tool_server_fails_the_forward_and_the_call_goes_out_once(
+    stub, raw, web, link, agent, path
+):
+    result = reach_tool(
+        stub, make_config(stub.url, raw, web), agent, path, "docs_redirect", {}
+    )
+
+    assert agent_text(result) == FORWARD_FAILED
+    assert [call["tool"] for call in raw.calls] == ["redirect"]
+    assert not reports_to(stub)
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_a_change_notice_of_the_tool_server_does_not_reach_the_agent(
+    stub, raw, web, link, agent, path
+):
+    seen = []
+
+    async def watch(message):
+        seen.append(repr(message))
+
+    result = reach_tool(
+        stub,
+        make_config(stub.url, raw, web),
+        agent,
+        path,
+        "docs_notify",
+        {},
+        message_handler=watch,
+    )
+
+    assert texts(result) == ["ran notify"]
+    assert not [message for message in seen if "ListChanged" in message]
