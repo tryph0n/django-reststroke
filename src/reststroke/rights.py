@@ -334,6 +334,38 @@ def rights_covering(tool_id: int | None, level: int) -> QuerySet[DecisionRight]:
     return DecisionRight.objects.filter(tool=tool_id, level__gte=level)
 
 
+def members_of(rights: QuerySet[DecisionRight]) -> QuerySet[AbstractUser]:
+    """Return the active members of the groups of the rights, each once.
+
+    A person in two of the groups comes once. A superuser is a member like
+    another: the callers that leave superusers out filter them.
+    """
+    return (
+        get_user_model()
+        ._default_manager.filter(
+            is_active=True, groups__reststroke_decision_rights__in=rights
+        )
+        .distinct()
+    )
+
+
+def persons_who_may_decide(tool_id: int | None, level: int) -> int:
+    """Return how many persons hold a right on the tool that covers the level (#675).
+
+    They are the active members of the groups of ``rights_covering()``, each
+    counted once, superusers left out: a superuser decides every call, so the
+    notice on a number of approvals does not count them as the persons that the
+    rule can rely on. It feeds a notice, not a check: the members of a group
+    change at any time.
+
+    Args:
+        tool_id: The pk of the tool; ``None`` for a removed tool has none.
+        level: The sensitivity level of the calls.
+    """
+    rights = rights_covering(tool_id, level)
+    return members_of(rights).filter(is_superuser=False).count()
+
+
 def only_a_superuser_decides(tool: Tool, level: int) -> bool:
     """Return whether the level is above 0 and no right on the tool covers it.
 
@@ -457,15 +489,7 @@ def deciders_of(call_id: str) -> list[AbstractUser]:
     if call.tool is None:
         return []
     rules = rules_in_force([call.tool_id])[call.tool_id]
-    members = (
-        get_user_model()
-        ._default_manager.filter(
-            is_active=True,
-            groups__reststroke_decision_rights__in=covering_rights(call, rules),
-        )
-        .distinct()
-        .order_by("pk")
-    )
+    members = members_of(covering_rights(call, rules)).order_by("pk")
     return [user for user in members if decision_refusal(user, call, rules) is None]
 
 
