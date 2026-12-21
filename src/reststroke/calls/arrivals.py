@@ -11,6 +11,7 @@ from django.db import connection, transaction
 from django.db.models import Count, F, Q
 from django.utils import timezone
 
+from reststroke.calls.decisions import approval_filter
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -696,7 +697,7 @@ def refusal_of(call: Call) -> tuple[str, datetime]:
 
     It is ``refusals_of()`` for one call: a code about a named person stays as
     it is only while the list of the agent names that person (the requester,
-    or for ``NO_RIGHT_TO_DECIDE`` the person of the last acceptance), else the
+    or for ``NO_RIGHT_TO_DECIDE`` each person who accepted), else the
     gate gets ``NOT_ALLOWED``.
 
     Args:
@@ -711,37 +712,31 @@ def refusal_of(call: Call) -> tuple[str, datetime]:
 def _unlisted_acceptors(coarse: dict[int, tuple[Call, AuditEntry]]) -> set[int]:
     """Return the keys of the calls whose acceptors the agent list does not all name.
 
-    The acceptors of a call are the persons whose acceptance has the fingerprint
-    of its refusal entry, as the forward checked them; a call with none counts
-    as unlisted. The calls whose code is not ``NO_RIGHT_TO_DECIDE`` are left
-    out. One query reads the lists of all the acceptors.
+    The acceptors of a call are the persons of ``approval_filter()`` for the
+    fingerprint of its refusal entry, as the forward checked them; a call with
+    none counts as unlisted. The calls whose code is not ``NO_RIGHT_TO_DECIDE``
+    are left out. One query reads the lists of all the acceptors.
     """
-    acceptors: dict[int, list[int]] = {}
-    for pk, (call, entry) in coarse.items():
-        if entry.reason_code != NO_RIGHT_TO_DECIDE:
-            continue
-        acceptors[pk] = [
-            decision.pk
-            for decision in call.decisions.all()
-            if decision.outcome == Decision.Outcome.ACCEPTED
-            and decision.decided_by_id is not None
-            and decision.fingerprint == entry.fingerprint
-        ]
-    unlisted = {pk for pk, decisions in acceptors.items() if not decisions}
-    named = (
-        Decision.objects.filter(pk__in=[pk for ids in acceptors.values() for pk in ids])
-        .annotate(
-            acceptor=F("decided_by"),
-            agent=F("call__agent"),
-        )
-        .filter(Agent.list_names("agent", "acceptor"))
-        .values_list("pk", flat=True)
+    asked = {
+        pk: entry.fingerprint
+        for pk, (_, entry) in coarse.items()
+        if entry.reason_code == NO_RIGHT_TO_DECIDE
+    }
+    if not asked:
+        return set()
+    condition = Q()
+    for pk, fingerprint in asked.items():
+        condition |= Q(call=pk) & approval_filter(fingerprint)
+    rows = (
+        Decision.objects.filter(condition)
+        .annotate(acceptor=F("decided_by"), agent=F("call__agent"))
+        .annotate(listed=Agent.list_names("agent", "acceptor"))
+        .values_list("call_id", "listed")
     )
-    listed = set(named)
-    for pk, ids in acceptors.items():
-        if any(decision_pk not in listed for decision_pk in ids):
-            unlisted.add(pk)
-    return unlisted
+    listed: dict[int, bool] = {}
+    for pk, named in rows:
+        listed[pk] = listed.get(pk, True) and named
+    return {pk for pk in asked if not listed.get(pk, False)}
 
 
 def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
@@ -765,7 +760,8 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
 
     It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a
     caller that prefetches them for many calls adds no query per call. The
-    lists of the calls with a code of ``COARSE_CODES`` are read in one query.
+    lists of the calls with a code of ``COARSE_CODES`` are read in one query, and the lists of the persons who accepted in one more
+    query when a call has ``NO_RIGHT_TO_DECIDE``.
 
     Args:
         calls: Calls in any status, such as a page of a list; the calls that
