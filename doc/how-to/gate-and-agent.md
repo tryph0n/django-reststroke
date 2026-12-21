@@ -39,7 +39,7 @@ The gate reads a TOML file. Its format and its defaults are in the reference of 
 - `handle_secret_file`: the file that holds the handle secret, the secret that seals the handle of each waiting call, so that the gate keeps nothing for it. Make it where the gate runs, with no Django settings: `python -m reststroke.gate.new_handle_secret handle.secret`. The command writes 32 random bytes to the new file, readable only by its owner, prints nothing, and refuses a file that exists. The file holds `rsg1:` and 43 characters of base64url, so that a gate key copied in it makes the gate refuse to start. Keep it with the other key files, out of the settings of Django, and do not give it to reststroke: a broken-into reststroke that held it could make handles. A gate that has no `handle_secret_file`, or whose file is missing, empty, bad or whose last character sets the unused bits, does not start. All the instances of one gate share the secret; a new secret drops every handle that the old one sealed.
 - one table `[servers.<name>]` for each tool server, with the `url` of its MCP endpoint (for example `http://127.0.0.1:9001/mcp`) and its `key_file`. The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server. The server must refuse a request without it ({py:func}`reststroke.gate.server.tool_transport`).
 
-Four more keys are optional: `time_limit`, `host`, `port` and `allowed_hosts`. Their defaults are the values of the example in the docstring of {py:mod}`reststroke.gate.config`.
+Four more keys are optional: `time_limit`, `host`, `port` and `allowed_hosts`. The table `[logging]` is optional too: it gives the gate the logging setup of the host (step 13). Their defaults are the values of the example in the docstring of {py:mod}`reststroke.gate.config`.
 
 The gate checks the Host header of each request, and answers HTTP 421 to a host that is not allowed, so that a web page in a browser cannot reach it by DNS rebinding. It always allows 127.0.0.1, `localhost`, `::1` and the local address of the connection. Set `allowed_hosts` when the gate listens on an address other than 127.0.0.1 or runs behind a proxy: list each host name that the agents or the proxy put in the Host header, without the port and, for an IPv6 address, without brackets (`fd00::1`), for example `allowed_hosts = ["gate"]` for agents that call `http://gate:8100/mcp`. An agent sends no Origin header; the gate answers HTTP 403 to a request whose Origin header is not allowed.
 
@@ -176,3 +176,53 @@ Ask the team of the authorization server for:
 - the right to offline tokens for the users: a stock MCP client (FastMCP 4.2.6 with MCP SDK 2.3.0) also asks for the scope `offline_access` when the authorization server lists it, and a server such as Keycloak then refuses the token step for a user that has no right to offline tokens.
 
 The agent program sends the token in the header of each HTTP request, and its agent key in the `_meta` of each call and of each come back (step 6). The gate refuses a request with no valid token with HTTP 401 and a pointer to its protected resource metadata, which a client reads to find the authorization server. A person is a requester only when the list of the agent names them (step 7), and when they have an account in reststroke.
+
+## 13. Send the logs to a tool of the host
+
+reststroke ships no log handler, collector or exporter: the host chooses its tool (a file that a shipper reads, syslog, a collector that runs beside reststroke) and sends the lines of both processes to it. The two processes take their setup from two places.
+
+**The app.** The `LOGGING` setting of the Django project gives the level, the format and the handlers of the loggers of reststroke, which [Public API](../reference/public-api.md#logger-names) lists.
+
+**The gate.** The gate never reads `LOGGING`. Add a table `[logging]` to its config file (step 3). It is a dictionary of [`logging.config.dictConfig`](https://docs.python.org/3/library/logging.config.html#dictionary-schema-details), the same form as `LOGGING`, written in TOML:
+
+```toml
+[logging]
+version = 1
+
+[logging.formatters.plain]
+format = "%(asctime)s %(name)s %(levelname)s %(message)s"
+
+[logging.handlers.file]
+class = "logging.FileHandler"
+filename = "/var/log/reststroke/gate.log"
+formatter = "plain"
+
+[logging.root]
+handlers = ["file"]
+level = "INFO"
+```
+
+- With no `[logging]` table, the gate logs at the level INFO to standard error, as before.
+- The setup replaces that start setup, so a line is not written twice. It holds for all the loggers of the process: those of the gate (`reststroke.gate.*`), and those of FastMCP (`fastmcp`) and uvicorn (`uvicorn`, `uvicorn.access`), the libraries that run the gate. A setup that gives handlers to the root logger only is enough: the lines of the gate and of both libraries reach them. A setup may also name `fastmcp` or one of the `uvicorn` loggers to route it apart.
+- The gate sets `disable_existing_loggers` to false unless the setup sets it, because the default of `dictConfig` (true) turns off the loggers of the gate, which exist before the setup is applied.
+- A setup that the gate cannot apply (a class that does not exist, a table that is not a `dictConfig` dictionary, a file that cannot be opened) stops the gate at start with `gate not started: logging: <error>`, so that a gate does not run with its lines going elsewhere. The message holds no key of the gate. The setup may name any Python class, as `LOGGING` may: whoever writes the config file already controls the gate.
+
+A handler that sends over the network blocks the process while the network is slow, and the gate answers requests in the same process. Put a queue in front of it: a `logging.handlers.QueueHandler` takes the line at once, and a listener that sends it from another thread (the gate starts the listener of each queue handler that has a `handlers` list; a `LOGGING` setting needs `logging.getHandlerByName("queue").listener.start()` in code) ([Python, `QueueHandler`](https://docs.python.org/3/library/logging.handlers.html#queuehandler); the `handlers` key of a `QueueHandler` in `dictConfig` needs Python 3.12). The root logger then has the queue handler, and the handler that sends is only in the `handlers` list of the queue handler:
+
+```toml
+[logging.handlers.out]
+class = "logging.handlers.SocketHandler"
+host = "127.0.0.1"
+port = 9020
+
+[logging.handlers.queue]
+class = "logging.handlers.QueueHandler"
+handlers = ["out"]
+respect_handler_level = true
+
+[logging.root]
+handlers = ["queue"]
+level = "INFO"
+```
+
+Do the same in the `LOGGING` setting of the app.
