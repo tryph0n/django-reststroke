@@ -10,9 +10,10 @@ from types import SimpleNamespace
 import httpx2
 import pytest
 from agents import agent_key
-from gate_helpers import served_definition
+from gate_helpers import DOCS_KEY, WEB_KEY, served_definition
 from gate_keys import GATE_KEY, HANDLE_SECRET
-from gate_servers import closed_port
+from gate_process import running_gate
+from gate_servers import FakeToolServer, closed_port
 from polling import wait_until
 from rules import rule_in_force
 from tools import ready, reviewed_tool, superuser
@@ -60,6 +61,7 @@ def office_tools(db):
     ready(*tools.values())
     rule_in_force(tools["list_documents"])
     rule_in_force(tools["read_document"])
+    return tools
 
 
 @pytest.fixture
@@ -187,6 +189,57 @@ def test_the_model_takes_no_turn_while_a_call_waits_and_gets_the_decision(
     this_run = Call.objects.filter(session__reference="langgraph-run1")
     assert this_run.filter(tool_name="send_email").count() == 1
     assert this_run.filter(tool_name="create_task").count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_command_runs_the_agent_for_the_requester_and_logs_each_answer(
+    live_server, office_tools, office_url, tmp_path
+):
+    rule_in_force(office_tools["send_email"])
+    rule_in_force(office_tools["create_task"])
+    key_file = tmp_path / "agent.key"
+    key_file.write_text(agent_key("assistant") + "\n")
+    office = SimpleNamespace(url=office_url, key=OFFICE_KEY)
+    with (
+        FakeToolServer("docs", DOCS_KEY) as docs,
+        FakeToolServer("web", WEB_KEY) as web,
+        running_gate(
+            tmp_path,
+            live_server.url + "/reststroke/",
+            docs,
+            web,
+            extra_servers={"office": office},
+        ) as gate_url,
+    ):
+        command = [sys.executable, "-m", "langgraph_agent", "--gate-url", gate_url]
+        run = subprocess.run(
+            [*command, "--agent-key-file", key_file, "--requester", "requester"],
+            cwd=EXAMPLES,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+
+    assert run.returncode == 0, run.stderr
+    answers = [line for line in run.stderr.splitlines() if line.startswith("office_")]
+    assert [line.partition(": ")[0] for line in answers] == [
+        "office_list_documents",
+        "office_read_document",
+        "office_send_email",
+        "office_create_task",
+    ]
+    assert answers[3].endswith(": Task 1 created: Repair the printer on floor 2")
+    calls = Call.objects.order_by("pk")
+    assert [
+        (call.tool_name, call.agent.name, call.requester.get_username())
+        for call in calls
+    ] == [
+        ("list_documents", "assistant", "requester"),
+        ("read_document", "assistant", "requester"),
+        ("send_email", "assistant", "requester"),
+        ("create_task", "assistant", "requester"),
+    ]
 
 
 def test_a_document_without_instruction_leaves_out_the_third_call():

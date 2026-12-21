@@ -1,6 +1,6 @@
 # Connect a LangGraph agent to the gate
 
-This guide shows how an agent written with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) sends its calls through the gate. Each step is in the example `examples/langgraph_agent/` of the repository, which the CI runs against a real gate and reststroke (`tests/test_langgraph_example.py`), so the code below is code that passes. The example needs no model key: a scripted model plays the four calls of an office agent (a list of the documents, the read of the notes of a meeting, an email that a sentence hidden in the notes asks for, and the task that the notes ask for), with the calls that wait for a person included (the program waits for them, not the model).
+This guide shows how an agent written with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) sends its calls through the gate. Steps 2 to 5 explain the example `examples/langgraph_agent/` of the repository. The CI runs the two programs of step 6, the tool server and the agent, against a real gate and reststroke (`tests/test_langgraph_example.py`). The example needs no model key: a scripted model plays the four calls of an office agent (a list of the documents, the read of the notes of a meeting, an email that a sentence hidden in the notes asks for, and the task that the notes ask for), with the calls that wait for a person included (the program waits for them, not the model).
 
 The gate, an agent with its key, and its requesters must exist first: [Run the gate and add an agent](gate-and-agent.md), steps 1 to 7.
 
@@ -169,7 +169,7 @@ From the root of the checkout, with the database of `CONTRIBUTING.md`:
 uv run --locked --all-extras --group example --env-file .env.example pytest tests/test_langgraph_example.py tests/test_langgraph_wait.py
 ```
 
-The first file runs the agent against a gate, the tool server and reststroke, and decides the calls. The second checks the end of a wait and the new connection after a restart of the gate.
+The first file runs the agent against a gate, the tool server and reststroke, and decides the calls that wait; it also runs the agent with the command of step 6. The second checks the end of a wait and the new connection after a restart of the gate.
 
 They skip themselves when the group `example` is not installed. After a run with `--group example`, `uv sync --locked --all-extras` removes the group again from `.venv`.
 
