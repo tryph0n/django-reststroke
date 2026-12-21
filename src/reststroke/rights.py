@@ -313,7 +313,7 @@ def covering_rights(
 ) -> QuerySet[DecisionRight]:
     """Return the rights to decide that cover the call: its tool and its level (#671).
 
-    The only place that compares a right with a sensitivity level. The level is
+    The level is
     the one of ``requirements_now()``: the larger of the stored level and of the
     level that the rules in force give now. A call whose tool was removed has
     none.
@@ -323,9 +323,30 @@ def covering_rights(
         rules: The rules in force of its tool, when the caller already loaded
             them; ``None`` reads them now.
     """
-    return DecisionRight.objects.filter(
-        tool=call.tool_id, level__gte=requirements_now(call, rules).level
-    )
+    return rights_covering(call.tool_id, requirements_now(call, rules).level)
+
+
+def rights_covering(tool_id: int | None, level: int) -> QuerySet[DecisionRight]:
+    """Return the rights to decide on the tool whose level is at least ``level``.
+
+    The only comparison of a right with a sensitivity level (#671, #673). A
+    removed tool (``None``) has none.
+    """
+    return DecisionRight.objects.filter(tool=tool_id, level__gte=level)
+
+
+def only_a_superuser_decides(tool: Tool, level: int) -> bool:
+    """Return whether the level is above 0 and no right on the tool covers it.
+
+    The calls that a rule of this level covers can then be decided by a
+    superuser only. It feeds a notice on the page that activates a text (#673),
+    not a check: ``decision_refusal()`` decides each call.
+
+    Args:
+        tool: The tool of the rule.
+        level: The sensitivity level that the text gives.
+    """
+    return level > 0 and not rights_covering(tool.pk, level).exists()
 
 
 def decision_refusal(

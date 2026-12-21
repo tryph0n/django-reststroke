@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 18:00+0000\n"
+"POT-Creation-Date: 2026-12-21 18:46+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -51,10 +51,6 @@ msgid "call"
 msgstr "appel"
 
 #, python-format
-msgid "%(level)s (%(rule)s)"
-msgstr "%(level)s (%(rule)s)"
-
-#, python-format
 msgid "Change history: %s"
 msgstr "Historique des changements : %s"
 
@@ -69,6 +65,12 @@ msgstr "Accepter cet appel"
 
 msgid "Refuse this call"
 msgstr "Refuser cet appel"
+
+msgid "Levels of the rules in force"
+msgstr "Niveaux des règles en vigueur"
+
+msgid "No rule in force on this tool gives a level."
+msgstr "Aucune règle en vigueur sur cet outil ne donne de niveau."
 
 msgid "You cannot write the rules on the tool of this rule."
 msgstr "Vous ne pouvez pas écrire les règles sur l’outil de cette règle."
@@ -1071,6 +1073,10 @@ msgid "%(name)s (you)"
 msgstr "%(name)s (vous)"
 
 #, python-format
+msgid "%(level)s (%(rule)s)"
+msgstr "%(level)s (%(rule)s)"
+
+#, python-format
 msgid "Approvals: %(done)s of %(needed)s"
 msgstr "Approbations : %(done)s sur %(needed)s"
 
@@ -1410,6 +1416,17 @@ msgstr ""
 "Cette règle donne un niveau de sensibilité aux appels qu’elle couvre, et ce "
 "texte peut le baisser, car il change : %(fields)s. Seul un superutilisateur "
 "peut activer ce texte."
+
+#, python-format
+msgid ""
+"No right to decide on this tool covers the level %(level)s: once this text "
+"is active, only a superuser can decide the calls that it covers, and they "
+"wait until their deadline. This is a notice: it blocks nothing."
+msgstr ""
+"Aucun droit de décider sur cet outil ne couvre le niveau %(level)s : une "
+"fois ce texte actif, seul un superutilisateur peut décider les appels qu’il "
+"couvre, et ils attendent jusqu’à leur échéance. C’est un avis : il ne bloque "
+"rien."
 
 msgid "In force"
 msgstr "En vigueur"

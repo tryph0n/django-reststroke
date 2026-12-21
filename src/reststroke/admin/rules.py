@@ -32,6 +32,7 @@ from reststroke.models import (
 from reststroke.right_entries import acting_as
 from reststroke.rights import (
     can_write_rules,
+    only_a_superuser_decides,
     rule_tools,
 )
 from reststroke.rules.activations import (
@@ -411,6 +412,9 @@ class RuleAdmin(admin.ModelAdmin):
                 str(RuleText._meta.get_field(name).verbose_name) for name in weaker
             ),
             "superuser_needed": bool(weaker) and not request.user.is_superuser,
+            "only_a_superuser_decides": waiting.mode == RuleText.Mode.ACTIVE
+            and waiting.asks_with_a_level()
+            and only_a_superuser_decides(rule.tool, waiting.level),
         }
         return TemplateResponse(request, "admin/reststroke/rule/activate.html", context)
 

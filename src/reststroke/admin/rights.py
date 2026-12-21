@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.db import models, transaction
 from django.forms import ModelForm
 from django.http import HttpRequest
+from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import LockedChangeAdmin, _ReadOnlyAdmin
 from reststroke.models import (
@@ -19,6 +20,7 @@ from reststroke.models import (
     TeamManagerEntry,
 )
 from reststroke.right_entries import acting_as, record_right, recorded_values
+from reststroke.rules.in_force import levels_given, rules_in_force
 
 
 class _RecordedRightAdmin(LockedChangeAdmin):
@@ -76,8 +78,26 @@ class DecisionRightAdmin(_RecordedRightAdmin):
     """
 
     fields = ("tool", "group", "level")
+    readonly_fields = ("levels_in_force",)
     list_display = ("tool", "group", "level", "created_at")
     list_filter = ("group", "tool")
+
+    def get_fields(self, request: HttpRequest, obj: Any = None) -> list[str]:
+        """Add the levels of the rules in force on the page of an existing right."""
+        fields = list(super().get_fields(request, obj))
+        return [*fields, "levels_in_force"] if obj is not None else fields
+
+    @admin.display(description=_("Levels of the rules in force"))
+    def levels_in_force(self, right: DecisionRight) -> str:
+        """Say which levels the rules in force on the tool of the right give (#673).
+
+        So that the person who raises a right sees which calls it opens. A
+        notice only: the check of a decision reads the rules of the moment.
+        """
+        levels = levels_given(rules_in_force([right.tool_id])[right.tool_id])
+        if not levels:
+            return str(_("No rule in force on this tool gives a level."))
+        return ", ".join(str(level) for level in levels)
 
 
 @admin.register(CallRight)

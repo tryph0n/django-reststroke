@@ -5,7 +5,7 @@ from collections.abc import Collection, Sequence
 from django.db.models import Q
 from django.utils import timezone
 
-from reststroke.models import Call, Rule
+from reststroke.models import Call, Rule, RuleText
 from reststroke.rules.evaluation import Requirements, call_requirements
 from reststroke.utils.days import day_of
 
@@ -70,3 +70,27 @@ def requirements_now(call: Call, rules: Sequence[Rule] | None = None) -> Require
         rules = rules_in_force([call.tool_id])[call.tool_id]
     found = call_requirements(rules, call.arguments or {}, day_of(timezone.now()))
     return found if found.level > call.level else Requirements(call.level, None)
+
+
+def levels_given(rules: Sequence[Rule]) -> list[int]:
+    """Return the sensitivity levels that the rules in force give, lowest first (#673).
+
+    A rule gives a level when its text in force is "ask", active, with a level
+    above 0 (``RuleText.asks_with_a_level()``): a rule in observation gives
+    none, and a text that waits is not in force. Dates are not read: the
+    reader sees the levels that the rules of the tool can give.
+
+    Args:
+        rules: The rules in force of one tool (``rules_in_force()``).
+
+    Returns:
+        Each level once.
+    """
+    return sorted(
+        {
+            rule.in_force.level
+            for rule in rules
+            if rule.in_force.mode == RuleText.Mode.ACTIVE
+            and rule.in_force.asks_with_a_level()
+        }
+    )
