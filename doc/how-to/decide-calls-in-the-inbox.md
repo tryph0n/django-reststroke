@@ -58,7 +58,7 @@ When you open a call that no longer waits (also one that you just decided), the 
 
 ## 4. Do not ask me again
 
-When you decide a call of your own, within your rights, to a tool that is not marked "sends data out" and needs one approval, the accept form can offer a box "Do not ask me again for this tool" ("Ne plus me demander pour cet outil"). It is never ticked in advance. Ticked, your accept also makes a personal rule that accepts your later calls to this tool. The rule acts only after a second person activates it: until then your calls wait. After the accept, the page tells you so in a second message, which starts with "The personal rule is made."
+When you decide a call of your own, within your rights, to a tool that is not marked "sends data out", and the call needs one approval, the accept form can offer a box "Do not ask me again for this tool" ("Ne plus me demander pour cet outil"). It is never ticked in advance. Ticked, your accept also makes a personal rule that accepts your later calls to this tool. The rule acts only after a second person activates it: until then your calls wait. After the accept, the page tells you so in a second message, which starts with "The personal rule is made."
 
 The tab "My rules" ("Mes règles") lists your personal rules with their state, "Waits for activation" ("Attend l’activation") or "In force" ("En vigueur"), and a button "Remove the rule" ("Supprimer la règle"). After the removal, your next calls to the tool wait for a person again. The rules of the other kinds are written in the admin: see [Add a tool, step 7](add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person). Tick the box only if you will accept every later call to the tool unread.
 
