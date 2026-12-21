@@ -159,7 +159,8 @@ class FakeToolServer:
     only a request state), ``read_input`` (it gives back the input responses
     that it got), and ``ask_client`` (it sends sampling, elicitation
     and roots requests to the client and gives back an outcome for each), and
-    ``log_message`` (it sends a log message to the client, then answers).
+    ``log_message`` (it sends a log message to the client, then answers), and
+    ``progress`` (it reports progress, then answers).
 
     ``setup``, if given, is called with the FastMCP server before the tools are
     added, to give the server more than tools (resources, prompts).
@@ -295,6 +296,11 @@ class FakeToolServer:
             return "logged"
 
         @mcp.tool
+        async def progress(ctx: Context) -> str:
+            await ctx.report_progress(1, 2, "progress-text-7f3a")
+            return "progressed"
+
+        @mcp.tool
         async def ask_client(ctx: Context) -> str:
             return json.dumps(await ask_the_client(ctx))
 
@@ -321,3 +327,163 @@ class FakeToolServer:
 
     def __exit__(self, *exc):
         self.stop()
+
+
+MODERN_REVISION = "2026-07-28"
+EMPTY_SCHEMA = {"type": "object", "properties": {}}
+STRUCTURED_SCHEMA = {
+    "type": "object",
+    "properties": {"n": {"type": "integer"}},
+    "required": ["n"],
+}
+
+
+class RawToolServer:
+    """A tool server over HTTP with no MCP library: it gives the answer that a test names.
+
+    It speaks 2025-11-25 and 2026-07-28, as a tool server that offers both. Its
+    tools, which all take any arguments: ``search``, ``made_up`` (a result with
+    a made-up ``resultType``), ``no_type`` (a result with no ``resultType``,
+    also on a 2026-07-28 link), ``drop`` (it closes the connection with no
+    answer), ``sse_drop`` (a stream with one empty event, then the connection
+    closes) and ``structured`` (a result that breaks its output schema).
+
+    ``calls`` holds each ``tools/call``: the tool name, its arguments, the keys
+    of its ``_meta`` with their values, the request headers and the whole
+    ``params``. ``methods`` holds the method of each request, in order.
+    """
+
+    def __init__(self, name, key):
+        self.name = name
+        self.key = key
+        self.calls = []
+        self.methods = []
+        raw = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def reply(self, body, status=200):
+                data = json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def result(self, message, result):
+                self.reply({"jsonrpc": "2.0", "id": message["id"], "result": result})
+
+            def do_GET(self):
+                raw.methods.append("HTTP GET")
+                self.reply({}, 405)
+
+            def do_DELETE(self):
+                self.reply({}, 200)
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                message = json.loads(self.rfile.read(length))
+                headers = {k.lower(): v for k, v in self.headers.items()}
+                method = message["method"]
+                raw.methods.append(method)
+                if "id" not in message:
+                    self.send_response(202)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                modern = headers.get("mcp-protocol-version") == MODERN_REVISION
+                final = {"resultType": "complete"} if modern else {}
+                if method == "initialize":
+                    self.result(
+                        message,
+                        {
+                            "protocolVersion": "2025-11-25",
+                            "capabilities": {"tools": {}},
+                            "serverInfo": {"name": raw.name, "version": "1"},
+                        },
+                    )
+                elif method == "server/discover":
+                    self.result(
+                        message,
+                        {
+                            "supportedVersions": ["2025-11-25", MODERN_REVISION],
+                            "capabilities": {"tools": {}},
+                            "ttlMs": 0,
+                            "cacheScope": "private",
+                            **final,
+                        },
+                    )
+                elif method == "tools/list":
+                    page = {"ttlMs": 0, "cacheScope": "private"} if modern else {}
+                    tools = [
+                        {"name": tool, "inputSchema": EMPTY_SCHEMA}
+                        for tool in RAW_TOOLS
+                    ]
+                    for tool in tools:
+                        if tool["name"] == "structured":
+                            tool["outputSchema"] = STRUCTURED_SCHEMA
+                    self.result(message, {"tools": tools, **page, **final})
+                elif method == "tools/call":
+                    self.call(message, final, headers)
+                else:
+                    self.result(message, final)
+
+            def call(self, message, final, headers):
+                params = message["params"]
+                raw.calls.append(
+                    {
+                        "tool": params["name"],
+                        "arguments": params.get("arguments"),
+                        "meta": dict(params.get("_meta") or {}),
+                        "headers": headers,
+                        "params": params,
+                    }
+                )
+                name = params["name"]
+                text = {"content": [{"type": "text", "text": f"ran {name}"}]}
+                if name == "made_up":
+                    self.result(message, {**text, "resultType": "made-up-7f3a"})
+                elif name == "no_type":
+                    self.result(message, text)
+                elif name == "drop":
+                    self.close_connection = True
+                    self.connection.close()
+                elif name == "sse_drop":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.wfile.write(b"id: ev-1\nretry: 10\ndata: \n\n")
+                    self.wfile.flush()
+                    self.close_connection = True
+                elif name == "structured":
+                    self.result(
+                        message, {**text, "structuredContent": {"n": "x"}, **final}
+                    )
+                else:
+                    self.result(message, {**text, **final})
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_port}/mcp"
+        self.thread = threading.Thread(
+            target=self.server.serve_forever,
+            kwargs={"poll_interval": 0.05},
+            daemon=True,
+        )
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+
+RAW_TOOLS = ("search", "made_up", "no_type", "drop", "sse_drop", "structured")

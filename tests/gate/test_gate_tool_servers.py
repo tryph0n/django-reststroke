@@ -4,12 +4,16 @@ import json
 import pytest
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
+from fastmcp.exceptions import McpError
+from fastmcp.server.providers.proxy import ProxyClient
 from gate_helpers import (
     AGENTS,
     ARGUMENTS,
+    DOCS_KEY,
     KEY_META,
     META,
     PENDING,
+    RECORDED,
     YES,
     accepted,
     agent_text,
@@ -18,6 +22,8 @@ from gate_helpers import (
     reach_tool,
     reports_to,
     run_agent,
+    run_http_agent,
+    served_gate,
     texts,
 )
 from mcp.types import (
@@ -27,7 +33,7 @@ from mcp.types import (
     RootsListChangedNotification,
 )
 
-from reststroke.gate.server import build_gate
+from reststroke.gate.server import REQUESTER_KEY, build_gate
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
@@ -45,17 +51,243 @@ def test_the_tool_server_gets_protocol_2025_11_25_whatever_the_agent(
     assert set(docs.versions) == {"2025-11-25"}
 
 
+FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
+
+
+async def record_input_request(message, response_type, params, context):
+    ASKED.append(message)
+    return ElicitResult(action="decline")
+
+
+ASKED = []
+
+
 @pytest.mark.parametrize("tool", ["docs_ask_input", "docs_ask_state"])
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
 @pytest.mark.parametrize("agent", AGENTS)
 def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
-    stub, docs, web, agent, path, tool
+    stub, docs, web, link, agent, path, tool
 ):
-    result = reach_tool(stub, make_config(stub.url, docs, web), agent, path, tool, {})
+    ASKED.clear()
 
-    assert agent_text(result) == {"answer": "no", "error": "forward_failed"}
+    result = reach_tool(
+        stub,
+        make_config(stub.url, docs, web),
+        agent,
+        path,
+        tool,
+        {},
+        elicitation_handler=record_input_request,
+    )
+
+    assert agent_text(result) == FORWARD_FAILED
+    assert ASKED == []
     assert [call["tool"] for call in docs.calls] == [tool.removeprefix("docs_")]
     assert not reports_to(stub)
+
+
+@pytest.mark.parametrize("tool", ["docs_made_up", "docs_no_type"])
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_a_result_with_a_made_up_or_no_type_fails_the_forward_on_a_2026_07_28_link(
+    stub, raw, web, modern_link, agent, path, tool
+):
+    result = reach_tool(stub, make_config(stub.url, raw, web), agent, path, tool, {})
+
+    assert agent_text(result) == FORWARD_FAILED
+    assert [call["tool"] for call in raw.calls] == [tool.removeprefix("docs_")]
+    assert not reports_to(stub)
+
+
+@pytest.mark.parametrize("tool", ["docs_drop", "docs_sse_drop"])
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+def test_a_connection_that_closes_before_the_answer_fails_the_forward_once(
+    stub, raw, web, link, path, tool
+):
+    result = reach_tool(
+        stub, make_config(stub.url, raw, web), "2026-07-28", path, tool, {}
+    )
+
+    assert agent_text(result) == FORWARD_FAILED
+    assert [call["tool"] for call in raw.calls] == [tool.removeprefix("docs_")]
+    assert not reports_to(stub)
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+def test_a_call_that_the_agent_cancels_while_the_tool_runs_reaches_it_once(
+    stub, docs, web, link, path
+):
+    stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, accepted("docs_slow", {}))
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    async def steps(client):
+        await client.list_tools()
+        name, arguments, meta = "docs_slow", {}, META
+        if path == "come_back":
+            kept = await client.call_tool(
+                name, arguments, meta=meta, raise_on_error=False
+            )
+            name, arguments, meta = (
+                "reststroke-answer",
+                {"handle": pending_handle(kept)},
+                KEY_META,
+            )
+        with pytest.raises(McpError):
+            await client.call_tool(name, arguments, meta=meta, timeout=0.5)
+        # The tool keeps running: this wait is the proof that the gate sends
+        # nothing more and reports nothing while it does.
+        await asyncio.sleep(1)
+
+    run_agent(make_config(stub.url, docs, web), "2026-07-28", steps)
+
+    assert [call["tool"] for call in docs.calls] == ["slow"]
+    assert not reports_to(stub)
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_a_result_that_breaks_its_output_schema_reaches_the_agent(
+    stub, raw, web, link, agent, path
+):
+    # The agent of this test is a proxy client, which does not check the schema
+    # itself, so that only the gate decides.
+    result = reach_tool(
+        stub,
+        make_config(stub.url, raw, web),
+        agent,
+        path,
+        "docs_structured",
+        {},
+        client_class=ProxyClient,
+    )
+
+    assert not result.is_error
+    assert texts(result) == ["ran structured"]
+    assert len(raw.calls) == 1
+    assert [report["body"]["outcome"] for report in reports_to(stub)] == ["succeeded"]
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(
+    ("tool", "arguments", "outcome", "is_error", "shown"),
+    [
+        ("docs_search", ARGUMENTS, "succeeded", False, "found été on docs"),
+        ("docs_fail", {}, "failed", True, "tool-error-7f3a"),
+    ],
+    ids=["result", "tool-error"],
+)
+def test_a_result_and_a_tool_error_reach_the_agent_with_one_outcome(
+    stub, docs, web, link, agent, path, tool, arguments, outcome, is_error, shown
+):
+    result = reach_tool(
+        stub, make_config(stub.url, docs, web), agent, path, tool, arguments
+    )
+
+    assert result.is_error == is_error
+    assert shown in texts(result)[0]
+    assert [report["body"]["outcome"] for report in reports_to(stub)] == [outcome]
+    assert len(docs.calls) == 1
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_the_progress_of_the_tool_reaches_the_agent(stub, docs, web, link, agent, path):
+    seen = []
+
+    async def keep(progress, total, message):
+        seen.append((progress, total, message))
+
+    result = reach_tool(
+        stub,
+        make_config(stub.url, docs, web),
+        agent,
+        path,
+        "docs_progress",
+        {},
+        progress_handler=keep,
+    )
+
+    assert texts(result) == ["progressed"]
+    assert seen == [(1, 2, "progress-text-7f3a")]
+
+
+AGENT_META = {
+    "com.example/vendor": "vendor-7f3a",
+    "io.modelcontextprotocol/logLevel": "debug",
+    "traceparent": "00-4bf92f3577b34da6a3c259e1e9bd6e53-00f067aa0c3b2d1c-01",
+    "tracestate": "vendor=7f3a",
+}
+LINK_META_2026_07_28 = {
+    "io.modelcontextprotocol/protocolVersion",
+    "io.modelcontextprotocol/clientInfo",
+    "io.modelcontextprotocol/clientCapabilities",
+    "io.modelcontextprotocol/logLevel",
+}
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_the_tool_server_gets_the_requester_and_the_keys_of_the_link_only(
+    stub, raw, web, link, agent, path
+):
+    reach_tool(
+        stub,
+        make_config(stub.url, raw, web),
+        agent,
+        path,
+        "docs_search",
+        {},
+        agent_meta=AGENT_META,
+    )
+
+    (call,) = raw.calls
+    meta = dict(call["meta"])
+    meta.pop("progressToken", None)
+    link_keys = LINK_META_2026_07_28 if link == "2026-07-28" else set()
+    assert set(meta) == {REQUESTER_KEY} | link_keys
+    assert meta[REQUESTER_KEY] == RECORDED
+    if link == "2026-07-28":
+        assert meta["io.modelcontextprotocol/clientCapabilities"] == {}
+    assert set(call["params"]) == {"name", "arguments", "_meta"}
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+@pytest.mark.parametrize("agent", AGENTS)
+def test_no_http_header_of_the_agent_reaches_the_tool_server(
+    stub, raw, web, link, agent, path
+):
+    stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, accepted("docs_search", {}))
+    stub.set_route("POST", "/calls/42/forward/", 200, YES)
+
+    async def steps(client):
+        await client.list_tools()
+        result = await client.call_tool(
+            "docs_search", {}, meta=META, raise_on_error=False
+        )
+        if path == "come_back":
+            result = await client.call_tool(
+                "reststroke-answer",
+                {"handle": pending_handle(result)},
+                meta=KEY_META,
+                raise_on_error=False,
+            )
+        return result
+
+    with served_gate(make_config(stub.url, raw, web)) as url:
+        result = run_http_agent(
+            url,
+            agent,
+            steps,
+            {"X-Agent-7f3a": "header-7f3a", "Cookie": "cookie-7f3a"},
+        )
+
+    assert texts(result) == ["ran search"]
+    (headers,) = [call["headers"] for call in raw.calls]
+    assert headers["authorization"] == f"Bearer {DOCS_KEY}"
+    assert not [name for name in headers if "7f3a" in name or name == "cookie"]
 
 
 # Reason: the tool server of this test sends sampling and roots requests on

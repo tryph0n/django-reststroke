@@ -1,16 +1,24 @@
 import asyncio
 import json
+import threading
+import time
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import pytest
+import uvicorn
 from agents import agent_key
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
+from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError
 from gate_keys import GATE_KEY, HANDLE_SECRET
+from gate_servers import closed_port
 
+from reststroke.gate import server
+from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.server import META_PREFIX, build_gate
+from reststroke.gate.server import META_PREFIX, build_gate, host_check_options
 
 DOCS_KEY = "docs-key-7f3a"
 
@@ -200,18 +208,26 @@ AGENTS = {
 }
 
 
-def run_agent(config, agent, steps, **options):
-    """Run ``steps`` with a client of the given agent revision on the gate."""
+def run_agent(config, agent, steps, client_class=Client, **options):
+    """Run ``steps`` with a client of the given agent revision on the gate.
+
+    An option replaces the setting of the agent revision that has the same name.
+    """
 
     async def run():
-        async with Client(build_gate(config), **AGENTS[agent], **options) as client:
+        async with client_class(
+            build_gate(config), **{**AGENTS[agent], **options}
+        ) as client:
             return await steps(client)
 
     return asyncio.run(run())
 
 
-def reach_tool(stub, config, agent, path, tool, arguments, **options):
-    """List the tools, then call ``tool`` on the arrival path or the come-back path."""
+def reach_tool(stub, config, agent, path, tool, arguments, agent_meta=None, **options):
+    """List the tools, then call ``tool`` on the arrival path or the come-back path.
+
+    ``agent_meta`` is more ``_meta`` that the agent sends on each call.
+    """
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted(tool, arguments))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
@@ -219,14 +235,14 @@ def reach_tool(stub, config, agent, path, tool, arguments, **options):
     async def steps(client):
         await client.list_tools()
         result = await client.call_tool(
-            tool, arguments, meta=META, raise_on_error=False
+            tool, arguments, meta={**META, **(agent_meta or {})}, raise_on_error=False
         )
         if path == "come_back":
             handle = pending_handle(result)
             result = await client.call_tool(
                 "reststroke-answer",
                 {"handle": handle},
-                meta=KEY_META,
+                meta={**KEY_META, **(agent_meta or {})},
                 raise_on_error=False,
             )
         return result
@@ -245,3 +261,48 @@ def initialize_message(revision):
             "clientInfo": {"name": "probe", "version": "1"},
         },
     }
+
+
+# The revisions of the link to a tool server, and the FastMCP mode of each. Until
+# the config names the revision (#224, Part 3), a patch of TOOL_SERVER_MODE opens
+# a 2026-07-28 link.
+LINKS = {"2025-11-25": "legacy", "2026-07-28": "2026-07-28"}
+
+
+def open_link(monkeypatch, revision):
+    """Make the gate speak ``revision`` to each tool server, for one test."""
+    monkeypatch.setattr(server, "TOOL_SERVER_MODE", LINKS[revision])
+
+
+@contextmanager
+def served_gate(config):
+    """Serve the gate over HTTP in a thread; yield its URL."""
+    port = closed_port()
+    app = build_gate(config).http_app(
+        **host_check_options(config), middleware=http_middleware(config)
+    )
+    http = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
+    )
+    thread = threading.Thread(target=http.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 15
+    while not http.started:
+        assert time.monotonic() < deadline, "the gate did not start"
+        time.sleep(0.02)
+    try:
+        yield f"http://127.0.0.1:{port}/mcp"
+    finally:
+        http.should_exit = True
+        thread.join()
+
+
+def run_http_agent(url, agent, steps, headers):
+    """Run ``steps`` with a client of the given revision that sends ``headers``."""
+
+    async def run():
+        transport = StreamableHttpTransport(url, headers={**AGENT_AUTH, **headers})
+        async with Client(transport, **AGENTS[agent]) as client:
+            return await steps(client)
+
+    return asyncio.run(run())
