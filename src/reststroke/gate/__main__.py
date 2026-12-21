@@ -4,7 +4,7 @@ import sys
 from cryptography.exceptions import UnsupportedAlgorithm
 
 from reststroke.gate.agent_key import http_middleware
-from reststroke.gate.config import ConfigError, load_config
+from reststroke.gate.config import ConfigError, load_config, log_plain_http
 from reststroke.gate.handle import check_cipher
 from reststroke.gate.log_setup import apply_logging_setup, server_logging_options
 from reststroke.gate.server import build_gate, host_check_options
@@ -28,6 +28,8 @@ def main() -> None:
             apply_logging_setup(config.logging)
     except ConfigError as error:
         sys.exit(f"gate not started: {error}")
+    if config.sign_in is not None:
+        log_plain_http(config.sign_in)
     mode = "key mode" if config.sign_in is None else "sign-in mode"
     logger.info(
         "gate starting on http://%s:%s/mcp in %s", config.host, config.port, mode

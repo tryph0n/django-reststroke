@@ -30,9 +30,24 @@ def test_a_root_only_setup_holds_for_the_gate_fastmcp_and_uvicorn(
     # reststroke.gate.*, whose loggers exist from the import, and of the two
     # libraries, which set their own handlers, must still reach the root handler.
     lines_file = tmp_path / "host.log"
+    # Plain http URLs of the sign-in mode write start WARNINGs of
+    # reststroke.gate.config, which must reach the host handlers too.
+    sign_in = (
+        "[sign_in]\n"
+        'issuer = "http://idp.example/realms/a"\n'
+        'jwks_url = "http://idp.example/certs"\n'
+        'audience = "reststroke-gate"\n'
+        'resource_url = "http://127.0.0.1:8100/mcp"\n'
+        'requester_claim = "preferred_username"\n'
+        'client_ids = ["agent-program"]\n'
+    )
 
     with running_gate(
-        tmp_path, stub.url, docs, web, extra_config=setup_toml(lines_file)
+        tmp_path,
+        stub.url,
+        docs,
+        web,
+        extra_config=setup_toml(lines_file) + sign_in,
     ):
         pass
 
@@ -47,6 +62,10 @@ def test_a_root_only_setup_holds_for_the_gate_fastmcp_and_uvicorn(
     )
     assert any(
         line.startswith("uvicorn.error|INFO|Uvicorn running on") for line in lines
+    )
+    assert any(
+        line.startswith("reststroke.gate.config|WARNING|[sign_in] issuer uses plain")
+        for line in lines
     )
     # The setup replaces the start setup: no second copy on standard error.
     assert not (tmp_path / "gate.log").read_text().strip()
@@ -93,20 +112,24 @@ def test_a_queue_handler_in_front_of_a_handler_carries_the_lines(
     with running_gate(tmp_path, stub.url, docs, web, extra_config=toml):
         pass
 
-    assert "gate starting on" in lines_file.read_text()
+    text = lines_file.read_text()
+    assert "gate starting on" in text
+    # The last line of uvicorn comes after the SIGTERM stop of the process.
+    assert "Finished server process" in text
 
 
 @pytest.mark.parametrize(
-    "table",
+    ("table", "detail"),
     [
         pytest.param(
             '[logging]\nversion = 1\nhandlers.x.class = "no_such_module.Handler"\n',
+            "no_such_module",
             id="class-that-does-not-exist",
         ),
-        pytest.param('[logging]\nlevel = "INFO"\n', id="not-a-dictconfig"),
+        pytest.param('[logging]\nlevel = "INFO"\n', "version", id="not-a-dictconfig"),
     ],
 )
-def test_a_setup_that_cannot_be_applied_stops_the_gate(tmp_path, table):
+def test_a_setup_that_cannot_be_applied_stops_the_gate(tmp_path, table, detail):
     path = write_config(tmp_path)
     path.write_text(path.read_text() + table)
 
@@ -120,6 +143,7 @@ def test_a_setup_that_cannot_be_applied_stops_the_gate(tmp_path, table):
 
     assert done.returncode != 0
     assert done.stderr.startswith("gate not started: logging: ")
+    assert detail in done.stderr
     assert "gate starting" not in done.stderr
     output = done.stdout + done.stderr
     assert "gate-9c2e" not in output

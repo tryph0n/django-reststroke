@@ -7,8 +7,11 @@ setup: level INFO to standard error (``logging.basicConfig``).
 
 import atexit
 import copy
+import functools
 import logging
 import logging.config
+import signal
+import types
 from typing import Any
 
 from reststroke.gate.config import ConfigError, GateConfig
@@ -53,19 +56,41 @@ def apply_logging_setup(setup: dict[str, Any]) -> None:
     start_queue_listeners()
 
 
+def _stop_then_end(
+    listeners: list[Any], signum: int, frame: types.FrameType | None
+) -> None:
+    """Stop the listeners, then end the process by the default action of the signal.
+
+    uvicorn puts back the previous SIGTERM handler after its shutdown and sends
+    the signal again, and the default action ends the process with no ``atexit``
+    call: the lines still in the queue would be lost.
+    """
+    for listener in listeners:
+        listener.stop()
+    signal.signal(signum, signal.SIG_DFL)
+    signal.raise_signal(signum)
+
+
 def start_queue_listeners() -> None:
     """Start the listener of each ``QueueHandler`` that the setup made.
 
     ``dictConfig`` makes the queue and the listener of a ``QueueHandler`` that
     has a ``handlers`` list, and does not start the listener
     (https://docs.python.org/3/library/logging.config.html#configuring-queuehandler-and-queuelistener).
-    A queue with no running listener would keep each line and send none.
+    A queue with no running listener would keep each line and send none. A
+    listener with no handler is not started: it would empty the queue and drop
+    each line. The listeners are stopped at exit and at SIGTERM, the normal stop
+    under a container or a service manager.
     """
+    listeners = []
     for name in logging.getHandlerNames():
         listener = getattr(logging.getHandlerByName(name), "listener", None)
-        if listener is not None:
+        if listener is not None and listener.handlers:
             listener.start()
             atexit.register(listener.stop)
+            listeners.append(listener)
+    if listeners:
+        signal.signal(signal.SIGTERM, functools.partial(_stop_then_end, listeners))
 
 
 def server_logging_options(config: GateConfig) -> dict[str, Any]:

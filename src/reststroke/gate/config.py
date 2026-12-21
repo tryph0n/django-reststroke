@@ -130,7 +130,7 @@ name in ``TOP_LEVEL_NAMES`` or ``SIGN_IN_NAMES``.
 
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
-fragment). Each ``http`` URL writes one WARNING at start, because MCP requires
+fragment). Each ``http`` URL writes one WARNING at start (``log_plain_http``), because MCP requires
 HTTPS for the authorization server, and plain HTTP is for one machine only.
 """
 
@@ -333,13 +333,22 @@ def _url(table: dict[str, object], name: str) -> str:
         raise ConfigError(message) from None
     if parts.scheme not in ("http", "https") or not host or "#" in value:
         raise ConfigError(message)
-    if parts.scheme == "http":
-        logger.warning(
-            "[sign_in] %s uses plain http: MCP requires HTTPS for the "
-            "authorization server; use http on one machine only",
-            name,
-        )
     return value
+
+
+def log_plain_http(sign_in: SignInConfig) -> None:
+    """Write one WARNING for each sign-in URL that uses plain http.
+
+    The start calls it after the logging setup of the host is applied, so that
+    the lines reach the handlers of the host and not the start setup.
+    """
+    for name in ("issuer", "jwks_url", "resource_url"):
+        if urlsplit(getattr(sign_in, name)).scheme == "http":
+            logger.warning(
+                "[sign_in] %s uses plain http: MCP requires HTTPS for the "
+                "authorization server; use http on one machine only",
+                name,
+            )
 
 
 def _reject_unknown(
