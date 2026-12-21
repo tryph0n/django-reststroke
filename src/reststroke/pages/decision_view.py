@@ -388,6 +388,14 @@ _CLOSING_OUTCOME = {
 }
 
 
+def decisions_with_persons() -> Prefetch:
+    """Return the prefetch of the decisions of calls, each with who decided.
+
+    With it, ``closing_decision()`` and ``deciders_text()`` make no query.
+    """
+    return Prefetch("decisions", Decision.objects.select_related("decided_by"))
+
+
 def closing_decision(call: Call) -> Decision | None:
     """Return the decision that gave the status of the call, or None.
 
@@ -514,9 +522,7 @@ def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall],
             | Q(created_at=call.created_at, pk__lt=call.pk)
         )
         .select_related("tool", "requester")
-        .prefetch_related(
-            Prefetch("decisions", Decision.objects.select_related("decided_by"))
-        )
+        .prefetch_related(decisions_with_persons())
         .order_by("-created_at", "-pk")[: EARLIER_CALLS_SHOWN + 1]
     )
     more = len(found) > EARLIER_CALLS_SHOWN

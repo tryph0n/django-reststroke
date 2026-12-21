@@ -9,7 +9,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AbstractUser
 from django.core.paginator import Paginator
-from django.db.models import Prefetch
 from django.http import (
     Http404,
     HttpRequest,
@@ -47,6 +46,7 @@ from reststroke.pages.decision_view import (
     build_decision_view,
     closing_decision,
     deciders_text,
+    decisions_with_persons,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import reason_label
@@ -706,12 +706,7 @@ def named_list(request: HttpRequest) -> HttpResponse:
     calls = (
         Call.objects.filter(requester=request.user)
         .select_related("tool", "agent")
-        .prefetch_related(
-            Prefetch(
-                "decisions", queryset=Decision.objects.select_related("decided_by")
-            ),
-            "audit_entries",
-        )
+        .prefetch_related(decisions_with_persons(), "audit_entries")
         .order_by("-created_at", "-pk")
     )
     page = Paginator(calls, ROWS_PER_PAGE).get_page(request.GET.get("page"))

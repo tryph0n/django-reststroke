@@ -9,6 +9,7 @@ script only puts the texts in their place. The reasons are in ADR-008.
 from collections.abc import Mapping
 
 from django.contrib.auth.models import AbstractUser
+from django.db.models import prefetch_related_objects
 from django.http import HttpRequest, JsonResponse
 from django.utils.http import urlencode
 from django.utils.translation import gettext
@@ -22,6 +23,7 @@ from reststroke.pages.decision_view import (
     approval_state,
     closing_decision,
     deciders_text,
+    decisions_with_persons,
     time_text,
 )
 from reststroke.statuses import OPEN_STATUSES, CallStatus
@@ -120,6 +122,9 @@ def _changes(
 
 def _closing_lines(call: Call, reader: AbstractUser) -> list[str]:
     """Return the lines of a call that waits no more: its status, then who and when."""
+    # An accepted call is not final, so its page asks this every 2 s: one read of
+    # the decisions, whatever the number of approvers.
+    prefetch_related_objects([call], decisions_with_persons())
     status = gettext("Status: %(status)s.") % {"status": call.get_status_display()}
     lines = [f"{DECISION_MESSAGES[ALREADY_DECIDED]} {status}"]
     closing = closing_decision(call)

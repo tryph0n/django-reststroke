@@ -4,15 +4,14 @@ from dataclasses import dataclass
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Prefetch
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
-from reststroke.models import AuditEntry, Call, Decision, Tool
-from reststroke.pages.decision_view import rule_text
+from reststroke.models import AuditEntry, Call, Tool
+from reststroke.pages.decision_view import decisions_with_persons, rule_text
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
     _not_found,
@@ -151,12 +150,7 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
     calls = (
         Call.objects.filter(tool=tool)
         .select_related("agent", "requester", "tool")
-        .prefetch_related(
-            Prefetch(
-                "decisions", queryset=Decision.objects.select_related("decided_by")
-            ),
-            "audit_entries",
-        )
+        .prefetch_related(decisions_with_persons(), "audit_entries")
         .order_by("-created_at", "-pk")
     )
     page = Paginator(calls, ROWS_PER_PAGE).get_page(request.GET.get("page"))

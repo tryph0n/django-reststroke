@@ -76,6 +76,14 @@ def refused_by(call, user):
     )
 
 
+def accepted_in_turn_by(call, *users):
+    """Accept a call that needs one approval of each of these persons."""
+    Call.objects.filter(pk=call.pk).update(approvals_needed=len(users))
+    call.refresh_from_db()
+    for user in users:
+        accepted_by(call, user)
+
+
 def nothing(call, reader, other):
     pass
 
@@ -242,6 +250,26 @@ def test_a_refresh_only_reads_the_database_and_no_cache_keeps_it(
     assert response.json()["status"] == "refused"
     assert {query["sql"].split()[0] for query in captured} == {"SELECT"}
     assert "no-store" in response["Cache-Control"]
+
+
+def test_the_state_of_an_accepted_call_makes_no_query_per_approver(
+    call, tool, reader, other
+):
+    accepted_in_turn_by(call, other)
+    by_three = arrive()
+    accepted_in_turn_by(
+        by_three, *(decider_of(name, tool) for name in ("first", "second", "third"))
+    )
+    client = client_of(reader)
+    client.get(url("state", call))
+
+    with CaptureQueriesContext(connection) as one:
+        assert "other · " in client.get(url("state", call)).json()["notice"]
+    with CaptureQueriesContext(connection) as three:
+        notice = client.get(url("state", by_three)).json()["notice"]
+
+    assert "first, second, third · " in notice
+    assert len(three) == len(one)
 
 
 @pytest.mark.parametrize(
