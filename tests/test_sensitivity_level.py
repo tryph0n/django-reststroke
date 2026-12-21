@@ -1,5 +1,6 @@
 """What an "ask" rule asks for: a sensitivity level (#668), several approvals (#674)."""
 
+import re
 from datetime import date
 
 import pytest
@@ -266,9 +267,9 @@ def test_the_fingerprint_does_not_change_with_the_sources_of_level_and_number(to
     call.level = 3
     call.level_rule = "7"
     call.level_rule_version = 2
-
     call.approvals_rule = "7"
     call.approvals_rule_version = 2
+
     assert call.compute_fingerprint() == plain
 
 
@@ -285,19 +286,32 @@ def test_the_admin_page_of_a_call_shows_its_level_and_its_source(tool, settings)
 
 
 @pytest.mark.django_db
-def test_the_observation_page_shows_the_level_of_an_ask_rule(tool, settings):
+def test_the_observation_page_shows_the_level_and_the_number_of_an_ask_rule(
+    tool, settings
+):
     settings.LANGUAGE_CODE = "en"
-    asking = rule_in_force(tool, ASK, argument="amount", level=2, mode="observation")
+    asking = rule_in_force(
+        tool,
+        ASK,
+        argument="amount",
+        level=2,
+        approvals_needed=3,
+        mode="observation",
+    )
     accepting = rule_in_force(tool, ACCEPT, mode="observation")
     arrive()
     url = reverse("reststroke_inbox:tool_observation", args=[tool.pk])
 
     page = client_of(superuser("reader")).get(url)
 
-    assert {row.entry.rule: row.level for row in page.context["rows"]} == {
-        str(asking.pk): 2,
-        str(accepting.pk): None,
-    }
+    rows = re.findall(r"<tr>\s*(<td>.*?)</tr>", page.content.decode(), re.DOTALL)
+    cells = [re.findall(r"<td>(.*?)</td>", row, re.DOTALL) for row in rows]
+    assert sorted(
+        (rule, level, number) for _, _, rule, _, level, number, _ in cells
+    ) == [
+        (f"rule {asking.pk}, version 1", "2", "3"),
+        (f"rule {accepting.pk}, version 1", "", ""),
+    ]
 
 
 @pytest.mark.django_db

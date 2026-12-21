@@ -59,12 +59,15 @@ class ObservedRow:
         given: The label of what the rule alone would have given.
         level: The sensitivity level that the rule gives, for an "ask" rule
             whose version is still stored; ``None`` for any other row.
+        approvals: The number of approvals that the rule asks for, in the same
+            case; ``None`` for any other row.
     """
 
     entry: AuditEntry
     rule: str
     given: str
     level: int | None
+    approvals: int | None
 
 
 @dataclass(frozen=True)
@@ -187,8 +190,10 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
     )
 
 
-def _ask_levels(entries: Iterable[AuditEntry]) -> dict[tuple[str, int | None], int]:
-    """Return the level of each "ask" version that the entries cite, in one query.
+def _ask_versions(
+    entries: Iterable[AuditEntry],
+) -> dict[tuple[str, int | None], RuleVersion]:
+    """Return each "ask" version that the entries cite, in one query.
 
     The key is the rule as the entry cites it and the version number. A version
     of another effect, and a version that is gone, are left out.
@@ -199,7 +204,7 @@ def _ask_levels(entries: Iterable[AuditEntry]) -> dict[tuple[str, int | None], i
     if not rules:
         return {}
     return {
-        (row.rule, row.number): row.level
+        (row.rule, row.number): row
         for row in RuleVersion.objects.filter(
             rule__in=rules, number__in=versions, effect=RuleText.Effect.ASK
         )
@@ -239,16 +244,19 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
         .order_by("-created_at", "-pk")
     )
     page = Paginator(entries, ROWS_PER_PAGE).get_page(request.GET.get("page"))
-    levels = _ask_levels(page)
-    rows = [
-        ObservedRow(
-            entry=entry,
-            rule=rule_text(show_hidden(entry.rule), entry.rule_version),
-            given=reason_label(entry.reason_code),
-            level=levels.get((entry.rule, entry.rule_version)),
+    versions = _ask_versions(page)
+    rows = []
+    for entry in page:
+        version = versions.get((entry.rule, entry.rule_version))
+        rows.append(
+            ObservedRow(
+                entry=entry,
+                rule=rule_text(show_hidden(entry.rule), entry.rule_version),
+                given=reason_label(entry.reason_code),
+                level=None if version is None else version.level,
+                approvals=None if version is None else version.approvals_needed,
+            )
         )
-        for entry in page
-    ]
     tabs = inbox_tabs(request.user, HISTORY_TAB, len(decidable_calls(request.user)))
     return render(
         request,

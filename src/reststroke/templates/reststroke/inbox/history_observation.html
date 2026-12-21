@@ -14,6 +14,7 @@
       <th>{% translate "rule" %}</th>
       <th>{% translate "the rule alone would have given" %}</th>
       <th>{% translate "sensitivity level" %}</th>
+      <th>{% translate "approvals needed" %}</th>
       <th>{% translate "status of the call now" %}</th>
     </tr>
   </thead>
@@ -25,6 +26,7 @@
       <td>{{ row.rule }}</td>
       <td>{{ row.given }}</td>
       <td>{% if row.level is not None %}{{ row.level }}{% endif %}</td>
+      <td>{% if row.approvals is not None %}{{ row.approvals }}{% endif %}</td>
       <td>{{ row.entry.call.get_status_display }}</td>
     </tr>
     {% endfor %}
