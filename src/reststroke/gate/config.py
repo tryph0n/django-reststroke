@@ -49,9 +49,11 @@ the base64url alphabet, without 43 characters after the prefix or whose last
 character sets the unused bits, stop the gate
 at start with a line that names the file and never shows the secret. One secret
 only: the handles that it sealed stop working when it changes.
-``time_limit`` (seconds: a finite number above 0, with no ceiling; ``nan``,
-``inf``, a negative number, a boolean, a text and an integer too large for a
-float stop the gate at start), ``host``, ``port`` and ``allowed_hosts`` are
+``time_limit`` is the limit of each request of the gate to reststroke, not to a
+tool server (see ``tool_time_limit`` below). It is in seconds: a finite number
+above 0, with no ceiling; ``nan``, ``inf``, a negative number, a boolean, a text
+and an integer too large for a float stop the gate at start. ``time_limit``,
+``host``, ``port`` and ``allowed_hosts`` are
 optional; the values above are the defaults. ``allowed_hosts`` lists the host
 names that an agent or a proxy puts in the Host header, besides 127.0.0.1,
 ``localhost``, ``::1`` and the local address of the connection, which the gate
@@ -60,7 +62,15 @@ listens on another address than 127.0.0.1 or runs behind a proxy. Each entry
 is a host name with no ``*``, ``?``, ``[`` or space, because the check reads
 each entry as a pattern; it is not empty and does not start with ``:``. Write an IPv6
 address without brackets. Each table of ``servers`` is one tool server: its name, the
-URL of its MCP endpoint and the file that holds its key. A relative
+URL of its MCP endpoint and the file that holds its key, and an optional
+``tool_time_limit``. ``tool_time_limit`` is the limit in seconds of each operation toward
+that tool server (the list of its tools, and a forward of a call), a finite number
+above 0 with the same bad values as ``time_limit``; a bad value stops the gate at
+start. With none, the defaults of FastMCP apply (30 s to connect, 300 s to read), so
+that a long tool call is not cut by a new default. At the end of the limit during a
+forward, the agent gets ``forward_failed``, the gate reports no outcome and does not
+send the call again, because the call may have run. During the list, the tool
+server stays closed, as for any failure of the list. A relative
 ``key_file`` or ``reststroke_key_file`` is relative to the directory of the
 config file. The key is the content of the file without the final newline. A
 missing or empty file, a file that is not valid UTF-8 and a key that holds a
@@ -151,6 +161,9 @@ logger = logging.getLogger(__name__)
 MCP_SUFFIX = "/mcp"
 
 TIME_LIMIT_MESSAGE = "config: 'time_limit' must be a finite positive number of seconds"
+TOOL_TIME_LIMIT_MESSAGE = (
+    "{where}: 'tool_time_limit' must be a finite positive number of seconds"
+)
 
 # An entry of allowed_hosts: the check of the Host header reads it as a pattern
 # (fnmatch), so no "*", "?" or "[", and a blank entry or one that starts with a
@@ -202,11 +215,16 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class ToolServer:
-    """One tool server: its name, its MCP URL and its key."""
+    """One tool server: its name, its MCP URL, its key and its time limit.
+
+    ``time_limit`` is the time in seconds that one operation toward this tool
+    server may take (a list, or a forward); ``None`` keeps the FastMCP defaults.
+    """
 
     name: str
     url: str
     key: str = field(repr=False)
+    time_limit: float | None = None
 
 
 @dataclass(frozen=True)
@@ -352,6 +370,24 @@ def log_plain_http(sign_in: SignInConfig) -> None:
             )
 
 
+def _time_limit(value: object, message: str) -> float:
+    """Return ``value`` as a float, or raise ``ConfigError(message)``.
+
+    A good value is a finite number of seconds above 0: a boolean, a text, an
+    integer too large for a float, ``nan``, ``inf`` and a number of 0 or less
+    are refused.
+    """
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        raise ConfigError(message)
+    try:
+        seconds = float(value)
+    except OverflowError:
+        raise ConfigError(message) from None
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise ConfigError(message)
+    return seconds
+
+
 def _reject_unknown(
     table: dict[str, object], known: frozenset[str], where: str
 ) -> None:
@@ -425,15 +461,9 @@ def load_config(path: str | Path) -> GateConfig:
     handle_secret_file = _require(data, "handle_secret_file", str, "config")
     handle_secret = read_handle_secret(config_path.parent / str(handle_secret_file))
     defaults = GateConfig(reststroke_url="", reststroke_key="", handle_secret=b"")
-    time_limit = data.get("time_limit", defaults.time_limit)
-    if not isinstance(time_limit, int | float) or isinstance(time_limit, bool):
-        raise ConfigError(TIME_LIMIT_MESSAGE)
-    try:
-        time_limit = float(time_limit)
-    except OverflowError:
-        raise ConfigError(TIME_LIMIT_MESSAGE) from None
-    if not math.isfinite(time_limit) or time_limit <= 0:
-        raise ConfigError(TIME_LIMIT_MESSAGE)
+    time_limit = _time_limit(
+        data.get("time_limit", defaults.time_limit), TIME_LIMIT_MESSAGE
+    )
     host = data.get("host", defaults.host)
     if not isinstance(host, str) or not host:
         raise ConfigError("config: 'host' must be a non-empty str")
@@ -460,7 +490,14 @@ def load_config(path: str | Path) -> GateConfig:
         url = _require(table, "url", str, where)
         key_file = _require(table, "key_file", str, where)
         key = read_key(config_path.parent / str(key_file))
-        servers.append(ToolServer(name=name, url=str(url), key=key))
+        tool_time_limit = None
+        if "tool_time_limit" in table:
+            tool_time_limit = _time_limit(
+                table["tool_time_limit"], TOOL_TIME_LIMIT_MESSAGE.format(where=where)
+            )
+        servers.append(
+            ToolServer(name=name, url=str(url), key=key, time_limit=tool_time_limit)
+        )
     sign_in = _sign_in(data)
     logging_setup = data.get("logging")
     if logging_setup is not None and not isinstance(logging_setup, dict):

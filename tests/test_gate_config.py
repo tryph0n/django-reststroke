@@ -374,6 +374,32 @@ def test_a_bad_time_limit_stops_the_gate(tmp_path, literal):
         load_config(path)
 
 
+def test_a_tool_server_limit_is_optional_and_belongs_to_its_table(tmp_path):
+    path = write_config(tmp_path)
+    (docs,) = load_config(path).servers
+    assert docs.time_limit is None
+
+    path.write_text(path.read_text() + "tool_time_limit = 7\n")
+    config = load_config(path)
+
+    assert [server.time_limit for server in config.servers] == [7.0]
+    assert config.time_limit == 5.0
+
+
+@pytest.mark.parametrize(
+    "literal",
+    ["nan", "1" + "0" * 309, "0", "-1", "true", '"5"'],
+    ids=["not-finite", "310-digits", "zero", "negative", "bool", "text"],
+)
+def test_a_bad_tool_time_limit_stops_the_gate(tmp_path, literal):
+    path = write_config(tmp_path)
+    path.write_text(path.read_text() + f"tool_time_limit = {literal}\n")
+    with pytest.raises(
+        ConfigError, match="server 'docs': 'tool_time_limit' must be a finite"
+    ):
+        load_config(path)
+
+
 def test_the_logging_table_is_read_as_a_dictionary_and_is_off_by_default(tmp_path):
     path = write_config(tmp_path)
     base = path.read_text()
