@@ -10,6 +10,7 @@ from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.middleware import Middleware
+from mcp.shared.inbound import encode_header_value
 from mcp.types import (
     ElicitRequest,
     ElicitRequestFormParams,
@@ -331,6 +332,12 @@ class FakeToolServer:
 
 MODERN_REVISION = "2026-07-28"
 EMPTY_SCHEMA = {"type": "object", "properties": {}}
+MARKED_SCHEMA = {
+    "type": "object",
+    "properties": {"region": {"type": "string", "x-mcp-header": "Region"}},
+}
+SECOND_PAGE = "page-2"
+LOG_TEXT = "log-text-7f3a"
 STRUCTURED_SCHEMA = {
     "type": "object",
     "properties": {"n": {"type": "integer"}},
@@ -347,8 +354,16 @@ class RawToolServer:
     also on a 2026-07-28 link), ``drop`` (it closes the connection with no
     answer), ``sse_drop`` (a stream with one empty event, then the connection
     closes), ``structured`` (a result that breaks its output schema),
-    ``redirect`` (a 307 to ``/moved``, which is a 307 to itself) and ``notify``
-    (a stream with a ``tools/list_changed`` notice, then the result).
+    ``redirect`` (a 307 to ``/moved``, which is a 307 to itself), ``notify``
+    (a stream with a ``tools/list_changed`` notice, then the result), ``log``
+    (a stream with a log message, then the result) and ``marked`` (on the
+    second page of the list; its argument ``region`` has the mark
+    ``x-mcp-header``, and on a 2026-07-28 link a call without the matching
+    ``Mcp-Param-Region`` header is refused).
+
+    ``hidden`` holds the names of the tools that the list leaves out,
+    ``list_delay`` (seconds) delays the list, and ``list_status``, when not 200,
+    is the HTTP status of the list.
 
     ``calls`` holds each ``tools/call``: the tool name, its arguments, the keys
     of its ``_meta`` with their values, the request headers and the whole
@@ -360,6 +375,9 @@ class RawToolServer:
         self.key = key
         self.calls = []
         self.methods = []
+        self.hidden = set()
+        self.list_delay = 0
+        self.list_status = 200
         raw = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -420,19 +438,31 @@ class RawToolServer:
                         },
                     )
                 elif method == "tools/list":
-                    page = {"ttlMs": 0, "cacheScope": "private"} if modern else {}
-                    tools = [
-                        {"name": tool, "inputSchema": EMPTY_SCHEMA}
-                        for tool in RAW_TOOLS
-                    ]
-                    for tool in tools:
-                        if tool["name"] == "structured":
-                            tool["outputSchema"] = STRUCTURED_SCHEMA
-                    self.result(message, {"tools": tools, **page, **final})
+                    time.sleep(raw.list_delay)
+                    if raw.list_status != 200:
+                        self.reply({}, raw.list_status)
+                        return
+                    self.list_page(message, modern, final)
                 elif method == "tools/call":
                     self.call(message, final, headers)
                 else:
                     self.result(message, final)
+
+            def list_page(self, message, modern, final):
+                page = {"ttlMs": 0, "cacheScope": "private"} if modern else {}
+                if (message.get("params") or {}).get("cursor") == SECOND_PAGE:
+                    tools = [{"name": "marked", "inputSchema": MARKED_SCHEMA}]
+                else:
+                    tools = [
+                        {"name": tool, "inputSchema": EMPTY_SCHEMA}
+                        for tool in RAW_TOOLS
+                    ]
+                    page["nextCursor"] = SECOND_PAGE
+                for tool in tools:
+                    if tool["name"] == "structured":
+                        tool["outputSchema"] = STRUCTURED_SCHEMA
+                tools = [tool for tool in tools if tool["name"] not in raw.hidden]
+                self.result(message, {"tools": tools, **page, **final})
 
             def call(self, message, final, headers):
                 params = message["params"]
@@ -447,7 +477,21 @@ class RawToolServer:
                 )
                 name = params["name"]
                 text = {"content": [{"type": "text", "text": f"ran {name}"}]}
-                if name == "made_up":
+                if (
+                    name == "marked"
+                    and final
+                    and headers.get("mcp-param-region")
+                    != encode_header_value(params["arguments"]["region"])
+                ):
+                    self.reply(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": message["id"],
+                            "error": {"code": -32001, "message": "header mismatch"},
+                        },
+                        400,
+                    )
+                elif name == "made_up":
                     self.result(message, {**text, "resultType": "made-up-7f3a"})
                 elif name == "no_type":
                     self.result(message, text)
@@ -467,11 +511,16 @@ class RawToolServer:
                     self.send_header("Location", "/moved")
                     self.send_header("Content-Length", "0")
                     self.end_headers()
-                elif name == "notify":
-                    notice = {
-                        "jsonrpc": "2.0",
-                        "method": "notifications/tools/list_changed",
-                    }
+                elif name in ("notify", "log"):
+                    notice = (
+                        {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
+                        if name == "notify"
+                        else {
+                            "jsonrpc": "2.0",
+                            "method": "notifications/message",
+                            "params": {"level": "warning", "data": LOG_TEXT},
+                        }
+                    )
                     answer = {
                         "jsonrpc": "2.0",
                         "id": message["id"],
@@ -520,4 +569,5 @@ RAW_TOOLS = (
     "structured",
     "redirect",
     "notify",
+    "log",
 )

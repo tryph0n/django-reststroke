@@ -225,10 +225,22 @@ def run_agent(config, agent, steps, client_class=Client, **options):
     return asyncio.run(run())
 
 
-def reach_tool(stub, config, agent, path, tool, arguments, agent_meta=None, **options):
+def reach_tool(
+    stub,
+    config,
+    agent,
+    path,
+    tool,
+    arguments,
+    agent_meta=None,
+    before_answer=None,
+    **options,
+):
     """List the tools, then call ``tool`` on the arrival path or the come-back path.
 
     ``agent_meta`` is more ``_meta`` that the agent sends on each call.
+    ``before_answer``, if given, runs after the pending answer and before the
+    come back.
     """
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted(tool, arguments))
@@ -241,6 +253,8 @@ def reach_tool(stub, config, agent, path, tool, arguments, agent_meta=None, **op
         )
         if path == "come_back":
             handle = pending_handle(result)
+            if before_answer is not None:
+                before_answer()
             result = await client.call_tool(
                 "reststroke-answer",
                 {"handle": handle},

@@ -11,6 +11,7 @@ from gate_helpers import (
     YES,
     agent_text,
     make_config,
+    open_link,
     reach_tool,
     reports_to,
     texts,
@@ -91,3 +92,82 @@ def test_a_tool_server_that_hangs_past_its_limit_on_the_list_stays_closed(
     assert not [tool for tool in listed if tool.name.startswith("docs_")]
     assert tool_calls(docs, web) == []
     assert stub.requests == []
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [{"list_delay": HANG}, {"list_status": 500}],
+    ids=["past-the-limit", "fails"],
+)
+def test_a_list_before_the_come_back_that_fails_or_hangs_gives_no_call_and_no_outcome(
+    stub, raw, web, modern_link, fault
+):
+    reported = []
+
+    def break_the_list():
+        reported.append(len(stub.reports))
+        for name, value in fault.items():
+            setattr(raw, name, value)
+
+    started = time.monotonic()
+    result = reach_tool(
+        stub,
+        make_config(stub.url, raw, web, docs_limit=0.5),
+        "2026-07-28",
+        "come_back",
+        "docs_search",
+        {},
+        before_answer=break_the_list,
+    )
+
+    assert agent_text(result) == FORWARD_FAILED
+    assert time.monotonic() - started < HANG - 1
+    assert raw.calls == []
+    assert reports_to(stub) == []
+    assert len(stub.reports) == reported[0]
+
+
+def test_a_tool_that_left_the_list_still_gets_its_accepted_call(
+    stub, raw, web, modern_link
+):
+    def hide_the_tool():
+        raw.hidden.add("search")
+
+    result = reach_tool(
+        stub,
+        make_config(stub.url, raw, web),
+        "2026-07-28",
+        "come_back",
+        "docs_search",
+        {},
+        before_answer=hide_the_tool,
+    )
+
+    assert texts(result) == ["ran search"]
+    assert [call["tool"] for call in raw.calls] == ["search"]
+    assert [report["body"]["outcome"] for report in reports_to(stub)] == ["succeeded"]
+
+
+@pytest.mark.parametrize(("revision", "pages"), [("2025-11-25", 0), ("2026-07-28", 2)])
+def test_a_2026_07_28_link_lists_every_page_before_the_come_back_and_a_2025_11_25_link_none(
+    stub, raw, web, monkeypatch, revision, pages
+):
+    open_link(monkeypatch, revision)
+    before = []
+    reported = []
+
+    reach_tool(
+        stub,
+        make_config(stub.url, raw, web),
+        revision,
+        "come_back",
+        "docs_search",
+        {},
+        before_answer=lambda: (
+            before.append(raw.methods.count("tools/list")),
+            reported.append(len(stub.reports)),
+        ),
+    )
+
+    assert raw.methods.count("tools/list") - before[0] == pages
+    assert len(stub.reports) == reported[0]

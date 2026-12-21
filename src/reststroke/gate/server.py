@@ -196,7 +196,8 @@ class _TimeLimited:
     """A mixin for a FastMCP client: each operation of the gate has a time limit.
 
     An operation is the connect and then the list of the tools, or the connect
-    and then the call. It ends at ``time_limit`` seconds from the start of the
+    and then the call; at the come back on a 2026-07-28 link it is the connect,
+    the list of all the pages (``_list_for_headers``) and the call. It ends at ``time_limit`` seconds from the start of the
     connect, with a ``TimeoutError``; with ``None`` nothing changes. This is the
     one place that bounds every operation toward a tool server, the lists that
     FastMCP runs itself to find a called tool included. The read timeout of
@@ -204,7 +205,7 @@ class _TimeLimited:
     300 s, and it bounds each read, not the operation. Closing the session stays
     outside the limit: FastMCP waits for it up to its ``client_disconnect_timeout``.
 
-    The connect and the list are bounded here. The call is bounded in
+    The connect and each list are bounded here. The call is bounded in
     ``_OneSendSession``, because the proxy of a 2026-07-28 link calls
     ``client.session.call_tool()`` and not ``call_tool_mcp()``.
 
@@ -279,6 +280,10 @@ class ToolProxyClient(_TimeLimited, _OneSend, ProxyClient):
     """The client of the gate toward a tool server, for the proxy and the forward."""
 
 
+async def _drop_log_message(message: Any) -> None:
+    """Drop a log message of a tool server: its text can hold data of the call."""
+
+
 def tool_client(server: ToolServer) -> ToolProxyClient:
     """Return the client toward ``server``: the one place of its options.
 
@@ -291,7 +296,9 @@ def tool_client(server: ToolServer) -> ToolProxyClient:
       the tool server.
     - ``roots=None``, ``sampling_handler=None``, ``elicitation_handler=None``:
       the link declares none of them, so a tool server cannot ask the agent.
-    - ``log_handler=None``: the gate passes no log message to the agent.
+    - ``log_handler=_drop_log_message``: a log message of the tool server goes
+      nowhere: not to the agent, and not to the log of the gate, where
+      ``None`` would send it (the text can hold data of the call).
     - ``message_handler=None``: a change notice of a tool server stops at the
       gate, which announces no ``listChanged``.
     - ``progress_handler``: left at its default on purpose: the progress of the
@@ -305,7 +312,7 @@ def tool_client(server: ToolServer) -> ToolProxyClient:
         roots=None,
         sampling_handler=None,
         elicitation_handler=None,
-        log_handler=None,
+        log_handler=_drop_log_message,
         message_handler=None,
     )
 
@@ -597,6 +604,20 @@ def _check_requester(call_id: str, checked: str, given: str) -> None:
         raise _refuse(error=CALL_CHANGED)
 
 
+async def _list_for_headers(client: ToolProxyClient) -> None:
+    """List all the pages of the tools, on a 2026-07-28 link only.
+
+    The library builds the ``Mcp-Param-*`` header of a marked argument
+    (``x-mcp-header``) from the list that the same client read before the call,
+    and a tool server refuses a call without it. The come back has no such list,
+    so it takes one on the connection of the call, inside the same time limit.
+    The list goes to no one and reports nothing to reststroke. A tool that is
+    not in it still gets its call, because a person accepted that call.
+    """
+    if client.protocol_version == MODERN_REVISION:
+        await client.list_tools(cache_mode="bypass")
+
+
 async def _forward(
     config: GateConfig,
     server: ToolServer,
@@ -616,11 +637,13 @@ async def _forward(
     the agent with the text of the tool. A forward that gives no result gives a
     fixed refusal, with no error text: it may carry the URL of the tool server.
     It reports no outcome, because the call may have run or not. The call is
-    never forwarded again. The end of the ``time_limit`` of the tool server, and
-    a result that is not final, are such failures.
+    never forwarded again. The end of the ``time_limit`` of the tool server, a
+    list before the call (``_list_for_headers``) that fails, and a result that is
+    not final, are such failures.
     """
     try:
         async with tool_client(server) as client:
+            await _list_for_headers(client)
             result = await client.call_tool_mcp(
                 content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )

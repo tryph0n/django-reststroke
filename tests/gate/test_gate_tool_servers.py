@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 
 import pytest
 from fastmcp import Client
@@ -27,6 +28,7 @@ from gate_helpers import (
     served_gate,
     texts,
 )
+from gate_servers import LOG_TEXT
 from mcp.types import (
     Notification,
     ProgressNotification,
@@ -455,3 +457,47 @@ def test_a_change_notice_of_the_tool_server_does_not_reach_the_agent(
 
     assert texts(result) == ["ran notify"]
     assert not [message for message in seen if "ListChanged" in message]
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+def test_a_marked_argument_goes_out_as_a_header_with_the_stored_value(
+    stub, raw, web, modern_link, path
+):
+    result = reach_tool(
+        stub,
+        make_config(stub.url, raw, web),
+        "2026-07-28",
+        path,
+        "docs_marked",
+        {"region": "été"},
+    )
+
+    assert texts(result) == ["ran marked"]
+    (call,) = raw.calls
+    assert call["headers"]["mcp-param-region"] == "=?base64?w6l0w6k=?="
+    assert [report["body"]["outcome"] for report in reports_to(stub)] == ["succeeded"]
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+def test_a_log_message_of_the_tool_server_reaches_neither_the_gate_log_nor_the_agent(
+    stub, raw, web, link, path, caplog
+):
+    seen = []
+
+    async def keep(message):
+        seen.append(message)
+
+    caplog.set_level(logging.WARNING)
+    result = reach_tool(
+        stub,
+        make_config(stub.url, raw, web),
+        "2026-07-28",
+        path,
+        "docs_log",
+        {},
+        log_handler=keep,
+    )
+
+    assert texts(result) == ["ran log"]
+    assert seen == []
+    assert LOG_TEXT not in caplog.text
