@@ -36,7 +36,7 @@ def decider(tool):
 
 def arrive_with(known, kind, age=0, **changes):
     """Arrive a call that has ``kind`` (a name or None), ``age`` minutes old."""
-    call = arrive(known, **changes)
+    call = arrive(**changes)
     Call.objects.filter(pk=call.pk).update(
         kind=KindOfWork.objects.get_or_create(name=kind)[0] if kind else None,
         created_at=call.created_at - timedelta(minutes=age),

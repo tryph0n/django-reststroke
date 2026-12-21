@@ -2,6 +2,7 @@ import json
 import re
 
 import pytest
+from arrival_requests import post_arrival, post_forward
 from billing.demo_data import ADDRESSES, CHECKED_ADDRESSES, SECOND_AGENT_KEY
 from billing.demo_data import AGENT_KEY as DEMO_AGENT_KEY
 from billing.models import Customer, Invoice
@@ -68,17 +69,15 @@ def arrive(gate):
     def arrive(
         tool, arguments, requester="alice@entreprise.example", key=DEMO_AGENT_KEY
     ):
-        body = {
-            "agent_key": key,
-            "requester": requester,
-            "server": "billing",
-            "tool": tool,
-            "arguments": arguments,
-            "session_reference": "session-demo",
-            "origin_reference": f"origin-{next(origins)}",
-        }
-        response = gate.post(
-            reverse("reststroke:arrival"), body, content_type="application/json"
+        response = post_arrival(
+            gate,
+            agent_key=key,
+            requester=requester,
+            server="billing",
+            tool=tool,
+            arguments=arguments,
+            session_reference="session-demo",
+            origin_reference=f"origin-{next(origins)}",
         )
         assert response.status_code == 201
         return response.json()
@@ -371,9 +370,8 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
     assert call.decisions.get().decided_by == user("bob@entreprise.example")
-    forward_url = reverse("reststroke:forward", args=[call.pk])
-    first = gate.post(forward_url, {}, content_type="application/json")
-    second = gate.post(forward_url, {}, content_type="application/json")
+    first = post_forward(call.pk, gate)
+    second = post_forward(call.pk, gate)
     assert first.json() == {
         "call": str(call.pk),
         "answer": "yes",
@@ -398,8 +396,7 @@ def accepted_credit_notes(arrive):
 
 
 def forward(gate, call):
-    url = reverse("reststroke:forward", args=[call.pk])
-    return gate.post(url, {}, content_type="application/json").json()
+    return post_forward(call.pk, gate).json()
 
 
 def set_right(name, right, held):

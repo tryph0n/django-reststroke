@@ -28,4 +28,4 @@ def viewer():
 
 @pytest.fixture
 def call(known):
-    return arrive(known)
+    return arrive()

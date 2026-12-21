@@ -2,7 +2,7 @@ from arrival_requests import arrived_call
 from django.urls import reverse
 
 
-def arrive(known, answer="pending", **changes):
+def arrive(answer="pending", **changes):
     return arrived_call(answer, **changes)
 
 

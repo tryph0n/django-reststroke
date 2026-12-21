@@ -102,7 +102,7 @@ def test_the_refusal_form_warns_where_the_reason_goes(call, decider):
 
 def test_a_call_past_its_deadline_has_only_the_refuse_link(known, decider, settings):
     settings.RESTSTROKE_DEADLINE_SECONDS = 0
-    call = arrive(known)
+    call = arrive()
     client = client_of(decider)
 
     page = client.get(change_url(call)).content.decode()
@@ -133,8 +133,8 @@ def test_the_accept_page_ignores_a_reason(call, decider):
 
 
 def test_a_decision_concerns_only_its_call(known, decider):
-    first = arrive(known, arguments={"query": "first"})
-    second = arrive(known, arguments={"query": "second"})
+    first = arrive(arguments={"query": "first"})
+    second = arrive(arguments={"query": "second"})
     client = client_of(decider)
     response = client.post(
         accept_url(first), {"fingerprint": second.compute_fingerprint()}

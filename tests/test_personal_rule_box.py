@@ -31,7 +31,7 @@ def requester(tool):
 
 @pytest.fixture
 def call(requester):
-    return arrive(requester)
+    return arrive()
 
 
 def make_superuser_requester(requester):

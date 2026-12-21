@@ -58,20 +58,20 @@ def forwarded_by_a_rule(known, tool, decider):
     CallRight.objects.create(tool=tool, group=group)
     known.groups.add(group)
     rule_in_force(tool, Rule.Effect.ACCEPT)
-    call = arrive(known, answer="yes")
+    call = arrive(answer="yes")
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call
 
 
 def forwarded_by_the_reader(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     accepted_by(call, decider)
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call
 
 
 def refused_by_another_person(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     decide(
         call,
         person("other", tool),
@@ -83,7 +83,7 @@ def refused_by_another_person(known, tool, decider):
 
 
 def pending_again_after_a_change(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     accepted_by(call, decider)
     waiting_again(call)
     return call
@@ -110,7 +110,7 @@ def earlier_calls_of(reader, call):
 def test_a_row_gives_the_status_and_who_decided_only_when_a_decision_gave_the_status(
     known, tool, decider, build, status, by
 ):
-    viewed = arrive(known)
+    viewed = arrive()
     earlier = build(known, tool, decider)
     Call.objects.filter(pk=earlier.pk).update(
         created_at=viewed.created_at - timedelta(seconds=1)
@@ -126,12 +126,12 @@ def test_a_row_gives_the_status_and_who_decided_only_when_a_decision_gave_the_st
 def test_both_pages_list_the_earlier_calls_oldest_first_then_this_call(known, tool):
     reader = staff("reader", ("view_call",))
     allow_decisions(reader, tool)
-    first = arrive(known)
+    first = arrive()
     decide(first, person("other", tool), REFUSE, "no", fingerprint=first.fingerprint)
-    arrive(known)
-    arrive(known, session_reference="session-2")
-    viewed = arrive(known)
-    arrive(known)
+    arrive()
+    arrive(session_reference="session-2")
+    viewed = arrive()
+    arrive()
 
     for page_url in (
         reverse("admin:reststroke_call_refuse", args=[viewed.pk]),
@@ -156,18 +156,18 @@ def test_both_pages_list_the_earlier_calls_oldest_first_then_this_call(known, to
 
 
 def test_a_row_names_the_requester_only_when_it_differs_from_this_call(known, decider):
-    arrive(known)
+    arrive()
     Call.objects.update(requester=person("other-requester"))
-    arrive(known)
+    arrive()
 
-    rows = earlier_calls_of(decider, arrive(known))
+    rows = earlier_calls_of(decider, arrive())
 
     assert [row.requester for row in rows] == ["other-requester", ""]
 
 
 def test_a_row_of_a_removed_tool_shows_the_names_copied_on_the_call(known, tool):
-    arrive(known)
-    viewed = arrive(known)
+    arrive()
+    viewed = arrive()
     Tool.objects.filter(pk=tool.pk).delete()
     reader = staff("reader", ("view_call",))
 
@@ -179,7 +179,7 @@ def test_a_row_of_a_removed_tool_shows_the_names_copied_on_the_call(known, tool)
 def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
     other_tool = reviewed_tool(server="mail", name="send", arguments=tool.arguments)
     reader = person("reader", tool)
-    secret = arrive(known)
+    secret = arrive()
     decide(
         secret,
         person("refuser-4c1d", tool),
@@ -198,7 +198,7 @@ def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
         created_at=timezone.now().replace(year=2001, month=2, day=3),
     )
 
-    page = client_of(reader).get(url("decision", arrive(known))).content.decode()
+    page = client_of(reader).get(url("decision", arrive())).content.decode()
 
     assert HIDDEN_ROW in page
     for leaked in (
@@ -216,7 +216,7 @@ def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
 def test_a_refusal_of_a_call_that_the_reader_may_not_see_gives_no_earlier_refusal(
     known, tool
 ):
-    hidden = arrive(known)
+    hidden = arrive()
     decide(
         hidden,
         person("refuser-9e2b", tool),
@@ -228,7 +228,7 @@ def test_a_refusal_of_a_call_that_the_reader_may_not_see_gives_no_earlier_refusa
     new_tool = search_tool()
     reader = person("reader", new_tool)
 
-    page = client_of(reader).get(url("decision", arrive(known))).content.decode()
+    page = client_of(reader).get(url("decision", arrive())).content.decode()
 
     assert HIDDEN_ROW in page
     assert "Refus précédents de cet outil dans cette session" not in page
@@ -242,10 +242,10 @@ def test_a_refusal_of_a_call_that_the_reader_may_not_see_gives_no_earlier_refusa
 def test_the_twenty_latest_earlier_calls_show_with_the_line_of_older_ones(
     known, decider, earlier, shown, older_line
 ):
-    calls = [arrive(known) for _ in range(earlier)]
+    calls = [arrive() for _ in range(earlier)]
     Call.objects.filter(pk=calls[0].pk).update(tool_name="oldest-7f3a")
 
-    response = client_of(decider).get(url("decision", arrive(known)))
+    response = client_of(decider).get(url("decision", arrive()))
 
     page = response.content.decode()
     names = [row.name for row in response.context["decision_view"].earlier_calls]
@@ -257,21 +257,21 @@ def test_the_twenty_latest_earlier_calls_show_with_the_line_of_older_ones(
 
 
 def test_no_earlier_call_says_so(known, decider):
-    page = client_of(decider).get(url("decision", arrive(known))).content.decode()
+    page = client_of(decider).get(url("decision", arrive())).content.decode()
 
     assert "Aucun appel précédent dans cette session." in page
 
 
 def test_the_view_makes_no_query_per_earlier_call_or_per_tool(known, tool, decider):
-    arrive(known)
-    viewed = arrive(known)
+    arrive()
+    viewed = arrive()
     with CaptureQueriesContext(connection) as one:
         build_decision_view(viewed, decider)
     for name in ("one", "two", "three"):
         other = reviewed_tool(server="mail", name=name, arguments=tool.arguments)
-        earlier = arrive(known)
+        earlier = arrive()
         Call.objects.filter(pk=earlier.pk).update(tool=other, tool_name=name)
-    viewed = arrive(known)
+    viewed = arrive()
     with CaptureQueriesContext(connection) as four:
         assert len(build_decision_view(viewed, decider).earlier_calls) == 5
 
@@ -284,11 +284,11 @@ def test_the_boxes_of_the_earlier_tables_are_named_on_the_inbox_and_the_admin_pa
     reader = staff("reader", ("view_call",))
     allow_decisions(reader, tool)
     other = person("other", tool)
-    first = arrive(known)
+    first = arrive()
     decide(first, other, REFUSE, "no", fingerprint=first.fingerprint)
-    second = arrive(known)
+    second = arrive()
     decide(second, other, REFUSE, "no again", fingerprint=second.fingerprint)
-    viewed = arrive(known)
+    viewed = arrive()
 
     inbox = client_of(reader).get(url("decision", viewed)).content.decode()
     admin = (

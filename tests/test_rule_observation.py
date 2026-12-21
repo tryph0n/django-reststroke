@@ -3,8 +3,6 @@ from datetime import UTC, date, datetime
 
 import pytest
 from arrival_requests import arrival_answer
-from django.contrib.auth.models import Group, Permission
-from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -19,13 +17,12 @@ from rules import (
     text_in_force,
     two_authors,
 )
-from tools import person, search_tool
+from tools import client_of, search_tool, staff
 
 from reststroke.models import (
     Call,
     Decision,
     Rule,
-    RuleRight,
     RuleVersion,
 )
 from reststroke.statuses import CallStatus
@@ -207,34 +204,21 @@ def test_a_change_of_the_mode_waits_for_a_second_person_in_both_directions(
     ]
 
 
-def make_writer(name, tool):
-    user = person(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=[
-                "add_rule",
-                "change_rule",
-                "view_rule",
-                "view_ruleversion",
-                "view_call",
-                "view_auditentry",
-            ],
-            content_type__app_label="reststroke",
-        )
-    )
-    group = Group.objects.create(name=f"{name}-group")
-    RuleRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
-    client = Client()
-    client.force_login(user)
-    return client
+WRITER_PERMISSIONS = (
+    "add_rule",
+    "change_rule",
+    "view_rule",
+    "view_ruleversion",
+    "view_call",
+    "view_auditentry",
+)
 
 
 def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
     gate, known, tool
 ):
-    writer = make_writer("writer", tool)
-    second = make_writer("second", tool)
+    writer = client_of(staff("writer", WRITER_PERMISSIONS, right_on=tool))
+    second = client_of(staff("second", WRITER_PERMISSIONS, right_on=tool))
     writer.post(
         reverse("admin:reststroke_rule_add"),
         rule_form(tool, mode="observation"),

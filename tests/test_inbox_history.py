@@ -122,8 +122,8 @@ def test_the_history_lists_only_the_calls_to_the_tool_newest_first(
     tool, known, decider
 ):
     other = reviewed_tool(server="docs", name="other")
-    older, newer = arrive(known), arrive(known)
-    Call.objects.filter(pk=arrive(known).pk).update(tool=other)
+    older, newer = arrive(), arrive()
+    Call.objects.filter(pk=arrive().pk).update(tool=other)
 
     rows = history_of(decider, tool).context["rows"]
 
@@ -135,7 +135,7 @@ def forwarded_by_a_rule(known, tool, decider):
     CallRight.objects.create(tool=tool, group=group)
     known.groups.add(group)
     rule_in_force(tool, Rule.Effect.ACCEPT)
-    call = arrive(known, answer="yes")
+    call = arrive(answer="yes")
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call
 
@@ -147,19 +147,19 @@ def forwarded_by_a_rule_with_no_version(known, tool, decider):
 
 
 def refused_by_a_person(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     decide(call, decider, REFUSE, "Too late", fingerprint=call.compute_fingerprint())
     return call
 
 
 def accepted_by_a_person(known, tool, decider):
-    call = arrive(known)
+    call = arrive()
     accepted_by(call, decider)
     return call
 
 
 def pending(known, tool, decider):
-    return arrive(known)
+    return arrive()
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_decided_by_gives_the_person_or_the_rule_with_its_version_and_the_reason
 def test_a_tool_name_and_a_user_name_with_a_hidden_character_show_it_as_an_escape(
     tool, known, decider
 ):
-    arrive(known)
+    arrive()
     Tool.objects.filter(pk=tool.pk).update(name="se" + chr(0x202E) + "arch")
     get_user_model().objects.filter(pk=known.pk).update(
         **sign_in_filter("re" + chr(0x200B) + "q")
@@ -213,7 +213,7 @@ def test_a_tool_name_and_a_user_name_with_a_hidden_character_show_it_as_an_escap
 
 
 def test_the_history_has_one_hundred_rows_to_a_page(tool, known, decider):
-    first = arrive(known)
+    first = arrive()
     Call.objects.bulk_create(
         Call(
             agent=first.agent,
@@ -245,7 +245,7 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(
         return len(queries)
 
     def add_calls():
-        arrive(known)
+        arrive()
         refused_by_a_person(known, tool, decider)
         accepted_by_a_person(known, tool, decider)
 
@@ -285,7 +285,7 @@ def test_a_person_who_may_decide_a_tool_also_sees_its_observation_page(
     tool, known, decider, settings
 ):
     settings.LANGUAGE_CODE = "en"
-    call = arrive(known)
+    call = arrive()
     observe(call, "observed_refuse")
     list_url = reverse(LIST)
 
@@ -306,7 +306,7 @@ def test_a_person_with_only_the_rule_right_sees_the_observation_page_and_no_call
     settings.LANGUAGE_CODE = "en"
     writer = rule_writer(tool)
     other = reviewed_tool(server="docs", name="other")
-    observe(arrive(known), "observed_ask")
+    observe(arrive(), "observed_ask")
 
     on_list = client_of(writer).get(reverse(LIST))
     page = client_of(writer).get(reverse(OBSERVATION, args=[tool.pk]))
@@ -335,11 +335,11 @@ def test_the_observation_page_lists_the_four_codes_of_this_tool_only_with_the_st
 ):
     settings.LANGUAGE_CODE = "en"
     other = reviewed_tool(server="docs", name="other")
-    first, second, third = arrive(known), arrive(known), arrive(known)
+    first, second, third = arrive(), arrive(), arrive()
     older = observe(first, "observed_accept", rule="3", version=2)
     newer = observe(second, "observed_failed", rule="9", version=None)
     observe(third, "tool_to_review")
-    observe(arrive(known), "observed_ask")
+    observe(arrive(), "observed_ask")
     Call.objects.filter(pk=Call.objects.latest("pk").pk).update(tool=other)
     Call.objects.filter(pk=first.pk).update(status=CallStatus.ACCEPTED)
 
@@ -372,7 +372,7 @@ def test_the_observation_page_keeps_the_entries_of_a_deleted_rule_and_has_an_emp
     empty = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
     rule = rule_in_force(tool, Rule.Effect.ACCEPT)
     number = rule.pk
-    observe(arrive(known), "observed_accept", rule=str(rule.pk))
+    observe(arrive(), "observed_accept", rule=str(rule.pk))
     rule.delete()
 
     page = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
@@ -390,7 +390,7 @@ def test_the_observation_page_has_one_hundred_rows_and_a_fixed_number_of_queries
             client.get(reverse(OBSERVATION, args=[tool.pk]))
         return len(queries)
 
-    call = arrive(known)
+    call = arrive()
     observe(call, "observed_ask")
     one = count()
     AuditEntry.objects.bulk_create(
