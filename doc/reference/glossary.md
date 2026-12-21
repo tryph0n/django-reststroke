@@ -94,5 +94,5 @@ tool server
   The server that holds the tools, behind the gate. The gate sends it the tool key in each request; see [Run the gate and add an agent, step 3](../how-to/gate-and-agent.md#3-write-the-config-file-of-the-gate).
 
 two-person activation
-  A second person activates each new rule text, and a superuser may activate their own text; see [Two-person activation, append-only audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+  A second person activates each new rule text, and a superuser may activate their own text; only a superuser activates a text that can lower a sensitivity level; see [Two-person activation, append-only audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
 ```
