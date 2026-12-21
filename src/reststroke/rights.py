@@ -58,16 +58,6 @@ CALL_RIGHT_FROM_DECISION_RIGHT = "call_right_from_decision_right"
 # Only the superuser status gave the person who decided the call the right to
 # decide it.
 SUPERUSER_ONLY_DECISION = "superuser_only_decision"
-# The codes of the check of the right of a person to decide a call: an audit entry
-# with one of them names that person (``AuditEntry.person``, #667).
-DECISION_RIGHT_CODES = frozenset(
-    {
-        NO_RIGHT_TO_DECIDE,
-        OWN_CALL_ABOVE_RIGHTS,
-        OWN_CALL_RESERVED,
-        SUPERUSER_ONLY_DECISION,
-    }
-)
 # Only the superuser status let the requester see the targets of the call: the
 # function of the host refuses them to the requester without it.
 SUPERUSER_ONLY_TARGET = "superuser_only_target"
