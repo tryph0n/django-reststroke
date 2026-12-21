@@ -366,3 +366,14 @@ def test_a_bad_time_limit_stops_the_gate(tmp_path, literal):
     path.write_text(f"time_limit = {literal}\n" + path.read_text())
     with pytest.raises(ConfigError, match="config: 'time_limit' must be a finite"):
         load_config(path)
+
+
+def test_the_logging_table_is_read_as_a_dictionary_and_is_off_by_default(tmp_path):
+    path = write_config(tmp_path)
+    base = path.read_text()
+    assert load_config(path).logging is None
+    path.write_text('logging = "INFO"\n' + base)
+    with pytest.raises(ConfigError, match="config: 'logging' must be a table"):
+        load_config(path)
+    path.write_text(base + '[logging]\nversion = 1\nroot.level = "INFO"\n')
+    assert load_config(path).logging == {"version": 1, "root": {"level": "INFO"}}
