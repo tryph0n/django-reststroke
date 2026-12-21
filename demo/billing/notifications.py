@@ -77,13 +77,12 @@ def tell_the_deciders(
 ) -> None:
     """Send an email with the link of the call to each decider who wants it."""
     for user in persons_wanting(deciders_of(call_id), EVENT_CALL_WAITING):
-        if user.email:
-            send_mail(
-                f"Un appel à {server}/{tool} attend une décision",
-                _text(call_id, server, tool, deadline),
-                None,
-                [user.email],
-            )
+        send_mail(
+            f"Un appel à {server}/{tool} attend une décision",
+            _text(call_id, server, tool, deadline),
+            None,
+            [user.email],
+        )
 
 
 def warn_when_nobody_decides(
@@ -125,8 +124,7 @@ def remind_the_deciders(
     if not deciders:
         send_mail(subject, text, None, list(settings.DEMO_NOTICE_RECIPIENTS))
     for user in persons_wanting(deciders, EVENT_DEADLINE_NEAR):
-        if user.email:
-            send_mail(subject, text, None, [user.email])
+        send_mail(subject, text, None, [user.email])
 
 
 def tell_of_the_expiry(
@@ -159,8 +157,7 @@ def tell_of_the_expiry(
     if not deciders:
         send_mail(subject, text, None, list(settings.DEMO_NOTICE_RECIPIENTS))
     for user in persons_wanting(deciders, refused_event(DEADLINE_PASSED)):
-        if user.email:
-            send_mail(subject, text, None, [user.email])
+        send_mail(subject, text, None, [user.email])
 
 
 def tell_of_the_refusal(
@@ -186,8 +183,7 @@ def tell_of_the_refusal(
     )
     subject = f"L'appel à {server}/{tool} a été refusé ({code})"
     for user in persons_wanting(deciders_of(call_id), refused_event(code)):
-        if user.email:
-            send_mail(subject, text, None, [user.email])
+        send_mail(subject, text, None, [user.email])
 
 
 def _text(

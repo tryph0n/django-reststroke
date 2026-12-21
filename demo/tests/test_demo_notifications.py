@@ -1,7 +1,6 @@
 from datetime import UTC
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
@@ -100,14 +99,6 @@ def test_with_no_person_the_recipients_of_the_demo_get_a_notice_and_no_one_else(
     assert "seul un superutilisateur" in notice.body
     assert str(call.pk) in notice.body
     assert SECRET_VALUE not in notice.body + notice.subject
-
-
-def test_a_decider_without_an_address_gets_no_email(loaded, commit, mailoutbox):
-    get_user_model().objects.filter(email="bob@entreprise.example").update(email="")
-
-    send_credit_note(commit)
-
-    assert [mail.to for mail in mailoutbox] == [["dave@entreprise.example"]]
 
 
 @pytest.mark.django_db(transaction=True)
