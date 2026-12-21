@@ -5,6 +5,7 @@ The table is a dictionary of ``logging.config.dictConfig``, the form of the
 setup: level INFO to standard error (``logging.basicConfig``).
 """
 
+import atexit
 import copy
 import logging
 import logging.config
@@ -49,6 +50,22 @@ def apply_logging_setup(setup: dict[str, Any]) -> None:
     except Exception as error:  # noqa: BLE001 - a setup can name any class.
         detail = f"{error}: {error.__cause__}" if error.__cause__ else str(error)
         raise ConfigError(f"logging: {detail}") from None
+    start_queue_listeners()
+
+
+def start_queue_listeners() -> None:
+    """Start the listener of each ``QueueHandler`` that the setup made.
+
+    ``dictConfig`` makes the queue and the listener of a ``QueueHandler`` that
+    has a ``handlers`` list, and does not start the listener
+    (https://docs.python.org/3/library/logging.config.html#configuring-queuehandler-and-queuelistener).
+    A queue with no running listener would keep each line and send none.
+    """
+    for name in logging.getHandlerNames():
+        listener = getattr(logging.getHandlerByName(name), "listener", None)
+        if listener is not None:
+            listener.start()
+            atexit.register(listener.stop)
 
 
 def server_logging_options(config: GateConfig) -> dict[str, Any]:

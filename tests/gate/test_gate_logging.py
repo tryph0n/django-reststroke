@@ -76,6 +76,26 @@ def test_a_setup_can_route_a_library_logger_apart(stub, docs, web, tmp_path):
     assert "gate starting on" in host_file.read_text()
 
 
+def test_a_queue_handler_in_front_of_a_handler_carries_the_lines(
+    stub, docs, web, tmp_path
+):
+    # The form that the docs advise for a handler that sends over the network.
+    lines_file = tmp_path / "host.log"
+    queue = (
+        'handlers.queue.class = "logging.handlers.QueueHandler"\n'
+        'handlers.queue.handlers = ["file"]\n'
+        "handlers.queue.respect_handler_level = true\n"
+    )
+    toml = setup_toml(lines_file, queue).replace(
+        'root.handlers = ["file"]', 'root.handlers = ["queue"]'
+    )
+
+    with running_gate(tmp_path, stub.url, docs, web, extra_config=toml):
+        pass
+
+    assert "gate starting on" in lines_file.read_text()
+
+
 @pytest.mark.parametrize(
     "table",
     [
