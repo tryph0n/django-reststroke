@@ -87,9 +87,9 @@ TEMPLATES = [
 
 ### The refresh of the open decision pages
 
-A decision page that a person keeps open asks the state of its call every 2 s, while the page is visible and the call waits ([ADR-008](../adr/008-decision-page-refresh.md)).
+A decision page that a person keeps open asks the state of its call every 2 s, while the page is visible and until the call has a final status. A call that another person accepted is not final before the gate forwards it, so its page still asks ([ADR-008](../adr/008-decision-page-refresh.md)).
 
-- If your web server limits the rate of requests, let these pass: the paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh until the person leaves the page and comes back to it.
+- If your web server limits the rate of requests, let these pass: the paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, and the page does not say so, until the person leaves its tab and comes back to it.
 - The request only reads the database. With the Django setting `SESSION_SAVE_EVERY_REQUEST` on, Django itself saves the session at each request, so an open page writes the session every 2 s and the session of its person does not end by inactivity. The setting is off by default.
 
 ### The AI provider

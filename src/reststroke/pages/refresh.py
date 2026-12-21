@@ -76,8 +76,8 @@ def refresh_answer(request: HttpRequest, call: Call) -> JsonResponse:
         JSON with ``status`` and ``label`` (the status of the call and its text),
         ``notice`` (what changed since the page loaded, one sentence or fact on each
         line, "" for nothing), ``decisions`` (the outcomes that the page can still
-        offer) and ``final`` (True when the call cannot change any more, so that the
-        page stops asking).
+        offer) and ``final`` (True when the status of the call cannot change any
+        more, so that the page stops asking).
     """
     lines, decisions = _changes(call, request.user, request.GET)
     return JsonResponse(

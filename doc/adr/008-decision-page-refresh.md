@@ -27,7 +27,7 @@ The page must show the change by itself, within about 2 s, because a person wait
 
 | Option | Why not |
 | --- | --- |
-| [htmx](https://htmx.org/docs/) 2.0.11, with HTML fragments | It is made for pages that swap many parts. Here one text and one status change. It adds 52 kB (minified) of code of a third party, with its licence, its safe configuration, its updates and its flaws to watch, where 3 kB do the work. It follows the redirect of an ended session and puts the login page inside the decision page, unless a script of the package stops it. To ask nothing for a hidden page, it needs a trigger filter, which is code from a string that a strict policy blocks, or again a script of the package. |
+| [htmx](https://htmx.org/docs/) 2.0.11, with HTML fragments | It is made for pages that swap many parts. Here one text and one status change. It adds 52 kB (minified) of code of a third party, with its licence, its safe configuration, its updates and its flaws to watch, where 3 kB do the work. It follows the redirect of an ended session and puts the login page inside the decision page, unless the state view answers an ended session in another way than the usual redirect. To ask nothing for a hidden page, it needs a trigger filter, which is code from a string that a strict policy blocks, or a script of the package. |
 | `<meta http-equiv="refresh">`, or a script that reloads the page | It erases the typed reason and moves the page. |
 | Server-sent events or a WebSocket | A host then needs ASGI and one open connection for each page. A delay of 2 s does not ask for it. |
 | A confirmation before each decision, in place of buttons that stay in place | It adds a step to every decision, also when nothing changed, and people learn to confirm without reading. |
@@ -59,14 +59,16 @@ The test `test_no_template_holds_what_a_strict_csp_blocks` allows this one scrip
 
 - A hidden page asks nothing. When it shows again, it asks at once.
 - After a server error, a network error or 10 s with no answer, the page stays as it is and the script asks again 2 s later.
-- After a redirect (the session ended) or a refusal (the right was lost, the call is gone), the script stops, and asks once more when the person comes back to the page.
-- When the call has a final status, it stops for good. The page of a call that does not wait loads no script.
+- After a redirect (the session ended) or a refusal (the right was lost, the call is gone, or a limit on the rate of requests answers 429), the script stops and the page does not say so. It asks once more each time the person comes back to its tab.
+- When the call has a final status (forwarded, refused or expired), it stops for good. An accepted call is not final: it can change and wait again. The page of a call that does not wait loads no script.
 
 ## Consequences
 
 - The policy of a host must allow the scripts and the requests of its own site. The policy in [Advice to the host](../how-to/host-advice.md#a-content-security-policy-for-the-project) does. When a policy blocks the script, or the browser runs none, the page works as before this ADR.
-- An open and visible page sends one request every 2 s. A host that limits the rate of requests must let them pass.
+- An open and visible page sends one request every 2 s. A host that limits the rate of requests must let them pass: an answer 429 stops the refresh with no word, until the person comes back to the tab.
 - A page can still be out of date: a refresh failed or did not come yet. It can then send a decision, and `decide()` refuses it when the call is decided, changed or past its deadline. The refresh is a help for the person and not a guard.
 - The remaining time, the tabs and the next call stay as they were when the page loaded.
+- The notice comes after the buttons, so that no button moves. On a small window (for example 1280x720), it can be outside the visible part of the page. When the call is accepted, refused or expired, the status at the top changes too. When the call still waits (a content that changed, a new approval, a deadline that passes), the status stays "Pending" and nothing at the top tells the change.
+- The notice tells a number of approvals that changes, except a drop to one approval: the page then does not tell that the next acceptance closes the call. This is rare: the number of the tool was raised after the call arrived, then lowered again. The decision itself stays correct.
 - The test suite runs no browser. It proves the state URL and the rules; the script and the layout were checked with a browser, under the policy of the demo. A person who changes the script or the layout of the decision page checks them again in a browser.
 - A second script, or a library, needs a new ADR.
