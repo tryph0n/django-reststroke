@@ -16,6 +16,7 @@ The labels are the English texts of `REASON_LABELS` in `src/reststroke/pages/rea
 | `rule_evaluation_failed` | A rule could not compare its argument | `RULE_EVALUATION_FAILED` |
 | `sends_data_out` | The tool sends data out | `SENDS_DATA_OUT` |
 | `tool_to_review` | No person reviewed the current definition of the tool | `TOOL_TO_REVIEW` |
+| `several_approvals` | The tool needs the approval of several persons | `SEVERAL_APPROVALS` |
 | `daily_budget_used_up` | The daily budget of a rule is used up | `DAILY_BUDGET_USED_UP` |
 | `observed_accept` | A rule in observation would have accepted the call | `OBSERVED_ACCEPT` |
 | `observed_refuse` | A rule in observation would have refused the call | `OBSERVED_REFUSE` |

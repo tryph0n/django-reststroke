@@ -52,6 +52,15 @@ A person can remove the mark on the admin page of the tool when they have both:
 
 Each change of the mark is recorded with its actor, in a {py:class}`reststroke.models.ToolMarkEntry` (written by {py:meth}`reststroke.admin.ToolAdmin.save_model`).
 
+### Ask for several approvals
+
+The admin page of the tool has the field "Approvals needed" ({py:attr}`reststroke.models.Tool.approvals_needed`): the number of different persons who must accept a call to the tool before it is forwarded, at least 1, 1 by default. A person who may change the tool can raise it; only a superuser can lower it. Each change is recorded with its actor in a {py:class}`reststroke.models.ToolApprovalsEntry`.
+
+- The arrival copies the number onto the call. A call needs the larger of its number and the number of its tool now: a raise also covers the calls that wait, and a drop does not lower them. The decision page shows "Approvals: 0 of 2".
+- No "accept" rule passes a call to a tool whose number is above 1: the call waits for persons, with the code `several_approvals` (the code of the mark "sends data out" or of the review comes first when the tool has it). The person who accepts such a call is not offered a personal rule.
+- A raise between the acceptance and the forward stops the call: the forward refuses it with `several_approvals`, and the agent gets that code.
+- A number above the number of persons who may decide the calls to the tool makes its calls impossible to accept: they wait until a person refuses them or their deadline passes.
+
 ### Give the tool a kind of work
 
 An administrator writes the kinds of work (for example "Fetch data" or "Pay") in the admin, with the model permissions on {py:class}`reststroke.models.KindOfWork`, and sets the kind of the tool on its admin page, under the same two conditions as the mark. A kind gives no right and changes no answer of the gate, and a change of the kind does not make the tool "to review". A tool with no kind shows under "No kind": the filter "No kind" of the tool list finds the tools that nobody sorted yet, such as a new action of a tool server. A kind that a tool has cannot be deleted.
