@@ -34,10 +34,10 @@ from reststroke.calls.decisions import (
 )
 from reststroke.models import Call, Decision, Rule
 from reststroke.pages.decision_messages import (
-    DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
     PERSONAL_RULE_MADE,
+    decision_done_message,
     fingerprint_was_missing,
 )
 from reststroke.pages.decision_view import (
@@ -202,7 +202,7 @@ def _decide(
         else:
             messages.error(request, str(DECISION_MESSAGES[refused.reason_code]))
     else:
-        messages.success(request, str(DECISION_DONE[outcome]))
+        messages.success(request, decision_done_message(decision))
         if decision.personal_rule is not None:
             messages.info(request, str(PERSONAL_RULE_MADE))
     return HttpResponseRedirect(page_url)

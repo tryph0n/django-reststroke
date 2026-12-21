@@ -32,6 +32,8 @@ The four `observed_` codes are the effect that a rule in observation alone would
 |---|---|---|
 | `refused_by_person` | Refused by a person | `REFUSED_BY_PERSON` |
 | `already_decided` | The call was already decided | `ALREADY_DECIDED` |
+| `already_approved` | The person already accepted the call | `ALREADY_APPROVED` |
+| `approval_recorded` | An acceptance before the last one: the call keeps waiting | `APPROVAL_RECORDED` |
 | `fingerprint_mismatch` | The call changed since it was read or accepted | `FINGERPRINT_MISMATCH` |
 | `deadline_passed` | The deadline of the call has passed | `DEADLINE_PASSED` |
 

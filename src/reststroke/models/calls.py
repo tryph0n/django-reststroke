@@ -116,6 +116,12 @@ class Call(_StatusModel):
     # cover it: a call that got its reminder is accepted with the fingerprint
     # that the person saw.
     reminded_at = models.DateTimeField(_("reminded at"), null=True, blank=True)
+    # The number of distinct persons who must accept the call (#358). 1 for each
+    # call until the option of the tool sets it at the arrival. The fingerprint
+    # does not cover it, for the reason given for ``requester_proof``.
+    approvals_needed = models.PositiveSmallIntegerField(
+        _("approvals needed"), default=1
+    )
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
@@ -123,6 +129,12 @@ class Call(_StatusModel):
     transitions = CALL_TRANSITIONS
 
     class Meta:
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(approvals_needed__gte=1),
+                name="reststroke_call_approvals_needed_at_least_one",
+            ),
+        )
         ordering = ("created_at", "pk")
         verbose_name = _("call")
         verbose_name_plural = _("calls")

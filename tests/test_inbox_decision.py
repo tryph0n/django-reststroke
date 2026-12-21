@@ -538,3 +538,21 @@ def test_the_page_has_the_tabs_with_the_count_and_none_is_the_current_page(
         "aria-current"
         not in re.search(r'<a class="reststroke-tab"[^>]*>', page).group()
     )
+
+
+def test_a_first_acceptance_of_a_call_that_needs_two_says_that_it_waits(call, decider):
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+    client = client_of(decider)
+    page = client.get(url("decision", call))
+
+    response = client.post(
+        url("accept", call),
+        {"fingerprint": form_value(page, "fingerprint")},
+        follow=True,
+    )
+
+    content = response.content.decode()
+    assert "Votre acceptation est enregistrée." in content
+    assert escape(ACCEPTED_MESSAGE) not in content
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING

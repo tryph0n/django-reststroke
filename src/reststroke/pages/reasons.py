@@ -21,7 +21,9 @@ from reststroke.calls.arrivals import (
     REQUESTER_NOT_ALLOWED,
 )
 from reststroke.calls.decisions import (
+    ALREADY_APPROVED,
     ALREADY_DECIDED,
+    APPROVAL_RECORDED,
     FINGERPRINT_MISMATCH,
     REFUSED_BY_PERSON,
 )
@@ -109,6 +111,8 @@ REASON_LABELS = {
     OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
     OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
     ALREADY_DECIDED: _("The call was already decided"),
+    ALREADY_APPROVED: _("The person already accepted the call"),
+    APPROVAL_RECORDED: _("An acceptance before the last one: the call keeps waiting"),
     FINGERPRINT_MISMATCH: _("The call changed since it was read or accepted"),
     DEADLINE_PASSED: _("The deadline of the call has passed"),
     TOOL_REMOVED: _("The tool of the call was removed"),

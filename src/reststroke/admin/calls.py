@@ -31,10 +31,10 @@ from reststroke.models import (
     Rule,
 )
 from reststroke.pages.decision_messages import (
-    DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
     PERSONAL_RULE_MADE,
+    decision_done_message,
     fingerprint_was_missing,
 )
 from reststroke.pages.decision_view import RefusalForm, build_decision_view
@@ -474,7 +474,7 @@ class CallAdmin(_ReadOnlyAdmin):
                     return HttpResponseRedirect(refuse_url)
             else:
                 self.message_user(
-                    request, str(DECISION_DONE[outcome]), messages.SUCCESS
+                    request, decision_done_message(decision), messages.SUCCESS
                 )
                 if decision.personal_rule is not None:
                     self.message_user(request, str(PERSONAL_RULE_MADE), messages.INFO)
