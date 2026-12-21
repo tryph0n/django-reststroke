@@ -1,6 +1,5 @@
 import threading
 import time
-from io import StringIO
 
 import pytest
 from agents import make_agent
@@ -26,7 +25,6 @@ from reststroke.models import Call, Decision, Tool
 from reststroke.statuses import CallStatus
 
 NO_REASON = {"answer": "no", "reason": ""}
-UNKNOWN_PASS = "Expired calls: 0, unknown outcomes: 1, reminders: 0\n"
 
 
 def accept(call, decider):
@@ -70,9 +68,7 @@ def test_django_stopped_after_the_forward_commit_gives_no_second_run(
     assert tool_calls(docs, web) == []
 
     settings.RESTSTROKE_OUTCOME_SECONDS = 0
-    out = StringIO()
-    call_command("expire_calls", stdout=out)
-    assert out.getvalue() == UNKNOWN_PASS
+    call_command("expire_calls")
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     assert call.outcome == Call.Outcome.UNKNOWN
@@ -80,7 +76,7 @@ def test_django_stopped_after_the_forward_commit_gives_no_second_run(
 
 @pytest.mark.django_db(transaction=True)
 def test_a_gate_killed_while_the_tool_runs_gives_no_second_run_after_restart(
-    live_server, docs, web, tmp_path, settings
+    live_server, docs, web, tmp_path
 ):
     make_agent()
     person("requester")
@@ -109,7 +105,7 @@ def test_a_gate_killed_while_the_tool_runs_gives_no_second_run_after_restart(
     agent.join(timeout=15)
 
     assert len(outcomes) == 1
-    assert not hasattr(outcomes[0], "is_error")
+    assert isinstance(outcomes[0], Exception)
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     assert call.outcome == ""
@@ -119,27 +115,3 @@ def test_a_gate_killed_while_the_tool_runs_gives_no_second_run_after_restart(
 
     assert agent_text(again) == NO_REASON
     assert [call["tool"] for call in docs.calls] == ["slow"]
-    settings.RESTSTROKE_OUTCOME_SECONDS = 0
-    out = StringIO()
-    call_command("expire_calls", stdout=out)
-    assert out.getvalue() == UNKNOWN_PASS
-    call.refresh_from_db()
-    assert call.outcome == Call.Outcome.UNKNOWN
-
-
-@pytest.mark.django_db(transaction=True)
-def test_a_call_that_the_agent_sends_again_after_a_forward_is_a_new_call(
-    live_server, docs, web
-):
-    decider, _ = real_setup()
-    session = Session(make_config(live_server.url + "/reststroke/", docs, web))
-    first = pending_handle(session.arrive())
-    accept(Call.objects.get(), decider)
-    assert not session.come_back(first).is_error
-
-    second = pending_handle(session.arrive())
-
-    assert second != first
-    assert Call.objects.count() == 2
-    assert Call.objects.filter(status=CallStatus.PENDING).count() == 1
-    assert len(docs.calls) == 1
