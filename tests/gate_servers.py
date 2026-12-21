@@ -170,10 +170,10 @@ class FakeToolServer:
     arguments, the keys of the request ``_meta`` and the request headers. Each
     request that has a session records its MCP revision in ``versions``. When
     ``probe_on_list`` is true, the tool list also sends the three requests and
-    records their outcomes in ``list_probes``. ``list_delay`` and ``initialize_delay`` (seconds) delay
-    the answer of the tool list and of the handshake. A call without
-    ``Authorization: Bearer <key>`` gets a tool error and is not recorded as a
-    call to the tool.
+    records their outcomes in ``list_probes``. ``list_delay`` and
+    ``initialize_delay`` (seconds) delay the answer of the tool list and of the
+    handshake. A call without ``Authorization: Bearer <key>`` gets a tool error
+    and is not recorded as a call to the tool.
     """
 
     def __init__(self, name, key, setup=None):

@@ -5,6 +5,7 @@ import pytest
 from fastmcp import Client
 from gate_helpers import (
     ARGUMENTS,
+    DOCS_KEY,
     META,
     YES,
     agent_text,
@@ -15,7 +16,13 @@ from gate_helpers import (
     tool_calls,
 )
 
-from reststroke.gate.server import build_gate
+from reststroke.gate.config import ToolServer
+from reststroke.gate.server import (
+    TOOL_SERVER_MODE,
+    ToolClient,
+    build_gate,
+    tool_transport,
+)
 
 FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
 HANG = 4
@@ -44,16 +51,36 @@ def test_with_no_limit_a_slow_tool_call_gets_its_result(stub, docs, web):
     assert len(reports_to(stub)) == 1
 
 
-@pytest.mark.parametrize("hung_step", ["handshake", "list"])
-def test_a_tool_server_that_hangs_past_its_limit_before_a_call_stays_closed(
-    stub, docs, web, hung_step
+@pytest.mark.parametrize(
+    ("initialize_delay", "list_delay"),
+    [(HANG, 0), (0.6, 0.6)],
+    ids=["hung-handshake", "handshake-and-list-each-under-the-limit"],
+)
+def test_the_connect_and_the_list_end_at_one_deadline(
+    docs, initialize_delay, list_delay
+):
+    docs.initialize_delay = initialize_delay
+    docs.list_delay = list_delay
+    server = ToolServer("docs", docs.url, DOCS_KEY, 1.0)
+
+    async def run():
+        async with ToolClient(
+            tool_transport(server), mode=TOOL_SERVER_MODE, time_limit=server.time_limit
+        ) as client:
+            await client.list_tools_mcp()
+
+    started = time.monotonic()
+    with pytest.raises(TimeoutError):
+        asyncio.run(run())
+    assert time.monotonic() - started < HANG - 1
+
+
+def test_a_tool_server_that_hangs_past_its_limit_on_the_list_stays_closed(
+    stub, docs, web
 ):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    if hung_step == "handshake":
-        docs.initialize_delay = HANG
-    else:
-        docs.list_delay = HANG
+    docs.list_delay = HANG
     config = make_config(stub.url, docs, web, docs_limit=0.5)
 
     async def run():

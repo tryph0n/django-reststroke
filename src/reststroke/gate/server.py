@@ -165,9 +165,11 @@ class _TimeLimited:
     300 s, and it bounds each read, not the operation. Closing the session stays
     outside the limit: FastMCP waits for it up to its ``client_disconnect_timeout``.
 
-    One deadline for one operation holds because the proxy opens a new copy of
-    the client (``Client.new()``) for each operation, and because the clients
-    run ``TOOL_SERVER_MODE``: the modern-era proxy call of FastMCP does not go
+    One deadline for one operation holds because the gate never connects the
+    client that it gives the proxy, so the proxy opens a new copy of it
+    (``Client.new()``) for each operation (FastMCP 4.2.6 reuses a connected
+    client for every operation), and because the clients run
+    ``TOOL_SERVER_MODE``: the modern-era proxy call of FastMCP does not go
     through ``call_tool_mcp``.
     """
 
