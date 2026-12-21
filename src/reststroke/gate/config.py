@@ -65,12 +65,15 @@ address without brackets. Each table of ``servers`` is one tool server: its name
 URL of its MCP endpoint and the file that holds its key, and an optional
 ``tool_time_limit``. ``tool_time_limit`` is the limit in seconds of each operation
 toward that tool server (the connect and then a list of its tools, also the one that
-the gate runs to find a called tool, or the connect and then the call), a finite number
+the gate runs to find a called tool, or the connect and then the call; at the come back
+on a 2026-07-28 link, the connect, the list of all the pages of its tools, which the
+call needs for a marked argument, and the call), a finite number
 above 0 with the same bad values as ``time_limit``; a bad value stops the gate at
 start. With none, the defaults of FastMCP apply (30 s to connect, 300 s to read), so
 that a long tool call is not cut by a new default. At the end of the limit during a
-forward, the agent gets ``forward_failed``, the gate reports no outcome and does not
-send the call again, because the call may have run. During the list, the tool
+forward (the list before the call included), the agent gets ``forward_failed``, the
+gate reports no outcome and does not send the call again, because the call may have
+run. During the list, the tool
 server stays closed, as for any failure of the list. When the tool server does
 not answer the close of the session either, FastMCP waits up to 5 s more
 (``client_disconnect_timeout``). One call of an agent can make several of these
