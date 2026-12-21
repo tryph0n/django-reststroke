@@ -130,8 +130,9 @@ name in ``TOP_LEVEL_NAMES`` or ``SIGN_IN_NAMES``.
 
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
-fragment). Each ``http`` URL writes one WARNING at start (``log_plain_http``), because MCP requires
-HTTPS for the authorization server, and plain HTTP is for one machine only.
+fragment). Each ``http`` URL writes one WARNING at start (``log_plain_http``),
+because MCP requires HTTPS for the authorization server, and plain HTTP is for
+one machine only.
 """
 
 import base64

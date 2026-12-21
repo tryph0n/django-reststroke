@@ -68,7 +68,7 @@ When the agents or the tool servers are on other machines:
 - Use an `https://` URL for each tool server on another machine, because the gate sends each tool key as a bearer token.
 - Run the gate with a restart policy. A restart keeps the handles (step 10), but the MCP sessions of the agents live in the memory of one process: several instances of a gate share one handle secret and need a routing that keeps each session on its instance, and a restart ends the sessions.
 - In key mode, each HTTP request with an agent key costs one request to reststroke, and a tool call costs two. In sign-in mode (step 12) the gate checks no key at the header, so a tool call costs one. A proxy in front of the gate can limit the request rate.
-- Put no secret in a URL (`reststroke_url`, the `url` of a tool server), because the HTTP client of the gate logs each request URL at INFO level, and the gate logs at INFO unless its `[logging]` table sets a higher level (step 13).
+- Put no secret in a URL (`reststroke_url`, the `url` of a tool server), because the HTTP client of the gate logs each request URL at INFO level, the level of the gate with no `[logging]` table (step 13).
 - The gate keeps nothing for a waiting call, so the waiting calls do not grow its memory: reststroke stores each call, and the handle carries what the come back checks.
 
 ## 5. Add an agent
@@ -225,4 +225,4 @@ handlers = ["queue"]
 level = "INFO"
 ```
 
-At a stop by SIGTERM or Ctrl+C, the gate sends the lines still in the queue before it ends; a SIGKILL loses them. Do the same in the `LOGGING` setting of the app.
+Do the same in the `LOGGING` setting of the app. At a stop by SIGTERM or Ctrl+C, the gate sends the lines still in the queue before it ends; a SIGKILL loses them. The `atexit` stop of the app sends them only when its process ends through Python: an app server that ends it by the default action of a signal, as uvicorn does at SIGTERM, loses them.
