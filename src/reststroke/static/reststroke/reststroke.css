@@ -217,6 +217,11 @@
   cursor: pointer;
 }
 
+.reststroke-inbox .reststroke-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .reststroke-inbox .reststroke-button-quiet {
   background: transparent;
   color: var(--reststroke-ink);
@@ -390,6 +395,12 @@
   vertical-align: middle;
 }
 
+.reststroke-inbox h1 .reststroke-status {
+  display: block;
+  width: fit-content;
+  margin-top: 8px;
+}
+
 .reststroke-inbox .reststroke-status-pending {
   color: var(--reststroke-ocre-text);
 }
@@ -452,6 +463,31 @@
 .reststroke-inbox .reststroke-panel textarea {
   display: block;
   margin-bottom: 8px;
+}
+
+/* The scrollbar is always there, so a notice that makes the page longer than the
+   window does not make it narrower: narrower text can wrap and move the buttons. */
+.reststroke-inbox:has(.reststroke-refresh),
+.reststroke-admin:has(.reststroke-refresh) {
+  overflow-y: scroll;
+}
+
+.reststroke-inbox .reststroke-refresh p,
+.reststroke-admin .reststroke-refresh p {
+  margin: 0;
+}
+
+.reststroke-inbox .reststroke-notice,
+.reststroke-admin .reststroke-notice {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.reststroke-admin .reststroke-refresh .reststroke-banner {
+  margin-top: 16px;
+  padding: 10px 14px;
+  background: var(--message-warning-bg);
+  color: var(--body-fg);
 }
 
 .reststroke-inbox .reststroke-field-error {

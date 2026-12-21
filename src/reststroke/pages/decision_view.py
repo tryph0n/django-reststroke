@@ -244,7 +244,7 @@ def _why_it_waits(entry: AuditEntry | None) -> str:
     return str(text) % {"rule": entry.rule}
 
 
-def _time_text(moment: datetime | None) -> str:
+def time_text(moment: datetime | None) -> str:
     """Return the time in the current time zone and the active language."""
     if moment is None:
         return ""
@@ -269,7 +269,7 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
         ("server_name", call.server_name),
         ("tool_name", call.tool_name),
         ("requester", call.requester.get_username()),
-        ("deadline", _time_text(call.deadline)),
+        ("deadline", time_text(call.deadline)),
     )
     return [
         (Call._meta.get_field(name).verbose_name, _shown(text)) for name, text in values
@@ -378,7 +378,7 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
         key=lambda refusal: (refusal[1], refusal[2]),
         reverse=True,
     )
-    return [(_time_text(moment), _shown(reason)) for reason, moment, _pk in refusals]
+    return [(time_text(moment), _shown(reason)) for reason, moment, _pk in refusals]
 
 
 _CLOSING_OUTCOME = {
@@ -386,6 +386,14 @@ _CLOSING_OUTCOME = {
     CallStatus.FORWARDED: Decision.Outcome.ACCEPTED,
     CallStatus.REFUSED: Decision.Outcome.REFUSED,
 }
+
+
+def decisions_with_persons() -> Prefetch:
+    """Return the prefetch of the decisions of calls, each with who decided.
+
+    With it, ``closing_decision()`` and ``deciders_text()`` make no query.
+    """
+    return Prefetch("decisions", Decision.objects.select_related("decided_by"))
 
 
 def closing_decision(call: Call) -> Decision | None:
@@ -514,9 +522,7 @@ def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall],
             | Q(created_at=call.created_at, pk__lt=call.pk)
         )
         .select_related("tool", "requester")
-        .prefetch_related(
-            Prefetch("decisions", Decision.objects.select_related("decided_by"))
-        )
+        .prefetch_related(decisions_with_persons())
         .order_by("-created_at", "-pk")[: EARLIER_CALLS_SHOWN + 1]
     )
     more = len(found) > EARLIER_CALLS_SHOWN
@@ -529,7 +535,7 @@ def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall],
         rows.append(
             EarlierCall(
                 visible=True,
-                time=_time_text(earlier.created_at),
+                time=time_text(earlier.created_at),
                 name=f"{_shown(earlier.server_name)}/{_shown(earlier.tool_name)}",
                 status=str(earlier.get_status_display()),
                 decided_by=deciders_text(earlier, reader),
@@ -576,6 +582,22 @@ def approval_state(call: Call, reader: AbstractUser) -> tuple[int, list[str]]:
     decisions = call.decisions.select_related("decided_by")
     names = _approver_names(decisions, call.compute_fingerprint(), reader)
     return call.required_approvals, names
+
+
+def approval_lines(needed: int, approvers: list[str]) -> list[str]:
+    """Return the sentences on the approvals of a call: the count, then the names.
+
+    Args:
+        needed: The number of approvals that the call needs, not 0.
+        approvers: The names of the persons whose acceptance counts
+            (``approval_state()``). With none, there is no sentence on names.
+    """
+    count = {"done": len(approvers), "needed": needed}
+    lines = [gettext("Approvals: %(done)s of %(needed)s") % count]
+    if approvers:
+        names = ", ".join(approvers)
+        lines.append(gettext("Accepted by: %(names)s") % {"names": names})
+    return lines
 
 
 def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:

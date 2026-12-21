@@ -1,0 +1,8 @@
+{% load i18n static %}
+<div class="reststroke-refresh" role="status" data-reststroke-refresh="{{ state_url }}">
+  <div class="reststroke-banner" hidden>
+    <p class="reststroke-notice"></p>
+    <p><a href="{{ page_url }}">{% translate "Show the call as it is now" %}</a></p>
+  </div>
+</div>
+<script src="{% static 'reststroke/refresh.js' %}" defer></script>

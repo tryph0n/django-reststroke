@@ -46,7 +46,7 @@ A tool of the host refuses, on its side, a call on a target that the requester c
 
 The inbox and admin pages show text that a model wrote. Django escapes it. A Content-Security-Policy that allows no inline script is a second layer. reststroke sets no security header ([ADR-006](../adr/006-decider-screens.md#reststroke-sets-no-security-header)), so the policy is a setting of your project. Django has a middleware for it from 6.0 ([Django, Content Security Policy](https://docs.djangoproject.com/en/6.1/ref/csp/)). Django 5.2 has no CSP support: a host on 5.2 sets its policy outside Django, for example in the web server, and the settings below are for Django 6.0 and later.
 
-The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce: they use only the style sheet of reststroke. The nonce is for the admin, which puts it on its own scripts and styles from Django 6.1, such as the inline style of a change list that has no action bar. Add the middleware, the policy and the context processor that gives the nonce to the templates:
+The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce: they use only the style sheet and the one script of reststroke, from your static files. The script shows a change of an open call ([ADR-008](../adr/008-decision-page-refresh.md)): it needs a policy that allows the scripts and the requests of your own site, as the one below does. The nonce is for the admin, which puts it on its own scripts and styles from Django 6.1, such as the inline style of a change list that has no action bar. Add the middleware, the policy and the context processor that gives the nonce to the templates:
 
 ```python
 from django.utils.csp import CSP
@@ -84,6 +84,13 @@ TEMPLATES = [
 - Start with `SECURE_CSP_REPORT_ONLY`. It blocks nothing, and the browser shows in its console what the policy would block. Open each page of your project and read the console, then move the policy to `SECURE_CSP`. A policy that blocks a page of your project must be found before it blocks a person.
 - A policy that has a nonce in `style-src` blocks each `style=` attribute. A page of your project, or a template that you override, that has one needs a rule in a style sheet instead.
 - The demo sets `SECURE_CSP` with this policy in `demo/config/settings.py`, on Django 6.0 and later; on 5.2 it sends no policy.
+
+### The refresh of the open decision pages
+
+A decision page that a person keeps open asks the state of its call every 2 s, while the page is visible and until the call has a final status. A call that another person accepted is not final before the gate forwards it, so its page still asks ([ADR-008](../adr/008-decision-page-refresh.md)).
+
+- If your web server limits the rate of requests, let these pass: the paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, and the page does not say so, until the person leaves its tab and comes back to it.
+- The request only reads the database. With the Django setting `SESSION_SAVE_EVERY_REQUEST` on, Django itself saves the session at each request, so an open page writes the session every 2 s and the session of its person does not end by inactivity. The setting is off by default.
 
 ### The AI provider
 

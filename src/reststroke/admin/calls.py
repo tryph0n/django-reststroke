@@ -42,6 +42,7 @@ from reststroke.pages.decision_view import (
     approval_state,
     build_decision_view,
 )
+from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.rights import (
     decision_refusal,
     may_view_calls,
@@ -369,8 +370,9 @@ class CallAdmin(_ReadOnlyAdmin):
     def get_urls(self) -> list[URLPattern]:
         """Put the decision pages before the patterns of Django.
 
-        The outcome comes from the URL, never from the form. Both pages go
-        through the access control of the admin.
+        The outcome comes from the URL, never from the form. Both pages, and the
+        state that they ask while they are open, go through the access control of
+        the admin.
         """
         custom = [
             path(
@@ -384,6 +386,11 @@ class CallAdmin(_ReadOnlyAdmin):
                 self.admin_site.admin_view(self.decide_view),
                 {"outcome": Decision.Outcome.REFUSED},
                 name="reststroke_call_refuse",
+            ),
+            path(
+                "<path:object_id>/state/",
+                self.admin_site.admin_view(self.state_view),
+                name="reststroke_call_state",
             ),
         ]
         return [*custom, *super().get_urls()]
@@ -432,6 +439,25 @@ class CallAdmin(_ReadOnlyAdmin):
             )
         return super().render_change_form(request, context, add, change, form_url, obj)
 
+    def _viewable_call(self, request: HttpRequest, object_id: str) -> Call:
+        """Return the call of the URL, or raise when it is gone or not to be viewed."""
+        call = self.get_object(request, unquote(object_id))
+        if call is None:
+            raise Http404
+        if not self.has_view_permission(request, call):
+            raise PermissionDenied
+        return call
+
+    def state_view(self, request: HttpRequest, object_id: str) -> HttpResponse:
+        """Return the state of a call as JSON, for its open decision page.
+
+        It changes nothing, and answers only a person who may open that page.
+        """
+        call = self._viewable_call(request, object_id)
+        if decision_refusal(request.user, call) is not None:
+            raise PermissionDenied
+        return refresh_answer(request, call)
+
     def decide_view(
         self, request: HttpRequest, object_id: str, outcome: str
     ) -> HttpResponse:
@@ -443,11 +469,7 @@ class CallAdmin(_ReadOnlyAdmin):
         and audits a refusal. The view catches the refusal and redirects, so
         that a request inside a transaction keeps the audit entry.
         """
-        call = self.get_object(request, unquote(object_id))
-        if call is None:
-            raise Http404
-        if not self.has_view_permission(request, call):
-            raise PermissionDenied
+        call = self._viewable_call(request, object_id)
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
         if request.method == "POST":
@@ -526,6 +548,13 @@ class CallAdmin(_ReadOnlyAdmin):
                 request, self.admin_site, decision_view.rule_citation
             ),
             "change_url": change_url,
+            "outcome": outcome,
+            "state_url": state_url(
+                reverse("admin:reststroke_call_state", args=[call.pk]),
+                decision_view,
+                fingerprint,
+                offers_acceptance=accepting,
+            ),
             "fingerprint": fingerprint,
             "refusal_form": None if accepting else RefusalForm(),
             "offer_personal_rule": accepting

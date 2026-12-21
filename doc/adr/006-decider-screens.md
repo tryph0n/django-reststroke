@@ -1,6 +1,6 @@
-# ADR-006: Screens of the person who decides: templates, one sheet, no script, CSP
+# ADR-006: Screens of the person who decides: templates, one sheet, CSP
 
-- **Status:** accepted
+- **Status:** accepted; [ADR-008](008-decision-page-refresh.md) adds the first script
 - **Date:** 2026-12-04
 - **Issue:** #337 (T5.22, ADR-006 and a strict Content-Security-Policy), on the contract of #336 (T5.21, a base template and one style sheet)
 
@@ -13,8 +13,8 @@ The screens of the person who decides show text that a model wrote. Django escap
 ### The contract of the templates and the sheet
 
 - The inbox pages extend `reststroke/base.html`. It has the blocks `title`, `extra_head`, `header`, `nav`, `account`, `messages` and `content`. A host that overrides a template overrides one of these blocks.
-- One style sheet, `reststroke/reststroke.css`, holds all the rules. Each class starts with `reststroke-` and each custom property with `--reststroke-`. Each selector has one of two scopes: `.reststroke-inbox` for the inbox pages and `.reststroke-admin` for the admin pages that use reststroke markup (the pages of a call, its history and its decision, and the pages of the tool review). The rules of `.reststroke-admin` set no colour, so the admin keeps its look in light and dark mode.
-- No template of the package holds an inline style, a `style` attribute, a script element or an event attribute. The test `test_no_template_holds_what_a_strict_csp_blocks` fails when one does.
+- One style sheet, `reststroke/reststroke.css`, holds all the rules. Each class starts with `reststroke-` and each custom property with `--reststroke-`. Each selector has one of two scopes: `.reststroke-inbox` for the inbox pages and `.reststroke-admin` for the admin pages that use reststroke markup (the pages of a call, its history and its decision, and the pages of the tool review). The rules of `.reststroke-admin` set no colour of their own, only the colours of the admin, so the admin keeps its look in light and dark mode.
+- No template of the package holds an inline style, a `style` attribute, an event attribute or a script element, except the one script element of [ADR-008](008-decision-page-refresh.md). The test `test_no_template_holds_what_a_strict_csp_blocks` fails when one does.
 
 ### reststroke sets no security header
 
@@ -26,7 +26,7 @@ The host sets the policy. The advice and a policy to start with are in [Advice t
 
 ### No script, so no htmx for now
 
-No screen needs a script, so the package ships no htmx and no other script. The first script comes only when all these conditions hold:
+At the date of this ADR, no screen needed a script, so the package shipped no htmx and no other script. [ADR-008](008-decision-page-refresh.md) adds the first one, a small script of the package and not htmx. A script comes only when all these conditions hold:
 
 - One exact release is kept in the package, with its licence.
 - No CDN: the page loads the script from the package.
@@ -39,6 +39,6 @@ A host that overrides a template keeps the escaping and the visible form of hidd
 
 ## Consequences
 
-- A host that has a strict policy needs no rule for the inbox pages. Its nonce is for the admin.
-- A change that adds an inline style or a script to a template fails the guard test.
-- A page that needs a script needs a new ADR that meets the four conditions.
+- A host that has a strict policy needs no exception for the inbox pages: they load only the style sheet and the script of its own site. Its nonce is for the admin.
+- A change that adds an inline style or another script to a template fails the guard test.
+- A page that needs another script needs a new ADR that meets the four conditions.

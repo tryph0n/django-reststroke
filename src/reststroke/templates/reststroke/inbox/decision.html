@@ -8,7 +8,7 @@
     <li aria-current="page">{{ call.pk }}</li>
   </ol>
 </nav>
-<h1>{{ call_label }} <span class="reststroke-status reststroke-status-{{ call.status }}">{{ status }}</span></h1>
+<h1>{{ call_label }} <span class="reststroke-status reststroke-status-{{ call.status }}" data-reststroke-status="{{ call.status }}">{{ status }}</span></h1>
 <p>{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
 <div class="reststroke-decision-layout">
   <div class="reststroke-decision-main">
@@ -30,7 +30,7 @@
       <p><label><input type="checkbox" name="personal_rule" value="1" aria-describedby="reststroke-personal-rule-help"> {% translate "Do not ask me again for this tool" %}</label></p>
       <p id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after a second person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p>
       {% endif %}
-      <input type="submit" class="reststroke-button" aria-describedby="reststroke-accept-help" value="{% translate "Accept this call" %}">
+      <input type="submit" class="reststroke-button" data-reststroke-outcome="accepted" aria-describedby="reststroke-accept-help" value="{% translate "Accept this call" %}">
       <p id="reststroke-accept-help">{% translate "The call goes as is, with the arguments of the comparison." %}</p>
     </form>
     {% endif %}
@@ -43,8 +43,9 @@
       <p id="{{ refusal_form.reason.auto_id }}_error" class="reststroke-field-error">{{ refusal_form.reason.errors.0 }}</p>
       {% endif %}
       {{ refusal_form.reason }}
-      <input type="submit" class="reststroke-button" value="{% translate "Refuse this call" %}">
+      <input type="submit" class="reststroke-button" data-reststroke-outcome="refused" value="{% translate "Refuse this call" %}">
     </form>
+    {% include "reststroke/refresh.html" %}
     {% else %}
     {% if closing.outcome %}
     <p class="reststroke-stamp reststroke-stamp-{{ closing.outcome }}">{% if closing.outcome == "accepted" %}{% translate "Accepted" context "call status" %}{% else %}{% translate "Refused" context "call status" %}{% endif %}</p>

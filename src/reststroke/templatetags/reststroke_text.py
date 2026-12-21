@@ -1,10 +1,12 @@
-"""Template filters that show a text from outside in its visible form."""
+"""Template filters and tags that give a text to the pages."""
 
 from django import template
 
+from reststroke.pages.decision_view import approval_lines
 from reststroke.utils.characters import show_hidden
 
 register = template.Library()
+register.simple_tag(approval_lines)
 
 
 @register.filter

@@ -1,5 +1,5 @@
-{% load i18n %}
-<p>{% blocktranslate with done=approvers|length %}Approvals: {{ done }} of {{ needed }}{% endblocktranslate %}</p>
-{% if approvers %}
-<p>{% blocktranslate with names=approvers|join:", " %}Accepted by: {{ names }}{% endblocktranslate %}</p>
-{% endif %}
+{% load reststroke_text %}
+{% approval_lines needed approvers as lines %}
+{% for line in lines %}
+<p>{{ line }}</p>
+{% endfor %}
