@@ -40,7 +40,7 @@ def weaker_fields(in_force: RuleText | None, waiting: RuleText) -> tuple[str, ..
         if name in _FREE:
             continue
         before, after = getattr(in_force, name), getattr(waiting, name)
-        lowered = after < before if name in _MAY_GO_UP else after != before
-        if lowered:
+        is_weaker = after < before if name in _MAY_GO_UP else after != before
+        if is_weaker:
             weaker.append(name)
     return tuple(weaker)
