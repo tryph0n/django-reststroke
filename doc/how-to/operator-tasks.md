@@ -129,7 +129,19 @@ What the agent and the persons who decide see: the same as after a restore (belo
 
 ## A restore of the database
 
-A restore takes back each change made after the backup point, and it loses the audit entries made after that point. A call that ran after that point comes back as `pending` or `accepted`, and the gate keeps no trace of a used handle, so an old handle would run the call a second time: at once if the call is `accepted`, or once a person accepts it again. Only a value outside the database stops that: the handle secret. The reasons are in [ADR-004, "Reasons"](../adr/004-gate-interface.md#reasons), the item "A new handle secret at each restore of the database".
+A restore takes back each change made after the backup point, and the gate keeps no trace of a used handle. Only a value outside the database stops a second run of a call: the handle secret. The reasons are in [ADR-004, "Reasons"](../adr/004-gate-interface.md#reasons), the item "A new handle secret at each restore of the database".
+
+A run with a gate that kept its handle secret shows these effects of a restore to a point before the response to a leak:
+
+- The old key of an agent works again, and a disabled agent is active again. A key made after the backup point is refused: the gate answers HTTP 401 `unauthorized`, because reststroke does not know its hash.
+- A call that a new key, a disable or the removal of a requester refused after the backup point is `pending` or `accepted` again, as it was at the backup point.
+- A decision made after the backup point is gone: its call waits again.
+- A call that ran after the backup point is `pending` or `accepted` again, as it was at the backup point. When its agent comes back with the old handle, the call runs a second time: at once if it is `accepted`, or once a person accepts it again.
+- A call made after the backup point is gone, and a new call takes its id. Once a person accepts the new call, the agent of the lost call can come back with its key and its old handle: the new call runs if its tool, arguments and requester are those of the lost call, whatever agent sent it. Else the agent gets `call_changed`, and the tool gets nothing.
+- The rules, the reviews of tools and the marks "sends data out" are as at the backup point.
+- The audit entries made after the backup point are gone.
+
+The procedure below prevents this. A second run that follows it shows that an old handle sent with a key that still works gets `unknown_handle`, and that its tool gets no call. A key replaced again or an agent disabled again in step 2 is refused before the gate reads the handle (HTTP 401 `unauthorized` or 403 `agent_disabled`).
 
 At each restore, whatever the changes after the backup point:
 
@@ -146,4 +158,4 @@ A failover to a standby server that lost committed transactions counts as a rest
 
 What the agent and the persons who decide see: each agent that comes back with a handle of the old secret gets `unknown_handle` for the calls that waited, and sends them again. An old call that the restore brings back stays in the inbox until its deadline if it still waits, and stays accepted and never runs through the gate if it was accepted; a call that a person accepts after step 3 does not run through the gate, so they decide the new call. The guide is the only guard: a host that skips step 3 lets an old handle run a call a second time.
 
-The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)), so a restore does not change them. The whole procedure and its proof by a run are the subject of [T6.24 (#294)](https://github.com/tryph0n/django-reststroke/issues/294).
+The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)), so a restore does not change them.
