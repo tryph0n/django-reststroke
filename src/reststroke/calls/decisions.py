@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import Q, QuerySet
 
 from reststroke.models import AuditEntry, Call, Decision
-from reststroke.rights import decision_fact, decision_refusal
+from reststroke.rights import DECISION_RIGHT_CODES, decision_fact, decision_refusal
 from reststroke.rules.personal import make_personal_rule, offers_personal_rule
 from reststroke.signals import send_call_refused
 from reststroke.statuses import CallStatus
@@ -183,7 +183,8 @@ def decide(
     lack (#179); ``decision_refusal()`` gives the code. The status change, the
     decision and its audit entry are in one transaction (#18). A decision that
     only the superuser status allowed gets a second entry in it, with the code
-    of ``decision_fact()`` (#44).
+    of ``decision_fact()`` (#44). The entries of the codes of the right to decide
+    (``DECISION_RIGHT_CODES``) name the user in ``person`` (#667).
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal
     the fingerprint computed again from the locked call; an acceptance also
@@ -256,6 +257,7 @@ def decide(
                 AuditEntry.objects.create(
                     call=locked,
                     actor=user,
+                    person=user,
                     old_status=new_status,
                     new_status=new_status,
                     reason_code=fact,
@@ -268,6 +270,7 @@ def decide(
         AuditEntry.objects.create(
             call=locked,
             actor=user,
+            person=user if code in DECISION_RIGHT_CODES else None,
             old_status=locked.status,
             new_status=locked.status,
             reason_code=code,

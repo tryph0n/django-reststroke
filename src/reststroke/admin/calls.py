@@ -150,6 +150,7 @@ class AuditEntryInline(admin.TabularInline):
         "origin_reference",
         "rights_class",
         "actor",
+        "person",
         "rule",
         "rule_version",
         "old_status",

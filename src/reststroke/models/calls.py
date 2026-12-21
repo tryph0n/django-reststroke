@@ -176,12 +176,13 @@ class Call(_StatusModel):
         fingerprint: str,
         reason_code: str = "",
         actor: Any = None,
+        person: Any = None,
         also: Iterable[str] = (),
     ) -> None:
         """Set the status, save the call and write the audit entry of the change.
 
-        The entry holds the old and the new status, the reason code, the actor
-        and ``fingerprint``, which the caller computed under its row lock. The
+        The entry holds the old and the new status, the reason code, the actor,
+        the person whom the reason code is about (#667) and ``fingerprint``, which the caller computed under its row lock. The
         save writes ``also`` with the status, for a caller that changes other
         fields in the same step. The caller keeps its transaction and its lock,
         so the entry and the status change stay or go together.
@@ -189,6 +190,7 @@ class Call(_StatusModel):
         AuditEntry.objects.create(
             call=self,
             actor=actor,
+            person=person,
             old_status=self.status,
             new_status=new_status,
             reason_code=reason_code,
@@ -265,6 +267,14 @@ class AuditEntry(_AppendOnlyModel):
     call, or the sight of its targets), or that the requester had the right to
     make the call only from the right to decide (``reststroke.rights``).
 
+    ``person`` names the person whom the check of the right to decide is about:
+    the entries with ``NO_RIGHT_TO_DECIDE``, ``OWN_CALL_ABOVE_RIGHTS``,
+    ``OWN_CALL_RESERVED`` and ``SUPERUSER_ONLY_DECISION``, at the decision and at
+    the forward (#667). It is empty on the other entries, and on those written
+    before the field existed. At the forward ``actor`` stays empty, because
+    reststroke acts there; with several approvals, ``person`` says which person
+    the entry is about.
+
     Entries are only added: the model refuses a change and a deletion.
     An entry cites a call and a user by reference and copies no
     content. PROTECT keeps the entries when a call or a user is deleted.
@@ -315,6 +325,17 @@ class AuditEntry(_AppendOnlyModel):
         verbose_name=_("actor"),
     )
     rule = models.CharField(_("rule"), max_length=255, blank=True)
+    # The person whom the check of the right to decide is about (#667), as
+    # ``person`` of the other records. Empty on every other entry. ``actor`` stays
+    # empty at the forward: reststroke acts there.
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reststroke_audit_entries_as_person",
+        verbose_name=_("person"),
+    )
     # The version of the rule that decided or observed the call (#194), None when no version is known.
     rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     # Empty for a new call.

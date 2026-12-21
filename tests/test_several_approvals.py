@@ -1,6 +1,7 @@
 import threading
 
 import pytest
+from django.urls import reverse
 from inbox_calls import accepted_by, waiting_again
 from inbox_helpers import arrive
 from race_threads import run_threads
@@ -262,3 +263,91 @@ def test_the_forward_refuses_a_call_when_the_earlier_person_who_accepted_lost_th
     assert not passed
     assert refused.status == CallStatus.REFUSED
     assert refused.audit_entries.last().reason_code == NO_RIGHT_TO_DECIDE
+
+
+def a_call_for_two_approvals(tool):
+    make_known(tool, call_right=False)
+    created = arrive()
+    Call.objects.filter(pk=created.pk).update(approvals_needed=2)
+    created.refresh_from_db()
+    return created
+
+
+def test_the_forward_fact_of_the_superuser_status_names_that_person_and_no_actor(tool):
+    root, other = superuser("root"), person("other", tool)
+    created = a_call_for_two_approvals(tool)
+    act(created, root, ACCEPTED)
+    act(created, other, ACCEPTED)
+
+    forward_call(created.pk)
+
+    forward_facts = AuditEntry.objects.filter(
+        call=created, reason_code=SUPERUSER_ONLY_DECISION, actor=None
+    )
+    assert [entry.person for entry in forward_facts] == [root]
+
+
+@pytest.mark.parametrize(
+    ("who_loses", "named"),
+    [("second", "second"), ("both", "first")],
+    ids=["second-lost", "both-lost-names-the-first"],
+)
+def test_the_forward_refusal_for_a_lost_right_names_the_first_person_who_lost_it(
+    call, first, second, who_loses, named
+):
+    act(call, first, ACCEPTED)
+    act(call, second, ACCEPTED)
+    if who_loses == "both":
+        first.groups.clear()
+    second.groups.clear()
+
+    forward_call(call.pk)
+
+    entry = call.audit_entries.last()
+    assert (entry.reason_code, entry.actor, entry.person.get_username()) == (
+        NO_RIGHT_TO_DECIDE,
+        None,
+        named,
+    )
+
+
+def test_the_decision_entries_name_the_person_only_for_the_codes_of_the_right(tool):
+    root = superuser("root")
+    outsider = person("outsider")
+    created = a_call_for_two_approvals(tool)
+    act(created, root, ACCEPTED)
+    with pytest.raises(DecisionRefused):
+        act(created, root, ACCEPTED)
+    with pytest.raises(DecisionRefused):
+        act(created, outsider, ACCEPTED)
+
+    named = {
+        (entry.reason_code, entry.person.get_username())
+        for entry in AuditEntry.objects.filter(person__isnull=False)
+    }
+    assert named == {
+        (SUPERUSER_ONLY_DECISION, "root"),
+        (NO_RIGHT_TO_DECIDE, "outsider"),
+    }
+    assert not AuditEntry.objects.filter(
+        reason_code__in=[ALREADY_APPROVED, ALREADY_DECIDED, APPROVAL_RECORDED],
+        person__isnull=False,
+    ).exists()
+
+
+def test_the_admin_shows_the_person_of_an_entry_in_the_list_and_on_the_call_page(
+    admin_client, call
+):
+    named = person("carol-7f3a")
+    AuditEntry.objects.create(
+        call=call,
+        new_status=CallStatus.PENDING,
+        reason_code=NO_RIGHT_TO_DECIDE,
+        person=named,
+    )
+
+    listing = admin_client.get(reverse("admin:reststroke_auditentry_changelist"))
+    page = admin_client.get(reverse("admin:reststroke_call_change", args=[call.pk]))
+
+    assert b"carol-7f3a" in listing.content
+    assert b"carol-7f3a" in page.content

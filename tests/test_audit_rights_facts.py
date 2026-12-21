@@ -97,6 +97,11 @@ def test_a_superuser_with_no_right_who_calls_and_decides_leaves_the_fact_at_each
         (FORWARDED, FORWARDED, None, "superuser_only_decision"),
         (FORWARDED, FORWARDED, None, "superuser_only_target"),
     ]
+    named = AuditEntry.objects.filter(call=call, person__isnull=False)
+    assert [(e.reason_code, e.person) for e in named] == [
+        (SUPERUSER_ONLY_DECISION, root),
+        (SUPERUSER_ONLY_DECISION, root),
+    ]
 
 
 @visibility("sees_with_the_view_permission")

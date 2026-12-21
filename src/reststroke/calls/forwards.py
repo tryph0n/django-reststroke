@@ -1,5 +1,6 @@
 """The forward of an accepted call to its tool."""
 
+from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 
 from reststroke.calls.arrivals import (
@@ -24,8 +25,10 @@ from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.declaration import check_arguments
 
 
-def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]]:
-    """Return the code that bars the forward of the accepted call, and the facts.
+def _rights_check(
+    call: Call, accepted: Decision
+) -> tuple[str | None, AbstractUser | None, list[tuple[str, AbstractUser | None]]]:
+    """Return the code that bars the forward, the person it is about, and the facts.
 
     The checks run in this order: the list of the agent still names the requester
     (``REQUESTER_LEFT_LIST``), the tool still exists (``TOOL_REMOVED``), the arguments
@@ -49,6 +52,10 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
     accept it. The function of the host runs last, only when all the rights hold. Each
     check reads the database: no cache.
 
+    The person is the first person who accepted and lost the right to decide, when the
+    code comes from that check, else None (#667). Each fact comes with its person:
+    the person of ``decision_fact()``, None for the facts about the requester.
+
     When all the rights hold, the code is None and the list holds the facts that the
     audit keeps about them (#44): the fact of ``call_right_and_fact()`` for the
     requester of a call that is not above their rights, the fact of ``decision_fact()``
@@ -59,40 +66,42 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
     # Reads the agent row and the rows of its list, and locks none of them: the
     # forward holds only the lock of the call, the last in the lock order.
     if not call.agent.may_act_for(call.requester):
-        return REQUESTER_LEFT_LIST, []
+        return REQUESTER_LEFT_LIST, None, []
     tool = call.tool
     if tool is None:
-        return TOOL_REMOVED, []
+        return TOOL_REMOVED, None, []
     if check_arguments(tool.arguments, call.arguments) is not None:
-        return DECLARATION_CHANGED, []
+        return DECLARATION_CHANGED, None, []
     requester = call.requester
     if not requester.is_active:
-        return INACTIVE_REQUESTER, []
-    facts = []
+        return INACTIVE_REQUESTER, None, []
+    facts: list[tuple[str, AbstractUser | None]] = []
     if call.rights_class != Call.RightsClass.ABOVE:
         may_call, fact = call_right_and_fact(requester, tool)
         if not may_call:
-            return REQUESTER_RIGHT_LOST, []
-        facts.append(fact)
+            return REQUESTER_RIGHT_LOST, None, []
+        facts.append((fact, None))
     if accepted.decided_by is not None:
         for approval in approvals_of(call, accepted.fingerprint).select_related(
             "decided_by"
         ):
             refusal = decision_refusal(approval.decided_by, call)
             if refusal is not None:
-                return refusal, []
-            facts.append(decision_fact(approval.decided_by, call))
+                return refusal, approval.decided_by, []
+            facts.append(
+                (decision_fact(approval.decided_by, call), approval.decided_by)
+            )
     elif tool.to_review:
-        return TOOL_TO_REVIEW, []
+        return TOOL_TO_REVIEW, None, []
     if call.required_approvals > 1 and (
         len(approvers_of(call, accepted.fingerprint)) < call.required_approvals
     ):
-        return SEVERAL_APPROVALS, []
+        return SEVERAL_APPROVALS, None, []
     refusal = target_refusal(requester, tool, call.arguments)
     if refusal is not None:
-        return refusal, []
-    facts.append(target_fact(requester, tool, call.arguments))
-    return None, [fact for fact in facts if fact is not None]
+        return refusal, None, []
+    facts.append((target_fact(requester, tool, call.arguments), None))
+    return None, None, [(fact, who) for fact, who in facts if fact is not None]
 
 
 def forward_call(call_id: str) -> tuple[Call, bool]:
@@ -125,7 +134,7 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
         computed = locked.compute_fingerprint()
         accepted = locked.decisions.filter(outcome=Decision.Outcome.ACCEPTED).last()
         if accepted is not None and accepted.fingerprint == computed:
-            code, facts = _rights_check(locked, accepted)
+            code, person, facts = _rights_check(locked, accepted)
             if code is None:
                 new_status = CallStatus.FORWARDED
                 code = ""
@@ -134,15 +143,21 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
         else:
             new_status = CallStatus.PENDING
             code = FINGERPRINT_MISMATCH
+            person = None
             facts = []
         if new_status == CallStatus.PENDING and locked.deadline is None:
             locked.deadline = waiting_deadline(locked)
         locked.move_to(
-            new_status, fingerprint=computed, reason_code=code, also=("deadline",)
+            new_status,
+            fingerprint=computed,
+            reason_code=code,
+            person=person,
+            also=("deadline",),
         )
-        for fact in facts:
+        for fact, fact_person in facts:
             AuditEntry.objects.create(
                 call=locked,
+                person=fact_person,
                 old_status=new_status,
                 new_status=new_status,
                 reason_code=fact,
