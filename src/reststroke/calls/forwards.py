@@ -18,7 +18,7 @@ from reststroke.rights import (
     target_fact,
     target_refusal,
 )
-from reststroke.rules.evaluation import TOOL_TO_REVIEW
+from reststroke.rules.evaluation import SEVERAL_APPROVALS, TOOL_TO_REVIEW
 from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.declaration import check_arguments
@@ -34,7 +34,9 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
     still make calls to the tool (``REQUESTER_RIGHT_LOST``), each person who accepted
     can still decide the call (``decision_refusal()``, in the order of their decisions),
     a call that a rule accepted goes to a tool that a person reviewed
-    (``TOOL_TO_REVIEW``, #292), and last the requester can still see each target
+    (``TOOL_TO_REVIEW``, #292), the number of distinct persons who accepted the call
+    reaches ``Call.required_approvals`` when that number is above 1
+    (``SEVERAL_APPROVALS``, #599), and last the requester can still see each target
     (``target_refusal()``). The list comes first, as at the arrival, so the answer for a
     requester whom the list no longer names depends on no other check. It catches a
     change of the list that ``reststroke.agent_lists`` did not refuse: a write that
@@ -82,6 +84,14 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
             facts.append(decision_fact(approval.decided_by, call))
     elif tool.to_review:
         return TOOL_TO_REVIEW, []
+    if call.required_approvals > 1 and (
+        approvals_of(call, accepted.fingerprint)
+        .values("decided_by_id")
+        .distinct()
+        .count()
+        < call.required_approvals
+    ):
+        return SEVERAL_APPROVALS, []
     refusal = target_refusal(requester, tool, call.arguments)
     if refusal is not None:
         return refusal, []
@@ -97,7 +107,8 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
     The call is read under a row lock, so of two forwards at the same time only one
     passes. An accepted call whose fingerprint, computed again, is the fingerprint of
     its last accepted decision has its rights checked again (``_rights_check()``), for
-    each person who accepted with that fingerprint. It becomes FORWARDED when they hold,
+    each person who accepted with that fingerprint, and the number of those persons is
+    checked against the approvals that the call needs now (#599). It becomes FORWARDED when they hold,
     with one more audit entry for each fact that the check gives (#44), and REFUSED with
     an audit entry that has the reason code when they do not. No rule and no person
     decides this refusal, so it has no decision, as a refusal at entry. An accepted call

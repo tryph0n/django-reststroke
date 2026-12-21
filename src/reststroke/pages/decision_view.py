@@ -18,6 +18,7 @@ from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
+    SEVERAL_APPROVALS,
     TOOL_TO_REVIEW,
 )
 from reststroke.statuses import CallStatus
@@ -42,6 +43,10 @@ _WAIT_TEXTS = {
     TOOL_TO_REVIEW: _(
         "Rule %(rule)s accepts this call, but no person reviewed the current "
         "definition of its tool, so a person decides."
+    ),
+    SEVERAL_APPROVALS: _(
+        "Rule %(rule)s accepts this call, but its tool needs the approval of "
+        "several persons, so persons decide."
     ),
     FINGERPRINT_MISMATCH: _(
         "The call changed after it was accepted, so it waits again."
@@ -422,7 +427,7 @@ def deciders_text(call: Call, user: AbstractUser | None) -> str:
     if closing is None:
         return ""
     if (
-        call.approvals_needed > 1
+        call.required_approvals > 1
         and closing.outcome == Decision.Outcome.ACCEPTED
         and closing.decided_by_id is not None
     ):
@@ -565,11 +570,11 @@ def approval_state(call: Call, reader: AbstractUser) -> tuple[int, list[str]]:
         person whose acceptance counts for its current fingerprint, in the
         order of their acceptance.
     """
-    if call.status != CallStatus.PENDING or call.approvals_needed < 2:
+    if call.status != CallStatus.PENDING or call.required_approvals < 2:
         return 0, []
     decisions = call.decisions.select_related("decided_by")
     names = _approver_names(decisions, call.compute_fingerprint(), reader)
-    return call.approvals_needed, names
+    return call.required_approvals, names
 
 
 def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:

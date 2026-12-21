@@ -336,6 +336,7 @@ def _save_call(
         ),
         rights_class=rights_class,
         kind_id=_kind_id_of(tool, outcome.rule),
+        approvals_needed=1 if tool is None else tool.approvals_needed,
         status=outcome.status,
     )
     if call.status == CallStatus.PENDING:
@@ -628,6 +629,7 @@ def receive_call(
                 today,
                 sends_data_out=found_tool.sends_data_out,
                 to_review=found_tool.to_review,
+                approvals_needed=found_tool.approvals_needed,
             )
             # 12. Class the call.
             if not above_rights:

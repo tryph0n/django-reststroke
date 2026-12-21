@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 10:53+0000\n"
+"POT-Creation-Date: 2026-12-21 11:41+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -164,6 +164,9 @@ msgstr "L’outil est revu."
 
 msgid "Review a tool"
 msgstr "Revoir un outil"
+
+msgid "Only a superuser can lower the number of approvals."
+msgstr "Seul un superutilisateur peut baisser le nombre d’approbations."
 
 msgid "Agent action approvals"
 msgstr "Approbations des actions d’agents"
@@ -807,6 +810,17 @@ msgstr ""
 "personne le décide, sauf si une règle « Refuser » le refuse."
 
 msgid ""
+"The number of different persons who must accept a call to this tool before "
+"it is forwarded. An \"accept\" rule does not pass a call to a tool that "
+"needs more than one: persons decide it. Only a superuser can lower the "
+"number."
+msgstr ""
+"Le nombre de personnes différentes qui doivent accepter un appel à cet outil "
+"avant qu’il soit transmis. Une règle « Accepter » ne fait pas passer un "
+"appel à un outil qui en demande plus d’une : des personnes le décident. Seul "
+"un superutilisateur peut baisser ce nombre."
+
+msgid ""
 "What to check before you accept a call to this tool. The person who decides "
 "a call reads it."
 msgstr ""
@@ -827,6 +841,12 @@ msgstr "entrée de marque d’outil"
 
 msgid "tool mark entries"
 msgstr "entrées de marque d’outil"
+
+msgid "tool approvals entry"
+msgstr "entrée d’approbations d’outil"
+
+msgid "tool approvals entries"
+msgstr "entrées d’approbations d’outil"
 
 msgid "person who reviewed"
 msgstr "personne qui a revu"
@@ -942,6 +962,14 @@ msgstr ""
 "La règle %(rule)s accepte cet appel, mais personne n’a examiné la définition "
 "actuelle de son outil : une personne décide."
 
+#, python-format
+msgid ""
+"Rule %(rule)s accepts this call, but its tool needs the approval of several "
+"persons, so persons decide."
+msgstr ""
+"La règle %(rule)s accepte cet appel, mais son outil demande l’approbation de "
+"plusieurs personnes : des personnes décident."
+
 msgid "The call changed after it was accepted, so it waits again."
 msgstr "L’appel a changé après son acceptation : il attend de nouveau."
 
@@ -1053,6 +1081,9 @@ msgstr "L’outil envoie des données à l’extérieur"
 
 msgid "No person reviewed the current definition of the tool"
 msgstr "Personne n’a examiné la définition actuelle de l’outil"
+
+msgid "The tool needs the approval of several persons"
+msgstr "L’outil demande l’approbation de plusieurs personnes"
 
 msgid "The daily budget of a rule is used up"
 msgstr "Le budget quotidien d’une règle est épuisé"
@@ -1358,6 +1389,14 @@ msgstr "Retour à l’outil"
 msgid "I read the definition: mark the tool reviewed"
 msgstr "J’ai lu la définition : marquer l’outil comme revu"
 
+#, python-format
+msgid "Approvals: %(done)s of %(needed)s"
+msgstr "Approbations : %(done)s sur %(needed)s"
+
+#, python-format
+msgid "Accepted by: %(names)s"
+msgstr "Accepté par : %(names)s"
+
 msgid "Skip to the content"
 msgstr "Aller au contenu"
 
@@ -1382,14 +1421,6 @@ msgstr "La liste d’outils de l’agent ne contient pas cet outil."
 
 msgid "Approvals"
 msgstr "Approbations"
-
-#, python-format
-msgid "Approvals: %(done)s of %(needed)s"
-msgstr "Approbations : %(done)s sur %(needed)s"
-
-#, python-format
-msgid "Accepted by: %(names)s"
-msgstr "Accepté par : %(names)s"
 
 msgid "Why the call waits"
 msgstr "Pourquoi l’appel attend"

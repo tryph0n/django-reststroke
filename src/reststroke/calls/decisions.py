@@ -125,7 +125,7 @@ def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[int]:
     fingerprints = {
         call.pk: call.compute_fingerprint()
         for call in calls
-        if call.approvals_needed > 1
+        if call.required_approvals > 1
     }
     return set(
         approvals_of_calls(fingerprints)
@@ -191,7 +191,7 @@ def decide(
     gate forwards the call that it holds. An acceptance stores the fingerprint
     in its decision; every audit entry carries the computed fingerprint.
 
-    A call that needs several approvals (``Call.approvals_needed``) stays waiting
+    A call that needs several approvals (``Call.required_approvals``) stays waiting
     after an acceptance before the last one: the acceptance writes its decision
     and an audit entry with ``APPROVAL_RECORDED``, and the call keeps its status.
     The acceptance that makes the number of approvers reach the number needed
@@ -230,7 +230,7 @@ def decide(
             code = ALREADY_APPROVED
         else:
             new_status = _STATUS_OF_OUTCOME[outcome]
-            if accepting and len(approvers) + 1 < locked.approvals_needed:
+            if accepting and len(approvers) + 1 < locked.required_approvals:
                 new_status = CallStatus.PENDING
                 AuditEntry.objects.create(
                     call=locked,

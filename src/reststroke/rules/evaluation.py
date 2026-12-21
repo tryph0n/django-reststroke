@@ -19,6 +19,10 @@ SENDS_DATA_OUT = "sends_data_out"
 # An "accept" rule matched a tool whose current definition no person reviewed,
 # so a person decides (#187).
 TOOL_TO_REVIEW = "tool_to_review"
+# An "accept" rule matched a tool that needs the approval of several persons, and
+# a rule is not a person, so persons decide (#599). The forward also refuses a
+# call that has fewer persons who accepted than its tool needs now.
+SEVERAL_APPROVALS = "several_approvals"
 # An "accept" rule is past its daily budget, so a person decides.
 DAILY_BUDGET_USED_UP = "daily_budget_used_up"
 # The audit codes of a rule in observation that matched a call (#194): the
@@ -169,6 +173,7 @@ def evaluate_rules(
     *,
     sends_data_out: bool,
     to_review: bool,
+    approvals_needed: int = 1,
 ) -> RuleOutcome:
     """Return the outcome of the rules of a tool for the arguments of a call.
 
@@ -185,7 +190,11 @@ def evaluate_rules(
     the rule and carries the reason code ``sends_data_out``: no rule accepts a
     call to a marked tool. A matching "accept" on a tool to review does the
     same with the code ``tool_to_review``, which comes first: the change of the
-    tool is what the person must read (#187). The cited rule is the first of
+    tool is what the person must read (#187). A matching "accept" on a tool with
+    ``approvals_needed`` above 1 does the same with the code
+    ``several_approvals``, after the two codes above and before the daily
+    budget: a rule is not a person, and a budget code would clear the next day
+    for a call that no rule may accept (#599). The cited rule is the first of
     its effect in ``rules``. No database access.
     """
     results = [
@@ -213,6 +222,8 @@ def evaluate_rules(
             return RuleOutcome(CallStatus.PENDING, accept, TOOL_TO_REVIEW)
         if sends_data_out:
             return RuleOutcome(CallStatus.PENDING, accept, SENDS_DATA_OUT)
+        if approvals_needed > 1:
+            return RuleOutcome(CallStatus.PENDING, accept, SEVERAL_APPROVALS)
         for rule, outcome in results:
             if (
                 outcome == _Result.MATCH

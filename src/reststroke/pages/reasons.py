@@ -56,6 +56,7 @@ from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
+    SEVERAL_APPROVALS,
     TOOL_TO_REVIEW,
 )
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
@@ -76,6 +77,7 @@ REASON_LABELS = {
     RULE_EVALUATION_FAILED: _("A rule could not compare its argument"),
     SENDS_DATA_OUT: _("The tool sends data out"),
     TOOL_TO_REVIEW: _("No person reviewed the current definition of the tool"),
+    SEVERAL_APPROVALS: _("The tool needs the approval of several persons"),
     DAILY_BUDGET_USED_UP: _("The daily budget of a rule is used up"),
     OBSERVED_ACCEPT: _("A rule in observation would have accepted the call"),
     OBSERVED_REFUSE: _("A rule in observation would have refused the call"),

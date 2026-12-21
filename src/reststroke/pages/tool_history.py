@@ -150,7 +150,7 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
         return _not_found(request)
     calls = (
         Call.objects.filter(tool=tool)
-        .select_related("agent", "requester")
+        .select_related("agent", "requester", "tool")
         .prefetch_related(
             Prefetch(
                 "decisions", queryset=Decision.objects.select_related("decided_by")
