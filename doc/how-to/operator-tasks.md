@@ -97,6 +97,18 @@ What the agent and the persons who decide see:
 - An agent that comes back with a handle, after the restart, gets what it would have got with no restart: `pending` with the same handle and deadline, the answer of the decision, or `call_expired` when the deadline is past.
 - The persons who decide see no change. A call that they accept after the restart runs when the agent comes back.
 
+## A crash while a call is forwarded
+
+A crash of Django or of the gate, in the middle of a forward, never makes an accepted call run twice: a forwarded call passes the gate once ([ADR-004, "The forward"](../adr/004-gate-interface.md#the-forward)). Start the stopped part again, with the same handle secret for the gate, and do nothing else. The tests `tests/gate/test_gate_crash.py` run both crashes.
+
+What the agent and the persons who decide see:
+
+- Django stops after it committed the call as `forwarded` and before its `yes` reached the gate. The gate cannot tell the cause, so the agent gets `pending` with the same handle. The tool got no call. When Django is back, the agent comes back with the same handle and gets `no` with an empty `reason`: the call is `forwarded` and never runs. The persons who decide see a forwarded call with no outcome. After `RESTSTROKE_OUTCOME_SECONDS` (one hour when unset) from the forward, `expire_calls` gives it the outcome `unknown`.
+- The gate stops after the `yes` of the forward, while the tool runs. The tool may have run to its end or not: the gate cannot tell, and nobody can. The request of the agent fails, and the gate sends no report of the outcome. When the gate is back with the same handle secret, the agent comes back with the same handle and gets `no` with an empty `reason`, and the tool gets no second call. The persons who decide see the same as above: a forwarded call whose outcome becomes `unknown` after the delay.
+- An agent that lost its handle, or whose handle a new secret made unknown, gets `unknown_handle` and sends the call again. This is a new call: the persons who decide, or a rule, decide it as any call. The call that ran, or may have run, stays `forwarded`.
+
+Limit: the agent gets no result for the call that was forwarded when the crash came. To run the work again, the agent sends a new call, and a person or a rule must accept it. A person who finds an `unknown` outcome checks in the tool itself whether the work was done before they accept the new call. A restore of the database is another case: see [a restore of the database](#a-restore-of-the-database).
+
 ## A leaked handle secret
 
 Whoever holds the handle secret and an agent key can make handles for the calls whose content it knows, and take their results ([ADR-004, "Reasons"](../adr/004-gate-interface.md#reasons), the item "The seal of the handle"). Put a new secret on the gate:
