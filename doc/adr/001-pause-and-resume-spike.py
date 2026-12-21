@@ -218,6 +218,18 @@ def check_jsonb() -> dict[str, str]:
     return errors
 
 
+def same_runs(actual: list[dict], expected: list[dict]) -> bool:
+    """Compares tool runs without their order.
+
+    The model calls the tools in one response and Pydantic AI runs them at the
+    same time: they start in order but can end in either order. A run that is
+    missing, doubled or different still makes the comparison false.
+    """
+    return sorted(json.dumps(run, sort_keys=True) for run in actual) == sorted(
+        json.dumps(run, sort_keys=True) for run in expected
+    )
+
+
 def main() -> None:
     with connect() as conn:
         conn.execute(f"DROP TABLE IF EXISTS {TABLE}")
@@ -228,7 +240,7 @@ def main() -> None:
         conversation_id = paused["conversation_id"]
         assert paused["calls"] == list(CALLS)
         assert paused["model_requests"] == [[]]
-        assert paused["tool_runs"] == list(CALLS.values())
+        assert same_runs(paused["tool_runs"], list(CALLS.values()))
         resumed = run_process("resume", "deferred", conversation_id)
         assert resumed["pid"] != paused["pid"]
         assert resumed["model_requests"] == [list(CALLS)]
@@ -251,7 +263,7 @@ def main() -> None:
         assert partial["tool_runs"] == []
         for _ in range(2):
             resumed = run_process("resume", "approval", conversation_id)
-            assert resumed["tool_runs"] == [CALLS["call-1"], OVERRIDE]
+            assert same_runs(resumed["tool_runs"], [CALLS["call-1"], OVERRIDE])
     finally:
         with connect() as conn:
             conn.execute(f"DROP TABLE {TABLE}")
