@@ -3,6 +3,8 @@
 The gate accepts MCP 2025-11-25, which starts with ``initialize``, and MCP
 2026-07-28, which carries the revision in each request: ``ACCEPTED_REVISIONS``,
 which each check uses, so that the lists of ``mcp`` decide nothing (ADR-004).
+The same two names are the values of ``mcp_revision``, the key that sets what the
+gate speaks to a tool server (``reststroke.gate.config``).
 ``RevisionMiddleware`` is an ASGI middleware around the HTTP app of the gate:
 
 - A request whose ``MCP-Protocol-Version`` header names another revision gets
