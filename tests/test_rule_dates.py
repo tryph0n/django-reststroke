@@ -2,8 +2,6 @@ from datetime import UTC, date, datetime
 
 import pytest
 from arrival_requests import arrival_answer
-from django.contrib.auth.models import Group, Permission
-from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -21,9 +19,9 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
-from tools import person, search_tool
+from tools import client_of, search_tool, staff
 
-from reststroke.models import Call, Rule, RuleRight, RuleVersion
+from reststroke.models import Call, Rule, RuleVersion
 from reststroke.rules.evaluation import evaluate_rules
 from reststroke.statuses import CallStatus
 
@@ -194,24 +192,11 @@ def test_a_change_of_the_dates_decides_no_call_until_a_second_person_activates_i
     ]
 
 
-def make_writer(name, tool):
-    user = person(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=["add_rule", "change_rule", "view_rule", "view_ruleversion"],
-            content_type__app_label="reststroke",
-        )
-    )
-    group = Group.objects.create(name=f"{name}-group")
-    RuleRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
-    client = Client()
-    client.force_login(user)
-    return client
+WRITER_PERMISSIONS = ("add_rule", "change_rule", "view_rule", "view_ruleversion")
 
 
 def test_the_admin_refuses_an_end_before_the_start_in_french(tool):
-    writer = make_writer("writer", tool)
+    writer = client_of(staff("writer", WRITER_PERMISSIONS, right_on=tool))
 
     response = writer.post(
         reverse("admin:reststroke_rule_add"),
@@ -229,7 +214,7 @@ def test_the_admin_refuses_an_end_before_the_start_in_french(tool):
     ids=["one day", "no end", "no start"],
 )
 def test_the_admin_accepts_a_pair_of_dates_that_is_not_reversed(tool, start, end):
-    writer = make_writer("writer", tool)
+    writer = client_of(staff("writer", WRITER_PERMISSIONS, right_on=tool))
 
     response = writer.post(
         reverse("admin:reststroke_rule_add"),
@@ -245,8 +230,8 @@ def test_the_admin_accepts_a_pair_of_dates_that_is_not_reversed(tool, start, end
 def test_the_dates_go_from_the_form_through_the_activation_page_to_the_version_list(
     tool,
 ):
-    writer = make_writer("writer", tool)
-    second = make_writer("second", tool)
+    writer = client_of(staff("writer", WRITER_PERMISSIONS, right_on=tool))
+    second = client_of(staff("second", WRITER_PERMISSIONS, right_on=tool))
     writer.post(
         reverse("admin:reststroke_rule_add"),
         rule_form(tool, start_date="2026-07-10", end_date="2026-07-12"),
@@ -337,7 +322,7 @@ def test_the_state_of_a_rule_that_has_ended_keeps_the_mark_of_a_waiting_change(
 def test_the_rule_list_shows_the_state_of_each_rule_today(tool, monkeypatch):
     at(monkeypatch, datetime(2026, 7, 11, 12, tzinfo=UTC))
     rule_in_force(tool, ACCEPT, end_date=date(2026, 7, 10))
-    reader = make_writer("reader", tool)
+    reader = client_of(staff("reader", WRITER_PERMISSIONS, right_on=tool))
 
     page = reader.get(reverse("admin:reststroke_rule_changelist")).text
 
@@ -349,7 +334,7 @@ def test_the_help_text_of_a_day_field_names_the_time_zone_of_the_project(
     tool, settings, name
 ):
     settings.TIME_ZONE = "Asia/Tokyo"
-    writer = make_writer("writer", tool)
+    writer = client_of(staff("writer", WRITER_PERMISSIONS, right_on=tool))
 
     response = writer.get(reverse("admin:reststroke_rule_add"))
 

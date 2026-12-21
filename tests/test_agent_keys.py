@@ -15,14 +15,13 @@ from arrival_requests import (
     post_body,
 )
 from django.contrib.admin.models import LogEntry
-from django.contrib.auth.models import Permission
 from django.core.signals import got_request_exception
 from django.test import Client
 from django.urls import reverse
 from django.views.debug import ExceptionReporter
 from requesters import make_requester
 from rules import rule_in_force
-from tools import named, person, search_tool, superuser
+from tools import client_of, named, person, search_tool, staff, superuser
 
 from reststroke import views
 from reststroke.calls import arrivals
@@ -252,10 +251,7 @@ def test_the_page_of_a_new_key_says_in_french_that_the_open_calls_are_refused(
 )
 def test_making_a_key_needs_the_change_permission(codename, status):
     agent = make_agent()
-    user = person("staff", is_staff=True)
-    user.user_permissions.add(Permission.objects.get(codename=codename))
-    client = Client()
-    client.force_login(user)
+    client = client_of(staff("staff", (codename,)))
 
     response = client.post(reverse("admin:reststroke_agent_key", args=[agent.pk]))
 

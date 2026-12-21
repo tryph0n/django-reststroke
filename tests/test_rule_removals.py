@@ -1,16 +1,14 @@
 import pytest
-from django.contrib.auth.models import Group, Permission
 from django.db import DatabaseError, models, transaction
 from django.db.models import ProtectedError
 from django.urls import reverse
 from requesters import make_requester
 from rules import rule_in_force, waiting_rule
-from tools import client_of, person, search_tool, superuser
+from tools import client_of, person, search_tool, staff, superuser
 
 from reststroke.models import (
     Rule,
     RuleRemoval,
-    RuleRight,
     RuleVersion,
     Tool,
     WaitingRuleText,
@@ -25,6 +23,9 @@ def tool():
     return search_tool()
 
 
+REMOVAL_PERMISSIONS = ("change_rule", "delete_rule", "view_rule")
+
+
 def removals():
     return [
         (r.rule, r.rule_version, r.server_name, r.tool_name, r.person_id, r.actor_id)
@@ -34,20 +35,6 @@ def removals():
 
 def delete_page(rule):
     return reverse("admin:reststroke_rule_delete", args=[rule.pk])
-
-
-def writer(tool, name="writer"):
-    user = person(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=["change_rule", "delete_rule", "view_rule"],
-            content_type__app_label="reststroke",
-        )
-    )
-    group = Group.objects.create(name=f"{name}-group")
-    RuleRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
-    return user
 
 
 def test_a_delete_page_removing_a_rule_in_force_writes_the_record_with_the_person(
@@ -96,7 +83,9 @@ def test_the_record_names_the_number_of_the_version_in_force(admin_client, tool)
 def test_a_delete_page_refused_for_an_active_refuse_rule_writes_no_record(tool):
     rule = rule_in_force(tool, effect=Rule.Effect.REFUSE)
 
-    response = client_of(writer(tool)).post(delete_page(rule), {"post": "yes"})
+    response = client_of(staff("writer", REMOVAL_PERMISSIONS, right_on=tool)).post(
+        delete_page(rule), {"post": "yes"}
+    )
 
     assert response.status_code == 403
     assert Rule.objects.filter(pk=rule.pk).exists()
