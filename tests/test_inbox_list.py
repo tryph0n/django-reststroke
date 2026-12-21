@@ -155,7 +155,7 @@ def test_a_tool_name_with_a_hidden_character_shows_in_the_visible_form(known):
     assert "docs/se\\u202earch" in response.content.decode()
 
 
-@pytest.mark.parametrize("approvals", [1, 3])
+@pytest.mark.parametrize("approvals", [1, 3], ids=["one-approval", "several-approvals"])
 def test_the_number_of_queries_does_not_grow_with_the_number_of_calls(
     known, tool, decider, approvals
 ):

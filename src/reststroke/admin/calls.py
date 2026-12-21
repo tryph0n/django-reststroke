@@ -407,6 +407,9 @@ class CallAdmin(_ReadOnlyAdmin):
         that cannot be accepted, because it changed or its deadline has
         passed (#183), or because the person already accepted it and it waits
         for others, gets only the refusal link.
+
+        A call that waits and needs more than one approval also gets the count
+        and who accepted (``approval_state()``).
         """
         if obj is not None:
             context["call_label"] = context["subtitle"] = show_hidden(str(obj))

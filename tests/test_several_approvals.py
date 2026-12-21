@@ -14,6 +14,7 @@ from reststroke.calls.decisions import (
     APPROVAL_RECORDED,
     DecisionRefused,
     decide,
+    is_approval,
 )
 from reststroke.calls.forwards import forward_call
 from reststroke.models import AuditEntry, Call, Decision
@@ -142,13 +143,13 @@ def test_a_refusal_after_an_acceptance_refuses_the_call_and_sends_the_signal(
 
 
 def a_rule_acceptance(call, first):
-    Decision.objects.create(
+    return Decision.objects.create(
         call=call, outcome=ACCEPTED, rule="rule-1", fingerprint=call.fingerprint
     )
 
 
 def a_stale_acceptance(call, first):
-    Decision.objects.create(
+    return Decision.objects.create(
         call=call, outcome=ACCEPTED, decided_by=first, fingerprint="0" * 64
     )
 
@@ -159,7 +160,8 @@ def a_stale_acceptance(call, first):
 def test_only_a_person_acceptance_of_the_current_call_counts_as_an_approval(
     call, first, second, earlier
 ):
-    earlier(call, first)
+    earlier_decision = earlier(call, first)
+    assert not is_approval(earlier_decision, call.compute_fingerprint())
 
     act(call, first, ACCEPTED)
 
