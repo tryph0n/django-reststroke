@@ -6,9 +6,11 @@ function, ``tool_client``, gives the client of both paths, so a rule of the link
 holds on each. It offers a tool server no sampling, elicitation or roots: the
 clients declare none, so a tool server that asks gets an error and the agent
 never sees the request. Each accepted call goes out once, with no input response
-and no request state, and only a final result counts (``_OneSendSession``): any
-other result gives ``forward_failed`` and no outcome. The gate does not check
-the output schema of a result: the tool ran, so the outcome is ``succeeded``.
+and no request state, and only a final result counts (``_OneSendSession``): on a
+2026-07-28 link, any other result gives ``forward_failed`` and no outcome. The
+gate follows no redirect of a tool server, because the library would send the
+call again. It does not check the output schema of a result: the tool ran, so
+the outcome is ``succeeded``.
 
 The session start announces only what the gate serves (``AnnouncementMiddleware``):
 the capability ``tools``, with no sub-capability, and no extension. The gate
@@ -67,6 +69,7 @@ from importlib.metadata import version
 from typing import Any
 
 import fastmcp
+import httpx2
 from fastmcp import Context, FastMCP
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError, ToolError
@@ -146,16 +149,41 @@ def announced_capabilities() -> ServerCapabilities:
     """Return what the gate announces: the tool list and the calls, nothing else.
 
     No ``listChanged``: the gate opens a new session to a tool server for each
-    request, so it never gets a change notice, and in 2026-07-28 it refuses
-    ``subscriptions/listen``. No ``logging``: the gate passes no log message.
+    request, and drops each change notice that a tool server sends during one. In
+    2026-07-28 it also refuses ``subscriptions/listen``. No ``logging``: the gate passes no log message.
     """
     return ServerCapabilities(tools=ToolsCapability())
+
+
+def _http_client(
+    headers: dict[str, str] | None = None,
+    timeout: httpx2.Timeout | None = None,
+    auth: httpx2.Auth | None = None,
+    **options: Any,
+) -> httpx2.AsyncClient:
+    """Return the HTTP client toward a tool server: it follows no redirect.
+
+    The MCP library sends the body of a request again to the new address of a
+    307 or 308 on the same origin, up to ``max_redirects`` times, so an accepted
+    call would go out twice. Apart from that, this is the client of the library
+    (``create_mcp_http_client``): the same timeouts, and the other options that
+    FastMCP gives are kept.
+    """
+    options["max_redirects"] = 0
+    return httpx2.AsyncClient(
+        headers=headers,
+        timeout=timeout or httpx2.Timeout(30.0, read=300.0),
+        auth=auth,
+        **options,
+    )
 
 
 def tool_transport(server: ToolServer) -> StreamableHttpTransport:
     """Return the transport to a tool server; the only place that sends its key."""
     return StreamableHttpTransport(
-        server.url, headers={"Authorization": f"Bearer {server.key}"}
+        server.url,
+        headers={"Authorization": f"Bearer {server.key}"},
+        httpx_client_factory=_http_client,
     )
 
 
@@ -209,10 +237,10 @@ class _OneSendSession:
     can send it again by itself, with the responses of the agent. The gate never
     does: its call goes out once, with no input response and no request state,
     ends at the deadline of the client, and counts only when its result type is
-    ``complete``. Any other result raises ``NotFinalResult``, so the caller
-    reports no outcome, because the call may have run or not. A result with no
-    type on that link is refused by the library. Every other method passes to
-    the real session.
+    ``complete``. On that link, any other result raises ``NotFinalResult``, so the
+    caller reports no outcome, because the call may have run or not. A result
+    with no type on that link is refused by the library. Every other method
+    passes to the real session.
     """
 
     def __init__(self, session: Any, client: _TimeLimited) -> None:
@@ -263,10 +291,10 @@ def tool_client(server: ToolServer) -> ToolProxyClient:
     - ``roots=None``, ``sampling_handler=None``, ``elicitation_handler=None``:
       the link declares none of them, so a tool server cannot ask the agent.
     - ``log_handler=None``: the gate passes no log message to the agent.
-    - ``progress_handler`` and ``message_handler``: left at their defaults on
-      purpose. The progress of the tool reaches the agent on both paths. The
-      gate opens a new session for each operation and announces no
-      ``listChanged``, so no change notice is expected from a tool server.
+    - ``message_handler=None``: a change notice of a tool server stops at the
+      gate, which announces no ``listChanged``.
+    - ``progress_handler``: left at its default on purpose: the progress of the
+      tool reaches the agent on both paths.
     """
     return ToolProxyClient(
         tool_transport(server),
@@ -277,6 +305,7 @@ def tool_client(server: ToolServer) -> ToolProxyClient:
         sampling_handler=None,
         elicitation_handler=None,
         log_handler=None,
+        message_handler=None,
     )
 
 
