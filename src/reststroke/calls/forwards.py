@@ -75,7 +75,7 @@ def _rights_check(
     requester = call.requester
     if not requester.is_active:
         return INACTIVE_REQUESTER, None, []
-    facts: list[tuple[str, AbstractUser | None]] = []
+    facts: list[tuple[str | None, AbstractUser | None]] = []
     if call.rights_class != Call.RightsClass.ABOVE:
         may_call, fact = call_right_and_fact(requester, tool)
         if not may_call:

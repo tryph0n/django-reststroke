@@ -182,10 +182,11 @@ class Call(_StatusModel):
         """Set the status, save the call and write the audit entry of the change.
 
         The entry holds the old and the new status, the reason code, the actor,
-        the person whom the reason code is about (#667) and ``fingerprint``, which the caller computed under its row lock. The
-        save writes ``also`` with the status, for a caller that changes other
-        fields in the same step. The caller keeps its transaction and its lock,
-        so the entry and the status change stay or go together.
+        the person whom the reason code is about (#667) and ``fingerprint``,
+        which the caller computed under its row lock. The save writes ``also``
+        with the status, for a caller that changes other fields in the same
+        step. The caller keeps its transaction and its lock, so the entry and
+        the status change stay or go together.
         """
         AuditEntry.objects.create(
             call=self,
@@ -324,7 +325,6 @@ class AuditEntry(_AppendOnlyModel):
         related_name="reststroke_audit_entries",
         verbose_name=_("actor"),
     )
-    rule = models.CharField(_("rule"), max_length=255, blank=True)
     # The person whom the check of the right to decide is about (#667), as
     # ``person`` of the other records. Empty on every other entry. ``actor`` stays
     # empty at the forward: reststroke acts there.
@@ -336,6 +336,7 @@ class AuditEntry(_AppendOnlyModel):
         related_name="reststroke_audit_entries_as_person",
         verbose_name=_("person"),
     )
+    rule = models.CharField(_("rule"), max_length=255, blank=True)
     # The version of the rule that decided or observed the call (#194), None when no version is known.
     rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     # Empty for a new call.
