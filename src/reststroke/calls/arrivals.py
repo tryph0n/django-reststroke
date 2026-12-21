@@ -354,9 +354,10 @@ def _record_call(
     """Send the signal and write the decision and the audit entries of a call.
 
     Called by ``receive_call()`` inside its transaction, right after
-    ``_save_call()``, so the signal carries the saved call. ``refusal`` is the code of a refusal by a check, or None
-    when the call was classed by the rules: only a refusal by a rule gets a
-    ``Decision``.
+    ``_save_call()``, so the signal carries the saved call. ``refusal`` is
+    the code of a refusal by a check, or None when the call was classed by
+    the rules: a refused call gets a ``Decision`` only when a rule refused
+    it, and an accepted call always gets one.
     """
     if call.status == CallStatus.PENDING:
         send_call_waiting(call)
@@ -427,7 +428,9 @@ def receive_call(
     """Store a call with the answer of its rules and return it.
 
     The steps run in this order. Steps 4 to 13 are in one transaction (#18); an
-    ``ArrivalError`` stores nothing.
+    ``ArrivalError`` stores nothing. Steps 8 to 12 run only when no earlier step
+    refused the call: a call refused by a check has no rule, no decision and no
+    class.
 
     1. Look up the agent of ``agent_key``.
     2. Check the characters: a name or a reference with U+0000 or a surrogate
@@ -436,11 +439,10 @@ def receive_call(
        a requester whose name differs from the one given, are an
        ``ArrivalError``; so is an unknown tool, unless the requester is not in
        the list of the agent (then the call has no tool and the refusal below
-       applies). The rules of the tool give the status (no rule waits for a
-       person), and no "accept" rule passes a call to a tool to review (#187).
+       applies).
     4. Check the arguments. A call that does not match the arguments that the
-       tool declares, whose arguments nest deeper than ``MAX_DEPTH`` (code
-       ``arguments_too_deep``, stored with no arguments) is refused with no
+       tool declares, or whose arguments nest deeper than ``MAX_DEPTH`` (code
+       ``arguments_too_deep``, stored with no arguments), is refused with no
        rule and no decision: its audit entry holds the code of the reason
        (#177, #179). The same characters as in step 2, in an argument, refuse
        the call, which is stored with a visible mark in place of each.
@@ -448,7 +450,9 @@ def receive_call(
        row, and only a requester in the list of the agent: a call outside it
        reads no right and takes no lock of its own on the row of the person
        (#152). The row is locked before the agent row, so a change of the
-       groups of a person does not deadlock with an arrival (#267).
+       groups of a person from the user page, which holds the user row before it
+       locks the agents, does not deadlock with an arrival above the rights
+       (#267); the lock cycles that remain are in ADR-004.
     6. Check the agent. The call of a disabled agent is refused, with no rule
        and no decision: its audit entry holds the code ``agent_disabled``
        (#190). Whether the agent is disabled is read inside the transaction,
@@ -463,11 +467,13 @@ def receive_call(
        as for an unknown requester (#152). The list is read again under the
        lock of the agent, so a requester who leaves it after the first read
        leaves no open call (#267). Its code replaces every code before it.
-    8. Check that the requester is active; the call of an inactive requester is
-       refused, with no rule and no decision (#177, #179).
+    8. Check that the requester is active. The call of an inactive requester is
+       refused, with no rule and no decision: its audit entry holds the code
+       ``inactive_requester`` (#177, #179).
     9. Check the target. A call that names a record that the requester cannot
-       see is refused (audit code ``target_not_visible``, ``target_not_found``
-       or ``target_not_declared``, #181; the gate gets ``target_not_visible``
+       see is refused, with no rule and no decision (audit code
+       ``target_not_visible``, ``target_not_found`` or ``target_not_declared``,
+       #181; the gate gets ``target_not_visible``
        for the three). The fact ``target_fact()`` is kept for a superuser whom
        the function of the host lets see the targets only with this status.
     10. Check the rights and the daily limit. The fact ``call_right_and_fact()``
@@ -478,7 +484,9 @@ def receive_call(
         already made the daily limit of such calls is refused with the code
         ``daily_limit_reached``, after the check of the target and before the
         rules, and it has no class (#124).
-    11. Lock the budgets and evaluate the rules. The "accept" rules that have a
+    11. Lock the budgets and evaluate the rules. The rules of the tool give the
+        status (no rule waits for a person), and no "accept" rule passes a call
+        to a tool to review (#187). The "accept" rules that have a
         daily budget are locked first and their acceptances since midnight are
         counted, so two calls at the same moment cannot both pass the last call
         of a budget (#131). Each of these rules is read again under the lock,
@@ -510,7 +518,7 @@ def receive_call(
         the kind of its tool, else none. It never changes after, and the
         fingerprint does not cover it. The audit entry of the arrival is
         followed by one entry for each fact of steps 9 and 10 (#44), in their
-        order, then one for each rule in observation of step 11.
+        order, then one for each rule in observation that matched or failed in step 11.
     """
     # 1. Look up the agent.
     found_agent = _agent_of_key(agent_key)
