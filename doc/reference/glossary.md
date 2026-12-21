@@ -9,6 +9,9 @@ above the rights
 agent
   The AI program of the host. It runs outside Django and acts for a requester; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
 
+approvals needed
+  The number of different persons who must accept a call before it is forwarded: a whole number from 1. A call gets the highest among the number of its tool and the numbers of the "ask" rules that match it, and no change lowers it below the number of its arrival. When fewer persons than this number may decide the call, nobody can accept it and it waits until its deadline; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+
 arrival
   The request with which the gate gives a new call to reststroke, before any person sees it. reststroke checks the call and answers at once, or stores it as waiting; see [The arrival](gate-interface.md#the-arrival).
 
@@ -70,7 +73,7 @@ rule in observation
   The mark of a tool whose call can send your data out; a new tool has it by default. No rule can accept a call to such a tool: only a person can let it pass; see [Exfiltration mitigation](../explanation/how-it-works.md#exfiltration-mitigation).
 
 sensitivity level of the call
-  A whole number from 0 that a call gets at its arrival, the highest level of the "ask" rules that match it, fail on it or miss their argument; 0 when none does. It says who may decide the call: a right to decide covers the calls up to its own level. A rule activated while the call waits can raise the level that this check uses, and no rule lowers it below the level of the arrival. Only an "ask" rule has a level, 0 by default; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+  A whole number from 0 that a call gets at its arrival, the highest level of the "ask" rules that match it, fail on it or miss their argument; 0 when none does. It says who may decide the call: a right to decide covers the calls up to its own level. A rule activated while the call waits can raise the level that this check uses, and no rule lowers it below the level of the arrival. Only an "ask" rule has a level, 0 by default, and a rule that lowers it needs a superuser to activate it; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
 
 session
   The name that an agent gives to a run of its work, sent as `session_reference` with each call. The decision view lists the earlier calls of the same session; see [The arrival](gate-interface.md#the-arrival).
