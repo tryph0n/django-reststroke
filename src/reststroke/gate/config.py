@@ -97,12 +97,12 @@ and the call follows a list), each with its own limit and its own close; at the
 end of the limit during a list, the agent gets the FastMCP error
 ``Unknown tool``, or ``no_answer`` when FastMCP still finds the tool in its
 cache of 300 seconds. A relative ``key_file`` or ``reststroke_key_file`` is
-relative to the directory of the config file. The key is the content of the file
-without the final newline. A missing or empty file, a file that is not valid UTF-8 and a key that holds a
-character outside visible ASCII (`!` to `~`) stop the gate at start, for the
-key of the gate and for the key of each tool alike, so that no call goes to a
-tool without its key and no request goes to reststroke without the key of the
-gate.
+relative to the directory of the config file. The key is the content of the
+file without the final newline. A missing or empty file, a file that is not
+valid UTF-8 and a key that holds a character outside visible ASCII (`!` to
+`~`) stop the gate at start, for the key of the gate and for the key of each
+tool alike, so that no call goes to a tool without its key and no request goes
+to reststroke without the key of the gate.
 
 The table ``[logging]`` is optional. It is a dictionary of
 ``logging.config.dictConfig``, the form of the ``LOGGING`` setting of Django: the
