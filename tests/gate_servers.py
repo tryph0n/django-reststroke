@@ -21,6 +21,12 @@ from mcp.types import (
     TextContent,
 )
 
+from reststroke.gate.revisions import (
+    ACCEPTED_REVISIONS,
+    MODERN_REVISION,
+    SESSION_REVISION,
+)
+
 
 async def ask_the_client(ctx):
     """Send sampling, elicitation and roots requests; return each outcome.
@@ -330,7 +336,6 @@ class FakeToolServer:
         self.stop()
 
 
-MODERN_REVISION = "2026-07-28"
 EMPTY_SCHEMA = {"type": "object", "properties": {}}
 MARKED_SCHEMA = {
     "type": "object",
@@ -361,6 +366,12 @@ class RawToolServer:
     ``x-mcp-header``, and on a 2026-07-28 link a call without the matching
     ``Mcp-Param-Region`` header is refused).
 
+    ``speaks`` lists the revisions that the server answers; a request of another
+    revision gets HTTP 400 with an empty body, or, with ``names_other``, the error
+    -32022 that names the revisions of the server. ``asked`` holds the revision of
+    each request, in order: ``server/discover`` and a header of 2026-07-28 are a
+    request of 2026-07-28, any other is one of 2025-11-25.
+
     ``hidden`` holds the names of the tools that the list leaves out,
     ``list_delay`` (seconds) delays the list, and ``list_status``, when not 200,
     is the HTTP status of the list.
@@ -370,11 +381,14 @@ class RawToolServer:
     ``params``. ``methods`` holds the method of each request, in order.
     """
 
-    def __init__(self, name, key):
+    def __init__(self, name, key, speaks=ACCEPTED_REVISIONS, names_other=False):
         self.name = name
         self.key = key
+        self.speaks = speaks
+        self.names_other = names_other
         self.calls = []
         self.methods = []
+        self.asked = []
         self.hidden = set()
         self.list_delay = 0
         self.list_status = 200
@@ -397,6 +411,19 @@ class RawToolServer:
             def result(self, message, result):
                 self.reply({"jsonrpc": "2.0", "id": message["id"], "result": result})
 
+            def refuse_revision(self, message):
+                if not raw.names_other:
+                    self.send_response(400)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                error = {
+                    "code": -32022,
+                    "message": "Unsupported protocol version",
+                    "data": {"supported": list(raw.speaks)},
+                }
+                self.reply({"jsonrpc": "2.0", "id": message["id"], "error": error}, 400)
+
             def do_GET(self):
                 raw.methods.append("HTTP GET")
                 self.reply({}, 405)
@@ -416,6 +443,15 @@ class RawToolServer:
                     self.end_headers()
                     return
                 modern = headers.get("mcp-protocol-version") == MODERN_REVISION
+                asked = (
+                    MODERN_REVISION
+                    if modern or method == "server/discover"
+                    else SESSION_REVISION
+                )
+                raw.asked.append(asked)
+                if asked not in raw.speaks:
+                    self.refuse_revision(message)
+                    return
                 final = {"resultType": "complete"} if modern else {}
                 if method == "initialize":
                     self.result(

@@ -110,7 +110,11 @@ from reststroke.gate.handle import (
     owner_digest,
     seal,
 )
-from reststroke.gate.revisions import MODERN_REVISION, SESSION_REVISION
+from reststroke.gate.revisions import (
+    ACCEPTED_REVISIONS,
+    MODERN_REVISION,
+    SESSION_REVISION,
+)
 from reststroke.gate.sign_in import sign_in_provider, signed_in
 from reststroke.utils.keys import key_hash
 from reststroke.utils.text import has_unstorable
@@ -460,15 +464,16 @@ class AnnouncementMiddleware(Middleware):
 
 
 class GateMiddleware(Middleware):
-    """Ask reststroke before a call reaches the tool server ``server_name``.
+    """Ask reststroke before a call reaches the tool server ``server``.
 
     ``proxy`` is the proxy of that tool server, which runs this middleware.
     ``stored`` is true while the tool server is open: the last report of its
     tools is stored. One list and its report run at a time (``report_lock``).
     """
 
-    def __init__(self, server_name: str, config: GateConfig, proxy: FastMCP) -> None:
-        self.server_name = server_name
+    def __init__(self, server: ToolServer, config: GateConfig, proxy: FastMCP) -> None:
+        self.server = server
+        self.server_name = server.name
         self.config = config
         self.proxy = proxy
         self.stored = False
@@ -486,11 +491,17 @@ class GateMiddleware(Middleware):
         the tools of this server out of the list of the gate. After a refused
         report, it first sends the notice (#291). The tool server is closed
         from the start of the list and opens only when the report is stored,
-        so any other end, a cancel included, leaves it closed.
+        so any other end, a cancel included, leaves it closed. A list that the
+        tool server fails writes one line (``_log_list_failure``); the failure
+        still raises.
         """
         async with self.report_lock:
             self.stored = False
-            served = await call_next(context)
+            try:
+                served = await call_next(context)
+            except Exception:
+                self._log_list_failure()
+                raise
             definitions = [
                 tool.to_mcp_tool().model_dump(
                     mode="json", by_alias=True, exclude_none=True
@@ -505,6 +516,30 @@ class GateMiddleware(Middleware):
                 raise
             self.stored = True
         return served
+
+    def _log_list_failure(self) -> None:
+        """Write one line for a list of the tool server that failed.
+
+        Only the error -32022 names the revisions of a server, and an empty 400
+        or a 503 look the same, so the line cannot tell a wrong revision from a
+        server that is down or that refuses the key: it gives the value to try.
+        It holds the name of the table, never a key, a URL or the text of an
+        error.
+        """
+        revision = self.server.mcp_revision
+        other = next(r for r in ACCEPTED_REVISIONS if r != revision)
+        logger.warning(
+            "tool server %s: its tool list failed over MCP %s. If the server "
+            'speaks only %s, set mcp_revision = "%s" in [servers.%s] and restart '
+            "the gate; the gate never changes the revision by itself, and a "
+            "change can put tools to review. A server that is down or that "
+            "refuses the key gives the same line.",
+            self.server_name,
+            revision,
+            other,
+            other,
+            self.server_name,
+        )
 
     async def _open(self) -> bool:
         """List a closed tool server before a call; return True once it is open.
@@ -710,7 +745,7 @@ def build_gate(config: GateConfig) -> FastMCP:
             # it into an empty list, which reststroke stores.
             provider_error_strategy="raise",
         )
-        proxy.add_middleware(GateMiddleware(server.name, config, proxy))
+        proxy.add_middleware(GateMiddleware(server, config, proxy))
         gate.mount(proxy, namespace=server.name)
 
     @gate.tool(
