@@ -17,7 +17,15 @@ from rules import (
     waiting_author,
     waiting_text,
 )
-from tools import RULE_PERMISSIONS, client_of, search_tool, staff, superuser
+from tools import (
+    RULE_PERMISSIONS,
+    allow_decisions,
+    client_of,
+    person,
+    search_tool,
+    staff,
+    superuser,
+)
 
 from reststroke.admin.rules import _ACTIVATION_MESSAGES
 from reststroke.models import KindOfWork, Rule, RuleActivation, RuleText
@@ -191,6 +199,7 @@ def test_the_activation_page_of_a_text_that_keeps_the_level_has_no_notice_and_a_
     tool, writer, second_writer
 ):
     rule = rule_in_force(tool, **LEVEL_2)
+    allow_decisions(person("decider"), tool, 3)
     propose(rule, writer, **{**text_in_force(rule), "level": 3})
 
     page = client_of(second_writer).get(activation_url(rule)).text
