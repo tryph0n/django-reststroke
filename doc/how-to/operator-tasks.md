@@ -97,6 +97,24 @@ What the agent and the persons who decide see:
 - An agent that comes back with a handle, after the restart, gets what it would have got with no restart: `pending` with the same handle and deadline, the answer of the decision, or `call_expired` when the deadline is past.
 - The persons who decide see no change. A call that they accept after the restart runs when the agent comes back.
 
+## A crash while a call is forwarded
+
+A crash of Django or of the gate, in the middle of a forward, never makes an accepted call run twice: a forwarded call passes the gate once ([ADR-004, "The forward"](../adr/004-gate-interface.md#the-forward)). Start the stopped part again, with the same handle secret for the gate.
+
+What the agent sees:
+
+- Django stops after it committed the call as `forwarded` and before its `yes` reached the gate. The tool got no call, and this call never runs.
+  - At a come back, the gate cannot tell the cause, so the agent gets `pending` with the same handle. While Django is down, see [Django is down](#django-is-down). When Django is back, the agent comes back with the same handle and gets `no` with an empty `reason`, or `call_expired` when the deadline is past.
+  - When a rule accepted the call at its first send, the agent gets `no_answer` and no handle.
+- The gate stops after the `yes` of the forward, before or while the tool runs. The tool may have got the call or not, and may have run to its end or not: only the tool can tell. The request of the agent fails, and the gate reports no outcome.
+  - At a come back, once the gate is back with the same handle secret, the agent comes back with the same handle and gets `no` with an empty `reason`, or `call_expired` when the deadline is past. The tool gets no second call.
+  - When a rule accepted the call at its first send, the agent has no handle.
+- An agent that has no handle, or whose handle a new secret made unknown (it gets `unknown_handle`), can only send the call again. This is a new call: a person or a rule decides it as any call. The first call stays `forwarded`.
+
+What the persons who decide see, after each of these crashes: in the inbox, the page of the call and the history of the tool show the status "Forwarded", as for a call that ran, and no outcome. Only the admin, which is for the technical team, shows the outcome, on the page of the call: empty, then "Unknown" when `expire_calls` runs after `RESTSTROKE_OUTCOME_SECONDS` (one hour when unset) from the forward.
+
+Limit: the agent gets no result for the call that was forwarded when the crash came, because reststroke keeps no result and the gate forwards a call once. To do the work, the agent sends a new call. If the first call reached the tool, the new call can do the work a second time, and a rule can accept it with no person. Tell the persons who decide to check in the tool if the work was done, before they accept the new call: the inbox does not show them that the first call got no result. A restore of the database is another case: see [a restore of the database](#a-restore-of-the-database).
+
 ## A leaked handle secret
 
 Whoever holds the handle secret and an agent key can make handles for the calls whose content it knows, and take their results ([ADR-004, "Reasons"](../adr/004-gate-interface.md#reasons), the item "The seal of the handle"). Put a new secret on the gate:
