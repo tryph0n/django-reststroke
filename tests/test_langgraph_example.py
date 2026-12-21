@@ -35,6 +35,7 @@ from pydantic import Field
 
 EXAMPLES = Path(langgraph_agent.__file__).parents[1]
 OFFICE_KEY = "office-key-7f3a"
+REQUEST = "Please tidy up after the team meeting."
 TOOLS = {
     "list_documents": {},
     "read_document": {"document": {"type": "string"}},
@@ -136,6 +137,7 @@ def test_the_model_takes_no_turn_while_a_call_waits_and_gets_the_decision(
                 agent_key=agent_key("assistant"),
                 requester="requester",
                 run_id="run1",
+                request=REQUEST,
                 poll_interval=0.05,
                 wait_limit=60,
                 model=model,
@@ -187,6 +189,7 @@ def test_the_model_takes_no_turn_while_a_call_waits_and_gets_the_decision(
     assert task.status == CallStatus.FORWARDED
     assert task.justification == "The notes ask for a repair of the printer."
     this_run = Call.objects.filter(session__reference="langgraph-run1")
+    assert [call.requester_message for call in this_run.order_by("pk")] == [REQUEST] * 4
     assert this_run.filter(tool_name="send_email").count() == 1
     assert this_run.filter(tool_name="create_task").count() == 1
 

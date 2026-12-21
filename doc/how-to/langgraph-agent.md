@@ -57,7 +57,7 @@ for field in ("justification", "evidence"):
         fields[field] = value
 ```
 
-The tool server never sees them in its arguments. In the example, the scripted model writes a justification for each call, and the `evidence` of the call that the notes asked for is the sentence of the notes; the test checks that both arrive in the stored call. Do not send, as `requester_message`, text that the model wrote ([Run the gate and add an agent](gate-and-agent.md), step 9): the example sends none.
+The tool server never sees them in its arguments. In the example, the scripted model writes a justification for each call, and the `evidence` of the call that the notes asked for is the sentence of the notes; the test checks that both arrive in the stored call. The example also sends, as `requester_message`, the `request` that the program got from the person (`run_agent(request=...)`), for each call of the run. It passes the value from `run_agent` to `build_graph` and to `send_call`, and does not read it from the state of the graph, which also holds the text of the model and the results of the tools: a text in a result can ask for a call, and its call still carries the request of the person. Never send, as `requester_message`, text that the model or a tool wrote ([Run the gate and add an agent](gate-and-agent.md), step 9). A program of another framework that calls `send_call` with no `requester_message` sends none.
 
 ## 5. Wait for a person, and send the call once
 
