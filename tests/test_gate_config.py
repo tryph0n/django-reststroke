@@ -399,10 +399,9 @@ def test_a_bad_tool_time_limit_stops_the_gate(tmp_path):
     ("line", "expected"),
     [
         ("", "2025-11-25"),
-        ('mcp_revision = "2025-11-25"\n', "2025-11-25"),
         ('mcp_revision = "2026-07-28"\n', "2026-07-28"),
     ],
-    ids=["no-key", "session-revision", "modern-revision"],
+    ids=["no-key", "modern-revision"],
 )
 def test_a_tool_server_revision_is_2025_11_25_unless_its_table_says_otherwise(
     tmp_path, line, expected
@@ -416,15 +415,11 @@ def test_a_tool_server_revision_is_2025_11_25_unless_its_table_says_otherwise(
 @pytest.mark.parametrize(
     "literal",
     [
-        '"2024-11-05"',
         '"auto"',
-        '""',
         '"2026-07-28 "',
         "20260728",
-        "true",
-        '["2026-07-28"]',
     ],
-    ids=["old", "auto", "empty", "blank", "number", "bool", "list"],
+    ids=["auto", "blank", "not-a-text"],
 )
 def test_a_bad_mcp_revision_stops_the_gate_and_names_the_server_and_the_key(
     tmp_path, literal

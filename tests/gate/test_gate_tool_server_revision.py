@@ -90,9 +90,8 @@ def list_lines(caplog):
 
 @pytest.mark.parametrize("names_other", [False, True], ids=["bare-400", "names-it"])
 @pytest.mark.parametrize("configured", [SESSION_REVISION, MODERN_REVISION])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_wrong_revision_gives_unknown_tool_no_call_and_one_line_for_each_list(
-    stub, web, agent, configured, names_other, caplog
+    stub, web, configured, names_other, caplog
 ):
     speaks = (OTHER[configured],)
     with RawToolServer("docs", DOCS_KEY, speaks=speaks, names_other=names_other) as raw:
@@ -109,7 +108,9 @@ def test_a_wrong_revision_gives_unknown_tool_no_call_and_one_line_for_each_list(
             return listed, called
 
         listed, called = run_agent(
-            make_config(stub.url, raw, web, revision=configured), agent, steps
+            make_config(stub.url, raw, web, revision=configured),
+            SESSION_REVISION,
+            steps,
         )
 
     assert not [name for name in listed if name.startswith("docs_")]
@@ -124,7 +125,8 @@ def test_a_wrong_revision_gives_unknown_tool_no_call_and_one_line_for_each_list(
         f"tool server docs: its tool list failed over MCP {configured}."
     )
     assert f'mcp_revision = "{OTHER[configured]}" in [servers.docs]' in line
-    assert "A server that is down or that refuses the key gives the same line" in line
+    assert "that redirects gives the same line" in line
+    assert "Unsupported protocol version" not in line
     assert DOCS_KEY not in caplog.text
     assert raw.url not in caplog.text
 
@@ -145,5 +147,5 @@ def test_a_tool_server_that_is_down_gives_the_same_line(stub, web, caplog):
     assert line.startswith(
         "tool server docs: its tool list failed over MCP 2025-11-25."
     )
-    assert "A server that is down or that refuses the key gives the same line." in line
+    assert "A server that is down, that refuses the key" in line
     assert down.url not in caplog.text

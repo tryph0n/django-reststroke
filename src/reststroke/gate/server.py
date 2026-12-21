@@ -111,7 +111,7 @@ from reststroke.gate.handle import (
     seal,
 )
 from reststroke.gate.revisions import (
-    ACCEPTED_REVISIONS,
+    LINK_REVISIONS,
     MODERN_REVISION,
     SESSION_REVISION,
 )
@@ -123,7 +123,10 @@ logger = logging.getLogger(__name__)
 
 # The FastMCP mode of each revision that the gate speaks to a tool server. Never
 # "auto": it changes revision after an error, and the gate never does (ADR-004).
-LINK_MODES = {SESSION_REVISION: "legacy", MODERN_REVISION: MODERN_REVISION}
+LINK_MODES = {
+    revision: "legacy" if revision == SESSION_REVISION else revision
+    for revision in LINK_REVISIONS
+}
 
 FINAL_RESULT = "complete"  # The result type of a final result (MCP 2026-07-28).
 
@@ -527,13 +530,13 @@ class GateMiddleware(Middleware):
         error.
         """
         revision = self.server.mcp_revision
-        other = next(r for r in ACCEPTED_REVISIONS if r != revision)
+        other = next(r for r in LINK_REVISIONS if r != revision)
         logger.warning(
             "tool server %s: its tool list failed over MCP %s. If the server "
             'speaks only %s, set mcp_revision = "%s" in [servers.%s] and restart '
             "the gate; the gate never changes the revision by itself, and a "
-            "change can put tools to review. A server that is down or that "
-            "refuses the key gives the same line.",
+            "change can put tools to review. A server that is down, that "
+            "refuses the key or that redirects gives the same line.",
             self.server_name,
             revision,
             other,

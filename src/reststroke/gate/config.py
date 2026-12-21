@@ -60,9 +60,10 @@ names that an agent or a proxy puts in the Host header, besides 127.0.0.1,
 always accepts; a request with another Host gets HTTP 421. Set it when the gate
 listens on another address than 127.0.0.1 or runs behind a proxy. Each entry
 is a host name with no ``*``, ``?``, ``[`` or space, because the check reads
-each entry as a pattern; it is not empty and does not start with ``:``. Write an IPv6
-address without brackets. Each table of ``servers`` is one tool server: its name, the
-URL of its MCP endpoint and the file that holds its key, and two optional keys:
+each entry as a pattern; it is not empty and does not start with ``:``. Write
+an IPv6 address without brackets. Each table of ``servers`` is one tool server:
+its name, the URL of its MCP endpoint and the file that holds its key, and two
+optional keys:
 ``mcp_revision`` and ``tool_time_limit``. ``mcp_revision`` is the one MCP
 revision that the gate speaks to that tool server, ``"2025-11-25"`` or
 ``"2026-07-28"``, for its list and for both paths of a call. With no key it is
@@ -76,8 +77,8 @@ with ``server '<name>': 'mcp_revision' must be one of ...``. A wrong
 revision gives an empty tool list for that server and one log line for each
 list (see ``GateMiddleware.on_list_tools``). The key sets what the gate speaks
 toward a tool server only: the revisions that an agent may speak do not change.
-``tool_time_limit`` is the limit in seconds of each operation
-toward that tool server (the connect and then a list of its tools, also the one
+``tool_time_limit`` is the limit in seconds of each operation toward that tool
+server (the connect and then a list of its tools, also the one
 that the gate runs to find a called tool, or the connect and then the call; at
 the come back on a 2026-07-28 link, the connect, the list of all the pages of
 its tools, which the call needs for a marked argument, and the call), a finite
@@ -97,8 +98,7 @@ end of the limit during a list, the agent gets the FastMCP error
 ``Unknown tool``, or ``no_answer`` when FastMCP still finds the tool in its
 cache of 300 seconds. A relative ``key_file`` or ``reststroke_key_file`` is
 relative to the directory of the config file. The key is the content of the file
-without the final newline. A
-missing or empty file, a file that is not valid UTF-8 and a key that holds a
+without the final newline. A missing or empty file, a file that is not valid UTF-8 and a key that holds a
 character outside visible ASCII (`!` to `~`) stop the gate at start, for the
 key of the gate and for the key of each tool alike, so that no call goes to a
 tool without its key and no request goes to reststroke without the key of the
@@ -179,7 +179,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from reststroke.gate.revisions import ACCEPTED_REVISIONS, SESSION_REVISION
+from reststroke.gate.revisions import LINK_REVISIONS, SESSION_REVISION
 
 logger = logging.getLogger(__name__)
 
@@ -421,8 +421,8 @@ def _time_limit(value: object, message: str) -> float:
 
 def _mcp_revision(value: object, where: str) -> str:
     """Return ``value`` if it names one of the accepted revisions, else raise."""
-    if not isinstance(value, str) or value not in ACCEPTED_REVISIONS:
-        revisions = " or ".join(f'"{revision}"' for revision in ACCEPTED_REVISIONS)
+    if not isinstance(value, str) or value not in LINK_REVISIONS:
+        revisions = " or ".join(f'"{revision}"' for revision in LINK_REVISIONS)
         raise ConfigError(MCP_REVISION_MESSAGE.format(where=where, revisions=revisions))
     return value
 
