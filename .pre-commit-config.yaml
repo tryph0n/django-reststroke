@@ -45,7 +45,7 @@ repos:
         pass_filenames: false
         files: ^(pyproject\.toml|uv\.lock|\.pre-commit-config\.yaml)$
 
-      # The Django checks use the dummy variables of the CI: .env.example turns
+      # The demo checks use the dummy variables of the CI: .env.example turns
       # debug mode on, and check --deploy then fails. They also set
       # DJANGO_SETTINGS_MODULE, so a value in the shell has no effect.
       # POSTGRES_HOST names no server, so makemigrations skips its database
