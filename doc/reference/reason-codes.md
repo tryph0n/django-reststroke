@@ -88,6 +88,8 @@ The four `observed_` codes are the effect that a rule in observation alone would
 
 `src/reststroke/rights.py`. These codes are facts, not refusals: the rights and the superuser status of a user can change later, so the entry keeps what gave the right at the time of the step.
 
+The entry of `superuser_only_decision` names the person whom it is about in the field `person` (#667), at the decision and at the forward, and its actor is empty at the forward. The other three facts are about the requester, which the field `requester` of the entry already names, so they leave `person` empty. The refusals `no_right_to_decide`, `own_call_above_rights` and `own_call_reserved` name their person the same way.
+
 | Code | Label | Constant |
 |---|---|---|
 | `superuser_only_call_right` | Only the superuser status gave the requester the right to make calls to the tool | `SUPERUSER_ONLY_CALL_RIGHT` |
