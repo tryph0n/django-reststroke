@@ -291,6 +291,126 @@ def _agent_refusal(agent: Agent, agent_key: str) -> str | None:
     return None
 
 
+def _save_call(
+    *,
+    agent: Agent,
+    requester: AbstractUser,
+    tool: Tool | None,
+    tool_name: str,
+    server_name: str,
+    arguments: dict[str, object],
+    requester_message: str,
+    justification: str,
+    evidence: str,
+    session_reference: str,
+    origin_reference: str,
+    requester_proven: bool,
+    rights_class: str,
+    outcome: RuleOutcome,
+) -> Call:
+    """Save the session and the call of an arrival, with its fingerprint.
+
+    Called by ``receive_call()`` inside its transaction, once the outcome is
+    final.
+    """
+    session, _ = AgentSession.objects.get_or_create(
+        agent=agent, reference=session_reference
+    )
+    call = Call(
+        agent=agent,
+        requester=requester,
+        tool=tool,
+        tool_name=tool_name,
+        server_name=server_name,
+        arguments=arguments,
+        requester_message=visible_text(requester_message),
+        justification=visible_text(justification),
+        evidence=visible_text(evidence),
+        session=session,
+        origin_reference=origin_reference,
+        requester_proof=(
+            Call.RequesterProof.PROVEN
+            if requester_proven
+            else Call.RequesterProof.NAMED
+        ),
+        rights_class=rights_class,
+        kind_id=_kind_id_of(tool, outcome.rule),
+        status=outcome.status,
+    )
+    if call.status == CallStatus.PENDING:
+        call.deadline = waiting_deadline(call)
+    call.fingerprint = call.compute_fingerprint()
+    call.save()
+    return call
+
+
+def _record_call(
+    call: Call,
+    outcome: RuleOutcome,
+    refusal: str | None,
+    facts: list[str | None],
+    observed: list[tuple[Rule, str]],
+) -> None:
+    """Send the signal and write the decision and the audit entries of a call.
+
+    Called by ``receive_call()`` inside its transaction, right after
+    ``_save_call()``, so the signal carries the saved call. ``refusal`` is
+    the code of a refusal by a check, or None when the call was classed by
+    the rules: a refused call gets a ``Decision`` only when a rule refused
+    it, and an accepted call always gets one.
+    """
+    if call.status == CallStatus.PENDING:
+        send_call_waiting(call)
+    elif call.status == CallStatus.REFUSED:
+        send_call_refused(call, REFUSED_BY_RULE if refusal is None else refusal)
+    cited = "" if outcome.rule is None else str(outcome.rule.pk)
+    # The cited rule is the evaluated row, so its version is the text that decided.
+    cited_version = None if outcome.rule is None else outcome.rule.in_force.number
+    if call.status == CallStatus.ACCEPTED:
+        Decision.objects.create(
+            call=call,
+            outcome=Decision.Outcome.ACCEPTED,
+            rule=cited,
+            rule_version=cited_version,
+            fingerprint=call.fingerprint,
+        )
+    elif call.status == CallStatus.REFUSED and refusal is None:
+        Decision.objects.create(
+            call=call,
+            outcome=Decision.Outcome.REFUSED,
+            rule=cited,
+            rule_version=cited_version,
+            reason=REFUSED_BY_RULE,
+        )
+    fingerprint = call.fingerprint if call.status == CallStatus.ACCEPTED else ""
+    AuditEntry.objects.create(
+        call=call,
+        old_status="",
+        new_status=call.status,
+        rule=cited,
+        rule_version=cited_version,
+        reason_code=outcome.reason_code,
+        fingerprint=fingerprint,
+    )
+    for fact in filter(None, facts):
+        AuditEntry.objects.create(
+            call=call,
+            old_status=call.status,
+            new_status=call.status,
+            reason_code=fact,
+            fingerprint=fingerprint,
+        )
+    for rule, code in observed:
+        AuditEntry.objects.create(
+            call=call,
+            old_status=call.status,
+            new_status=call.status,
+            rule=str(rule.pk),
+            rule_version=rule.in_force.number,
+            reason_code=code,
+        )
+
+
 def receive_call(
     *,
     agent_key: str,
@@ -307,72 +427,106 @@ def receive_call(
 ) -> Call:
     """Store a call with the answer of its rules and return it.
 
-    The agent of ``agent_key`` is looked up first, then the requester and the
-    tool; the rules of the tool give the status (no rule waits for a person), and
-    no "accept" rule passes a call to a tool to review (#187). A call whose
-    requester is not in the list of its agent is refused before any other check,
-    with no rule and no decision, also when the tool is unknown (the call then
-    has no tool): its audit entry holds the code ``requester_not_allowed``, and
-    the gate gets ``not_allowed``, as for an unknown requester (#152). The
-    call of a disabled agent is refused next, with no rule and no decision: its
-    audit entry holds the code ``agent_disabled`` (#190). Whether the agent is
-    disabled is read inside the transaction, under a shared row lock, so an agent that
-    is disabled after its lookup still gets the refusal (#243). So does a call
-    whose key is no longer the key of its agent: its audit entry holds the code
-    ``agent_key_changed`` (#266). A call that does not
-    match the arguments that the tool declares, whose arguments nest deeper than
-    ``MAX_DEPTH`` (code ``arguments_too_deep``, stored with no arguments), or
-    whose requester is inactive, is refused first, with no rule and no decision:
-    its audit entry holds the code of the reason (#177, #179). So is a call that
-    names a record that the requester cannot see (audit code
-    ``target_not_visible``, ``target_not_found`` or ``target_not_declared``, #181;
-    the gate gets ``target_not_visible`` for the three). Each other call is
-    classed, within the
-    rights of the requester or above them; an "accept" rule never passes a call
-    above them, which waits for a person (#179). A call that an "accept" rule
-    would accept from an agent with no right to the tool waits for a person
-    instead, and its audit entry cites the rule and holds the code
-    ``agent_without_right``; a call above the rights keeps ``above_rights``.
-    A "refuse" rule still refuses such a call and no rule leaves it waiting
-    (#180, #442). A call above the rights of
-    a requester who already made the daily limit of such calls is refused with
-    the code ``daily_limit_reached``, after the check of the target and before
-    the rules, and it has no class (#124). The session, the call, the decision
-    of an accept or refuse rule and the audit entry are in one transaction
-    (#18). In that transaction, the "accept" rules that have a daily budget are
-    locked first and their acceptances since midnight are counted, so two calls
-    at the same moment cannot both pass the last call of a budget (#131). Each
-    of these rules is read again under the lock, and that row decides and is
-    cited with its version, so the cited version is the text that decided
-    (#192). A rule outside its dates has no effect (#193): the day is the day of
-    the arrival in the default time zone, and the dates are those of the locked
-    row. The audit entry of the arrival is followed by one entry for each fact
-    of the checks (#44), in their order: ``target_fact()`` for a superuser whom
-    the function of the host lets see the targets only with this status, then
-    ``call_right_and_fact()`` for a call within the rights whose requester has
-    no ``CallRight`` on the tool (the right came from the right to decide, or
-    from the superuser status alone; the rights class and this fact come from
-    the same reads). A rule in observation decides nothing and takes no budget;
-    for each one that matches or fails, a later audit entry holds its pk, its
-    version and the code of the effect it would have given (#194). An
-    ``ArrivalError`` stores nothing: it is also the answer to a name or a
-    reference with U+0000 or a surrogate code point (#178). The same characters
-    in an argument refuse the call, which is stored with a visible mark in
-    place of each; in the message, the justification and the evidence they are
-    replaced by a mark before the fingerprint and the save. A call that waits
-    for a person gets its deadline, its arrival time plus
-    ``RESTSTROKE_DEADLINE_SECONDS``, before the fingerprint, which covers it
-    (#183); the other calls have no deadline. ``requester_proven`` is the word of
-    the gate that a sign-in proved the requester: the call stores it, a refusal
-    included, and no check reads it (#373). Each stored call gets its kind of
-    work at arrival (#448): the kind of the version that its decision cites, else
-    the kind of its tool, else none. It never changes after, and the fingerprint
-    does not cover it.
+    The steps run in this order. Steps 4 to 13 are in one transaction (#18); an
+    ``ArrivalError`` stores nothing. Steps 8 to 12 run only when no earlier step
+    refused the call: a call refused by a check has no rule, no decision and no
+    class.
+
+    1. Look up the agent of ``agent_key``.
+    2. Check the characters: a name or a reference with U+0000 or a surrogate
+       code point is an ``ArrivalError`` (#178).
+    3. Look up the requester, the tool and its rules. An unknown requester, and
+       a requester whose name differs from the one given, are an
+       ``ArrivalError``; so is an unknown tool, unless the requester is not in
+       the list of the agent (then the call has no tool and the refusal below
+       applies).
+    4. Check the arguments. A call that does not match the arguments that the
+       tool declares, or whose arguments nest deeper than ``MAX_DEPTH`` (code
+       ``arguments_too_deep``, stored with no arguments), is refused with no
+       rule and no decision: its audit entry holds the code of the reason
+       (#177, #179). The same characters as in step 2, in an argument, refuse
+       the call, which is stored with a visible mark in place of each.
+    5. Lock the requester. Only a call above the rights locks the requester
+       row, and only a requester in the list of the agent: a call outside it
+       reads no right and takes no lock of its own on the row of the person
+       (#152). The row is locked before the agent row, so a change of the
+       groups of a person from the user page, which holds the user row before it
+       locks the agents, does not deadlock with an arrival above the rights
+       (#267); the lock cycles that remain are in ADR-004.
+    6. Check the agent. The call of a disabled agent is refused, with no rule
+       and no decision: its audit entry holds the code ``agent_disabled``
+       (#190). Whether the agent is disabled is read inside the transaction,
+       under a shared row lock, so an agent that is disabled after its lookup
+       still gets the refusal (#243). So does a call whose key is no longer the
+       key of its agent: its audit entry holds the code ``agent_key_changed``
+       (#266). The code of this step replaces the code of the arguments.
+    7. Check the list of the requester. A call whose requester is not in the
+       list of its agent is refused, with no rule and no decision, also when
+       the tool is unknown (the call then has no tool): its audit entry holds
+       the code ``requester_not_allowed``, and the gate gets ``not_allowed``,
+       as for an unknown requester (#152). The list is read again under the
+       lock of the agent, so a requester who leaves it after the first read
+       leaves no open call (#267). Its code replaces every code before it.
+    8. Check that the requester is active. The call of an inactive requester is
+       refused, with no rule and no decision: its audit entry holds the code
+       ``inactive_requester`` (#177, #179).
+    9. Check the target. A call that names a record that the requester cannot
+       see is refused, with no rule and no decision (audit code
+       ``target_not_visible``, ``target_not_found`` or ``target_not_declared``,
+       #181; the gate gets ``target_not_visible``
+       for the three). The fact ``target_fact()`` is kept for a superuser whom
+       the function of the host lets see the targets only with this status.
+    10. Check the rights and the daily limit. The fact ``call_right_and_fact()``
+        is kept for a call within the rights whose requester has no
+        ``CallRight`` on the tool (the right came from the right to decide, or
+        from the superuser status alone; the rights class and this fact come
+        from the same reads). A call above the rights of a requester who
+        already made the daily limit of such calls is refused with the code
+        ``daily_limit_reached``, after the check of the target and before the
+        rules, and it has no class (#124).
+    11. Lock the budgets and evaluate the rules. The rules of the tool give the
+        status (no rule waits for a person), and no "accept" rule passes a call
+        to a tool to review (#187). The "accept" rules that have a
+        daily budget are locked first and their acceptances since midnight are
+        counted, so two calls at the same moment cannot both pass the last call
+        of a budget (#131). Each of these rules is read again under the lock,
+        and that row decides and is cited with its version, so the cited
+        version is the text that decided (#192). A rule outside its dates has
+        no effect (#193): the day is the day of the arrival in the default time
+        zone, and the dates are those of the locked row. A rule in observation
+        decides nothing and takes no budget; for each one that matches or
+        fails, a later audit entry holds its pk, its version and the code of
+        the effect it would have given (#194).
+    12. Class the call, within the rights of the requester or above them. An
+        "accept" rule never passes a call above them, which waits for a person
+        (#179). A call that an "accept" rule would accept from an agent with no
+        right to the tool waits for a person instead, and its audit entry cites
+        the rule and holds the code ``agent_without_right``; a call above the
+        rights keeps ``above_rights``. A "refuse" rule still refuses such a
+        call and no rule leaves it waiting (#180, #442).
+    13. Store the call, after the outcome is final, with the locks held. The
+        session, the call, the decision of an accept or refuse rule and the
+        audit entry are in the transaction. In the message, the justification
+        and the evidence, the characters of step 2 are replaced by a mark
+        before the fingerprint and the save. A call that waits for a person
+        gets its deadline, its arrival time plus ``RESTSTROKE_DEADLINE_SECONDS``,
+        before the fingerprint, which covers it (#183); the other calls have no
+        deadline. ``requester_proven`` is the word of the gate that a sign-in
+        proved the requester: the call stores it, a refusal included, and no
+        check reads it (#373). Each stored call gets its kind of work at
+        arrival (#448): the kind of the version that its decision cites, else
+        the kind of its tool, else none. It never changes after, and the
+        fingerprint does not cover it. The audit entry of the arrival is
+        followed by one entry for each fact of steps 9 and 10 (#44), in their
+        order, then one for each rule in observation that matched or failed in step 11.
     """
+    # 1. Look up the agent.
     found_agent = _agent_of_key(agent_key)
+    # 2. Check the characters.
     names = (requester, server, tool, session_reference, origin_reference)
     if any(has_unstorable(name) for name in names):
         raise ArrivalError(INVALID_CHARACTER)
+    # 3. Look up the requester, the tool and its rules.
     user_model = get_user_model()
     try:
         found_requester = user_model._default_manager.get_by_natural_key(requester)
@@ -401,6 +555,7 @@ def receive_call(
         )
     )
     with transaction.atomic():
+        # 4. Check the arguments.
         if is_too_deep(call_arguments):
             call_arguments = {}
             refusal = ARGUMENTS_TOO_DEEP
@@ -410,6 +565,7 @@ def receive_call(
             refusal = check_arguments(found_tool.arguments, call_arguments)
         if refusal == UNSTORABLE_CHARACTER or found_tool is None:
             call_arguments = visible(call_arguments)
+        # 5. Lock the requester.
         # The requester row comes before the agent row, so a change of the groups
         # of a person from the user page, which holds the user row before it locks
         # the agents, does not deadlock with an arrival above the rights (#267).
@@ -425,23 +581,28 @@ def receive_call(
             and not can_make_call(found_requester, found_tool)
         ):
             _lock_requester(found_requester)
+        # 6. Check the agent.
         # After the checks that make the arguments storable, and before the others.
         agent_refusal = _agent_refusal(found_agent, agent_key)
         if agent_refusal is not None:
             refusal = agent_refusal
+        # 7. Check the list of the requester.
         # Before anything that depends on the requester, the tool or the call: the
         # agent must get the answer that an unknown requester gets (#152). The list
         # is read again under the lock of the agent, so a requester who leaves it
         # after the first read leaves no open call (#267).
         if not allowed or not found_agent.may_act_for(found_requester):
             refusal = REQUESTER_NOT_ALLOWED
+        # 8. Check that the requester is active.
         if refusal is None and not found_requester.is_active:
             refusal = INACTIVE_REQUESTER
+        # 9. Check the target.
         facts = []
         if refusal is None:
             refusal = target_refusal(found_requester, found_tool, call_arguments)
             if refusal is None:
                 facts.append(target_fact(found_requester, found_tool, call_arguments))
+        # 10. Check the rights and the daily limit.
         rights_class = ""
         above_rights = False
         if refusal is None:
@@ -451,6 +612,7 @@ def receive_call(
             if above_rights and _daily_limit_reached(found_requester):
                 refusal = DAILY_LIMIT_REACHED
         if refusal is None:
+            # 11. Lock the budgets and evaluate the rules.
             rules, used_up = _lock_budgets(rules)
             today = day_of(timezone.now())
             observed = observed_rules(rules, call_arguments, today)
@@ -462,6 +624,7 @@ def receive_call(
                 sends_data_out=found_tool.sends_data_out,
                 to_review=found_tool.to_review,
             )
+            # 12. Class the call.
             if not above_rights:
                 rights_class = Call.RightsClass.WITHIN
             else:
@@ -479,84 +642,24 @@ def receive_call(
         else:
             outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)
             observed = []
-        session, _ = AgentSession.objects.get_or_create(
-            agent=found_agent, reference=session_reference
-        )
-        call = Call(
+        # 13. Store the call.
+        call = _save_call(
             agent=found_agent,
             requester=found_requester,
             tool=found_tool,
             tool_name=tool,
             server_name=server,
             arguments=call_arguments,
-            requester_message=visible_text(requester_message),
-            justification=visible_text(justification),
-            evidence=visible_text(evidence),
-            session=session,
+            requester_message=requester_message,
+            justification=justification,
+            evidence=evidence,
+            session_reference=session_reference,
             origin_reference=origin_reference,
-            requester_proof=(
-                Call.RequesterProof.PROVEN
-                if requester_proven
-                else Call.RequesterProof.NAMED
-            ),
+            requester_proven=requester_proven,
             rights_class=rights_class,
-            kind_id=_kind_id_of(found_tool, outcome.rule),
-            status=outcome.status,
+            outcome=outcome,
         )
-        if call.status == CallStatus.PENDING:
-            call.deadline = waiting_deadline(call)
-        call.fingerprint = call.compute_fingerprint()
-        call.save()
-        if call.status == CallStatus.PENDING:
-            send_call_waiting(call)
-        elif call.status == CallStatus.REFUSED:
-            send_call_refused(call, REFUSED_BY_RULE if refusal is None else refusal)
-        cited = "" if outcome.rule is None else str(outcome.rule.pk)
-        # The cited rule is the evaluated row, so its version is the text that decided.
-        cited_version = None if outcome.rule is None else outcome.rule.in_force.number
-        if call.status == CallStatus.ACCEPTED:
-            Decision.objects.create(
-                call=call,
-                outcome=Decision.Outcome.ACCEPTED,
-                rule=cited,
-                rule_version=cited_version,
-                fingerprint=call.fingerprint,
-            )
-        elif call.status == CallStatus.REFUSED and refusal is None:
-            Decision.objects.create(
-                call=call,
-                outcome=Decision.Outcome.REFUSED,
-                rule=cited,
-                rule_version=cited_version,
-                reason=REFUSED_BY_RULE,
-            )
-        fingerprint = call.fingerprint if call.status == CallStatus.ACCEPTED else ""
-        AuditEntry.objects.create(
-            call=call,
-            old_status="",
-            new_status=call.status,
-            rule=cited,
-            rule_version=cited_version,
-            reason_code=outcome.reason_code,
-            fingerprint=fingerprint,
-        )
-        for fact in filter(None, facts):
-            AuditEntry.objects.create(
-                call=call,
-                old_status=call.status,
-                new_status=call.status,
-                reason_code=fact,
-                fingerprint=fingerprint,
-            )
-        for rule, code in observed:
-            AuditEntry.objects.create(
-                call=call,
-                old_status=call.status,
-                new_status=call.status,
-                rule=str(rule.pk),
-                rule_version=rule.in_force.number,
-                reason_code=code,
-            )
+        _record_call(call, outcome, refusal, facts, observed)
     return call
 
 
