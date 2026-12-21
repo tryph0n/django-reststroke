@@ -17,12 +17,7 @@ from gate_helpers import (
 )
 
 from reststroke.gate.config import ToolServer
-from reststroke.gate.server import (
-    TOOL_SERVER_MODE,
-    ToolClient,
-    build_gate,
-    tool_transport,
-)
+from reststroke.gate.server import build_gate, tool_client
 
 FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
 HANG = 4
@@ -35,7 +30,7 @@ def slow_call(stub, docs, web, moment, **options):
 
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])
 def test_a_tool_server_that_hangs_past_its_limit_fails_the_forward_once(
-    stub, docs, web, moment
+    stub, docs, web, link, moment
 ):
     result = slow_call(stub, docs, web, moment, docs_limit=0.5)
 
@@ -64,9 +59,7 @@ def test_the_connect_and_the_list_end_at_one_deadline(
     server = ToolServer("docs", docs.url, DOCS_KEY, 1.0)
 
     async def run():
-        async with ToolClient(
-            tool_transport(server), mode=TOOL_SERVER_MODE, time_limit=server.time_limit
-        ) as client:
+        async with tool_client(server) as client:
             await client.list_tools_mcp()
 
     started = time.monotonic()

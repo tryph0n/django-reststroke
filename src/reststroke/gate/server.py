@@ -1,9 +1,14 @@
 """The MCP server of the gate: one proxy for each tool server.
 
-The gate speaks MCP 2025-11-25 to each tool server, on both paths and for the
-tool list, whatever the revision of the agent (``TOOL_SERVER_MODE``). It offers a tool
-server no sampling, elicitation or roots: the proxy clients declare none, so a
-tool server that asks gets an error and the agent never sees the request.
+The gate speaks one revision to each tool server, on both paths and for the
+tool list, whatever the revision of the agent (``TOOL_SERVER_MODE``). One
+function, ``tool_client``, gives the client of both paths, so a rule of the link
+holds on each. It offers a tool server no sampling, elicitation or roots: the
+clients declare none, so a tool server that asks gets an error and the agent
+never sees the request. Each accepted call goes out once, with no input response
+and no request state, and only a final result counts (``_OneSendSession``): any
+other result gives ``forward_failed`` and no outcome. The gate does not check
+the output schema of a result: the tool ran, so the outcome is ``succeeded``.
 
 The session start announces only what the gate serves (``AnnouncementMiddleware``):
 the capability ``tools``, with no sub-capability, and no extension. The gate
@@ -63,7 +68,6 @@ from typing import Any
 
 import fastmcp
 from fastmcp import Context, FastMCP
-from fastmcp.client import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError, ToolError
 from fastmcp.server import create_proxy
@@ -109,6 +113,8 @@ logger = logging.getLogger(__name__)
 
 TOOL_SERVER_MODE = "legacy"  # FastMCP name of the handshake era: MCP 2025-11-25.
 
+FINAL_RESULT = "complete"  # The result type of a final result (MCP 2026-07-28).
+
 META_PREFIX = "io.github.tryph0n.reststroke/"
 
 REQUESTER_KEY = META_PREFIX + "requester"
@@ -153,6 +159,10 @@ def tool_transport(server: ToolServer) -> StreamableHttpTransport:
     )
 
 
+class NotFinalResult(Exception):
+    """A tool server answered with a result that is not a final result."""
+
+
 class _TimeLimited:
     """A mixin for a FastMCP client: each operation of the gate has a time limit.
 
@@ -165,12 +175,14 @@ class _TimeLimited:
     300 s, and it bounds each read, not the operation. Closing the session stays
     outside the limit: FastMCP waits for it up to its ``client_disconnect_timeout``.
 
+    The connect and the list are bounded here. The call is bounded in
+    ``_OneSendSession``, because the proxy of a 2026-07-28 link calls
+    ``client.session.call_tool()`` and not ``call_tool_mcp()``.
+
     One deadline for one operation holds because the gate never connects the
     client that it gives the proxy, so the proxy opens a new copy of it
     (``Client.new()``) for each operation (FastMCP 4.2.6 reuses a connected
-    client for every operation), and because the clients run
-    ``TOOL_SERVER_MODE``: the modern-era proxy call of FastMCP does not go
-    through ``call_tool_mcp``.
+    client for every operation).
     """
 
     def __init__(self, *args: Any, time_limit: float | None, **kwargs: Any) -> None:
@@ -188,17 +200,84 @@ class _TimeLimited:
         async with asyncio.timeout_at(self._deadline):
             return await super().list_tools_mcp(*args, **kwargs)
 
-    async def call_tool_mcp(self, *args: Any, **kwargs: Any) -> Any:
-        async with asyncio.timeout_at(self._deadline):
-            return await super().call_tool_mcp(*args, **kwargs)
+
+class _OneSendSession:
+    """The session of a client toward a tool server, for one send of a call.
+
+    On a 2026-07-28 link, a tool server may answer a call with ``input_required``
+    and wait for the same call again, and the library or the proxy of FastMCP
+    can send it again by itself, with the responses of the agent. The gate never
+    does: its call goes out once, with no input response and no request state,
+    ends at the deadline of the client, and counts only when its result type is
+    ``complete``. Any other result raises ``NotFinalResult``, so the caller
+    reports no outcome, because the call may have run or not. A result with no
+    type on that link is refused by the library. Every other method passes to
+    the real session.
+    """
+
+    def __init__(self, session: Any, client: _TimeLimited) -> None:
+        self._session = session
+        self._client = client
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._session, name)
+
+    async def call_tool(
+        self, name: str, arguments: dict | None = None, **options: Any
+    ) -> Any:
+        """Send the call once and return its result, or raise at once."""
+        options.pop("input_responses", None)
+        options.pop("request_state", None)
+        options["allow_input_required"] = False
+        options["allow_claimed"] = False
+        async with asyncio.timeout_at(self._client._deadline):
+            result = await self._session.call_tool(name, arguments, **options)
+        if result.result_type != FINAL_RESULT:
+            raise NotFinalResult
+        return result
 
 
-class ToolClient(_TimeLimited, Client):
-    """The client of the gate toward a tool server, for a forward at a come back."""
+class _OneSend:
+    """A mixin for a FastMCP client: its ``session`` sends a call once."""
+
+    @property
+    def session(self) -> Any:
+        """Return the session of the client, guarded by ``_OneSendSession``."""
+        return _OneSendSession(super().session, self)
 
 
-class ToolProxyClient(_TimeLimited, ProxyClient):
-    """The client of the proxy of a tool server: the list and the forward."""
+class ToolProxyClient(_TimeLimited, _OneSend, ProxyClient):
+    """The client of the gate toward a tool server, for the proxy and the forward."""
+
+
+def tool_client(server: ToolServer) -> ToolProxyClient:
+    """Return the client toward ``server``: the one place of its options.
+
+    The proxy of the arrival and the forward of the come back both use it, so
+    that a rule of the link holds on both paths. Each option has its value on
+    purpose, because the defaults of ``ProxyClient`` relay the agent to the tool
+    server and back:
+
+    - ``forward_incoming_headers=False``: no HTTP header of the agent reaches
+      the tool server.
+    - ``roots=None``, ``sampling_handler=None``, ``elicitation_handler=None``:
+      the link declares none of them, so a tool server cannot ask the agent.
+    - ``log_handler=None``: the gate passes no log message to the agent.
+    - ``progress_handler`` and ``message_handler``: left at their defaults on
+      purpose. The progress of the tool reaches the agent on both paths. The
+      gate opens a new session for each operation and announces no
+      ``listChanged``, so no change notice is expected from a tool server.
+    """
+    return ToolProxyClient(
+        tool_transport(server),
+        mode=TOOL_SERVER_MODE,
+        time_limit=server.time_limit,
+        forward_incoming_headers=False,
+        roots=None,
+        sampling_handler=None,
+        elicitation_handler=None,
+        log_handler=None,
+    )
 
 
 def _agent_field(meta: dict | None, field: str) -> str:
@@ -507,13 +586,11 @@ async def _forward(
     the agent with the text of the tool. A forward that gives no result gives a
     fixed refusal, with no error text: it may carry the URL of the tool server.
     It reports no outcome, because the call may have run or not. The call is
-    never forwarded again. The end of the ``time_limit`` of the tool server is
-    such a failure.
+    never forwarded again. The end of the ``time_limit`` of the tool server, and
+    a result that is not final, are such failures.
     """
     try:
-        async with ToolClient(
-            tool_transport(server), mode=TOOL_SERVER_MODE, time_limit=server.time_limit
-        ) as client:
+        async with tool_client(server) as client:
             result = await client.call_tool_mcp(
                 content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )
@@ -565,16 +642,7 @@ def build_gate(config: GateConfig) -> FastMCP:
     servers = {server.name: server for server in config.servers}
     for server in config.servers:
         proxy = create_proxy(
-            ToolProxyClient(
-                tool_transport(server),
-                time_limit=server.time_limit,
-                forward_incoming_headers=False,
-                mode=TOOL_SERVER_MODE,
-                roots=None,
-                sampling_handler=None,
-                elicitation_handler=None,
-                log_handler=None,
-            ),
+            tool_client(server),
             name=server.name,
             # A list error of the tool server raises, so the gate sends no
             # report and the tool server stays closed (#291); the default turns
