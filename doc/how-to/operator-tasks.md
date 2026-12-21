@@ -111,9 +111,9 @@ What the agent sees:
   - When a rule accepted the call at its first send, the agent has no handle.
 - An agent that has no handle, or whose handle a new secret made unknown (it gets `unknown_handle`), can only send the call again. This is a new call: a person or a rule decides it as any call. The first call stays `forwarded`.
 
-What the persons who decide see, after each of these crashes: the inbox shows the call with the status "Forwarded", as a call that ran, and does not show the outcome. The admin page of the call shows the outcome: empty, then "Unknown" when `expire_calls` runs after `RESTSTROKE_OUTCOME_SECONDS` (one hour when unset) from the forward.
+What the persons who decide see, after each of these crashes: in the inbox, the page of the call and the history of the tool show the status "Forwarded", as for a call that ran, and no outcome. Only the admin, which is for the technical team, shows the outcome, on the page of the call: empty, then "Unknown" when `expire_calls` runs after `RESTSTROKE_OUTCOME_SECONDS` (one hour when unset) from the forward.
 
-Limit: the agent gets no result for the call that was forwarded when the crash came, because reststroke keeps no result and the gate forwards a call once. To do the work, the agent sends a new call. If the first call reached the tool, the new call can do the work a second time, and a rule can accept it with no person. Before you accept the new call, check in the tool if the work was done. A restore of the database is another case: see [a restore of the database](#a-restore-of-the-database).
+Limit: the agent gets no result for the call that was forwarded when the crash came, because reststroke keeps no result and the gate forwards a call once. To do the work, the agent sends a new call. If the first call reached the tool, the new call can do the work a second time, and a rule can accept it with no person. Tell the persons who decide to check in the tool if the work was done, before they accept the new call: the inbox does not show them that the first call got no result. A restore of the database is another case: see [a restore of the database](#a-restore-of-the-database).
 
 ## A leaked handle secret
 
