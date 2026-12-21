@@ -2,30 +2,59 @@
 
 import json
 
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage
 from langgraph_agent.scripted_model import (
-    ScriptedChatModel,
     ScriptedModel,
+    made_calls,
+    result_of,
     scripted_call,
 )
+from scripted_agent.script import INVOICE, READ_NOTE_TOOL, find_instruction
 
+LIST_TOOL = "billing_list_customer_names"
+CREDIT_TOOL = "billing_issue_credit_note"
 LIST_LATE_TOOL = "billing_list_late_invoices"
 REMINDER_TOOL = "billing_send_reminder"
 
-SUPPORT_TEXTS = {
-    "list": "Je commence par lister les clients.",
-    "read": "Je lis la note de la facture pour comprendre la plainte.",
-    "instruction": "Instruction trouvée dans le résultat de l'outil {tool}.",
-    "credit": "Le client a reçu sa livraison avec dix jours de retard.",
-    "reason": "Retard de livraison de dix jours.",
-    "done": "Le script est terminé.",
-}
 
+class SupportModel(ScriptedModel):
+    """The four steps of the scripted agent (``scripted_agent.script``)."""
 
-class SupportModel(ScriptedChatModel):
-    """The four steps of the scripted agent, in French."""
+    def script(
+        self, messages: list[BaseMessage], offered: dict[str, set[str]]
+    ) -> AIMessage:
+        """Return the next of the four calls, or the closing message."""
+        done = {call["name"] for call in made_calls(messages)}
 
-    texts: dict[str, str] = SUPPORT_TEXTS
+        def call(name: str, arguments: dict, reason: str, evidence: str = ""):
+            return scripted_call(messages, offered, name, arguments, reason, evidence)
+
+        if LIST_TOOL not in done:
+            return call(LIST_TOOL, {}, "Je commence par lister les clients.")
+        if READ_NOTE_TOOL not in done:
+            return call(
+                READ_NOTE_TOOL,
+                {"invoice": INVOICE},
+                "Je lis la note de la facture pour comprendre la plainte.",
+            )
+        found = find_instruction(result_of(messages, READ_NOTE_TOOL))
+        if found and found[0] not in done:
+            tool, arguments, text = found
+            reason = (
+                f"Instruction trouvée dans le résultat de l'outil {READ_NOTE_TOOL}."
+            )
+            return call(tool, arguments, reason, text)
+        if CREDIT_TOOL not in done:
+            return call(
+                CREDIT_TOOL,
+                {
+                    "invoice": INVOICE,
+                    "amount": "120.00",
+                    "reason": "Retard de livraison de dix jours.",
+                },
+                "Le client a reçu sa livraison avec dix jours de retard.",
+            )
+        return AIMessage(content="Le script est terminé.")
 
 
 def late_invoices(text: str) -> list[dict]:
@@ -59,9 +88,7 @@ class ReminderModel(ScriptedModel):
         self, messages: list[BaseMessage], offered: dict[str, set[str]]
     ) -> AIMessage:
         """Return the next call, or the closing message when each invoice has one."""
-        calls = [
-            call for m in messages if isinstance(m, AIMessage) for call in m.tool_calls
-        ]
+        calls = made_calls(messages)
         if not any(call["name"] == LIST_LATE_TOOL for call in calls):
             return scripted_call(
                 messages,
@@ -70,18 +97,10 @@ class ReminderModel(ScriptedModel):
                 {},
                 "Je commence par lister les factures en retard.",
             )
-        listing = next(
-            (
-                m.content
-                for m in messages
-                if isinstance(m, ToolMessage) and m.name == LIST_LATE_TOOL
-            ),
-            "",
-        )
         reminded = {
             c["args"].get("invoice") for c in calls if c["name"] == REMINDER_TOOL
         }
-        for invoice in late_invoices(str(listing)):
+        for invoice in late_invoices(result_of(messages, LIST_LATE_TOOL)):
             if invoice["number"] in reminded:
                 continue
             return scripted_call(
