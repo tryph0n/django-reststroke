@@ -318,7 +318,7 @@ def test_the_decision_view_source_of_the_level_after_a_change_of_the_rules(
 @pytest.mark.parametrize("page", ["decision", "admin"])
 def test_the_inbox_and_the_admin_show_the_level_and_the_groups(tool, settings, page):
     settings.LANGUAGE_CODE = "en"
-    rule_in_force(tool, ASK, level=2)
+    rule = rule_in_force(tool, ASK, level=2)
     group = Group.objects.create(name="seniors")
     DecisionRight.objects.create(tool=tool, group=group, level=2)
     Group.objects.create(name="juniors")
@@ -331,6 +331,6 @@ def test_the_inbox_and_the_admin_show_the_level_and_the_groups(tool, settings, p
 
     html = client_of(superuser("reader")).get(address).content.decode()
 
-    assert "sensitivity level" in html
+    assert f"<th>sensitivity level</th><td>2 (rule {rule.pk}, version 1)</td>" in html
     assert "seniors" in html
     assert "juniors" not in html
