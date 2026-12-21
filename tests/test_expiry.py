@@ -5,12 +5,10 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
-from arrival_requests import arrival_answer
+from arrival_requests import arrival_answer, get_answer
 from django.core.management import call_command
 from django.db import connection
-from django.urls import reverse
 from django.utils import timezone
-from gate_keys import gate_client
 from requesters import make_known
 from tools import person, search_tool
 
@@ -76,7 +74,7 @@ def test_a_pass_expires_only_the_waiting_calls_past_their_deadline(
         DEADLINE_PASSED,
     )
     assert entry.fingerprint == late.fingerprint
-    answer = gate_client().get(reverse("reststroke:answer", args=[late.pk]))
+    answer = get_answer(late.pk)
     assert answer.json() == {
         "call": str(late.pk),
         "answer": "no",

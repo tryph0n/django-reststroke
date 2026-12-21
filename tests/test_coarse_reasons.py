@@ -251,7 +251,7 @@ def test_no_right_to_decide_follows_the_person_of_the_last_acceptance(gate, tool
     arguments = call.arguments
     change_arguments(call)
     assert post_forward(call.pk, gate).json()["answer"] == "pending"
-    Call.objects.filter(pk=call.pk).update(arguments=arguments)
+    change_arguments(call, arguments)
     accept(call, last)
     DecisionRight.objects.filter(tool=tool).delete()
     post_forward(call.pk, gate)

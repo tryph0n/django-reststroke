@@ -4,10 +4,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from agents import agent_key, make_agent
+from arrival_requests import arrival_answer, get_answer
 from declarations import OPEN
 from django.contrib.auth.models import Group
 from django.test import override_settings
-from django.urls import reverse
 from django.utils import timezone
 from gate_keys import gate_client
 from race_threads import run_threads
@@ -70,20 +70,8 @@ def statuses(requester, count):
 def test_the_third_call_above_the_rights_is_refused_with_the_code_of_the_limit(tool):
     make_user("alice")
     gate = gate_client(enforce_csrf_checks=True)
-    body = {
-        "agent_key": agent_key("assistant"),
-        "requester": "alice",
-        "server": "docs",
-        "tool": "search",
-        "session_reference": "session-1",
-    }
-
     answers = [
-        gate.post(
-            reverse("reststroke:arrival"),
-            {**body, "origin_reference": f"origin-{index}"},
-            content_type="application/json",
-        ).json()
+        arrival_answer(gate, requester="alice", origin_reference=f"origin-{index}")
         for index in range(3)
     ]
 
@@ -94,7 +82,7 @@ def test_the_third_call_above_the_rights_is_refused_with_the_code_of_the_limit(t
     assert refused.rights_class == ""
     assert not refused.decisions.exists()
     assert refused.audit_entries.get().reason_code == DAILY_LIMIT_REACHED
-    later = gate.get(reverse("reststroke:answer", args=[refused.pk])).json()
+    later = get_answer(refused.pk, gate).json()
     assert later == answers[2]
 
 

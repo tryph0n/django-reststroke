@@ -49,8 +49,8 @@ def test_a_person_sees_the_pending_calls_of_the_tools_they_may_decide(
     known, tool, decider
 ):
     reviewed_tool(server="docs", name="other", sends_data_out=False, arguments=OPEN)
-    own = arrive(known)
-    arrive(known, tool="other")
+    own = arrive()
+    arrive(tool="other")
 
     assert listed_pks(decider) == [own.pk]
 
@@ -70,7 +70,7 @@ def test_a_person_sees_their_own_call_when_they_may_decide_it(
     known.groups.set(decider.groups.all())
     if reserved:
         OwnCallRight.objects.create(tool=tool, group=Group.objects.create(name="own"))
-    call = arrive(known)
+    call = arrive()
     Call.objects.filter(pk=call.pk).update(rights_class=rights)
 
     assert (call.pk in listed_pks(known)) is shown
@@ -81,9 +81,9 @@ def test_a_person_sees_their_own_call_when_they_may_decide_it(
 def test_the_mark_is_on_a_call_above_the_rights_of_its_requester(known, tool, decider):
     CallRight.objects.create(tool=tool, group=Group.objects.create(name="callers"))
     known.groups.set(Group.objects.filter(name="callers"))
-    within = arrive(known)
+    within = arrive()
     person("stranger")
-    above = arrive(known, requester="stranger")
+    above = arrive(requester="stranger")
     assert Call.objects.get(pk=within.pk).rights_class == Call.RightsClass.WITHIN
     assert Call.objects.get(pk=above.pk).rights_class == Call.RightsClass.ABOVE
 
@@ -105,7 +105,7 @@ def test_the_mark_is_on_a_call_above_the_rights_of_its_requester(known, tool, de
     ],
 )
 def test_a_call_that_is_not_pending_is_not_listed(known, decider, status):
-    call = arrive(known)
+    call = arrive()
     Call.objects.filter(pk=call.pk).update(status=status)
 
     assert listed_pks(decider) == []
@@ -113,7 +113,7 @@ def test_a_call_that_is_not_pending_is_not_listed(known, decider, status):
 
 @pytest.mark.parametrize("login", ["anonymous", "inactive"])
 def test_a_person_who_is_not_logged_in_goes_to_the_login_page(known, decider, login):
-    arrive(known)
+    arrive()
     client = Client()
     if login == "inactive":
         client.force_login(decider)
@@ -127,8 +127,8 @@ def test_a_person_who_is_not_logged_in_goes_to_the_login_page(known, decider, lo
 
 
 def test_each_row_links_to_its_call_and_the_oldest_call_comes_first(known, decider):
-    newest = arrive(known)
-    oldest = arrive(known)
+    newest = arrive()
+    oldest = arrive()
     Call.objects.filter(pk=oldest.pk).update(
         created_at=newest.created_at - timedelta(hours=1)
     )
@@ -146,7 +146,7 @@ def test_a_tool_name_with_a_hidden_character_shows_in_the_visible_form(known):
     hidden = reviewed_tool(
         server="docs", name=name, sends_data_out=False, arguments=OPEN
     )
-    arrive(known, tool=name)
+    arrive(tool=name)
     user = person("hidden-decider", hidden)
 
     response = client_of(user).get(reverse("reststroke_inbox:list"))
@@ -164,10 +164,10 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_calls(
             client.get(reverse("reststroke_inbox:list"))
         return len(queries)
 
-    arrive(known)
+    arrive()
     one = count()
     for _ in range(4):
-        arrive(known)
+        arrive()
 
     assert count() == one
 
@@ -182,7 +182,7 @@ def test_each_row_shows_the_message_of_the_requester_in_its_visible_form(
     known, decider
 ):
     message = "first" + chr(0x202E) + "line\nsecond line"
-    call = arrive(known)
+    call = arrive()
     Call.objects.filter(pk=call.pk).update(requester_message=message)
 
     rows = listed(decider)
@@ -196,8 +196,8 @@ def test_each_row_shows_the_message_of_the_requester_in_its_visible_form(
 def test_the_time_left_shows_under_the_deadline_of_a_call_that_has_one(
     known, decider, settings
 ):
-    with_deadline = arrive(known)
-    arrive(known)
+    with_deadline = arrive()
+    arrive()
     Call.objects.filter(pk=with_deadline.pk).update(
         deadline=timezone.now() + timedelta(hours=5, minutes=30)
     )
@@ -221,7 +221,7 @@ def test_the_summary_gives_the_number_of_calls_and_the_empty_state(
     known, decider, settings, count, summary
 ):
     for _ in range(count):
-        arrive(known)
+        arrive()
 
     page = page_of(decider, settings)
 
@@ -230,8 +230,8 @@ def test_the_summary_gives_the_number_of_calls_and_the_empty_state(
 
 
 def test_the_tab_shows_the_count_to_a_person_who_may_decide(known, decider, settings):
-    arrive(known)
-    arrive(known)
+    arrive()
+    arrive()
 
     page = page_of(decider, settings)
 

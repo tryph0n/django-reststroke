@@ -37,6 +37,9 @@ def change_in_admin(client, tool, declaration, mark):
     return client.post(url, data)
 
 
+RULE_PERMISSIONS = ("add_rule", "change_rule", "delete_rule", "view_rule")
+
+
 def staff(name, codenames=("change_tool", "view_tool"), right_on=None):
     """Create a staff user with the reststroke permissions ``codenames``.
 

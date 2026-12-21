@@ -24,7 +24,7 @@ def test_a_call_at_the_deepest_allowed_nesting_shows_its_arguments(known, decide
     deepest = "x"
     for _ in range(MAX_DEPTH - 1):
         deepest = [deepest]
-    call = arrive(known, arguments={"query": deepest})
+    call = arrive(arguments={"query": deepest})
 
     response = client_of(decider).get(accept_url(call))
 
@@ -50,7 +50,6 @@ def test_the_buttons_show_only_to_a_person_who_can_decide_a_waiting_call(
 def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
     arguments = {"b": "é", "aa": {"z": 1, "yy": [1, 2]}}
     call = arrive(
-        known,
         arguments=arguments,
         requester_message="message-4c1d",
         justification="justification-9e2b",
@@ -82,7 +81,6 @@ def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
 
 def test_the_page_escapes_what_the_agent_wrote(known, decider):
     call = arrive(
-        known,
         arguments={"q": "<script>alert(1)</script>"},
         justification="<b>x</b>",
         evidence="<img src=x>",

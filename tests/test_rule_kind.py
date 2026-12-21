@@ -1,7 +1,6 @@
 """The kind of work on the text of a rule (#447)."""
 
 import pytest
-from django.contrib.auth.models import Group, Permission
 from django.db import connection
 from django.db.models import ProtectedError
 from django.test import Client
@@ -17,14 +16,13 @@ from rules import (
     waiting_rule,
     waiting_text,
 )
-from tools import person, search_tool
+from tools import RULE_PERMISSIONS, search_tool, staff
 
 from reststroke.admin.rules import _ACTIVATION_MESSAGES
 from reststroke.models import (
     KindOfWork,
     Rule,
     RuleActivation,
-    RuleRight,
     RuleVersion,
     WaitingRuleText,
 )
@@ -49,28 +47,14 @@ def tool():
     return search_tool()
 
 
-def _staff(name, tool):
-    user = person(name, is_staff=True)
-    user.user_permissions.set(
-        Permission.objects.filter(
-            codename__in=["add_rule", "change_rule", "delete_rule", "view_rule"],
-            content_type__app_label="reststroke",
-        )
-    )
-    group = Group.objects.create(name=f"{name}-group")
-    RuleRight.objects.create(tool=tool, group=group)
-    user.groups.add(group)
-    return user
-
-
 @pytest.fixture
 def writer(tool):
-    return _staff("writer", tool)
+    return staff("writer", RULE_PERMISSIONS, right_on=tool)
 
 
 @pytest.fixture
 def second_writer(tool):
-    return _staff("second-writer", tool)
+    return staff("second-writer", RULE_PERMISSIONS, right_on=tool)
 
 
 @pytest.fixture
