@@ -3,6 +3,7 @@ import time
 
 import pytest
 from agents import make_agent
+from arrival_requests import change_arguments, get_answer, post_forward
 from declarations import OPEN
 from django.urls import reverse
 from gate_helpers import (
@@ -25,7 +26,6 @@ from gate_helpers import (
     texts,
     tool_calls,
 )
-from gate_keys import gate_client
 from tools import client_of, person
 
 from reststroke.calls.decisions import decide
@@ -340,13 +340,9 @@ def test_a_real_reststroke_forwards_an_accepted_call_once(live_server, docs, web
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     assert call.outcome == Call.Outcome.SUCCEEDED
-    direct = gate_client().post(
-        reverse("reststroke:forward", args=[call.pk]),
-        {},
-        content_type="application/json",
-    )
+    direct = post_forward(call.pk)
     assert direct.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
-    read = gate_client().get(reverse("reststroke:answer", args=[call.pk]))
+    read = get_answer(call.pk)
     assert read.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     assert agent_text(session.come_back(handle)) == {"answer": "no", "reason": ""}
     assert len(docs.calls) == 1
@@ -362,8 +358,8 @@ def test_a_real_reststroke_forwards_an_accepted_call_once(live_server, docs, web
     ]
 
 
-def change_arguments(call, requester):
-    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
+def change_stored_arguments(call, requester):
+    change_arguments(call)
 
 
 def rename_requester(call, requester):
@@ -371,7 +367,7 @@ def rename_requester(call, requester):
     requester.save()
 
 
-@pytest.mark.parametrize("change", [change_arguments, rename_requester])
+@pytest.mark.parametrize("change", [change_stored_arguments, rename_requester])
 @pytest.mark.django_db(transaction=True)
 def test_a_call_changed_after_acceptance_is_not_forwarded_by_a_real_gate(
     live_server, docs, web, caplog, change

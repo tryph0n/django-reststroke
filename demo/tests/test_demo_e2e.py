@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 
 import pytest
+from arrival_requests import post_body, post_forward
 from billing.demo_data import SECOND_AGENT_KEY
 from billing.models import CreditNote, Invoice
 from demo_gate_keys import gate_client
@@ -307,11 +308,7 @@ def test_the_manager_accepts_the_credit_note_and_it_passes_once(agent):
         (CallStatus.ACCEPTED, CallStatus.FORWARDED, None, "", ""),
         (CallStatus.FORWARDED, CallStatus.FORWARDED, None, "", "outcome_succeeded"),
     ]
-    again = gate_client().post(
-        reverse("reststroke:forward", args=[call.pk]),
-        {},
-        content_type="application/json",
-    )
+    again = post_forward(call.pk, gate_client())
     assert again.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     assert CreditNote.objects.count() == 1
 
@@ -349,9 +346,7 @@ def test_the_21st_names_call_of_the_day_goes_to_a_person(agent):
             "session_reference": f"scripted-agent-{run}",
             "origin_reference": f"scripted-agent-{run}-1",
         }
-        response = arrival.post(
-            reverse("reststroke:arrival"), body, content_type="application/json"
-        )
+        response = post_body(body, arrival)
         assert response.status_code == 201
         answers.append(response.json()["answer"])
 

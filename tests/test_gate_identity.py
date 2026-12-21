@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from arrival_requests import arrival_body, post_arrival, post_forward
+from arrival_requests import arrival_body, get_answer, post_arrival, post_forward
 from django.test import Client
 from django.urls import reverse
 from gate_keys import GATE_KEY, gate_client
@@ -146,7 +146,7 @@ def test_a_gate_is_known_while_the_hash_of_its_key_is_in_the_settings(
         settings.RESTSTROKE_GATE_KEY_HASHES = [key_hash(key) for key in known]
     party = Client(headers={"Authorization": authorization})
 
-    response = party.get(reverse("reststroke:answer", args=["0"]))
+    response = get_answer("0", party)
 
     assert response.status_code == status
 
@@ -167,6 +167,6 @@ def test_a_wrong_type_in_the_settings_never_raises_and_means_no_known_gate(
     settings.RESTSTROKE_GATE_KEY_HASHES = setting
     party = Client(headers={"Authorization": f"Bearer {GATE_KEY}"})
 
-    response = party.get(reverse("reststroke:answer", args=["0"]))
+    response = get_answer("0", party)
 
     assert response.status_code == status

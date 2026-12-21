@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from arrival_requests import change_arguments
 from django.test import override_settings
 from django.utils import timezone
 from inbox_helpers import arrive
@@ -19,7 +20,7 @@ def accepted_by(call, user):
 
 
 def waiting_again(call):
-    Call.objects.filter(pk=call.pk).update(arguments={"query": "changed-7f3a"})
+    change_arguments(call)
     assert forward_call(call.pk)[0].status == CallStatus.PENDING
 
 

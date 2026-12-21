@@ -5,9 +5,9 @@ import stat
 from io import StringIO
 
 import pytest
+from arrival_requests import get_answer
 from django.core.management import CommandError, call_command
 from django.test import Client
-from django.urls import reverse
 
 from reststroke.gate.config import read_key
 
@@ -25,7 +25,7 @@ def test_the_new_key_command_gives_a_key_that_makes_a_gate_known(settings, tmp_p
 
     assert key not in printed.getvalue()
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
-    assert party.get(reverse("reststroke:answer", args=["0"])).status_code == 404
+    assert get_answer("0", party).status_code == 404
 
 
 def test_the_new_key_command_does_not_replace_a_file(tmp_path):
