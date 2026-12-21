@@ -3,7 +3,7 @@
 import pytest
 from django.contrib.auth.models import Group
 from django.urls import reverse
-from django.utils.translation import ngettext
+from django.utils.translation import gettext, ngettext
 from rules import activate, waiting_rule
 from test_level_notices import superuser_notice
 from tools import (
@@ -38,15 +38,24 @@ def activator(tool):
 
 
 def notice(persons, approvals):
+    if persons == 0:
+        return gettext(
+            "The calls that this text covers need %(approvals)s approvals, but no "
+            "person may decide them (superusers not counted): unless superusers "
+            "give the missing approvals, they wait until their deadline. This is "
+            "a notice: it blocks nothing."
+        ) % {"approvals": approvals}
     return ngettext(
         "The calls that this text covers need %(approvals)s approvals, but only "
-        "%(persons)s person may decide them (superusers not counted): they cannot "
-        "be accepted, and wait until their deadline. A person who is in several "
-        "groups counts once. This is a notice: it blocks nothing.",
+        "%(persons)s person may decide them (superusers not counted): unless "
+        "superusers give the missing approvals, they wait until their deadline. "
+        "A person who is in several groups counts once. This is a notice: it "
+        "blocks nothing.",
         "The calls that this text covers need %(approvals)s approvals, but only "
-        "%(persons)s persons may decide them (superusers not counted): they cannot "
-        "be accepted, and wait until their deadline. A person who is in several "
-        "groups counts once. This is a notice: it blocks nothing.",
+        "%(persons)s persons may decide them (superusers not counted): unless "
+        "superusers give the missing approvals, they wait until their deadline. "
+        "A person who is in several groups counts once. This is a notice: it "
+        "blocks nothing.",
         persons,
     ) % {"persons": persons, "approvals": approvals}
 
@@ -82,6 +91,14 @@ def test_the_page_says_when_fewer_persons_than_approvals_may_decide(tool, activa
     activate(rule, activator)
     rule.refresh_from_db()
     assert rule.in_force.approvals_needed == 3
+
+
+def test_the_page_names_no_person_when_a_right_has_no_member(tool, activator):
+    decide_group(tool, "empty")
+
+    page = page_of(waiting_rule(tool, **ASK_3), activator)
+
+    assert notice(0, 3) in page
 
 
 def test_the_page_says_nothing_when_as_many_persons_as_approvals_may_decide(
@@ -149,7 +166,7 @@ def test_only_the_superuser_notice_shows_when_no_right_covers_the_level(
         pytest.param({"mode": Rule.Mode.OBSERVATION}, id="observation"),
     ],
 )
-def test_the_page_says_nothing_for_a_text_that_asks_for_no_more_than_one(
+def test_the_page_says_nothing_for_a_text_of_one_approval_or_in_observation(
     tool, activator, waiting
 ):
     decide_group(tool, "deciders", [person("one")])

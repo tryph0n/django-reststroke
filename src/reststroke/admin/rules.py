@@ -146,15 +146,15 @@ _WAITING_FIELDS = tuple(
 
 
 def _decider_notices(tool: Tool, waiting: WaitingRuleText) -> dict[str, Any]:
-    """Return the notices of the activation page on who may decide the calls (#673, #675).
+    """Return the notices of the activation page on who decides the calls (#673, #675).
 
     They apply to an "ask" text, active, that is not ended: it covers calls
     today or later. Only one shows. ``only_a_superuser_decides``: no right on
     the tool covers the level of the text, so only a superuser decides. Else
     ``too_few_deciders``: the text asks for several approvals and fewer
     persons than the call needs (``persons_who_may_decide()``) may decide the
-    calls that it covers, so no call can be accepted and each waits until its
-    deadline. The number to reach is the larger of the number of the text and
+    calls that it covers, so a call waits until its deadline unless superusers
+    give the missing approvals. The number to reach is the larger of the number of the text and
     the one of the tool, which the calls get as well (``call_requirements()``).
     Both are notices: they block nothing, and the groups change at any time.
 

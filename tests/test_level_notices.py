@@ -48,7 +48,8 @@ def superuser_notice(level):
     return gettext(
         "No right to decide on this tool covers the level %(level)s: once this "
         "text is active, only a superuser can decide the calls that it covers, "
-        "and they wait until their deadline. A right counts even if its group has no member. "
+        "and they wait until a superuser decides them or their deadline passes. A "
+        "right counts even if its group has no member. "
         "This is a notice: it blocks nothing."
     ) % {"level": level}
 
