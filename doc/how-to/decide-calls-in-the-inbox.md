@@ -14,7 +14,7 @@ The list groups the calls by kind of work, with "No kind" first, and the oldest 
 - `deadline`, with the time left;
 - `mark`: "Above the rights of the requester" ("Au-delà des droits du demandeur") when the requester has no right to make this call; who may decide it is in [Give the rights](add-a-tool.md#6-give-the-rights).
 
-A call that needs several approvals (its own number or the number of its tool, the larger) waits for each acceptance. When you accepted such a call and it still waits for others, it leaves your list: you cannot accept it again, and your page of the call stays open for the refusal (see step 3).
+A call can need several approvals, because its tool or a rule asks for them: it waits for each acceptance. When you accepted such a call and it still waits for others, it leaves your list: you cannot accept it again, and your page of the call stays open for the refusal (see step 3).
 
 The list shows the calls as they were when the page loaded. A call that another person decides, or that expires, says so when you open it.
 
@@ -23,7 +23,7 @@ The list shows the calls as they were when the page loaded. A call that another 
 Open a call with its number. The title gives the tool and the status, and the line under it gives the agent, the requester, whether the requester is "named by the agent" ("nommé par l’agent") or "proven by a sign-in" ("prouvé par une connexion"), and the time of arrival. The page has the sections below, in this order. Read them all before you decide: the agent wrote much of the page, and no text that it wrote is verified.
 
 1. Alerts at the top, when they apply: "Marked "sends data out"", a call above the rights of its requester, and "Outside the tool list of the agent".
-2. "Approvals" ("Approbations"), only for a call that waits and needs more than one (the admin page of the call says the same): "Approvals: 1 of 2" ("Approbations : 1 sur 2") says how many persons accepted the call and how many it needs, and "Accepted by: ..." ("Accepté par : ...") names them, with "(you)" after your own name.
+2. "Approvals" ("Approbations"), only for a call that waits and needs more than one (the admin page of the call says the same): "Approvals: 1 of 2" ("Approbations : 1 sur 2") says how many persons accepted the call and how many it needs, "Number set by: ..." ("Nombre fixé par : ...") says what asks for this number, "the tool" ("l’outil") or a rule with its version ("rule 4, version 2"), and "Accepted by: ..." ("Accepté par : ...") names them, with "(you)" after your own name.
 3. "Why the call waits" ("Pourquoi l’appel attend"), when it applies: the rule that asked a person, or that would have accepted but could not, or the fact that no rule decides. A link "Open rule ..." opens the rule when you may read it.
 4. "Compare the request and the call" ("Comparez la demande et l’appel"): on the left, "Message of the requester, sent by the agent", tagged "Not verified"; on the right, "Call of the agent" with the arguments, tagged "What goes out if you accept" when it applies. Compare the two: the message is what the requester asked, and the arguments are what the agent will send. The folded block "Arguments as indented JSON" shows the same arguments as JSON.
 5. "Earlier calls in this session": the calls that the same agent sent under the same session reference, with `time`, `tool`, `status` and `decided by`. A call that you may not see shows as "A call that you may not see."
