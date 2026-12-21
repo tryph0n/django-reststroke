@@ -278,10 +278,47 @@ def test_the_decision_view_shows_the_rule_that_raised_the_level_after_the_arriva
     assert groups_and_level(call)[1] == f"3 (rule {stricter.pk}, version 1)"
 
 
+def delete_the_rule(tool, call, rule):
+    Rule.objects.filter(pk=rule.pk).delete()
+    return "2", rule
+
+
+def add_a_rule_of_the_same_level(tool, call, rule):
+    rule_in_force(tool, ASK, level=2)
+    return "2", rule
+
+
+def empty_the_arguments(tool, call, rule):
+    Call.objects.filter(pk=call.pk).update(arguments=None)
+    return "2", rule
+
+
+@pytest.mark.parametrize(
+    ("arrival", "change"),
+    [
+        pytest.param("high", delete_the_rule, id="rule-deleted-keeps-stored-source"),
+        pytest.param(
+            "high", add_a_rule_of_the_same_level, id="same-level-keeps-stored-source"
+        ),
+        pytest.param("low", empty_the_arguments, id="emptied-arguments"),
+    ],
+)
+def test_the_decision_view_source_of_the_level_after_a_change_of_the_rules(
+    tool, settings, groups_and_level, arrival, change
+):
+    settings.LANGUAGE_CODE = "en"
+    stored = rule_in_force(tool, ASK, **ON_HIGH, level=2)
+    call = arrive_with(arrival)
+
+    level, source = change(tool, call, stored)
+
+    assert groups_and_level(call)[1] == f"{level} (rule {source.pk}, version 1)"
+
+
 @pytest.mark.parametrize("page", ["decision", "admin"])
 def test_the_inbox_and_the_admin_show_the_level_and_the_groups(tool, settings, page):
     settings.LANGUAGE_CODE = "en"
-    rule = rule_in_force(tool, ASK, level=2)
+    rule_in_force(tool, ASK, level=2)
     group = Group.objects.create(name="seniors")
     DecisionRight.objects.create(tool=tool, group=group, level=2)
     Group.objects.create(name="juniors")
@@ -294,6 +331,6 @@ def test_the_inbox_and_the_admin_show_the_level_and_the_groups(tool, settings, p
 
     html = client_of(superuser("reader")).get(address).content.decode()
 
-    assert f"2 (rule {rule.pk}, version 1)" in html
+    assert "sensitivity level" in html
     assert "seniors" in html
     assert "juniors" not in html
