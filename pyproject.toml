@@ -148,7 +148,8 @@ convention = "google"
 [tool.pytest]
 DJANGO_SETTINGS_MODULE = "testproject.settings"
 django_find_project = false
-pythonpath = ["tests"]
+# `tests/gate` and `examples` serve the tests of the LangGraph example.
+pythonpath = ["tests", "tests/gate", "examples"]
 testpaths = ["tests"]
 strict = true
 # A warning fails the test, so that the removal of a deprecated feature does

@@ -1,10 +1,13 @@
 import asyncio
 import logging
 import secrets
+import subprocess
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from billing.demo_data import CHECKED_ADDRESSES, SECOND_AGENT
@@ -37,6 +40,7 @@ from langgraph_demo.outcomes import (
 from langgraph_demo.profiles import PROFILES, RELANCES, SUPPORT
 from langgraph_demo.scripts import SupportModel, late_invoices
 
+ROOT = Path(__file__).resolve().parents[2]
 LATE = (
     '{"number": "F-1", "customer": "A", "amount": "1.00", "due_date": "2026-01-01", '
     '"address": "a@x.example", "recent_reminders": 0}'
@@ -200,6 +204,21 @@ def test_the_outcome_and_the_log_line_are_read_from_the_answer_of_the_gate(
     assert step_line(3, "billing_send_reminder", given) == (
         f"Étape 3, outil billing_send_reminder : {line}"
     )
+
+
+def test_the_module_that_reads_the_outcomes_loads_no_agent_framework():
+    folders = [ROOT / "demo", ROOT / "examples"]
+    code = (
+        "import sys\n"
+        f"sys.path[:0] = {[str(folder) for folder in folders]!r}\n"
+        "import langgraph_demo.outcomes\n"
+        "print([m for m in sys.modules if m.startswith(('langgraph.', 'langchain'))])\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True
+    )
+
+    assert result.stdout.strip() == "[]"
 
 
 def test_a_reason_of_a_person_is_logged_on_one_short_line():
