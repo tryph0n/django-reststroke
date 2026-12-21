@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection, transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F
 from django.utils import timezone
 
 from reststroke.calls.decisions import approvals_of_calls
@@ -46,6 +46,7 @@ from reststroke.rules.evaluation import (
     evaluate_rules,
     observed_rules,
 )
+from reststroke.rules.in_force import rules_in_force
 from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.codes import (
@@ -556,15 +557,7 @@ def receive_call(
     rules = (
         []
         if found_tool is None
-        else list(
-            Rule.objects.filter(
-                Q(person__isnull=True) | Q(person=found_requester),
-                tool=found_tool,
-                in_force__isnull=False,
-            )
-            .select_related("in_force")
-            .order_by("pk")
-        )
+        else rules_in_force([found_tool.pk], [found_requester.pk])[found_tool.pk]
     )
     with transaction.atomic():
         # 4. Check the arguments.
