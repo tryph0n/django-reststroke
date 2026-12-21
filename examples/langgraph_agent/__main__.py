@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import logging
 import secrets
+from pathlib import Path
 
 from langgraph_agent.agent import poll_interval_value, run_agent, wait_limit_value
 
@@ -13,8 +14,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     parser = argparse.ArgumentParser(prog="python -m langgraph_agent")
     parser.add_argument("--gate-url", default="http://127.0.0.1:8100/mcp")
-    parser.add_argument("--agent-key", default="demo-agent-key-not-a-secret")
-    parser.add_argument("--requester", default="alice@entreprise.example")
+    # A file, because any user of the host can read a command line.
+    parser.add_argument("--agent-key-file", type=Path, required=True)
+    parser.add_argument("--requester", required=True)
     parser.add_argument("--run-id", default=secrets.token_hex(4))
     parser.add_argument("--poll-interval", type=poll_interval_value, default=2.0)
     parser.add_argument("--wait-limit", type=wait_limit_value, default=600.0)
@@ -22,7 +24,7 @@ def main() -> None:
     messages = asyncio.run(
         run_agent(
             options.gate_url,
-            agent_key=options.agent_key,
+            agent_key=options.agent_key_file.read_text().strip(),
             requester=options.requester,
             run_id=options.run_id,
             poll_interval=options.poll_interval,

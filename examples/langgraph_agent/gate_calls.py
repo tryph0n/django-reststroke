@@ -143,6 +143,7 @@ async def send_call(
     requester: str,
     session_reference: str,
     origin_reference: str,
+    requester_message: str = "",
     justification: str = "",
     evidence: str = "",
     poll_interval: float = 2.0,
@@ -164,6 +165,9 @@ async def send_call(
         requester: The person for whom the agent acts.
         session_reference: One value for the whole run.
         origin_reference: One value for each call.
+        requester_message: The message of the person who started the run, as the
+            program got it; never text that the model or a tool wrote. Left out
+            when empty.
         justification: Why the agent calls the tool; left out when empty.
         evidence: The text that told it to; left out when empty.
         poll_interval: Seconds between two come-backs, see ``poll_interval_value``.
@@ -175,6 +179,8 @@ async def send_call(
         "session_reference": session_reference,
         "origin_reference": origin_reference,
     }
+    if requester_message:
+        fields["requester_message"] = requester_message
     if justification:
         fields["justification"] = justification
     if evidence:

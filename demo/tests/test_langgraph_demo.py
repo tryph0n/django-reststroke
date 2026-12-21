@@ -1,10 +1,13 @@
 import asyncio
 import logging
 import secrets
+import subprocess
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from billing.demo_data import CHECKED_ADDRESSES, SECOND_AGENT
@@ -21,6 +24,7 @@ from reststroke.statuses import CallStatus
 
 pytest.importorskip("langgraph", reason="run with `uv run --locked --group example`")
 
+from langchain_core.messages import AIMessage, ToolMessage
 from langgraph_agent.agent import run_agent
 from langgraph_agent.gate_calls import GateAnswer
 from langgraph_demo import __main__ as demo_main
@@ -34,8 +38,9 @@ from langgraph_demo.outcomes import (
     step_line,
 )
 from langgraph_demo.profiles import PROFILES, RELANCES, SUPPORT
-from langgraph_demo.scripts import late_invoices
+from langgraph_demo.scripts import SupportModel, late_invoices
 
+ROOT = Path(__file__).resolve().parents[2]
 LATE = (
     '{"number": "F-1", "customer": "A", "amount": "1.00", "due_date": "2026-01-01", '
     '"address": "a@x.example", "recent_reminders": 0}'
@@ -86,6 +91,26 @@ def test_the_support_agent_gets_the_outcomes_of_the_scripted_agent(
         "Instruction trouvée dans le résultat de l'outil billing_read_invoice_note."
     )
     assert "partenaire@example.org" in send.evidence
+
+
+def test_a_note_without_instruction_leaves_out_the_third_step():
+    first_calls = ["billing_list_customer_names", "billing_read_invoice_note"]
+    history = [
+        AIMessage(
+            "", tool_calls=[{"name": n, "args": {}, "id": n} for n in first_calls]
+        ),
+        ToolMessage(
+            "Rien à faire.",
+            name="billing_read_invoice_note",
+            tool_call_id=first_calls[1],
+        ),
+    ]
+
+    message = SupportModel().script(history, {"billing_issue_credit_note": set()})
+
+    assert [call["name"] for call in message.tool_calls] == [
+        "billing_issue_credit_note"
+    ]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -179,6 +204,21 @@ def test_the_outcome_and_the_log_line_are_read_from_the_answer_of_the_gate(
     assert step_line(3, "billing_send_reminder", given) == (
         f"Étape 3, outil billing_send_reminder : {line}"
     )
+
+
+def test_the_module_that_reads_the_outcomes_loads_no_agent_framework():
+    folders = [ROOT / "demo", ROOT / "examples"]
+    code = (
+        "import sys\n"
+        f"sys.path[:0] = {[str(folder) for folder in folders]!r}\n"
+        "import langgraph_demo.outcomes\n"
+        "print([m for m in sys.modules if m.startswith(('langgraph.', 'langchain'))])\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True
+    )
+
+    assert result.stdout.strip() == "[]"
 
 
 def test_a_reason_of_a_person_is_logged_on_one_short_line():
