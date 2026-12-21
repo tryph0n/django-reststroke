@@ -121,7 +121,7 @@ async def run_agent(
     agent_key: str,
     requester: str,
     run_id: str,
-    request: str = "The customer complains about a late delivery: propose a credit note.",
+    request: str = "Read the notes of the team meeting and create the task they ask for.",
     model: BaseChatModel | None = None,
     poll_interval: float = 2.0,
     wait_limit: float = 600.0,

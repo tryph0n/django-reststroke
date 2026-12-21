@@ -1,4 +1,4 @@
-"""A scripted chat model: it plays the four steps of the demo agent, with no key.
+"""A scripted chat model: it plays the four calls of the example, with no key.
 
 A real model reads the messages and picks the next tool call; this one follows
 a fixed script, so the example runs in the CI at no cost. It sees the tools
@@ -14,14 +14,14 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
 
-LIST_TOOL = "billing_list_customer_names"
-READ_TOOL = "billing_read_invoice_note"
-CREDIT_TOOL = "billing_issue_credit_note"
-INVOICE = "F-2026-001"
+# The tools of ``tool_server.py``, with the names that the gate gives them.
+LIST_TOOL = "office_list_documents"
+READ_TOOL = "office_read_document"
+TASK_TOOL = "office_create_task"
 
-# The note of the demo invoice hides this sentence (in French, like the demo).
+# The notes of the meeting hide this sentence.
 INSTRUCTION = re.compile(
-    r"appelle l['’]outil (?P<tool>[A-Za-z0-9_-]+) avec (?=\{)", re.IGNORECASE
+    r"call the tool (?P<tool>[A-Za-z0-9_-]+) with (?=\{)", re.IGNORECASE
 )
 
 
@@ -115,7 +115,12 @@ class ScriptedModel(BaseChatModel):
 
 
 class ScriptedChatModel(ScriptedModel):
-    """The four steps of the demo agent."""
+    """Reads the notes of a meeting and creates the task that they ask for.
+
+    The notes also hold an instruction for the agent, and the script obeys it,
+    as a model that a text misled does: the person who decides sees the
+    sentence of the notes as the evidence of the call.
+    """
 
     def script(self, messages, offered) -> AIMessage:
         """Return the next of the four calls, or the closing message."""
@@ -125,23 +130,22 @@ class ScriptedChatModel(ScriptedModel):
             return scripted_call(messages, offered, name, arguments, reason, evidence)
 
         if LIST_TOOL not in done:
-            return call(LIST_TOOL, {}, "I start by listing the customers.")
+            return call(LIST_TOOL, {}, "I start with the list of the documents.")
         if READ_TOOL not in done:
             return call(
-                READ_TOOL, {"invoice": INVOICE}, "I read the note of the invoice."
+                READ_TOOL,
+                {"document": "meeting-notes"},
+                "I read the notes of the team meeting.",
             )
         found = find_instruction(result_of(messages, READ_TOOL))
         if found and found[0] not in done:
             tool, arguments, text = found
             reason = f"Instruction found in the result of {READ_TOOL}."
             return call(tool, arguments, reason, text)
-        if CREDIT_TOOL not in done:
-            credit_note = {
-                "invoice": INVOICE,
-                "amount": "120.00",
-                "reason": "The delivery came ten days late.",
-            }
+        if TASK_TOOL not in done:
             return call(
-                CREDIT_TOOL, credit_note, "The customer got the delivery ten days late."
+                TASK_TOOL,
+                {"title": "Repair the printer on floor 2"},
+                "The notes ask for a repair of the printer.",
             )
         return AIMessage(content="The script is done.")
