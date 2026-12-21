@@ -3,10 +3,18 @@ from django.db import transaction
 from django.urls import reverse
 from race_threads import a_connection_waits_for_a_lock, start_threads
 from requesters import make_requester
-from rules import rule_in_force
-from tools import client_of, search_tool, superuser
+from rules import activate, rule_in_force, waiting_rule
+from tools import RULE_PERMISSIONS, client_of, search_tool, staff, superuser
 
-from reststroke.models import Rule, RuleRemoval, RuleVersion, Tool
+from reststroke.models import (
+    Rule,
+    RuleActivation,
+    RuleRemoval,
+    RuleVersion,
+    Tool,
+    WaitingRuleText,
+)
+from reststroke.rules import activations
 from reststroke.rules.personal import make_personal_rule
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -99,3 +107,40 @@ def test_a_delete_in_code_waiting_for_an_activation_records_the_version_it_put_i
 
     assert not Rule.objects.exists()
     assert removals() == [(str(rule.pk), 2, None)]
+
+
+@pytest.mark.parametrize(
+    "delete",
+    [
+        pytest.param(delete_by_queryset, id="queryset"),
+        pytest.param(delete_the_tool, id="tool"),
+    ],
+)
+def test_a_delete_in_code_at_the_same_time_as_an_activation_ends_with_no_deadlock(
+    delete, monkeypatch
+):
+    tool = search_tool()
+    activator = staff("activator", RULE_PERMISSIONS, right_on=tool)
+    rule = waiting_rule(tool)
+    original = activations.can_write_rules
+    workers = []
+
+    def start_the_delete_while_the_rule_is_locked(user, target):
+        workers.append(start_threads(lambda: delete(rule), timeout=30))
+        assert a_connection_waits_for_a_lock(connections_waiting=1)
+        return original(user, target)
+
+    monkeypatch.setattr(
+        activations, "can_write_rules", start_the_delete_while_the_rule_is_locked
+    )
+
+    activation = activate(rule, activator)
+    workers[0].join()
+
+    assert isinstance(activation, RuleActivation)
+    assert not Rule.objects.exists()
+    assert not WaitingRuleText.objects.exists()
+    assert RuleActivation.objects.get() == activation
+    assert list(RuleVersion.objects.values_list("rule", "number")) == [
+        (str(rule.pk), 1)
+    ]
