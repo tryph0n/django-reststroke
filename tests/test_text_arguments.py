@@ -4,6 +4,7 @@ import pytest
 
 from reststroke.utils.characters import kind_of, show_hidden
 from reststroke.utils.declaration import check_arguments
+from reststroke.utils.text import iter_texts
 
 RLO = chr(0x202E)
 ZWJ = chr(0x200D)
@@ -126,3 +127,10 @@ def test_the_refused_characters_are_the_same_on_each_python():
 )
 def test_a_hidden_character_shows_as_an_escape(character, shown):
     assert show_hidden(f"a{character}b") == f"a{shown}b"
+
+
+def test_iter_texts_gives_the_last_added_part_first_and_the_keys_too():
+    value = {"k1": ["a", ("b", 3)], "k2": None, "k3": "c"}
+
+    assert list(iter_texts(value)) == ["c", "k3", "k2", "b", "a", "k1"]
+    assert list(iter_texts(7)) == []
