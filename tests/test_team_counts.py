@@ -7,11 +7,13 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from inbox_calls import accepted_by
 from inbox_helpers import arrive
 from requesters import make_known
 from tools import client_of, person, search_tool, superuser
 
-from reststroke.models import Decision, TeamManager
+from reststroke.calls.decisions import decide
+from reststroke.models import Call, Decision, TeamManager
 
 pytestmark = pytest.mark.django_db
 
@@ -128,6 +130,19 @@ def test_each_member_who_decided_shows_with_counts_and_a_person_outside_the_team
     decide_at(outsider, call, noon)
 
     assert rows_of(boss) == [("ann", 1, 2), ("bob", 1, 0)]
+
+
+def test_a_call_that_needs_two_approvals_counts_one_acceptance_and_one_refusal(
+    boss, team, call
+):
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+    ann = person("ann", call.tool, groups=[team])
+    bob = person("bob", call.tool, groups=[team])
+    today = timezone.localdate().isoformat()
+    accepted_by(call, ann)
+    decide(call, bob, REFUSED, "no", fingerprint=call.compute_fingerprint())
+
+    assert rows_of(boss, first=today, last=today) == [("ann", 1, 0), ("bob", 0, 1)]
 
 
 def test_only_the_decisions_of_the_period_by_a_person_count_with_the_bounds_in_time_zone(

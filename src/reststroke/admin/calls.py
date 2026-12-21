@@ -21,7 +21,7 @@ from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
-    acceptance_refusal,
+    acceptance_blocker,
     decide,
 )
 from reststroke.models import (
@@ -401,7 +401,8 @@ class CallAdmin(_ReadOnlyAdmin):
 
         A person who cannot decide the calls to the tool gets no link. A call
         that cannot be accepted, because it changed or its deadline has
-        passed, gets only the refusal link (#183).
+        passed (#183), or because the person already accepted it and it waits
+        for others, gets only the refusal link.
         """
         if obj is not None:
             context["call_label"] = context["subtitle"] = show_hidden(str(obj))
@@ -410,7 +411,7 @@ class CallAdmin(_ReadOnlyAdmin):
             and obj.status == CallStatus.PENDING
             and decision_refusal(request.user, obj) is None
         ):
-            if acceptance_refusal(obj, obj.compute_fingerprint()) is None:
+            if acceptance_blocker(obj, request.user, obj.compute_fingerprint()) is None:
                 context["accept_url"] = reverse(
                     "admin:reststroke_call_accept", args=[obj.pk]
                 )
@@ -488,7 +489,9 @@ class CallAdmin(_ReadOnlyAdmin):
             return HttpResponseRedirect(change_url)
         accepting = outcome == Decision.Outcome.ACCEPTED
         fingerprint = call.compute_fingerprint()
-        acceptance = acceptance_refusal(call, fingerprint) if accepting else None
+        acceptance = (
+            acceptance_blocker(call, request.user, fingerprint) if accepting else None
+        )
         if acceptance is not None:
             self.message_user(
                 request, str(DECISION_MESSAGES[acceptance]), messages.ERROR

@@ -1,5 +1,7 @@
 """The decision of a person on a call that waits."""
 
+from collections.abc import Iterable
+
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Q, QuerySet
@@ -71,6 +73,52 @@ def approvals_of(call: Call, fingerprint: str) -> QuerySet[Decision]:
 def approvers_of(call: Call, fingerprint: str) -> set[int]:
     """Return the ids of the persons whose acceptance counts for the call."""
     return set(approvals_of(call, fingerprint).values_list("decided_by_id", flat=True))
+
+
+def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[str]:
+    """Return the pks of the calls that wait for more acceptances after the user's.
+
+    A call is in the set when it needs several approvals and the user holds one
+    of them with the fingerprint that the call has now (``approval_filter()``),
+    so the user cannot accept it again. One query reads all the calls. A call
+    that needs one approval is never in the set: it is decided with its first
+    acceptance.
+
+    Args:
+        user: The person.
+        calls: The pending calls to look at.
+    """
+    wanted = Q()
+    for call in calls:
+        if call.approvals_needed > 1:
+            wanted |= Q(call_id=call.pk) & approval_filter(call.compute_fingerprint())
+    if not wanted:
+        return set()
+    return set(
+        Decision.objects.filter(wanted, decided_by=user).values_list(
+            "call_id", flat=True
+        )
+    )
+
+
+def acceptance_blocker(call: Call, user: AbstractUser, computed: str) -> str | None:
+    """Return the code of why the user cannot accept the pending call now, or None.
+
+    It is ``acceptance_refusal()`` (the call changed, or its deadline passed),
+    else ``ALREADY_APPROVED`` for a user who holds one of the approvals of a
+    call that needs several. The user can still refuse the call. The pages use
+    it to offer or hide the acceptance; ``decide()`` checks the same two things
+    under its row lock.
+
+    Args:
+        call: The pending call.
+        user: The person who reads the page.
+        computed: The fingerprint of the call, computed now.
+    """
+    code = acceptance_refusal(call, computed)
+    if code is None and call.pk in approved_by(user, [call]):
+        return ALREADY_APPROVED
+    return code
 
 
 class DecisionRefused(Exception):
