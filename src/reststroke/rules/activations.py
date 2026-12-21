@@ -25,8 +25,8 @@ NOTHING_WAITS = "nothing_waits"
 AUTHOR_CANNOT_ACTIVATE = "author_cannot_activate"
 # The waiting text is not the text that the user saw.
 TEXT_CHANGED = "text_changed"
-# The waiting text can lower the level of a rule that gives one, and the user
-# is not a superuser.
+# The waiting text can lower the level or the number of approvals that the rule
+# gives to its calls, and the user is not a superuser.
 WEAKER_TEXT_NEEDS_SUPERUSER = "weaker_text_needs_superuser"
 
 
@@ -60,9 +60,10 @@ def activate_rule(
     deleted. The number is the highest number of the versions of the rule plus
     one, read under the rule lock. The record cites that version (#192).
 
-    Last, a text that can lower the sensitivity level of a rule that gives one
-    needs a superuser (``weaker_fields()``, #670). The text in force is read
-    under the rule lock, and a rule writer who is not a superuser gets
+    Last, a text that can lower the sensitivity level or the number of
+    approvals that the rule gives to its calls needs a superuser
+    (``weaker_fields()``, #670, #674). The text in force is read under the rule
+    lock, and a rule writer who is not a superuser gets
     ``weaker_text_needs_superuser``.
     """
     with transaction.atomic():

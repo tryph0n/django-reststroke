@@ -116,19 +116,25 @@ class Call(_StatusModel):
     # cover it: a call that got its reminder is accepted with the fingerprint
     # that the person saw.
     reminded_at = models.DateTimeField(_("reminded at"), null=True, blank=True)
-    # The number of distinct persons who must accept the call (#358). The arrival
-    # copies the number of the tool (#599). The fingerprint
-    # does not cover it, for the reason given for ``requester_proof``.
+    # Set once at arrival, never changed (``call_requirements()``): the number of
+    # distinct persons who must accept the call (#358), and the sensitivity level
+    # of the call (#668), each with the rule and version that gave it. The number
+    # is the one of the tool (#599) or the higher one of a rule (#674); an empty
+    # rule means the tool. The rule of the level is empty with level 0. The rules
+    # do not count for a call refused before they run. A check of the persons who
+    # decide the call reads ``requirements_now()``, which is never below these
+    # values (#671). A rule is cited by its pk as text, as an audit entry does.
+    # The fingerprint does not cover these fields, for the reason given for
+    # ``requester_proof``.
     approvals_needed = models.PositiveSmallIntegerField(
         _("approvals needed"), default=1
     )
-    # Set once at arrival (#668), never changed: the sensitivity level of the
-    # call and the rule and version that gave it (``call_requirements()``). A
-    # check of who may decide the call reads ``requirements_now()``, which is
-    # never below this level (#671). The rule is cited by its pk as text, as an
-    # audit entry does, and is empty with level 0 and for a call refused before
-    # the rules run. The fingerprint does not cover them, for the reason given
-    # for ``requester_proof``.
+    approvals_rule = models.CharField(
+        _("rule of the approvals needed"), max_length=255, blank=True
+    )
+    approvals_rule_version = models.PositiveIntegerField(
+        _("version of the rule of the approvals needed"), null=True, blank=True
+    )
     level = models.PositiveSmallIntegerField(_("sensitivity level"), default=0)
     level_rule = models.CharField(_("rule of the level"), max_length=255, blank=True)
     level_rule_version = models.PositiveIntegerField(

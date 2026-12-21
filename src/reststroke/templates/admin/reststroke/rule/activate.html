@@ -12,7 +12,7 @@
 <p>{% translate "You wrote this text: a second person must activate it." %}</p>
 {% endif %}
 {% if weaker_fields %}
-<p class="errornote">{% blocktranslate with fields=weaker_fields %}This rule gives a sensitivity level to the calls that it covers, and this text can lower it, because it changes: {{ fields }}. Only a superuser can activate it.{% endblocktranslate %}</p>
+<p class="errornote">{% blocktranslate with fields=weaker_fields %}This rule gives a sensitivity level or a number of approvals to the calls that it covers, and this text can lower it, because it changes: {{ fields }}. Only a superuser can activate it.{% endblocktranslate %}</p>
 {% endif %}
 {% if only_a_superuser_decides %}
 <p class="errornote">{% blocktranslate with level=rule.waiting.level %}No right to decide on this tool covers the level {{ level }}: once this text is active, only a superuser can decide the calls that it covers, and they wait until their deadline. A right counts even if its group has no member. This is a notice: it blocks nothing.{% endblocktranslate %}</p>

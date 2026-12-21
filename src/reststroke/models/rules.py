@@ -18,7 +18,7 @@ from reststroke.utils.days import day_of
 class RuleText(models.Model):
     """The text of a rule: what it decides, on which calls, and when.
 
-    An abstract model for the fourteen fields that a version in force
+    An abstract model for the fifteen fields that a version in force
     (``RuleVersion``) and a waiting text (``WaitingRuleText``) both hold.
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
@@ -49,7 +49,10 @@ class RuleText(models.Model):
     that it covers can be decided only by a person whose right reaches that
     level. Level 0, the default, asks nothing more. Only an "ask" rule has a
     level above 0, because only "ask" leaves the call to a person; so no
-    personal rule has one.
+    personal rule has one. An "ask" rule may also have a number of approvals
+    (#674), a whole number of at least 1: the calls that it covers need the
+    acceptance of that number of distinct persons. 1, the default, asks nothing
+    more, and only an "ask" rule has a higher number, for the same reason.
     The foreign key names the model by its class, not by a string: Django
     resolves a string only on a concrete model, and the admin builds form
     fields from this abstract one. ``related_name="+"`` avoids a clash between
@@ -207,6 +210,16 @@ class RuleText(models.Model):
             "person; only a superuser can activate a lower one."
         ),
     )
+    approvals_needed = models.PositiveSmallIntegerField(
+        _("approvals needed"),
+        default=1,
+        help_text=_(
+            'Only for an "ask" rule: the number of different persons who must '
+            "accept each call that it covers. 1 asks nothing more, and a tool that "
+            "needs more keeps its own number. A change of the number waits for a "
+            "second person; only a superuser can activate a lower one."
+        ),
+    )
 
     class Meta:
         abstract = True
@@ -218,6 +231,15 @@ class RuleText(models.Model):
     def asks_with_a_level(self) -> bool:
         """Return whether the text is "ask" with a sensitivity level above 0."""
         return self.effect == RuleText.Effect.ASK and self.level > 0
+
+    def gives_requirements(self) -> bool:
+        """Return whether the text is "ask" and asks for more than one plain decision.
+
+        It has a sensitivity level above 0 or a number of approvals above 1.
+        """
+        return self.asks_with_a_level() or (
+            self.effect == RuleText.Effect.ASK and self.approvals_needed > 1
+        )
 
     def dates_state(self, today: date) -> str | None:
         """Return ``ENDED`` or ``NOT_YET`` when ``today`` is outside the dates, else None.
@@ -238,8 +260,9 @@ class RuleText(models.Model):
     def clean(self) -> None:
         """Refuse a value with no argument name, and a budget on a rule that does not accept.
 
-        Also refuse a sensitivity level above 0 on a rule that does not ask, and
-        an end date before the start date.
+        Also refuse a sensitivity level above 0 or a number of approvals above 1
+        on a rule that does not ask, the number 0, and an end date before the
+        start date.
         """
         errors: dict[str, Any] = {}
         if self.value and not self.argument:
@@ -247,6 +270,12 @@ class RuleText(models.Model):
         errors.update(self._comparison_errors())
         if self.level and self.effect != RuleText.Effect.ASK:
             errors["level"] = _('Only an "ask" rule has a sensitivity level.')
+        if self.approvals_needed < 1:
+            errors["approvals_needed"] = _("A call needs at least one approval.")
+        elif self.approvals_needed > 1 and self.effect != RuleText.Effect.ASK:
+            errors["approvals_needed"] = _(
+                'Only an "ask" rule can need more than one approval.'
+            )
         if self.daily_budget is not None and self.effect != RuleText.Effect.ACCEPT:
             errors["daily_budget"] = _('Only an "accept" rule has a daily budget.')
         if (

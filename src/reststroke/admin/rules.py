@@ -55,8 +55,8 @@ _ACTIVATION_MESSAGES = {
     AUTHOR_CANNOT_ACTIVATE: _("You wrote this text: a second person must activate it."),
     TEXT_CHANGED: _("The waiting text changed. Read it again before you activate it."),
     WEAKER_TEXT_NEEDS_SUPERUSER: _(
-        "This text can lower the sensitivity level of the calls: only a "
-        "superuser can activate it."
+        "This text can lower the sensitivity level or the number of approvals "
+        "of the calls: only a superuser can activate it."
     ),
 }
 

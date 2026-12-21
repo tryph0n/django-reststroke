@@ -1,4 +1,7 @@
-"""A text that can lower the sensitivity level needs a superuser to activate (#670)."""
+"""A text that can lower what a rule asks for needs a superuser to activate it.
+
+A rule asks for a sensitivity level (#670) and for a number of approvals (#674).
+"""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -40,6 +43,7 @@ pytestmark = pytest.mark.django_db
 
 ASK = Rule.Effect.ASK
 LEVEL_2 = {"effect": ASK, "argument": "query", "value": "été", "level": 2}
+TWO_APPROVALS = {**LEVEL_2, "level": 0, "approvals_needed": 2}
 
 
 @pytest.fixture
@@ -72,8 +76,9 @@ def another_value(field, value):
     return f"{value}x"
 
 
-WEAKER_FIELDS = [
-    name for name in RuleText.text_field_names() if name not in ("kind", "level")
+LOWER = {"level": 1, "approvals_needed": 1}
+OTHER_FIELDS = [
+    name for name in RuleText.text_field_names() if name not in ("kind", *LOWER)
 ]
 
 
@@ -90,21 +95,24 @@ def assert_refused_as_weaker(rule, user):
     assert not RuleActivation.objects.exists()
 
 
-@pytest.mark.parametrize("name", [*WEAKER_FIELDS, "level"])
-def test_only_a_superuser_activates_a_text_that_lowers_the_level_or_changes_another_field(
-    tool, writer, second_writer, name
+@pytest.mark.parametrize(
+    ("in_force", "name"),
+    [
+        *(pytest.param(LEVEL_2, name, id=name) for name in OTHER_FIELDS),
+        pytest.param(LEVEL_2, "level", id="level"),
+        pytest.param(TWO_APPROVALS, "approvals_needed", id="approvals_needed"),
+    ],
+)
+def test_only_a_superuser_activates_a_text_that_asks_for_less_or_changes_another_field(
+    tool, writer, second_writer, in_force, name
 ):
-    rule = rule_in_force(tool, **LEVEL_2)
+    rule = rule_in_force(tool, **in_force)
     before = text_in_force(rule)
-    if name == "level":
-        change = {"level": 1}
+    if name in LOWER:
+        change = {name: LOWER[name]}
     else:
-        change = {
-            name: another_value(
-                RuleText._meta.get_field(name), text_in_force(rule)[name]
-            )
-        }
-    propose(rule, writer, **{**text_in_force(rule), **change})
+        change = {name: another_value(RuleText._meta.get_field(name), before[name])}
+    propose(rule, writer, **{**before, **change})
 
     assert_refused_as_weaker(rule, second_writer)
 
@@ -116,10 +124,10 @@ def test_only_a_superuser_activates_a_text_that_lowers_the_level_or_changes_anot
 
 @pytest.mark.parametrize(
     "change",
-    [{"level": 2}, {"level": 3}, {"kind": "Pay"}],
-    ids=["same", "higher", "kind"],
+    [{"level": 2}, {"level": 3}, {"approvals_needed": 2}, {"kind": "Pay"}],
+    ids=["same", "higher-level", "higher-number", "kind"],
 )
-def test_a_text_that_keeps_the_level_activates_as_today(
+def test_a_text_that_asks_for_as_much_or_more_activates_as_today(
     tool, writer, second_writer, change
 ):
     rule = rule_in_force(tool, **LEVEL_2)
@@ -142,7 +150,7 @@ def test_a_text_that_keeps_the_level_activates_as_today(
     ],
     ids=["observation", "level-0"],
 )
-def test_a_rule_that_gives_no_level_activates_any_text_as_today(
+def test_a_rule_that_asks_for_no_level_and_one_approval_activates_any_text_as_today(
     tool, writer, second_writer, in_force
 ):
     rule = rule_in_force(tool, **in_force)
@@ -168,9 +176,9 @@ def activation_url(rule):
 
 def notice():
     return gettext(
-        "This rule gives a sensitivity level to the calls that it covers, and "
-        "this text can lower it, because it changes: %(fields)s. Only a "
-        "superuser can activate it."
+        "This rule gives a sensitivity level or a number of approvals to the "
+        "calls that it covers, and this text can lower it, because it changes: "
+        "%(fields)s. Only a superuser can activate it."
     )
 
 

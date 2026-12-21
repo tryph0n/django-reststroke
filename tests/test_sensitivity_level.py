@@ -1,4 +1,4 @@
-"""The sensitivity level of a rule and of a call (#668)."""
+"""What an "ask" rule asks for: a sensitivity level (#668), several approvals (#674)."""
 
 from datetime import date
 
@@ -44,48 +44,56 @@ def tool():
 
 
 @pytest.mark.django_db
-def test_the_level_goes_through_the_form_the_activation_and_the_version(tool):
+@pytest.mark.parametrize("name", ["level", "approvals_needed"])
+def test_what_a_rule_asks_for_goes_through_the_form_the_activation_and_the_version(
+    tool, name
+):
     author, second = two_authors()
     client = client_of(author)
     other = client_of(second)
     client.post(
         reverse("admin:reststroke_rule_add"),
-        rule_form(tool, "ask", "query", level=2),
+        rule_form(tool, "ask", "query", **{name: 2}),
     )
     rule = Rule.objects.get()
     url = reverse("admin:reststroke_rule_activate", args=[rule.pk])
 
     sent = hidden_inputs(other.get(url).text)
-    assert sent["level"] == "2"
+    assert sent[name] == "2"
     assert other.post(url, sent).status_code == 302
 
-    assert text_in_force(rule)["level"] == 2
+    assert text_in_force(rule)[name] == 2
     client.post(
         reverse("admin:reststroke_rule_change", args=[rule.pk]),
-        rule_form(None, "ask", "query", level=3),
+        rule_form(None, "ask", "query", **{name: 3}),
     )
-    assert text_in_force(rule)["level"] == 2
-    assert waiting_text(rule)["level"] == 3
+    assert text_in_force(rule)[name] == 2
+    assert waiting_text(rule)[name] == 3
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "effect, level",
+    ("effect", "name", "value"),
     [
-        pytest.param("accept", 2, id="accept"),
-        pytest.param("refuse", 2, id="refuse"),
-        pytest.param("ask", -1, id="negative"),
+        pytest.param("accept", "level", 2, id="level-accept"),
+        pytest.param("refuse", "level", 2, id="level-refuse"),
+        pytest.param("ask", "level", -1, id="level-negative"),
+        pytest.param("accept", "approvals_needed", 2, id="approvals-accept"),
+        pytest.param("refuse", "approvals_needed", 2, id="approvals-refuse"),
+        pytest.param("ask", "approvals_needed", 0, id="approvals-0"),
     ],
 )
-def test_the_rule_form_refuses_a_level_that_a_rule_cannot_have(tool, effect, level):
+def test_the_rule_form_refuses_a_level_or_a_number_that_a_rule_cannot_have(
+    tool, effect, name, value
+):
     author, _ = two_authors()
 
     response = client_of(author).post(
         reverse("admin:reststroke_rule_add"),
-        rule_form(tool, effect, "query", level=level),
+        rule_form(tool, effect, "query", **{name: value}),
     )
 
-    assert list(response.context["adminform"].form.errors) == ["waiting_level"]
+    assert list(response.context["adminform"].form.errors) == [f"waiting_{name}"]
     assert Rule.objects.count() == 0
 
 
