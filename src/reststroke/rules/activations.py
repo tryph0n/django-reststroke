@@ -15,6 +15,7 @@ from reststroke.models import (
     WaitingRuleText,
 )
 from reststroke.rights import can_write_rules
+from reststroke.rules.weakening import weaker_fields
 
 # The user has no right to write the rules on the tool of the rule.
 NO_RIGHT_TO_WRITE_RULES = "no_right_to_write_rules"
@@ -24,6 +25,9 @@ NOTHING_WAITS = "nothing_waits"
 AUTHOR_CANNOT_ACTIVATE = "author_cannot_activate"
 # The waiting text is not the text that the user saw.
 TEXT_CHANGED = "text_changed"
+# The waiting text can lower the level or the number of approvals that the rule
+# gives to its calls, and the user is not a superuser.
+WEAKER_TEXT_NEEDS_SUPERUSER = "weaker_text_needs_superuser"
 
 
 class ActivationRefused(Exception):
@@ -55,6 +59,12 @@ def activate_rule(
     ``RuleVersion``, ``Rule.in_force`` points to it, and the waiting row is
     deleted. The number is the highest number of the versions of the rule plus
     one, read under the rule lock. The record cites that version (#192).
+
+    Last, a text that can lower the sensitivity level or the number of
+    approvals that the rule gives to its calls needs a superuser
+    (``weaker_fields()``, #670, #674). The text in force is read under the rule
+    lock, and a rule writer who is not a superuser gets
+    ``weaker_text_needs_superuser``.
     """
     with transaction.atomic():
         locked = Rule.objects.select_for_update().get(pk=rule.pk)
@@ -72,6 +82,8 @@ def activate_rule(
             seen[name] != getattr(waiting, name) for name in names
         ):
             raise ActivationRefused(TEXT_CHANGED)
+        if weaker_fields(locked.in_force, waiting) and not user.is_superuser:
+            raise ActivationRefused(WEAKER_TEXT_NEEDS_SUPERUSER)
         text = {name: getattr(waiting, name) for name in names}
         highest = RuleVersion.objects.filter(rule=str(locked.pk)).aggregate(
             highest=Max("number")

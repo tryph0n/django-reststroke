@@ -27,6 +27,13 @@ _KINDS = {
     OwnCallRight: DecisionRightEntry.Kind.DECIDE_OWN,
 }
 
+# The fields that a record copies. A change of one of them removes the old right
+# and grants the new one. Only a right to decide has a level.
+_RECORDED_FIELDS = {
+    DecisionRight: ("tool_id", "group_id", "level"),
+    OwnCallRight: ("tool_id", "group_id"),
+}
+
 _actor: ContextVar[AbstractBaseUser | None] = ContextVar(
     "reststroke_right_actor", default=None
 )
@@ -45,6 +52,12 @@ def acting_as(user: AbstractBaseUser) -> Iterator[None]:
 def current_actor() -> AbstractBaseUser | None:
     """Return the person of the enclosing ``acting_as()`` block, or None."""
     return _actor.get()
+
+
+def recorded_values(right: DecisionRight | OwnCallRight) -> dict[str, Any]:
+    """Return the values of the right that its record copies, by field name."""
+    names = _RECORDED_FIELDS[type(right)._meta.concrete_model]
+    return {name: getattr(right, name) for name in names}
 
 
 def record_right(
@@ -67,6 +80,7 @@ def record_right(
         tool_name=right.tool.name,
         group=right.group if keep_links else None,
         group_name=right.group.name,
+        level=recorded_values(right).get("level"),
         actor=actor,
     )
 
@@ -74,20 +88,22 @@ def record_right(
 def _right_locked(
     sender: type, instance: DecisionRight | OwnCallRight, **kwargs: Any
 ) -> None:
-    """Lock the row of a right before its delete, and read its stored pair.
+    """Lock the row of a right before its delete, and read its stored values.
 
     The Collector sends ``post_delete`` even when the DELETE removed no row, so
     two deletes of one right at the same time would both write a record. The
     second one waits here for the first one, finds no row and writes none. A
     move that commits between the load of the instance and the lock changes the
-    pair, so the instance takes the stored pair, and the record names the pair
-    that the delete removes.
+    pair or the level, so the instance takes the stored values, and the record
+    names what the delete removes.
     """
+    names = _RECORDED_FIELDS[sender._meta.concrete_model]
     rows = sender._base_manager.select_for_update().filter(pk=instance.pk)
-    stored = rows.values_list("tool_id", "group_id").first()
+    stored = rows.values(*names).first()
     instance.still_stored = stored is not None
     if stored is not None:
-        instance.tool_id, instance.group_id = stored
+        for name, value in stored.items():
+            setattr(instance, name, value)
 
 
 def _right_removed(

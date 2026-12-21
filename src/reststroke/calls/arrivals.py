@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection, transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F
 from django.utils import timezone
 
 from reststroke.calls.decisions import approvals_of_calls
@@ -39,10 +39,13 @@ from reststroke.rights import (
 )
 from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
+    Requirements,
     RuleOutcome,
+    call_requirements,
     evaluate_rules,
     observed_rules,
 )
+from reststroke.rules.in_force import rules_in_force
 from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.codes import (
@@ -308,6 +311,7 @@ def _save_call(
     requester_proven: bool,
     rights_class: str,
     outcome: RuleOutcome,
+    requirements: Requirements,
 ) -> Call:
     """Save the session and the call of an arrival, with its fingerprint.
 
@@ -336,9 +340,14 @@ def _save_call(
         ),
         rights_class=rights_class,
         kind_id=_kind_id_of(tool, outcome.rule),
-        approvals_needed=1 if tool is None else tool.approvals_needed,
+        approvals_needed=requirements.approvals,
+        level=requirements.level,
         status=outcome.status,
     )
+    if requirements.approvals_source is not None:
+        call.approvals_rule, call.approvals_rule_version = requirements.approvals_source
+    if requirements.level_source is not None:
+        call.level_rule, call.level_rule_version = requirements.level_source
     if call.status == CallStatus.PENDING:
         call.deadline = waiting_deadline(call)
     call.fingerprint = call.compute_fingerprint()
@@ -518,7 +527,11 @@ def receive_call(
         check reads it (#373). Each stored call gets its kind of work at
         arrival (#448): the kind of the version that its decision cites, else
         the kind of its tool, else none. It never changes after, and the
-        fingerprint does not cover it. The audit entry of the arrival is
+        fingerprint does not cover it. The same holds for its sensitivity
+        level (#668) and its number of approvals (#599, #674), each with the
+        rule and version that gave it, computed in step 11 by
+        ``call_requirements()``: level 0 and the number of the tool for a call
+        refused before the rules run. The audit entry of the arrival is
         followed by one entry for each fact of steps 9 and 10 (#44), in their
         order, then one for each rule in observation that matched or failed in step 11.
     """
@@ -546,15 +559,7 @@ def receive_call(
     rules = (
         []
         if found_tool is None
-        else list(
-            Rule.objects.filter(
-                Q(person__isnull=True) | Q(person=found_requester),
-                tool=found_tool,
-                in_force__isnull=False,
-            )
-            .select_related("in_force")
-            .order_by("pk")
-        )
+        else rules_in_force([found_tool.pk], [found_requester.pk])[found_tool.pk]
     )
     with transaction.atomic():
         # 4. Check the arguments.
@@ -622,6 +627,12 @@ def receive_call(
             rules, used_up = _lock_budgets(rules)
             today = day_of(timezone.now())
             observed = observed_rules(rules, call_arguments, today)
+            requirements = call_requirements(
+                rules,
+                call_arguments,
+                today,
+                tool_approvals=found_tool.approvals_needed,
+            )
             outcome = evaluate_rules(
                 rules,
                 call_arguments,
@@ -649,6 +660,12 @@ def receive_call(
         else:
             outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)
             observed = []
+            requirements = Requirements(
+                level=0,
+                level_source=None,
+                approvals=1 if found_tool is None else found_tool.approvals_needed,
+                approvals_source=None,
+            )
         # 13. Store the call.
         call = _save_call(
             agent=found_agent,
@@ -665,6 +682,7 @@ def receive_call(
             requester_proven=requester_proven,
             rights_class=rights_class,
             outcome=outcome,
+            requirements=requirements,
         )
         _record_call(call, outcome, refusal, facts, observed)
     return call

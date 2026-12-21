@@ -109,13 +109,15 @@ def user_change_url(user):
     return reverse(f"admin:{meta.app_label}_{meta.model_name}_change", args=[user.pk])
 
 
-def allow_decisions(user, tool):
+def allow_decisions(user, tool, level=0):
     """Give ``user`` the right to decide the calls to ``tool``; return the new group.
+
+    ``level`` is the highest sensitivity level of the calls that the right covers.
 
     Call it once for each user: the name of the group comes from the user name.
     """
     group = Group.objects.create(name=f"{user.get_username()}-group")
-    DecisionRight.objects.create(tool=tool, group=group)
+    DecisionRight.objects.create(tool=tool, group=group, level=level)
     user.groups.add(group)
     return group
 

@@ -1,12 +1,15 @@
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from inbox_calls import accepted_by
 from inbox_helpers import arrive, url
 from requesters import make_known
 from tools import allow_decisions, client_of, search_tool, staff
 
+from reststroke.calls.decisions import approved_by
 from reststroke.models import Call
 from reststroke.pages.decision_view import build_decision_view
 from reststroke.pages.inbox import decidable_calls
@@ -126,3 +129,22 @@ def test_an_earlier_call_of_the_session_names_each_person_who_accepted(
     [row] = build_decision_view(viewed, first).earlier_calls
 
     assert row.decided_by == "first (you), second"
+
+
+def test_the_approved_calls_are_read_with_queries_that_do_not_grow_with_the_calls(
+    call, first
+):
+    accepted_by(call, first)
+
+    def read(calls):
+        with CaptureQueriesContext(connection) as queries:
+            held = approved_by(first, calls)
+        return held, len(queries), sum(len(q["sql"]) for q in queries)
+
+    one = read([call])
+    many_calls = [call, *(arrive_needing(2) for _ in range(5))]
+    many = read(many_calls)
+
+    assert one[0] == many[0] == {call.pk}
+    assert many[1] == one[1]
+    assert many[2] < one[2] * 2

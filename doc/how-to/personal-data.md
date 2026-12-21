@@ -33,6 +33,8 @@ Empty only the fields of a final call. A call is final when it is refused, expir
 - A decision computes the fingerprint again from the content (`reststroke.calls.decisions.decide()`), so an emptied pending call can no longer be accepted.
 - The forward computes it again too (`forward_call()` in `reststroke.calls.forwards`), so an emptied accepted call goes back to pending and can no longer be accepted.
 
+An emptied call also counts as a call that lacks its arguments (`requirements_now()` reads `call.arguments or {}`). An "ask" rule with a sensitivity level or a number of approvals above 1 on an argument then covers it: a person whose right is below that level can no longer open its page, and the page shows that number of approvals.
+
 ## Show the decision counts
 
 With `RESTSTROKE_DECISION_COUNTS` set to `True`, the managers of a team see how many calls each member accepted and refused over a period; this is data about employees, so tell the staff first and keep the setting off until then ([Settings](../reference/settings.md#reststroke_decision_counts)). A manager of a team also sets the notification choices of its members, whatever this setting says.

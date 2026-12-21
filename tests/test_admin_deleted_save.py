@@ -25,12 +25,12 @@ from reststroke.models import (
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def tool_and_group_right(model):
+def tool_and_group_right(model, **form_extra):
     def make():
         tool = Tool.objects.create(server="docs", name="search")
         group = Group.objects.create(name="first")
         right = model.objects.create(tool=tool, group=group)
-        return right, {"tool": tool.pk, "group": group.pk}
+        return right, {"tool": tool.pk, "group": group.pk, **form_extra}
 
     return make
 
@@ -53,7 +53,9 @@ PAGES = [
     pytest.param(RuleRight, tool_and_group_right(RuleRight), id="rule_right"),
     pytest.param(AgentToolRight, agent_right, id="agent_tool_right"),
     pytest.param(
-        DecisionRight, tool_and_group_right(DecisionRight), id="decision_right"
+        DecisionRight,
+        tool_and_group_right(DecisionRight, level=0),
+        id="decision_right",
     ),
     pytest.param(OwnCallRight, tool_and_group_right(OwnCallRight), id="own_call_right"),
     pytest.param(TeamManager, team_manager, id="team_manager"),

@@ -2,7 +2,7 @@
 
 import copy
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -18,9 +18,11 @@ from reststroke.models import (
     CallRight,
     DecisionRight,
     OwnCallRight,
+    Rule,
     RuleRight,
     Tool,
 )
+from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.utils.declaration import target_values
 
 logger = logging.getLogger(__name__)
@@ -31,7 +33,8 @@ TARGET_NOT_VISIBLE = "target_not_visible"
 TARGET_NOT_FOUND = "target_not_found"
 # A call names a record to a tool for which the host gave no function.
 TARGET_NOT_DECLARED = "target_not_declared"
-# The user has no right to decide the calls to the tool of the call.
+# The user has no right to decide the calls to the tool of the call, or none that
+# covers the sensitivity level of the call.
 NO_RIGHT_TO_DECIDE = "no_right_to_decide"
 # The tool reserves the decision of one's own call to a right that the user lacks.
 OWN_CALL_RESERVED = "own_call_reserved"
@@ -64,12 +67,16 @@ SUPERUSER_ONLY_TARGET = "superuser_only_target"
 
 
 def can_decide(user: AbstractUser, tool: Tool | None) -> bool:
-    """Return whether the user can decide the calls to the tool.
+    """Return whether the user can decide calls to the tool, of some level.
+
+    It does not say that the user can decide a given call, whose sensitivity
+    level can be above the right: ``decision_refusal()`` does.
 
     An inactive user cannot, nor can anyone when the tool is None (the tool was
     removed). An active superuser can decide on any tool. Else a member of a
-    group with a ``DecisionRight`` on the tool can. The user model needs
-    ``is_active``, ``is_superuser`` and ``groups`` (Django's ``PermissionsMixin``).
+    group with a ``DecisionRight`` on the tool can, whatever the level of the
+    right. The user model needs ``is_active``, ``is_superuser`` and ``groups``
+    (Django's ``PermissionsMixin``).
 
     The database is read at each call: no cache, so a lost right counts at once.
     """
@@ -118,11 +125,13 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     """Return a test that tells whether the user may see an earlier call in detail.
 
     An inactive user sees none. An active user sees a call when they may decide
-    the calls to its tool (``can_decide()``: the call opens for them in the
-    inbox), or when they are its requester (the inbox page "in my name" shows
-    it to them), or when they are staff with the permission
-    ``reststroke.view_call`` or ``reststroke.change_call``
-    (``may_view_calls()``: the admin shows them every call).
+    calls to its tool (``can_decide()``), or when they are its requester (the
+    inbox page "in my name" shows it to them), or when they are staff with the
+    permission ``reststroke.view_call`` or ``reststroke.change_call``
+    (``may_view_calls()``: the admin shows them every call). The answer goes by
+    tool, not by sensitivity level: a user whose right does not cover the level
+    of an earlier call sees its time, its status, who decided it and the reason,
+    but not its arguments, because its decision page does not open for them.
 
     The tools that the user may decide are read once, with one query, and the
     staff test once, so that the returned test makes no query for a call.
@@ -299,19 +308,115 @@ def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:
     return rows.filter(group__in=user.groups.all()).exists()
 
 
-def decision_refusal(user: AbstractUser, call: Call) -> str | None:
+def covering_rights(
+    call: Call, rules: Sequence[Rule] | None = None
+) -> QuerySet[DecisionRight]:
+    """Return the rights to decide that cover the call: its tool and its level (#671).
+
+    The level is the one of ``requirements_now()``: the larger of the stored
+    level and of the level that the rules in force give now. A call whose tool
+    was removed has none.
+
+    Args:
+        call: The call, as stored.
+        rules: The rules in force of its tool, when the caller already loaded
+            them; ``None`` reads them now.
+    """
+    return rights_covering(call.tool_id, requirements_now(call, rules).level)
+
+
+def rights_covering(tool_id: int | None, level: int) -> QuerySet[DecisionRight]:
+    """Return the rights to decide on the tool whose level is at least ``level``.
+
+    The only comparison of a right with a sensitivity level (#671, #673). A
+    removed tool (``None``) has none.
+    """
+    return DecisionRight.objects.filter(tool=tool_id, level__gte=level)
+
+
+def members_of(rights: QuerySet[DecisionRight]) -> QuerySet[AbstractUser]:
+    """Return the active members of the groups of the rights, each once.
+
+    A person in two of the groups comes once. A superuser is a member like
+    another: the callers that leave superusers out filter them.
+    """
+    return (
+        get_user_model()
+        ._default_manager.filter(
+            is_active=True, groups__reststroke_decision_rights__in=rights
+        )
+        .distinct()
+    )
+
+
+def persons_who_may_decide(tool_id: int | None, level: int) -> int:
+    """Return how many persons hold a right on the tool that covers the level (#675).
+
+    They are the active members of the groups of ``rights_covering()``, each
+    counted once, superusers left out: a superuser decides every call, so the
+    notice on a number of approvals does not count them as the persons that the
+    rule can rely on. It feeds a notice, not a check: the members of a group
+    change at any time.
+
+    Args:
+        tool_id: The pk of the tool; ``None`` for a removed tool, which has no right.
+        level: The sensitivity level of the calls.
+    """
+    rights = rights_covering(tool_id, level)
+    return members_of(rights).filter(is_superuser=False).count()
+
+
+def only_a_superuser_decides(tool: Tool, level: int) -> bool:
+    """Return whether the level is above 0 and no right on the tool covers it.
+
+    The calls that a rule of this level covers can then be decided by a
+    superuser only. It feeds a notice on the page that activates a text (#673),
+    not a check: ``decision_refusal()`` decides each call.
+
+    Args:
+        tool: The tool of the rule.
+        level: The sensitivity level that the text gives.
+    """
+    return level > 0 and not rights_covering(tool.pk, level).exists()
+
+
+def decision_refusal(
+    user: AbstractUser, call: Call, rules: Sequence[Rule] | None = None
+) -> str | None:
     """Return the reason code that bars the user from deciding the call, or None.
 
-    ``NO_RIGHT_TO_DECIDE`` when the user cannot decide the calls to the tool of
-    the call; else, when the user is the requester, ``OWN_CALL_ABOVE_RIGHTS`` for
-    a call that arrived above their rights (a right to decide that they got
-    after the arrival does not change the class, #124), or ``OWN_CALL_RESERVED``
-    when the tool reserves the decision of one's own call to a right that they
-    lack. The status and the fingerprint of the call are not checked here.
-    ``decide()`` and the admin both use this, so the links shown are the
-    decisions allowed.
+    ``NO_RIGHT_TO_DECIDE`` when the user is inactive, when the tool of the call
+    was removed, or when no group of the user has a right that covers the tool
+    and the level of the call (``covering_rights()``); a superuser needs no
+    right and decides every level. Else, when the user is the requester,
+    ``OWN_CALL_ABOVE_RIGHTS`` for a call that arrived above their rights (a
+    right to decide that they got after the arrival does not change the class,
+    #124), or ``OWN_CALL_RESERVED`` when the tool reserves the decision of one's
+    own call to a right that they lack. The status and the fingerprint of the
+    call are not checked here. ``decide()``, the forward, the inbox and the
+    admin all use this, so what a page shows is what the decision allows.
+
+    The rules and the rights are read at each call, with no cache. ``decide()``
+    and the forward ask after they took the lock of the call, and each statement
+    reads what is committed at that time: so a rule activated while they waited
+    for the lock counts.
+
+    Args:
+        user: The person who would decide.
+        call: The call, as stored.
+        rules: The rules in force of its tool, when the caller asks for many
+            persons or many calls and loaded them once (``rules_in_force()``);
+            ``None`` reads them now. The stored level of the call counts in both
+            cases, so it takes rules and not a level.
     """
-    if not can_decide(user, call.tool):
+    if not user.is_active or call.tool is None:
+        return NO_RIGHT_TO_DECIDE
+    if (
+        not user.is_superuser
+        and not covering_rights(call, rules)
+        .filter(group__in=user.groups.all())
+        .exists()
+    ):
         return NO_RIGHT_TO_DECIDE
     if call.requester_id == user.pk:
         if call.rights_class == Call.RightsClass.ABOVE:
@@ -335,17 +440,20 @@ def may_stop_agent(user: AbstractUser, call: Call) -> bool:
     )
 
 
-def decision_fact(user: AbstractUser, call: Call) -> str | None:
+def decision_fact(
+    user: AbstractUser, call: Call, rules: Sequence[Rule] | None = None
+) -> str | None:
     """Return the fact that the audit keeps about the right of the user to decide.
 
     The user must be allowed to decide the call (``decision_refusal()`` gives
     None). ``SUPERUSER_ONLY_DECISION`` when the same check for the user without
-    the superuser status bars them, else None. The database is read at each
-    call: no cache.
+    the superuser status bars them, for example a superuser whose groups have no
+    right that covers the level of the call; else None. ``rules`` is the one of
+    ``decision_refusal()``. The database is read at each call: no cache.
     """
     if (
         user.is_superuser
-        and decision_refusal(_without_superuser(user), call) is not None
+        and decision_refusal(_without_superuser(user), call, rules) is not None
     ):
         return SUPERUSER_ONLY_DECISION
     return None
@@ -355,13 +463,14 @@ def deciders_of(call_id: str) -> list[AbstractUser]:
     """Return the persons who may decide the call, as of now.
 
     It checks no status: for a call that no longer waits, such as one that
-    ``expire_calls`` expired, it gives the persons with the right to decide its
-    tool now.
+    ``expire_calls`` expired, it gives the persons with the right to decide it
+    now.
 
-    They are the active members of the groups with a ``DecisionRight`` on the
-    tool of the call, except a requester whom ``decision_refusal()`` bars from
-    their own call. A superuser counts only as a member of such a group: the
-    decision view names superusers apart, so an empty list means that only a
+    They are the active members of the groups with a ``DecisionRight`` that
+    covers the call, its tool and its sensitivity level now
+    (``covering_rights()``), except a requester whom ``decision_refusal()`` bars
+    from their own call. A superuser counts only as a member of such a group:
+    the decision view names superusers apart, so an empty list means that only a
     superuser may decide. A call whose tool was removed, or that does not
     exist, has none. The database is read at each call: no cache, and the check
     is the one of the decision.
@@ -379,16 +488,9 @@ def deciders_of(call_id: str) -> list[AbstractUser]:
         return []
     if call.tool is None:
         return []
-    members = (
-        get_user_model()
-        ._default_manager.filter(
-            is_active=True,
-            groups__reststroke_decision_rights__tool=call.tool,
-        )
-        .distinct()
-        .order_by("pk")
-    )
-    return [user for user in members if decision_refusal(user, call) is None]
+    rules = rules_in_force([call.tool_id])[call.tool_id]
+    members = members_of(covering_rights(call, rules)).order_by("pk")
+    return [user for user in members if decision_refusal(user, call, rules) is None]
 
 
 def can_write_rules(user: AbstractUser, tool: Tool | None) -> bool:
@@ -407,7 +509,7 @@ def can_write_rules(user: AbstractUser, tool: Tool | None) -> bool:
 
 
 def decision_tools(user: AbstractUser) -> QuerySet[Tool]:
-    """Return the tools whose calls the user can decide (``can_decide()``)."""
+    """Return the tools with calls that the user can decide (``can_decide()``)."""
     if not user.is_active:
         return Tool.objects.none()
     if user.is_superuser:

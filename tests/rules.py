@@ -1,10 +1,10 @@
 """Helpers for the tests of rules: make, activate, check and read the text of a rule.
 
-The text of a rule is its thirteen fields: ``effect``, ``argument``, ``value``,
+The text of a rule is its fifteen fields: ``effect``, ``argument``, ``value``,
 ``daily_budget``, ``start_date``, ``end_date``, ``mode``, ``comparison``,
-``negated``, ``texts``, ``kind``, ``lower_bound`` and ``upper_bound``. Every helper
-names them without a prefix, so a change in the way that a rule stores its
-text changes this module, not the tests.
+``negated``, ``texts``, ``kind``, ``lower_bound``, ``upper_bound``, ``level`` and
+``approvals_needed``. Every helper names them without a prefix, so a change in the
+way that a rule stores its text changes this module, not the tests.
 """
 
 import re
@@ -30,6 +30,8 @@ TEXT_FIELDS = (
     "kind",
     "lower_bound",
     "upper_bound",
+    "level",
+    "approvals_needed",
 )
 
 
@@ -47,6 +49,8 @@ def rule_text(
     kind=None,
     lower_bound=None,
     upper_bound=None,
+    level=0,
+    approvals_needed=1,
 ):
     """Return a text of a rule, with the defaults of a rule that matches every call."""
     return {
@@ -63,6 +67,8 @@ def rule_text(
         "kind": kind,
         "lower_bound": lower_bound,
         "upper_bound": upper_bound,
+        "level": level,
+        "approvals_needed": approvals_needed,
     }
 
 
@@ -130,6 +136,8 @@ def rule_form(
     kind="",
     lower_bound="",
     upper_bound="",
+    level=0,
+    approvals_needed=1,
 ):
     """Return the data that the admin form of a rule takes, for an add or a change.
 
@@ -149,6 +157,8 @@ def rule_form(
         kind,
         lower_bound,
         upper_bound,
+        level,
+        approvals_needed,
     )
     data = {f"waiting_{name}": value for name, value in text.items()}
     if tool is not None:

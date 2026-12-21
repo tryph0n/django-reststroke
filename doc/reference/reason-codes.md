@@ -16,7 +16,7 @@ The labels are the English texts of `REASON_LABELS` in `src/reststroke/pages/rea
 | `rule_evaluation_failed` | A rule could not compare its argument | `RULE_EVALUATION_FAILED` |
 | `sends_data_out` | The tool sends data out | `SENDS_DATA_OUT` |
 | `tool_to_review` | No person reviewed the current definition of the tool | `TOOL_TO_REVIEW` |
-| `several_approvals` | The tool needs the approval of several persons | `SEVERAL_APPROVALS` |
+| `several_approvals` | The call needs the approval of several persons | `SEVERAL_APPROVALS` |
 | `daily_budget_used_up` | The daily budget of a rule is used up | `DAILY_BUDGET_USED_UP` |
 | `observed_accept` | A rule in observation would have accepted the call | `OBSERVED_ACCEPT` |
 | `observed_refuse` | A rule in observation would have refused the call | `OBSERVED_REFUSE` |
@@ -77,7 +77,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 | `target_not_visible` | The target exists and the requester cannot see it | `TARGET_NOT_VISIBLE` |
 | `target_not_found` | The target does not exist | `TARGET_NOT_FOUND` |
 | `target_not_declared` | The host did not say who can see the target of the tool | `TARGET_NOT_DECLARED` |
-| `no_right_to_decide` | No right to decide the calls to the tool | `NO_RIGHT_TO_DECIDE` |
+| `no_right_to_decide` | No right to decide the calls to the tool at this sensitivity level | `NO_RIGHT_TO_DECIDE` |
 | `own_call_reserved` | The decision of one's own call is reserved | `OWN_CALL_RESERVED` |
 | `own_call_above_rights` | The call arrived above the rights of its requester | `OWN_CALL_ABOVE_RIGHTS` |
 | `tool_removed` | The tool of the call was removed | `TOOL_REMOVED` |
@@ -120,3 +120,4 @@ A refused review of a tool, or a refused activation of the waiting text of a rul
 | `nothing_waits` | an activation | No text waits for activation on this rule. | `NOTHING_WAITS` in `src/reststroke/rules/activations.py` |
 | `author_cannot_activate` | an activation | You wrote this text: a second person must activate it. | `AUTHOR_CANNOT_ACTIVATE` in `src/reststroke/rules/activations.py` |
 | `text_changed` | an activation | The waiting text changed. Read it again before you activate it. | `TEXT_CHANGED` in `src/reststroke/rules/activations.py` |
+| `weaker_text_needs_superuser` | an activation | This text can lower the sensitivity level or the number of approvals of the calls: only a superuser can activate it. | `WEAKER_TEXT_NEEDS_SUPERUSER` in `src/reststroke/rules/activations.py` |

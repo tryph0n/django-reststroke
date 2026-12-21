@@ -9,10 +9,10 @@
 <p class="reststroke-alert"><strong>{% translate "Outside the tool list of the agent" %}</strong> {% translate "The tool list of the agent does not hold this tool." %}</p>
 {% endif %}
 <ol class="reststroke-sections">
-  {% if decision_view.approvals_needed %}
+  {% if decision_view.approvals %}
   <li>
     <h2>{% translate "Approvals" %}</h2>
-    {% include "reststroke/approvals.html" with needed=decision_view.approvals_needed approvers=decision_view.approvers %}
+    {% include "reststroke/approvals.html" with approvals=decision_view.approvals %}
   </li>
   {% endif %}
   {% if decision_view.why_it_waits %}
@@ -105,6 +105,7 @@
         <tr><th>{% translate "what to check for the tool" %}</th><td>{% if decision_view.tool_what_to_check %}<span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.tool_what_to_check|linebreaksbr }}{% else %}{% translate "No text says what to check for this tool." %}{% endif %}</td></tr>
         <tr><th>{% translate "what to check for the kind of work" %}</th><td>{% if decision_view.kind_what_to_check %}<span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.kind_what_to_check|linebreaksbr }}{% else %}{% translate "No text says what to check for this kind of work." %}{% endif %}</td></tr>
         <tr><th>{% translate "Tool list of the agent" %}</th><td>{% if decision_view.agent_tools %}{% for name in decision_view.agent_tools %}{{ name|linebreaksbr }}<br>{% endfor %}{% else %}{% translate "The tool list of this agent is empty." %}{% endif %}</td></tr>
+        <tr><th>{% translate "sensitivity level" %}</th><td>{{ decision_view.level_text }}</td></tr>
         <tr><th>{% translate "Groups that may decide" %}</th><td>{% if decision_view.tool_removed %}{% translate "The tool was removed, so nobody may decide this call." %}{% else %}{% if decision_view.deciding_groups %}{% for name in decision_view.deciding_groups %}{{ name|linebreaksbr }}<br>{% endfor %}{% translate "An active superuser may also decide." %}{% else %}{% translate "Only a superuser may decide." %}{% endif %}{% endif %}</td></tr>
       </tbody>
     </table>

@@ -19,6 +19,8 @@ class DecisionRight(models.Model):
     is one server and one name. More metadata of a right come later as new
     fields on this row. ``RuleRight`` (the right to write rules) has the same
     form, and so do ``CallRight`` and the right of an agent to a tool (T2.1).
+    ``level`` is the highest sensitivity level of the calls that the group may
+    decide (#669); a right of level 0 covers the calls of level 0 only.
     """
 
     tool = models.ForeignKey(
@@ -32,6 +34,14 @@ class DecisionRight(models.Model):
         on_delete=models.CASCADE,
         related_name="reststroke_decision_rights",
         verbose_name=_("group"),
+    )
+    level = models.PositiveSmallIntegerField(
+        _("sensitivity level"),
+        default=0,
+        help_text=_(
+            "The highest sensitivity level of the calls that this group may "
+            "decide on this tool. 0 covers the calls of level 0 only."
+        ),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
@@ -335,10 +345,11 @@ class DecisionRightEntry(_AppendOnlyModel):
     the right to decide (``DecisionRight``) or the right to decide one's own
     calls (``OwnCallRight``). Records are only added: the model refuses a change
     and a deletion. The record copies the names of the tool and the group, so
-    it stays readable when either is deleted (the links empty). ``actor`` is
-    empty when reststroke does not know who acted, as for a right that goes
-    with the delete of its group or its tool. PROTECT keeps the records when a
-    user is deleted.
+    it stays readable when either is deleted (the links empty). It also copies
+    the sensitivity level of a right to decide (empty for the other kind).
+    ``actor`` is empty when reststroke does not know who acted, as for a right
+    that goes with the delete of its group or its tool. PROTECT keeps the
+    records when a user is deleted.
     """
 
     class Kind(models.TextChoices):
@@ -368,6 +379,9 @@ class DecisionRightEntry(_AppendOnlyModel):
         verbose_name=_("group"),
     )
     group_name = models.CharField(_("group name"), max_length=150)
+    # The level of the right as stored at the grant or the removal. Empty for
+    # the right to decide one's own calls, which has no level.
+    level = models.PositiveSmallIntegerField(_("sensitivity level"), null=True)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

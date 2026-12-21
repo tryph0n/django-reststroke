@@ -77,7 +77,7 @@ REASON_LABELS = {
     RULE_EVALUATION_FAILED: _("A rule could not compare its argument"),
     SENDS_DATA_OUT: _("The tool sends data out"),
     TOOL_TO_REVIEW: _("No person reviewed the current definition of the tool"),
-    SEVERAL_APPROVALS: _("The tool needs the approval of several persons"),
+    SEVERAL_APPROVALS: _("The call needs the approval of several persons"),
     DAILY_BUDGET_USED_UP: _("The daily budget of a rule is used up"),
     OBSERVED_ACCEPT: _("A rule in observation would have accepted the call"),
     OBSERVED_REFUSE: _("A rule in observation would have refused the call"),
@@ -109,7 +109,9 @@ REASON_LABELS = {
     DAILY_LIMIT_REACHED: _(
         "The requester reached the daily limit of calls above their rights"
     ),
-    NO_RIGHT_TO_DECIDE: _("No right to decide the calls to the tool"),
+    NO_RIGHT_TO_DECIDE: _(
+        "No right to decide the calls to the tool at this sensitivity level"
+    ),
     OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
     OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
     ALREADY_DECIDED: _("The call was already decided"),

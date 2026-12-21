@@ -1,5 +1,5 @@
 {% load reststroke_text %}
-{% approval_lines needed approvers as lines %}
+{% approval_lines approvals as lines %}
 {% for line in lines %}
 <p>{{ line }}</p>
 {% endfor %}

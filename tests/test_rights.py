@@ -23,9 +23,11 @@ def add_url():
 
 
 def test_a_superuser_gives_a_right_in_the_admin(admin_client, add_url, tool, group):
-    response = admin_client.post(add_url, {"tool": tool.pk, "group": group.pk})
+    response = admin_client.post(
+        add_url, {"tool": tool.pk, "group": group.pk, "level": 2}
+    )
     assert response.status_code == 302
-    assert DecisionRight.objects.filter(tool=tool, group=group).count() == 1
+    assert DecisionRight.objects.get(tool=tool, group=group).level == 2
 
 
 @pytest.mark.parametrize(

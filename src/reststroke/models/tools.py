@@ -99,8 +99,8 @@ class Tool(models.Model):
         ),
     )
     # The number of distinct persons who must accept a call to the tool (#599).
-    # The arrival copies it onto the call; ``Call.required_approvals`` reads the
-    # larger of the two.
+    # The arrival copies it onto the call, unless a rule asks for more;
+    # ``requirements_now()`` never goes below it.
     approvals_needed = models.PositiveSmallIntegerField(
         _("approvals needed"),
         default=1,

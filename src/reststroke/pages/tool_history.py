@@ -1,5 +1,6 @@
 """The history of the calls of each tool, for the people who decide them."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from django.contrib.auth.decorators import login_required
@@ -10,7 +11,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
-from reststroke.models import AuditEntry, Call, Tool
+from reststroke.models import AuditEntry, Call, RuleText, RuleVersion, Tool
 from reststroke.pages.decision_view import decisions_with_persons, rule_text
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
@@ -56,11 +57,17 @@ class ObservedRow:
         entry: The observation entry, with its call already loaded.
         rule: The rule as it was cited, with its version when known.
         given: The label of what the rule alone would have given.
+        level: The sensitivity level that the rule gives, for an "ask" rule
+            whose version is still stored; ``None`` for any other row.
+        approvals: The number of approvals that the rule asks for, in the same
+            case; ``None`` for any other row.
     """
 
     entry: AuditEntry
     rule: str
     given: str
+    level: int | None
+    approvals: int | None
 
 
 @dataclass(frozen=True)
@@ -183,6 +190,28 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
     )
 
 
+def _ask_versions(
+    entries: Iterable[AuditEntry],
+) -> dict[tuple[str, int | None], RuleVersion]:
+    """Return each "ask" version that the entries cite, in one query.
+
+    The key is the rule as the entry cites it and the version number. A version
+    of another effect, and a version that is gone, are left out.
+    """
+    cited = {(entry.rule, entry.rule_version) for entry in entries}
+    rules = {rule for rule, version in cited if version is not None}
+    versions = {version for rule, version in cited if version is not None}
+    if not rules:
+        return {}
+    return {
+        (row.rule, row.number): row
+        for row in RuleVersion.objects.filter(
+            rule__in=rules, number__in=versions, effect=RuleText.Effect.ASK
+        )
+        if (row.rule, row.number) in cited
+    }
+
+
 OBSERVATION_CODES = (OBSERVED_ACCEPT, OBSERVED_REFUSE, OBSERVED_ASK, OBSERVED_FAILED)
 
 
@@ -215,14 +244,19 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
         .order_by("-created_at", "-pk")
     )
     page = Paginator(entries, ROWS_PER_PAGE).get_page(request.GET.get("page"))
-    rows = [
-        ObservedRow(
-            entry=entry,
-            rule=rule_text(show_hidden(entry.rule), entry.rule_version),
-            given=reason_label(entry.reason_code),
+    versions = _ask_versions(page)
+    rows = []
+    for entry in page:
+        version = versions.get((entry.rule, entry.rule_version))
+        rows.append(
+            ObservedRow(
+                entry=entry,
+                rule=rule_text(show_hidden(entry.rule), entry.rule_version),
+                given=reason_label(entry.reason_code),
+                level=None if version is None else version.level,
+                approvals=None if version is None else version.approvals_needed,
+            )
         )
-        for entry in page
-    ]
     tabs = inbox_tabs(request.user, HISTORY_TAB, len(decidable_calls(request.user)))
     return render(
         request,

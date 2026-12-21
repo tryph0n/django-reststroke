@@ -12,11 +12,12 @@ from django.utils import timezone
 from inbox_calls import accepted_by
 from inbox_helpers import arrive, url
 from requesters import make_known
+from rules import rule_in_force
 from tools import allow_decisions, client_of, search_tool, staff
 
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
-from reststroke.models import Call, Decision
+from reststroke.models import Call, Decision, Rule
 
 pytestmark = pytest.mark.django_db
 
@@ -121,6 +122,10 @@ def approve_in_another_tab(call, reader, other):
     accepted_by(call, reader)
 
 
+def activate_a_rule_that_needs_two(call, reader, other):
+    rule_in_force(call.tool, Rule.Effect.ASK, pk=77, approvals_needed=2)
+
+
 @pytest.mark.parametrize(
     ("change", "status", "label", "notice", "decisions", "final"),
     [
@@ -157,7 +162,7 @@ def approve_in_another_tab(call, reader, other):
             approve_one_of_two,
             "pending",
             "Pending",
-            "Approvals: 1 of 2\nAccepted by: other",
+            "Approvals: 1 of 2\nNumber set by: the tool\nAccepted by: other",
             BOTH,
             False,
         ),
@@ -167,9 +172,18 @@ def approve_in_another_tab(call, reader, other):
             "Pending",
             (
                 "You already accepted this call: it waits for the acceptance of other "
-                "persons.\nApprovals: 1 of 2\nAccepted by: reader (you)"
+                "persons.\nApprovals: 1 of 2\nNumber set by: the tool\n"
+                "Accepted by: reader (you)"
             ),
             ["refused"],
+            False,
+        ),
+        (
+            activate_a_rule_that_needs_two,
+            "pending",
+            "Pending",
+            "Approvals: 0 of 2\nNumber set by: rule 77, version 1",
+            BOTH,
             False,
         ),
     ],

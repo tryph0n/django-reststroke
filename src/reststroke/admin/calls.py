@@ -41,6 +41,8 @@ from reststroke.pages.decision_view import (
     RefusalForm,
     approval_state,
     build_decision_view,
+    level_text,
+    requirements_level_text,
 )
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.rights import (
@@ -50,6 +52,7 @@ from reststroke.rights import (
 from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
 )
+from reststroke.rules.in_force import requirements_now
 from reststroke.rules.personal import offers_personal_rule
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
@@ -272,7 +275,15 @@ class CallAdmin(_ReadOnlyAdmin):
     fieldsets = (
         (
             _("Call"),
-            {"fields": ("shown_call", "status", "outcome", "rights_class")},
+            {
+                "fields": (
+                    "shown_call",
+                    "status",
+                    "outcome",
+                    "rights_class",
+                    "shown_level",
+                )
+            },
         ),
         (
             _("Requester and agent"),
@@ -304,6 +315,7 @@ class CallAdmin(_ReadOnlyAdmin):
     )
     readonly_fields = (
         "shown_call",
+        "shown_level",
         "shown_session",
         "shown_origin_reference",
         "shown_requester_message",
@@ -316,6 +328,20 @@ class CallAdmin(_ReadOnlyAdmin):
     def shown_call(self, call: Call) -> str:
         """Return the server, the tool and the number, hidden characters shown."""
         return show_hidden(str(call))
+
+    @admin.display(description=Call._meta.get_field("level").verbose_name)
+    def shown_level(self, call: Call) -> str:
+        """Return the sensitivity level, with the rule and version that gave it.
+
+        A call that waits shows the level that the check uses now
+        (``requirements_now()``), as the decision page and the block of its
+        approvals do: a rule activated after the arrival can have raised it. A
+        call that is decided shows the level of its arrival, the one that it
+        was decided under.
+        """
+        if call.status == CallStatus.PENDING:
+            return requirements_level_text(requirements_now(call))
+        return level_text(call.level, call.level_rule, call.level_rule_version)
 
     @admin.display(description=Call._meta.get_field("session").verbose_name)
     def shown_session(self, call: Call) -> str:
@@ -411,13 +437,13 @@ class CallAdmin(_ReadOnlyAdmin):
 
         A call that waits gets the two decision links.
 
-        A person who cannot decide the calls to the tool gets no link. A call
+        A person who cannot decide the call gets no link. A call
         that cannot be accepted, because it changed or its deadline has
         passed (#183), or because the person already accepted it and it waits
         for others, gets only the refusal link.
 
-        A call that waits and needs more than one approval also gets the count
-        and who accepted (``approval_state()``).
+        A call that waits and needs more than one approval also gets the count,
+        its source and who accepted (``approval_state()``).
         """
         if obj is not None:
             context["call_label"] = context["subtitle"] = show_hidden(str(obj))
@@ -434,8 +460,8 @@ class CallAdmin(_ReadOnlyAdmin):
                 "admin:reststroke_call_refuse", args=[obj.pk]
             )
         if obj is not None:
-            context["approvals_needed"], context["approvers"] = approval_state(
-                obj, request.user
+            context["approvals"] = approval_state(
+                obj, request.user, requirements_now(obj)
             )
         return super().render_change_form(request, context, add, change, form_url, obj)
 
