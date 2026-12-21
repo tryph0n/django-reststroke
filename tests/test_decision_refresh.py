@@ -306,15 +306,20 @@ def region_urls(page):
     return [unescape(value) for value in found]
 
 
-@pytest.mark.parametrize("site", ["inbox", "admin"])
-def test_the_page_of_a_waiting_call_gives_its_state_url_to_the_script(
-    call, reader, site
+@pytest.mark.parametrize(
+    ("site", "outcomes"), [("inbox", BOTH), ("admin", ["refused"])]
+)
+def test_the_page_of_a_waiting_call_gives_the_script_what_it_reads(
+    call, reader, site, outcomes
 ):
     path = url("decision", call) if site == "inbox" else admin_page("refuse", call)
 
     page = client_of(reader).get(path)
 
+    html = page.content.decode()
     assert region_urls(page) == [page.context["state_url"]]
+    assert re.findall(r'data-reststroke-status="([^"]*)"', html) == ["pending"]
+    assert re.findall(r'data-reststroke-outcome="([^"]*)"', html) == outcomes
 
 
 def test_the_page_of_a_call_that_does_not_wait_asks_nothing(call, reader, other):
