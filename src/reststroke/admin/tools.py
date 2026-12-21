@@ -2,7 +2,7 @@ from typing import Any
 
 from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.forms import ModelForm
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -15,6 +15,7 @@ from reststroke.admin.base import _ReadOnlyAdmin
 from reststroke.models import (
     KindOfWork,
     Tool,
+    ToolApprovalsEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -75,6 +76,19 @@ class KindOfWorkAdmin(admin.ModelAdmin):
     search_fields = ("name",)
 
 
+class _RaiseOnlyToolForm(ModelForm):
+    """Refuses a number of approvals below the one that the tool holds."""
+
+    def clean_approvals_needed(self) -> int:
+        number = self.cleaned_data["approvals_needed"]
+        if number < self.instance.approvals_needed:
+            raise ValidationError(
+                _("Only a superuser can lower the number of approvals."),
+                code="superuser_only",
+            )
+        return number
+
+
 @admin.register(Tool)
 class ToolAdmin(admin.ModelAdmin):
     """Sets the mark "sends data out", the declaration and the kind of work.
@@ -86,8 +100,12 @@ class ToolAdmin(admin.ModelAdmin):
     The kind of work (#446) needs the same right, because it is on the same
     page; a change of it does not make the tool to review and has no record of
     its own, because it lets no rule apply. The text "what to check" (#467) is
-    on the same page under the same right, and has the same rules. No tool is added or deleted here,
-    and each change of the mark is recorded with its actor. No bulk action.
+    on the same page under the same right, and has the same rules. The number
+    of approvals (#599) is on the same page under the same right; only a
+    superuser can lower it (``get_form()``), and each change of it is recorded
+    with its actor in a ``ToolApprovalsEntry``. No tool is added or deleted
+    here, and each change of the mark is recorded with its actor. No bulk
+    action.
     """
 
     actions = None
@@ -96,6 +114,7 @@ class ToolAdmin(admin.ModelAdmin):
         "name",
         "arguments",
         "sends_data_out",
+        "approvals_needed",
         "kind",
         "what_to_check",
         "created_at",
@@ -209,11 +228,33 @@ class ToolAdmin(admin.ModelAdmin):
             obj is None or can_write_rules(request.user, obj)
         )
 
+    def get_form(
+        self, request: HttpRequest, obj: Tool | None = None, **kwargs: Any
+    ) -> type[ModelForm]:
+        """Give the number of approvals the lower bound that the person may set.
+
+        A superuser may set any number from 1. Any other person may only raise
+        it: a lower number weakens the check of the later calls, and a person who
+        can change the tool and decide its calls could set 1 and decide alone
+        (#599).
+        """
+        if obj is not None and not request.user.is_superuser:
+            kwargs["form"] = _RaiseOnlyToolForm
+        return super().get_form(request, obj, **kwargs)
+
     def save_model(
         self, request: HttpRequest, obj: Tool, form: ModelForm, change: bool
     ) -> None:
-        """Save the tool and record the actor when the mark changes."""
+        """Save the tool and record the actor when the mark or the number changes."""
         super().save_model(request, obj, form, change)
+        if "approvals_needed" in form.changed_data:
+            ToolApprovalsEntry.objects.create(
+                tool=obj,
+                server_name=obj.server,
+                tool_name=obj.name,
+                actor=request.user,
+                approvals_needed=obj.approvals_needed,
+            )
         if "sends_data_out" in form.changed_data:
             ToolMarkEntry.objects.create(
                 tool=obj,
@@ -222,6 +263,23 @@ class ToolAdmin(admin.ModelAdmin):
                 actor=request.user,
                 sends_data_out=obj.sends_data_out,
             )
+
+
+@admin.register(ToolApprovalsEntry)
+class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
+    """Shows who set the number of approvals of a tool, with filters."""
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "server_name",
+        "tool_name",
+        "actor",
+        "approvals_needed",
+    )
+    list_filter = ("server_name", "created_at")
+    list_select_related = ("actor",)
 
 
 @admin.register(ToolMarkEntry)

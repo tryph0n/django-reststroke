@@ -21,7 +21,7 @@ from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
-    acceptance_refusal,
+    acceptance_blocker,
     decide,
 )
 from reststroke.models import (
@@ -31,13 +31,17 @@ from reststroke.models import (
     Rule,
 )
 from reststroke.pages.decision_messages import (
-    DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
     PERSONAL_RULE_MADE,
+    decision_done_message,
     fingerprint_was_missing,
 )
-from reststroke.pages.decision_view import RefusalForm, build_decision_view
+from reststroke.pages.decision_view import (
+    RefusalForm,
+    approval_state,
+    build_decision_view,
+)
 from reststroke.rights import (
     decision_refusal,
     may_view_calls,
@@ -146,6 +150,7 @@ class AuditEntryInline(admin.TabularInline):
         "origin_reference",
         "rights_class",
         "actor",
+        "person",
         "rule",
         "rule_version",
         "old_status",
@@ -401,7 +406,11 @@ class CallAdmin(_ReadOnlyAdmin):
 
         A person who cannot decide the calls to the tool gets no link. A call
         that cannot be accepted, because it changed or its deadline has
-        passed, gets only the refusal link (#183).
+        passed (#183), or because the person already accepted it and it waits
+        for others, gets only the refusal link.
+
+        A call that waits and needs more than one approval also gets the count
+        and who accepted (``approval_state()``).
         """
         if obj is not None:
             context["call_label"] = context["subtitle"] = show_hidden(str(obj))
@@ -410,12 +419,16 @@ class CallAdmin(_ReadOnlyAdmin):
             and obj.status == CallStatus.PENDING
             and decision_refusal(request.user, obj) is None
         ):
-            if acceptance_refusal(obj, obj.compute_fingerprint()) is None:
+            if acceptance_blocker(obj, request.user, obj.compute_fingerprint()) is None:
                 context["accept_url"] = reverse(
                     "admin:reststroke_call_accept", args=[obj.pk]
                 )
             context["refuse_url"] = reverse(
                 "admin:reststroke_call_refuse", args=[obj.pk]
+            )
+        if obj is not None:
+            context["approvals_needed"], context["approvers"] = approval_state(
+                obj, request.user
             )
         return super().render_change_form(request, context, add, change, form_url, obj)
 
@@ -474,7 +487,7 @@ class CallAdmin(_ReadOnlyAdmin):
                     return HttpResponseRedirect(refuse_url)
             else:
                 self.message_user(
-                    request, str(DECISION_DONE[outcome]), messages.SUCCESS
+                    request, decision_done_message(decision), messages.SUCCESS
                 )
                 if decision.personal_rule is not None:
                     self.message_user(request, str(PERSONAL_RULE_MADE), messages.INFO)
@@ -488,7 +501,9 @@ class CallAdmin(_ReadOnlyAdmin):
             return HttpResponseRedirect(change_url)
         accepting = outcome == Decision.Outcome.ACCEPTED
         fingerprint = call.compute_fingerprint()
-        acceptance = acceptance_refusal(call, fingerprint) if accepting else None
+        acceptance = (
+            acceptance_blocker(call, request.user, fingerprint) if accepting else None
+        )
         if acceptance is not None:
             self.message_user(
                 request, str(DECISION_MESSAGES[acceptance]), messages.ERROR

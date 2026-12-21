@@ -211,7 +211,11 @@ def refusal_codes() -> tuple[str, ...]:
         TARGET_NOT_VISIBLE,
         TOOL_REMOVED,
     )
-    from reststroke.rules.evaluation import REFUSED_BY_RULE, TOOL_TO_REVIEW
+    from reststroke.rules.evaluation import (
+        REFUSED_BY_RULE,
+        SEVERAL_APPROVALS,
+        TOOL_TO_REVIEW,
+    )
     from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
     from reststroke.utils.declaration import (
         CHARACTER_NOT_ALLOWED,
@@ -251,6 +255,7 @@ def refusal_codes() -> tuple[str, ...]:
         OWN_CALL_RESERVED,
         OWN_CALL_ABOVE_RIGHTS,
         TOOL_TO_REVIEW,
+        SEVERAL_APPROVALS,
     )
 
 

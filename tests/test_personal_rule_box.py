@@ -61,6 +61,11 @@ def mark_sends_data_out(requester, tool):
     return requester
 
 
+def needs_several_approvals(requester, tool):
+    Tool.objects.filter(pk=tool.pk).update(approvals_needed=2)
+    return requester
+
+
 def other_person(requester, tool):
     return person("other", tool)
 
@@ -70,7 +75,13 @@ def above_rights(requester, tool):
     return requester
 
 
-NOT_OFFERED = [other_person, above_rights, reserve_own_calls, mark_sends_data_out]
+NOT_OFFERED = [
+    other_person,
+    above_rights,
+    reserve_own_calls,
+    mark_sends_data_out,
+    needs_several_approvals,
+]
 
 
 def test_an_acceptance_with_the_box_makes_the_rule_of_the_person_for_the_tool(

@@ -103,7 +103,13 @@ def test_a_rule_outside_its_dates_is_as_if_it_were_absent(
     rule = unsaved_rule(REFUSE, pk=1, start_date=start, end_date=end)
 
     outcome = evaluate_rules(
-        [rule], {}, frozenset(), today, sends_data_out=False, to_review=False
+        [rule],
+        {},
+        frozenset(),
+        today,
+        sends_data_out=False,
+        to_review=False,
+        approvals_needed=1,
     )
 
     assert (outcome.rule is rule) == has_effect
@@ -122,6 +128,7 @@ def test_a_rule_that_fails_outside_its_dates_does_not_stop_an_accept_rule():
         date(2026, 7, 13),
         sends_data_out=False,
         to_review=False,
+        approvals_needed=1,
     )
 
     assert (outcome.status, outcome.rule) == (CallStatus.ACCEPTED, accepting)
