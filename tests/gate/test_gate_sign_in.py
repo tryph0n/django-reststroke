@@ -136,6 +136,18 @@ def test_a_valid_token_gets_the_tool_list(keys, idp, stub, docs, web):
     assert not reached_reststroke(stub)
 
 
+def test_a_token_naming_several_audiences_that_include_the_gate_passes(
+    keys, idp, stub, docs, web
+):
+    config = sign_in_config(idp, stub, docs, web)
+    claims = {**valid_claims(), "aud": ["another-gate", AUDIENCE]}
+
+    answer = send(config, TOOL_LIST, bearer(keys.token(claims)))
+
+    assert answer.status_code == 200
+    assert "docs_search" in tool_names(answer)
+
+
 def test_a_token_with_no_client_id_and_an_allowed_azp_passes(
     keys, idp, stub, docs, web
 ):
@@ -156,6 +168,7 @@ REFUSED_CLAIMS = {
     "iss-with-final-slash": refused({"iss": ISSUER + "/"}),
     "no-aud": refused({"aud": MISSING}),
     "other-aud": refused({"aud": "another-gate"}),
+    "other-aud-list": refused({"aud": ["another-gate", "third-gate"]}),
     "past-exp": refused({"exp": 1}),
     "no-exp": refused({"exp": MISSING}),
     "infinite-exp": refused({"exp": math.inf}),
