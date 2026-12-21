@@ -171,6 +171,8 @@ uv run --locked --env-file .env pytest demo/tests
 uv run --locked prek run --all-files
 ```
 
+The system checks of Django run on the test project with `uv run --locked --no-env-file django-admin check --fail-level WARNING --pythonpath tests --settings testproject.settings` (prek and each cell of the CI run it; a warning fails it, and it needs no database server). It is plain `check`, not `--deploy`: the test project has no production settings.
+
 Output: `<n> passed` for each of the two test runs, then `Passed` per check. The first run tests reststroke (`tests/`) on its own settings and its own user model (`tests/testproject/`), which do not use the demo. The second runs the tests of the demo (`demo/tests/`) on the settings of the demo: one pytest process configures Django once, so the two runs are separate, each with its own configuration (`demo/tests/pytest.toml` for the demo). The CI runs both in each cell of its test matrix.
 
 - The first run is slower: it builds a Docker image.

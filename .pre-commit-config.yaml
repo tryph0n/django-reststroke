@@ -69,6 +69,17 @@ repos:
         pass_filenames: false
         files: ^(src/|demo/|tests/testproject/|uv\.lock$|\.pre-commit-config\.yaml$)
 
+      # Plain check, not --deploy: the test project has no production settings.
+      # A warning fails the hook (--fail-level WARNING). It needs no database.
+      - id: django-check-test-settings
+        name: django check on the test settings
+        entry: >-
+          uv run --locked --no-env-file django-admin check --fail-level WARNING
+          --pythonpath tests --settings testproject.settings
+        language: system
+        pass_filenames: false
+        files: ^(src/|tests/testproject/|uv\.lock$|\.pre-commit-config\.yaml$)
+
       - id: django-check-deploy
         name: django check --deploy
         entry: >-
