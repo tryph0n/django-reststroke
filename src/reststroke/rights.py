@@ -359,7 +359,7 @@ def persons_who_may_decide(tool_id: int | None, level: int) -> int:
     change at any time.
 
     Args:
-        tool_id: The pk of the tool; ``None`` for a removed tool has none.
+        tool_id: The pk of the tool; ``None`` for a removed tool, which has no right.
         level: The sensitivity level of the calls.
     """
     rights = rights_covering(tool_id, level)

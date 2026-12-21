@@ -10,7 +10,7 @@ agent
   The AI program of the host. It runs outside Django and acts for a requester; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
 
 approvals needed
-  The number of different persons who must accept a call before it is forwarded: a whole number from 1. A call gets the highest among the number of its tool and the numbers of the "ask" rules that match it, and no change lowers it below the number of its arrival. When fewer persons than this number may decide the call, nobody can accept it and it waits until its deadline; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+  The number of different persons who must accept a call before it is forwarded: a whole number from 1. A call gets the highest among the number of its tool and the numbers of the "ask" rules that match it, fail on it or miss their argument, and no change lowers it below the number of its arrival. When fewer persons than this number, superusers included, may decide the call, nobody can accept it and it waits until its deadline; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
 
 arrival
   The request with which the gate gives a new call to reststroke, before any person sees it. reststroke checks the call and answers at once, or stores it as waiting; see [The arrival](gate-interface.md#the-arrival).

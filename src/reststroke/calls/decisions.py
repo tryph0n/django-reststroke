@@ -116,10 +116,11 @@ def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[int]:
     A call is in the set when the user holds one of its approvals with the
     fingerprint that the call has now (``approval_filter()``), so the user
     cannot accept it again. Only the calls that the user accepted are
-    fingerprinted, so the cost does not grow with the other calls. It does not read the number of approvals, as
-    ``decide()`` does not before ``ALREADY_APPROVED``: a call that waits with
-    an approval needed several when the user gave it, and a lower number later
-    closes no call. One query reads all the calls.
+    fingerprinted; the other calls add only their ids to the query. It does
+    not read the number of approvals, as ``decide()`` does not before
+    ``ALREADY_APPROVED``: a call that waits with an approval needed several
+    when the user gave it, and a lower number later closes no call. One query
+    reads all the calls.
 
     Args:
         user: The person.

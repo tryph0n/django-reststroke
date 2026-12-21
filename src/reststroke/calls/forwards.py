@@ -40,10 +40,10 @@ def _rights_check(
     a right that covers the level that the rules in force give now, #671),
     a call that a rule accepted goes to a tool that a person reviewed
     (``TOOL_TO_REVIEW``, #292), the number of distinct persons who accepted the call
-    reaches the number that the call needs now (``requirements_now()``: of its arrival,
-    of its tool or of a rule in force) when that number is above 1
-    (``SEVERAL_APPROVALS``, #599, #674), and last the requester can still see each target
-    (``target_refusal()``). A call that a rule accepted has no person, so a number above
+    reaches the number that the call needs now (``requirements_now()``: of its
+    arrival, of its tool or of a rule in force) when that number is above 1
+    (``SEVERAL_APPROVALS``, #599, #674), and last the requester can still see each
+    target (``target_refusal()``). A call that a rule accepted has no person, so a number above
     1 refuses it. The list comes first, as at the arrival, so the answer for a
     requester whom the list no longer names depends on no other check. It catches a
     change of the list that ``reststroke.agent_lists`` did not refuse: a write that

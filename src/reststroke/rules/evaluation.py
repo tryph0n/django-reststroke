@@ -112,7 +112,7 @@ def _number(value: object) -> Decimal | None:
 
 
 def _in_bounds(text: RuleText, number: Decimal) -> bool:
-    """Return whether ``number`` is inside the bounds of the comparison, both included."""
+    """Return whether ``number`` is inside the bounds, both bounds included."""
     if text.comparison != RuleText.Comparison.AT_MOST and number < text.lower_bound:
         return False
     return text.comparison == RuleText.Comparison.AT_LEAST or number <= text.upper_bound
