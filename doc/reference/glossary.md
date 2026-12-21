@@ -69,6 +69,9 @@ rule in observation
 "sends data out"
   The mark of a tool whose call can send your data out; a new tool has it by default. No rule can accept a call to such a tool: only a person can let it pass; see [Exfiltration mitigation](../explanation/how-it-works.md#exfiltration-mitigation).
 
+sensitivity level of the call
+  A whole number from 0 that a call gets at its arrival, the highest level of the "ask" rules that match it, fail on it or miss their argument; 0 when none does. It says who may decide the call. Only an "ask" rule has a level, 0 by default; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+
 session
   The name that an agent gives to a run of its work, sent as `session_reference` with each call. The decision view lists the earlier calls of the same session; see [The arrival](gate-interface.md#the-arrival).
 
