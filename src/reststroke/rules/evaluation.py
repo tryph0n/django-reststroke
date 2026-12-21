@@ -49,6 +49,27 @@ class RuleOutcome(NamedTuple):
     reason_code: str
 
 
+class Requirements(NamedTuple):
+    """What a call needs from the person who decides it (#668).
+
+    Attributes:
+        level: The sensitivity level of the call, 0 when no rule gives one.
+        rule: The "ask" rule that gave the level, the first of that level in pk
+            order, or ``None`` with level 0.
+    """
+
+    level: int
+    rule: Rule | None
+
+    @property
+    def rule_version(self) -> int | None:
+        """Return the number of the version of the rule that gave the level."""
+        return None if self.rule is None else self.rule.in_force.number
+
+
+NO_REQUIREMENTS = Requirements(0, None)
+
+
 class _Result:
     MATCH = "match"
     NO_MATCH = "no_match"
@@ -104,6 +125,8 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
     if not text.argument:
         return _Result.MATCH
     if text.argument not in arguments:
+        if text.effect == RuleText.Effect.ASK and text.level > 0:
+            return _Result.MATCH
         return _Result.NO_MATCH
     value = arguments[text.argument]
     if text.comparison in RuleText.NUMBER_COMPARISONS:
@@ -123,6 +146,43 @@ def _in_dates(rule: Rule, today: date) -> bool:
 
 def _decides(rule: Rule, today: date) -> bool:
     return rule.in_force.mode == Rule.Mode.ACTIVE and _in_dates(rule, today)
+
+
+def call_requirements(
+    rules: Sequence[Rule], arguments: dict[str, object], today: date
+) -> Requirements:
+    """Return the requirements of a call from the rules in force of its tool.
+
+    The only place that computes the sensitivity level of a call from the
+    rules (#668): the decision, the forward and the number of approvals read
+    its answer. The level is the highest among the "ask" rules that decide on
+    ``today`` (active, within their dates, as ``evaluate_rules()`` reads them)
+    and that match the call, fail on it or miss their argument. A failed rule
+    counts, because a value that a rule cannot read must not lower the level; a
+    missing argument counts through ``_result()``, because a missing setting
+    must block the call. The rule is the first, in pk order, of those with that
+    level. No database access.
+
+    Args:
+        rules: The rules of the tool, in pk order, each with its version in
+            force.
+        arguments: The arguments of the call.
+        today: The day of the call in the default time zone.
+
+    Returns:
+        The level and its rule; level 0 and no rule when no rule gives one.
+    """
+    found = NO_REQUIREMENTS
+    for rule in rules:
+        text = rule.in_force
+        if (
+            text.effect == Rule.Effect.ASK
+            and text.level > found.level
+            and _decides(rule, today)
+            and _result(rule, arguments) != _Result.NO_MATCH
+        ):
+            found = Requirements(text.level, rule)
+    return found
 
 
 def observed_rules(
@@ -195,7 +255,9 @@ def evaluate_rules(
     ``several_approvals``, after the two codes above and before the daily
     budget: a rule is not a person, and a budget code would clear the next day
     for a call that no rule may accept (#599). The cited rule is the first of
-    its effect in ``rules``. No database access.
+    its effect in ``rules``. An "ask" rule with a level above 0 matches a call
+    that lacks its argument (``_result()``), so the call waits and no "accept"
+    rule passes it (#668). No database access.
     """
     results = [
         (rule, _result(rule, arguments)) for rule in rules if _decides(rule, today)

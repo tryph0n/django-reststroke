@@ -18,7 +18,7 @@ from reststroke.utils.days import day_of
 class RuleText(models.Model):
     """The text of a rule: what it decides, on which calls, and when.
 
-    An abstract model for the thirteen fields that a version in force
+    An abstract model for the fourteen fields that a version in force
     (``RuleVersion``) and a waiting text (``WaitingRuleText``) both hold.
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
@@ -44,7 +44,12 @@ class RuleText(models.Model):
     what it would have given for each call that it matches. An optional kind of
     work (#447) says what job the calls that cite this rule are: a call takes
     the kind of the version that its decision cites (#448). The kind belongs to
-    the text, so a change of the kind alone is a change of the text.
+    the text, so a change of the kind alone is a change of the text. An "ask"
+    rule may have a sensitivity level (#668), a whole number from 0: the calls
+    that it covers can be decided only by a person whose right reaches that
+    level. Level 0, the default, asks nothing more. Only an "ask" rule has a
+    level above 0, because only "ask" leaves the call to a person; so no
+    personal rule has one.
     The foreign key names the model by its class, not by a string: Django
     resolves a string only on a concrete model, and the admin builds form
     fields from this abstract one. ``related_name="+"`` avoids a clash between
@@ -193,6 +198,15 @@ class RuleText(models.Model):
             "this rule. A change of the kind waits for a second person."
         ),
     )
+    level = models.PositiveSmallIntegerField(
+        _("sensitivity level"),
+        default=0,
+        help_text=_(
+            'Only for an "ask" rule: the sensitivity level that the calls it covers '
+            "get. 0 asks nothing more. A change of the level waits for a second "
+            "person."
+        ),
+    )
 
     class Meta:
         abstract = True
@@ -220,12 +234,15 @@ class RuleText(models.Model):
     def clean(self) -> None:
         """Refuse a value with no argument name, and a budget on a rule that does not accept.
 
-        Also refuse an end date before the start date.
+        Also refuse a sensitivity level above 0 on a rule that does not ask, and
+        an end date before the start date.
         """
         errors: dict[str, Any] = {}
         if self.value and not self.argument:
             errors["value"] = _("A value needs the name of an argument.")
         errors.update(self._comparison_errors())
+        if self.level and self.effect != RuleText.Effect.ASK:
+            errors["level"] = _('Only an "ask" rule has a sensitivity level.')
         if self.daily_budget is not None and self.effect != RuleText.Effect.ACCEPT:
             errors["daily_budget"] = _('Only an "accept" rule has a daily budget.')
         if (

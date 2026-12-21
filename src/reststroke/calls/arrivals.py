@@ -38,8 +38,11 @@ from reststroke.rights import (
     target_refusal,
 )
 from reststroke.rules.evaluation import (
+    NO_REQUIREMENTS,
     REFUSED_BY_RULE,
+    Requirements,
     RuleOutcome,
+    call_requirements,
     evaluate_rules,
     observed_rules,
 )
@@ -308,6 +311,7 @@ def _save_call(
     requester_proven: bool,
     rights_class: str,
     outcome: RuleOutcome,
+    requirements: Requirements,
 ) -> Call:
     """Save the session and the call of an arrival, with its fingerprint.
 
@@ -337,6 +341,9 @@ def _save_call(
         rights_class=rights_class,
         kind_id=_kind_id_of(tool, outcome.rule),
         approvals_needed=1 if tool is None else tool.approvals_needed,
+        level=requirements.level,
+        level_rule=("" if requirements.rule is None else str(requirements.rule.pk)),
+        level_rule_version=requirements.rule_version,
         status=outcome.status,
     )
     if call.status == CallStatus.PENDING:
@@ -518,7 +525,10 @@ def receive_call(
         check reads it (#373). Each stored call gets its kind of work at
         arrival (#448): the kind of the version that its decision cites, else
         the kind of its tool, else none. It never changes after, and the
-        fingerprint does not cover it. The audit entry of the arrival is
+        fingerprint does not cover it. The same holds for its sensitivity
+        level, and the rule and version that gave it (#668), computed in step
+        11 by ``call_requirements()``: level 0 for a call refused before the
+        rules run. The audit entry of the arrival is
         followed by one entry for each fact of steps 9 and 10 (#44), in their
         order, then one for each rule in observation that matched or failed in step 11.
     """
@@ -622,6 +632,7 @@ def receive_call(
             rules, used_up = _lock_budgets(rules)
             today = day_of(timezone.now())
             observed = observed_rules(rules, call_arguments, today)
+            requirements = call_requirements(rules, call_arguments, today)
             outcome = evaluate_rules(
                 rules,
                 call_arguments,
@@ -649,6 +660,7 @@ def receive_call(
         else:
             outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)
             observed = []
+            requirements = NO_REQUIREMENTS
         # 13. Store the call.
         call = _save_call(
             agent=found_agent,
@@ -665,6 +677,7 @@ def receive_call(
             requester_proven=requester_proven,
             rights_class=rights_class,
             outcome=outcome,
+            requirements=requirements,
         )
         _record_call(call, outcome, refusal, facts, observed)
     return call
