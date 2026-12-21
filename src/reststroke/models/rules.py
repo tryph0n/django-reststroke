@@ -204,7 +204,7 @@ class RuleText(models.Model):
         help_text=_(
             'Only for an "ask" rule: the sensitivity level that the calls it covers '
             "get. 0 asks nothing more. A change of the level waits for a second "
-            "person."
+            "person; only a superuser can activate a lower one."
         ),
     )
 
@@ -214,6 +214,10 @@ class RuleText(models.Model):
     def text_lines(self) -> list[str]:
         """Return the texts of ``texts``, one for each line."""
         return self.texts.split("\n") if self.texts else []
+
+    def asks_with_a_level(self) -> bool:
+        """Return whether the text is "ask" with a sensitivity level above 0."""
+        return self.effect == RuleText.Effect.ASK and self.level > 0
 
     def dates_state(self, today: date) -> str | None:
         """Return ``ENDED`` or ``NOT_YET`` when ``today`` is outside the dates, else None.

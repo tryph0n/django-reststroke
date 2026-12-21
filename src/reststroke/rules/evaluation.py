@@ -125,7 +125,7 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
     if not text.argument:
         return _Result.MATCH
     if text.argument not in arguments:
-        if text.effect == RuleText.Effect.ASK and text.level > 0:
+        if text.asks_with_a_level():
             return _Result.MATCH
         return _Result.NO_MATCH
     value = arguments[text.argument]
@@ -176,7 +176,7 @@ def call_requirements(
     for rule in rules:
         text = rule.in_force
         if (
-            text.effect == Rule.Effect.ASK
+            text.asks_with_a_level()
             and text.level > found.level
             and _decides(rule, today)
             and _result(rule, arguments) != _Result.NO_MATCH

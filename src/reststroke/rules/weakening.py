@@ -3,18 +3,10 @@
 from reststroke.models import RuleText
 
 # The kind of work gives no right and changes no answer of the gate, so a new
-# text may change it. The level has its own rule: it may stay or go up.
-_KIND = "kind"
-_LEVEL = "level"
-
-
-def gives_a_level(text: RuleText) -> bool:
-    """Return whether the rule asks, is active, and gives a level above 0."""
-    return (
-        text.effect == RuleText.Effect.ASK
-        and text.mode == RuleText.Mode.ACTIVE
-        and text.level > 0
-    )
+# text may change it.
+_FREE = ("kind",)
+# A new text may keep these fields or raise them, never lower them.
+_MAY_GO_UP = ("level",)
 
 
 def weaker_fields(in_force: RuleText | None, waiting: RuleText) -> tuple[str, ...]:
@@ -37,13 +29,18 @@ def weaker_fields(in_force: RuleText | None, waiting: RuleText) -> tuple[str, ..
         The names of the fields that make the text weaker, in the order of the
         class; empty when the text is not weaker.
     """
-    if in_force is None or not gives_a_level(in_force):
+    if (
+        in_force is None
+        or in_force.mode != RuleText.Mode.ACTIVE
+        or not in_force.asks_with_a_level()
+    ):
         return ()
     weaker = []
     for name in RuleText.text_field_names():
-        if name == _KIND:
+        if name in _FREE:
             continue
         before, after = getattr(in_force, name), getattr(waiting, name)
-        if after < before if name == _LEVEL else after != before:
+        lowered = after < before if name in _MAY_GO_UP else after != before
+        if lowered:
             weaker.append(name)
     return tuple(weaker)

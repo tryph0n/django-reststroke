@@ -35,7 +35,7 @@ class Migration(migrations.Migration):
             name="level",
             field=models.PositiveSmallIntegerField(
                 default=0,
-                help_text='Only for an "ask" rule: the sensitivity level that the calls it covers get. 0 asks nothing more. A change of the level waits for a second person.',
+                help_text='Only for an "ask" rule: the sensitivity level that the calls it covers get. 0 asks nothing more. A change of the level waits for a second person; only a superuser can activate a lower one.',
                 verbose_name="sensitivity level",
             ),
         ),
@@ -44,7 +44,7 @@ class Migration(migrations.Migration):
             name="level",
             field=models.PositiveSmallIntegerField(
                 default=0,
-                help_text='Only for an "ask" rule: the sensitivity level that the calls it covers get. 0 asks nothing more. A change of the level waits for a second person.',
+                help_text='Only for an "ask" rule: the sensitivity level that the calls it covers get. 0 asks nothing more. A change of the level waits for a second person; only a superuser can activate a lower one.',
                 verbose_name="sensitivity level",
             ),
         ),
