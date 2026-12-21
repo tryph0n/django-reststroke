@@ -109,7 +109,9 @@ REASON_LABELS = {
     DAILY_LIMIT_REACHED: _(
         "The requester reached the daily limit of calls above their rights"
     ),
-    NO_RIGHT_TO_DECIDE: _("No right to decide the calls to the tool"),
+    NO_RIGHT_TO_DECIDE: _(
+        "No right to decide the calls to the tool at this sensitivity level"
+    ),
     OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
     OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
     ALREADY_DECIDED: _("The call was already decided"),

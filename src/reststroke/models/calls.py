@@ -123,10 +123,12 @@ class Call(_StatusModel):
         _("approvals needed"), default=1
     )
     # Set once at arrival (#668), never changed: the sensitivity level of the
-    # call and the rule and version that gave it (``call_requirements()``). The
-    # rule is cited by its pk as text, as an audit entry does, and is empty
-    # with level 0 and for a call refused before the rules run. The fingerprint
-    # does not cover them, for the reason given for ``requester_proof``.
+    # call and the rule and version that gave it (``call_requirements()``). A
+    # check of who may decide the call reads ``requirements_now()``, which is
+    # never below this level (#671). The rule is cited by its pk as text, as an
+    # audit entry does, and is empty with level 0 and for a call refused before
+    # the rules run. The fingerprint does not cover them, for the reason given
+    # for ``requester_proof``.
     level = models.PositiveSmallIntegerField(_("sensitivity level"), default=0)
     level_rule = models.CharField(_("rule of the level"), max_length=255, blank=True)
     level_rule_version = models.PositiveIntegerField(

@@ -177,15 +177,17 @@ def decide(
     time only one counts. The right is checked before the status, the status
     before the fingerprint, the fingerprint before the deadline: a call whose
     deadline has passed can still be refused, but not accepted (#183), even
-    before the expiry moves it to "expired". The requester of the call decides
-    it like any other person, unless the call arrived above their rights (#124)
-    or the tool reserves the decision of one's own call to a right that they
-    lack (#179); ``decision_refusal()`` gives the code. The status change, the
-    decision and its audit entry are in one transaction (#18). A decision that
-    only the superuser status allowed gets a second entry in it, with the code
-    of ``decision_fact()`` (#44). A refused attempt whose code comes from
-    ``decision_refusal()``, and the entry of ``decision_fact()``, name the user
-    in ``person`` (#667).
+    before the expiry moves it to "expired". The right must cover the
+    sensitivity level of the call, read after the lock, so a level rule
+    activated while the decision waited for the lock counts (#671). The
+    requester of the call decides it like any other person, unless the call
+    arrived above their rights (#124) or the tool reserves the decision of one's
+    own call to a right that they lack (#179); ``decision_refusal()`` gives the
+    code. The status change, the decision and its audit entry are in one
+    transaction (#18). A decision that only the superuser status allowed gets a
+    second entry in it, with the code of ``decision_fact()`` (#44). A refused
+    attempt whose code comes from ``decision_refusal()``, and the entry of
+    ``decision_fact()``, name the user in ``person`` (#667).
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal
     the fingerprint computed again from the locked call; an acceptance also

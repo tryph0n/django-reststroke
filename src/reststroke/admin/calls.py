@@ -431,7 +431,7 @@ class CallAdmin(_ReadOnlyAdmin):
 
         A call that waits gets the two decision links.
 
-        A person who cannot decide the calls to the tool gets no link. A call
+        A person who cannot decide the call gets no link. A call
         that cannot be accepted, because it changed or its deadline has
         passed (#183), or because the person already accepted it and it waits
         for others, gets only the refusal link.

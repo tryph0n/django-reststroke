@@ -195,17 +195,19 @@ def test_two_acceptances_at_the_same_time_count_right(
     call, first, second, monkeypatch, same_person, status, decisions
 ):
     barrier = threading.Barrier(2, timeout=1)
-    original = rights.can_decide
+    original = rights.decision_refusal
 
-    def can_decide_then_wait(user, tool):
-        result = original(user, tool)
+    def check_the_right_then_wait(user, call):
+        result = original(user, call)
         try:
             barrier.wait()
         except threading.BrokenBarrierError:
             pass
         return result
 
-    monkeypatch.setattr(rights, "can_decide", can_decide_then_wait)
+    monkeypatch.setattr(
+        "reststroke.calls.decisions.decision_refusal", check_the_right_then_wait
+    )
     other = first if same_person else second
     results = run_threads(
         lambda: act(call, first, ACCEPTED),

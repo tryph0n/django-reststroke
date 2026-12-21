@@ -55,7 +55,8 @@ class Requirements(NamedTuple):
     Attributes:
         level: The sensitivity level of the call, 0 when no rule gives one.
         rule: The "ask" rule that gave the level, the first of that level in pk
-            order, or ``None`` with level 0.
+            order. ``None`` with level 0, and when the level is the one that a
+            stored call keeps from its arrival (``requirements_now()``).
     """
 
     level: int
@@ -154,14 +155,14 @@ def call_requirements(
     """Return the requirements of a call from the rules in force of its tool.
 
     The only place that computes the sensitivity level of a call from the
-    rules (#668): the decision, the forward and the number of approvals read
-    its answer. The level is the highest among the "ask" rules that decide on
-    ``today`` (active, within their dates, as ``evaluate_rules()`` reads them)
-    and that match the call, fail on it or miss their argument. A failed rule
-    counts, because a value that a rule cannot read must not lower the level; a
-    missing argument counts through ``_result()``, because a missing setting
-    must block the call. The rule is the first, in pk order, of those with that
-    level. No database access.
+    rules (#668): the arrival stores its answer, and ``requirements_now()``
+    asks it again for a stored call. The level is the highest among the "ask"
+    rules that decide on ``today`` (active, within their dates, as
+    ``evaluate_rules()`` reads them) and that match the call, fail on it or miss
+    their argument. A failed rule counts, because a value that a rule cannot
+    read must not lower the level; a missing argument counts through
+    ``_result()``, because a missing setting must block the call. The rule is
+    the first, in pk order, of those with that level. No database access.
 
     Args:
         rules: The rules of the tool, in pk order, each with its version in

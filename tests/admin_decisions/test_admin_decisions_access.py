@@ -27,7 +27,10 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 
-NO_RIGHT_MESSAGE = "Vous ne pouvez pas décider les appels à l’outil de cet appel."
+NO_RIGHT_MESSAGE = (
+    "Vous ne pouvez pas décider cet appel : il vous faut un droit qui couvre son "
+    "outil et son niveau de sensibilité."
+)
 
 
 DECIDED_MESSAGE = "Cet appel n’attend plus de décision."

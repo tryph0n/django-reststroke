@@ -77,7 +77,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 | `target_not_visible` | The target exists and the requester cannot see it | `TARGET_NOT_VISIBLE` |
 | `target_not_found` | The target does not exist | `TARGET_NOT_FOUND` |
 | `target_not_declared` | The host did not say who can see the target of the tool | `TARGET_NOT_DECLARED` |
-| `no_right_to_decide` | No right to decide the calls to the tool | `NO_RIGHT_TO_DECIDE` |
+| `no_right_to_decide` | No right to decide the calls to the tool at this sensitivity level | `NO_RIGHT_TO_DECIDE` |
 | `own_call_reserved` | The decision of one's own call is reserved | `OWN_CALL_RESERVED` |
 | `own_call_above_rights` | The call arrived above the rights of its requester | `OWN_CALL_ABOVE_RIGHTS` |
 | `tool_removed` | The tool of the call was removed | `TOOL_REMOVED` |

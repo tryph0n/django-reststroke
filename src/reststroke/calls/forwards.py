@@ -20,6 +20,7 @@ from reststroke.rights import (
     target_refusal,
 )
 from reststroke.rules.evaluation import SEVERAL_APPROVALS, TOOL_TO_REVIEW
+from reststroke.rules.in_force import rules_in_force
 from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.declaration import check_arguments
@@ -35,7 +36,8 @@ def _rights_check(
     still match its declaration (``DECLARATION_CHANGED``), the requester is active
     (``INACTIVE_REQUESTER``), the requester of a call that is not above their rights can
     still make calls to the tool (``REQUESTER_RIGHT_LOST``), each person who accepted
-    can still decide the call (``decision_refusal()``, in the order of their decisions),
+    can still decide the call (``decision_refusal()``, in the order of their decisions:
+    a right that covers the level that the rules in force give now, #671),
     a call that a rule accepted goes to a tool that a person reviewed
     (``TOOL_TO_REVIEW``, #292), the number of distinct persons who accepted the call
     reaches ``Call.required_approvals`` when that number is above 1
@@ -82,14 +84,15 @@ def _rights_check(
             return REQUESTER_RIGHT_LOST, None, []
         facts.append((fact, None))
     if accepted.decided_by is not None:
+        rules = rules_in_force([tool.pk])[tool.pk]
         for approval in approvals_of(call, accepted.fingerprint).select_related(
             "decided_by"
         ):
-            refusal = decision_refusal(approval.decided_by, call)
+            refusal = decision_refusal(approval.decided_by, call, rules)
             if refusal is not None:
                 return refusal, approval.decided_by, []
             facts.append(
-                (decision_fact(approval.decided_by, call), approval.decided_by)
+                (decision_fact(approval.decided_by, call, rules), approval.decided_by)
             )
     elif tool.to_review:
         return TOOL_TO_REVIEW, None, []
