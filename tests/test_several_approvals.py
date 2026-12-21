@@ -66,7 +66,7 @@ def test_two_persons_accept_a_call_that_needs_two_approvals(call, first, second)
     assert call.status == CallStatus.PENDING
     assert Decision.objects.get().decided_by == first
     entry = AuditEntry.objects.get(reason_code=APPROVAL_RECORDED)
-    assert (entry.reason_code, entry.actor) == (APPROVAL_RECORDED, first)
+    assert entry.actor == first
     assert (entry.old_status, entry.new_status) == (
         CallStatus.PENDING,
         CallStatus.PENDING,
@@ -90,6 +90,7 @@ def test_two_persons_accept_a_call_that_needs_two_approvals(call, first, second)
 
 def test_the_same_person_cannot_accept_twice_but_can_refuse(call, first):
     act(call, first, ACCEPTED)
+    entries_before = AuditEntry.objects.filter(call=call).count()
 
     with pytest.raises(DecisionRefused) as refused:
         act(call, first, ACCEPTED)
@@ -98,6 +99,7 @@ def test_the_same_person_cannot_accept_twice_but_can_refuse(call, first):
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     assert Decision.objects.count() == 1
+    assert AuditEntry.objects.filter(call=call).count() == entries_before + 1
     entry = AuditEntry.objects.last()
     assert (entry.reason_code, entry.actor) == (ALREADY_APPROVED, first)
     assert entry.old_status == entry.new_status == CallStatus.PENDING
@@ -118,7 +120,8 @@ def test_a_refusal_after_an_acceptance_refuses_the_call_and_sends_the_signal(
 
     call_refused.connect(receiver, weak=False)
     try:
-        act(call, first, ACCEPTED)
+        with django_capture_on_commit_callbacks(execute=True):
+            act(call, first, ACCEPTED)
         assert got == []
 
         with django_capture_on_commit_callbacks(execute=True):
@@ -130,6 +133,35 @@ def test_a_refusal_after_an_acceptance_refuses_the_call_and_sends_the_signal(
     assert call.status == CallStatus.REFUSED
     assert len(got) == 1
     assert got[0]["call_id"] == str(call.pk)
+
+
+def a_rule_acceptance(call, first):
+    Decision.objects.create(
+        call=call, outcome=ACCEPTED, rule="rule-1", fingerprint=call.fingerprint
+    )
+
+
+def a_stale_acceptance(call, first):
+    Decision.objects.create(
+        call=call, outcome=ACCEPTED, decided_by=first, fingerprint="0" * 64
+    )
+
+
+@pytest.mark.parametrize(
+    "earlier", [a_rule_acceptance, a_stale_acceptance], ids=["rule", "stale"]
+)
+def test_only_a_person_acceptance_of_the_current_call_counts_as_an_approval(
+    call, first, second, earlier
+):
+    earlier(call, first)
+
+    act(call, first, ACCEPTED)
+
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    act(call, second, ACCEPTED)
+    call.refresh_from_db()
+    assert call.status == CallStatus.ACCEPTED
 
 
 def test_a_person_who_accepted_a_call_that_waits_again_can_refuse_it(
