@@ -18,6 +18,7 @@ from reststroke.calls.decisions import ALREADY_DECIDED, acceptance_blocker
 from reststroke.models import Call, Decision
 from reststroke.pages.decision_messages import DECISION_MESSAGES
 from reststroke.pages.decision_view import (
+    ApprovalState,
     DecisionView,
     approval_lines,
     approval_state,
@@ -26,12 +27,15 @@ from reststroke.pages.decision_view import (
     decisions_with_persons,
     time_text,
 )
+from reststroke.rules.in_force import requirements_now
 from reststroke.statuses import OPEN_STATUSES, CallStatus
 
 
-def _approvals_text(needed: int, approvers: list[str]) -> str:
+def _approvals_text(approvals: ApprovalState | None) -> str:
     """Return the state of the approvals as a page carries it in its state URL."""
-    return f"{len(approvers)}/{needed}"
+    if approvals is None:
+        return ""
+    return f"{len(approvals.approvers)}/{approvals.needed}"
 
 
 def state_url(
@@ -50,7 +54,7 @@ def state_url(
     """
     shown = {
         "fingerprint": fingerprint,
-        "approvals": _approvals_text(view.approvals_needed, view.approvers),
+        "approvals": _approvals_text(view.approvals),
     }
     if offers_acceptance:
         shown["accept"] = "1"
@@ -114,9 +118,9 @@ def _changes(
         decisions = [Decision.Outcome.REFUSED]
         if "accept" in shown:
             lines.append(str(DECISION_MESSAGES[blocker]))
-    needed, approvers = approval_state(call, reader)
-    if needed and shown.get("approvals") != _approvals_text(needed, approvers):
-        lines += approval_lines(needed, approvers)
+    approvals = approval_state(call, reader, requirements_now(call))
+    if approvals is not None and shown.get("approvals") != _approvals_text(approvals):
+        lines += approval_lines(approvals)
     return lines, decisions
 
 

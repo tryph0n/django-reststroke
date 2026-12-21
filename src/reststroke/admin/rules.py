@@ -27,11 +27,14 @@ from reststroke.models import (
     RuleRemoval,
     RuleText,
     RuleVersion,
+    Tool,
     WaitingRuleText,
 )
 from reststroke.right_entries import acting_as
 from reststroke.rights import (
     can_write_rules,
+    only_a_superuser_decides,
+    persons_who_may_decide,
     rule_tools,
 )
 from reststroke.rules.activations import (
@@ -39,17 +42,24 @@ from reststroke.rules.activations import (
     NO_RIGHT_TO_WRITE_RULES,
     NOTHING_WAITS,
     TEXT_CHANGED,
+    WEAKER_TEXT_NEEDS_SUPERUSER,
     ActivationRefused,
     activate_rule,
 )
 from reststroke.rules.personal import may_remove_personal_rule
+from reststroke.rules.weakening import weaker_fields
 from reststroke.utils.characters import show_hidden
+from reststroke.utils.days import day_of
 
 _ACTIVATION_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on the tool of this rule."),
     NOTHING_WAITS: _("No text waits for activation on this rule."),
     AUTHOR_CANNOT_ACTIVATE: _("You wrote this text: a second person must activate it."),
     TEXT_CHANGED: _("The waiting text changed. Read it again before you activate it."),
+    WEAKER_TEXT_NEEDS_SUPERUSER: _(
+        "This text can lower the sensitivity level or the number of approvals "
+        "of the calls: only a superuser can activate it."
+    ),
 }
 
 
@@ -133,6 +143,51 @@ _WAITING_PREFIX = "waiting_"
 _WAITING_FIELDS = tuple(
     f"{_WAITING_PREFIX}{name}" for name in RuleText.text_field_names()
 )
+
+
+def _decider_notices(tool: Tool, waiting: WaitingRuleText) -> dict[str, Any]:
+    """Return the notices of the activation page on who decides the calls (#673, #675).
+
+    They apply to an "ask" text, active, that is not ended: it covers calls
+    today or later. Only one shows. ``only_a_superuser_decides``: no right on
+    the tool covers the level of the text, so only a superuser decides. Else
+    ``too_few_deciders``: the text asks for several approvals and fewer
+    persons than the call needs (``persons_who_may_decide()``) may decide the
+    calls that it covers, so a call waits until its deadline unless superusers
+    give the missing approvals. The number to reach is the larger of the number
+    of the text and the one of the tool, which the calls get as well
+    (``call_requirements()``).
+    Both are notices: they block nothing, and the groups change at any time.
+
+    Args:
+        tool: The tool of the rule.
+        waiting: The text that the page activates.
+
+    Returns:
+        The template context: ``only_a_superuser_decides``, ``too_few_deciders``
+        (the number of persons, or ``None``) and ``approvals_to_reach``.
+    """
+    covers = (
+        waiting.mode == RuleText.Mode.ACTIVE
+        and waiting.effect == RuleText.Effect.ASK
+        and waiting.dates_state(day_of(timezone.now())) != RuleText.ENDED
+    )
+    superuser_only = (
+        covers
+        and waiting.asks_with_a_level()
+        and only_a_superuser_decides(tool, waiting.level)
+    )
+    persons = None
+    approvals = max(waiting.approvals_needed, tool.approvals_needed)
+    if covers and not superuser_only and waiting.approvals_needed > 1:
+        count = persons_who_may_decide(tool.pk, waiting.level)
+        if count < approvals:
+            persons = count
+    return {
+        "only_a_superuser_decides": superuser_only,
+        "too_few_deciders": persons,
+        "approvals_to_reach": approvals,
+    }
 
 
 class _RuleFormBase(forms.ModelForm):
@@ -390,6 +445,7 @@ class RuleAdmin(admin.ModelAdmin):
             )
             return HttpResponseRedirect(change_url)
         is_author = waiting.author_id == request.user.pk
+        weaker = weaker_fields(rule.in_force, waiting)
         context = {
             **self.admin_site.each_context(request),
             "title": _("Activate a rule"),
@@ -400,6 +456,11 @@ class RuleAdmin(admin.ModelAdmin):
             "author": waiting.author,
             "alone": is_author and request.user.is_superuser,
             "second_person_needed": is_author and not request.user.is_superuser,
+            "weaker_fields": ", ".join(
+                str(RuleText._meta.get_field(name).verbose_name) for name in weaker
+            ),
+            "superuser_needed": bool(weaker) and not request.user.is_superuser,
+            **_decider_notices(rule.tool, waiting),
         }
         return TemplateResponse(request, "admin/reststroke/rule/activate.html", context)
 

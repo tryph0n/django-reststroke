@@ -116,11 +116,29 @@ class Call(_StatusModel):
     # cover it: a call that got its reminder is accepted with the fingerprint
     # that the person saw.
     reminded_at = models.DateTimeField(_("reminded at"), null=True, blank=True)
-    # The number of distinct persons who must accept the call (#358). The arrival
-    # copies the number of the tool (#599). The fingerprint
-    # does not cover it, for the reason given for ``requester_proof``.
+    # Set once at arrival, never changed (``call_requirements()``): the number of
+    # distinct persons who must accept the call (#358), and the sensitivity level
+    # of the call (#668), each with the rule and version that gave it. The number
+    # is the one of the tool (#599) or the higher one of a rule (#674); an empty
+    # rule means the tool. The rule of the level is empty with level 0. The rules
+    # do not count for a call refused before they run. A check of the persons who
+    # decide the call reads ``requirements_now()``, which is never below these
+    # values (#671). A rule is cited by its pk as text, as an audit entry does.
+    # The fingerprint does not cover these fields, for the reason given for
+    # ``requester_proof``.
     approvals_needed = models.PositiveSmallIntegerField(
         _("approvals needed"), default=1
+    )
+    approvals_rule = models.CharField(
+        _("rule of the approvals needed"), max_length=255, blank=True
+    )
+    approvals_rule_version = models.PositiveIntegerField(
+        _("version of the rule of the approvals needed"), null=True, blank=True
+    )
+    level = models.PositiveSmallIntegerField(_("sensitivity level"), default=0)
+    level_rule = models.CharField(_("rule of the level"), max_length=255, blank=True)
+    level_rule_version = models.PositiveIntegerField(
+        _("version of the rule of the level"), null=True, blank=True
     )
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
@@ -141,20 +159,6 @@ class Call(_StatusModel):
 
     def __str__(self) -> str:
         return f"{self.server_name}/{self.tool_name} #{self.pk}"
-
-    @property
-    def required_approvals(self) -> int:
-        """Return the number of distinct persons who must accept the call now.
-
-        It is the larger of the number that the call got at its arrival and the
-        number of its tool now (#599), so a raise of the tool also covers the
-        calls that wait, and a drop does not lower them. A call whose tool is
-        gone keeps its own number. It reads ``tool``: a list of calls loads it
-        with ``select_related("tool")``.
-        """
-        if self.tool is None:
-            return self.approvals_needed
-        return max(self.approvals_needed, self.tool.approvals_needed)
 
     def compute_fingerprint(self) -> str:
         """Return the fingerprint of the stored values that the person sees."""

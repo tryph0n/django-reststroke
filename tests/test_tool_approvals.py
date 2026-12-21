@@ -23,6 +23,7 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 ACCEPT = Rule.Effect.ACCEPT
+ASK = Rule.Effect.ASK
 
 
 @pytest.fixture(autouse=True)
@@ -94,24 +95,32 @@ def test_a_drop_of_the_number_keeps_each_person_who_accepted_a_closed_call():
     assert deciders_text(call, None) == "first, second"
 
 
+def accepted_by_one_person(tool):
+    return accept(arrive(), person("first", tool))
+
+
+def accepted_by_a_rule(tool):
+    rule_in_force(tool, ACCEPT)
+    return arrive()
+
+
+@pytest.mark.parametrize("accepted", [accepted_by_one_person, accepted_by_a_rule])
 @pytest.mark.parametrize(
-    ("at_arrival", "accepters", "number"),
-    [(1, 1, 2), (1, 0, 2)],
-    ids=["one-person", "a-rule"],
+    "ask_for_two",
+    [
+        pytest.param(lambda tool: set_number(tool, 2), id="tool"),
+        pytest.param(
+            lambda tool: rule_in_force(tool, ASK, approvals_needed=2), id="rule"
+        ),
+    ],
 )
-def test_the_forward_refuses_a_call_with_fewer_persons_than_its_tool_needs_now(
-    at_arrival, accepters, number
+def test_the_forward_refuses_a_call_with_fewer_persons_than_its_tool_or_a_rule_needs_now(
+    accepted, ask_for_two
 ):
-    tool = make_tool(at_arrival)
-    if accepters:
-        call = arrive()
-        for name in ("first", "second")[:accepters]:
-            accept(call, person(name, tool))
-    else:
-        rule_in_force(tool, ACCEPT)
-        call = arrive()
-        assert call.status == CallStatus.ACCEPTED
-    set_number(tool, number)
+    tool = make_tool(1)
+    call = accepted(tool)
+    assert call.status == CallStatus.ACCEPTED
+    ask_for_two(tool)
     decisions = Decision.objects.count()
 
     refused, passed = forward_call(call.pk)

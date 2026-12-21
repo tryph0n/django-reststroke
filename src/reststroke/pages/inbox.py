@@ -67,6 +67,7 @@ from reststroke.rights import (
     persons_with_choices_for,
     rule_tools,
 )
+from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.rules.personal import (
     offers_personal_rule,
     personal_rules_of,
@@ -445,9 +446,11 @@ def decidable_calls(user: AbstractUser) -> list[Call]:
 
     ``decision_refusal()`` is the check of the decision page, so the list never
     holds a call that the page would refuse. Its answer depends on the call only
-    through its tool, whether the user is its requester, and its class of
-    rights: it is asked once for each such combination, not once for each call,
-    so the number of queries does not grow with the number of calls.
+    through its tool, its sensitivity level now (``requirements_now()``), whether
+    the user is its requester, and its class of rights: it is asked once for each
+    such combination, not once for each call, so the number of queries does not
+    grow with the number of calls. The rules in force of the tools of all the
+    calls are read in one query.
 
     A call that waits for more acceptances after the user's own is left out,
     because the user cannot accept it again; its decision page still opens, for
@@ -457,15 +460,20 @@ def decidable_calls(user: AbstractUser) -> list[Call]:
     Args:
         user: The logged-in person.
     """
-    calls = Call.objects.filter(status=CallStatus.PENDING).select_related(
-        "tool", "agent", "requester", "kind"
+    calls = list(
+        Call.objects.filter(status=CallStatus.PENDING).select_related(
+            "tool", "agent", "requester", "kind"
+        )
     )
-    answers: dict[tuple[int | None, bool, str], bool] = {}
+    rules_of_tools = rules_in_force({call.tool_id for call in calls})
+    answers: dict[tuple[int | None, int, bool, str], bool] = {}
     decidable = []
     for call in calls:
-        key = (call.tool_id, call.requester_id == user.pk, call.rights_class)
+        rules = rules_of_tools[call.tool_id]
+        level = requirements_now(call, rules).level
+        key = (call.tool_id, level, call.requester_id == user.pk, call.rights_class)
         if key not in answers:
-            answers[key] = decision_refusal(user, call) is None
+            answers[key] = decision_refusal(user, call, rules) is None
         if answers[key]:
             decidable.append(call)
     approved = approved_by(user, decidable)

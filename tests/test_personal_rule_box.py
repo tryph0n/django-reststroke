@@ -5,6 +5,7 @@ from django.db import DatabaseError
 from django.urls import reverse
 from inbox_helpers import arrive, url
 from requesters import make_known
+from rules import rule_in_force
 from tools import allow_decisions, client_of, person, search_tool
 
 from reststroke.calls.decisions import DecisionRefused, decide
@@ -66,6 +67,11 @@ def needs_several_approvals(requester, tool):
     return requester
 
 
+def matches_a_rule_that_needs_several_approvals(requester, tool):
+    rule_in_force(tool, Rule.Effect.ASK, approvals_needed=2)
+    return requester
+
+
 def other_person(requester, tool):
     return person("other", tool)
 
@@ -81,6 +87,7 @@ NOT_OFFERED = [
     reserve_own_calls,
     mark_sends_data_out,
     needs_several_approvals,
+    matches_a_rule_that_needs_several_approvals,
 ]
 
 

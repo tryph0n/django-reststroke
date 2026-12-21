@@ -24,6 +24,13 @@ def logged_in(admin_user):
     return client
 
 
+def with_level(client, right, level):
+    url = reverse("admin:reststroke_decisionright_change", args=[right.pk])
+    return lambda: client.post(
+        url, {"tool": right.tool_id, "group": right.group_id, "level": level}
+    )
+
+
 def removed_and_granted():
     return [
         (e.granted, e.group_name) for e in DecisionRightEntry.objects.order_by("pk")
@@ -49,7 +56,9 @@ def test_two_moves_of_one_right_at_the_same_time_remove_the_pair_that_the_other_
     second_client = logged_in(admin_user)
 
     def move_to(client, group):
-        return lambda: client.post(url, {"tool": right.tool_id, "group": group.pk})
+        return lambda: client.post(
+            url, {"tool": right.tool_id, "group": group.pk, "level": 0}
+        )
 
     with transaction.atomic():
         DecisionRight.objects.select_for_update().get(pk=right.pk)
@@ -101,7 +110,7 @@ def test_a_delete_page_and_a_delete_selected_of_one_right_write_one_removed_reco
     assert removed_and_granted() == [(False, "first")]
 
 
-def test_a_delete_after_a_move_records_the_pair_that_the_delete_removed(
+def test_a_delete_after_a_move_records_the_pair_and_level_that_the_delete_removed(
     admin_user, right
 ):
     second = Group.objects.create(name="second")
@@ -112,8 +121,36 @@ def test_a_delete_after_a_move_records_the_pair_that_the_delete_removed(
         DecisionRight.objects.select_for_update().get(pk=right.pk)
         workers = start_threads(lambda: page.post(url, {"post": "yes"}), timeout=30)
         assert a_connection_waits_for_a_lock()
-        DecisionRight.objects.filter(pk=right.pk).update(group=second)
+        DecisionRight.objects.filter(pk=right.pk).update(group=second, level=5)
     workers.join()
 
     assert not DecisionRight.objects.exists()
-    assert removed_and_granted() == [(False, "second")]
+    assert [
+        (e.granted, e.group_name, e.level) for e in DecisionRightEntry.objects.all()
+    ] == [(False, "second", 5)]
+
+
+def test_two_changes_of_the_level_at_the_same_time_each_name_the_level_they_replaced(
+    admin_user, right
+):
+    DecisionRight.objects.filter(pk=right.pk).update(level=2)
+    first_client = logged_in(admin_user)
+    second_client = logged_in(admin_user)
+    with transaction.atomic():
+        DecisionRight.objects.select_for_update().get(pk=right.pk)
+        first = start_threads(with_level(first_client, right, 3), timeout=30)
+        assert a_connection_waits_for_a_lock(connections_waiting=1)
+        second = start_threads(with_level(second_client, right, 4), timeout=30)
+        assert a_connection_waits_for_a_lock(connections_waiting=2)
+    first.join()
+    second.join()
+
+    assert DecisionRight.objects.get().level == 4
+    assert [
+        (e.granted, e.level) for e in DecisionRightEntry.objects.order_by("pk")
+    ] == [
+        (False, 2),
+        (True, 3),
+        (False, 3),
+        (True, 4),
+    ]

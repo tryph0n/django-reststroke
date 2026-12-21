@@ -1,5 +1,7 @@
 """The personal rule: an "accept" rule that covers one person's calls to a tool (#493)."""
 
+from collections.abc import Sequence
+
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Q, QuerySet
@@ -7,30 +9,36 @@ from django.db.models import Q, QuerySet
 from reststroke.models import Call, Rule, RuleText, Tool, WaitingRuleText
 from reststroke.right_entries import acting_as
 from reststroke.rights import can_write_rules, decision_refusal
+from reststroke.rules.in_force import requirements_now, rules_in_force
 
 
-def offers_personal_rule(person: AbstractUser, call: Call) -> bool:
+def offers_personal_rule(
+    person: AbstractUser, call: Call, rules: Sequence[Rule] | None = None
+) -> bool:
     """Return whether the person may make a personal rule when they accept the call.
 
     The person must be the requester of the call, the call must be within their
     rights and the tool must not reserve own calls to a right that they lack
     (``decision_refusal()`` gives None), and the tool must not be marked "sends
-    data out", which no "accept" rule may cover, nor need more than one approval
-    (#599): a rule is not a person, so the rule would never accept a call to it.
-    The database is read at each
-    call: no cache.
+    data out", which no "accept" rule may cover. The call must need one approval
+    (``requirements_now()``): a rule is not a person, so an "accept" rule passes
+    no call for which the tool (#599) or an "ask" rule (#674) asks for several.
+    The database is read at each call: no cache.
 
     Args:
         person: The person who decides.
         call: The call that they decide.
+        rules: The rules in force of its tool, when the caller already loaded
+            them (``rules_in_force()``); ``None`` reads them now.
     """
     tool = call.tool
+    if tool is None or call.requester_id != person.pk or tool.sends_data_out:
+        return False
+    if rules is None:
+        rules = rules_in_force([tool.pk])[tool.pk]
     return (
-        tool is not None
-        and call.requester_id == person.pk
-        and decision_refusal(person, call) is None
-        and not tool.sends_data_out
-        and tool.approvals_needed == 1
+        decision_refusal(person, call, rules) is None
+        and requirements_now(call, rules).approvals == 1
     )
 
 

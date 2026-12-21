@@ -4,6 +4,8 @@ from django.contrib import admin
 from django.db import models, transaction
 from django.forms import ModelForm
 from django.http import HttpRequest
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import LockedChangeAdmin, _ReadOnlyAdmin
 from reststroke.models import (
@@ -18,7 +20,9 @@ from reststroke.models import (
     TeamManager,
     TeamManagerEntry,
 )
-from reststroke.right_entries import acting_as, record_right
+from reststroke.right_entries import acting_as, record_right, recorded_values
+from reststroke.rules.in_force import levels_given, rules_in_force
+from reststroke.utils.days import day_of
 
 
 class _RecordedRightAdmin(LockedChangeAdmin):
@@ -36,20 +40,20 @@ class _RecordedRightAdmin(LockedChangeAdmin):
     def save_model(
         self, request: HttpRequest, obj: Any, form: ModelForm, change: bool
     ) -> None:
-        """Save the right, and record the grant, or the move to a new pair.
+        """Save the right, and record the grant, or the move to a new right.
 
-        The stored pair is read under a lock on the row, on every change, and a
-        record is written when it differs from the saved one: two requests on
-        the same right at the same time read the pair one after the other, so
-        the second one removes the pair that the first one granted. The read has no
-        join: after a wait, PostgreSQL would check a join again with the row that
-        the first request changed, and would drop the row.
+        The stored right is read under a lock on the row, on every change, and
+        records are written when it differs from the saved one: two requests on
+        the same right at the same time read it one after the other, so the
+        second one removes what the first one granted. The read has no join:
+        after a wait, PostgreSQL would check a join again with the row that the
+        first request changed, and would drop the row.
         """
         with transaction.atomic():
             old = None
             if change:
                 stored = type(obj).objects.select_for_update(no_key=True).get(pk=obj.pk)
-                if (stored.tool_id, stored.group_id) != (obj.tool_id, obj.group_id):
+                if recorded_values(stored) != recorded_values(obj):
                     old = stored
             super().save_model(request, obj, form, change)
             if old is not None:
@@ -70,14 +74,35 @@ class _RecordedRightAdmin(LockedChangeAdmin):
 
 @admin.register(DecisionRight)
 class DecisionRightAdmin(_RecordedRightAdmin):
-    """Sets which groups decide the calls to which tools.
+    """Sets which groups decide the calls to which tools, and up to which level.
 
     The standard model permissions control who sets the rights.
     """
 
-    fields = ("tool", "group")
-    list_display = ("tool", "group", "created_at")
+    fields = ("tool", "group", "level")
+    readonly_fields = ("levels_in_force",)
+    list_display = ("tool", "group", "level", "created_at")
     list_filter = ("group", "tool")
+
+    def get_fields(self, request: HttpRequest, obj: Any = None) -> list[str]:
+        """Add the levels of the rules in force on the page of an existing right."""
+        fields = list(super().get_fields(request, obj))
+        return [*fields, "levels_in_force"] if obj is not None else fields
+
+    @admin.display(description=_("Levels of the rules in force"))
+    def levels_in_force(self, right: DecisionRight) -> str:
+        """Say which levels the rules in force on the tool of the right give (#673).
+
+        So that the person who raises a right sees which calls it opens. A
+        notice only: the check of a decision reads the rules of the moment. A rule
+        that has ended or not yet started is not counted, as for a call.
+        """
+        levels = levels_given(
+            rules_in_force([right.tool_id])[right.tool_id], day_of(timezone.now())
+        )
+        if not levels:
+            return str(_("No rule in force on this tool gives a level."))
+        return ", ".join(str(level) for level in levels)
 
 
 @admin.register(CallRight)
@@ -172,6 +197,7 @@ class DecisionRightEntryAdmin(_ReadOnlyAdmin):
         "server_name",
         "tool_name",
         "group_name",
+        "level",
         "actor",
     )
     list_filter = ("kind", "granted", "created_at")

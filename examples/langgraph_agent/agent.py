@@ -60,6 +60,7 @@ def build_graph(
     *,
     agent_key: str,
     requester: str,
+    request: str,
     run_id: str,
     poll_interval: float,
     wait_limit: float,
@@ -67,6 +68,10 @@ def build_graph(
     on_answer: Callable[[str, GateAnswer], None] | None = None,
 ):
     """Return the compiled graph of the agent, over a connection to the gate.
+
+    ``request`` is the message of the person. The ``tools`` node sends it as the
+    ``requester_message`` of each call. It comes from the program and not from the
+    state of the graph, which also holds text of the model and of the tools.
 
     ``on_answer(tool, answer)`` runs when a call gets its final answer, so that a
     program can log each step as it ends.
@@ -91,6 +96,7 @@ def build_graph(
                 requester=requester,
                 session_reference=session_reference,
                 origin_reference=f"{session_reference}-{call['id']}",
+                requester_message=request,
                 justification=justification,
                 evidence=evidence,
                 poll_interval=poll_interval,
@@ -121,7 +127,7 @@ async def run_agent(
     agent_key: str,
     requester: str,
     run_id: str,
-    request: str = "The customer complains about a late delivery: propose a credit note.",
+    request: str = "Read the notes of the team meeting and create the task they ask for.",
     model: BaseChatModel | None = None,
     poll_interval: float = 2.0,
     wait_limit: float = 600.0,
@@ -135,7 +141,8 @@ async def run_agent(
         agent_key: The key of the agent, sent as its bearer token and in each ``_meta``.
         requester: The person for whom the agent acts.
         run_id: Names the session; each call of the run gets its own origin reference.
-        request: The message of the person.
+        request: The message of the person; sent as the ``requester_message`` of
+            each call of the run.
         model: The chat model; the scripted model by default.
         poll_interval: Seconds between two come-backs to a call that waits, above
             0 and at most 60.
@@ -161,6 +168,7 @@ async def run_agent(
             model or ScriptedChatModel(),
             agent_key=agent_key,
             requester=requester,
+            request=request,
             run_id=run_id,
             poll_interval=poll_interval,
             wait_limit=wait_limit,

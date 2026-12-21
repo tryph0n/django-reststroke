@@ -22,7 +22,10 @@ from reststroke.statuses import CallStatus
 from reststroke.utils.codes import DEADLINE_PASSED
 
 DECISION_MESSAGES = {
-    NO_RIGHT_TO_DECIDE: _("You cannot decide the calls to the tool of this call."),
+    NO_RIGHT_TO_DECIDE: _(
+        "You cannot decide this call: you need a right that covers its tool and "
+        "its sensitivity level."
+    ),
     OWN_CALL_RESERVED: _(
         "The tool of this call reserves the decision of one's own call: "
         "another person must decide it."

@@ -387,6 +387,8 @@ def test_a_new_rule_does_nothing_until_another_manager_activates_it(agent):
         "argument": "",
         "value": "",
         "daily_budget": "",
+        "level": "0",
+        "approvals_needed": "1",
         "mode": "active",
         "comparison": "exact",
         "negated": "",

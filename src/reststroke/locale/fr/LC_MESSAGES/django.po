@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 15:14+0000\n"
+"POT-Creation-Date: 2026-12-21 19:54+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -66,6 +66,12 @@ msgstr "Accepter cet appel"
 msgid "Refuse this call"
 msgstr "Refuser cet appel"
 
+msgid "Levels of the rules in force"
+msgstr "Niveaux des règles en vigueur"
+
+msgid "No rule in force on this tool gives a level."
+msgstr "Aucune règle en vigueur sur cet outil ne donne de niveau."
+
 msgid "You cannot write the rules on the tool of this rule."
 msgstr "Vous ne pouvez pas écrire les règles sur l’outil de cette règle."
 
@@ -77,6 +83,13 @@ msgstr "Vous avez écrit ce texte : une seconde personne doit l’activer."
 
 msgid "The waiting text changed. Read it again before you activate it."
 msgstr "Le texte en attente a changé. Relisez-le avant de l’activer."
+
+msgid ""
+"This text can lower the sensitivity level or the number of approvals of the "
+"calls: only a superuser can activate it."
+msgstr ""
+"Ce texte peut baisser le niveau de sensibilité ou le nombre d’approbations "
+"des appels : seul un superutilisateur peut l’activer."
 
 msgid "Yes"
 msgstr "Oui"
@@ -309,6 +322,21 @@ msgstr "rappel envoyé le"
 msgid "approvals needed"
 msgstr "approbations nécessaires"
 
+msgid "rule of the approvals needed"
+msgstr "règle des approbations nécessaires"
+
+msgid "version of the rule of the approvals needed"
+msgstr "version de la règle des approbations nécessaires"
+
+msgid "sensitivity level"
+msgstr "niveau de sensibilité"
+
+msgid "rule of the level"
+msgstr "règle du niveau"
+
+msgid "version of the rule of the level"
+msgstr "version de la règle du niveau"
+
 msgid "fingerprint"
 msgstr "empreinte"
 
@@ -382,6 +410,13 @@ msgstr "choix de notification"
 
 msgid "group"
 msgstr "groupe"
+
+msgid ""
+"The highest sensitivity level of the calls that this group may decide on "
+"this tool. 0 covers the calls of level 0 only."
+msgstr ""
+"Le niveau de sensibilité le plus haut des appels que ce groupe peut décider "
+"sur cet outil. 0 couvre seulement les appels de niveau 0."
 
 msgid "right to decide"
 msgstr "droit de décider"
@@ -640,8 +675,42 @@ msgstr ""
 "Laisser vide pour le type de l’outil. Le type de travail des appels qui "
 "citent cette règle. Un changement du type attend une seconde personne."
 
+msgid ""
+"Only for an \"ask\" rule: the sensitivity level that the calls it covers "
+"get. 0 asks nothing more. A change of the level waits for a second person; "
+"only a superuser can activate a lower one."
+msgstr ""
+"Seulement pour une règle « Demander à une personne » : le niveau de "
+"sensibilité des appels qu’elle couvre. 0 n’exige rien de plus. Un changement "
+"du niveau attend une seconde personne ; seul un superutilisateur peut "
+"activer un niveau plus bas."
+
+msgid ""
+"Only for an \"ask\" rule: the number of different persons who must accept "
+"each call that it covers. 1 asks nothing more, and a tool that needs more "
+"keeps its own number. A change of the number waits for a second person; only "
+"a superuser can activate a lower one."
+msgstr ""
+"Seulement pour une règle « Demander à une personne » : le nombre de "
+"personnes différentes qui doivent accepter chaque appel qu’elle couvre. 1 "
+"n’exige rien de plus, et un outil qui en exige davantage garde son propre "
+"nombre. Un changement du nombre attend une seconde personne ; seul un "
+"superutilisateur peut activer un nombre plus bas."
+
 msgid "A value needs the name of an argument."
 msgstr "Une valeur demande le nom d’un argument."
+
+msgid "Only an \"ask\" rule has a sensitivity level."
+msgstr ""
+"Seule une règle « Demander à une personne » a un niveau de sensibilité."
+
+msgid "A call needs at least one approval."
+msgstr "Un appel a besoin d’au moins une approbation."
+
+msgid "Only an \"ask\" rule can need more than one approval."
+msgstr ""
+"Seule une règle « Demander à une personne » peut exiger plus d’une "
+"approbation."
 
 msgid "Only an \"accept\" rule has a daily budget."
 msgstr "Seule une règle « Accepter » a un budget quotidien."
@@ -860,8 +929,12 @@ msgstr "revue d’outil"
 msgid "tool reviews"
 msgstr "revues d’outils"
 
-msgid "You cannot decide the calls to the tool of this call."
-msgstr "Vous ne pouvez pas décider les appels à l’outil de cet appel."
+msgid ""
+"You cannot decide this call: you need a right that covers its tool and its "
+"sensitivity level."
+msgstr ""
+"Vous ne pouvez pas décider cet appel : il vous faut un droit qui couvre son "
+"outil et son niveau de sensibilité."
 
 msgid ""
 "The tool of this call reserves the decision of one's own call: another "
@@ -1026,8 +1099,19 @@ msgid "%(name)s (you)"
 msgstr "%(name)s (vous)"
 
 #, python-format
+msgid "%(level)s (%(rule)s)"
+msgstr "%(level)s (%(rule)s)"
+
+msgid "the tool"
+msgstr "l’outil"
+
+#, python-format
 msgid "Approvals: %(done)s of %(needed)s"
 msgstr "Approbations : %(done)s sur %(needed)s"
+
+#, python-format
+msgid "Number set by: %(source)s"
+msgstr "Nombre fixé par : %(source)s"
 
 #, python-format
 msgid "Accepted by: %(names)s"
@@ -1090,8 +1174,8 @@ msgstr "L’outil envoie des données à l’extérieur"
 msgid "No person reviewed the current definition of the tool"
 msgstr "Personne n’a examiné la définition actuelle de l’outil"
 
-msgid "The tool needs the approval of several persons"
-msgstr "L’outil demande l’approbation de plusieurs personnes"
+msgid "The call needs the approval of several persons"
+msgstr "L’appel demande l’approbation de plusieurs personnes"
 
 msgid "The daily budget of a rule is used up"
 msgstr "Le budget quotidien d’une règle est épuisé"
@@ -1172,8 +1256,9 @@ msgid "The requester reached the daily limit of calls above their rights"
 msgstr ""
 "Le demandeur a atteint la limite quotidienne d’appels au-delà de ses droits"
 
-msgid "No right to decide the calls to the tool"
-msgstr "Pas de droit de décider les appels à l’outil"
+msgid "No right to decide the calls to the tool at this sensitivity level"
+msgstr ""
+"Pas de droit de décider les appels à l’outil à ce niveau de sensibilité"
 
 msgid "The decision of one's own call is reserved"
 msgstr "La décision sur son propre appel est réservée"
@@ -1354,6 +1439,73 @@ msgstr ""
 
 msgid "You activate this rule alone; the audit records it."
 msgstr "Vous activez cette règle seul ; l’audit le consigne."
+
+#, python-format
+msgid ""
+"This rule gives a sensitivity level or a number of approvals to the calls "
+"that it covers, and this text can lower it, because it changes: %(fields)s. "
+"Only a superuser can activate it."
+msgstr ""
+"Cette règle donne un niveau de sensibilité ou un nombre d’approbations aux "
+"appels qu’elle couvre, et ce texte peut le baisser, car il change : "
+"%(fields)s. Seul un superutilisateur peut activer ce texte."
+
+#, python-format
+msgid ""
+"No right to decide on this tool covers the level %(level)s: once this text "
+"is active, only a superuser can decide the calls that it covers, and they "
+"wait until a superuser decides them or their deadline passes. A right "
+"counts even if its group has no member. This is a notice: it blocks nothing."
+msgstr ""
+"Aucun droit de décider sur cet outil ne couvre le niveau %(level)s : une "
+"fois ce texte actif, seul un superutilisateur peut décider les appels qu’il "
+"couvre, et ils attendent qu’un superutilisateur les décide ou que leur "
+"échéance passe. Un droit compte même si son groupe n’a aucun membre. C’est "
+"un avis : il ne bloque rien."
+
+#, python-format
+msgid ""
+"The calls that this text covers need %(approvals)s approvals, but no person "
+"may decide them (superusers not counted): unless superusers give the missing "
+"approvals, they wait until their deadline. This is a notice: it blocks "
+"nothing."
+msgstr ""
+"Les appels que ce texte couvre demandent %(approvals)s approbations, mais "
+"aucune personne ne peut les décider (superutilisateurs non comptés) : sauf "
+"si des superutilisateurs donnent les approbations qui manquent, ils "
+"attendent jusqu’à leur échéance. C’est un avis : il ne bloque rien."
+
+#, python-format
+msgid ""
+"The calls that this text covers need %(approvals)s approvals, but only "
+"%(persons)s person may decide them (superusers not counted): unless "
+"superusers give the missing approvals, they wait until their deadline. A "
+"person who is in several groups counts once. This is a notice: it blocks "
+"nothing."
+msgid_plural ""
+"The calls that this text covers need %(approvals)s approvals, but only "
+"%(persons)s persons may decide them (superusers not counted): unless "
+"superusers give the missing approvals, they wait until their deadline. A "
+"person who is in several groups counts once. This is a notice: it blocks "
+"nothing."
+msgstr[0] ""
+"Les appels que ce texte couvre demandent %(approvals)s approbations, mais "
+"seule %(persons)s personne peut les décider (superutilisateurs non "
+"comptés) : sauf si des superutilisateurs donnent les approbations qui "
+"manquent, ils attendent jusqu’à leur échéance. Une personne qui est dans "
+"plusieurs groupes compte une fois. C’est un avis : il ne bloque rien."
+msgstr[1] ""
+"Les appels que ce texte couvre demandent %(approvals)s approbations, mais "
+"seules %(persons)s personnes peuvent les décider (superutilisateurs non "
+"comptés) : sauf si des superutilisateurs donnent les approbations qui "
+"manquent, ils attendent jusqu’à leur échéance. Une personne qui est dans "
+"plusieurs groupes compte une fois. C’est un avis : il ne bloque rien."
+msgstr[2] ""
+"Les appels que ce texte couvre demandent %(approvals)s approbations, mais "
+"seules %(persons)s personnes peuvent les décider (superutilisateurs non "
+"comptés) : sauf si des superutilisateurs donnent les approbations qui "
+"manquent, ils attendent jusqu’à leur échéance. Une personne qui est dans "
+"plusieurs groupes compte une fois. C’est un avis : il ne bloque rien."
 
 msgid "In force"
 msgstr "En vigueur"

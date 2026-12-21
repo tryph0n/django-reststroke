@@ -21,7 +21,7 @@ SENDS_DATA_OUT = "sends_data_out"
 TOOL_TO_REVIEW = "tool_to_review"
 # An "accept" rule matched a tool that needs the approval of several persons, and
 # a rule is not a person, so persons decide (#599). The forward also refuses a
-# call that has fewer persons who accepted than its tool needs now.
+# call that has fewer persons who accepted than its tool or a rule needs now.
 SEVERAL_APPROVALS = "several_approvals"
 # An "accept" rule is past its daily budget, so a person decides.
 DAILY_BUDGET_USED_UP = "daily_budget_used_up"
@@ -47,6 +47,34 @@ class RuleOutcome(NamedTuple):
     status: str
     rule: Rule | None
     reason_code: str
+
+
+class RuleSource(NamedTuple):
+    """A rule as a stored row cites it: its pk as text and its version, if known."""
+
+    rule: str
+    version: int | None
+
+
+class Requirements(NamedTuple):
+    """What a call needs from the persons who decide it (#668, #674).
+
+    The level and the number of approvals are apart: each has its own source,
+    because two rules can give them.
+
+    Attributes:
+        level: The sensitivity level of the call, 0 when no rule gives one.
+        level_source: The "ask" rule that gave the level, ``None`` with level 0.
+        approvals: The number of distinct persons who must accept the call, at
+            least 1.
+        approvals_source: The "ask" rule that gave the number, ``None`` when it
+            is the number of the tool.
+    """
+
+    level: int
+    level_source: RuleSource | None
+    approvals: int
+    approvals_source: RuleSource | None
 
 
 class _Result:
@@ -84,7 +112,7 @@ def _number(value: object) -> Decimal | None:
 
 
 def _in_bounds(text: RuleText, number: Decimal) -> bool:
-    """Return whether ``number`` is inside the bounds of the comparison, both included."""
+    """Return whether ``number`` is inside the bounds, both bounds included."""
     if text.comparison != RuleText.Comparison.AT_MOST and number < text.lower_bound:
         return False
     return text.comparison == RuleText.Comparison.AT_LEAST or number <= text.upper_bound
@@ -104,6 +132,8 @@ def _result(rule: Rule, arguments: dict[str, object]) -> str:
     if not text.argument:
         return _Result.MATCH
     if text.argument not in arguments:
+        if text.gives_requirements():
+            return _Result.MATCH
         return _Result.NO_MATCH
     value = arguments[text.argument]
     if text.comparison in RuleText.NUMBER_COMPARISONS:
@@ -121,8 +151,60 @@ def _in_dates(rule: Rule, today: date) -> bool:
     return rule.in_force.dates_state(today) is None
 
 
-def _decides(rule: Rule, today: date) -> bool:
+def rule_decides(rule: Rule, today: date) -> bool:
+    """Return whether the rule in force decides on ``today``: active, within its dates."""
     return rule.in_force.mode == Rule.Mode.ACTIVE and _in_dates(rule, today)
+
+
+def call_requirements(
+    rules: Sequence[Rule],
+    arguments: dict[str, object],
+    today: date,
+    *,
+    tool_approvals: int,
+) -> Requirements:
+    """Return the requirements of a call from its tool and the rules in force on it.
+
+    The only place that computes the sensitivity level of a call and its number
+    of approvals from the rules (#668, #674): the arrival stores its answer, and
+    ``requirements_now()`` asks it again for a stored call. The level and the
+    number are each the highest among the "ask" rules that decide on ``today``
+    (active, within their dates, as ``evaluate_rules()`` reads them) and that
+    match the call, fail on it or miss their argument. A failed rule counts,
+    because a value that a rule cannot read must not lower them; a missing
+    argument counts through ``_result()``, because a missing setting must block
+    the call. The source is the first rule, in pk order, of those with that
+    level or that number. The number of the tool holds unless a rule asks for
+    more. No database access.
+
+    Args:
+        rules: The rules of the tool, in pk order, each with its version in
+            force.
+        arguments: The arguments of the call.
+        today: The day of the call in the default time zone.
+        tool_approvals: The number of approvals of the tool.
+
+    Returns:
+        The level and the number, each with its source; level 0 and the number
+        of the tool, with no source, when no rule asks for more.
+    """
+    found = Requirements(0, None, tool_approvals, None)
+    for rule in rules:
+        text = rule.in_force
+        if (
+            not text.gives_requirements()
+            or not rule_decides(rule, today)
+            or _result(rule, arguments) == _Result.NO_MATCH
+        ):
+            continue
+        source = RuleSource(str(rule.pk), text.number)
+        if text.level > found.level:
+            found = found._replace(level=text.level, level_source=source)
+        if text.approvals_needed > found.approvals:
+            found = found._replace(
+                approvals=text.approvals_needed, approvals_source=source
+            )
+    return found
 
 
 def observed_rules(
@@ -194,11 +276,15 @@ def evaluate_rules(
     ``approvals_needed`` above 1 does the same with the code
     ``several_approvals``, after the two codes above and before the daily
     budget: a rule is not a person, and a budget code would clear the next day
-    for a call that no rule may accept (#599). The cited rule is the first of
-    its effect in ``rules``. No database access.
+    for a call that no rule may accept (#599). It is the number of the tool: a
+    rule that asks for several approvals is an "ask" rule, which wins over an
+    "accept" rule by itself. The cited rule is the first of its effect in
+    ``rules``. An "ask" rule with a level above 0 or a number of approvals above
+    1 matches a call that lacks its argument (``_result()``), so the call waits
+    and no "accept" rule passes it (#668, #674). No database access.
     """
     results = [
-        (rule, _result(rule, arguments)) for rule in rules if _decides(rule, today)
+        (rule, _result(rule, arguments)) for rule in rules if rule_decides(rule, today)
     ]
 
     def first(effect: str | None, result: str) -> Rule | None:
