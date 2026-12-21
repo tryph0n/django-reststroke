@@ -28,9 +28,14 @@ def search_tool():
     )
 
 
+def tool_form_data(**fields):
+    """Return the POST data of the admin change page of a tool, with ``fields``."""
+    return {"arguments": "{}", "approvals_needed": 1, **fields}
+
+
 def change_in_admin(client, tool, declaration, mark):
     """Post a new declaration and mark for ``tool`` to its admin change page."""
-    data = {"arguments": json.dumps(declaration)}
+    data = tool_form_data(arguments=json.dumps(declaration))
     if mark:
         data["sends_data_out"] = "on"
     url = reverse("admin:reststroke_tool_change", args=[tool.pk])

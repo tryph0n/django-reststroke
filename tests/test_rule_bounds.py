@@ -42,6 +42,7 @@ def answer(comparison, lower, upper, arguments):
         date(2026, 7, 10),
         sends_data_out=False,
         to_review=False,
+        approvals_needed=1,
     )
     if outcome.status == CallStatus.REFUSED:
         return "match"

@@ -7,6 +7,7 @@ same texts, so they live here.
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.decisions import (
+    ALREADY_APPROVED,
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
@@ -17,6 +18,7 @@ from reststroke.rights import (
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
+from reststroke.statuses import CallStatus
 from reststroke.utils.codes import DEADLINE_PASSED
 
 DECISION_MESSAGES = {
@@ -28,6 +30,9 @@ DECISION_MESSAGES = {
     OWN_CALL_ABOVE_RIGHTS: _(
         "This call arrived above the rights of its requester: "
         "another person must decide it."
+    ),
+    ALREADY_APPROVED: _(
+        "You already accepted this call: it waits for the acceptance of other persons."
     ),
     ALREADY_DECIDED: _("This call does not wait for a decision any more."),
     FINGERPRINT_MISMATCH: _(
@@ -50,6 +55,23 @@ DECISION_DONE = {
     Decision.Outcome.ACCEPTED: _("The call is accepted."),
     Decision.Outcome.REFUSED: _("The call is refused."),
 }
+APPROVAL_RECORDED_MESSAGE = _(
+    "Your acceptance is recorded. The call waits for the acceptance of other persons."
+)
+
+
+def decision_done_message(decision: Decision) -> str:
+    """Return the text that tells what a decision did to its call.
+
+    An acceptance before the last one leaves the call waiting, and says so.
+    """
+    call = decision.call
+    if (
+        decision.outcome == Decision.Outcome.ACCEPTED
+        and call.status == CallStatus.PENDING
+    ):
+        return str(APPROVAL_RECORDED_MESSAGE)
+    return str(DECISION_DONE[decision.outcome])
 
 
 def fingerprint_was_missing(

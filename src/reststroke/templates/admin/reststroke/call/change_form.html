@@ -14,6 +14,13 @@
 </ol>
 {% endblock %}
 
+{% block form_top %}
+{{ block.super }}
+{% if approvals_needed %}
+{% include "reststroke/approvals.html" with needed=approvals_needed approvers=approvers %}
+{% endif %}
+{% endblock %}
+
 {% block object-tools-items %}
 {{ block.super }}
 {% if accept_url %}

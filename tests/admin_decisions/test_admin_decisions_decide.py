@@ -18,7 +18,7 @@ from django.urls import reverse
 from tools import client_of
 
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
-from reststroke.models import AuditEntry, Decision
+from reststroke.models import AuditEntry, Call, Decision
 from reststroke.statuses import CallStatus
 from reststroke.utils.codes import DEADLINE_PASSED
 
@@ -157,3 +157,19 @@ def test_the_list_of_calls_has_no_bulk_action(call, admin_client):
     response = admin_client.get(reverse("admin:reststroke_call_changelist"))
     assert response.status_code == 200
     assert 'name="action"' not in response.content.decode()
+
+
+def test_a_first_acceptance_of_a_call_that_needs_two_says_that_it_waits(call, decider):
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+    client = client_of(decider)
+    fingerprint = page_fingerprint(client.get(accept_url(call)))
+
+    response = client.post(accept_url(call), {"fingerprint": fingerprint})
+
+    assert page_messages(response) == [
+        (
+            "Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres personnes."
+        )
+    ]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING

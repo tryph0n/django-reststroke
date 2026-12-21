@@ -22,6 +22,7 @@ from reststroke.models import (
     RuleVersion,
     TeamManagerEntry,
     Tool,
+    ToolApprovalsEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -30,6 +31,7 @@ from reststroke.statuses import CallStatus
 MODELS = (
     "auditentry",
     "toolmarkentry",
+    "toolapprovalsentry",
     "ruleactivation",
     "ruleremoval",
     "ruleversion",
@@ -70,6 +72,13 @@ def rows(db):
             tool_name="search",
             actor=alice,
             sends_data_out=True,
+        ),
+        "toolapprovalsentry": ToolApprovalsEntry.objects.create(
+            tool=tool,
+            server_name="docs",
+            tool_name="search",
+            actor=alice,
+            approvals_needed=2,
         ),
         "toolreview": ToolReview.objects.create(
             tool=tool,

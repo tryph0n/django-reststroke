@@ -133,11 +133,12 @@ def tool_list(request: HttpRequest) -> HttpResponse:
 def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
     """List the calls to a tool, newest first, with who decided each.
 
-    A tool that does not exist and a tool whose calls the person may not decide
-    get the same not-found response. The page writes nothing. The decisions and
-    the audit entries of the page are loaded at once, and ``refusals_of()``
-    reads the lists of the agents for all the rows in one query, so the number
-    of queries does not grow with the number of rows.
+    A tool that does not exist and a tool whose calls the person may not decide get the
+    same not-found response. The page writes nothing. The decisions and the audit
+    entries of the page are loaded at once, and ``refusals_of()`` reads the lists of the
+    agents for all the rows in one query, and the lists of the persons who accepted in
+    one more when a row has ``no_right_to_decide``, so the number of queries does not
+    grow with the number of rows.
 
     Args:
         request: The request of a logged-in person. ``page`` gives the page of
@@ -149,7 +150,7 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
         return _not_found(request)
     calls = (
         Call.objects.filter(tool=tool)
-        .select_related("agent", "requester")
+        .select_related("agent", "requester", "tool")
         .prefetch_related(
             Prefetch(
                 "decisions", queryset=Decision.objects.select_related("decided_by")

@@ -33,7 +33,13 @@ from reststroke.models.rules import (
     RuleVersion,
     WaitingRuleText,
 )
-from reststroke.models.tools import KindOfWork, Tool, ToolMarkEntry, ToolReview
+from reststroke.models.tools import (
+    KindOfWork,
+    Tool,
+    ToolApprovalsEntry,
+    ToolMarkEntry,
+    ToolReview,
+)
 
 __all__ = [
     "Agent",
@@ -61,6 +67,7 @@ __all__ = [
     "TeamManager",
     "TeamManagerEntry",
     "Tool",
+    "ToolApprovalsEntry",
     "ToolMarkEntry",
     "ToolReview",
     "WaitingRuleText",

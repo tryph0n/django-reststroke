@@ -4,7 +4,7 @@ from django.db.models import ProtectedError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
-from tools import staff
+from tools import staff, tool_form_data
 
 from reststroke.models import Tool, ToolMarkEntry
 
@@ -29,12 +29,7 @@ def _url(action, *args):
 
 
 def _post(client, tool, mark, **changes):
-    data = {
-        "server": tool.server,
-        "name": tool.name,
-        "arguments": "{}",
-        **changes,
-    }
+    data = tool_form_data(**{"server": tool.server, "name": tool.name, **changes})
     if mark:
         data["sends_data_out"] = "on"
     return client.post(_url("change", tool.pk), data)
