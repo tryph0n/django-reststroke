@@ -6,7 +6,7 @@ from reststroke.calls.arrivals import (
     INACTIVE_REQUESTER,
     waiting_deadline,
 )
-from reststroke.calls.decisions import FINGERPRINT_MISMATCH
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH, approvals_of
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import (
     DECLARATION_CHANGED,
@@ -24,7 +24,9 @@ from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.declaration import check_arguments
 
 
-def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]]:
+def _rights_check(
+    call: Call, accepted: Decision, computed: str
+) -> tuple[str | None, list[str]]:
     """Return the code that bars the forward of the accepted call, and the facts.
 
     The checks run in this order: the list of the agent still names the
@@ -32,8 +34,8 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
     (``TOOL_REMOVED``), the arguments still match its declaration
     (``DECLARATION_CHANGED``), the requester is active (``INACTIVE_REQUESTER``),
     the requester of a call that is not above their rights can still make calls
-    to the tool (``REQUESTER_RIGHT_LOST``), the person who accepted can still
-    decide the call (``decision_refusal()``), a call that a rule accepted goes
+    to the tool (``REQUESTER_RIGHT_LOST``), each person who accepted can still
+    decide the call (``decision_refusal()``, in the order of their decisions), a call that a rule accepted goes
     to a tool that a person reviewed (``TOOL_TO_REVIEW``, #292), and last the
     requester can still see each target (``target_refusal()``). The list comes
     first, as at the arrival, so the answer for a requester whom the list no
@@ -52,7 +54,8 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
     When all the rights hold, the code is None and the list holds the facts
     that the audit keeps about them (#44): the fact of ``call_right_and_fact()``
     for the requester of a call that is not above their rights, the fact of
-    ``decision_fact()`` for the person who accepted, then the fact of
+    ``decision_fact()`` for each person who accepted, in the order of their
+    decisions, then the fact of
     ``target_fact()`` for the requester. The fact of the requester's right
     comes from the reads of the check of this right. When a right does not
     hold, the list is empty.
@@ -76,10 +79,11 @@ def _rights_check(call: Call, accepted: Decision) -> tuple[str | None, list[str]
             return REQUESTER_RIGHT_LOST, []
         facts.append(fact)
     if accepted.decided_by is not None:
-        refusal = decision_refusal(accepted.decided_by, call)
-        if refusal is not None:
-            return refusal, []
-        facts.append(decision_fact(accepted.decided_by, call))
+        for approval in approvals_of(call, computed).select_related("decided_by"):
+            refusal = decision_refusal(approval.decided_by, call)
+            if refusal is not None:
+                return refusal, []
+            facts.append(decision_fact(approval.decided_by, call))
     elif tool.to_review:
         return TOOL_TO_REVIEW, []
     refusal = target_refusal(requester, tool, call.arguments)
@@ -97,7 +101,7 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
     The call is read under a row lock, so of two forwards at the same time only
     one passes. An accepted call whose fingerprint, computed again, is the
     fingerprint of its last accepted decision has its rights checked again
-    (``_rights_check()``). It becomes FORWARDED when they hold, with one more
+    (``_rights_check()``), for each person who accepted with that fingerprint. It becomes FORWARDED when they hold, with one more
     audit entry for each fact that the check gives (#44), and REFUSED
     with an audit entry that has the reason code when they do not. No rule and
     no person decides this refusal, so it has no decision, as a refusal at
@@ -119,7 +123,7 @@ def forward_call(call_id: str) -> tuple[Call, bool]:
         computed = locked.compute_fingerprint()
         accepted = locked.decisions.filter(outcome=Decision.Outcome.ACCEPTED).last()
         if accepted is not None and accepted.fingerprint == computed:
-            code, facts = _rights_check(locked, accepted)
+            code, facts = _rights_check(locked, accepted, computed)
             if code is None:
                 new_status = CallStatus.FORWARDED
                 code = ""

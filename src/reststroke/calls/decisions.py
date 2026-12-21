@@ -2,6 +2,7 @@
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.db.models import QuerySet
 
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import decision_fact, decision_refusal
@@ -46,20 +47,23 @@ def acceptance_refusal(call: Call, computed: str) -> str | None:
     return None
 
 
-def approvers_of(call: Call, computed: str) -> set[int]:
-    """Return the ids of the persons whose acceptance counts for the call.
+def approvals_of(call: Call, computed: str) -> QuerySet[Decision]:
+    """Return the acceptances that count as approvals of the call, in order.
 
     An acceptance counts when a person made it and its fingerprint is the
     fingerprint ``computed`` from the call now: the acceptance of an earlier
     version of the call, or by a rule, counts for none.
     """
-    return set(
-        call.decisions.filter(
-            outcome=Decision.Outcome.ACCEPTED,
-            fingerprint=computed,
-            decided_by__isnull=False,
-        ).values_list("decided_by_id", flat=True)
+    return call.decisions.filter(
+        outcome=Decision.Outcome.ACCEPTED,
+        fingerprint=computed,
+        decided_by__isnull=False,
     )
+
+
+def approvers_of(call: Call, computed: str) -> set[int]:
+    """Return the ids of the persons whose acceptance counts for the call."""
+    return set(approvals_of(call, computed).values_list("decided_by_id", flat=True))
 
 
 class DecisionRefused(Exception):

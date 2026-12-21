@@ -5,7 +5,7 @@ from inbox_calls import accepted_by, waiting_again
 from inbox_helpers import arrive
 from race_threads import run_threads
 from requesters import make_known
-from tools import person, search_tool
+from tools import person, search_tool, superuser
 
 from reststroke import rights
 from reststroke.calls.decisions import (
@@ -15,7 +15,9 @@ from reststroke.calls.decisions import (
     DecisionRefused,
     decide,
 )
+from reststroke.calls.forwards import forward_call
 from reststroke.models import AuditEntry, Call, Decision
+from reststroke.rights import NO_RIGHT_TO_DECIDE, SUPERUSER_ONLY_DECISION
 from reststroke.signals import call_refused
 from reststroke.statuses import CallStatus
 
@@ -219,3 +221,38 @@ def test_two_acceptances_at_the_same_time_count_right(
     )
     assert accepting.count() == (0 if same_person else 1)
     assert not AuditEntry.objects.filter(call=call, reason_code=ALREADY_DECIDED)
+
+
+def test_the_forward_checks_each_person_who_accepted_and_keeps_a_fact_for_each(
+    tool,
+):
+    make_known(tool, call_right=False)
+    first, second = superuser("first"), superuser("second")
+    created = arrive()
+    Call.objects.filter(pk=created.pk).update(approvals_needed=2)
+    created.refresh_from_db()
+    act(created, first, ACCEPTED)
+    act(created, second, ACCEPTED)
+
+    forwarded, passed = forward_call(created.pk)
+
+    assert passed
+    assert forwarded.status == CallStatus.FORWARDED
+    facts = AuditEntry.objects.filter(
+        call=created, reason_code=SUPERUSER_ONLY_DECISION, actor=None
+    ).count()
+    assert facts == 2
+
+
+def test_the_forward_refuses_a_call_when_the_earlier_person_who_accepted_lost_the_right(
+    call, first, second
+):
+    act(call, first, ACCEPTED)
+    act(call, second, ACCEPTED)
+    first.groups.clear()
+
+    refused, passed = forward_call(call.pk)
+
+    assert not passed
+    assert refused.status == CallStatus.REFUSED
+    assert refused.audit_entries.last().reason_code == NO_RIGHT_TO_DECIDE

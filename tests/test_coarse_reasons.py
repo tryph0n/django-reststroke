@@ -266,3 +266,26 @@ def test_no_right_to_decide_follows_the_person_of_the_last_acceptance(gate, tool
         "first",
         "last",
     ]
+
+
+def test_no_right_to_decide_stays_only_while_the_list_names_each_person_who_accepted(
+    gate, tool
+):
+    make_requester(tool)
+    first, second = person("first", tool), person("second", tool)
+    _, call = arrive(gate)
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+    call.refresh_from_db()
+    accept(call, first)
+    accept(call, second)
+    DecisionRight.objects.filter(tool=tool).delete()
+    post_forward(call.pk, gate)
+    Agent.objects.get().requesters.add(first, second)
+
+    answers = leave_and_come_back(gate, call, first)
+
+    assert answers == [
+        refused_body(call, "no_right_to_decide"),
+        refused_body(call, NOT_ALLOWED),
+        refused_body(call, "no_right_to_decide"),
+    ]
