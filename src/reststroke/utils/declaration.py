@@ -37,7 +37,7 @@ from collections.abc import Mapping
 from django.utils.translation import gettext as _
 
 from reststroke.utils import characters
-from reststroke.utils.text import has_unstorable
+from reststroke.utils.text import has_unstorable, iter_texts
 
 # A required argument is absent from the call.
 MISSING_ARGUMENT = "missing_argument"
@@ -171,26 +171,15 @@ def _text_rules(declared: Mapping[str, object]) -> tuple[int | None, dict] | Non
 
 
 def _check_texts(rules: tuple[int | None, dict], value: object) -> str | None:
-    """Check each text of a value: the value itself, or each string and key inside it.
-
-    The walk uses a stack, so a deep nesting cannot exhaust the recursion limit.
-    """
+    """Check each text of a value, and return the code of the first bad one."""
     max_length, flags = rules
-    stack = [value]
-    while stack:
-        current = stack.pop()
-        if isinstance(current, str):
-            if max_length is not None and len(current) > max_length:
-                return TEXT_TOO_LONG
-            for character in current:
-                kind = characters.kind_of(character)
-                if kind is not None and not flags[kind]:
-                    return CHARACTER_NOT_ALLOWED
-        elif isinstance(current, dict):
-            for key, item in current.items():
-                stack.extend((key, item))
-        elif isinstance(current, list | tuple):
-            stack.extend(current)
+    for text in iter_texts(value):
+        if max_length is not None and len(text) > max_length:
+            return TEXT_TOO_LONG
+        for character in text:
+            kind = characters.kind_of(character)
+            if kind is not None and not flags[kind]:
+                return CHARACTER_NOT_ALLOWED
     return None
 
 

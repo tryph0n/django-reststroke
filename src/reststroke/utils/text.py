@@ -6,6 +6,7 @@ is stored with a visible mark in place of the character when it is another text.
 """
 
 import re
+from collections.abc import Iterator
 
 # The mark of U+0000: the symbol for null.
 NULL_MARK = "␀"
@@ -15,24 +16,34 @@ SURROGATE_MARK = "�"
 _UNSTORABLE = re.compile(f"[{chr(0)}{chr(0xD800)}-{chr(0xDFFF)}]")
 
 
-def has_unstorable(value: object) -> bool:
-    """Return True when a text, or a text inside a mapping or a list, is unstorable.
+def iter_texts(value: object) -> Iterator[str]:
+    """Yield each text of a value: the value itself, or each string and key inside it.
 
-    A key of a mapping counts as a text. Other values hold no text. The walk uses
-    a stack, so a deep nesting cannot exhaust the recursion limit.
+    A key of a mapping counts as a text. Other values hold no text. The parts
+    come from a stack, the part added last first, so the order is fixed, and a
+    deep nesting cannot exhaust the recursion limit.
+
+    Args:
+        value: A text, a mapping, a list, a tuple, or any other value.
+
+    Yields:
+        Each text of the value.
     """
     stack = [value]
     while stack:
         current = stack.pop()
         if isinstance(current, str):
-            if _UNSTORABLE.search(current) is not None:
-                return True
+            yield current
         elif isinstance(current, dict):
             for key, item in current.items():
                 stack.extend((key, item))
         elif isinstance(current, list | tuple):
             stack.extend(current)
-    return False
+
+
+def has_unstorable(value: object) -> bool:
+    """Return True when a text, or a text inside a mapping or a list, is unstorable."""
+    return any(_UNSTORABLE.search(text) is not None for text in iter_texts(value))
 
 
 def visible_text(text: str) -> str:

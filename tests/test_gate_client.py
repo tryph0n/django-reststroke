@@ -164,7 +164,7 @@ def test_the_body_carries_every_field(stub):
 def test_the_gate_imports_no_django():
     code = (
         "import sys\n"
-        "import reststroke.gate.config, reststroke.gate.client\n"
+        "import reststroke.gate.config, reststroke.gate.client, reststroke.gate.server\n"
         "assert not [m for m in sys.modules if m.split('.')[0] == 'django'], 'django'\n"
     )
     result = subprocess.run(
