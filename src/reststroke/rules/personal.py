@@ -15,7 +15,9 @@ def offers_personal_rule(person: AbstractUser, call: Call) -> bool:
     The person must be the requester of the call, the call must be within their
     rights and the tool must not reserve own calls to a right that they lack
     (``decision_refusal()`` gives None), and the tool must not be marked "sends
-    data out", which no "accept" rule may cover. The database is read at each
+    data out", which no "accept" rule may cover, nor need more than one approval
+    (#599): a rule is not a person, so the rule would never accept a call to it.
+    The database is read at each
     call: no cache.
 
     Args:
@@ -28,6 +30,7 @@ def offers_personal_rule(person: AbstractUser, call: Call) -> bool:
         and call.requester_id == person.pk
         and decision_refusal(person, call) is None
         and not tool.sends_data_out
+        and tool.approvals_needed == 1
     )
 
 

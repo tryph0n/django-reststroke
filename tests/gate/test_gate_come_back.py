@@ -387,7 +387,7 @@ COME_BACK_FAILURES = {
 }
 
 
-def test_a_come_back_with_reststroke_stopped_or_late_keeps_the_handle(stub, docs, web):
+def test_a_come_back_with_reststroke_late_keeps_the_handle(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, PENDING)
     session = Session(make_config(stub.url, docs, web, time_limit=0.5))
 

@@ -116,6 +116,12 @@ class Call(_StatusModel):
     # cover it: a call that got its reminder is accepted with the fingerprint
     # that the person saw.
     reminded_at = models.DateTimeField(_("reminded at"), null=True, blank=True)
+    # The number of distinct persons who must accept the call (#358). The arrival
+    # copies the number of the tool (#599). The fingerprint
+    # does not cover it, for the reason given for ``requester_proof``.
+    approvals_needed = models.PositiveSmallIntegerField(
+        _("approvals needed"), default=1
+    )
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
@@ -123,12 +129,32 @@ class Call(_StatusModel):
     transitions = CALL_TRANSITIONS
 
     class Meta:
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(approvals_needed__gte=1),
+                name="reststroke_call_approvals_needed_at_least_one",
+            ),
+        )
         ordering = ("created_at", "pk")
         verbose_name = _("call")
         verbose_name_plural = _("calls")
 
     def __str__(self) -> str:
         return f"{self.server_name}/{self.tool_name} #{self.pk}"
+
+    @property
+    def required_approvals(self) -> int:
+        """Return the number of distinct persons who must accept the call now.
+
+        It is the larger of the number that the call got at its arrival and the
+        number of its tool now (#599), so a raise of the tool also covers the
+        calls that wait, and a drop does not lower them. A call whose tool is
+        gone keeps its own number. It reads ``tool``: a list of calls loads it
+        with ``select_related("tool")``.
+        """
+        if self.tool is None:
+            return self.approvals_needed
+        return max(self.approvals_needed, self.tool.approvals_needed)
 
     def compute_fingerprint(self) -> str:
         """Return the fingerprint of the stored values that the person sees."""
@@ -150,19 +176,22 @@ class Call(_StatusModel):
         fingerprint: str,
         reason_code: str = "",
         actor: Any = None,
+        person: Any = None,
         also: Iterable[str] = (),
     ) -> None:
         """Set the status, save the call and write the audit entry of the change.
 
-        The entry holds the old and the new status, the reason code, the actor
-        and ``fingerprint``, which the caller computed under its row lock. The
-        save writes ``also`` with the status, for a caller that changes other
-        fields in the same step. The caller keeps its transaction and its lock,
-        so the entry and the status change stay or go together.
+        The entry holds the old and the new status, the reason code, the actor,
+        the person whom the reason code is about (#667) and ``fingerprint``,
+        which the caller computed under its row lock. The save writes ``also``
+        with the status, for a caller that changes other fields in the same
+        step. The caller keeps its transaction and its lock, so the entry and
+        the status change stay or go together.
         """
         AuditEntry.objects.create(
             call=self,
             actor=actor,
+            person=person,
             old_status=self.status,
             new_status=new_status,
             reason_code=reason_code,
@@ -239,6 +268,14 @@ class AuditEntry(_AppendOnlyModel):
     call, or the sight of its targets), or that the requester had the right to
     make the call only from the right to decide (``reststroke.rights``).
 
+    ``person`` names the person whom the check of the right to decide is about:
+    the entries with ``NO_RIGHT_TO_DECIDE``, ``OWN_CALL_ABOVE_RIGHTS``,
+    ``OWN_CALL_RESERVED`` and ``SUPERUSER_ONLY_DECISION``, at the decision and at
+    the forward (#667). It is empty on the other entries, and on those written
+    before the field existed. At the forward ``actor`` stays empty, because
+    reststroke acts there; with several approvals, ``person`` says which person
+    the entry is about.
+
     Entries are only added: the model refuses a change and a deletion.
     An entry cites a call and a user by reference and copies no
     content. PROTECT keeps the entries when a call or a user is deleted.
@@ -287,6 +324,17 @@ class AuditEntry(_AppendOnlyModel):
         blank=True,
         related_name="reststroke_audit_entries",
         verbose_name=_("actor"),
+    )
+    # The person whom the check of the right to decide is about (#667), as
+    # ``person`` of the other records. Empty on every other entry. ``actor`` stays
+    # empty at the forward: reststroke acts there.
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reststroke_audit_entries_as_person",
+        verbose_name=_("person"),
     )
     rule = models.CharField(_("rule"), max_length=255, blank=True)
     # The version of the rule that decided or observed the call (#194), None when no version is known.

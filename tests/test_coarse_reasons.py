@@ -1,6 +1,6 @@
 import pytest
 from agents import make_agent
-from arrival_requests import arrival_answer, change_arguments, get_answer, post_forward
+from arrival_requests import arrival_answer, get_answer, post_forward
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from requesters import make_requester
@@ -243,26 +243,25 @@ def test_no_right_to_decide_stays_when_only_the_requester_leaves_the_list(gate, 
     assert get_answer(call.pk, gate).json() == refused_body(call, "no_right_to_decide")
 
 
-def test_no_right_to_decide_follows_the_person_of_the_last_acceptance(gate, tool):
+@pytest.mark.parametrize("leaves", ["first", "last"])
+def test_no_right_to_decide_stays_only_while_the_list_names_each_person_who_accepted(
+    gate, tool, leaves
+):
     make_requester(tool)
-    first, last = person("first", tool), person("last", tool)
+    people = {"first": person("first", tool), "last": person("last", tool)}
     _, call = arrive(gate)
-    accept(call, first)
-    arguments = call.arguments
-    change_arguments(call)
-    assert post_forward(call.pk, gate).json()["answer"] == "pending"
-    change_arguments(call, arguments)
-    accept(call, last)
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+    call.refresh_from_db()
+    accept(call, people["first"])
+    accept(call, people["last"])
     DecisionRight.objects.filter(tool=tool).delete()
     post_forward(call.pk, gate)
 
-    Agent.objects.get().requesters.remove(last)
+    answers = leave_and_come_back(gate, call, people[leaves])
 
-    assert get_answer(call.pk, gate).json() == refused_body(call, NOT_ALLOWED)
-    assert call.audit_entries.order_by("pk").last().reason_code == "no_right_to_decide"
-    assert [
-        d.decided_by.get_username() for d in call.decisions.select_related("decided_by")
-    ] == [
-        "first",
-        "last",
+    assert answers == [
+        refused_body(call, "no_right_to_decide"),
+        refused_body(call, NOT_ALLOWED),
+        refused_body(call, "no_right_to_decide"),
     ]
+    assert call.audit_entries.order_by("pk").last().reason_code == "no_right_to_decide"

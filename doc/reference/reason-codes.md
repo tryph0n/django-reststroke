@@ -16,6 +16,7 @@ The labels are the English texts of `REASON_LABELS` in `src/reststroke/pages/rea
 | `rule_evaluation_failed` | A rule could not compare its argument | `RULE_EVALUATION_FAILED` |
 | `sends_data_out` | The tool sends data out | `SENDS_DATA_OUT` |
 | `tool_to_review` | No person reviewed the current definition of the tool | `TOOL_TO_REVIEW` |
+| `several_approvals` | The tool needs the approval of several persons | `SEVERAL_APPROVALS` |
 | `daily_budget_used_up` | The daily budget of a rule is used up | `DAILY_BUDGET_USED_UP` |
 | `observed_accept` | A rule in observation would have accepted the call | `OBSERVED_ACCEPT` |
 | `observed_refuse` | A rule in observation would have refused the call | `OBSERVED_REFUSE` |
@@ -32,6 +33,8 @@ The four `observed_` codes are the effect that a rule in observation alone would
 |---|---|---|
 | `refused_by_person` | Refused by a person | `REFUSED_BY_PERSON` |
 | `already_decided` | The call was already decided | `ALREADY_DECIDED` |
+| `already_approved` | The person already accepted the call | `ALREADY_APPROVED` |
+| `approval_recorded` | An acceptance before the last one: the call keeps waiting | `APPROVAL_RECORDED` |
 | `fingerprint_mismatch` | The call changed since it was read or accepted | `FINGERPRINT_MISMATCH` |
 | `deadline_passed` | The deadline of the call has passed | `DEADLINE_PASSED` |
 
@@ -84,6 +87,8 @@ The four `observed_` codes are the effect that a rule in observation alone would
 ## The facts that an audit entry keeps
 
 `src/reststroke/rights.py`. These codes are facts, not refusals: the rights and the superuser status of a user can change later, so the entry keeps what gave the right at the time of the step.
+
+The entry of `superuser_only_decision` names the person whom it is about in the field `person` (#667), at the decision and at the forward, and its actor is empty at the forward. The other three facts are about the requester, which the field `requester` of the entry already names, so they leave `person` empty. The refusals `no_right_to_decide`, `own_call_above_rights` and `own_call_reserved` name their person the same way.
 
 | Code | Label | Constant |
 |---|---|---|

@@ -76,7 +76,9 @@ def test_a_changed_choice_counts_at_the_next_call_and_the_order_is_kept():
 NOT_A_REFUSAL = {
     "above_rights",
     "agent_without_right",
+    "already_approved",
     "already_decided",
+    "approval_recorded",
     "call_right_from_decision_right",
     "daily_budget_used_up",
     "fingerprint_mismatch",

@@ -1,7 +1,10 @@
 """The decision of a person on a call that waits."""
 
+from collections.abc import Iterable, Mapping
+
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.db.models import Q, QuerySet
 
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import decision_fact, decision_refusal
@@ -15,6 +18,12 @@ ALREADY_DECIDED = "already_decided"
 # The fingerprint sent differs from the stored call, or the stored call differs
 # from the call that arrived and an acceptance is asked.
 FINGERPRINT_MISMATCH = "fingerprint_mismatch"
+
+# The person already accepted the call, which needs the acceptance of several
+# distinct persons: a second acceptance by one person is no second check.
+ALREADY_APPROVED = "already_approved"
+# The audit entry of an acceptance before the last one: the call stays waiting.
+APPROVAL_RECORDED = "approval_recorded"
 
 # The code that the signal ``call_refused`` gives for a refusal by a person. The
 # decision keeps the text of the person, which no signal gives (#501).
@@ -38,6 +47,111 @@ def acceptance_refusal(call: Call, computed: str) -> str | None:
     if call.deadline_passed():
         return DEADLINE_PASSED
     return None
+
+
+def approval_filter(fingerprint: str) -> Q:
+    """Return the condition that makes an acceptance count as an approval.
+
+    ``is_approval()`` is the same condition for a decision in memory.
+
+    An acceptance counts when a person made it and its fingerprint is
+    ``fingerprint``, the one of the call now: the acceptance of an earlier
+    version of the call, or by a rule, counts for none. This is the one
+    definition: the decision, the forward and the answer to the agent all use
+    it, so they read the same persons.
+    """
+    return Q(
+        outcome=Decision.Outcome.ACCEPTED,
+        fingerprint=fingerprint,
+        decided_by__isnull=False,
+    )
+
+
+def is_approval(decision: Decision, fingerprint: str) -> bool:
+    """Return whether the acceptance counts as an approval, in memory.
+
+    It is the Python form of ``approval_filter()``, for decisions that a page
+    already loaded: the same three conditions, so the two read the same
+    persons.
+    """
+    return (
+        decision.outcome == Decision.Outcome.ACCEPTED
+        and decision.fingerprint == fingerprint
+        and decision.decided_by_id is not None
+    )
+
+
+def approvals_of(call: Call, fingerprint: str) -> QuerySet[Decision]:
+    """Return the acceptances that count as approvals of the call, in order."""
+    return call.decisions.filter(approval_filter(fingerprint))
+
+
+def approvals_of_calls(fingerprints: Mapping[int, str]) -> QuerySet[Decision]:
+    """Return the approvals of several calls, each with its own fingerprint.
+
+    One queryset reads them all: for each call, the decisions of
+    ``approval_filter()`` with the fingerprint that ``fingerprints`` gives it.
+
+    Args:
+        fingerprints: The fingerprint to use for each call, by call pk. With
+            no call, the result is empty.
+    """
+    wanted = Q()
+    for pk, fingerprint in fingerprints.items():
+        wanted |= Q(call_id=pk) & approval_filter(fingerprint)
+    if not wanted:
+        return Decision.objects.none()
+    return Decision.objects.filter(wanted)
+
+
+def approvers_of(call: Call, fingerprint: str) -> set[int]:
+    """Return the ids of the persons whose acceptance counts for the call."""
+    return set(approvals_of(call, fingerprint).values_list("decided_by_id", flat=True))
+
+
+def approved_by(user: AbstractUser, calls: Iterable[Call]) -> set[int]:
+    """Return the pks of the calls that wait for more acceptances after the user's.
+
+    A call is in the set when it needs several approvals and the user holds one
+    of them with the fingerprint that the call has now (``approval_filter()``),
+    so the user cannot accept it again. One query reads all the calls. A call
+    that needs one approval is never in the set: it is decided with its first
+    acceptance.
+
+    Args:
+        user: The person.
+        calls: The pending calls to look at.
+    """
+    fingerprints = {
+        call.pk: call.compute_fingerprint()
+        for call in calls
+        if call.required_approvals > 1
+    }
+    return set(
+        approvals_of_calls(fingerprints)
+        .filter(decided_by=user)
+        .values_list("call_id", flat=True)
+    )
+
+
+def acceptance_blocker(call: Call, user: AbstractUser, computed: str) -> str | None:
+    """Return the code of why the user cannot accept the pending call now, or None.
+
+    It is ``acceptance_refusal()`` (the call changed, or its deadline passed),
+    else ``ALREADY_APPROVED`` for a user who holds one of the approvals of a
+    call that needs several. The user can still refuse the call. The pages use
+    it to offer or hide the acceptance; ``decide()`` checks the same two things
+    under its row lock.
+
+    Args:
+        call: The pending call.
+        user: The person who reads the page.
+        computed: The fingerprint of the call, computed now.
+    """
+    code = acceptance_refusal(call, computed)
+    if code is None and call.pk in approved_by(user, [call]):
+        return ALREADY_APPROVED
+    return code
 
 
 class DecisionRefused(Exception):
@@ -69,13 +183,23 @@ def decide(
     lack (#179); ``decision_refusal()`` gives the code. The status change, the
     decision and its audit entry are in one transaction (#18). A decision that
     only the superuser status allowed gets a second entry in it, with the code
-    of ``decision_fact()`` (#44).
+    of ``decision_fact()`` (#44). A refused attempt whose code comes from
+    ``decision_refusal()``, and the entry of ``decision_fact()``, name the user
+    in ``person`` (#667).
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal
     the fingerprint computed again from the locked call; an acceptance also
     needs the stored call to have the fingerprint of its arrival, because the
     gate forwards the call that it holds. An acceptance stores the fingerprint
     in its decision; every audit entry carries the computed fingerprint.
+
+    A call that needs several approvals (``Call.required_approvals``) stays waiting
+    after an acceptance before the last one: the acceptance writes its decision
+    and an audit entry with ``APPROVAL_RECORDED``, and the call keeps its status.
+    The acceptance that makes the number of approvers reach the number needed
+    accepts the call. A person who already accepted gets ``ALREADY_APPROVED``
+    when they accept again, after the checks above; they can still refuse. A
+    refusal refuses the call, also after acceptances.
 
     A refused decision writes an audit entry with a reason code, then raises
     ``DecisionRefused``. A caller that runs inside its own transaction catches
@@ -90,7 +214,8 @@ def decide(
     decision has the attribute ``personal_rule``: the rule that this call made
     or found, or None when it made none, so that a page says what happened.
     """
-    new_status = _STATUS_OF_OUTCOME[outcome]
+    accepting = outcome == Decision.Outcome.ACCEPTED
+    approvers: set[int] = set()
     with transaction.atomic():
         locked = Call.objects.select_for_update().get(pk=call.pk)
         computed = locked.compute_fingerprint()
@@ -101,13 +226,24 @@ def decide(
             code = ALREADY_DECIDED
         elif fingerprint != computed:
             code = FINGERPRINT_MISMATCH
-        elif (
-            outcome == Decision.Outcome.ACCEPTED
-            and (acceptance := acceptance_refusal(locked, computed)) is not None
-        ):
+        elif accepting and (acceptance := acceptance_refusal(locked, computed)):
             code = acceptance
+        elif accepting and user.pk in (approvers := approvers_of(locked, computed)):
+            code = ALREADY_APPROVED
         else:
-            locked.move_to(new_status, fingerprint=computed, actor=user)
+            new_status = _STATUS_OF_OUTCOME[outcome]
+            if accepting and len(approvers) + 1 < locked.required_approvals:
+                new_status = CallStatus.PENDING
+                AuditEntry.objects.create(
+                    call=locked,
+                    actor=user,
+                    old_status=new_status,
+                    new_status=new_status,
+                    reason_code=APPROVAL_RECORDED,
+                    fingerprint=computed,
+                )
+            else:
+                locked.move_to(new_status, fingerprint=computed, actor=user)
             if new_status == CallStatus.REFUSED:
                 send_call_refused(locked, REFUSED_BY_PERSON)
             decision = Decision.objects.create(
@@ -115,29 +251,27 @@ def decide(
                 outcome=outcome,
                 decided_by=user,
                 reason=reason,
-                fingerprint=computed if outcome == Decision.Outcome.ACCEPTED else "",
+                fingerprint=computed if accepting else "",
             )
             fact = decision_fact(user, locked)
             if fact is not None:
                 AuditEntry.objects.create(
                     call=locked,
                     actor=user,
+                    person=user,
                     old_status=new_status,
                     new_status=new_status,
                     reason_code=fact,
                     fingerprint=computed,
                 )
             decision.personal_rule = None
-            if (
-                personal_rule
-                and outcome == Decision.Outcome.ACCEPTED
-                and offers_personal_rule(user, locked)
-            ):
+            if personal_rule and accepting and offers_personal_rule(user, locked):
                 decision.personal_rule = make_personal_rule(user, locked.tool)
             return decision
         AuditEntry.objects.create(
             call=locked,
             actor=user,
+            person=user if refusal is not None else None,
             old_status=locked.status,
             new_status=locked.status,
             reason_code=code,

@@ -14,6 +14,8 @@ The list groups the calls by kind of work, with "No kind" first, and the oldest 
 - `deadline`, with the time left;
 - `mark`: "Above the rights of the requester" ("Au-delà des droits du demandeur") when the requester has no right to make this call; who may decide it is in [Give the rights](add-a-tool.md#6-give-the-rights).
 
+A call that needs several approvals (its own number or the number of its tool, the larger) waits for each acceptance. When you accepted such a call and it still waits for others, it leaves your list: you cannot accept it again, and your page of the call stays open for the refusal (see step 3).
+
 The list shows the calls as they were when the page loaded. A call that another person decides, or that expires, says so when you open it.
 
 ## 2. Read the call
@@ -21,13 +23,14 @@ The list shows the calls as they were when the page loaded. A call that another 
 Open a call with its number. The title gives the tool and the status, and the line under it gives the agent, the requester, whether the requester is "named by the agent" ("nommé par l’agent") or "proven by a sign-in" ("prouvé par une connexion"), and the time of arrival. The page has the sections below, in this order. Read them all before you decide: the agent wrote much of the page, and no text that it wrote is verified.
 
 1. Alerts at the top, when they apply: "Marked "sends data out"", a call above the rights of its requester, and "Outside the tool list of the agent".
-2. "Why the call waits" ("Pourquoi l’appel attend"), when it applies: the rule that asked a person, or that would have accepted but could not, or the fact that no rule decides. A link "Open rule ..." opens the rule when you may read it.
-3. "Compare the request and the call" ("Comparez la demande et l’appel"): on the left, "Message of the requester, sent by the agent", tagged "Not verified"; on the right, "Call of the agent" with the arguments, tagged "What goes out if you accept" when it applies. Compare the two: the message is what the requester asked, and the arguments are what the agent will send. The folded block "Arguments as indented JSON" shows the same arguments as JSON.
-4. "Earlier calls in this session": the calls that the same agent sent under the same session reference, with `time`, `tool`, `status` and `decided by`. A call that you may not see shows as "A call that you may not see."
-5. "Text of the agent": the `justification` and the `evidence`, tagged "Written by the agent · not verified" ("Écrit par l’agent · non vérifié"). The agent claims them; they can be false or empty.
-6. "The agent and who may decide": the purpose of the agent, its contact group, the two texts "what to check" for the tool and for the kind of work, the tool list of the agent, and the groups that may decide. The texts tagged "Written by an administrator" come from your administrators.
-7. "Details of the call": the number, the agent, the session, the origin reference, the kind, and the other fields of the call.
-8. "Earlier refusals of this tool in this session", when there are some, with the reason of each. The reasons that are codes show as their label: see [Reason codes](../reference/reason-codes.md).
+2. "Approvals" ("Approbations"), only for a call that waits and needs more than one (the admin page of the call says the same): "Approvals: 1 of 2" ("Approbations : 1 sur 2") says how many persons accepted the call and how many it needs, and "Accepted by: ..." ("Accepté par : ...") names them, with "(you)" after your own name.
+3. "Why the call waits" ("Pourquoi l’appel attend"), when it applies: the rule that asked a person, or that would have accepted but could not, or the fact that no rule decides. A link "Open rule ..." opens the rule when you may read it.
+4. "Compare the request and the call" ("Comparez la demande et l’appel"): on the left, "Message of the requester, sent by the agent", tagged "Not verified"; on the right, "Call of the agent" with the arguments, tagged "What goes out if you accept" when it applies. Compare the two: the message is what the requester asked, and the arguments are what the agent will send. The folded block "Arguments as indented JSON" shows the same arguments as JSON.
+5. "Earlier calls in this session": the calls that the same agent sent under the same session reference, with `time`, `tool`, `status` and `decided by`. A call that you may not see shows as "A call that you may not see."
+6. "Text of the agent": the `justification` and the `evidence`, tagged "Written by the agent · not verified" ("Écrit par l’agent · non vérifié"). The agent claims them; they can be false or empty.
+7. "The agent and who may decide": the purpose of the agent, its contact group, the two texts "what to check" for the tool and for the kind of work, the tool list of the agent, and the groups that may decide. The texts tagged "Written by an administrator" come from your administrators.
+8. "Details of the call": the number, the agent, the session, the origin reference, the kind, and the other fields of the call.
+9. "Earlier refusals of this tool in this session", when there are some, with the reason of each. The reasons that are codes show as their label: see [Reason codes](../reference/reason-codes.md).
 
 The arguments are the exact call that goes out. reststroke keeps a fingerprint of what the page showed ([The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once)); a decision carries it.
 
@@ -43,16 +46,17 @@ A call that waits can show no accept button. The page then gives the reason in i
 
 - the call changed since it arrived (its fingerprint no longer matches): "This call changed since it arrived: it cannot be accepted, only refused." Read it again before you refuse it;
 - the deadline has passed: "The deadline of this call has passed: it cannot be accepted, only refused."
+- you already accepted a call that needs several approvals: "You already accepted this call: it waits for the acceptance of other persons." You can still refuse it. The admin page of the call shows the refusal link only, too.
 
 A call that no longer waits (another person decided it, or it expired) shows no form: "This call does not wait for a decision any more."
 
 A page that says "The decision came without the fingerprint of the call" asks you to open the call again, then decide. When you may not decide the call, the page answers as if the call did not exist (404), so it does not show that the call exists.
 
-When you open a call that no longer waits (also one that you just decided), the box shows the status, and for a refusal the box "Reason sent back to the agent" ("Motif renvoyé à l’agent"). A call that a rule or a person closed also shows the stamp "Accepted" or "Refused" ("Accepté", "Refusé"), who decided and when. An expired call, and a call refused at the arrival or before the forward, show no stamp, no person and no time: only the status and the reason. A refusal by a rule or at the arrival shows the label of its code, not a text that a person wrote.
+When you open a call that no longer waits (also one that you just decided), the box shows the status, and for a refusal the box "Reason sent back to the agent" ("Motif renvoyé à l’agent"). A call that a rule or a person closed also shows the stamp "Accepted" or "Refused" ("Accepté", "Refusé"), who decided and when; an accepted call that needed several approvals names each person who accepted it. An expired call, and a call refused at the arrival or before the forward, show no stamp, no person and no time: only the status and the reason. A refusal by a rule or at the arrival shows the label of its code, not a text that a person wrote.
 
 ## 4. Do not ask me again
 
-When you decide a call of your own, within your rights, to a tool that is not marked "sends data out", the accept form can offer a box "Do not ask me again for this tool" ("Ne plus me demander pour cet outil"). It is never ticked in advance. Ticked, your accept also makes a personal rule that accepts your later calls to this tool. The rule acts only after a second person activates it: until then your calls wait. After the accept, the page tells you so in a second message, which starts with "The personal rule is made."
+When you decide a call of your own, within your rights, to a tool that is not marked "sends data out" and needs one approval, the accept form can offer a box "Do not ask me again for this tool" ("Ne plus me demander pour cet outil"). It is never ticked in advance. Ticked, your accept also makes a personal rule that accepts your later calls to this tool. The rule acts only after a second person activates it: until then your calls wait. After the accept, the page tells you so in a second message, which starts with "The personal rule is made."
 
 The tab "My rules" ("Mes règles") lists your personal rules with their state, "Waits for activation" ("Attend l’activation") or "In force" ("En vigueur"), and a button "Remove the rule" ("Supprimer la règle"). After the removal, your next calls to the tool wait for a person again. The rules of the other kinds are written in the admin: see [Add a tool, step 7](add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person). Tick the box only if you will accept every later call to the tool unread.
 
