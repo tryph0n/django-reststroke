@@ -172,7 +172,7 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_at_entry(admin_client, 
 
     content = page(admin_client, PAGE, refused.pk).content.decode()
 
-    label = escape("Un argument n'est pas déclaré par l'outil")
+    label = escape("Un argument n’est pas déclaré par l’outil")
     assert f'<span title="unexpected_argument">{label}</span>' in content
 
 

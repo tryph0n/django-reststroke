@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from reststroke.models import AuditEntry
 
-REFUSED_MESSAGE = "L'appel est refusé."
+REFUSED_MESSAGE = "L’appel est refusé."
 
 
 def arrive(answer="pending", **changes):

@@ -410,7 +410,7 @@ def waiting_again_after_an_acceptance(known, tool, decider):
     return call
 
 
-WAIT_HEADING = "Pourquoi l'appel attend"
+WAIT_HEADING = "Pourquoi l’appel attend"
 ACCEPT_TAG = "Ce qui part si vous acceptez"
 
 

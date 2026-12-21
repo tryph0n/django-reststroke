@@ -18,7 +18,7 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 TEXTS = {
-    Call.RequesterProof.NAMED: "nommé par l'agent",
+    Call.RequesterProof.NAMED: "nommé par l’agent",
     Call.RequesterProof.PROVEN: "prouvé par une connexion",
 }
 
