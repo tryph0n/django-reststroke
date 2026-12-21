@@ -4,7 +4,14 @@ import pytest
 from arrival_requests import arrived_call
 from django.urls import reverse
 from requesters import make_known
-from tools import client_of, reviewed_tool, search_tool, staff, superuser
+from tools import (
+    client_of,
+    reviewed_tool,
+    search_tool,
+    staff,
+    superuser,
+    tool_form_data,
+)
 
 from reststroke.models import Call, KindOfWork, Tool, ToolMarkEntry
 from reststroke.pages.decision_view import build_decision_view
@@ -97,7 +104,7 @@ def test_a_call_whose_tool_was_removed_has_no_text_of_the_tool_and_keeps_its_kin
 
 
 def tool_form(tool, **fields):
-    return {"arguments": "{}", "sends_data_out": "", **fields}
+    return tool_form_data(sends_data_out="", **fields)
 
 
 def test_a_writer_changes_the_text_of_a_reviewed_tool_and_it_stays_reviewed(client):

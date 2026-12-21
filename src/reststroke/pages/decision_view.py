@@ -1,5 +1,6 @@
 import json
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from django import forms
@@ -10,13 +11,14 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusals_of
-from reststroke.calls.decisions import FINGERPRINT_MISMATCH
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, DecisionRight
 from reststroke.rights import call_visibility
 from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
+    SEVERAL_APPROVALS,
     TOOL_TO_REVIEW,
 )
 from reststroke.statuses import CallStatus
@@ -41,6 +43,10 @@ _WAIT_TEXTS = {
     TOOL_TO_REVIEW: _(
         "Rule %(rule)s accepts this call, but no person reviewed the current "
         "definition of its tool, so a person decides."
+    ),
+    SEVERAL_APPROVALS: _(
+        "Rule %(rule)s accepts this call, but its tool needs the approval of "
+        "several persons, so persons decide."
     ),
     FINGERPRINT_MISMATCH: _(
         "The call changed after it was accepted, so it waits again."
@@ -105,7 +111,7 @@ class EarlierCall:
             call.
         status: The label of the status of the call.
         decided_by: Who decided, when the last decision gave the status of the
-            call, else "" (see ``decided_by_text``).
+            call, else "" (see ``deciders_text``).
         requester: The requester, only when it differs from that of the viewed
             call, else "".
     """
@@ -172,6 +178,12 @@ class DecisionView:
             call to the same tool in the same session, newest first. The
             reason is the one that the agent received with "no": the text of a
             person or of a rule, or else a code, as the gate gets it.
+        approvals_needed: The number of approvals that the call needs when it
+            is pending and needs more than one, else 0 (the page then shows
+            nothing about approvals).
+        approvers: The persons who accepted the pending call with its current
+            fingerprint, in the order of their acceptance, the reader's own
+            name followed by "(you)"; empty when ``approvals_needed`` is 0.
 
     Each text has its hidden characters shown as visible escapes, and keeps its
     line feeds.
@@ -200,6 +212,8 @@ class DecisionView:
     tool_removed: bool
     deciding_groups: list[str]
     earlier_refusals: list[tuple[str, str]]
+    approvals_needed: int = 0
+    approvers: list[str] = field(default_factory=list)
 
 
 def _waiting_entry(call: Call) -> AuditEntry | None:
@@ -338,8 +352,9 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     that the page shows, then the pk of the call, newest first. The reason is
     the one that the gate gets (``refusals_of()``). It runs three queries, then
     what ``call_visibility`` reads once, then one query for the lists of the
-    agents when a refusal has a code about a person, whatever the number of
-    refusals.
+    agents when a refusal has a code about a person, and one more for the lists
+    of the persons who accepted when a refusal has ``no_right_to_decide``,
+    whatever the number of refusals.
     """
     calls = (
         Call.objects.filter(
@@ -391,6 +406,35 @@ def closing_decision(call: Call) -> Decision | None:
     if last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status):
         return last
     return None
+
+
+def deciders_text(call: Call, user: AbstractUser | None) -> str:
+    """Return who closed the call, as the pages say it: "" when nobody did.
+
+    It is ``decided_by_text()`` of the closing decision. An accepted or
+    forwarded call that a person closed names each person who accepted it with
+    the fingerprint of the closing acceptance (``is_approval()`` reads the same
+    persons as ``approval_filter()``), in the order of their acceptance, apart
+    by commas: one name for a call that needed one approval. It does not read
+    the number of approvals, which a superuser can lower after the call closed
+    (#599).
+
+    Args:
+        call: The call, with its ``decisions`` and their ``decided_by``
+            readable.
+        user: The reader, whose own name is followed by "(you)"; None for the
+            plain user name.
+    """
+    closing = closing_decision(call)
+    if closing is None:
+        return ""
+    if (
+        closing.outcome == Decision.Outcome.ACCEPTED
+        and closing.decided_by_id is not None
+    ):
+        names = _approver_names(call.decisions.all(), closing.fingerprint, user)
+        return ", ".join(names)
+    return decided_by_text(closing, user)
 
 
 def rule_text(rule: str, version: int | None) -> str:
@@ -482,16 +526,13 @@ def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall],
         if not can_see(earlier):
             rows.append(EarlierCall(visible=False))
             continue
-        closing = closing_decision(earlier)
         rows.append(
             EarlierCall(
                 visible=True,
                 time=_time_text(earlier.created_at),
                 name=f"{_shown(earlier.server_name)}/{_shown(earlier.tool_name)}",
                 status=str(earlier.get_status_display()),
-                decided_by=(
-                    "" if closing is None else decided_by_text(closing, reader)
-                ),
+                decided_by=deciders_text(earlier, reader),
                 requester=(
                     ""
                     if earlier.requester_id == call.requester_id
@@ -500,6 +541,41 @@ def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall],
             )
         )
     return rows, more
+
+
+def _approver_names(
+    decisions: Iterable[Decision], fingerprint: str, user: AbstractUser | None
+) -> list[str]:
+    """Return the name of each person whose acceptance counts, in their order."""
+    persons = {
+        decision.decided_by_id: decision
+        for decision in decisions
+        if is_approval(decision, fingerprint)
+    }
+    return [decided_by_text(decision, user) for decision in persons.values()]
+
+
+def approval_state(call: Call, reader: AbstractUser) -> tuple[int, list[str]]:
+    """Return what a page says of the approvals of a call: the number and who accepted.
+
+    Only a pending call that needs more than one approval has something to
+    say: for any other call the result is ``(0, [])``.
+
+    Args:
+        call: The call.
+        reader: The person who reads the page, whose own name is followed by
+            "(you)".
+
+    Returns:
+        The number of approvals that the call needs, and the name of each
+        person whose acceptance counts for its current fingerprint, in the
+        order of their acceptance.
+    """
+    if call.status != CallStatus.PENDING or call.required_approvals < 2:
+        return 0, []
+    decisions = call.decisions.select_related("decided_by")
+    names = _approver_names(decisions, call.compute_fingerprint(), reader)
+    return call.required_approvals, names
 
 
 def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
@@ -516,6 +592,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     agent_tools, tool_outside_list = _agent_tools(call)
     contact = call.agent.contact
     entry = _waiting_entry(call) if pending else None
+    approvals_needed, approvers = approval_state(call, reader)
     return DecisionView(
         sends_data_out=call.tool is None or call.tool.sends_data_out,
         why_it_waits=_why_it_waits(entry),
@@ -546,4 +623,6 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         tool_removed=call.tool_id is None,
         deciding_groups=_deciding_groups(call),
         earlier_refusals=_earlier_refusals(call, reader),
+        approvals_needed=approvals_needed,
+        approvers=approvers,
     )
