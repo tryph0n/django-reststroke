@@ -36,6 +36,7 @@ from mcp.types import (
     RootsListChangedNotification,
 )
 
+from reststroke.gate.revisions import MODERN_REVISION
 from reststroke.gate.server import REQUESTER_KEY, build_gate
 
 
@@ -68,7 +69,7 @@ def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
 
     result = reach_tool(
         stub,
-        make_config(stub.url, docs, web),
+        make_config(stub.url, docs, web, revision=link),
         agent,
         path,
         tool,
@@ -86,9 +87,16 @@ def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
 @pytest.mark.parametrize("agent", AGENTS)
 def test_a_result_with_a_made_up_or_no_type_fails_the_forward_on_a_2026_07_28_link(
-    stub, raw, web, modern_link, agent, path, tool
+    stub, raw, web, agent, path, tool
 ):
-    result = reach_tool(stub, make_config(stub.url, raw, web), agent, path, tool, {})
+    result = reach_tool(
+        stub,
+        make_config(stub.url, raw, web, revision=MODERN_REVISION),
+        agent,
+        path,
+        tool,
+        {},
+    )
 
     assert agent_text(result) == FORWARD_FAILED
     assert [call["tool"] for call in raw.calls] == [tool.removeprefix("docs_")]
@@ -101,7 +109,12 @@ def test_a_connection_that_closes_before_the_answer_fails_the_forward_once(
     stub, raw, web, link, path, tool
 ):
     result = reach_tool(
-        stub, make_config(stub.url, raw, web), "2026-07-28", path, tool, {}
+        stub,
+        make_config(stub.url, raw, web, revision=link),
+        "2026-07-28",
+        path,
+        tool,
+        {},
     )
 
     assert agent_text(result) == FORWARD_FAILED
@@ -135,7 +148,7 @@ def test_a_call_that_the_agent_cancels_while_the_tool_runs_reaches_it_once(
         # nothing more and reports nothing while it does.
         await asyncio.sleep(1)
 
-    run_agent(make_config(stub.url, docs, web), "2026-07-28", steps)
+    run_agent(make_config(stub.url, docs, web, revision=link), "2026-07-28", steps)
 
     assert [call["tool"] for call in docs.calls] == ["slow"]
     assert not reports_to(stub)
@@ -150,7 +163,7 @@ def test_a_result_that_breaks_its_output_schema_reaches_the_agent(
     # itself, so that only the gate decides.
     result = reach_tool(
         stub,
-        make_config(stub.url, raw, web),
+        make_config(stub.url, raw, web, revision=link),
         agent,
         path,
         "docs_structured",
@@ -178,7 +191,12 @@ def test_a_result_and_a_tool_error_reach_the_agent_with_one_outcome(
     stub, docs, web, link, agent, path, tool, arguments, outcome, is_error, shown
 ):
     result = reach_tool(
-        stub, make_config(stub.url, docs, web), agent, path, tool, arguments
+        stub,
+        make_config(stub.url, docs, web, revision=link),
+        agent,
+        path,
+        tool,
+        arguments,
     )
 
     assert result.is_error == is_error
@@ -197,7 +215,7 @@ def test_the_progress_of_the_tool_reaches_the_agent(stub, docs, web, link, agent
 
     result = reach_tool(
         stub,
-        make_config(stub.url, docs, web),
+        make_config(stub.url, docs, web, revision=link),
         agent,
         path,
         "docs_progress",
@@ -230,7 +248,7 @@ def test_the_tool_server_gets_the_requester_and_the_keys_of_the_link_only(
 ):
     reach_tool(
         stub,
-        make_config(stub.url, raw, web),
+        make_config(stub.url, raw, web, revision=link),
         agent,
         path,
         "docs_search",
@@ -273,7 +291,7 @@ def test_no_http_header_of_the_agent_reaches_the_tool_server(
             )
         return result
 
-    with served_gate(make_config(stub.url, raw, web)) as url:
+    with served_gate(make_config(stub.url, raw, web, revision=link)) as url:
         result = run_http_agent(
             url,
             agent,
@@ -377,7 +395,7 @@ def test_no_input_response_of_the_agent_reaches_the_tool(
             )
         return result
 
-    result = run_agent(make_config(stub.url, docs, web), agent, steps)
+    result = run_agent(make_config(stub.url, docs, web, revision=link), agent, steps)
 
     assert texts(result) == ["null"]
     assert [call["tool"] for call in docs.calls] == ["read_input"]
@@ -413,7 +431,7 @@ def test_no_notification_of_the_agent_reaches_the_tool_server(
                 meta=KEY_META,
             )
 
-    run_agent(make_config(stub.url, docs, web), agent, steps)
+    run_agent(make_config(stub.url, docs, web, revision=link), agent, steps)
 
     assert "tools/call" in docs.methods
     assert not [m for m in docs.methods if m.startswith("notifications/made-up")]
@@ -427,7 +445,12 @@ def test_a_redirect_of_the_tool_server_fails_the_forward_and_the_call_goes_out_o
     stub, raw, web, link, path
 ):
     result = reach_tool(
-        stub, make_config(stub.url, raw, web), "2026-07-28", path, "docs_redirect", {}
+        stub,
+        make_config(stub.url, raw, web, revision=link),
+        "2026-07-28",
+        path,
+        "docs_redirect",
+        {},
     )
 
     assert agent_text(result) == FORWARD_FAILED
@@ -447,7 +470,7 @@ def test_a_change_notice_of_the_tool_server_does_not_reach_the_agent(
 
     result = reach_tool(
         stub,
-        make_config(stub.url, raw, web),
+        make_config(stub.url, raw, web, revision=link),
         agent,
         path,
         "docs_notify",
@@ -461,11 +484,11 @@ def test_a_change_notice_of_the_tool_server_does_not_reach_the_agent(
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
 def test_a_marked_argument_goes_out_as_a_header_with_the_stored_value(
-    stub, raw, web, modern_link, path
+    stub, raw, web, path
 ):
     result = reach_tool(
         stub,
-        make_config(stub.url, raw, web),
+        make_config(stub.url, raw, web, revision=MODERN_REVISION),
         "2026-07-28",
         path,
         "docs_marked",
@@ -490,7 +513,7 @@ def test_a_log_message_of_the_tool_server_reaches_neither_the_gate_log_nor_the_a
     caplog.set_level(logging.WARNING)
     result = reach_tool(
         stub,
-        make_config(stub.url, raw, web),
+        make_config(stub.url, raw, web, revision=link),
         "2026-07-28",
         path,
         "docs_log",

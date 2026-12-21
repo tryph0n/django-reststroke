@@ -11,7 +11,6 @@ from gate_helpers import (
     YES,
     agent_text,
     make_config,
-    open_link,
     reach_tool,
     reports_to,
     texts,
@@ -19,6 +18,7 @@ from gate_helpers import (
 )
 
 from reststroke.gate.config import ToolServer
+from reststroke.gate.revisions import MODERN_REVISION
 from reststroke.gate.server import build_gate, tool_client
 
 HANG = 4
@@ -33,7 +33,7 @@ def slow_call(stub, docs, web, moment, **options):
 def test_a_tool_server_that_hangs_past_its_limit_fails_the_forward_once(
     stub, docs, web, link, moment
 ):
-    result = slow_call(stub, docs, web, moment, docs_limit=0.5)
+    result = slow_call(stub, docs, web, moment, docs_limit=0.5, revision=link)
 
     assert agent_text(result) == FORWARD_FAILED
     assert [call["tool"] for call in docs.calls] == ["slow"]
@@ -100,7 +100,7 @@ def test_a_tool_server_that_hangs_past_its_limit_on_the_list_stays_closed(
     ids=["past-the-limit", "fails"],
 )
 def test_a_list_before_the_come_back_that_fails_or_hangs_gives_no_call_and_no_outcome(
-    stub, raw, web, modern_link, fault
+    stub, raw, web, fault
 ):
     reported = []
 
@@ -112,7 +112,7 @@ def test_a_list_before_the_come_back_that_fails_or_hangs_gives_no_call_and_no_ou
     started = time.monotonic()
     result = reach_tool(
         stub,
-        make_config(stub.url, raw, web, docs_limit=0.5),
+        make_config(stub.url, raw, web, docs_limit=0.5, revision=MODERN_REVISION),
         "2026-07-28",
         "come_back",
         "docs_search",
@@ -127,15 +127,13 @@ def test_a_list_before_the_come_back_that_fails_or_hangs_gives_no_call_and_no_ou
     assert len(stub.reports) == reported[0]
 
 
-def test_a_tool_that_left_the_list_still_gets_its_accepted_call(
-    stub, raw, web, modern_link
-):
+def test_a_tool_that_left_the_list_still_gets_its_accepted_call(stub, raw, web):
     def hide_the_tool():
         raw.hidden.add("search")
 
     result = reach_tool(
         stub,
-        make_config(stub.url, raw, web),
+        make_config(stub.url, raw, web, revision=MODERN_REVISION),
         "2026-07-28",
         "come_back",
         "docs_search",
@@ -150,15 +148,14 @@ def test_a_tool_that_left_the_list_still_gets_its_accepted_call(
 
 @pytest.mark.parametrize(("revision", "pages"), [("2025-11-25", 0), ("2026-07-28", 2)])
 def test_a_2026_07_28_link_lists_every_page_before_the_come_back_and_a_2025_11_25_link_none(
-    stub, raw, web, monkeypatch, revision, pages
+    stub, raw, web, revision, pages
 ):
-    open_link(monkeypatch, revision)
     before = []
     reported = []
 
     reach_tool(
         stub,
-        make_config(stub.url, raw, web),
+        make_config(stub.url, raw, web, revision=revision),
         revision,
         "come_back",
         "docs_search",

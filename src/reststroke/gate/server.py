@@ -1,9 +1,12 @@
 """The MCP server of the gate: one proxy for each tool server.
 
 The gate speaks one revision to each tool server, on both paths and for the
-tool list, whatever the revision of the agent (``TOOL_SERVER_MODE``). One
-function, ``tool_client``, gives the client of both paths, so a rule of the link
-holds on each. It offers a tool server no sampling, elicitation or roots: the
+tool list, whatever the revision of the agent: the key ``mcp_revision`` of the
+table of the server, 2025-11-25 with no key (``LINK_MODES``). It never changes
+the revision by itself, and never tries the other one after a failure, because a
+change can put tools to review and a person decides when. One function,
+``tool_client``, gives the client of both paths, so a rule of the link holds on
+each. It offers a tool server no sampling, elicitation or roots: the
 clients declare none, so a tool server that asks gets an error and the agent
 never sees the request. Each accepted call goes out once, with no input response
 and no request state, and only a final result counts (``_OneSendSession``): on a
@@ -107,14 +110,16 @@ from reststroke.gate.handle import (
     owner_digest,
     seal,
 )
-from reststroke.gate.revisions import MODERN_REVISION
+from reststroke.gate.revisions import MODERN_REVISION, SESSION_REVISION
 from reststroke.gate.sign_in import sign_in_provider, signed_in
 from reststroke.utils.keys import key_hash
 from reststroke.utils.text import has_unstorable
 
 logger = logging.getLogger(__name__)
 
-TOOL_SERVER_MODE = "legacy"  # FastMCP name of the handshake era: MCP 2025-11-25.
+# The FastMCP mode of each revision that the gate speaks to a tool server. Never
+# "auto": it changes revision after an error, and the gate never does (ADR-004).
+LINK_MODES = {SESSION_REVISION: "legacy", MODERN_REVISION: MODERN_REVISION}
 
 FINAL_RESULT = "complete"  # The result type of a final result (MCP 2026-07-28).
 
@@ -309,7 +314,7 @@ def tool_client(server: ToolServer) -> ToolProxyClient:
     """
     return ToolProxyClient(
         tool_transport(server),
-        mode=TOOL_SERVER_MODE,
+        mode=LINK_MODES[server.mcp_revision],
         time_limit=server.time_limit,
         forward_incoming_headers=False,
         roots=None,

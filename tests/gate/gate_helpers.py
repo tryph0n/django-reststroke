@@ -15,9 +15,9 @@ from fastmcp.exceptions import McpError
 from gate_keys import GATE_KEY, HANDLE_SECRET
 from gate_servers import closed_port
 
-from reststroke.gate import server
 from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.config import GateConfig, ToolServer
+from reststroke.gate.revisions import SESSION_REVISION
 from reststroke.gate.server import META_PREFIX, build_gate, host_check_options
 
 DOCS_KEY = "docs-key-7f3a"
@@ -91,15 +91,29 @@ AT_DEADLINE = datetime(2100, 1, 1, tzinfo=UTC)
 EXPIRED = {"answer": "no", "error": "call_expired"}
 
 
-def make_config(url, docs, web, time_limit=5.0, docs_limit=None, **options):
+def make_config(
+    url,
+    docs,
+    web,
+    time_limit=5.0,
+    docs_limit=None,
+    revision=SESSION_REVISION,
+    web_revision=None,
+    **options,
+):
+    """Return the config of a gate over ``docs`` and ``web``.
+
+    ``revision`` is the ``mcp_revision`` of ``docs`` and, with no
+    ``web_revision``, of ``web``: the key that a host writes in each table.
+    """
     return GateConfig(
         reststroke_url=url,
         reststroke_key=GATE_KEY,
         handle_secret=HANDLE_SECRET,
         time_limit=time_limit,
         servers=(
-            ToolServer("docs", docs.url, DOCS_KEY, docs_limit),
-            ToolServer("web", web.url, WEB_KEY),
+            ToolServer("docs", docs.url, DOCS_KEY, docs_limit, revision),
+            ToolServer("web", web.url, WEB_KEY, None, web_revision or revision),
         ),
         **options,
     )
@@ -277,17 +291,6 @@ def initialize_message(revision):
             "clientInfo": {"name": "probe", "version": "1"},
         },
     }
-
-
-# The revisions of the link to a tool server, and the FastMCP mode of each. Until
-# the config names the revision (#224, Part 3), a patch of TOOL_SERVER_MODE opens
-# a 2026-07-28 link.
-LINKS = {"2025-11-25": "legacy", "2026-07-28": "2026-07-28"}
-
-
-def open_link(monkeypatch, revision):
-    """Make the gate speak ``revision`` to each tool server, for one test."""
-    monkeypatch.setattr(server, "TOOL_SERVER_MODE", LINKS[revision])
 
 
 @contextmanager

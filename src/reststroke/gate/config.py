@@ -62,8 +62,21 @@ listens on another address than 127.0.0.1 or runs behind a proxy. Each entry
 is a host name with no ``*``, ``?``, ``[`` or space, because the check reads
 each entry as a pattern; it is not empty and does not start with ``:``. Write an IPv6
 address without brackets. Each table of ``servers`` is one tool server: its name, the
-URL of its MCP endpoint and the file that holds its key, and an optional
-``tool_time_limit``. ``tool_time_limit`` is the limit in seconds of each operation
+URL of its MCP endpoint and the file that holds its key, and two optional keys:
+``mcp_revision`` and ``tool_time_limit``. ``mcp_revision`` is the one MCP
+revision that the gate speaks to that tool server, ``"2025-11-25"`` or
+``"2026-07-28"``, for its list and for both paths of a call. With no key it is
+``"2025-11-25"``, also for a tool server that speaks both: the gate never changes
+the revision by itself, because a server can describe a tool differently in each
+revision, and the tool then goes to review. A person decides when, so the host
+writes the key. The gate does not try the other revision when the first one
+fails, and it does not change to 2026-07-28 when the server offers it. A value
+that is not one of the two revisions, or not a text, stops the gate at start
+with ``server '<name>': 'mcp_revision' must be one of ...``. A wrong
+revision gives an empty tool list for that server and one log line for each
+list (see ``GateMiddleware.on_list_tools``). The key sets what the gate speaks
+toward a tool server only: the revisions that an agent may speak do not change.
+``tool_time_limit`` is the limit in seconds of each operation
 toward that tool server (the connect and then a list of its tools, also the one
 that the gate runs to find a called tool, or the connect and then the call; at
 the come back on a 2026-07-28 link, the connect, the list of all the pages of
@@ -166,6 +179,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from reststroke.gate.revisions import ACCEPTED_REVISIONS, SESSION_REVISION
+
 logger = logging.getLogger(__name__)
 
 # The path that the gate serves the MCP endpoint at; a sign-in resource_url ends
@@ -176,6 +191,7 @@ TIME_LIMIT_MESSAGE = "config: 'time_limit' must be a finite positive number of s
 TOOL_TIME_LIMIT_MESSAGE = (
     "{where}: 'tool_time_limit' must be a finite positive number of seconds"
 )
+MCP_REVISION_MESSAGE = "{where}: 'mcp_revision' must be one of {revisions}"
 
 # An entry of allowed_hosts: the check of the Host header reads it as a pattern
 # (fnmatch), so no "*", "?" or "[", and a blank entry or one that starts with a
@@ -227,16 +243,19 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class ToolServer:
-    """One tool server: its name, its MCP URL, its key and its time limit.
+    """One tool server: its name, its MCP URL, its key, its limit and its revision.
 
     ``time_limit`` is the time in seconds that one operation toward this tool
     server may take (a list, or a forward); ``None`` keeps the FastMCP defaults.
+    ``mcp_revision`` is the one MCP revision that the gate speaks to this tool
+    server, for the list and for both paths of a call.
     """
 
     name: str
     url: str
     key: str = field(repr=False)
     time_limit: float | None = None
+    mcp_revision: str = SESSION_REVISION
 
 
 @dataclass(frozen=True)
@@ -400,6 +419,14 @@ def _time_limit(value: object, message: str) -> float:
     return seconds
 
 
+def _mcp_revision(value: object, where: str) -> str:
+    """Return ``value`` if it names one of the accepted revisions, else raise."""
+    if not isinstance(value, str) or value not in ACCEPTED_REVISIONS:
+        revisions = " or ".join(f'"{revision}"' for revision in ACCEPTED_REVISIONS)
+        raise ConfigError(MCP_REVISION_MESSAGE.format(where=where, revisions=revisions))
+    return value
+
+
 def _reject_unknown(
     table: dict[str, object], known: frozenset[str], where: str
 ) -> None:
@@ -507,8 +534,15 @@ def load_config(path: str | Path) -> GateConfig:
             tool_time_limit = _time_limit(
                 table["tool_time_limit"], TOOL_TIME_LIMIT_MESSAGE.format(where=where)
             )
+        mcp_revision = _mcp_revision(table.get("mcp_revision", SESSION_REVISION), where)
         servers.append(
-            ToolServer(name=name, url=str(url), key=key, time_limit=tool_time_limit)
+            ToolServer(
+                name=name,
+                url=str(url),
+                key=key,
+                time_limit=tool_time_limit,
+                mcp_revision=mcp_revision,
+            )
         )
     sign_in = _sign_in(data)
     logging_setup = data.get("logging")

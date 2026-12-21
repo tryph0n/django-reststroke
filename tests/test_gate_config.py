@@ -395,6 +395,50 @@ def test_a_bad_tool_time_limit_stops_the_gate(tmp_path):
         load_config(path)
 
 
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("", "2025-11-25"),
+        ('mcp_revision = "2025-11-25"\n', "2025-11-25"),
+        ('mcp_revision = "2026-07-28"\n', "2026-07-28"),
+    ],
+    ids=["no-key", "session-revision", "modern-revision"],
+)
+def test_a_tool_server_revision_is_2025_11_25_unless_its_table_says_otherwise(
+    tmp_path, line, expected
+):
+    path = write_config(tmp_path)
+    path.write_text(path.read_text() + line)
+    (docs,) = load_config(path).servers
+    assert docs.mcp_revision == expected
+
+
+@pytest.mark.parametrize(
+    "literal",
+    [
+        '"2024-11-05"',
+        '"auto"',
+        '""',
+        '"2026-07-28 "',
+        "20260728",
+        "true",
+        '["2026-07-28"]',
+    ],
+    ids=["old", "auto", "empty", "blank", "number", "bool", "list"],
+)
+def test_a_bad_mcp_revision_stops_the_gate_and_names_the_server_and_the_key(
+    tmp_path, literal
+):
+    path = write_config(tmp_path)
+    path.write_text(path.read_text() + f"mcp_revision = {literal}\n")
+    with pytest.raises(
+        ConfigError,
+        match=r"server 'docs': 'mcp_revision' must be one of "
+        r'"2025-11-25" or "2026-07-28"',
+    ):
+        load_config(path)
+
+
 def test_the_logging_table_is_read_as_a_dictionary_and_is_off_by_default(tmp_path):
     path = write_config(tmp_path)
     base = path.read_text()
