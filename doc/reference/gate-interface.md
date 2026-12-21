@@ -127,7 +127,7 @@ The label of each stored code is in [Reason codes](reason-codes.md). The reasons
 The gate answers a `tools/call` of the agent, and a come back with the tool `reststroke-answer`, in one of these forms. Each form but the first is a tool execution error whose text is a JSON object.
 
 - `yes`: the result of the tool.
-- `no` with a reason: `{"answer": "no", "reason": "<reason>"}`, with the reason of [The codes that the agent gets](#the-codes-that-the-agent-gets). The reason is empty for a call that already ran.
+- `no` with a reason: `{"answer": "no", "reason": "<reason>"}`, with the reason of [The codes that the agent gets](#the-codes-that-the-agent-gets). The reason is empty for a call that the gate already forwarded.
 - `no` with a code of the gate: `{"answer": "no", "error": "<code>"}`, with one more key, `field`, for `missing_field`.
 - `pending`: `{"answer": "pending", "handle": "<handle>", "deadline": "<deadline>", "next": "<text>"}`. `deadline` is the deadline that the handle holds, in ISO 8601 UTC ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate)). `next` tells the agent to call `reststroke-answer` with the handle before the deadline.
 
