@@ -153,6 +153,54 @@ def tool_transport(server: ToolServer) -> StreamableHttpTransport:
     )
 
 
+class _TimeLimited:
+    """A mixin for a FastMCP client: each operation of the gate has a time limit.
+
+    An operation is the connect and then the list of the tools, or the connect
+    and then the call. It ends at ``time_limit`` seconds from the start of the
+    connect, with a ``TimeoutError``; with ``None`` nothing changes. This is the
+    one place that bounds every operation toward a tool server, the lists that
+    FastMCP runs itself to find a called tool included. The read timeout of
+    the FastMCP 4.2.6 client cannot do it: it can only extend its default of
+    300 s, and it bounds each read, not the operation. Closing the session stays
+    outside the limit: FastMCP waits for it up to its ``client_disconnect_timeout``.
+
+    One deadline for one operation holds because the gate never connects the
+    client that it gives the proxy, so the proxy opens a new copy of it
+    (``Client.new()``) for each operation (FastMCP 4.2.6 reuses a connected
+    client for every operation), and because the clients run
+    ``TOOL_SERVER_MODE``: the modern-era proxy call of FastMCP does not go
+    through ``call_tool_mcp``.
+    """
+
+    def __init__(self, *args: Any, time_limit: float | None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.time_limit = time_limit
+        self._deadline: float | None = None
+
+    async def __aenter__(self) -> Any:
+        if self.time_limit is not None:
+            self._deadline = asyncio.get_running_loop().time() + self.time_limit
+        async with asyncio.timeout_at(self._deadline):
+            return await super().__aenter__()
+
+    async def list_tools_mcp(self, *args: Any, **kwargs: Any) -> Any:
+        async with asyncio.timeout_at(self._deadline):
+            return await super().list_tools_mcp(*args, **kwargs)
+
+    async def call_tool_mcp(self, *args: Any, **kwargs: Any) -> Any:
+        async with asyncio.timeout_at(self._deadline):
+            return await super().call_tool_mcp(*args, **kwargs)
+
+
+class ToolClient(_TimeLimited, Client):
+    """The client of the gate toward a tool server, for a forward at a come back."""
+
+
+class ToolProxyClient(_TimeLimited, ProxyClient):
+    """The client of the proxy of a tool server: the list and the forward."""
+
+
 def _agent_field(meta: dict | None, field: str) -> str:
     """Return a required ``_meta`` field of the agent, or refuse as missing."""
     value = (meta or {}).get(META_PREFIX + field)
@@ -459,10 +507,13 @@ async def _forward(
     the agent with the text of the tool. A forward that gives no result gives a
     fixed refusal, with no error text: it may carry the URL of the tool server.
     It reports no outcome, because the call may have run or not. The call is
-    never forwarded again.
+    never forwarded again. The end of the ``time_limit`` of the tool server is
+    such a failure.
     """
     try:
-        async with Client(tool_transport(server), mode=TOOL_SERVER_MODE) as client:
+        async with ToolClient(
+            tool_transport(server), mode=TOOL_SERVER_MODE, time_limit=server.time_limit
+        ) as client:
             result = await client.call_tool_mcp(
                 content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )
@@ -514,8 +565,9 @@ def build_gate(config: GateConfig) -> FastMCP:
     servers = {server.name: server for server in config.servers}
     for server in config.servers:
         proxy = create_proxy(
-            ProxyClient(
+            ToolProxyClient(
                 tool_transport(server),
+                time_limit=server.time_limit,
                 forward_incoming_headers=False,
                 mode=TOOL_SERVER_MODE,
                 roots=None,
