@@ -141,12 +141,13 @@ def test_the_page_of_a_call_shows_its_decisions_to_a_viewer(viewer_client, call)
     for cell, text in (
         ("field-outcome", "Refusée"),
         ("field-outcome", "Acceptée"),
-        ("field-decided_by", "person"),
+        ("field-safe_decided_by", "person"),
         ("field-shown_reason", "Out of scope"),
         ("field-cited_rule", "48213"),
     ):
         assert re.search(
-            rf'class="{cell}[^"]*">\s*<p>(?:<a [^>]*>)?{text}(?:</a>)?</p>', content
+            rf'class="{cell}[^"]*">\s*(?:<p>|<div class="readonly">)(?:<a [^>]*>)?{text}(?:</a>)?</(?:p|div)>',
+            content,
         ), (
             cell,
             text,
