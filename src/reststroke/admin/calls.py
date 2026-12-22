@@ -29,6 +29,7 @@ from reststroke.models import (
     Call,
     Decision,
     Rule,
+    RuleVersion,
 )
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
@@ -76,6 +77,52 @@ def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str
     return reverse("admin:reststroke_rule_change", args=[rule.pk])
 
 
+def _version_url(
+    request: HttpRequest, admin_site: AdminSite, citation: str, number: int
+) -> str:
+    """Return the URL of the rule version that a decision or an entry cites, or "".
+
+    The citation is the pk of the rule as text. There is no URL when the version
+    is gone (the purge removed it) or when the person may not view rule
+    versions: reading earlier texts of a rule is a right of its own.
+    """
+    if not admin_site._registry[RuleVersion].has_view_permission(request):
+        return ""
+    version = RuleVersion.objects.filter(rule=citation, number=number).first()
+    if version is None:
+        return ""
+    return reverse("admin:reststroke_ruleversion_change", args=[version.pk])
+
+
+def _cited_version(request: HttpRequest, admin_site: AdminSite) -> Any:
+    """Return the read-only column of the cited rule version, once per request.
+
+    The column serves the decisions and the audit entries of a call: both cite
+    ``rule`` and ``rule_version``. It links the text of the version when the
+    person may view rule versions, and shows the number alone otherwise.
+    """
+    if hasattr(request, "_reststroke_cited_version"):
+        return request._reststroke_cited_version  # type: ignore[attr-defined]
+    urls: dict[tuple[str, int], str] = {}
+
+    def cited_version(row: Decision | AuditEntry) -> SafeString | str:
+        number = row.rule_version
+        if number is None:
+            return admin_site.empty_value_display
+        key = (row.rule, number)
+        if key not in urls:
+            urls[key] = _version_url(request, admin_site, *key)
+        if urls[key]:
+            return format_html('<a href="{}">{}</a>', urls[key], number)
+        return str(number)
+
+    cited_version.short_description = (  # type: ignore[attr-defined]
+        Decision._meta.get_field("rule_version").verbose_name
+    )
+    request._reststroke_cited_version = cited_version  # type: ignore[attr-defined]
+    return cited_version
+
+
 class DecisionInline(admin.TabularInline):
     """Shows the decisions on the page of a call.
 
@@ -94,7 +141,7 @@ class DecisionInline(admin.TabularInline):
         "decided_at",
         "shown_reason",
     )
-    readonly_fields = ("rule_version", "shown_reason")
+    readonly_fields = ("shown_reason",)
 
     @admin.display(description=Decision._meta.get_field("reason").verbose_name)
     def shown_reason(self, decision: Decision) -> SafeString | str:
@@ -124,15 +171,22 @@ class DecisionInline(admin.TabularInline):
     def get_fields(
         self, request: HttpRequest, obj: models.Model | None = None
     ) -> list[Any]:
-        """Put the link of the cited rule where the text of the rule was."""
-        column = self._cited_rule(request)
-        return [column if name == "rule" else name for name in self.fields]
+        """Put the links of the cited rule and its version where their numbers were."""
+        columns = {
+            "rule": self._cited_rule(request),
+            "rule_version": _cited_version(request, self.admin_site),
+        }
+        return [columns.get(name, name) for name in self.fields]
 
     def get_readonly_fields(
         self, request: HttpRequest, obj: models.Model | None = None
     ) -> list[Any]:
-        """Declare the link of the cited rule as read-only."""
-        return [*super().get_readonly_fields(request, obj), self._cited_rule(request)]
+        """Declare the links of the cited rule and its version as read-only."""
+        return [
+            *super().get_readonly_fields(request, obj),
+            self._cited_rule(request),
+            _cited_version(request, self.admin_site),
+        ]
 
     def get_queryset(self, request: HttpRequest) -> models.QuerySet:
         """Load the person who decided with each decision: one query for all."""
@@ -166,12 +220,28 @@ class AuditEntryInline(admin.TabularInline):
         "new_status",
         "shown_reason_code",
     )
-    readonly_fields = fields
+    readonly_fields = tuple(name for name in fields if name != "rule_version")
 
     @admin.display(description=AuditEntry._meta.get_field("reason_code").verbose_name)
     def shown_reason_code(self, entry: AuditEntry) -> SafeString | str:
         """Return the label of the stored code of the entry."""
         return _coded_label(entry.reason_code)
+
+    def get_fields(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> list[Any]:
+        """Put the link of the cited version where its number was."""
+        column = _cited_version(request, self.admin_site)
+        return [column if name == "rule_version" else name for name in self.fields]
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> list[Any]:
+        """Declare the link of the cited version as read-only."""
+        return [
+            *super().get_readonly_fields(request, obj),
+            _cited_version(request, self.admin_site),
+        ]
 
     def get_queryset(self, request: HttpRequest) -> models.QuerySet:
         """Load the persons that an entry cites with the entries: one query."""
