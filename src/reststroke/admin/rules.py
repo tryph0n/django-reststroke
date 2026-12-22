@@ -329,6 +329,12 @@ class RuleAdmin(ShownNamesAdmin):
     in force changes by activation, and a change never saves the rule.
     """
 
+    shown_fields = (
+        "tool",
+        "in_force",
+        "person",
+    )
+
     actions = None
     form = _RuleForm
     list_display = (
@@ -363,7 +369,7 @@ class RuleAdmin(ShownNamesAdmin):
         if obj is None:
             return ["tool", *_WAITING_FIELDS]
         return [
-            self.shown("tool"),
+            self.shown("tool", link=True),
             "covered_person",
             *_IN_FORCE_FIELDS,
             *_WAITING_FIELDS,
@@ -382,7 +388,7 @@ class RuleAdmin(ShownNamesAdmin):
             return []
         shown = [] if self.has_change_permission(request, obj) else _WAITING_FIELDS
         return [
-            self.shown("tool"),
+            self.shown("tool", link=True),
             "covered_person",
             *_IN_FORCE_FIELDS,
             *shown,
@@ -472,7 +478,7 @@ class RuleAdmin(ShownNamesAdmin):
             "original": rule,
             "rule": rule,
             "rows": _activation_rows(rule),
-            "author": waiting.author,
+            "author": shown_label(waiting.author),
             "alone": is_author and request.user.is_superuser,
             "second_person_needed": is_author and not request.user.is_superuser,
             "weaker_fields": ", ".join(
@@ -627,6 +633,13 @@ for _name in RuleText.text_field_names():
 class RuleActivationAdmin(_ReadOnlyAdmin):
     """Shows who activated each rule text, with filters."""
 
+    shown_fields = (
+        "__str__",
+        "rule",
+        "actor",
+        "author",
+    )
+
     actions = None
     list_display = (
         "__str__",
@@ -684,6 +697,15 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
     its number: rule 2 comes before rule 10.
     """
 
+    shown_fields = (
+        "__str__",
+        "argument",
+        "value",
+        "kind",
+        "rule",
+        "author",
+    )
+
     actions = None
     list_display = (
         "__str__",
@@ -712,6 +734,15 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
 @admin.register(RuleRemoval)
 class RuleRemovalAdmin(_ReadOnlyAdmin):
     """Shows who removed each rule, with filters."""
+
+    shown_fields = (
+        "__str__",
+        "rule",
+        "server_name",
+        "tool_name",
+        "person",
+        "actor",
+    )
 
     actions = None
     list_display = (

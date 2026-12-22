@@ -5,11 +5,12 @@ from itertools import chain
 
 import pytest
 from django.contrib import admin
-from django.contrib.admin.models import LogEntry
-from django.contrib.auth.models import Group
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.urls import reverse
 from rules import propose, rule_in_force, waiting_rule
-from tools import person, search_tool
+from tools import person, search_tool, staff
 
 from reststroke.models import (
     Agent,
@@ -149,6 +150,7 @@ def named_rows(text):
         NotificationChoice: NotificationChoice.objects.create(person=user),
     }
     propose(waiting, user, effect="refuse")
+    rows["waiting"] = waiting
     return rows
 
 
@@ -171,24 +173,54 @@ def page_urls(rows):
         chain.from_iterable(
             urls_of(model, row)
             for model, row in rows.items()
-            if admin.site.is_registered(model)
+            if isinstance(model, type) and admin.site.is_registered(model)
         )
     )
+
+
+def edit_every_row(rows, text):
+    """Log a change of each row by an editor whose name holds ``text``."""
+    editor = person(f"e{text}", is_staff=True)
+    for model, row in rows.items():
+        if isinstance(model, type) and admin.site.is_registered(model):
+            LogEntry.objects.create(
+                user_id=editor.pk,
+                content_type_id=ContentType.objects.get_for_model(model).pk,
+                object_id=str(row.pk),
+                object_repr="x",
+                action_flag=CHANGE,
+                change_message="changed",
+            )
+
+
+def without_name_input(url, content):
+    """Return the page of an agent without the input of its name.
+
+    The input shows the raw name, so that a person can remove the character;
+    the page also shows the visible form of the name beside it.
+    """
+    if "/reststroke/agent/" in url and url.endswith("/change/"):
+        return re.sub(r'<input[^>]*name="name"[^>]*>', "", content)
+    return content
 
 
 @pytest.mark.parametrize("char, escape", HIDDEN)
 def test_no_page_of_the_admin_writes_a_hidden_character_of_a_name_raw(
     admin_client, char, escape
 ):
-    rows = named_rows(f"a{char}b")
+    text = f"a{char}b"
+    rows = named_rows(text)
+    edit_every_row(rows, text)
+    activate = reverse("admin:reststroke_rule_activate", args=[rows["waiting"].pk])
     seen = 0
-    for url in page_urls(rows):
+    for url in [*page_urls(rows), activate]:
         response = admin_client.get(url)
         assert response.status_code in (200, 403, 404), url
-        content = response.content.decode()
+        content = without_name_input(url, response.content.decode())
         assert RAW.search(content) is None, (url, raw_near(content))
-        seen += f"a{escape}b" in response.content.decode()
+        seen += f"a{escape}b" in content
     assert seen > 40
+    assert f"a{escape}b" in admin_client.get(activate).content.decode()
 
 
 @pytest.mark.parametrize("char, escape", HIDDEN)
@@ -200,6 +232,18 @@ def test_a_filter_of_a_list_gives_each_name_in_visible_form(admin_client, char, 
         assert RAW.search(content) is None, url
         assert f"a{escape}b" in content, url
     assert rows
+
+
+def test_the_change_page_of_an_agent_keeps_its_name_editable_and_shows_it_visible(
+    admin_client,
+):
+    agent = named_rows("a\u202eb")[Agent]
+    content = admin_client.get(
+        reverse("admin:reststroke_agent_change", args=[agent.pk])
+    ).content.decode()
+    assert re.search(r'<input[^>]*name="name"[^>]*value="a\u202eb"', content)
+    assert "field-name_visible" in content
+    assert "a\\u202eb" in content
 
 
 def test_a_save_and_a_delete_leave_the_visible_form_in_the_message_and_the_log(
@@ -214,11 +258,33 @@ def test_a_save_and_a_delete_leave_the_visible_form_in_the_message_and_the_log(
         follow=True,
     )
     content = response.content.decode()
-    assert RAW.search(content) is None
     assert "a\\u202eb" in content
     entry = LogEntry.objects.latest("pk")
     assert entry.object_repr == "a\\u202eb"
     assert RAW.search(entry.object_repr) is None
+    other = Agent.objects.create(name="c\u202ed", purpose="x")
+    response = admin_client.post(
+        reverse("admin:reststroke_agent_delete", args=[other.pk]),
+        {"post": "yes"},
+        follow=True,
+    )
+    content = response.content.decode()
+    assert "c\\u202ed" in content
+    assert "\\u00a0" not in content
+    assert RAW.search(content) is None
+    assert not Agent.objects.filter(pk=other.pk).exists()
+    assert LogEntry.objects.latest("pk").object_repr == "c\\u202ed"
+
+
+def test_the_messages_keep_the_words_around_a_name_unescaped(admin_client):
+    agent = named_rows("a\u202eb")[Agent]
+    content = admin_client.post(
+        reverse("admin:reststroke_agent_change", args=[agent.pk]),
+        {"name": agent.name, "purpose": "x", "contact": "", "is_active": "on"},
+        follow=True,
+    ).content.decode()
+    assert "\\u00a0" not in content
+    assert "\\u202f" not in content
 
 
 def test_the_review_page_and_the_key_page_show_the_names_in_visible_form(
@@ -234,9 +300,56 @@ def test_the_review_page_and_the_key_page_show_the_names_in_visible_form(
         assert "a\\u202eb" in content, url
 
 
+def test_the_host_page_of_the_users_is_not_changed_and_gives_no_hash_to_a_viewer(
+    client,
+):
+    viewer = staff("viewer", codenames=("view_user",))
+    viewer.user_permissions.add(
+        Permission.objects.get(
+            codename="view_user", content_type__app_label="testproject"
+        )
+    )
+    target = person("target")
+    target.set_password("secret-value")
+    target.save()
+    client.force_login(viewer)
+    content = client.get(
+        reverse("admin:testproject_user_change", args=[target.pk])
+    ).content.decode()
+    assert "field-safe_" not in content
+    assert target.password not in content
+    assert "field-password" in content
+
+
 def raw_near(content):
     """Return the text around the first raw hidden character, or an empty text."""
     found = RAW.search(content)
     return (
         "" if found is None else repr(content[found.start() - 100 : found.end() + 40])
     )
+
+
+@pytest.mark.parametrize("char, escape", HIDDEN)
+def test_the_history_page_shows_the_user_of_each_entry_in_visible_form(
+    admin_client, char, escape
+):
+    text = f"a{char}b"
+    rows = named_rows("clean")
+    edit_every_row(rows, text)
+    content = admin_client.get(
+        reverse("admin:reststroke_tool_history", args=[rows[Tool].pk])
+    ).content.decode()
+    assert f"<td>ea{escape}b</td>" in content
+    assert RAW.search(content) is None
+
+
+def test_a_related_object_on_a_read_only_page_keeps_its_link_with_the_visible_name(
+    admin_client,
+):
+    rows = named_rows("a\u202eb")
+    call = rows[Call]
+    content = admin_client.get(
+        reverse("admin:reststroke_auditentry_change", args=[rows[AuditEntry].pk])
+    ).content.decode()
+    link = reverse("admin:reststroke_call_change", args=[call.pk])
+    assert re.search(rf'<a href="{link}">[^<]*a\\u202eb[^<]*</a>', content)
