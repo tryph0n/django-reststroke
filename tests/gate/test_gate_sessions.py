@@ -58,6 +58,9 @@ REFUSED_REQUESTS = {
     "resources/read on a template": lambda client: client.read_resource(
         "record://docs/42"
     ),
+    "resources/read of an unknown URI": lambda client: client.read_resource(
+        "memo://docs/missing"
+    ),
     "prompts/list": lambda client: client.list_prompts(),
     "prompts/get": lambda client: client.get_prompt("docs_greet", {"name": "x"}),
     "completion/complete": lambda client: client.complete(
@@ -79,14 +82,8 @@ def test_a_request_other_than_the_list_and_the_calls_is_refused(
     with pytest.raises(McpError, match=re.escape(REQUEST_REFUSED_TEXT)):
         asyncio.run(run())
 
-    assert not {
-        "resources/list",
-        "resources/templates/list",
-        "resources/read",
-        "prompts/list",
-        "prompts/get",
-        "completion/complete",
-    } & set(rich_docs.methods)
+    assert rich_docs.methods == []
+    assert web.methods == []
     assert stub.requests == []
 
 
