@@ -13,6 +13,7 @@ from gate_helpers import (
     EXPIRED,
     PENDING,
     REFUSAL,
+    STABLE_ID,
     YES,
     Session,
     accepted,
@@ -20,6 +21,7 @@ from gate_helpers import (
     assert_still_pending,
     call_gate,
     forwards_to,
+    logged_fields,
     make_config,
     pending_handle,
     reports_to,
@@ -101,6 +103,11 @@ def test_a_failed_report_leaves_the_result_of_the_tool(stub, docs, web, case, ca
     assert texts(result) == ["found été on docs"]
     assert len(reports_to(stub)) == 1
     assert "reststroke did not store the outcome" in caplog.text
+    [fields] = logged_fields(caplog, "outcome_not_stored")
+    assert fields["reststroke_call_id"] == "42"
+    assert fields["reststroke_stable_id"] == STABLE_ID
+    assert ("reststroke_http_status" in fields) == (case == "refused")
+    assert ("reststroke_error_type" in fields) == (case == "late")
 
 
 def test_pending_on_forward_keeps_a_handle(stub, docs, web):

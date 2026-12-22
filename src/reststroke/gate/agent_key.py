@@ -29,6 +29,10 @@ from reststroke.gate.revisions import (
     Send,
 )
 from reststroke.utils.codes import AGENT_DISABLED
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -79,20 +83,32 @@ class AgentKeyMiddleware:
             return
         key = bearer_key(scope["headers"])
         if not key:
-            logger.warning("request refused: no agent key")
+            logger.warning(
+                "request refused: no agent key",
+                extra=log_fields(Event.KEY_MISSING),
+            )
             await refuse(send, 401, UNAUTHORIZED, challenge=True)
             return
         verdict = await check_agent_key(self.config, key)
         if verdict == KEY_ACTIVE:
             await self.app(scope, receive, send)
         elif verdict == KEY_UNKNOWN:
-            logger.warning("request refused: reststroke refused the agent key")
+            logger.warning(
+                "request refused: reststroke refused the agent key",
+                extra=log_fields(Event.KEY_REFUSED),
+            )
             await refuse(send, 401, UNAUTHORIZED, challenge=True)
         elif verdict == KEY_DISABLED:
-            logger.warning("request refused: the agent of the key is disabled")
+            logger.warning(
+                "request refused: the agent of the key is disabled",
+                extra=log_fields(Event.KEY_AGENT_DISABLED),
+            )
             await refuse(send, 403, AGENT_DISABLED, challenge=False)
         else:
-            logger.warning("request refused: no answer from reststroke")
+            logger.warning(
+                "request refused: no answer from reststroke",
+                extra=log_fields(Event.KEY_NO_ANSWER),
+            )
             await refuse(send, 503, NO_ANSWER, challenge=False)
 
 

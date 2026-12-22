@@ -22,6 +22,10 @@ from fastmcp.server.dependencies import get_access_token
 from mcp.server.auth.provider import AccessToken
 
 from reststroke.gate.config import MCP_SUFFIX, SignInConfig
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +66,7 @@ class SignInVerifier(JWTVerifier):
         )
         self.sign_in = sign_in
         self._last_fetch_failure = ""
+        self._last_fetch_error_type = ""
 
     async def _fetch_jwks(self) -> dict[str, Any]:
         """Fetch the keys; on failure, log the reason at WARNING and raise again.
@@ -83,6 +88,7 @@ class SignInVerifier(JWTVerifier):
             self._fetch_failed(error)
             raise
         self._last_fetch_failure = ""
+        self._last_fetch_error_type = ""
         return keys
 
     @staticmethod
@@ -93,11 +99,15 @@ class SignInVerifier(JWTVerifier):
 
     def _fetch_failed(self, error: Exception) -> str:
         """Remember and log a failed fetch; return its reason."""
-        self._last_fetch_failure = f"{type(error).__name__}: {error}"
+        self._last_fetch_error_type = type(error).__name__
+        self._last_fetch_failure = f"{self._last_fetch_error_type}: {error}"
         _fetch_failure.set(True)
         logger.warning(
             "request refused: the signing keys could not be fetched: %s",
             self._last_fetch_failure,
+            extra=log_fields(
+                Event.KEYS_FETCH_FAILED, error_type=self._last_fetch_error_type
+            ),
         )
         return self._last_fetch_failure
 
@@ -108,7 +118,10 @@ class SignInVerifier(JWTVerifier):
             access = await super().load_access_token(token)
         except OverflowError:
             # The library runs int(exp), which raises on an infinite exp.
-            logger.warning("request refused: the token has an exp that is not finite")
+            logger.warning(
+                "request refused: the token has an exp that is not finite",
+                extra=log_fields(Event.TOKEN_EXP_NOT_FINITE),
+            )
             return None
         if access is None:
             if _fetch_failure.get():
@@ -116,11 +129,19 @@ class SignInVerifier(JWTVerifier):
             logger.warning(
                 "request refused: the token did not pass the library checks%s",
                 self._fetch_note(),
+                extra=log_fields(
+                    Event.TOKEN_CHECKS_FAILED,
+                    error_type=self._last_fetch_error_type or None,
+                ),
             )
             return None
         reason = self._refusal(access.claims)
         if reason:
-            logger.warning("request refused: the token has %s", reason)
+            logger.warning(
+                "request refused: the token has %s",
+                reason,
+                extra=log_fields(Event.TOKEN_REFUSED, reason=reason),
+            )
             return None
         return access
 

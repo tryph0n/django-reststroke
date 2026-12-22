@@ -214,6 +214,10 @@ from pathlib import Path
 from urllib.parse import SplitResult, urlsplit
 
 from reststroke.gate.revisions import LINK_REVISIONS, SESSION_REVISION
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -460,6 +464,7 @@ def log_plain_http(sign_in: SignInConfig) -> None:
                 "[sign_in] %s uses plain http: MCP requires HTTPS for the "
                 "authorization server; use http on one machine only",
                 name,
+                extra=log_fields(Event.PLAIN_HTTP, field=name),
             )
 
 

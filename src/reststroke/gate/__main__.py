@@ -8,6 +8,10 @@ from reststroke.gate.config import ConfigError, load_config, log_plain_http
 from reststroke.gate.handle import check_cipher
 from reststroke.gate.log_setup import apply_logging_setup, server_logging_options
 from reststroke.gate.server import build_gate, host_check_options
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 # Run with -m, this module is "__main__"; the fixed name is the one that the docs list.
 logger = logging.getLogger("reststroke.gate.__main__")
@@ -32,7 +36,16 @@ def main() -> None:
         log_plain_http(config.sign_in)
     mode = "key mode" if config.sign_in is None else "sign-in mode"
     logger.info(
-        "gate starting on http://%s:%s/mcp in %s", config.host, config.port, mode
+        "gate starting on http://%s:%s/mcp in %s",
+        config.host,
+        config.port,
+        mode,
+        extra=log_fields(
+            Event.GATE_STARTING,
+            host=config.host,
+            port=config.port,
+            mode="key" if config.sign_in is None else "sign_in",
+        ),
     )
     build_gate(config).run(
         transport="http",

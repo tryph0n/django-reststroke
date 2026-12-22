@@ -136,6 +136,15 @@ def texts(result):
     return [block.text for block in result.content]
 
 
+def logged_fields(caplog, event):
+    """Return the ``reststroke_*`` attributes of each record with the code ``event``."""
+    return [
+        {k: v for k, v in vars(record).items() if k.startswith("reststroke_")}
+        for record in caplog.records
+        if getattr(record, "reststroke_event", None) == event
+    ]
+
+
 def agent_text(result):
     assert result.is_error
     return json.loads(texts(result)[0])
