@@ -26,7 +26,7 @@ reststroke which agent calls (#190). The gate asks reststroke for the answer.
 On "yes" it asks reststroke to forward the call, and it sends the call to the
 tool only on a "yes" to that request. That "yes" carries the requester that
 reststroke recorded and the stable identifier of the call, and the gate gives
-them to the tool in the ``_meta`` keys ``REQUESTER_KEY`` and ``CALL_ID_KEY``:
+them to the tool in the ``_meta`` keys ``REQUESTER_KEY`` and ``STABLE_ID_KEY``:
 a tool that keeps the identifiers that it ran drops a repeat (#601). A "yes"
 with no requester or no identifier gives the agent ``no_answer`` and the tool
 nothing. No other ``_meta`` value of the agent reaches the tool.
@@ -146,7 +146,7 @@ META_PREFIX = "io.github.tryph0n.reststroke/"
 
 REQUESTER_KEY = META_PREFIX + "requester"
 
-CALL_ID_KEY = META_PREFIX + "call_id"
+STABLE_ID_KEY = META_PREFIX + "stable_id"
 
 REQUIRED_FIELDS = ("agent_key", "requester", "session_reference", "origin_reference")
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
@@ -714,7 +714,7 @@ class GateMiddleware(Middleware):
             _check_requester(call_id, str(body["requester"]), answer.requester)
             meta.clear()
             meta[REQUESTER_KEY] = answer.requester
-            meta[CALL_ID_KEY] = answer.stable_id
+            meta[STABLE_ID_KEY] = answer.stable_id
             try:
                 result = await call_next(context)
             except Exception as error:  # noqa: BLE001
@@ -788,8 +788,8 @@ async def _forward(
     """Send a call to its tool server, with no ``_meta`` of the agent.
 
     The ``_meta`` is ``REQUESTER_KEY``, the requester that reststroke
-    recorded, ``CALL_ID_KEY``, the stable identifier of the call, plus the keys that the link sets for itself, such as its own
-    ``progressToken``. No value of the agent passes, the trace context
+    recorded, ``STABLE_ID_KEY``, the stable identifier of the call, plus the
+    keys that the link sets for itself, such as its own ``progressToken``. No value of the agent passes, the trace context
     included: ``build_gate`` turns the FastMCP telemetry off, so the link takes
     no trace context from the ``reststroke-answer`` call.
 
@@ -808,7 +808,7 @@ async def _forward(
             result = await client.call_tool_mcp(
                 content.tool,
                 content.arguments,
-                meta={REQUESTER_KEY: requester, CALL_ID_KEY: stable_id},
+                meta={REQUESTER_KEY: requester, STABLE_ID_KEY: stable_id},
             )
     except Exception as error:  # noqa: BLE001
         _log_forward_failure(server.name, error)
