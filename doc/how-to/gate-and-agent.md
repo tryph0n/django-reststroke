@@ -63,8 +63,36 @@ At an upgrade, deploy reststroke before the gate. The gate runs an accepted call
 
 When the agents or the tool servers are on other machines:
 
-- Put a reverse proxy in front of the gate for TLS; the gate serves plain HTTP. Set `proxy_buffering off` and a read timeout and a send timeout of at least 300 s, because MCP streams its answers and a tool call can last that long. The host name that the proxy forwards in the Host header (`proxy_set_header Host $host;` in nginx) must be in `allowed_hosts`, else the gate answers 421 to each request.
-- The protection of each link between machines is the one of the proxy or the VPN. Its public-key key exchange may fall to a future quantum computer or to new cryptanalysis, and traffic recorded today could then be read. The agent also sends the tool arguments and results to its model provider, on a link that reststroke does not control.
+- Put a reverse proxy in front of the gate for TLS; the gate serves plain HTTP. Set `proxy_buffering off` and a read timeout and a send timeout of at least 300 s, because MCP streams its answers and a tool call can last that long. The host name that the proxy forwards in the Host header (`proxy_set_header Host $host;` in nginx) must be in `allowed_hosts`, else the gate answers 421 to each request. The agents use an `https://` URL for the gate, because an agent sends its key, or the token of the user, as a bearer token.
+- **Hybrid key exchange.** The protection of each link between machines is the one of the proxy or the VPN. Its public-key key exchange may fall to a future quantum computer or to new cryptanalysis, and traffic recorded today could then be read. Set the TLS proxy in front of the gate, in front of reststroke and in front of each tool server on another machine to offer the group `X25519MLKEM768`, a hybrid of X25519 and ML-KEM: a recorder reads nothing while X25519 or ML-KEM holds ([RFC 10024, section 3](https://www.rfc-editor.org/rfc/rfc10024.html#section-3)). If both fall, a recorder reads the traffic. OpenSSL 3.5 or later [offers it by default](https://github.com/openssl/openssl/blob/openssl-3.5/NEWS.md), nginx takes the default list of its OpenSSL ([`ssl_ecdh_curve auto`](https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ecdh_curve)), and Go 1.24 or later [offers it by default](https://go.dev/doc/go1.24#cryptotlspkgcryptotls). A client or a server without the group falls back to X25519 with no error, so only a check shows the group.
+- **Check the group.** The gate is the TLS client of reststroke and of each tool server, so the Python that runs the gate must link OpenSSL 3.5 or later. On the machine of the gate, run this command with the Python of the gate; the version must be 3.5 or later ([`ssl.OPENSSL_VERSION`](https://docs.python.org/3.15/library/ssl.html#ssl.OPENSSL_VERSION)):
+
+  ```sh
+  python -c "import ssl; print(ssl.OPENSSL_VERSION)"
+  ```
+
+  To read the group that a proxy chooses, save this script as `tls_group.py` and run it with Python 3.15 or later, linked with OpenSSL 3.5 or later, because [`SSLSocket.group()`](https://docs.python.org/3.15/library/ssl.html#ssl.SSLSocket.group) needs 3.15. It opens a TLS connection and prints the OpenSSL version, the TLS version and the group:
+
+  ```python
+  import socket
+  import ssl
+  import sys
+
+  host, port = sys.argv[1], int(sys.argv[2])
+  context = ssl.create_default_context()
+  if len(sys.argv) > 3:
+      context.load_verify_locations(sys.argv[3])
+  with socket.create_connection((host, port)) as sock:
+      with context.wrap_socket(sock, server_hostname=host) as tls:
+          print(ssl.OPENSSL_VERSION, tls.version(), tls.group())
+  ```
+
+  ```sh
+  python tls_group.py gate.example 443
+  ```
+
+  The third argument is a file of trusted certificates, for a proxy with a private certificate. The line must end with `TLSv1.3 X25519MLKEM768`; with `x25519`, one side lacks the group. Run it for the proxy of the gate, of reststroke and of each tool server.
+- **The link to the model provider.** reststroke is not on it, and the provider runs the other side, so reststroke cannot protect it or check it. The host gives the agent program a TLS library that offers `X25519MLKEM768`, and checks the group that its provider chooses with the script above. The agent sends the tool arguments and results to its provider on this link.
 - Use an `https://` URL for each tool server on another machine, because the gate sends each tool key as a bearer token.
 - Run the gate with a restart policy. A restart keeps the handles (step 10), but the MCP sessions of the agents live in the memory of one process: several instances of a gate share one handle secret and need a routing that keeps each session on its instance, and a restart ends the sessions.
 - In key mode, each HTTP request with an agent key costs one request to reststroke, and a tool call costs two. In sign-in mode (step 12) the gate checks no key at the header, so a tool call costs one. A proxy in front of the gate can limit the request rate.
