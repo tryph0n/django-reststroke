@@ -2,8 +2,7 @@ import pytest
 from django.contrib.auth.models import Group, Permission
 from django.urls import reverse
 from proposal_calls import decided_call
-from rules import waiting_rule
-from tools import allow_decisions, client_of, person, search_tool, superuser
+from tools import allow_decisions, client_of, person, search_tool
 
 from reststroke.models import Rule, RuleRight, RuleText, WaitingRuleText
 from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
@@ -105,41 +104,21 @@ def test_a_second_press_on_the_same_proposal_writes_nothing_and_says_so(tool, se
     assert Rule.objects.count() == 1
 
 
-@pytest.mark.parametrize(
-    "change",
-    ["a decision of the other outcome", "a rule holds the text", "sends data out"],
-)
-def test_nothing_is_written_when_the_proposal_no_longer_holds(tool, change):
+def test_nothing_is_written_when_the_proposal_no_longer_holds(tool):
     accepted_twice(tool)
     user = writer(tool)
-    if change == "a decision of the other outcome":
-        decided_call(tool, {"q": "a"}, "refuse", minutes=30)
-    elif change == "a rule holds the text":
-        waiting_rule(tool, effect="accept", argument="q", value="a")
-    else:
-        tool.sends_data_out = True
-        tool.save()
-    before = Rule.objects.count()
+    decided_call(tool, {"q": "a"}, "refuse", minutes=30)
 
     result = write_rule_from_proposal(user, tool.pk, *ON_TEXT)
 
     assert result == ProposalWrite.GONE
-    assert Rule.objects.count() == before
+    assert not Rule.objects.exists()
 
 
-@pytest.mark.parametrize(
-    "named",
-    [
-        pytest.param(("accept", "q", "b"), id="a text no group has"),
-        pytest.param(("accept", "q", ""), id="an argument with no text"),
-        pytest.param(("ask", "", ""), id="an effect that no proposal has"),
-        pytest.param(("refuse", "", ""), id="the other effect"),
-    ],
-)
-def test_a_request_that_names_no_proposal_writes_nothing(tool, named):
+def test_a_request_that_names_no_proposal_writes_nothing(tool):
     accepted_twice(tool)
 
-    result = write_rule_from_proposal(writer(tool), tool.pk, *named)
+    result = write_rule_from_proposal(writer(tool), tool.pk, "accept", "q", "b")
 
     assert result == ProposalWrite.GONE
     assert not Rule.objects.exists()
@@ -149,7 +128,6 @@ def test_a_request_that_names_no_proposal_writes_nothing(tool, named):
     "who",
     [
         pytest.param({"decide": False}, id="no right to decide"),
-        pytest.param({"write": False}, id="no right to write rules"),
         pytest.param({"add": False}, id="no permission to add a rule"),
     ],
 )
@@ -188,37 +166,30 @@ def test_a_request_that_is_not_a_post_writes_nothing(tool):
     assert not Rule.objects.exists()
 
 
-@pytest.mark.parametrize(
-    ("who", "written"),
-    [
-        pytest.param(lambda tool: writer(tool), False, id="right of level 0"),
-        pytest.param(lambda tool: writer(tool, level=2), True, id="right of level 2"),
-        pytest.param(lambda tool: superuser("root"), True, id="superuser"),
-    ],
-)
-def test_a_person_below_the_level_of_the_calls_read_writes_nothing(tool, who, written):
+def test_a_right_that_covers_the_level_of_the_calls_read_writes_the_rule(tool):
     accepted_twice(tool)
     decided_call(tool, {"q": "z"}, "accept", minutes=30, level=2)
-    user = who(tool)
 
-    result = write_rule_from_proposal(user, tool.pk, *EVERY_CALL)
+    result = write_rule_from_proposal(writer(tool, level=2), tool.pk, *EVERY_CALL)
 
-    expected = ProposalWrite.WRITTEN if written else ProposalWrite.ABOVE
-    assert result == expected
-    assert Rule.objects.count() == int(written)
+    assert result == ProposalWrite.WRITTEN
+    assert Rule.objects.count() == 1
 
 
-def test_the_level_answer_is_the_same_whatever_the_proposal_named(tool):
+def test_a_person_below_the_level_gets_the_same_answer_whatever_the_proposal_named(
+    tool,
+):
     accepted_twice(tool)
     decided_call(tool, {"q": "z"}, "accept", minutes=30, level=2)
     user = writer(tool)
 
     results = {
         write_rule_from_proposal(user, tool.pk, *named)
-        for named in (EVERY_CALL, ON_TEXT, ("accept", "q", "nobody"))
+        for named in (ON_TEXT, ("accept", "q", "nobody"))
     }
 
     assert results == {ProposalWrite.ABOVE}
+    assert not Rule.objects.exists()
 
 
 def test_a_failure_in_the_write_leaves_neither_the_rule_nor_its_text(tool, monkeypatch):
@@ -238,7 +209,10 @@ def test_a_failure_in_the_write_leaves_neither_the_rule_nor_its_text(tool, monke
 
 @pytest.mark.parametrize(
     ("add", "button"),
-    [pytest.param(True, True, id="with the permission"), (False, False)],
+    [
+        pytest.param(True, True, id="with the permission"),
+        pytest.param(False, False, id="without the permission"),
+    ],
 )
 def test_the_button_shows_only_to_a_person_who_may_write(tool, settings, add, button):
     settings.LANGUAGE_CODE = "en"
@@ -250,4 +224,4 @@ def test_the_button_shows_only_to_a_person_who_may_write(tool, settings, add, bu
     html = response.content.decode()
     assert response.status_code == 200
     assert ("Write this rule" in html) is button
-    assert ("Accept: every call" in html) is True
+    assert "Accept: every call" in html

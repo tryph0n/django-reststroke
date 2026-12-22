@@ -425,15 +425,26 @@ def test_no_module_that_decides_a_call_imports_the_proposals():
     assert importing == []
 
 
-@pytest.mark.parametrize("left_out_by", ["stored level", "level now, own call only"])
-def test_the_read_gives_the_highest_level_now_of_every_decided_call(tool, left_out_by):
+def stored_level(tool):
+    decided_call(tool, {"q": "a"}, "accept", minutes=10, level=1)
+    return 1
+
+
+def level_now_of_own_call(tool):
+    rule_in_force(tool, "ask", "q", "b", level=3)
+    decided_call(tool, {"q": "b"}, "refuse", minutes=10, by=known("requester"))
+    return 3
+
+
+@pytest.mark.parametrize(
+    "left_out",
+    [
+        pytest.param(stored_level, id="the level stored on a left-out call"),
+        pytest.param(level_now_of_own_call, id="the level a rule gives now"),
+    ],
+)
+def test_the_read_gives_the_highest_level_now_of_every_decided_call(tool, left_out):
     decided_call(tool, {"q": "a"}, "accept", minutes=0)
-    if left_out_by == "stored level":
-        decided_call(tool, {"q": "a"}, "accept", minutes=10, level=1)
-        level = 1
-    else:
-        rule_in_force(tool, "ask", "q", "b", level=3)
-        decided_call(tool, {"q": "b"}, "refuse", minutes=10, by=known("requester"))
-        level = 3
+    level = left_out(tool)
 
     assert read_proposals(tool).level == level
