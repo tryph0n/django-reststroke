@@ -173,6 +173,7 @@ def test_an_older_revision_than_the_named_one_gives_no_tool_and_one_line(
     assert not [name for name in listed if name.startswith("docs_")]
     assert "Unknown tool" in texts(called)[0]
     assert raw.calls == []
+    assert "tools/list" not in raw.methods
     assert stub.requests == []
     (line,) = set(list_lines(caplog))
     assert line.startswith(

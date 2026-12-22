@@ -376,6 +376,9 @@ class RawToolServer:
     ``list_delay`` (seconds) delays the list, and ``list_status``, when not 200,
     is the HTTP status of the list.
 
+    ``agrees`` is the ``protocolVersion`` of its ``initialize`` answer
+    (2025-11-25 by default); a test may change it while the server runs.
+
     ``calls`` holds each ``tools/call``: the tool name, its arguments, the keys
     of its ``_meta`` with their values, the request headers and the whole
     ``params``. ``methods`` holds the method of each request, in order.

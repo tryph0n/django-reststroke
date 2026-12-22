@@ -204,6 +204,33 @@ class NotFinalResult(Exception):
     """A tool server answered with a result that is not a final result."""
 
 
+class RevisionMismatch(Exception):
+    """A tool server agreed on a revision other than the one of its table."""
+
+
+class _NamedRevision:
+    """A mixin for a FastMCP client: it connects only at the revision it names.
+
+    After the connect, the revision that the tool server agreed must be
+    ``revision``, the ``mcp_revision`` of its table; else the session is closed
+    and ``RevisionMismatch`` is raised, so a tool server that answers
+    ``initialize`` with an older revision is never used. The check matters on a
+    2025-11-25 link only: the library sets the revision of a 2026-07-28 link
+    with no request, so it always holds there.
+    """
+
+    def __init__(self, *args: Any, revision: str, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.revision = revision
+
+    async def __aenter__(self) -> Any:
+        entered = await super().__aenter__()
+        if self.protocol_version != self.revision:
+            await super().__aexit__(None, None, None)
+            raise RevisionMismatch
+        return entered
+
+
 class _TimeLimited:
     """A mixin for a FastMCP client: each operation of the gate has a time limit.
 
@@ -228,35 +255,20 @@ class _TimeLimited:
     client for every operation).
     """
 
-    def __init__(
-        self,
-        *args: Any,
-        time_limit: float | None,
-        revision: str,
-        **kwargs: Any,
-    ) -> None:
+    def __init__(self, *args: Any, time_limit: float | None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.time_limit = time_limit
-        self.revision = revision
         self._deadline: float | None = None
 
     async def __aenter__(self) -> Any:
         if self.time_limit is not None:
             self._deadline = asyncio.get_running_loop().time() + self.time_limit
         async with asyncio.timeout_at(self._deadline):
-            entered = await super().__aenter__()
-        if self.protocol_version != self.revision:
-            await super().__aexit__(None, None, None)
-            raise RevisionMismatch
-        return entered
+            return await super().__aenter__()
 
     async def list_tools_mcp(self, *args: Any, **kwargs: Any) -> Any:
         async with asyncio.timeout_at(self._deadline):
             return await super().list_tools_mcp(*args, **kwargs)
-
-
-class RevisionMismatch(Exception):
-    """A tool server agreed on a revision other than the one of its table."""
 
 
 class _OneSendSession:
@@ -304,7 +316,7 @@ class _OneSend:
         return _OneSendSession(super().session, self)
 
 
-class ToolProxyClient(_TimeLimited, _OneSend, ProxyClient):
+class ToolProxyClient(_NamedRevision, _TimeLimited, _OneSend, ProxyClient):
     """The client of the gate toward a tool server, for the proxy and the forward."""
 
 
@@ -541,7 +553,8 @@ class GateMiddleware(Middleware):
 
         Only the error -32022 names the revisions of a server, and an empty 400
         or a 503 look the same, so the line cannot tell a wrong revision from a
-        server that is down or that refuses the key: it gives the value to try.
+        server that is down, that refuses the key or that speaks only an older
+        revision: it gives the value to try.
         It holds the name of the table, never a key, a URL or the text of an
         error.
         """
@@ -552,7 +565,8 @@ class GateMiddleware(Middleware):
             'speaks only %s, set mcp_revision = "%s" in [servers.%s] and restart '
             "the gate; the gate never changes the revision by itself, and a "
             "change can put tools to review. A server that is down, that "
-            "refuses the key or that redirects gives the same line.",
+            "refuses the key, that speaks only an older revision or that "
+            "redirects gives the same line.",
             self.server_name,
             revision,
             other,
