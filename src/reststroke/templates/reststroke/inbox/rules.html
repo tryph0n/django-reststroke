@@ -19,7 +19,7 @@
     {% for row in rows %}
     <tr>
       <td>{{ row.tool }}</td>
-      <td>{% if row.rule.in_force %}{% translate "In force" %}{% else %}{% translate "Waits for activation" %}{% endif %}</td>
+      <td>{{ row.rule.state }}</td>
       <td>{{ row.rule.created_at }}</td>
       <td>
         <form method="post" action="{{ row.remove_url }}">
