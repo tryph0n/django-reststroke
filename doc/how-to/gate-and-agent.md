@@ -232,7 +232,7 @@ level = "INFO"
 ```
 
 - With no `[logging]` table, the gate logs at the level INFO to standard error, as before.
-- To filter or alert on the kind of event, add `%(reststroke_event)s` to the format and `defaults = { reststroke_event = "-" }` to the formatter (lines of uvicorn and FastMCP carry no code); the codes are in [Public API](../reference/public-api.md).
+- To filter or alert on the kind of event, add `%(reststroke_event)s` to the format and `defaults = { reststroke_event = "-" }` to the formatter (lines of uvicorn and FastMCP carry no code); the codes are in [Public API](../reference/public-api.md#log-record-fields).
 - The setup replaces that start setup, so a line is not written twice. It holds for all the loggers of the process: those of the gate (`reststroke.gate.*`), and those of FastMCP (`fastmcp`) and uvicorn (`uvicorn`, `uvicorn.access`), the libraries that run the gate. A setup that gives handlers to the root logger only is enough: the lines of the gate and of both libraries reach them. A setup may also name `fastmcp` or one of the `uvicorn` loggers to route it apart.
 - The gate sets `disable_existing_loggers` to false unless the setup sets it, because the default of `dictConfig` (true) turns off the loggers of the gate, which exist before the setup is applied.
 - A setup that the gate cannot apply (a class that does not exist, a table that is not a `dictConfig` dictionary, a file that cannot be opened) stops the gate at start with `gate not started: logging: <error>`, so that a gate does not run with its lines going elsewhere. The message holds no key of the gate. The setup may name any Python class, as `LOGGING` may: whoever writes the config file already controls the gate.

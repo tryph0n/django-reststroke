@@ -1,6 +1,6 @@
 # Set up the sign-in mode for production
 
-This page tells what the authorization server must give the gate in sign-in mode ([step 12 of "Run the gate and add an agent"](gate-and-agent.md#12-connect-an-authorization-server)), and how to set it at Keycloak. Keycloak is the only server that it covers. The Keycloak settings are those of Keycloak 26.8.2, the version that [`docker/idp-https`](https://github.com/tryph0n/django-reststroke/tree/main/docker/idp-https) runs in the checks of reststroke; its realm file, [`realm.json`](https://github.com/tryph0n/django-reststroke/blob/main/docker/idp-https/realm.json), sets each Keycloak setting below, except where the text says that it differs. The links go to the Keycloak documentation of the latest version (the text was read on 26.8.2 and 26.8.4).
+This page tells what the authorization server must give the gate in sign-in mode ([step 12 of "Run the gate and add an agent"](gate-and-agent.md#12-connect-an-authorization-server)), and how to set it at Keycloak; then what to set at the gate and around it: the proxy with TLS, the values of `[sign_in]`, the trust of a private authority, agent programs that the server does not know, and the steps that end an access at once. Keycloak is the only server that it covers. The Keycloak settings are those of Keycloak 26.8.2, the version that [`docker/idp-https`](https://github.com/tryph0n/django-reststroke/tree/main/docker/idp-https) runs in the checks of reststroke; its realm file, [`realm.json`](https://github.com/tryph0n/django-reststroke/blob/main/docker/idp-https/realm.json), sets each Keycloak setting below, except where the text says that it differs. The links go to the Keycloak documentation of the latest version (the text was read on 26.8.2 and 26.8.4).
 
 ## What the authorization server must give the gate
 
@@ -90,7 +90,7 @@ These are the values of the [config of the checks](https://github.com/tryph0n/dj
 
 When the certificate of the authorization server comes from a private authority, the gate must trust that authority to fetch the signing keys. The check of the token (`JWTVerifier` of FastMCP) opens a new HTTP client for each fetch with its default trust, and the gate gives it no client of its own. That trust reads the environment variable `SSL_CERT_FILE` (a file of trusted authorities), else `SSL_CERT_DIR`, else the system store of the machine ([httpx2 `default_ssl_context`](https://github.com/pydantic/httpx2/blob/v2.16.0/src/httpcore2/httpcore2/_ssl.py#L20-L40)). The checks of reststroke run it with `SSL_CERT_FILE`; they do not run `SSL_CERT_DIR` or the system store.
 
-`SSL_CERT_FILE` replaces the system store, it does not add to it: when another HTTPS link of the gate (reststroke, a tool server) uses a certificate of a public authority, the file holds the public authorities too.
+`SSL_CERT_FILE` replaces the system store, it does not add to it: when a tool server of the gate uses a certificate of a public authority, the file holds the public authorities too. The link to reststroke reads neither variable: it trusts the system store of the machine only.
 
 This fetch needs HTTPS but not the hybrid key exchange, because the signing keys are public.
 
