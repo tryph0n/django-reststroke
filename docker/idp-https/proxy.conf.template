@@ -1,0 +1,21 @@
+# The reverse proxy with TLS in front of the gate, as the section "Agents on
+# other machines" of the gate guide sets it. The image fills the two variables
+# in at start. Not set here: the key exchange group, which the run does not check.
+server {
+    listen 127.0.0.1:${GATE_PROXY_PORT} ssl;
+    server_name gate.example;
+
+    ssl_certificate /certs/gate.pem;
+    ssl_certificate_key /certs/gate.key;
+    ssl_protocols TLSv1.3;
+
+    location / {
+        proxy_pass http://127.0.0.1:${GATE_PORT};
+        # The gate checks the Host header: gate.example is in its allowed_hosts.
+        proxy_set_header Host $host;
+        # MCP streams its answers, and a tool call can last long.
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}

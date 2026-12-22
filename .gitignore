@@ -3,5 +3,6 @@
 __pycache__/
 doc/_build/
 
-# Test certificates of docker/idp-https, made at each start
+# Files of docker/idp-https made at each start or run (certificates, secrets, log, config)
 docker/idp-https/certs/
+docker/idp-https/gate.run.toml

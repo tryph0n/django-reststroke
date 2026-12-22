@@ -1,0 +1,44 @@
+# The gate of the run (check.sh), set as the guide tells a host: https URLs, no
+# allow_plain_http, the proxy in front (the host name that it forwards is in
+# allowed_hosts), the keys of the authorization server fetched over TLS with the
+# test authority (SSL_CERT_FILE). check.sh makes the files under certs/ and
+# changes the two ports when GATE_PORT or IDP_HTTPS_PORT is set.
+reststroke_url = "http://127.0.0.1:1/reststroke/"
+reststroke_key_file = "certs/reststroke.secret"
+handle_secret_file = "certs/handle.secret"
+host = "127.0.0.1"
+port = 18100
+allowed_hosts = ["gate.example"]
+
+# No call reaches it: the run checks the sign-in only.
+[servers.tools]
+url = "http://127.0.0.1:1/mcp"
+key_file = "certs/tool.secret"
+
+[sign_in]
+# The iss of the tokens: the name that the certificate of Keycloak carries.
+issuer = "https://idp.example:8443/realms/gate-check"
+# The keys are public, so another name that the certificate covers does: the
+# machine of the gate has no entry for idp.example.
+jwks_url = "https://localhost:8443/realms/gate-check/protocol/openid-connect/certs"
+audience = "https://gate.example/mcp"
+resource_url = "https://gate.example/mcp"
+requester_claim = "email"
+client_ids = ["agent-program"]
+
+# The code of the event on each line, so that the run reads it: a line that
+# does not come from the gate or reststroke gets "-".
+[logging]
+version = 1
+
+[logging.formatters.plain]
+format = "%(levelname)s %(name)s %(reststroke_event)s %(message)s"
+defaults = { reststroke_event = "-" }
+
+[logging.handlers.stderr]
+class = "logging.StreamHandler"
+formatter = "plain"
+
+[logging.root]
+handlers = ["stderr"]
+level = "INFO"

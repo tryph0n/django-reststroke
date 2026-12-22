@@ -2,7 +2,9 @@
 # certificate authority made at each start (make-ca.sh). Not the demo: this
 # folder holds the setup of the run against a real authorization server.
 #   ./up.sh     start, and wait until Keycloak answers over HTTPS
-#   ./down.sh   stop, and remove the container and the generated files
+#   ./down.sh   stop, and remove the containers and the generated files
+#   ./check.sh  the run of the gate against this Keycloak, through the proxy
+# The proxy is in the profile "gate": only check.sh starts it.
 # One issuer for all: KC_HOSTNAME fixes it to https://idp.example:8443, so the
 # iss of each token is that URL. A client reaches Keycloak by that name: in
 # Docker by the network alias, on the host with curl --resolve.
@@ -29,3 +31,17 @@ services:
       default:
         aliases:
           - idp.example
+
+  proxy:
+    profiles: [gate]
+    # Version and digest, as keycloak: a tag can move.
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    # On the network of the host, so that it reaches the gate that runs there and
+    # listens on 127.0.0.1 only (check.sh): no port of the gate is published.
+    network_mode: host
+    environment:
+      GATE_PROXY_PORT: ${GATE_PROXY_PORT:-9443}
+      GATE_PORT: ${GATE_PORT:-18100}
+    volumes:
+      - ./proxy.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/certs:ro

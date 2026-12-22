@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts Keycloak over HTTPS and returns when it answers, or exits 1 with the
-# Keycloak log after TIMEOUT seconds (default 240).
+# Keycloak log after TIMEOUT seconds (default 240); the container then stays, so
+# run ./down.sh (check.sh does).
 #   COMPOSE_PROJECT_NAME  Compose project (default reststroke-idp-https)
 #   IDP_HTTPS_PORT       port published on 127.0.0.1 (default 8443)
 #   TIMEOUT              seconds to wait (default 240)
