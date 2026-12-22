@@ -442,7 +442,7 @@ def write_proposed_rule(request: HttpRequest, tool_id: int) -> HttpResponse:
         tool_id: The pk of the tool.
     """
     tool = Tool.objects.filter(pk=tool_id).first()
-    if tool is None or not can_read_proposals(request.user, tool):
+    if tool is None or not can_write_proposed_rule(request.user, tool):
         return _not_found(request)
     outcome = write_rule_from_proposal(
         request.user,
