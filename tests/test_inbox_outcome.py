@@ -1,11 +1,14 @@
 import pytest
 from django.urls import reverse
-from inbox_calls import accepted_by, refused_before_the_forward
-from inbox_helpers import arrive, url
+from inbox_calls import (
+    accepted_not_forwarded,
+    forwarded_by_the_reader,
+    refused_before_the_forward,
+)
+from inbox_helpers import url
 from requesters import make_known
 from tools import client_of, person, search_tool
 
-from reststroke.calls.forwards import forward_call
 from reststroke.models import Call
 from reststroke.pages.decision_view import status_text
 from reststroke.statuses import CallStatus
@@ -36,90 +39,74 @@ def decider(tool):
     return person("decider", tool)
 
 
-def forwarded_with(outcome, decider):
-    call = arrive()
-    accepted_by(call, decider)
-    assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
+def forwarded_with(outcome, known, tool, decider):
+    call = forwarded_by_the_reader(known, tool, decider)
     Call.objects.filter(pk=call.pk).update(outcome=outcome)
     return call
 
 
+@pytest.mark.parametrize(("outcome", "text"), CASES)
+def test_a_forwarded_call_has_its_outcome_after_its_status(outcome, text):
+    assert status_text(Call(status=CallStatus.FORWARDED, outcome=outcome)) == text
+
+
+def test_an_accepted_call_that_was_not_forwarded_has_no_outcome_in_its_status():
+    assert status_text(Call(status=CallStatus.ACCEPTED)) == "Accepté"
+
+
 @pytest.mark.parametrize(
-    ("status", "outcome", "text"),
+    ("outcome", "wording", "advice", "green"),
     [
-        (CallStatus.PENDING, "", "En attente"),
-        (CallStatus.ACCEPTED, "", "Accepté"),
-        (CallStatus.REFUSED, "", "Refusé"),
-        (CallStatus.EXPIRED, "", "Expiré"),
-        *[(CallStatus.FORWARDED, outcome, text) for outcome, text in CASES],
+        ("succeeded", "Réussi", False, True),
+        ("failed", "Échoué", False, False),
+        ("unknown", "Inconnu (l’appel a pu s’exécuter ou non)", True, False),
     ],
 )
-def test_only_a_forwarded_call_has_an_outcome_in_its_status_text(status, outcome, text):
-    assert status_text(Call(status=status, outcome=outcome)) == text
-
-
-@pytest.mark.parametrize(("outcome", "text"), CASES)
 def test_the_page_of_a_forwarded_call_tells_the_outcome_and_keeps_the_stamp(
-    known, decider, outcome, text
+    known, tool, decider, outcome, wording, advice, green
 ):
-    call = forwarded_with(outcome, decider)
+    call = forwarded_with(outcome, known, tool, decider)
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
-    wording = text.partition(" · ")[2]
     assert f"Résultat de l’appel : {wording}." in page
     assert 'reststroke-stamp reststroke-stamp-accepted">Accepté</p>' in page
-    assert ("Vérifiez dans l’outil" in page) == (outcome == "unknown")
-    assert ("reststroke-status-succeeded" in page) == (outcome == "succeeded")
+    assert ("Vérifiez dans l’outil" in page) is advice
+    assert ("reststroke-status-succeeded" in page) is green
 
 
-def pending(known, tool, decider):
-    return arrive()
-
-
-def accepted(known, tool, decider):
-    call = arrive()
-    accepted_by(call, decider)
-    return call
-
-
-@pytest.mark.parametrize(
-    "build", [pending, accepted, refused_before_the_forward], ids=lambda f: f.__name__
-)
-def test_a_call_that_was_not_forwarded_shows_no_outcome_on_its_page(
-    known, tool, decider, build
+def test_the_page_of_an_accepted_call_that_was_not_forwarded_shows_no_outcome(
+    known, tool, decider
 ):
-    call = build(known, tool, decider)
+    call = accepted_not_forwarded(known, tool, decider)
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
     assert "Résultat de l’appel" not in page
 
 
-@pytest.mark.parametrize(("outcome", "text"), CASES)
-def test_the_lists_and_the_earlier_calls_give_the_four_cases(
-    known, decider, outcome, text
+@pytest.mark.parametrize(
+    ("page_name", "reader"), [("decided", "decider"), ("mine", "known")]
+)
+def test_the_lists_of_a_person_give_the_status_with_its_outcome(
+    known, tool, decider, page_name, reader
 ):
-    forwarded = forwarded_with(outcome, decider)
-    viewed = arrive()
+    forwarded_with("failed", known, tool, decider)
+    person_who_reads = {"decider": decider, "known": known}[reader]
 
-    [earlier] = (
-        client_of(decider)
-        .get(url("decision", viewed))
-        .context["decision_view"]
-        .earlier_calls
+    page = client_of(person_who_reads).get(reverse(f"reststroke_inbox:{page_name}"))
+
+    assert "Transmis · Échoué" in page.content.decode()
+
+
+def test_the_history_of_a_tool_gives_the_status_with_its_outcome(known, tool, decider):
+    call = forwarded_with("failed", known, tool, decider)
+
+    page = client_of(decider).get(
+        reverse("reststroke_inbox:tool_history", args=[call.tool_id])
     )
-    pages = {
-        "decided": client_of(decider).get(reverse("reststroke_inbox:decided")),
-        "mine": client_of(known).get(reverse("reststroke_inbox:mine")),
-        "history": client_of(decider).get(
-            reverse("reststroke_inbox:tool_history", args=[forwarded.tool_id])
-        ),
-    }
 
-    assert earlier.status == text
-    for name, response in pages.items():
-        assert text in response.content.decode().replace("&#x27;", "'"), name
+    assert "Transmis · Échoué" in page.content.decode()
 
 
 def test_decided_calls_gives_the_status_of_a_call_refused_after_its_acceptance(

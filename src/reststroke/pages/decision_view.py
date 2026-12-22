@@ -461,6 +461,26 @@ def outcome_text(call: Call) -> str:
     return str(call.get_outcome_display())
 
 
+def outcome_line(call: Call) -> str:
+    """Return the sentence on the outcome of a forwarded call, "" for any other call.
+
+    The page of a closed call shows it, and so does the refresh of an open page
+    when the call closes. For "unknown", it also says to check in the tool.
+
+    Args:
+        call: The call.
+    """
+    outcome = outcome_text(call)
+    if not outcome:
+        return ""
+    line = gettext("Outcome of the call: %(outcome)s.") % {"outcome": outcome}
+    if call.outcome == Call.Outcome.UNKNOWN:
+        line += " " + gettext(
+            "Check in the tool before you accept a call that repeats this one."
+        )
+    return line
+
+
 def status_text(call: Call) -> str:
     """Return the status of the call, with its outcome after it when it has one.
 

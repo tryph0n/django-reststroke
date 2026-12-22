@@ -10,6 +10,7 @@ from django.utils import timezone
 from inbox_calls import (
     accepted_by,
     expired_after_an_acceptance,
+    forwarded_by_the_reader,
     refused_at_arrival,
     refused_before_the_forward,
     waiting_again,
@@ -59,13 +60,6 @@ def forwarded_by_a_rule(known, tool, decider):
     known.groups.add(group)
     rule_in_force(tool, Rule.Effect.ACCEPT)
     call = arrive(answer="yes")
-    assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
-    return call
-
-
-def forwarded_by_the_reader(known, tool, decider):
-    call = arrive()
-    accepted_by(call, decider)
     assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
     return call
 

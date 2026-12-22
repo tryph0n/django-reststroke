@@ -47,7 +47,7 @@ from reststroke.pages.decision_view import (
     closing_decision,
     deciders_text,
     decisions_with_persons,
-    outcome_text,
+    outcome_line,
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
@@ -344,8 +344,8 @@ def _show(
             "decision_view": decision_view,
             "pending": pending,
             "status": call.get_status_display(),
-            "outcome": outcome_text(call),
-            "outcome_unknown": call.outcome == Call.Outcome.UNKNOWN,
+            "outcome_line": outcome_line(call),
+            "outcome_succeeded": call.outcome == Call.Outcome.SUCCEEDED,
             "closing": (
                 None if pending else closing_of(call, request.user, refusals_of([call]))
             ),

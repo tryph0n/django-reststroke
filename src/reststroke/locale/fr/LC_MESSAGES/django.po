@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 22:20+0000\n"
+"POT-Creation-Date: 2026-12-22 22:55+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1109,6 +1109,13 @@ msgid "%(outcome)s (the call may have run or not)"
 msgstr "%(outcome)s (l’appel a pu s’exécuter ou non)"
 
 #, python-format
+msgid "Outcome of the call: %(outcome)s."
+msgstr "Résultat de l’appel : %(outcome)s."
+
+msgid "Check in the tool before you accept a call that repeats this one."
+msgstr "Vérifiez dans l’outil avant d’accepter un appel qui répète celui-ci."
+
+#, python-format
 msgid "rule %(rule)s"
 msgstr "règle %(rule)s"
 
@@ -1770,13 +1777,6 @@ msgstr "reste %(time)s"
 
 msgid "The call goes as is, with the arguments of the comparison."
 msgstr "L’appel part tel quel, avec les arguments de la comparaison."
-
-#, python-format
-msgid "Outcome of the call: %(outcome)s."
-msgstr "Résultat de l’appel : %(outcome)s."
-
-msgid "Check in the tool before you accept a call that repeats this one."
-msgstr "Vérifiez dans l’outil avant d’accepter un appel qui répète celui-ci."
 
 msgid "Next call"
 msgstr "Appel suivant"

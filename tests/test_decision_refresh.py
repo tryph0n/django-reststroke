@@ -17,7 +17,9 @@ from tools import allow_decisions, client_of, search_tool, staff
 
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
+from reststroke.calls.forwards import forward_call
 from reststroke.models import Call, Decision, Rule
+from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -99,6 +101,12 @@ def accepted_by_the_other(call, reader, other):
     Decision.objects.update(decided_at=datetime(2026, 3, 10, 12, tzinfo=UTC))
 
 
+def accepted_and_forwarded_with_a_failure(call, reader, other):
+    accepted_by_the_other(call, reader, other)
+    assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
+    Call.objects.filter(pk=call.pk).update(outcome=Call.Outcome.FAILED)
+
+
 def expire(call, reader, other):
     Call.objects.filter(pk=call.pk).update(
         deadline=timezone.now() - timedelta(seconds=1)
@@ -145,6 +153,17 @@ def activate_a_rule_that_needs_two(call, reader, other):
             f"{CLOSED} Status: Accepted.\nother · March 10, 2026, 1 p.m.",
             [],
             False,
+        ),
+        (
+            accepted_and_forwarded_with_a_failure,
+            "forwarded",
+            "Forwarded",
+            (
+                f"{CLOSED} Status: Forwarded.\nOutcome of the call: Failed.\n"
+                "other · March 10, 2026, 1 p.m."
+            ),
+            [],
+            True,
         ),
         (expire, "expired", "Expired", f"{CLOSED} Status: Expired.", [], True),
         (

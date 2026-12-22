@@ -8,7 +8,7 @@
     <li aria-current="page">{{ call.pk }}</li>
   </ol>
 </nav>
-<h1>{{ call_label }} <span class="reststroke-status reststroke-status-{{ call.status }}{% if call.outcome == "succeeded" %} reststroke-status-succeeded{% endif %}" data-reststroke-status="{{ call.status }}">{{ status }}</span></h1>
+<h1>{{ call_label }} <span class="reststroke-status reststroke-status-{{ call.status }}{% if outcome_succeeded %} reststroke-status-succeeded{% endif %}" data-reststroke-status="{{ call.status }}">{{ status }}</span></h1>
 <p>{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
 <div class="reststroke-decision-layout">
   <div class="reststroke-decision-main">
@@ -52,8 +52,8 @@
     <p>{{ closing.by }} · {{ closing.at }}</p>
     {% endif %}
     <p>{{ not_pending_message }} {% blocktranslate %}Status: {{ status }}.{% endblocktranslate %}</p>
-    {% if outcome %}
-    <p class="reststroke-outcome">{% blocktranslate %}Outcome of the call: {{ outcome }}.{% endblocktranslate %}{% if outcome_unknown %} {% translate "Check in the tool before you accept a call that repeats this one." %}{% endif %}</p>
+    {% if outcome_line %}
+    <p class="reststroke-outcome">{{ outcome_line }}</p>
     {% endif %}
     {% if closing.reason is not None %}
     <h3>{% translate "Reason sent back to the agent" %}</h3>

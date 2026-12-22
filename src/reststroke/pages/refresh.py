@@ -25,6 +25,7 @@ from reststroke.pages.decision_view import (
     closing_decision,
     deciders_text,
     decisions_with_persons,
+    outcome_line,
     time_text,
 )
 from reststroke.rules.in_force import requirements_now
@@ -131,6 +132,9 @@ def _closing_lines(call: Call, reader: AbstractUser) -> list[str]:
     prefetch_related_objects([call], decisions_with_persons())
     status = gettext("Status: %(status)s.") % {"status": call.get_status_display()}
     lines = [f"{DECISION_MESSAGES[ALREADY_DECIDED]} {status}"]
+    outcome = outcome_line(call)
+    if outcome:
+        lines.append(outcome)
     closing = closing_decision(call)
     if closing is not None:
         by = deciders_text(call, reader)
