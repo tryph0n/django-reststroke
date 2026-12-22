@@ -1,0 +1,321 @@
+import ast
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from proposal_calls import START, decide_as, decided_call, known, review_at
+from rules import rule_in_force, waiting_rule
+from tools import reviewed_tool, search_tool
+
+from reststroke.models import Call, Decision, Rule, Tool
+from reststroke.rules.proposals import proposals_of
+
+pytestmark = pytest.mark.django_db
+
+ACCEPT = Rule.Effect.ACCEPT
+REFUSE = Rule.Effect.REFUSE
+EVERY_CALL = ("", "")
+
+
+@pytest.fixture
+def tool():
+    return search_tool()
+
+
+def shape(tool):
+    """Return each proposal as (effect, argument, value, number of calls)."""
+    return [(p.effect, p.argument, p.value, len(p.calls)) for p in proposals_of(tool)]
+
+
+@pytest.mark.parametrize("effect", [ACCEPT, REFUSE])
+def test_decisions_that_repeat_give_a_proposal_for_every_call_and_for_each_text(
+    tool, effect
+):
+    first = decided_call(tool, {"q": "a", "page": 1, "lang": "fr"}, effect, minutes=0)
+    second = decided_call(tool, {"q": "a", "page": 2}, effect, minutes=10)
+    decided_call(tool, {"q": "b", "page": 3}, effect, minutes=20)
+
+    found = proposals_of(tool)
+
+    assert [(p.effect, p.argument, p.value) for p in found] == [
+        (effect, "", ""),
+        (effect, "q", "a"),
+    ]
+    assert [c.call_id for c in found[1].calls] == [second.pk, first.pk]
+    assert [c.decided_at for c in found[1].calls] == [
+        START + timedelta(minutes=11),
+        START + timedelta(minutes=1),
+    ]
+    assert len(found[0].calls) == 3
+    expected = ("lang", "page") if effect == ACCEPT else ()
+    assert found[1].varied == expected
+    assert found[0].varied == ()
+
+
+def test_a_group_with_an_accepted_and_a_refused_call_gives_none_but_the_others_stay(
+    tool,
+):
+    decided_call(tool, {"q": "a", "kind": "x"}, ACCEPT)
+    decided_call(tool, {"q": "a", "kind": "y"}, ACCEPT)
+    decided_call(tool, {"q": "b", "kind": "y"}, REFUSE)
+
+    assert shape(tool) == [(ACCEPT, "q", "a", 2)]
+
+
+def test_a_call_with_both_outcomes_gives_no_proposal_to_its_groups(tool):
+    one = decided_call(tool, {"q": "a"}, ACCEPT)
+    decide_as(one, REFUSE, known("other"), 5)
+    decided_call(tool, {"q": "a"}, ACCEPT)
+
+    assert shape(tool) == []
+
+
+def spoil_the_fingerprint(call, tool):
+    Call.objects.filter(pk=call.pk).update(arguments={"q": "changed"})
+
+
+def refused_after_a_change(call, tool):
+    spoil_the_fingerprint(call, tool)
+    decide_as(call, REFUSE, known("late"), 30)
+
+
+def by_a_rule(call, tool):
+    Decision.objects.filter(call=call).delete()
+    Decision.objects.create(call=call, outcome="accepted", rule="7", decided_at=START)
+
+
+def on_the_own_call(call, tool):
+    Decision.objects.filter(call=call).update(decided_by=call.requester)
+
+
+def level_at_arrival(call, tool):
+    Call.objects.filter(pk=call.pk).update(level=1)
+
+
+def approvals_at_arrival(call, tool):
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+
+
+def level_now(call, tool):
+    rule_in_force(tool, "ask", level=1)
+
+
+def approvals_now(call, tool):
+    rule_in_force(tool, "ask", approvals_needed=2)
+
+
+def before_the_last_review(call, tool):
+    review_at(tool, 100, known("reviewer"))
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        spoil_the_fingerprint,
+        refused_after_a_change,
+        by_a_rule,
+        on_the_own_call,
+        level_at_arrival,
+        approvals_at_arrival,
+        level_now,
+        approvals_now,
+        before_the_last_review,
+    ],
+)
+def test_a_call_that_does_not_count_leaves_no_group_of_two(tool, spoil):
+    decided_call(tool, {"q": "a"}, ACCEPT, minutes=0)
+    spoiled = decided_call(tool, {"q": "a"}, ACCEPT, minutes=1)
+    assert shape(tool) == [(ACCEPT, "", "", 2), (ACCEPT, "q", "a", 2)]
+
+    spoil(spoiled, tool)
+    if spoil is before_the_last_review:
+        # the review comes after the first call too: keep only the later ones
+        decided_call(tool, {"q": "a"}, ACCEPT, minutes=200)
+
+    assert shape(tool) == []
+
+
+def test_a_call_after_the_last_review_counts_and_one_before_does_not(tool):
+    decided_call(tool, {"q": "a"}, ACCEPT, minutes=0)
+    review_at(tool, 50, known("reviewer"))
+    decided_call(tool, {"q": "a"}, ACCEPT, minutes=60)
+    assert shape(tool) == []
+
+    decided_call(tool, {"q": "a"}, ACCEPT, minutes=70)
+
+    assert shape(tool) == [(ACCEPT, "", "", 2), (ACCEPT, "q", "a", 2)]
+
+
+def test_a_tool_to_review_gives_no_proposal():
+    tool = Tool.objects.create(server="docs", name="search", arguments={})
+    decided_call(tool, {"q": "a"}, REFUSE)
+    decided_call(tool, {"q": "a"}, REFUSE)
+
+    assert proposals_of(tool) == []
+
+
+def test_the_own_decision_does_not_count_but_another_on_the_same_call_does(tool):
+    mine = decided_call(tool, {"q": "a"}, REFUSE)
+    on_the_own_call(mine, tool)
+    decide_as(mine, REFUSE, known("other"), 5)
+    decided_call(tool, {"q": "a"}, REFUSE)
+
+    assert shape(tool) == [(REFUSE, "", "", 2), (REFUSE, "q", "a", 2)]
+
+
+LONG = "x" * 256
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"q": 5},
+        {"q": ["a"]},
+        {"q": None},
+        {"q": True},
+        {"q": {"a": "b"}},
+        {"q": ""},
+        {"q": LONG},
+        {"q": " a"},
+        {"q": "a "},
+        {"q": "a\tb"},
+        {"q": "a\u200bb"},
+        {"": "a"},
+        {LONG: "a"},
+        {" q": "a"},
+        {"q\n": "a"},
+    ],
+)
+def test_an_argument_that_no_rule_text_can_hold_gives_only_the_proposal_for_every_call(
+    tool, arguments
+):
+    decided_call(tool, arguments, ACCEPT)
+    decided_call(tool, arguments, ACCEPT)
+
+    assert shape(tool) == [(ACCEPT, "", "", 2)]
+
+
+def test_a_text_of_255_characters_and_with_inner_spaces_gives_a_proposal(tool):
+    value = "x" * 255
+    decided_call(tool, {"q": value, "r": "a b"}, ACCEPT)
+    decided_call(tool, {"q": value, "r": "a b"}, ACCEPT)
+
+    assert [(p.argument, p.value) for p in proposals_of(tool)] == [
+        EVERY_CALL,
+        ("q", value),
+        ("r", "a b"),
+    ]
+
+
+def test_the_arguments_of_a_call_that_is_not_an_object_give_only_the_proposal_for_every_call(
+    tool,
+):
+    decided_call(tool, ["a"], ACCEPT)
+    decided_call(tool, None, ACCEPT)
+
+    assert shape(tool) == [(ACCEPT, "", "", 2)]
+
+
+def test_no_accept_proposal_for_a_tool_marked_sends_data_out_but_refusals_stay():
+    tool = reviewed_tool(
+        server="docs", name="search", arguments={}, sends_data_out=True
+    )
+    decided_call(tool, {"q": "a"}, ACCEPT)
+    decided_call(tool, {"q": "a"}, ACCEPT)
+    decided_call(tool, {"q": "b"}, REFUSE)
+    decided_call(tool, {"q": "b"}, REFUSE)
+
+    assert shape(tool) == [(REFUSE, "q", "b", 2)]
+
+
+def test_a_tool_that_needs_several_approvals_gives_none_because_its_calls_need_them():
+    tool = reviewed_tool(server="docs", name="search", arguments={}, approvals_needed=2)
+    decided_call(tool, {"q": "a"}, ACCEPT)
+    decided_call(tool, {"q": "a"}, ACCEPT)
+    decided_call(tool, {"q": "b"}, REFUSE)
+    decided_call(tool, {"q": "b"}, REFUSE)
+
+    assert shape(tool) == []
+
+
+def calls_of_two_texts(tool):
+    for _ in range(2):
+        decided_call(tool, {"q": "a"}, ACCEPT)
+        decided_call(tool, {"q": "b"}, REFUSE)
+
+
+def test_a_rule_for_every_requester_hides_the_proposal_with_its_effect_argument_and_text(
+    tool,
+):
+    calls_of_two_texts(tool)
+    assert shape(tool) == [(ACCEPT, "q", "a", 2), (REFUSE, "q", "b", 2)]
+
+    rule_in_force(tool, ACCEPT, "q", "a", mode="observation", level=0, daily_budget=3)
+    waiting_rule(tool, effect=REFUSE, argument="q", value="b", end_date=START.date())
+
+    assert shape(tool) == []
+
+
+def test_a_rule_that_differs_in_effect_argument_or_text_or_a_personal_rule_hides_none(
+    tool,
+):
+    calls_of_two_texts(tool)
+    rule_in_force(tool, REFUSE, "q", "a")
+    rule_in_force(tool, ACCEPT, "r", "a")
+    rule_in_force(tool, ACCEPT, "q", "c")
+    personal = rule_in_force(tool, ACCEPT, "q", "a")
+    personal.person = known("requester")
+    personal.save()
+
+    assert shape(tool) == [(ACCEPT, "q", "a", 2), (REFUSE, "q", "b", 2)]
+
+
+def test_a_rule_for_every_call_hides_the_proposal_for_every_call(tool):
+    decided_call(tool, {"q": "a"}, REFUSE)
+    decided_call(tool, {"q": "b"}, REFUSE)
+    assert shape(tool) == [(REFUSE, "", "", 2)]
+
+    rule_in_force(tool, REFUSE)
+
+    assert shape(tool) == []
+
+
+def test_the_proposals_come_with_most_calls_first(tool):
+    for text in ("a", "b", "b", "b", "c", "c"):
+        decided_call(tool, {"q": text}, ACCEPT)
+
+    assert shape(tool) == [
+        (ACCEPT, "", "", 6),
+        (ACCEPT, "q", "b", 3),
+        (ACCEPT, "q", "c", 2),
+    ]
+
+
+def test_the_computation_writes_nothing(tool):
+    decided_call(tool, {"q": "a"}, ACCEPT)
+    decided_call(tool, {"q": "a"}, ACCEPT)
+
+    with CaptureQueriesContext(connection) as queries:
+        assert proposals_of(tool)
+
+    assert {q["sql"].split()[0] for q in queries} == {"SELECT"}
+
+
+def test_no_module_that_decides_a_call_imports_the_proposals():
+    source = Path(__file__).parent.parent / "src" / "reststroke"
+    deciding = [
+        *(source / "calls").glob("*.py"),
+        *(p for p in (source / "rules").glob("*.py") if p.name != "proposals.py"),
+        source / "views.py",
+    ]
+    importing = []
+    for path in deciding:
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = [a.name for a in getattr(node, "names", [])]
+            module = getattr(node, "module", None) or ""
+            if "proposals" in module or any("proposals" in n for n in names):
+                importing.append(path.name)
+
+    assert importing == []
