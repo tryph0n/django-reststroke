@@ -2,3 +2,6 @@
 .env
 __pycache__/
 doc/_build/
+
+# Test certificates of docker/idp-https, made at each start
+docker/idp-https/certs/

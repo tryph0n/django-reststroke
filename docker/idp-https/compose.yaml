@@ -1,0 +1,31 @@
+# Keycloak as a host runs it: production mode, over HTTPS, with a test
+# certificate authority made at each start (make-ca.sh). Not the demo: this
+# folder holds the setup of the run against a real authorization server.
+#   ./up.sh     start, and wait until Keycloak answers over HTTPS
+#   ./down.sh   stop, and remove the container and the generated files
+# One issuer for all: KC_HOSTNAME fixes it to https://idp.example:8443, so the
+# iss of each token is that URL. A client reaches Keycloak by that name: in
+# Docker by the network alias, on the host with curl --resolve.
+name: reststroke-idp-https
+
+services:
+  keycloak:
+    # Version and digest: a tag can move.
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    command: start --import-realm
+    environment:
+      KC_HOSTNAME: https://idp.example:8443
+      # Data in the container: the run keeps nothing. A host sets a real database.
+      KC_DB: dev-file
+      KC_HTTP_ENABLED: "false"
+      KC_HTTPS_CERTIFICATE_FILE: /certs/idp.pem
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /certs/idp.key
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/realm.json:ro
+      - ./certs:/certs:ro
+    ports:
+      - 127.0.0.1:${IDP_HTTPS_PORT:-8443}:8443
+    networks:
+      default:
+        aliases:
+          - idp.example
