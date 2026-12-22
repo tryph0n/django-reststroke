@@ -30,20 +30,24 @@ from reststroke.statuses import CallStatus
 
 
 def test_a_review_goes_when_a_later_review_of_its_tool_stays(world):
-    first = review(MIDNIGHT - 3 * SECOND, world)
-    second = review(MIDNIGHT - 2 * SECOND, world)
+    review(MIDNIGHT - 3 * SECOND, world)
     last = review(MIDNIGHT - SECOND, world)
-    orphan = review(MIDNIGHT - 5 * SECOND, world, tool=False)
+    review(MIDNIGHT - 5 * SECOND, world, tool=False)
     counts = purge_audit(0, now=NOW)
-    assert counts["toolreview"] == 3
+    assert counts["toolreview"] == 2
     assert pks(ToolReview) == {last.pk}
-    assert {first.pk, second.pk, orphan.pk}.isdisjoint(pks(ToolReview))
 
 
-def test_the_last_review_stays_when_it_is_older_than_the_cut(world):
-    last = review(MIDNIGHT - timedelta(days=400), world)
-    purge_audit(0, now=NOW)
-    assert pks(ToolReview) == {last.pk}
+def test_a_review_or_version_at_the_cut_stays_and_one_second_earlier_goes(world):
+    review(MIDNIGHT - SECOND, world)
+    at_cut = review(MIDNIGHT, world)
+    late = review(MIDNIGHT + SECOND, world)
+    kept_version = version("A", 1, MIDNIGHT, world)
+    version("B", 1, MIDNIGHT - SECOND, world)
+    counts = purge_audit(0, now=NOW)
+    assert (counts["toolreview"], counts["ruleversion"]) == (1, 1)
+    assert pks(ToolReview) == {at_cut.pk, late.pk}
+    assert pks(RuleVersion) == {kept_version.pk}
 
 
 def test_a_version_goes_unless_it_is_in_force_or_replaced_after_the_cut(world):
