@@ -162,10 +162,14 @@ The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not
 
 ## Remove the old audit records
 
-The audit keeps each record until the host removes it: reststroke never removes one by itself. The command `purge_audit` removes the records older than a retention that you choose, in whole days, 0 included. There is no default, because the controller of the data chooses the duration. The retention is the argument `--retention-days` of the command, not a setting. A run with no retention, or with a value that is not a whole number of days, removes nothing and ends with an error.
+The audit keeps each record until the host removes it: reststroke never removes one by itself. The command `purge_audit` removes the records older than a retention that you choose, in whole days, 0 included. You give it in the setting `RESTSTROKE_AUDIT_RETENTION_DAYS` ([Settings](../reference/settings.md#reststroke-audit-retention-days)), and the command takes no argument. There is no default, because the controller of the data chooses the duration, and a project that does not set it still starts. A run with the setting unset, or with a value that is not a whole number of days (a boolean, a text, a negative number, a number too large for a date), removes nothing and ends with an error that names the setting.
+
+```python
+RESTSTROKE_AUDIT_RETENTION_DAYS = 365
+```
 
 ```sh
-python manage.py purge_audit --retention-days 365
+python manage.py purge_audit
 ```
 
 The cut is midnight (`TIME_ZONE`) that many days before the current day, so a run never removes a record of the current day: the daily limit and the daily budget of the rules count those. A record from before the cut goes, with these exceptions:
@@ -176,15 +180,15 @@ The cut is midnight (`TIME_ZONE`) that many days before the current day, so a ru
 
 Output, one line, with the number removed for each model (a Django model name, in the order of the run): `Removed records: auditentry: <a>, decision: <b>, call: <c>, toolmarkentry: <n>, toolapprovalsentry: <n>, ruleactivation: <n>, ruleremoval: <n>, decisionrightentry: <n>, groupmembershipentry: <n>, personstatusentry: <n>, teammanagerentry: <n>, agentstateentry: <n>, toolreview: <n>, ruleversion: <n>`. A run removes the rows in batches of 500, one transaction for each batch. A run that fails writes the counts of the batches that committed only, and the next run goes on where it stopped. Two runs at the same time end with no error and remove each row once.
 
-On a host, cron runs the command, for example every day at 03:00. Add this line with `crontab -e`, with your paths and your retention:
+On a host, cron runs the command, for example every day at 03:00. Add this line with `crontab -e`, with your paths:
 
 ```
-0 3 * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py purge_audit --retention-days 365 >> /path/to/purge_audit.log 2>&1
+0 3 * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py purge_audit >> /path/to/purge_audit.log 2>&1
 ```
 
 In another project, use its `manage.py` and its environment file, as for the line of `expire_calls` ([Install in your project](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute)).
 
-What the persons who decide see: the pages no longer show or count a removed call, for example among the earlier refusals of a session or in the decision counts of a team, so choose the retention with this in mind. A person who decides a call that a run removed gets the page "not found", as for a call that does not exist. An agent that sends again an accepted call that the run removed gets `unknown_call`.
+What the persons who decide see: the pages no longer show or count a removed call, for example among the earlier refusals of a session or in the decision counts of a team, so choose the setting with this in mind. A person who decides a call that a run removed gets the page "not found", as for a call that does not exist. An agent that sends again an accepted call that the run removed gets `unknown_call`.
 
 Limits:
 
