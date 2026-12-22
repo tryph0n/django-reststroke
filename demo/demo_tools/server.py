@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 UNKNOWN_INVOICE = "Facture inconnue : {invoice}"
 MAX_AMOUNT = Decimal("99999999.99")
 MAX_INVOICE_LENGTH = 20
+# Copied, as this server runs outside Django and imports nothing of reststroke; a
+# demo test fails when it differs from the key of the gate.
 REQUESTER_KEY = "io.github.tryph0n.reststroke/requester"
 MAX_REQUESTER_LENGTH = 254
 # The window in which a reminder counts as recent.
