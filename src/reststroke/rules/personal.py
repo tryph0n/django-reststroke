@@ -10,6 +10,7 @@ from reststroke.models import Call, Rule, RuleText, Tool, WaitingRuleText
 from reststroke.right_entries import acting_as
 from reststroke.rights import can_write_rules, decision_refusal
 from reststroke.rules.in_force import requirements_now, rules_in_force
+from reststroke.rules.new_rule import save_new_rule
 
 
 def offers_personal_rule(
@@ -79,10 +80,7 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
             return existing
         rule = Rule(tool=locked, person=person)
         waiting = WaitingRuleText(rule=rule, author=person, **text)
-        waiting.clean()
-        rule.save()
-        waiting.rule = rule
-        waiting.save()
+        save_new_rule(rule, waiting)
         return rule
 
 
