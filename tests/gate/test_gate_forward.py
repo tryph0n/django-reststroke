@@ -85,8 +85,16 @@ def test_the_gate_reports_the_outcome_when_the_tool_answers(
     assert report["body"] == {"outcome": outcome}
 
 
-@pytest.mark.parametrize("case", ["refused", "late"])
-def test_a_failed_report_leaves_the_result_of_the_tool(stub, docs, web, case, caplog):
+@pytest.mark.parametrize(
+    ("case", "fields"),
+    [
+        ("refused", {"reststroke_http_status": 409}),
+        ("late", {"reststroke_error_type": "TimeoutError"}),
+    ],
+)
+def test_a_failed_report_leaves_the_result_of_the_tool(
+    stub, docs, web, case, fields, caplog
+):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
     if case == "refused":
@@ -103,11 +111,14 @@ def test_a_failed_report_leaves_the_result_of_the_tool(stub, docs, web, case, ca
     assert texts(result) == ["found été on docs"]
     assert len(reports_to(stub)) == 1
     assert "reststroke did not store the outcome" in caplog.text
-    [fields] = logged_fields(caplog, "outcome_not_stored")
-    assert fields["reststroke_call_id"] == "42"
-    assert fields["reststroke_stable_id"] == STABLE_ID
-    assert ("reststroke_http_status" in fields) == (case == "refused")
-    assert ("reststroke_error_type" in fields) == (case == "late")
+    assert logged_fields(caplog, "outcome_not_stored") == [
+        {
+            "reststroke_event": "outcome_not_stored",
+            "reststroke_call_id": "42",
+            "reststroke_stable_id": STABLE_ID,
+            **fields,
+        }
+    ]
 
 
 def test_pending_on_forward_keeps_a_handle(stub, docs, web):

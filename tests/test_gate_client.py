@@ -133,9 +133,12 @@ def test_a_late_answer_is_a_refusal(stub):
     assert time.monotonic() - start < 1.5
 
 
-def test_a_stopped_reststroke_is_a_refusal():
+def test_a_stopped_reststroke_is_a_refusal_that_names_the_class_of_the_error(caplog):
     config = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/")
     assert asyncio.run(send_call(config, BODY)) == REFUSAL
+    [fields] = logged_fields(caplog, "no_usable_answer")
+    assert fields["reststroke_error_type"] == "ConnectError"
+    assert "reststroke_code" not in fields
 
 
 def test_the_forward_request_names_the_call(stub):

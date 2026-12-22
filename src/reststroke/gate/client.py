@@ -117,7 +117,14 @@ def _read_content(body: dict[str, object]) -> Content | None:
     return None
 
 
-def _refusal(status: int | None, code: str, call_id: str = "") -> Answer:
+def _refusal(
+    status: int | None, code: str, call_id: str = "", *, is_error_type: bool = False
+) -> Answer:
+    """Log that reststroke gave no usable answer; return the refusal.
+
+    ``code`` is the code of the answer, or with ``is_error_type`` the class
+    name of the error that stopped the exchange.
+    """
     if code and not SHORT_CODE.fullmatch(code):
         code = UNSHOWN_CODE
     logger.warning(
@@ -128,7 +135,8 @@ def _refusal(status: int | None, code: str, call_id: str = "") -> Answer:
             Event.NO_USABLE_ANSWER,
             call_id=call_id or None,
             http_status=status,
-            code=code or None,
+            code=None if is_error_type else code or None,
+            error_type=code if is_error_type else None,
         ),
     )
     return Answer("no", error=NO_ANSWER)
@@ -217,7 +225,7 @@ async def _exchange(
         return _read_answer(response, expected_status, with_content, call_id)
     # Any failure, a timeout or a closed port included, is a refusal.
     except Exception as error:  # noqa: BLE001
-        return _refusal(None, type(error).__name__, call_id)
+        return _refusal(None, type(error).__name__, call_id, is_error_type=True)
 
 
 async def send_call(config: GateConfig, body: dict[str, object]) -> Answer:
@@ -375,7 +383,7 @@ async def report_refused(config: GateConfig, server: str, code: str) -> None:
 
 
 async def report_outcome(
-    config: GateConfig, call_id: str, stable_id: str, outcome: str
+    config: GateConfig, call_id: str, outcome: str, *, stable_id: str
 ) -> None:
     """Report the outcome of a forwarded call: ``SUCCEEDED`` or ``FAILED``.
 
@@ -401,6 +409,7 @@ async def report_outcome(
                 Event.OUTCOME_NOT_STORED,
                 call_id=call_id,
                 stable_id=stable_id,
+                http_status=None,
                 error_type=type(error).__name__,
             ),
         )
@@ -414,6 +423,7 @@ async def report_outcome(
                 call_id=call_id,
                 stable_id=stable_id,
                 http_status=response.status_code,
+                error_type=None,
             ),
         )
 

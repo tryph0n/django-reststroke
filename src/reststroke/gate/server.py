@@ -745,7 +745,10 @@ class GateMiddleware(Middleware):
             if not answer.requester or not answer.stable_id:
                 raise _refuse(error=NO_ANSWER)
             _check_requester(
-                call_id, answer.stable_id, str(body["requester"]), answer.requester
+                call_id,
+                str(body["requester"]),
+                answer.requester,
+                stable_id=answer.stable_id,
             )
             meta.clear()
             meta[REQUESTER_KEY] = answer.requester
@@ -758,8 +761,8 @@ class GateMiddleware(Middleware):
             await report_outcome(
                 self.config,
                 call_id,
-                answer.stable_id,
                 FAILED if result.is_error else SUCCEEDED,
+                stable_id=answer.stable_id,
             )
             return result
         if answer.answer == "pending":
@@ -776,7 +779,7 @@ class GateMiddleware(Middleware):
         raise _refuse(reason=answer.reason)
 
 
-def _check_requester(call_id: str, stable_id: str, checked: str, given: str) -> None:
+def _check_requester(call_id: str, checked: str, given: str, *, stable_id: str) -> None:
     """Refuse a forward whose requester is not the one that the gate checked.
 
     The requester is part of the content that the handle covers, so another one
@@ -858,7 +861,10 @@ async def _forward(
         _log_forward_failure(server.name, error, call_id, stable_id)
         raise _refuse(error=FORWARD_FAILED) from None
     await report_outcome(
-        config, call_id, stable_id, FAILED if result.is_error else SUCCEEDED
+        config,
+        call_id,
+        FAILED if result.is_error else SUCCEEDED,
+        stable_id=stable_id,
     )
     return _as_sent(result, output_schema)
 
@@ -1070,9 +1076,9 @@ def build_gate(config: GateConfig) -> FastMCP:
                 raise _refuse(error=NO_ANSWER)
             _check_requester(
                 opened.call_id,
-                answer.stable_id,
                 content.requester,
                 answer.requester,
+                stable_id=answer.stable_id,
             )
             return await _forward(
                 config,

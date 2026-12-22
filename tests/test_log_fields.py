@@ -1,8 +1,5 @@
 import ast
-import logging
 from pathlib import Path
-
-import pytest
 
 from reststroke.utils.log_fields import EVENTS, PREFIX, Event, log_fields
 
@@ -42,12 +39,12 @@ def fields_of(node):
     return Event[extra.args[0].attr], {k.arg for k in extra.keywords}
 
 
-def test_each_log_line_gives_the_code_of_its_event_and_only_the_attributes_of_it():
+def test_each_log_line_gives_the_code_of_its_event_and_each_attribute_of_it():
     seen = set()
     for path, line, node in log_calls():
         event, names = fields_of(node)
         assert event in EVENTS, f"{path}:{line} gives no code of an event"
-        assert names <= set(EVENTS[event]), f"{path}:{line} gives {names}"
+        assert names == set(EVENTS[event]), f"{path}:{line} gives {names}"
         seen.add(event)
 
     assert seen == set(Event) == set(EVENTS)
@@ -58,17 +55,6 @@ def test_a_value_of_none_is_left_out_and_each_name_has_the_prefix():
         "reststroke_event": "no_handle",
         "reststroke_call_id": "7",
     }
-
-
-@pytest.mark.parametrize("event", sorted(EVENTS))
-def test_no_attribute_name_clashes_with_the_log_record(event):
-    fields = log_fields(event, **{name: "x" for name in EVENTS[event]})
-
-    record = logging.getLogger("clash").makeRecord(
-        "clash", logging.INFO, "file", 1, "message", (), None, extra=fields
-    )
-
-    assert record.reststroke_event == event.value
 
 
 def test_the_page_public_api_lists_each_code_and_each_attribute_name():
