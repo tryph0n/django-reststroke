@@ -11,14 +11,13 @@ from billing.demo_data import (
     SECOND_AGENT_PURPOSE,
 )
 from billing.models import CreditNote, Customer, Invoice, Reminder
+from demo_rules import activate, rule_in_force, rule_text, text_in_force
+from demo_users import superuser
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.utils import timezone
-from rules import activate, rule_in_force, rule_text, text_in_force
 from scripted_agent import script
-from test_gate_config import SECRET_BODY
-from tools import superuser
 
 from reststroke.calls.arrivals import receive_call
 from reststroke.gate.config import load_config
@@ -46,6 +45,7 @@ from reststroke.utils.keys import key_hash
 pytestmark = pytest.mark.django_db
 
 FIELDS = ("effect", "argument", "value", "daily_budget")
+SECRET_BODY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
 GATE_TOML = Path(__file__).resolve().parents[1] / "gate.toml"
 HISTORY_MODELS = (
     Call,

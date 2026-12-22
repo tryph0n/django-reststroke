@@ -2,15 +2,14 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from arrival_requests import arrival_answer, arrival_body, change_field
+from demo_arrivals import arrival_answer, arrival_body, change_field
 from demo_gate_keys import gate_client
+from demo_users import make_known, person, search_tool
 from django.conf import settings
 from django.core import mail
 from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
-from requesters import make_known
-from tools import person, search_tool
 
 from reststroke.models import Call
 from reststroke.signals import send_call_refused

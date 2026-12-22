@@ -217,16 +217,6 @@ def waiting_author(rule):
     return row.author if row else None
 
 
-def get_rule_in_force(effect, **where):
-    """Return the one rule whose text in force has ``effect``, among ``where``."""
-    return Rule.objects.get(in_force__effect=effect, **where)
-
-
-def get_rule_never_activated(**where):
-    """Return the one rule with a waiting text and no text in force, among ``where``."""
-    return Rule.objects.get(in_force__isnull=True, waiting__isnull=False, **where)
-
-
 def two_authors():
     """Create two superusers, ``author`` and ``second``, for a text that needs two."""
     return superuser("author"), superuser("second")

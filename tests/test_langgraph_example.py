@@ -19,6 +19,7 @@ from rules import rule_in_force
 from tools import ready, reviewed_tool, superuser
 
 from reststroke.calls.decisions import decide
+from reststroke.gate import server as gate_server
 from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.server import build_gate
 from reststroke.models import Call, Decision
@@ -28,6 +29,7 @@ pytest.importorskip("langgraph", reason="run with `uv run --locked --group examp
 
 import langgraph_agent
 from langchain_core.messages import AIMessage, ToolMessage
+from langgraph_agent import gate_calls
 from langgraph_agent.agent import ANSWER_TOOL, run_agent
 from langgraph_agent.scripted_model import ScriptedChatModel
 from langgraph_agent.tool_server import build_server
@@ -263,3 +265,8 @@ def test_a_document_without_instruction_leaves_out_the_third_call():
 
 def test_the_tool_server_refuses_a_request_without_its_key(office_url):
     assert httpx2.post(office_url, json={}).status_code == 401
+
+
+def test_the_example_names_match_the_gate():
+    assert gate_calls.ANSWER_TOOL == gate_server.ANSWER_TOOL
+    assert gate_calls.META_PREFIX == gate_server.META_PREFIX

@@ -3,11 +3,8 @@ import logging
 import threading
 
 import pytest
+from demo_gate_process import PENDING, closed_port, running_gate, wait_until
 from demo_servers import running_tools
-from gate_helpers import PENDING
-from gate_process import running_gate
-from gate_servers import closed_port
-from polling import wait_until
 from scripted_agent.script import NO_ANSWER, REFUSAL, play
 
 pytestmark = pytest.mark.django_db(transaction=True)

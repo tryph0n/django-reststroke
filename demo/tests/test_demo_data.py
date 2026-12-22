@@ -2,11 +2,17 @@ import json
 import re
 
 import pytest
-from arrival_requests import post_arrival, post_forward
 from billing.demo_data import ADDRESSES, CHECKED_ADDRESSES, SECOND_AGENT_KEY
 from billing.demo_data import AGENT_KEY as DEMO_AGENT_KEY
 from billing.models import Customer, Invoice
 from billing.roles import BILLING_MANAGERS, SUPPORT
+from demo_arrivals import post_arrival, post_forward
+from demo_rules import (
+    activate,
+    check_waiting_text,
+    get_rule_in_force,
+    get_rule_never_activated,
+)
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
@@ -14,12 +20,6 @@ from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 from django.utils.html import escape
-from rules import (
-    activate,
-    check_waiting_text,
-    get_rule_in_force,
-    get_rule_never_activated,
-)
 from scripted_agent.script import find_instruction
 
 from reststroke.calls.arrivals import INACTIVE_REQUESTER
