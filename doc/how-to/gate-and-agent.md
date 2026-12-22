@@ -226,3 +226,5 @@ level = "INFO"
 ```
 
 Do the same in the `LOGGING` setting of the app. At a stop by SIGTERM or Ctrl+C, the gate sends the lines still in the queue before it ends; a SIGKILL loses them. The `atexit` stop of the app sends them only when its process ends through Python: an app server that ends it by the default action of a signal, as uvicorn does at SIGTERM, loses them.
+
+Each line of reststroke and of the gate also gives the code of its kind of event and each value of its text as attributes of its log record, with the prefix `reststroke_` (for example `reststroke_event` and `reststroke_call_id`), so a log tool can filter and alert on them: a line about a call names it with the identifier of its audit entries and, where the process has it, the stable identifier that the tool gets. [Public API](../reference/public-api.md#log-record-fields) lists the codes and the names. The text of a line can change in any release, except the form of the line of each transition; the attributes stay the same.

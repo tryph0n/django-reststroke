@@ -56,7 +56,7 @@ Each module logs under its own name, except three: `reststroke.calls.arrivals` l
 - `reststroke.arrivals`: see {doc}`the module </api/reststroke/calls/arrivals/index>`.
 - `reststroke.definitions`: see {doc}`the module </api/reststroke/tools/definitions/index>`.
 - `reststroke.rights`: see {doc}`the module </api/reststroke/rights/index>`.
-- `reststroke.transitions`: one line at the level INFO for each change of the status of a call (the arrival, the decision, the forward, the expiry, the stop of an agent). The line has the form `call <id>: <old status> -> <new status>, reason=<code> actor=<user id> rule=<rule id> rule_version=<number>`, where an empty value shows as `-` and the old status of a new call as `(new)`. It holds identifiers and codes only: never the arguments, the message of the requester or the text of the agent. It is written when the change is stored, so a change that is cancelled writes no line. An entry that does not change the status (a fact, an outcome, a refused decision, an observation) writes none. See {py:class}`reststroke.models.AuditEntry`.
+- `reststroke.transitions`: one line at the level INFO for each change of the status of a call (the arrival, the decision, the forward, the expiry, the stop of an agent). The line has the form `call <id>: <old status> -> <new status>, reason=<code> actor=<user id> rule=<rule id> rule_version=<number>`, where an empty value shows as `-` and the old status of a new call as `(new)`. It holds identifiers and codes only: never the arguments, the message of the requester or the text of the agent. Its record also gives the fields of `call_transition` ([Log record fields](#log-record-fields)). It is written when the change is stored, so a change that is cancelled writes no line. An entry that does not change the status (a fact, an outcome, a refused decision, an observation) writes none. See {py:class}`reststroke.models.AuditEntry`.
 - `reststroke.views`: see {doc}`the module </api/reststroke/views/index>`.
 - `reststroke.management.commands.expire_calls`: one line at the level ERROR, with the traceback, when the reminder pass fails; see {doc}`the module </api/reststroke/management/commands/expire_calls/index>`.
 - `reststroke.gate.server`: see {doc}`the module </api/reststroke/gate/server/index>`.
@@ -65,6 +65,64 @@ Each module logs under its own name, except three: `reststroke.calls.arrivals` l
 - `reststroke.gate.config`: see {doc}`the module </api/reststroke/gate/config/index>`.
 - `reststroke.gate.sign_in`: see {doc}`the module </api/reststroke/gate/sign_in/index>`.
 - `reststroke.gate.__main__`: see {doc}`the module </api/reststroke/gate/__main__/index>`.
+
+## Log record fields
+
+Each log line of reststroke and of the gate gives, as separate attributes of its log record, the code of its kind of event and each value that its text gives, so that a log tool can filter and alert on fields. The text of a line is not public, except the form of the line of `reststroke.transitions`; the codes and the attribute names below stay the same in later versions. Every attribute name has the prefix `reststroke_`, so that none clashes with an attribute of the log record (`name`, `module`, `process`). A value that a line has not is left out, not empty. No attribute holds an argument, a text of the agent, a key, a token or a text of a tool server: only identifiers, short codes, names of the configuration and types of errors. A host reads the attributes in a handler, a filter or a JSON formatter; a text format that names one fails on a line of another logger that lacks it.
+
+| Attribute | Value |
+| --- | --- |
+| `reststroke_event` | The code of the kind of event, on each line. |
+| `reststroke_call_id` | The identifier of the call in reststroke, which the audit entries of the call cite (`AuditEntry.call`). |
+| `reststroke_stable_id` | The stable identifier of the call (`Call.stable_id`), the one that the tool gets in the `_meta` key `io.github.tryph0n.reststroke/stable_id`. A line has it where its process has it. |
+| `reststroke_old_status`, `reststroke_new_status` | The statuses of a transition; no old status for a new call. |
+| `reststroke_code` | A short code: the reason code of a transition, or the code that a refusal or an answer carries. Never a text. |
+| `reststroke_actor_id`, `reststroke_rule`, `reststroke_rule_version` | The user, the rule and the rule version of a transition, when it has them. |
+| `reststroke_agent` | The name of the agent. |
+| `reststroke_tool` | The tool, as `<server>/<name>`. |
+| `reststroke_server` | The name of the tool server in the configuration of the gate. |
+| `reststroke_revision` | The MCP revision of a tool server, from the configuration of the gate. |
+| `reststroke_http_status` | The HTTP status of an answer of reststroke. |
+| `reststroke_error_type` | The class name of an error, never its text. |
+| `reststroke_host`, `reststroke_port`, `reststroke_mode` | The address of the gate at its start, and its mode, `key` or `sign_in`. |
+| `reststroke_field` | The name of a field of the table `[sign_in]` of the configuration of the gate. |
+| `reststroke_reason` | The fixed reason why the gate refuses a token: `no exp`, `no sub`, `no requester claim` or `a client ID that is not allowed`. |
+
+| Code | The line | Attributes |
+| --- | --- | --- |
+| `call_transition` | The change of the status of a call (`reststroke.transitions`). | `call_id`, `stable_id`, `old_status`, `new_status`, `code`, `actor_id`, `rule`, `rule_version` |
+| `arrival_no_agent` | The arrival is refused: no agent has the key of the call. | none |
+| `arrival_no_agent_key` | The arrival is refused: the call has no agent key. | none |
+| `agent_check_no_agent` | The check of an agent key is refused: no agent has the key. | none |
+| `agent_check_disabled` | The check of an agent key is refused: the agent is disabled. | `agent` |
+| `reminder_pass_failed` | The reminder pass of `expire_calls` failed (with the traceback). | `error_type` |
+| `target_function_failed` | The target function of the host raised for the requester without the superuser status. | `tool`, `error_type`, `code` |
+| `tool_report_refused` | The report of the tools of a server is refused, and its tools wait for a review. | `server`, `code` |
+| `gate_starting` | The gate starts. | `host`, `port`, `mode` |
+| `plain_http` | A URL of `[sign_in]` uses plain http. | `field` |
+| `key_missing` | A request has no agent key. | none |
+| `key_refused` | reststroke refused the agent key. | none |
+| `key_agent_disabled` | The agent of the key is disabled. | none |
+| `key_no_answer` | reststroke gave no answer to the check of the agent key. | none |
+| `no_usable_answer` | reststroke gave no usable answer. | `call_id`, `http_status`, `code` |
+| `unknown_requester` | reststroke refused the call: unknown requester. | `call_id` |
+| `tool_report_notice_failed` | reststroke did not take the notice of a refused tool report. | `server`, `http_status`, `error_type` |
+| `outcome_not_stored` | reststroke did not store the outcome of a forwarded call. | `call_id`, `stable_id`, `http_status`, `error_type` |
+| `no_handle` | The gate made no handle for a pending call. | `call_id`, `code` |
+| `forward_failed` | The forward to a tool server failed. | `call_id`, `stable_id`, `server`, `error_type` |
+| `entrance_unreadable` | The entrance could not read a request and refused it. | none |
+| `tool_list_failed` | The tool list of a tool server failed. | `server`, `revision` |
+| `tool_server_closed` | A tool server is closed and a call is refused. | `server`, `error_type`, `code` |
+| `requester_changed` | The forward names another requester than the one checked. | `call_id`, `stable_id`, `code` |
+| `content_unusable` | The later answer of a call has no usable content. | `call_id`, `code` |
+| `call_changed` | The call changed after the check, so the gate runs nothing. | `call_id`, `code` |
+| `unknown_tool_server` | The call names a tool server that the gate does not serve. | `call_id`, `code` |
+| `keys_fetch_failed` | The signing keys of the sign-in could not be fetched. | `error_type` |
+| `token_exp_not_finite` | The token has an `exp` that is not finite. | none |
+| `token_checks_failed` | The token did not pass the library checks. | `error_type` (of the last failed fetch of the keys) |
+| `token_refused` | The token has no exp, no sub, no requester claim or a client ID that is not allowed. | `reason` |
+
+In each row the attribute names are given without the prefix; the record has `reststroke_<name>`.
 
 ## The interface of a gate
 
