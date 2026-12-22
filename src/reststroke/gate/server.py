@@ -79,10 +79,11 @@ from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError, ToolError
 from fastmcp.server import create_proxy
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
-from fastmcp.server.providers.proxy import ProxyClient
-from fastmcp.tools.base import Tool, ToolResult
+from fastmcp.server.providers.proxy import ProxyClient, _forwardable_server_meta
+from fastmcp.tools.base import RawStructuredToolResult, Tool, ToolResult
 from mcp.server.context import ServerRequestContext
 from mcp.types import (
+    CallToolResult,
     DiscoverResult,
     InitializeResult,
     ServerCapabilities,
@@ -154,7 +155,6 @@ CALL_EXPIRED = "call_expired"
 UNKNOWN_HANDLE = "unknown_handle"
 # What reststroke gives for an accepted call is not what the handle covers.
 CALL_CHANGED = "call_changed"
-TOOL_ERROR_TEXT = "The tool returned an error."
 PENDING_NEXT = (
     f"Call {ANSWER_TOOL} with this handle later, before the deadline, to learn "
     "if a person accepted the call."
@@ -757,8 +757,8 @@ async def _forward(
     included: ``build_gate`` turns the FastMCP telemetry off, so the link takes
     no trace context from the ``reststroke-answer`` call.
 
-    When the tool answers, the outcome goes to reststroke. A tool error reaches
-    the agent with the text of the tool. A forward that gives no result gives a
+    When the tool answers, the outcome goes to reststroke. The result reaches
+    the agent as the tool sent it, a tool error included (``_as_sent``). A forward that gives no result gives a
     fixed refusal, with no error text: it may carry the URL of the tool server.
     It reports no outcome, because the call may have run or not. The call is
     never forwarded again. The end of the ``time_limit`` of the tool server, a
@@ -775,11 +775,35 @@ async def _forward(
         _log_forward_failure(server.name, error)
         raise _refuse(error=FORWARD_FAILED) from None
     await report_outcome(config, call_id, FAILED if result.is_error else SUCCEEDED)
-    if result.is_error:
-        text = "".join(block.text for block in result.content if hasattr(block, "text"))
-        raise ToolError(text or TOOL_ERROR_TEXT)
+    return _as_sent(result)
+
+
+def _as_sent(result: CallToolResult) -> ToolResult:
+    """Return the result of a tool as the proxy gives it at the arrival.
+
+    Each content block, the structured content, the error flag and the ``_meta``
+    pass, so the two paths differ only by the wait for a person. The ``_meta``
+    goes through the filter of the proxy: it drops the keys of the link and the
+    ``serverInfo`` of the tool server, and the gate then stamps its own.
+    ``ToolResult`` refuses a structured content that is not an object, which
+    ``RawStructuredToolResult`` takes: it is used only for such a value, because
+    it puts a value under ``result`` toward an agent of 2025-11-25, an object
+    included.
+    """
+    meta = _forwardable_server_meta(result.meta) or None
+    structured = result.structured_content
+    if structured is not None and not isinstance(structured, dict):
+        return RawStructuredToolResult(
+            content=result.content,
+            structured_content=structured,
+            meta=meta,
+            is_error=result.is_error,
+        )
     return ToolResult(
-        content=result.content, structured_content=result.structured_content
+        content=result.content,
+        structured_content=structured,
+        meta=meta,
+        is_error=result.is_error,
     )
 
 
@@ -813,6 +837,7 @@ def build_gate(config: GateConfig) -> FastMCP:
         "reststroke-gate",
         version=version("django-reststroke"),
         auth=sign_in_provider(sign_in) if sign_in else None,
+        dereference_schemas=False,
     )
     install_entrance(gate)
     gate.add_middleware(AnnouncementMiddleware())
@@ -825,6 +850,10 @@ def build_gate(config: GateConfig) -> FastMCP:
             # report and the tool server stays closed (#291); the default turns
             # it into an empty list, which reststroke stores.
             provider_error_strategy="raise",
+            # The agent gets each definition as the tool server serves it, the
+            # one that reststroke stores. The default replaces a $ref by its
+            # content and drops $defs, for the gate and for each proxy.
+            dereference_schemas=False,
         )
         proxy.add_middleware(GateMiddleware(server, config, proxy))
         gate.mount(proxy, namespace=server.name)
