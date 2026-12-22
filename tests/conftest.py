@@ -1,4 +1,5 @@
 import pytest
+from audit_purge_rows import world  # noqa: F401
 from gate_keys import gate_client
 from tools import superuser
 

@@ -228,7 +228,7 @@ class Tool(models.Model):
 class ToolMarkEntry(_AppendOnlyModel):
     """An entry that records who set or removed the mark "sends data out" (#132).
 
-    Entries are only added: the model refuses a change and a deletion.
+    Entries are only added: the model refuses a change and a deletion, except in the purge.
     The entry copies the names of the tool, so it stays readable
     when the tool is deleted (the tool link empties). PROTECT keeps the
     entries when a user is deleted.
@@ -265,7 +265,7 @@ class ToolMarkEntry(_AppendOnlyModel):
 class ToolApprovalsEntry(_AppendOnlyModel):
     """An entry that records who set the number of approvals of a tool (#599).
 
-    Entries are only added: the model refuses a change and a deletion. It is the
+    Entries are only added: the model refuses a change and a deletion, except in the purge. It is the
     record of ``ToolMarkEntry`` for ``Tool.approvals_needed``: the entry copies
     the names of the tool, so it stays readable when the tool is deleted (the
     tool link empties), and PROTECT keeps the entries when a user is deleted.
@@ -302,7 +302,7 @@ class ToolApprovalsEntry(_AppendOnlyModel):
 class ToolReview(_AppendOnlyModel):
     """A record of who reviewed which definition of a tool, and when (#188).
 
-    Records are only added: the model refuses a change and a deletion. The
+    Records are only added: the model refuses a change and a deletion, except in the purge. The
     record copies the names of the tool and the definition that the person
     saw (``seen``), so it stays readable when the tool is deleted (the tool
     link empties) and the next review can show what changed since. PROTECT

@@ -1,6 +1,5 @@
 import pytest
 from django.db import DatabaseError
-from django.db.models import ProtectedError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -136,15 +135,3 @@ def test_deleting_a_tool_keeps_its_mark_entries(writer, tool):
     entry.refresh_from_db()
     assert entry.tool is None
     assert (entry.server_name, entry.tool_name) == ("docs", "search")
-
-
-def test_a_user_cited_by_a_mark_entry_cannot_be_deleted(writer, tool):
-    ToolMarkEntry.objects.create(
-        tool=tool,
-        server_name="docs",
-        tool_name="search",
-        actor=writer,
-        sends_data_out=True,
-    )
-    with pytest.raises(ProtectedError, match=r"'ToolMarkEntry\.actor'"):
-        writer.delete()

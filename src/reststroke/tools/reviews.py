@@ -6,6 +6,7 @@ from typing import Any
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.db.models import Q
 
 from reststroke.models import Tool, ToolReview
 from reststroke.rights import can_write_rules
@@ -19,6 +20,26 @@ NOT_TO_REVIEW = "not_to_review"
 DEFINITION_UNKNOWN = "definition_unknown"
 # The definition is not the one that the user saw.
 DEFINITION_CHANGED = "definition_changed"
+
+
+# The order that makes the last review of a tool: newest first, the larger
+# key first at the same time. ``reviews_after()`` states the same order as a
+# filter; the audit purge keeps the review that this order puts first.
+LAST_REVIEW_ORDER = ("-created_at", "-pk")
+
+
+def reviews_after(created_at: Any, pk: Any) -> Q:
+    """Return the filter of the reviews that come after a review in the order.
+
+    Args:
+        created_at: The time of the review, or an ``OuterRef`` to it.
+        pk: The key of the review, or an ``OuterRef`` to it.
+
+    Returns:
+        A filter on ``ToolReview`` that matches each review that
+        ``LAST_REVIEW_ORDER`` puts before it (a later review).
+    """
+    return Q(created_at__gt=created_at) | Q(created_at=created_at, pk__gt=pk)
 
 
 class ReviewRefused(Exception):
@@ -109,7 +130,7 @@ def changes_since_review(tool: Tool) -> list[str] | None:
     Returns:
         The diff lines, or ``None`` when no person reviewed the tool yet.
     """
-    last = tool.reviews.order_by("-created_at", "-pk").first()
+    last = tool.reviews.order_by(*LAST_REVIEW_ORDER).first()
     if last is None:
         return None
     diff = difflib.unified_diff(

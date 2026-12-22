@@ -8,7 +8,6 @@ from arrival_requests import arrival_answer
 from django.contrib.admin.models import DELETION, LogEntry
 from django.contrib.messages import get_messages
 from django.db import IntegrityError, connection, transaction
-from django.db.models import ProtectedError
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -334,16 +333,6 @@ def test_a_budget_change_waits_for_activation(tool, writer, second_writer):
     activate(rule, second_writer)
 
     assert text_in_force(rule)["daily_budget"] == 1
-
-
-@pytest.mark.parametrize("who", ["actor", "author"])
-def test_a_person_named_by_an_activation_record_cannot_be_deleted(
-    tool, writer, second_writer, who
-):
-    activate(waiting_rule(tool, writer), second_writer)
-    person = second_writer if who == "actor" else writer
-    with pytest.raises(ProtectedError, match=rf"'RuleActivation\.{who}'"):
-        person.delete()
 
 
 @pytest.mark.django_db(transaction=True)

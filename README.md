@@ -2,7 +2,7 @@
 
 *Agent actions rest until a human lets them play.*
 
-Human-in-the-loop approval for the [tool calls](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-tool-call) of AI [agents](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-agent), in Django: an [MCP](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-MCP) gateway asks your Django project about each call, a [rule](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-rule) or a person accepts or refuses it before it reaches its tool, and an append-only audit log keeps every decision.
+Human-in-the-loop approval for the [tool calls](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-tool-call) of AI [agents](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-agent), in Django: an [MCP](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-MCP) gateway asks your Django project about each call, a [rule](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-rule) or a person accepts or refuses it before it reaches its tool, and an append-only audit log keeps every decision until the retention that you set.
 
 [![PyPI version](https://img.shields.io/pypi/v/django-reststroke)](https://pypi.org/project/django-reststroke/)
 [![Python versions](https://img.shields.io/pypi/pyversions/django-reststroke)](https://pypi.org/project/django-reststroke/)
