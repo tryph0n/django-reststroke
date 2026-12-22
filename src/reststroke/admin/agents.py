@@ -103,13 +103,19 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
     def get_form(
         self, request: HttpRequest, obj: Agent | None = None, **kwargs: Any
     ) -> type[ModelForm]:
-        """Require the purpose of a new agent, and name the time zone in the end date."""
+        """Require the purpose of a new agent, and name the time zone in the end date.
+
+        The help text goes through ``help_texts``, so that the read-only page of a
+        person with the view permission names the time zone too.
+        """
+        end_date = Agent._meta.get_field("key_end_date")
+        kwargs["help_texts"] = {
+            "key_end_date": with_zone_name(end_date.help_text),
+            **kwargs.get("help_texts", {}),
+        }
         form = super().get_form(request, obj, **kwargs)
         if obj is None:
             form.base_fields["purpose"].required = True
-        end_date = form.base_fields.get("key_end_date")
-        if end_date is not None:
-            end_date.help_text = with_zone_name(end_date.help_text)
         return form
 
     def save_model(

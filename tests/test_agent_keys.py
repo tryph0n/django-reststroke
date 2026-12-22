@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import sys
+from datetime import date
 
 import pytest
 from agents import agent_key, make_agent
@@ -393,19 +394,28 @@ def test_a_save_that_keeps_the_key_leaves_the_open_calls(tool, save):
     assert call.audit_entries.count() == 1
 
 
-@pytest.mark.parametrize("lookup_of", ["disabled", "new-key"])
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"is_active": False}, "agent_disabled"),
+        ({"key_hash": key_hash("new-key")}, "agent_key_changed"),
+        ({"key_end_date": date(2000, 1, 1)}, "agent_key_ended"),
+        (
+            {"key_hash": key_hash("new-key"), "key_end_date": date(2000, 1, 1)},
+            "agent_key_changed",
+        ),
+    ],
+    ids=["disabled", "new-key", "key-ended", "new-key-and-key-ended"],
+)
 def test_an_agent_changed_after_its_lookup_still_gets_the_refusal(
-    tool, monkeypatch, lookup_of
+    tool, monkeypatch, change, code
 ):
     make_agent()
     lookup = arrivals._agent_of_key
 
     def changed_after_lookup(key):
         agent = lookup(key)
-        if lookup_of == "disabled":
-            Agent.objects.filter(pk=agent.pk).update(is_active=False)
-        else:
-            Agent.objects.filter(pk=agent.pk).update(key_hash=key_hash("new-key"))
+        Agent.objects.filter(pk=agent.pk).update(**change)
         return agent
 
     monkeypatch.setattr(arrivals, "_agent_of_key", changed_after_lookup)
@@ -413,5 +423,4 @@ def test_an_agent_changed_after_its_lookup_still_gets_the_refusal(
     call = arrivals.receive_call(**arrival_body())
 
     assert call.status == CallStatus.REFUSED
-    code = "agent_disabled" if lookup_of == "disabled" else "agent_key_changed"
     assert call.audit_entries.get().reason_code == code

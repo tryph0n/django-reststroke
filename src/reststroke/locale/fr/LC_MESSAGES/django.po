@@ -1291,7 +1291,7 @@ msgid "The agent got a new key"
 msgstr "L’agent a reçu une nouvelle clé"
 
 msgid "The key of the agent ended"
-msgstr "La clé de l’agent est arrivée à sa date de fin"
+msgstr "La clé de l’agent a dépassé sa date de fin"
 
 msgid "The agent may not act for the requester"
 msgstr "L’agent n’a pas le droit d’agir pour le demandeur"

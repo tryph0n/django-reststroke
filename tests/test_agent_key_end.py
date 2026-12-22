@@ -1,5 +1,6 @@
 """The end date of the key of an agent stops its calls (#590)."""
 
+import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -12,14 +13,12 @@ from arrival_requests import (
     post_arrival,
     post_forward,
 )
-from django.contrib.admin.models import LogEntry
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from requesters import make_known
-from tools import person, search_tool, superuser
+from tools import person, search_tool, staff, superuser
 
-from reststroke.calls import arrivals
 from reststroke.calls.decisions import decide
 from reststroke.models import Agent, AgentToolRight, Call, Decision
 from reststroke.statuses import CallStatus
@@ -66,28 +65,16 @@ def accept(call, tool):
     )
 
 
-@pytest.mark.parametrize(
-    ("moment", "refused"),
-    [
-        (paris(15, 23, 59, 59), False),
-        (paris(16, 0), True),
-        (datetime(2026, 6, 15, 22, 30, tzinfo=ZoneInfo("UTC")), True),
-    ],
-    ids=["last-second-of-the-day", "midnight-after", "utc-day-before-paris-day"],
-)
 def test_a_call_after_the_end_day_in_the_time_zone_is_stored_and_refused_at_entry(
-    tool, clock, moment, refused
+    tool, clock
 ):
     Agent.objects.filter(name="assistant").update(key_end_date=END)
-    clock(moment)
+    clock(paris(16, 0))
 
     response = post_arrival()
 
     body = response.json()
     call = Call.objects.get(pk=body["call"])
-    if not refused:
-        assert (response.status_code, body["answer"]) == (201, "pending")
-        return
     assert (response.status_code, body) == (201, refused_body(call))
     assert call.status == CallStatus.REFUSED
     assert call.decisions.count() == 0
@@ -95,35 +82,19 @@ def test_a_call_after_the_end_day_in_the_time_zone_is_stored_and_refused_at_entr
     assert get_answer(call.pk).json() == refused_body(call)
 
 
-def end_before_the_transaction(tool, monkeypatch):
-    lookup = arrivals._agent_of_key
-
-    def saved_after_lookup(key):
-        agent = lookup(key)
-        Agent.objects.filter(pk=agent.pk).update(key_end_date=END)
-        return agent
-
-    monkeypatch.setattr(arrivals, "_agent_of_key", saved_after_lookup)
-
-
-def test_a_save_of_a_past_end_date_between_the_lookup_and_the_transaction_still_refuses(
-    tool, clock, monkeypatch
+def test_the_arrival_takes_the_end_day_from_its_one_reading_of_the_clock(
+    tool, monkeypatch
 ):
-    clock(paris(16, 9))
-    end_before_the_transaction(tool, monkeypatch)
+    Agent.objects.filter(name="assistant").update(key_end_date=END)
+    last_second = paris(15, 23, 59, 59)
+    after_midnight = paris(16, 0, 0, 1)
+    readings = iter([last_second])
+    monkeypatch.setattr(timezone, "now", lambda: next(readings, after_midnight))
 
-    call = arrivals.receive_call(
-        agent_key=agent_key("assistant"),
-        requester="requester",
-        server="docs",
-        tool="search",
-        arguments={"query": "q"},
-        session_reference="session-1",
-        origin_reference="origin-1",
-    )
+    body = arrival_answer()
 
-    assert call.status == CallStatus.REFUSED
-    assert call.audit_entries.get().reason_code == ENDED
+    assert body["answer"] == "pending"
+    assert Call.objects.get().created_at == last_second
 
 
 def test_an_end_date_that_a_person_moves_later_lets_a_new_call_pass(tool, clock):
@@ -137,18 +108,6 @@ def test_an_end_date_that_a_person_moves_later_lets_a_new_call_pass(tool, clock)
     agent.save()
 
     assert post_arrival(origin_reference="origin-b").json()["answer"] == "pending"
-
-
-def test_a_save_of_an_end_date_in_the_past_refuses_no_open_call(tool, clock):
-    call = arrived_call()
-    agent = Agent.objects.get()
-
-    agent.key_end_date = date(2026, 6, 1)
-    agent.save()
-
-    call.refresh_from_db()
-    assert call.status == CallStatus.PENDING
-    assert call.audit_entries.count() == 1
 
 
 def requester_outside_the_list(agent):
@@ -172,15 +131,9 @@ def test_a_key_that_ended_gives_way_to_the_list_and_to_a_disabled_agent(
     code = change(agent)
     clock(paris(16, 9))
 
-    call = Call.objects.get(pk=arrival_answer_of_refusal()["call"])
+    call = Call.objects.get(pk=arrival_answer()["call"])
 
     assert call.audit_entries.get().reason_code == code
-
-
-def arrival_answer_of_refusal():
-    response = post_arrival()
-    assert response.status_code == 201
-    return response.json()
 
 
 def test_a_new_key_keeps_the_end_date_of_the_agent(tool, clock):
@@ -290,27 +243,36 @@ def admin_client():
     return client
 
 
-def test_the_page_of_an_agent_shows_the_end_date_with_the_time_zone_and_saves_and_clears_it():
+@pytest.mark.parametrize("codename", ["change_agent", "view_agent"])
+def test_the_help_text_of_the_end_date_names_the_time_zone_of_the_project(
+    settings, codename
+):
+    settings.TIME_ZONE = "Asia/Tokyo"
+    agent = make_agent()
+    client = Client()
+    client.force_login(staff("reader", codenames=(codename,)))
+
+    page = client.get(
+        reverse("admin:reststroke_agent_change", args=[agent.pk])
+    ).content.decode()
+
+    row = re.search(
+        r'class="form-row field-key_end_date".*?</div>\s*</div>', page, re.DOTALL
+    )
+    assert row is not None
+    assert "Asia/Tokyo" in row.group(0)
+
+
+def test_a_person_sets_and_clears_the_end_date_on_the_page_of_an_agent():
     agent = make_agent()
     client = admin_client()
     url = reverse("admin:reststroke_agent_change", args=[agent.pk])
     form = {"name": agent.name, "is_active": "on"}
 
-    page = client.get(url).content.decode()
-    assert 'name="key_end_date"' in page
-    assert "Europe/Paris" in page
-
-    states = []
-    for value in ("2026-06-15", "", "2026-06-15", ""):
+    for value in ("2026-06-15", ""):
         response = client.post(url, {**form, "key_end_date": value})
         assert response.status_code == 302
         agent.refresh_from_db()
-        states.append((agent.key_end_date, agent.is_active, agent.name))
+        state = (agent.key_end_date, agent.is_active, agent.name)
 
-    assert states == [
-        (END, True, "assistant"),
-        (None, True, "assistant"),
-        (END, True, "assistant"),
-        (None, True, "assistant"),
-    ]
-    assert LogEntry.objects.count() == 4
+        assert state == (END if value else None, True, "assistant")

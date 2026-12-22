@@ -12,7 +12,7 @@ from django.utils.translation import pgettext_lazy
 
 from reststroke.models.base import _AppendOnlyModel
 from reststroke.models.tools import KindOfWork, Tool
-from reststroke.utils.days import day_of
+from reststroke.utils.days import day_of, has_ended
 
 
 def is_plain_text(text: str) -> bool:
@@ -258,7 +258,7 @@ class RuleText(models.Model):
         """
         if self.start_date is not None and today < self.start_date:
             return self.NOT_YET
-        if self.end_date is not None and self.end_date < today:
+        if has_ended(self.end_date, today):
             return self.ENDED
         return None
 
