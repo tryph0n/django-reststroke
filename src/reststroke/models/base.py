@@ -100,7 +100,7 @@ class _AppendOnlyModel(models.Model):
 
     ``save()`` only inserts and ``delete()`` is refused. The command
     ``purge_audit`` is the one way to remove rows, once they are older than the
-    retention that the host gives (``reststroke.audit_purge``): outside a run,
+    retention in the setting ``RESTSTROKE_AUDIT_RETENTION_DAYS`` (``reststroke.audit_purge``): outside a run,
     each deletion is refused. The manager refuses ``update``, ``delete``, ``bulk_update`` and ``bulk_create`` with
     ``update_conflicts``. The admin "delete" action calls none of these, so the
     admins of these models give no change or delete permission. Raw SQL is not
