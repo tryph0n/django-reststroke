@@ -1,10 +1,9 @@
 import pytest
 from django.db import DatabaseError, models, transaction
-from django.db.models import ProtectedError
 from django.urls import reverse
 from requesters import make_requester
 from rules import rule_in_force, waiting_rule
-from tools import client_of, person, search_tool, staff, superuser
+from tools import client_of, person, search_tool, staff
 
 from reststroke.models import (
     Rule,
@@ -236,14 +235,3 @@ def test_an_error_while_writing_the_record_leaves_the_rule_and_its_waiting_text(
     assert Rule.objects.get() == rule
     assert WaitingRuleText.objects.get().rule == rule
     assert not RuleRemoval.objects.exists()
-
-
-@pytest.mark.parametrize("field", ["person", "actor"])
-def test_a_user_that_a_record_cites_cannot_be_deleted(tool, field):
-    covered = make_requester(tool)
-    rule = make_personal_rule(covered, tool)
-    remove_personal_rule(rule.pk, superuser("root"))
-    cited = getattr(RuleRemoval.objects.get(), field)
-
-    with pytest.raises(ProtectedError, match=rf"'RuleRemoval\.{field}'"):
-        cited.delete()

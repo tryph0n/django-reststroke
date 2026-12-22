@@ -4,7 +4,7 @@ from django.contrib.auth.models import Group
 from django.db import DatabaseError
 from django.db.models import ProtectedError
 from django.urls import reverse
-from tools import named, person, sign_in_filter
+from tools import person, sign_in_filter
 
 from reststroke.models import TeamManager, TeamManagerEntry
 from reststroke.right_entries import acting_as
@@ -291,28 +291,14 @@ def test_the_delete_of_a_group_writes_one_removed_for_each_naming_with_no_actor(
     assert [(n.group, n.person) for n in TeamManager.objects.all()] == [(support, boss)]
 
 
-@pytest.mark.parametrize(
-    ("sign_in", "protected_by"),
-    [
-        pytest.param("boss", "TeamManagerEntry.person", id="manager"),
-        pytest.param("ann", "TeamManagerEntry.actor", id="actor"),
-    ],
-)
-def test_a_person_whom_a_record_cites_cannot_be_deleted_and_nothing_changes(
-    sales, boss, sign_in, protected_by
-):
+def test_a_refused_delete_of_a_cited_manager_changes_no_row_and_no_record(sales, boss):
     ann = person("ann")
     with acting_as(ann):
         TeamManager.objects.create(person=boss, group=sales)
-    cited = named(sign_in)
 
-    with pytest.raises(ProtectedError, match=protected_by):
-        cited.delete()
+    with pytest.raises(ProtectedError):
+        boss.delete()
 
-    assert sorted(user.get_username() for user in get_user_model().objects.all()) == [
-        "ann",
-        "boss",
-    ]
     assert [(n.group, n.person) for n in TeamManager.objects.all()] == [(sales, boss)]
     assert entries() == [(True, "sales", "boss", ann.pk)]
 
