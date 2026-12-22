@@ -188,7 +188,9 @@ follow), else the gate stops at start with a message that names the server and
 the allowed characters. A full name over 128 characters can still reach the
 agent, because the gate learns the tool names only at the list.
 
-The ``url`` of a server holds no user and no password (``user:password@host``),
+The ``url`` of a server is an absolute ``http`` or ``https`` URL with a host,
+else the gate stops at start with a message that names the server and the key.
+It holds no user and no password (``user:password@host``),
 or the gate stops at start with a message that names the server and the key,
 never the value, because the value holds the password. The HTTP client would send
 them as ``Authorization: Basic``, in place of the tool key as ``Authorization:
@@ -209,7 +211,7 @@ import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from reststroke.gate.revisions import LINK_REVISIONS, SESSION_REVISION
 
@@ -232,6 +234,7 @@ SERVER_NAME_MESSAGE = (
     "letters, digits, '_', '-' and '.', because the agent sees each tool as "
     "<server>_<tool>"
 )
+SERVER_URL_MESSAGE = "{where}: 'url' must be an absolute http or https URL with a host"
 URL_CREDENTIALS_MESSAGE = (
     "{where}: 'url' must hold no user and no password: the HTTP client would "
     "send them as 'Authorization: Basic' in place of the tool key of 'key_file'"
@@ -416,19 +419,31 @@ def _require(table: dict[str, object], name: str, kind: type, where: str) -> obj
     return value
 
 
-def _url(table: dict[str, object], name: str) -> str:
-    value = str(_require(table, name, str, "config: [sign_in]"))
-    message = (
-        f"config: [sign_in]: {name!r} must be an absolute http or https URL "
-        "with a host and no fragment"
-    )
+def _http_url(value: str, message: str) -> SplitResult:
+    """Return ``value`` split, or raise ``ConfigError(message)``.
+
+    A good value is an absolute ``http`` or ``https`` URL with a host and a
+    port that parses. ``message`` never holds the value.
+    """
     try:
         parts = urlsplit(value)
         host = parts.hostname
         _ = parts.port
     except ValueError:
         raise ConfigError(message) from None
-    if parts.scheme not in ("http", "https") or not host or "#" in value:
+    if parts.scheme not in ("http", "https") or not host:
+        raise ConfigError(message)
+    return parts
+
+
+def _url(table: dict[str, object], name: str) -> str:
+    value = str(_require(table, name, str, "config: [sign_in]"))
+    message = (
+        f"config: [sign_in]: {name!r} must be an absolute http or https URL "
+        "with a host and no fragment"
+    )
+    _http_url(value, message)
+    if "#" in value:
         raise ConfigError(message)
     return value
 
@@ -577,7 +592,8 @@ def load_config(path: str | Path) -> GateConfig:
             raise ConfigError(f"{where}: must be a table")
         _reject_unknown(table, SERVER_NAMES, f"{where}: ")
         url = str(_require(table, "url", str, where))
-        if "@" in urlsplit(url).netloc:
+        parts = _http_url(url, SERVER_URL_MESSAGE.format(where=where))
+        if "@" in parts.netloc:
             raise ConfigError(URL_CREDENTIALS_MESSAGE.format(where=where))
         key_file = _require(table, "key_file", str, where)
         key = read_key(config_path.parent / str(key_file))

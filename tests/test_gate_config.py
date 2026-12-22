@@ -459,18 +459,35 @@ def test_an_unknown_server_key_stops_the_gate_without_showing_its_value(tmp_path
     assert "secret-value" not in str(error.value)
 
 
+CREDENTIALS = "'url' must hold no user and no password"
+NOT_ABSOLUTE = "'url' must be an absolute http or https URL with a host"
+
+
 @pytest.mark.parametrize(
-    "netloc",
-    ["user:pw-9x@127.0.0.1:9001", "user@127.0.0.1:9001", ":pw-9x@127.0.0.1:9001"],
-    ids=["user-and-password", "user-only", "password-only"],
+    ("url", "refusal"),
+    [
+        ("http://user:pw-9x@127.0.0.1:9001/mcp", CREDENTIALS),
+        ("http://user@127.0.0.1:9001/mcp", CREDENTIALS),
+        ("http://:pw-9x@127.0.0.1:9001/mcp", CREDENTIALS),
+        ("http://u:pw-9x@[::1:9001/mcp", NOT_ABSOLUTE),
+        ("u:pw-9x@127.0.0.1/mcp", NOT_ABSOLUTE),
+    ],
+    ids=[
+        "user-and-password",
+        "user-only",
+        "password-only",
+        "broken-ipv6",
+        "no-scheme",
+    ],
 )
-def test_a_tool_server_url_with_a_user_or_a_password_stops_the_gate(tmp_path, netloc):
+def test_a_tool_server_url_that_is_not_plain_or_holds_a_secret_stops_the_gate(
+    tmp_path, url, refusal
+):
     path = write_config(tmp_path)
-    path.write_text(path.read_text().replace("127.0.0.1:9001", netloc, 1))
+    path.write_text(path.read_text().replace("http://127.0.0.1:9001/mcp", url, 1))
     with pytest.raises(ConfigError) as error:
         load_config(path)
-    assert "server 'docs': 'url' must hold no user and no password" in str(error.value)
-    assert "key_file" in str(error.value)
+    assert f"server 'docs': {refusal}" in str(error.value)
     assert "pw-9x" not in str(error.value)
 
 
