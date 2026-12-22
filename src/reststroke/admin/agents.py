@@ -9,6 +9,7 @@ from django.shortcuts import render
 from django.urls import URLPattern, path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.debug import sensitive_variables
 
@@ -24,6 +25,7 @@ from reststroke.models import (
     AgentSession,
     AgentStateEntry,
 )
+from reststroke.utils.characters import show_hidden
 
 
 @admin.register(Agent)
@@ -44,6 +46,13 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
     ``LockedChangeAdmin`` catches it.
     """
 
+    shown_fields = (
+        "name",
+        "contact",
+        "requesters",
+        "requester_groups",
+    )
+
     actions = None
     fields = (
         "name",
@@ -58,6 +67,36 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
     readonly_fields = ("key",)
     list_display = ("name", "is_active", "created_at")
     list_filter = ("is_active",)
+
+    def _name_hides(self, request: HttpRequest, obj: Agent | None) -> bool:
+        """Say whether a name with a hidden character stays editable on the page."""
+        return (
+            obj is not None
+            and show_hidden(obj.name) != obj.name
+            and self.has_change_permission(request, obj)
+        )
+
+    @admin.display(description=capfirst(Agent._meta.get_field("name").verbose_name))
+    def name_visible(self, obj: Agent) -> str:
+        """Show the name with its hidden characters as visible escapes."""
+        return show_hidden(obj.name)
+
+    def get_fields(self, request: HttpRequest, obj: Agent | None = None) -> list[str]:
+        """Show the visible form of a name that holds a hidden character, under it.
+
+        The input shows the character as it is, so that a person can remove it.
+        """
+        fields = list(super().get_fields(request, obj))
+        if self._name_hides(request, obj):
+            fields.insert(fields.index("name") + 1, "name_visible")
+        return fields
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Agent | None = None
+    ) -> list[str]:
+        """Make the visible form of a hidden name read-only."""
+        fields = super().get_readonly_fields(request, obj)
+        return [*fields, "name_visible"] if self._name_hides(request, obj) else fields
 
     def get_form(
         self, request: HttpRequest, obj: Agent | None = None, **kwargs: Any
@@ -111,6 +150,7 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
             "opts": self.opts,
             "original": agent,
             "agent": agent,
+            "agent_name": show_hidden(agent.name),
         }
         if request.method == "POST":
             key = agent.make_key()
@@ -123,6 +163,11 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
 class AgentSessionAdmin(_ReadOnlyAdmin):
     """Shows the sessions that the gates name."""
 
+    shown_fields = (
+        "agent",
+        "reference",
+    )
+
     list_display = ("__str__", "agent", "reference", "created_at")
     list_filter = ("agent",)
     search_fields = ("reference",)
@@ -131,6 +176,12 @@ class AgentSessionAdmin(_ReadOnlyAdmin):
 @admin.register(AgentStateEntry)
 class AgentStateEntryAdmin(_ReadOnlyAdmin):
     """Shows who stopped or restarted an agent, with filters."""
+
+    shown_fields = (
+        "agent",
+        "agent_name",
+        "actor",
+    )
 
     actions = None
     list_display = ("__str__", "created_at", "agent_name", "is_active", "actor")

@@ -37,6 +37,11 @@ class _RecordedRightAdmin(LockedChangeAdmin):
     transaction of the change, so an error leaves the right as it was.
     """
 
+    shown_fields = (
+        "tool",
+        "group",
+    )
+
     def save_model(
         self, request: HttpRequest, obj: Any, form: ModelForm, change: bool
     ) -> None:
@@ -112,6 +117,11 @@ class CallRightAdmin(LockedChangeAdmin):
     The standard model permissions control who sets the rights.
     """
 
+    shown_fields = (
+        "tool",
+        "group",
+    )
+
     fields = ("tool", "group")
     list_display = ("tool", "group", "created_at")
     list_filter = ("group", "tool")
@@ -123,6 +133,11 @@ class AgentToolRightAdmin(LockedChangeAdmin):
 
     The standard model permissions control who sets the rights.
     """
+
+    shown_fields = (
+        "agent",
+        "tool",
+    )
 
     fields = ("agent", "tool")
     list_display = ("agent", "tool", "created_at")
@@ -149,6 +164,11 @@ class RuleRightAdmin(LockedChangeAdmin):
     The standard model permissions control who sets the rights.
     """
 
+    shown_fields = (
+        "tool",
+        "group",
+    )
+
     fields = ("tool", "group")
     list_display = ("tool", "group", "created_at")
     list_filter = ("group", "tool")
@@ -161,6 +181,11 @@ class TeamManagerAdmin(LockedChangeAdmin):
     The standard model permissions control who names the managers. A manager
     gets no right to decide, to write rules or to make calls.
     """
+
+    shown_fields = (
+        "person",
+        "group",
+    )
 
     fields = ("group", "person")
     list_display = ("group", "person", "created_at")
@@ -188,6 +213,15 @@ class TeamManagerAdmin(LockedChangeAdmin):
 class DecisionRightEntryAdmin(_ReadOnlyAdmin):
     """Shows who granted or removed a right to decide, with filters."""
 
+    shown_fields = (
+        "tool",
+        "server_name",
+        "tool_name",
+        "group",
+        "group_name",
+        "actor",
+    )
+
     actions = None
     list_display = (
         "__str__",
@@ -208,6 +242,13 @@ class DecisionRightEntryAdmin(_ReadOnlyAdmin):
 class GroupMembershipEntryAdmin(_ReadOnlyAdmin):
     """Shows who added a person to a group or removed them, with filters."""
 
+    shown_fields = (
+        "person",
+        "group",
+        "group_name",
+        "actor",
+    )
+
     actions = None
     list_display = ("__str__", "created_at", "person", "group_name", "added", "actor")
     list_filter = ("added", "created_at")
@@ -218,6 +259,11 @@ class GroupMembershipEntryAdmin(_ReadOnlyAdmin):
 class PersonStatusEntryAdmin(_ReadOnlyAdmin):
     """Shows who set or cleared the superuser or active flag of a person."""
 
+    shown_fields = (
+        "person",
+        "actor",
+    )
+
     actions = None
     list_display = ("__str__", "created_at", "person", "flag", "is_set", "actor")
     list_filter = ("flag", "is_set", "created_at")
@@ -227,6 +273,13 @@ class PersonStatusEntryAdmin(_ReadOnlyAdmin):
 @admin.register(TeamManagerEntry)
 class TeamManagerEntryAdmin(_ReadOnlyAdmin):
     """Shows who named a manager of a team or removed them, with filters."""
+
+    shown_fields = (
+        "group",
+        "group_name",
+        "person",
+        "actor",
+    )
 
     actions = None
     list_display = ("__str__", "created_at", "group_name", "person", "named", "actor")

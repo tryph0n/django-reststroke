@@ -12,6 +12,7 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _KindFilter, _NamesHoldersAdmin, _ReadOnlyAdmin
+from reststroke.admin.shown import ShownNamesAdmin
 from reststroke.models import (
     KindOfWork,
     Tool,
@@ -34,6 +35,7 @@ from reststroke.tools.reviews import (
     definition_text,
     review_tool,
 )
+from reststroke.utils.characters import show_hidden
 
 _UNKNOWN_DEFINITION = _(
     "No stored tool list holds the definition of this tool, so it cannot be "
@@ -63,6 +65,8 @@ class KindOfWorkAdmin(_NamesHoldersAdmin):
     the decision view shows it for each call of a tool of this kind.
     """
 
+    shown_fields = ("name",)
+
     actions = None
     fields = ("name", "what_to_check")
     list_display = ("name",)
@@ -83,7 +87,7 @@ class _RaiseOnlyToolForm(ModelForm):
 
 
 @admin.register(Tool)
-class ToolAdmin(admin.ModelAdmin):
+class ToolAdmin(ShownNamesAdmin):
     """Sets the mark "sends data out", the declaration and the kind of work.
 
     The model permissions are not enough: a person also needs the right to
@@ -100,6 +104,12 @@ class ToolAdmin(admin.ModelAdmin):
     here, and each change of the mark is recorded with its actor. No bulk
     action.
     """
+
+    shown_fields = (
+        "server",
+        "name",
+        "kind",
+    )
 
     actions = None
     fields = (
@@ -194,6 +204,8 @@ class ToolAdmin(admin.ModelAdmin):
             "title": _("Review a tool"),
             "opts": self.opts,
             "tool": tool,
+            "server_name": show_hidden(tool.server),
+            "tool_name": show_hidden(tool.name),
             "definition_text": definition_text(tool.definition_view()),
             "changes": changes_since_review(tool),
             "known": bool(tool.definition),
@@ -262,6 +274,13 @@ class ToolAdmin(admin.ModelAdmin):
 class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
     """Shows who set the number of approvals of a tool, with filters."""
 
+    shown_fields = (
+        "tool",
+        "server_name",
+        "tool_name",
+        "actor",
+    )
+
     actions = None
     list_display = (
         "__str__",
@@ -278,6 +297,13 @@ class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
 @admin.register(ToolMarkEntry)
 class ToolMarkEntryAdmin(_ReadOnlyAdmin):
     """Shows who set or removed the mark "sends data out", with filters."""
+
+    shown_fields = (
+        "tool",
+        "server_name",
+        "tool_name",
+        "actor",
+    )
 
     actions = None
     list_display = (
@@ -299,6 +325,13 @@ class ToolReviewAdmin(_ReadOnlyAdmin):
     The definition that the person saw shows each hidden character as an
     escape, as on the review page.
     """
+
+    shown_fields = (
+        "tool",
+        "server_name",
+        "tool_name",
+        "actor",
+    )
 
     actions = None
     list_display = ("__str__", "created_at", "server_name", "tool_name", "actor")

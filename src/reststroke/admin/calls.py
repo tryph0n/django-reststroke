@@ -17,6 +17,7 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _coded_label, _KindFilter, _ReadOnlyAdmin
+from reststroke.admin.shown import ShownNamesInline
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
@@ -123,7 +124,7 @@ def _cited_version(request: HttpRequest, admin_site: AdminSite) -> Any:
     return cited_version
 
 
-class DecisionInline(admin.TabularInline):
+class DecisionInline(ShownNamesInline):
     """Shows the decisions on the page of a call.
 
     The inline is read-only because the call admin has no change permission.
@@ -131,6 +132,8 @@ class DecisionInline(admin.TabularInline):
     permission ``view_call`` or ``change_call``), so a person who reads a call
     reads its decisions.
     """
+
+    shown_fields = ("decided_by",)
 
     model = Decision
     fields = (
@@ -141,7 +144,7 @@ class DecisionInline(admin.TabularInline):
         "decided_at",
         "shown_reason",
     )
-    readonly_fields = ("shown_reason",)
+    readonly_fields = ("outcome", "decided_by", "decided_at", "shown_reason")
 
     @admin.display(description=Decision._meta.get_field("reason").verbose_name)
     def shown_reason(self, decision: Decision) -> SafeString | str:
@@ -199,12 +202,20 @@ class DecisionInline(admin.TabularInline):
         return may_view_calls(request.user)
 
 
-class AuditEntryInline(admin.TabularInline):
+class AuditEntryInline(ShownNamesInline):
     """Shows the audit entries on the page of a call, with their reasons readable.
 
     Nobody adds, changes or deletes an entry. A person who may view the audit
     entries reads them here.
     """
+
+    shown_fields = (
+        "requester",
+        "origin_reference",
+        "actor",
+        "person",
+        "rule",
+    )
 
     model = AuditEntry
     fields = (
@@ -324,6 +335,11 @@ class CallAdmin(_ReadOnlyAdmin):
     Only the decision buttons change a call. The names of the tool are copied
     on the call, so a call whose tool is removed stays readable.
     """
+
+    shown_fields = (
+        "agent",
+        "requester",
+    )
 
     inlines = (DecisionInline, AuditEntryInline)
 
@@ -482,23 +498,6 @@ class CallAdmin(_ReadOnlyAdmin):
         text = json.dumps(call.arguments, indent=2, ensure_ascii=False, sort_keys=True)
         return format_html("<pre>{}</pre>", "\n".join(show_lines(text)))
 
-    def history_view(
-        self,
-        request: HttpRequest,
-        object_id: str,
-        extra_context: dict[str, Any] | None = None,
-    ) -> HttpResponse:
-        """Show the call in the title and the breadcrumb, hidden characters shown."""
-        call = self.get_object(request, unquote(object_id))
-        if call is not None and self.has_view_or_change_permission(request, call):
-            label = show_hidden(str(call))
-            extra_context = {
-                "title": _("Change history: %s") % label,
-                "call_label": label,
-                **(extra_context or {}),
-            }
-        return super().history_view(request, object_id, extra_context)
-
     def get_urls(self) -> list[URLPattern]:
         """Put the decision pages before the patterns of Django.
 
@@ -536,10 +535,7 @@ class CallAdmin(_ReadOnlyAdmin):
         form_url: str = "",
         obj: Call | None = None,
     ) -> HttpResponse:
-        """Name the call with its hidden characters shown, and add the decision links.
-
-        The title, the subtitle and the breadcrumb take the name from the context
-        instead of the text of the object.
+        """Add the decision links and the approvals to the page of a call.
 
         A call that waits gets the two decision links.
 
@@ -551,8 +547,6 @@ class CallAdmin(_ReadOnlyAdmin):
         A call that waits and needs more than one approval also gets the count,
         its source and who accepted (``approval_state()``).
         """
-        if obj is not None:
-            context["call_label"] = context["subtitle"] = show_hidden(str(obj))
         if (
             obj is not None
             and obj.status == CallStatus.PENDING

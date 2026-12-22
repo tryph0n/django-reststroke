@@ -55,6 +55,8 @@ class NotificationChoiceAdmin(LockedChangeAdmin):
     rule, so a request that names another person finds no row and no choice.
     """
 
+    shown_fields = ("person",)
+
     form = NotificationChoiceAdminForm
     list_display = ("person", "every_event")
     ordering = ("person",)
