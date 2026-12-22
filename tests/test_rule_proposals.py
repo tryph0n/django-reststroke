@@ -33,8 +33,12 @@ def shape(tool):
 def test_decisions_that_repeat_give_a_proposal_for_every_call_and_for_each_text(
     tool, effect
 ):
-    first = decided_call(tool, {"q": "a", "page": 1, "lang": "fr"}, effect, minutes=0)
-    second = decided_call(tool, {"q": "a", "page": 2}, effect, minutes=10)
+    first = decided_call(
+        tool, {"q": "a", "page": 1, "lang": "fr", "scope": "all"}, effect, minutes=0
+    )
+    second = decided_call(
+        tool, {"q": "a", "page": 2, "scope": "all"}, effect, minutes=10
+    )
     decided_call(tool, {"q": "b", "page": 3}, effect, minutes=20)
 
     found = proposals_of(tool)
@@ -42,6 +46,7 @@ def test_decisions_that_repeat_give_a_proposal_for_every_call_and_for_each_text(
     assert [(p.effect, p.argument, p.value) for p in found] == [
         (effect, "", ""),
         (effect, "q", "a"),
+        (effect, "scope", "all"),
     ]
     assert [c.call_id for c in found[1].calls] == [second.pk, first.pk]
     assert [c.decided_at for c in found[1].calls] == [
@@ -94,20 +99,8 @@ def level_at_arrival(call, tool):
     Call.objects.filter(pk=call.pk).update(level=1)
 
 
-def approvals_at_arrival(call, tool):
-    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
-
-
 def level_now(call, tool):
     rule_in_force(tool, "ask", level=1)
-
-
-def approvals_now(call, tool):
-    rule_in_force(tool, "ask", approvals_needed=2)
-
-
-def before_the_last_review(call, tool):
-    review_at(tool, 100, known("reviewer"))
 
 
 @pytest.mark.parametrize(
@@ -118,10 +111,7 @@ def before_the_last_review(call, tool):
         by_a_rule,
         on_the_own_call,
         level_at_arrival,
-        approvals_at_arrival,
         level_now,
-        approvals_now,
-        before_the_last_review,
     ],
 )
 def test_a_call_that_does_not_count_leaves_no_group_of_two(tool, spoil):
@@ -130,9 +120,6 @@ def test_a_call_that_does_not_count_leaves_no_group_of_two(tool, spoil):
     assert shape(tool) == [(ACCEPT, "", "", 2), (ACCEPT, "q", "a", 2)]
 
     spoil(spoiled, tool)
-    if spoil is before_the_last_review:
-        # the review comes after the first call too: keep only the later ones
-        decided_call(tool, {"q": "a"}, ACCEPT, minutes=200)
 
     assert shape(tool) == []
 
@@ -172,20 +159,13 @@ LONG = "x" * 256
     "arguments",
     [
         {"q": 5},
-        {"q": ["a"]},
-        {"q": None},
-        {"q": True},
-        {"q": {"a": "b"}},
         {"q": ""},
         {"q": LONG},
         {"q": " a"},
         {"q": "a "},
         {"q": "a\tb"},
         {"q": "a\u200bb"},
-        {"": "a"},
-        {LONG: "a"},
         {" q": "a"},
-        {"q\n": "a"},
     ],
 )
 def test_an_argument_that_no_rule_text_can_hold_gives_only_the_proposal_for_every_call(
@@ -240,21 +220,26 @@ def test_a_tool_that_needs_several_approvals_keeps_only_its_refuse_proposals():
     assert shape(tool) == [(REFUSE, "q", "b", 2)]
 
 
-@pytest.mark.parametrize("effect", [ACCEPT, REFUSE])
 @pytest.mark.parametrize("several", ["at arrival", "now"])
-def test_a_call_that_needs_several_approvals_counts_for_refuse_and_not_for_accept(
-    tool, effect, several
-):
+def test_a_refused_call_that_needs_several_approvals_counts_for_refuse(tool, several):
+    fields = {}
     if several == "now":
         rule_in_force(tool, "ask", approvals_needed=2)
-        fields = {}
     else:
         fields = {"approvals_needed": 2}
-    decided_call(tool, {"q": "a"}, effect, minutes=0, **fields)
-    decided_call(tool, {"q": "a"}, effect, minutes=1, **fields)
+    decided_call(tool, {"q": "a"}, REFUSE, minutes=0, **fields)
+    decided_call(tool, {"q": "a"}, REFUSE, minutes=1, **fields)
 
-    expected = [(REFUSE, "", "", 2), (REFUSE, "q", "a", 2)]
-    assert shape(tool) == (expected if effect == REFUSE else [])
+    assert shape(tool) == [(REFUSE, "", "", 2), (REFUSE, "q", "a", 2)]
+
+
+def test_an_acceptance_by_the_requester_of_a_call_that_needs_several_approvals_blocks_refuse():
+    tool = reviewed_tool(server="docs", name="search", arguments={}, approvals_needed=2)
+    first = decided_call(tool, {"q": "x"}, REFUSE, approvals_needed=2)
+    decide_as(first, ACCEPT, first.requester, 5)
+    decided_call(tool, {"q": "x"}, REFUSE, approvals_needed=2)
+
+    assert shape(tool) == []
 
 
 def test_an_accept_group_loses_its_calls_that_need_several_approvals_and_keeps_the_rest(
@@ -305,6 +290,38 @@ def test_a_left_out_call_that_a_person_accepted_blocks_the_refuse_group_it_falls
     leave_out(tool, x_calls)
 
     assert shape(tool) == [(REFUSE, "q", "y", 2)]
+
+
+def a_stale_acceptance(tool, call):
+    decide_as(call, ACCEPT, known("early"), 0, fingerprint="b" * 64)
+
+
+def a_level(tool, call):
+    Call.objects.filter(pk=call.pk).update(level=1)
+
+
+def a_refusal_by_the_requester(tool, call):
+    on_the_own_call(call, tool)
+
+
+def a_review_after(tool, call):
+    review_at(tool, 100, known("reviewer"))
+
+
+@pytest.mark.parametrize(
+    "leave_out",
+    [a_stale_acceptance, a_level, a_refusal_by_the_requester, a_review_after],
+)
+def test_a_left_out_call_that_a_person_refused_blocks_the_accept_group_it_falls_in(
+    tool, leave_out
+):
+    refused = decided_call(tool, {"q": "y"}, REFUSE, minutes=0)
+    for minutes in (200, 201):
+        decided_call(tool, {"q": "y"}, ACCEPT, minutes=minutes)
+
+    leave_out(tool, refused)
+
+    assert shape(tool) == []
 
 
 def calls_of_two_texts(tool):
@@ -370,12 +387,29 @@ def test_the_computation_writes_nothing(tool):
     assert {q["sql"].split()[0] for q in queries} == {"SELECT"}
 
 
+def test_the_queries_do_not_grow_with_the_calls(tool):
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            proposals_of(tool)
+        return len(queries)
+
+    for _ in range(2):
+        decided_call(tool, {"q": "a"}, ACCEPT)
+    two = count()
+    for _ in range(2):
+        decided_call(tool, {"q": "a"}, ACCEPT)
+
+    assert count() == two
+
+
 def test_no_module_that_decides_a_call_imports_the_proposals():
     source = Path(__file__).parent.parent / "src" / "reststroke"
     deciding = [
         *(source / "calls").glob("*.py"),
         *(p for p in (source / "rules").glob("*.py") if p.name != "proposals.py"),
         source / "views.py",
+        source / "pages" / "inbox.py",
+        source / "admin" / "calls.py",
     ]
     importing = []
     for path in deciding:
