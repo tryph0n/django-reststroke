@@ -396,10 +396,13 @@ def sign_in_example(text):
     return text[start:end] + "\n"
 
 
+HOW_TO = Path(__file__).parents[1] / "doc" / "how-to"
+
+
 @pytest.mark.parametrize(
     "path",
-    [None, Path(__file__).parents[1] / "doc" / "how-to" / "gate-and-agent.md"],
-    ids=["module-docstring", "gate-guide"],
+    [None, HOW_TO / "gate-and-agent.md", HOW_TO / "sign-in-production.md"],
+    ids=["module-docstring", "gate-guide", "production-guide"],
 )
 def test_the_sign_in_example_of_the_docs_loads_as_written(tmp_path, path):
     text = config_module.__doc__ if path is None else path.read_text()
