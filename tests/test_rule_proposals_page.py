@@ -6,7 +6,14 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from proposal_calls import START, decided_call, known
-from tools import allow_decisions, client_of, person, reviewed_tool, search_tool
+from tools import (
+    allow_decisions,
+    client_of,
+    person,
+    reviewed_tool,
+    search_tool,
+    superuser,
+)
 
 from reststroke.models import RuleRight
 from reststroke.pages.inbox import ROWS_PER_PAGE
@@ -23,10 +30,10 @@ def tool():
     return search_tool()
 
 
-def reader(tool, name="reader", decide=True, write=True):
+def reader(tool, name="reader", decide=True, write=True, level=0):
     user = person(name)
     if decide:
-        allow_decisions(user, tool)
+        allow_decisions(user, tool, level)
     if write:
         group = Group.objects.create(name=f"{name}-writers")
         RuleRight.objects.create(tool=tool, group=group)
@@ -190,3 +197,28 @@ def test_the_page_has_one_hundred_proposals_to_a_page(tool):
     two = page_of(user, tool, page=2).context["rows"]
 
     assert (len(one), len(two)) == (ROWS_PER_PAGE, 2)
+
+
+@pytest.mark.parametrize(
+    ("make_reader", "shown"),
+    [
+        pytest.param(lambda tool: reader(tool), False, id="right of level 0"),
+        pytest.param(lambda tool: reader(tool, level=2), True, id="right of level 2"),
+        pytest.param(lambda tool: superuser("root"), True, id="superuser"),
+    ],
+)
+def test_a_reader_whose_right_is_below_a_call_read_sees_one_sentence_and_no_proposal(
+    tool, settings, make_reader, shown
+):
+    settings.LANGUAGE_CODE = "en"
+    for minutes in (0, 10):
+        decided_call(tool, {"q": "X"}, "refuse", minutes=minutes)
+    decided_call(tool, {"q": "X"}, "refuse", minutes=20, level=2)
+
+    page = page_of(make_reader(tool), tool)
+    html = page.content.decode()
+
+    assert page.status_code == 200
+    assert (len(page.context["rows"]) > 0) is shown
+    assert ("above your sensitivity level" in html) is not shown
+    assert ("Refuse: " in html) is shown

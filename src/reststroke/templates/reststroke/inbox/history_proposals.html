@@ -4,7 +4,9 @@
 {% block content %}
 <h1 id="history-title">{% blocktranslate %}Proposed rules for {{ tool_name }}{% endblocktranslate %}</h1>
 <p>{% translate "Each proposal is a rule that the repeated decisions of persons on this tool could support. A proposal decides no call: it is computed now from the calls that persons decided, and nothing is stored." %}</p>
-{% if rows %}
+{% if above %}
+<p>{% translate "Some earlier calls to this tool are above your sensitivity level, so no proposal is shown." %}</p>
+{% elif rows %}
 {% for row in rows %}
 <section aria-labelledby="proposal-{{ forloop.counter }}">
   <h2 id="proposal-{{ forloop.counter }}">{% if row.argument %}{% blocktranslate with effect=row.effect argument=row.argument value=row.value %}{{ effect }}: the calls whose argument {{ argument }} is exactly {{ value }}{% endblocktranslate %}{% else %}{% blocktranslate with effect=row.effect %}{{ effect }}: every call{% endblocktranslate %}{% endif %}</h2>

@@ -554,6 +554,29 @@ def proposal_tools(user: AbstractUser) -> QuerySet[Tool]:
     )
 
 
+def covers_proposals(user: AbstractUser, tool: Tool, level: int) -> bool:
+    """Return whether the user may read proposals that read calls up to ``level``.
+
+    An active superuser may. Any other user needs a right to decide the tool
+    that covers ``level`` (``rights_covering()``): a proposal groups calls, and
+    a missing proposal tells that a call differs, so a user whose right is below
+    the highest level among the calls read could learn an argument of a call
+    that the decision page hides. This checks only the level; the user also
+    needs ``can_read_proposals()``.
+
+    Args:
+        user: The user.
+        tool: The tool of the proposals.
+        level: The highest level now among the calls read
+            (``ProposalsRead.level``).
+    """
+    if not user.is_active:
+        return False
+    if user.is_superuser:
+        return True
+    return rights_covering(tool.pk, level).filter(group__in=user.groups.all()).exists()
+
+
 def persons_with_visible_counts(reader: AbstractUser) -> QuerySet[AbstractUser]:
     """Return the persons whose accepted and refused counts the reader may see.
 

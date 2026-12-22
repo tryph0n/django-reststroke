@@ -26,6 +26,7 @@ from reststroke.rights import (
     can_decide,
     can_read_proposals,
     can_write_rules,
+    covers_proposals,
     decision_tools,
     history_tools,
     proposal_tools,
@@ -36,7 +37,7 @@ from reststroke.rules.evaluation import (
     OBSERVED_FAILED,
     OBSERVED_REFUSE,
 )
-from reststroke.rules.proposals import Proposal, proposals_of
+from reststroke.rules.proposals import Proposal, read_proposals
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden
 
@@ -356,8 +357,11 @@ def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
     its rules: it shows texts of real calls, and the right to write rules opens
     no call. Any other reader, and a tool that does not exist, get the same
     not-found response. The proposals are computed at each load
-    (``proposals_of()``) and the page writes nothing. It names no requester and
-    no person who decided. Each proposal shows its newest ``CALLS_SHOWN`` calls
+    (``read_proposals()``) and the page writes nothing. It names no requester and
+    no person who decided. When the highest level of the calls that the proposals
+    read is above every right of the person to decide the tool, the page shows one
+    sentence and no proposal (``covers_proposals()``), because a missing proposal
+    would tell the person something about a call whose arguments they cannot see. Each proposal shows its newest ``CALLS_SHOWN`` calls
     and their total, and the queries do not grow with the number of rows.
 
     Args:
@@ -369,7 +373,9 @@ def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
     tool = Tool.objects.filter(pk=tool_id).first()
     if tool is None or not can_read_proposals(request.user, tool):
         return _not_found(request)
-    page = Paginator(proposals_of(tool), ROWS_PER_PAGE).get_page(
+    read = read_proposals(tool)
+    above = not covers_proposals(request.user, tool, read.level)
+    page = Paginator([] if above else read.proposals, ROWS_PER_PAGE).get_page(
         request.GET.get("page")
     )
     rows = [_proposal_row(proposal) for proposal in page]
@@ -383,5 +389,6 @@ def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
             "page": page,
             "tabs": tabs,
             "calls_shown": CALLS_SHOWN,
+            "above": above,
         },
     )
