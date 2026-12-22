@@ -1,7 +1,7 @@
 import socket
 
 from demo_checks.isolation import main
-from gate_servers import closed_port
+from demo_gate_process import closed_port
 
 
 def run(*args):
