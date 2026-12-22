@@ -266,7 +266,11 @@ def test_the_number_of_queries_of_a_call_page_does_not_grow_with_its_rows(
                 call=call, outcome=Decision.Outcome.REFUSED, decided_by=user
             )
             AuditEntry.objects.create(
-                call=call, new_status="refused", actor=user, person=user
+                call=call,
+                new_status="refused",
+                actor=user,
+                person=user,
+                requester=user,
             )
         with CaptureQueriesContext(connection) as queries:
             admin_client.get(url)

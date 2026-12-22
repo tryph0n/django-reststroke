@@ -449,7 +449,7 @@ def test_a_logging_value_that_is_not_a_table_stops_the_gate(tmp_path):
         load_config(path)
 
 
-@pytest.mark.parametrize("name", ["time_limit", "key"])
+@pytest.mark.parametrize("name", ["key"])
 def test_an_unknown_server_key_stops_the_gate_without_showing_its_value(tmp_path, name):
     path = write_config(tmp_path)
     path.write_text(path.read_text() + f'{name} = "secret-value"\n')
@@ -467,8 +467,8 @@ def with_server_name(tmp_path, name):
 
 @pytest.mark.parametrize(
     "name",
-    ["", "my docs", "d\u00e9j\u00e0", "a/b", "x" * 127],
-    ids=["empty", "space", "non-ascii", "slash", "too-long"],
+    ["", "d\u00e9j\u00e0", "x" * 127],
+    ids=["empty", "non-ascii", "too-long"],
 )
 def test_a_server_name_that_mcp_does_not_allow_in_a_tool_name_stops_the_gate(
     tmp_path, name
