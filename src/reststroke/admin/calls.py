@@ -33,9 +33,9 @@ from reststroke.models import (
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
-    PERSONAL_RULE_MADE,
     decision_done_message,
     fingerprint_was_missing,
+    personal_rule_message,
 )
 from reststroke.pages.decision_view import (
     RefusalForm,
@@ -538,7 +538,11 @@ class CallAdmin(_ReadOnlyAdmin):
                     request, decision_done_message(decision), messages.SUCCESS
                 )
                 if decision.personal_rule is not None:
-                    self.message_user(request, str(PERSONAL_RULE_MADE), messages.INFO)
+                    self.message_user(
+                        request,
+                        personal_rule_message(decision.personal_rule),
+                        messages.INFO,
+                    )
             return HttpResponseRedirect(change_url)
         if decision_refusal(request.user, call) is not None:
             raise PermissionDenied
