@@ -1,4 +1,4 @@
-"""The one place that saves a new rule with its waiting text (#133)."""
+"""Save a new rule with its waiting text, outside the admin (#133)."""
 
 from reststroke.models import Rule, WaitingRuleText
 

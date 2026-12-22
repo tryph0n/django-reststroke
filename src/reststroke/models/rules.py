@@ -414,7 +414,8 @@ class Rule(models.Model):
     the only one that decides calls, and a rule never activated has none, so
     it decides nothing. The waiting text is the ``waiting`` row
     (``WaitingRuleText``), which the admin, the page of the proposals and
-    ``make_personal_rule()`` write and which exists only while a text waits. Only ``activations.activate_rule()`` sets ``in_force``.
+    ``make_personal_rule()`` write and which exists only while a text waits.
+    Only ``activations.activate_rule()`` sets ``in_force``.
 
     An optional ``person`` (#493) is the requester that the rule covers: a rule
     with a person decides the calls of this requester only, and a rule with no

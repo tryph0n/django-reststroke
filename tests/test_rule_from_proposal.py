@@ -177,8 +177,9 @@ def test_a_right_that_covers_the_level_of_the_calls_read_writes_the_rule(tool):
 
 
 def test_a_person_below_the_level_gets_the_same_answer_whatever_the_proposal_named(
-    tool,
+    tool, settings
 ):
+    settings.LANGUAGE_CODE = "en"
     accepted_twice(tool)
     decided_call(tool, {"q": "z"}, "accept", minutes=30, level=2)
     user = writer(tool)
@@ -188,7 +189,12 @@ def test_a_person_below_the_level_gets_the_same_answer_whatever_the_proposal_nam
         for named in (ON_TEXT, ("accept", "q", "nobody"))
     }
 
+    page = press(user, tool, argument="q", value="a", follow=True)
+
     assert results == {ProposalWrite.ABOVE}
+    assert "above your sensitivity level, so no rule is written" in (
+        page.content.decode()
+    )
     assert not Rule.objects.exists()
 
 
