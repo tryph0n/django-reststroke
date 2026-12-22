@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from arrival_requests import arrival_answer
@@ -84,6 +84,24 @@ def test_a_rule_has_effect_from_midnight_of_its_start_to_midnight_after_its_end(
     at(monkeypatch, moment)
 
     assert arrive(gate) == answer
+
+
+def test_a_clock_that_passes_midnight_during_an_arrival_shows_the_day_that_decided(
+    gate, known, tool, monkeypatch
+):
+    """The first reading is the one of the arrival; later readings are a day on."""
+    rule_in_force(tool, ACCEPT, start_date=START, end_date=END, daily_budget=5)
+    last_second = datetime(2026, 7, 12, 21, 59, 59, tzinfo=UTC)
+    readings = iter([last_second])
+    after_midnight = last_second + timedelta(seconds=2)
+    monkeypatch.setattr(timezone, "now", lambda: next(readings, after_midnight))
+
+    assert arrive(gate) == "yes"
+
+    call = Call.objects.get()
+    assert call.created_at == last_second
+    assert call.decisions.get().decided_at == last_second
+    assert {entry.created_at for entry in call.audit_entries.all()} == {last_second}
 
 
 @pytest.mark.parametrize(

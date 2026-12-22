@@ -136,11 +136,12 @@ def _lock_requester(requester: AbstractUser) -> None:
     type(requester)._default_manager.select_for_update(no_key=True).get(pk=requester.pk)
 
 
-def _daily_limit_reached(requester: AbstractUser) -> bool:
+def _daily_limit_reached(requester: AbstractUser, now: datetime) -> bool:
     """Return whether the requester used up the calls above their rights today.
 
     The limit is ``RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`` (default 1000). The day
-    starts at midnight in the default time zone. The count holds the calls
+    starts at midnight in the default time zone, for the day of ``now``, the
+    one reading of the clock of the arrival. The count holds the calls
     classed above the rights: a call refused at entry has no class, so it does
     not count, and neither does a call within the rights. The row of the
     requester is locked until the end of the transaction, so two calls of this
@@ -154,7 +155,7 @@ def _daily_limit_reached(requester: AbstractUser) -> bool:
     used = Call.objects.filter(
         requester=requester,
         rights_class=Call.RightsClass.ABOVE,
-        created_at__gte=start_of_day(timezone.now()),
+        created_at__gte=start_of_day(now),
     ).count()
     return used >= limit
 
@@ -185,7 +186,9 @@ def _kind_id_of(tool: Tool | None, cited: Rule | None) -> int | None:
     return None if tool is None else tool.kind_id
 
 
-def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
+def _lock_budgets(
+    rules: list[Rule], now: datetime
+) -> tuple[list[Rule], frozenset[int]]:
     """Lock the "accept" rules that have a daily budget and count their use today.
 
     Each such rule is read again under the lock, with no join, and that row
@@ -199,6 +202,8 @@ def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
     Args:
         rules: The rules of the tool, in pk order, each with its version in
             force, read with no lock.
+        now: The one reading of the clock of the arrival; the day of the
+            count starts at midnight of its day.
 
     Returns:
         The rules to evaluate, and the pks of those whose budget is used up
@@ -225,7 +230,7 @@ def _lock_budgets(rules: list[Rule]) -> tuple[list[Rule], frozenset[int]]:
         for row in Decision.objects.filter(
             outcome=Decision.Outcome.ACCEPTED,
             rule__in=[str(pk) for pk in budgets],
-            decided_at__gte=start_of_day(timezone.now()),
+            decided_at__gte=start_of_day(now),
         )
         .values("rule")
         .annotate(n=Count("pk"))
@@ -312,8 +317,12 @@ def _save_call(
     rights_class: str,
     outcome: RuleOutcome,
     requirements: Requirements,
+    now: datetime,
 ) -> Call:
     """Save the session and the call of an arrival, with its fingerprint.
+
+    ``now`` is the arrival time of the call, the one reading of the clock of
+    ``receive_call()``.
 
     Called by ``receive_call()`` inside its transaction, once the outcome is
     final.
@@ -343,6 +352,7 @@ def _save_call(
         approvals_needed=requirements.approvals,
         level=requirements.level,
         status=outcome.status,
+        created_at=now,
     )
     if requirements.approvals_source is not None:
         call.approvals_rule, call.approvals_rule_version = requirements.approvals_source
@@ -384,6 +394,7 @@ def _record_call(
             rule=cited,
             rule_version=cited_version,
             fingerprint=call.fingerprint,
+            decided_at=call.created_at,
         )
     elif call.status == CallStatus.REFUSED and refusal is None:
         Decision.objects.create(
@@ -392,6 +403,7 @@ def _record_call(
             rule=cited,
             rule_version=cited_version,
             reason=REFUSED_BY_RULE,
+            decided_at=call.created_at,
         )
     fingerprint = call.fingerprint if call.status == CallStatus.ACCEPTED else ""
     AuditEntry.objects.create(
@@ -402,6 +414,7 @@ def _record_call(
         rule_version=cited_version,
         reason_code=outcome.reason_code,
         fingerprint=fingerprint,
+        created_at=call.created_at,
     )
     for fact in filter(None, facts):
         AuditEntry.objects.create(
@@ -410,6 +423,7 @@ def _record_call(
             new_status=call.status,
             reason_code=fact,
             fingerprint=fingerprint,
+            created_at=call.created_at,
         )
     for rule, code in observed:
         AuditEntry.objects.create(
@@ -419,6 +433,7 @@ def _record_call(
             rule=str(rule.pk),
             rule_version=rule.in_force.number,
             reason_code=code,
+            created_at=call.created_at,
         )
 
 
@@ -442,6 +457,11 @@ def receive_call(
     ``ArrivalError`` stores nothing. Steps 8 to 12 run only when no earlier step
     refused the call: a call refused by a check has no rule, no decision and no
     class.
+
+    The clock is read once, at the start of the transaction (#254). That moment
+    gives the day of the daily limit (step 10), of the budgets and of the dates
+    of the rules (step 11), and the time of the call, of its decision and of its
+    audit entries (step 13), so the audit shows the moment that decided the call.
 
     1. Look up the agent of ``agent_key``.
     2. Check the characters: a name or a reference with U+0000 or a surrogate
@@ -562,6 +582,10 @@ def receive_call(
         else rules_in_force([found_tool.pk], [found_requester.pk])[found_tool.pk]
     )
     with transaction.atomic():
+        # The one reading of the clock of the arrival: the day of the daily
+        # limit, of the budgets and of the dates of the rules, and the time
+        # that the call and its entries show (#254).
+        now = timezone.now()
         # 4. Check the arguments.
         if is_too_deep(call_arguments):
             call_arguments = {}
@@ -620,12 +644,12 @@ def receive_call(
             may_call, call_fact = call_right_and_fact(found_requester, found_tool)
             facts.append(call_fact)
             above_rights = not may_call
-            if above_rights and _daily_limit_reached(found_requester):
+            if above_rights and _daily_limit_reached(found_requester, now):
                 refusal = DAILY_LIMIT_REACHED
         if refusal is None:
             # 11. Lock the budgets and evaluate the rules.
-            rules, used_up = _lock_budgets(rules)
-            today = day_of(timezone.now())
+            rules, used_up = _lock_budgets(rules, now)
+            today = day_of(now)
             observed = observed_rules(rules, call_arguments, today)
             requirements = call_requirements(
                 rules,
@@ -683,6 +707,7 @@ def receive_call(
             rights_class=rights_class,
             outcome=outcome,
             requirements=requirements,
+            now=now,
         )
         _record_call(call, outcome, refusal, facts, observed)
     return call

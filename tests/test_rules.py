@@ -458,7 +458,7 @@ def test_a_rule_that_lost_its_budget_before_the_lock_is_never_used_up(tool, peop
     stale_rules = list(Rule.objects.filter(tool=tool).select_related("in_force"))
     propose_and_activate(rule, people, ACCEPT, daily_budget=None)
 
-    rules, used_up = arrivals._lock_budgets(stale_rules)
+    rules, used_up = arrivals._lock_budgets(stale_rules, timezone.now())
 
     assert ([rule.in_force.daily_budget for rule in rules], used_up) == (
         [None],

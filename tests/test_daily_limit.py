@@ -239,8 +239,8 @@ def test_an_arrival_within_the_rights_does_not_deadlock_with_one_above_them(
     original = arrivals._daily_limit_reached
     fingerprint = Call.compute_fingerprint
 
-    def hold_the_lock(requester):
-        result = original(requester)
+    def hold_the_lock(requester, now):
+        result = original(requester, now)
         locked.set()
         assert inserted.wait(timeout=10)
         return result
