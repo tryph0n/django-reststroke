@@ -344,14 +344,6 @@ class CallAdmin(_ReadOnlyAdmin):
     shown_fields = (
         "agent",
         "requester",
-        "tool",
-        "kind",
-        "tool_name",
-        "server_name",
-        "session",
-        "origin_reference",
-        "approvals_rule",
-        "level_rule",
     )
 
     inlines = (DecisionInline, AuditEntryInline)

@@ -42,11 +42,9 @@ def shown_label(obj: Any) -> str:
 def shown_name(name: str, link: bool = False) -> str:
     """Return the name of the display that ``ShownNames`` makes for a field.
 
-    ``__str__`` gives the display of the whole object. ``link`` asks for the
-    display of a related object that links to its page, for a read-only field.
+    ``link`` asks for the display of a related object that links to its page,
+    for a read-only field.
     """
-    if name == "__str__":
-        return "safe_label"
     return f"safe_link_{name}" if link else f"safe_{name}"
 
 
@@ -163,11 +161,11 @@ class ShownNames:
 
     ``shown_fields`` lists the fields that hold a name: a text that a person
     typed or that a program sent, or a foreign key whose object shows such a
-    text. ``"__str__"`` stands for the whole object. Each one gets a display
-    with the visible form, and a foreign key a second one that links to its
-    object, for a read-only field of a form. A read-only name, and a list
-    column, take the display by their plain name. The select fields of a form
-    on a listed name label each object with its visible form.
+    text. Each one gets a display with the visible form, and a foreign key a
+    second one that links to its object, for a read-only field of a form. A
+    read-only name, and a list column, take the display by their plain name.
+    The select fields of a form on a listed name label each object with its
+    visible form.
     """
 
     shown_fields: tuple[str, ...] = ()
@@ -175,9 +173,6 @@ class ShownNames:
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         for name in self.shown_fields:
-            if name == "__str__":
-                setattr(self, shown_name(name), self._object_display())
-                continue
             field = self.model._meta.get_field(name)
             if field.many_to_many:
                 continue
@@ -211,19 +206,6 @@ class ShownNames:
                 return show_hidden(value)
             label = shown_label(value)
             return self._link(value, label) if link else label
-
-        return display
-
-    def _object_display(self) -> Any:
-        """Return the display of the whole object, sorted as the base column is."""
-        ordering = self.model._meta.ordering
-        description = capfirst(self.model._meta.verbose_name)
-
-        @admin.display(
-            description=description, ordering=ordering[0] if ordering else "pk"
-        )
-        def display(obj: models.Model) -> str:
-            return shown_label(obj)
 
         return display
 

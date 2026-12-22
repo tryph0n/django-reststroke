@@ -164,7 +164,6 @@ class AgentSessionAdmin(_ReadOnlyAdmin):
     """Shows the sessions that the gates name."""
 
     shown_fields = (
-        "__str__",
         "agent",
         "reference",
     )
@@ -179,7 +178,6 @@ class AgentStateEntryAdmin(_ReadOnlyAdmin):
     """Shows who stopped or restarted an agent, with filters."""
 
     shown_fields = (
-        "__str__",
         "agent",
         "agent_name",
         "actor",

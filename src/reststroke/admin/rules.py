@@ -634,7 +634,6 @@ class RuleActivationAdmin(_ReadOnlyAdmin):
     """Shows who activated each rule text, with filters."""
 
     shown_fields = (
-        "__str__",
         "rule",
         "actor",
         "author",
@@ -698,7 +697,6 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
     """
 
     shown_fields = (
-        "__str__",
         "argument",
         "value",
         "kind",
@@ -736,7 +734,6 @@ class RuleRemovalAdmin(_ReadOnlyAdmin):
     """Shows who removed each rule, with filters."""
 
     shown_fields = (
-        "__str__",
         "rule",
         "server_name",
         "tool_name",

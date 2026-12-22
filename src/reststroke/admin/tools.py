@@ -275,7 +275,6 @@ class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
     """Shows who set the number of approvals of a tool, with filters."""
 
     shown_fields = (
-        "__str__",
         "tool",
         "server_name",
         "tool_name",
@@ -300,7 +299,6 @@ class ToolMarkEntryAdmin(_ReadOnlyAdmin):
     """Shows who set or removed the mark "sends data out", with filters."""
 
     shown_fields = (
-        "__str__",
         "tool",
         "server_name",
         "tool_name",
@@ -329,7 +327,6 @@ class ToolReviewAdmin(_ReadOnlyAdmin):
     """
 
     shown_fields = (
-        "__str__",
         "tool",
         "server_name",
         "tool_name",

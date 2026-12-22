@@ -44,7 +44,6 @@ class AuditEntryAdmin(_ReadOnlyAdmin):
     """Shows the audit entries, with filters. Nobody changes or deletes one."""
 
     shown_fields = (
-        "__str__",
         "call",
         "requester",
         "origin_reference",

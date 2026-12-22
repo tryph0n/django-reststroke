@@ -214,7 +214,6 @@ class DecisionRightEntryAdmin(_ReadOnlyAdmin):
     """Shows who granted or removed a right to decide, with filters."""
 
     shown_fields = (
-        "__str__",
         "tool",
         "server_name",
         "tool_name",
@@ -244,7 +243,6 @@ class GroupMembershipEntryAdmin(_ReadOnlyAdmin):
     """Shows who added a person to a group or removed them, with filters."""
 
     shown_fields = (
-        "__str__",
         "person",
         "group",
         "group_name",
@@ -262,7 +260,6 @@ class PersonStatusEntryAdmin(_ReadOnlyAdmin):
     """Shows who set or cleared the superuser or active flag of a person."""
 
     shown_fields = (
-        "__str__",
         "person",
         "actor",
     )
@@ -278,7 +275,6 @@ class TeamManagerEntryAdmin(_ReadOnlyAdmin):
     """Shows who named a manager of a team or removed them, with filters."""
 
     shown_fields = (
-        "__str__",
         "group",
         "group_name",
         "person",
