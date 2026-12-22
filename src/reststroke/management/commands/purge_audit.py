@@ -44,10 +44,17 @@ class Command(BaseCommand):
                     "nothing was removed."
                 )
             retention = int(retention)
+        counts: dict[str, int] = {}
         try:
-            counts = purge_audit(retention)
+            purge_audit(retention, counts=counts)
         except InvalidRetention as error:
             raise CommandError(f"{error} Nothing was removed.") from error
+        finally:
+            if counts:
+                self._write_counts(counts)
+
+    def _write_counts(self, counts: dict[str, int]) -> None:
+        """Write the one line of counts, also when a run stops after some batches."""
         self.stdout.write(
             "Removed records: "
             + ", ".join(f"{name}: {count}" for name, count in counts.items())

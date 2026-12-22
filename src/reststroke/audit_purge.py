@@ -13,7 +13,6 @@ after the cut, each version that a kept record cites (by rule and number), and
 the last review of each tool.
 """
 
-import logging
 from datetime import UTC, datetime, timedelta
 
 from django.db import transaction
@@ -38,9 +37,8 @@ from reststroke.models import (
     ToolReview,
 )
 from reststroke.models.base import _allow_purge
+from reststroke.tools.reviews import reviews_after
 from reststroke.utils.days import day_of, midnight_of
-
-logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 500
 
@@ -55,6 +53,17 @@ _PLAIN_MODELS = (
     PersonStatusEntry,
     TeamManagerEntry,
     AgentStateEntry,
+)
+
+
+# The (model, rule field, version field) of each record that cites a rule version.
+_CITING = (
+    (AuditEntry, "rule", "rule_version"),
+    (Decision, "rule", "rule_version"),
+    (RuleActivation, "rule", "rule_version"),
+    (RuleRemoval, "rule", "rule_version"),
+    (Call, "level_rule", "level_rule_version"),
+    (Call, "approvals_rule", "approvals_rule_version"),
 )
 
 
@@ -98,14 +107,7 @@ def _old_versions(cut: datetime) -> QuerySet:
     )
     cited = [
         model.objects.filter(**{rule: OuterRef("rule"), version: OuterRef("number")})
-        for model, rule, version in (
-            (AuditEntry, "rule", "rule_version"),
-            (Decision, "rule", "rule_version"),
-            (RuleActivation, "rule", "rule_version"),
-            (RuleRemoval, "rule", "rule_version"),
-            (Call, "level_rule", "level_rule_version"),
-            (Call, "approvals_rule", "approvals_rule_version"),
-        )
+        for model, rule, version in _CITING
     ]
     old = (
         RuleVersion.objects.filter(created_at__lt=cut)
@@ -121,22 +123,24 @@ def _old_versions(cut: datetime) -> QuerySet:
 def _old_reviews(cut: datetime) -> QuerySet:
     """Return the reviews before the cut that a later review of the same tool follows."""
     later = ToolReview.objects.filter(tool=OuterRef("tool")).filter(
-        Q(created_at__gt=OuterRef("created_at"))
-        | Q(created_at=OuterRef("created_at"), pk__gt=OuterRef("pk"))
+        reviews_after(OuterRef("created_at"), OuterRef("pk"))
     )
     return ToolReview.objects.filter(created_at__lt=cut).filter(
         Q(tool__isnull=True) | Exists(later)
     )
 
 
-def _remove(queryset: QuerySet) -> int:
+def _remove(queryset: QuerySet, counts: dict[str, int]) -> None:
     """Delete the rows of ``queryset``, one short transaction for each batch.
+
+    ``counts`` gets the number removed, by model name, after each batch.
 
     Each batch locks its rows and skips the rows that another run locks, so two
     runs never delete the same row and none waits for the other. A run that
     stops between two batches leaves only whole batches deleted.
     """
-    removed = 0
+    name = queryset.model._meta.model_name
+    counts[name] = 0
     while True:
         with transaction.atomic():
             batch = list(
@@ -145,17 +149,23 @@ def _remove(queryset: QuerySet) -> int:
                 .values_list("pk", flat=True)[:BATCH_SIZE]
             )
             if not batch:
-                return removed
+                return
             with _allow_purge():
-                removed += queryset.model.objects.filter(pk__in=batch).delete()[0]
+                counts[name] += queryset.model.objects.filter(pk__in=batch).delete()[0]
 
 
-def purge_audit(retention_days: object, now: datetime | None = None) -> dict[str, int]:
+def purge_audit(
+    retention_days: object,
+    now: datetime | None = None,
+    counts: dict[str, int] | None = None,
+) -> dict[str, int]:
     """Remove the old records of each audit model that cites no call.
 
     Args:
         retention_days: See ``cut_for()``.
         now: The current time; ``timezone.now()`` when empty.
+        counts: A dict that the run fills, so that a caller keeps the counts of
+            the batches that committed when the run raises.
 
     Returns:
         The number of records removed, by model name.
@@ -164,11 +174,10 @@ def purge_audit(retention_days: object, now: datetime | None = None) -> dict[str
         InvalidRetention: When the retention is not valid; nothing is removed.
     """
     cut = cut_for(retention_days, now or timezone.now())
-    counts = {
-        model._meta.model_name: _remove(model.objects.filter(created_at__lt=cut))
-        for model in _PLAIN_MODELS
-    }
-    counts["toolreview"] = _remove(_old_reviews(cut))
+    counts = {} if counts is None else counts
+    for model in _PLAIN_MODELS:
+        _remove(model.objects.filter(created_at__lt=cut), counts)
+    _remove(_old_reviews(cut), counts)
     # The versions go last: the removal of the records above frees some.
-    counts["ruleversion"] = _remove(_old_versions(cut))
+    _remove(_old_versions(cut), counts)
     return counts

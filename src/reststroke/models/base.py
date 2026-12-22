@@ -69,7 +69,10 @@ def _allow_purge() -> Iterator[None]:
 
 
 class _AppendOnlyQuerySet(models.QuerySet):
-    """A queryset that adds rows and refuses every change and deletion."""
+    """A queryset that adds rows and refuses every change.
+
+    It also refuses every deletion outside the audit purge (``_allow_purge()``).
+    """
 
     def update(self, **kwargs: Any) -> int:
         """Refuse the change."""
