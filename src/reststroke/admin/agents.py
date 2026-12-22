@@ -12,7 +12,12 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.debug import sensitive_variables
 
-from reststroke.admin.base import LockedChangeAdmin, OneListChangeAdmin, _ReadOnlyAdmin
+from reststroke.admin.base import (
+    LockedChangeAdmin,
+    OneListChangeAdmin,
+    _NamesHoldersAdmin,
+    _ReadOnlyAdmin,
+)
 from reststroke.agent_entries import save_agent
 from reststroke.models import (
     Agent,
@@ -22,7 +27,7 @@ from reststroke.models import (
 
 
 @admin.register(Agent)
-class AgentAdmin(LockedChangeAdmin, OneListChangeAdmin):
+class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
     """Adds the agents, disables them, makes their keys and sets their requesters.
 
     The page of a new key shows the key once: reststroke keeps only its hash,

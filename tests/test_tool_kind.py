@@ -140,7 +140,7 @@ def test_the_delete_of_a_kind_that_a_tool_has_is_refused_and_the_tool_keeps_it(
     response = client.post(_kind_url("delete", kind.pk), {"post": "yes"})
 
     assert response.status_code == 200
-    assert "docs/search" in str(response.context["protected"])
+    assert "Tools: 1" in response.content.decode()
     tool.refresh_from_db()
     assert tool.kind == kind
 

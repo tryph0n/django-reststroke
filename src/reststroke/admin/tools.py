@@ -11,7 +11,7 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.admin.base import _ReadOnlyAdmin
+from reststroke.admin.base import _KindFilter, _NamesHoldersAdmin, _ReadOnlyAdmin
 from reststroke.models import (
     KindOfWork,
     Tool,
@@ -52,20 +52,13 @@ _REVIEW_MESSAGES = {
 }
 
 
-class _KindFilter(admin.RelatedFieldListFilter):
-    """Filter by kind, with the empty choice "No kind" (Django labels it "-")."""
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self.empty_value_display = _("No kind")
-
-
 @admin.register(KindOfWork)
-class KindOfWorkAdmin(admin.ModelAdmin):
+class KindOfWorkAdmin(_NamesHoldersAdmin):
     """Adds, renames and deletes the kinds of work, with the model permissions.
 
     A kind gives no right, so the model permissions are enough. A kind that a
-    tool, a rule text or a call has is not deleted: the delete page refuses it.
+    tool, a rule text, a rule version or a call has is not deleted: the delete page
+    names each type of row that holds it, with its number (#458).
     The text "what to check" (#467) is written here under the same permissions:
     the decision view shows it for each call of a tool of this kind.
     """

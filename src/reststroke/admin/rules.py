@@ -20,7 +20,7 @@ from django.utils.safestring import SafeString
 from django.utils.text import format_lazy, normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.admin.base import _ReadOnlyAdmin
+from reststroke.admin.base import _KindFilter, _ReadOnlyAdmin
 from reststroke.models import (
     Rule,
     RuleActivation,
@@ -323,6 +323,7 @@ class RuleAdmin(admin.ModelAdmin):
     list_filter = (
         ("in_force__effect", _InForceFilter),
         ("in_force__mode", _InForceFilter),
+        ("waiting__kind", _KindFilter),
         "tool",
     )
     list_select_related = (
@@ -635,7 +636,7 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         *RuleText.text_field_names(),
         "author",
     )
-    list_filter = ("effect", "mode", "created_at")
+    list_filter = ("effect", "mode", ("kind", _KindFilter), "created_at")
     list_select_related = ("author", "kind")
 
 

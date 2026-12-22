@@ -16,7 +16,7 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.admin.base import _coded_label, _ReadOnlyAdmin
+from reststroke.admin.base import _coded_label, _KindFilter, _ReadOnlyAdmin
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
@@ -258,7 +258,14 @@ class CallAdmin(_ReadOnlyAdmin):
         "deadline",
     )
     list_select_related = ("agent", "requester")
-    list_filter = ("status", "rights_class", "outcome", "agent", ServerFilter)
+    list_filter = (
+        "status",
+        "rights_class",
+        "outcome",
+        "agent",
+        ("kind", _KindFilter),
+        ServerFilter,
+    )
     date_hierarchy = "created_at"
 
     def get_changelist(self, request: HttpRequest, **kwargs: Any) -> type[ChangeList]:
