@@ -8,7 +8,7 @@ from django.db import transaction
 from django.dispatch import Signal
 
 from reststroke.models import Call, NotificationChoice
-from reststroke.utils.codes import AGENT_DISABLED, DEADLINE_PASSED
+from reststroke.utils.codes import AGENT_DISABLED, AGENT_KEY_ENDED, DEADLINE_PASSED
 
 call_waiting = Signal()
 """Sent when a call starts to wait for a person, after the commit.
@@ -233,6 +233,7 @@ def refusal_codes() -> tuple[str, ...]:
         REFUSED_BY_RULE,
         AGENT_DISABLED,
         AGENT_KEY_CHANGED,
+        AGENT_KEY_ENDED,
         REQUESTER_NOT_ALLOWED,
         REQUESTER_LEFT_LIST,
         INACTIVE_REQUESTER,

@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -50,11 +50,12 @@ from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.codes import (
     AGENT_DISABLED,
+    AGENT_KEY_ENDED,
     NOT_ALLOWED,
     UNKNOWN_AGENT,
     UNKNOWN_REQUESTER,
 )
-from reststroke.utils.days import day_of, start_of_day
+from reststroke.utils.days import day_of, has_ended, start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
@@ -279,7 +280,7 @@ def _agent_of_key(agent_key: str) -> Agent:
     return agent
 
 
-def _agent_refusal(agent: Agent, agent_key: str) -> str | None:
+def _agent_refusal(agent: Agent, agent_key: str, today: date) -> str | None:
     """Return the code that refuses the call of the agent now, or ``None``.
 
     The agent is read under a shared lock on its row. The disable of an agent
@@ -289,21 +290,26 @@ def _agent_refusal(agent: Agent, agent_key: str) -> str | None:
     arrival first, then the save refuses the new call; save first, then this
     read sees it (#243, #266). A call that carries a key other than the stored
     one is refused with ``agent_key_changed``, and a disabled agent replaces
-    that code with ``agent_disabled``. The lock is shared, so arrivals of one
+    that code with ``agent_disabled``. A key whose end date is before ``today``
+    (the day of the one clock reading of the arrival) is refused with
+    ``agent_key_ended``, read with the other two under the same lock, so a save
+    of the end date just before the transaction is seen (#590). The lock is shared, so arrivals of one
     agent do not wait for each other. ``select_for_update()`` has no shared
     mode.
     """
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT is_active, key_hash FROM {Agent._meta.db_table} "
+            f"SELECT is_active, key_hash, key_end_date FROM {Agent._meta.db_table} "
             "WHERE id = %s FOR SHARE",
             [agent.pk],
         )
-        is_active, stored_hash = cursor.fetchone()
+        is_active, stored_hash, end_date = cursor.fetchone()
     if not is_active:
         return AGENT_DISABLED
     if stored_hash != key_hash(agent_key):
         return AGENT_KEY_CHANGED
+    if has_ended(end_date, today):
+        return AGENT_KEY_ENDED
     return None
 
 
@@ -624,7 +630,7 @@ def receive_call(
             _lock_requester(found_requester)
         # 6. Check the agent.
         # After the checks that make the arguments storable, and before the others.
-        agent_refusal = _agent_refusal(found_agent, agent_key)
+        agent_refusal = _agent_refusal(found_agent, agent_key, day_of(now))
         if agent_refusal is not None:
             refusal = agent_refusal
         # 7. Check the list of the requester.

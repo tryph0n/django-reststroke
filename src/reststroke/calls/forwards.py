@@ -2,6 +2,7 @@
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.utils import timezone
 
 from reststroke.calls.arrivals import (
     INACTIVE_REQUESTER,
@@ -23,6 +24,8 @@ from reststroke.rules.evaluation import SEVERAL_APPROVALS, TOOL_TO_REVIEW
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
+from reststroke.utils.codes import AGENT_KEY_ENDED
+from reststroke.utils.days import day_of, has_ended
 from reststroke.utils.declaration import check_arguments
 
 
@@ -32,7 +35,10 @@ def _rights_check(
     """Return the code that bars the forward, the person it is about, and the facts.
 
     The checks run in this order: the list of the agent still names the requester
-    (``REQUESTER_LEFT_LIST``), the tool still exists (``TOOL_REMOVED``), the arguments
+    (``REQUESTER_LEFT_LIST``), the key of the agent has not ended (``AGENT_KEY_ENDED``,
+    #590: the day of the forward in ``TIME_ZONE`` is after the end date; no save
+    refuses the open calls when the day passes, so the forward checks it), the tool
+    still exists (``TOOL_REMOVED``), the arguments
     still match its declaration (``DECLARATION_CHANGED``), the requester is active
     (``INACTIVE_REQUESTER``), the requester of a call that is not above their rights can
     still make calls to the tool (``REQUESTER_RIGHT_LOST``), each person who accepted
@@ -73,6 +79,8 @@ def _rights_check(
     # forward holds only the lock of the call, the last in the lock order.
     if not call.agent.may_act_for(call.requester):
         return REQUESTER_LEFT_LIST, None, []
+    if has_ended(call.agent.key_end_date, day_of(timezone.now())):
+        return AGENT_KEY_ENDED, None, []
     tool = call.tool
     if tool is None:
         return TOOL_REMOVED, None, []

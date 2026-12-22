@@ -18,6 +18,7 @@ from reststroke.admin.base import (
     OneListChangeAdmin,
     _NamesHoldersAdmin,
     _ReadOnlyAdmin,
+    with_zone_name,
 )
 from reststroke.agent_entries import save_agent
 from reststroke.models import (
@@ -59,6 +60,7 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
         "purpose",
         "contact",
         "is_active",
+        "key_end_date",
         "requesters",
         "requester_groups",
         "key",
@@ -101,10 +103,13 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
     def get_form(
         self, request: HttpRequest, obj: Agent | None = None, **kwargs: Any
     ) -> type[ModelForm]:
-        """Require the purpose when the agent is added."""
+        """Require the purpose of a new agent, and name the time zone in the end date."""
         form = super().get_form(request, obj, **kwargs)
         if obj is None:
             form.base_fields["purpose"].required = True
+        end_date = form.base_fields.get("key_end_date")
+        if end_date is not None:
+            end_date.help_text = with_zone_name(end_date.help_text)
         return form
 
     def save_model(
