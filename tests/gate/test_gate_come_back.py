@@ -29,6 +29,7 @@ from gate_helpers import (
     assert_still_pending,
     call_gate,
     forwards_to,
+    logged_fields,
     make_config,
     pending_handle,
     reports_to,
@@ -315,6 +316,13 @@ def test_a_pending_answer_that_no_handle_can_hold_gives_no_answer_and_no_handle(
 
     assert agent_text(result) == {"answer": "no", "error": "no_answer"}
     assert "code=bad_call" in caplog.text
+    assert logged_fields(caplog, "no_handle") == [
+        {
+            "reststroke_event": "no_handle",
+            "reststroke_call_id": "x" * 33,
+            "reststroke_code": "bad_call",
+        }
+    ]
     assert tool_calls(docs, web) == []
 
 

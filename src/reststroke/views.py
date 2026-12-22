@@ -38,6 +38,10 @@ from reststroke.utils.codes import (
 )
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 from reststroke.utils.text import has_unstorable
 
 logger = logging.getLogger(__name__)
@@ -266,7 +270,10 @@ def arrival(request: HttpRequest) -> JsonResponse:
         arguments = _arrival_arguments(body)
     except _InvalidField as invalid:
         if invalid.field == "agent_key":
-            logger.warning("arrival refused: the call has no agent key")
+            logger.warning(
+                "arrival refused: the call has no agent key",
+                extra=log_fields(Event.ARRIVAL_NO_AGENT_KEY),
+            )
         return _refused_request(INVALID_FIELD, field=invalid.field)
     try:
         call = receive_call(**arguments)
@@ -301,10 +308,17 @@ def agent_check(request: HttpRequest) -> JsonResponse:
         return _error(INVALID_FIELD, field="agent_key")
     agent = find_agent(key)
     if agent is None:
-        logger.warning("agent check refused: no agent has the key")
+        logger.warning(
+            "agent check refused: no agent has the key",
+            extra=log_fields(Event.AGENT_CHECK_NO_AGENT),
+        )
         return _error(UNKNOWN_AGENT)
     if not agent.is_active:
-        logger.warning("agent check refused: the agent %r is disabled", agent.name)
+        logger.warning(
+            "agent check refused: the agent %r is disabled",
+            agent.name,
+            extra=log_fields(Event.AGENT_CHECK_DISABLED, agent=agent.name),
+        )
         return JsonResponse({"answer": "no", "reason": AGENT_DISABLED})
     return JsonResponse({"answer": "yes"})
 

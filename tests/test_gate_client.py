@@ -5,6 +5,7 @@ import time
 from datetime import UTC, datetime
 
 import pytest
+from gate_helpers import logged_fields
 from gate_keys import HANDLE_SECRET
 from gate_servers import StubReststroke, closed_port
 
@@ -132,9 +133,12 @@ def test_a_late_answer_is_a_refusal(stub):
     assert time.monotonic() - start < 1.5
 
 
-def test_a_stopped_reststroke_is_a_refusal():
+def test_a_stopped_reststroke_is_a_refusal_that_names_the_class_of_the_error(caplog):
     config = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/")
     assert asyncio.run(send_call(config, BODY)) == REFUSAL
+    [fields] = logged_fields(caplog, "no_usable_answer")
+    assert fields["reststroke_error_type"] == "ConnectError"
+    assert "reststroke_code" not in fields
 
 
 def test_the_forward_request_names_the_call(stub):
@@ -185,6 +189,48 @@ def test_the_error_text_of_reststroke_stays_out_of_the_log(stub, caplog, error):
     assert "status=400" in caplog.text
     assert error not in caplog.text
     assert "marker-7f3a" not in caplog.text
+    assert all(error not in str(vars(record)) for record in caplog.records)
+
+
+ASKS = [
+    pytest.param(ask_answer, ("GET", "/calls/42/"), id="later-answer"),
+    pytest.param(ask_forward, ("POST", "/calls/42/forward/"), id="forward"),
+]
+
+
+@pytest.mark.parametrize(("ask", "route"), ASKS)
+def test_a_refusal_after_a_question_about_a_call_names_that_call(
+    stub, caplog, ask, route
+):
+    stub.set_route(*route, 500, {"error": "boom"})
+    assert asyncio.run(ask(make_config(stub.url), "42")) == REFUSAL
+    stub.set_route(*route, 422, {"error": "unknown_requester"})
+    assert asyncio.run(ask(make_config(stub.url), "42")).reason == "not_allowed"
+
+    assert logged_fields(caplog, "no_usable_answer") == [
+        {
+            "reststroke_event": "no_usable_answer",
+            "reststroke_call_id": "42",
+            "reststroke_http_status": 500,
+            "reststroke_code": "boom",
+        }
+    ]
+    assert logged_fields(caplog, "unknown_requester") == [
+        {"reststroke_event": "unknown_requester", "reststroke_call_id": "42"}
+    ]
+
+
+def test_a_refusal_of_the_arrival_names_no_call(stub, caplog):
+    stub.set_route("POST", "/calls/", 500, {"error": "boom"})
+    assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
+
+    assert logged_fields(caplog, "no_usable_answer") == [
+        {
+            "reststroke_event": "no_usable_answer",
+            "reststroke_http_status": 500,
+            "reststroke_code": "boom",
+        }
+    ]
 
 
 def test_a_short_error_code_of_reststroke_is_logged(stub, caplog):

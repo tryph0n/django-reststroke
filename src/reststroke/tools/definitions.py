@@ -17,6 +17,10 @@ from collections.abc import Mapping
 from django.db import transaction
 
 from reststroke.models import Tool
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 # The name that Public API publishes, kept when the module moves.
 logger = logging.getLogger("reststroke.definitions")
@@ -80,4 +84,5 @@ def forget_definitions(server: str, code: str) -> None:
         "server=%r code=%s",
         server,
         code,
+        extra=log_fields(Event.TOOL_REPORT_REFUSED, server=server, code=code),
     )

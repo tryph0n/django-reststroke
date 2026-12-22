@@ -24,6 +24,10 @@ from reststroke.models import (
 )
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.utils.declaration import target_values
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -262,7 +266,10 @@ def target_refusal(
 
 
 def target_fact(
-    user: AbstractUser, tool: Tool, arguments: Mapping[str, object]
+    user: AbstractUser,
+    tool: Tool,
+    arguments: Mapping[str, object],
+    call: Call | None = None,
 ) -> str | None:
     """Return the fact that the audit keeps about the targets that the user sees.
 
@@ -288,6 +295,14 @@ def target_fact(
             tool,
             type(error).__name__,
             SUPERUSER_ONLY_TARGET,
+            extra=log_fields(
+                Event.TARGET_FUNCTION_FAILED,
+                call_id=None if call is None else str(call.pk),
+                stable_id=None if call is None else str(call.stable_id),
+                tool=str(tool),
+                error_type=type(error).__name__,
+                code=SUPERUSER_ONLY_TARGET,
+            ),
         )
         return SUPERUSER_ONLY_TARGET
     return None if refusal is None else SUPERUSER_ONLY_TARGET

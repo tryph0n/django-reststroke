@@ -129,6 +129,10 @@ from reststroke.gate.revisions import (
 )
 from reststroke.gate.sign_in import sign_in_provider, signed_in
 from reststroke.utils.keys import key_hash
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 from reststroke.utils.text import has_unstorable
 
 logger = logging.getLogger(__name__)
@@ -444,12 +448,18 @@ def _new_handle(
             deadline=deadline,
         )
     except ValueError as error:
-        logger.warning("the gate made no handle: code=bad_call (%s)", error)
+        logger.warning(
+            "the gate made no handle: code=bad_call (%s)",
+            error,
+            extra=log_fields(Event.NO_HANDLE, call_id=call_id, code="bad_call"),
+        )
         return _refuse(error=NO_ANSWER)
     return _pending(handle, deadline)
 
 
-def _log_forward_failure(server_name: str, error: Exception) -> None:
+def _log_forward_failure(
+    server_name: str, error: Exception, call_id: str, stable_id: str
+) -> None:
     """Log the type of the fault of a failed forward, never its text.
 
     At the arrival, the proxy of FastMCP wraps each error of the tool run in a
@@ -459,7 +469,16 @@ def _log_forward_failure(server_name: str, error: Exception) -> None:
     if isinstance(error, ToolError) and error.__cause__ is not None:
         error = error.__cause__
     logger.warning(
-        "forward to tool server %s failed: %s", server_name, type(error).__name__
+        "forward to tool server %s failed: %s",
+        server_name,
+        type(error).__name__,
+        extra=log_fields(
+            Event.FORWARD_FAILED,
+            call_id=call_id,
+            stable_id=stable_id,
+            server=server_name,
+            error_type=type(error).__name__,
+        ),
     )
 
 
@@ -499,7 +518,10 @@ class EntranceMiddleware:
         try:
             cleaned = _without_version(ctx)
         except Exception:
-            logger.exception("the entrance could not read a request, refused")
+            logger.exception(
+                "the entrance could not read a request, refused",
+                extra=log_fields(Event.ENTRANCE_UNREADABLE),
+            )
             raise McpError(
                 code=METHOD_NOT_FOUND, message=REQUEST_REFUSED_TEXT
             ) from None
@@ -646,6 +668,9 @@ class GateMiddleware(Middleware):
             other,
             other,
             self.server_name,
+            extra=log_fields(
+                Event.TOOL_LIST_FAILED, server=self.server_name, revision=revision
+            ),
         )
 
     async def _open(self) -> bool:
@@ -667,6 +692,14 @@ class GateMiddleware(Middleware):
                     error
                     if isinstance(error, ToolsNotStored)
                     else type(error).__name__,
+                    extra=log_fields(
+                        Event.TOOL_SERVER_CLOSED,
+                        server=self.server_name,
+                        error_type=type(error).__name__,
+                        code=error.code or None
+                        if isinstance(error, ToolsNotStored)
+                        else None,
+                    ),
                 )
         return self.stored
 
@@ -711,17 +744,25 @@ class GateMiddleware(Middleware):
         if answer.answer == "yes":
             if not answer.requester or not answer.stable_id:
                 raise _refuse(error=NO_ANSWER)
-            _check_requester(call_id, str(body["requester"]), answer.requester)
+            _check_requester(
+                call_id,
+                str(body["requester"]),
+                answer.requester,
+                stable_id=answer.stable_id,
+            )
             meta.clear()
             meta[REQUESTER_KEY] = answer.requester
             meta[STABLE_ID_KEY] = answer.stable_id
             try:
                 result = await call_next(context)
             except Exception as error:  # noqa: BLE001
-                _log_forward_failure(self.server_name, error)
+                _log_forward_failure(self.server_name, error, call_id, answer.stable_id)
                 raise _refuse(error=FORWARD_FAILED) from None
             await report_outcome(
-                self.config, call_id, FAILED if result.is_error else SUCCEEDED
+                self.config,
+                call_id,
+                FAILED if result.is_error else SUCCEEDED,
+                stable_id=answer.stable_id,
             )
             return result
         if answer.answer == "pending":
@@ -738,7 +779,7 @@ class GateMiddleware(Middleware):
         raise _refuse(reason=answer.reason)
 
 
-def _check_requester(call_id: str, checked: str, given: str) -> None:
+def _check_requester(call_id: str, checked: str, given: str, *, stable_id: str) -> None:
     """Refuse a forward whose requester is not the one that the gate checked.
 
     The requester is part of the content that the handle covers, so another one
@@ -751,6 +792,12 @@ def _check_requester(call_id: str, checked: str, given: str) -> None:
             "so the gate runs nothing: code=%s",
             call_id,
             CALL_CHANGED,
+            extra=log_fields(
+                Event.REQUESTER_CHANGED,
+                call_id=call_id,
+                stable_id=stable_id,
+                code=CALL_CHANGED,
+            ),
         )
         raise _refuse(error=CALL_CHANGED)
 
@@ -811,9 +858,14 @@ async def _forward(
                 meta={REQUESTER_KEY: requester, STABLE_ID_KEY: stable_id},
             )
     except Exception as error:  # noqa: BLE001
-        _log_forward_failure(server.name, error)
+        _log_forward_failure(server.name, error, call_id, stable_id)
         raise _refuse(error=FORWARD_FAILED) from None
-    await report_outcome(config, call_id, FAILED if result.is_error else SUCCEEDED)
+    await report_outcome(
+        config,
+        call_id,
+        FAILED if result.is_error else SUCCEEDED,
+        stable_id=stable_id,
+    )
     return _as_sent(result, output_schema)
 
 
@@ -981,6 +1033,9 @@ def build_gate(config: GateConfig) -> FastMCP:
             logger.warning(
                 "the later answer of call %s has no usable content: code=bad_content",
                 opened.call_id,
+                extra=log_fields(
+                    Event.CONTENT_UNUSABLE, call_id=opened.call_id, code="bad_content"
+                ),
             )
             raise _still_pending(handle, opened)
         if not hmac.compare_digest(digest, opened.content_digest):
@@ -988,6 +1043,9 @@ def build_gate(config: GateConfig) -> FastMCP:
                 "call %s changed after the check, so the gate runs nothing: code=%s",
                 opened.call_id,
                 CALL_CHANGED,
+                extra=log_fields(
+                    Event.CALL_CHANGED, call_id=opened.call_id, code=CALL_CHANGED
+                ),
             )
             raise _refuse(error=CALL_CHANGED)
         server = servers.get(content.server)
@@ -997,6 +1055,11 @@ def build_gate(config: GateConfig) -> FastMCP:
                 "call %s names a tool server that the gate does not serve: "
                 "code=unknown_server",
                 opened.call_id,
+                extra=log_fields(
+                    Event.UNKNOWN_TOOL_SERVER,
+                    call_id=opened.call_id,
+                    code="unknown_server",
+                ),
             )
             raise _refuse(error=NO_ANSWER)
         # The deadline can pass while reststroke answers: a handle past its
@@ -1011,7 +1074,12 @@ def build_gate(config: GateConfig) -> FastMCP:
         if answer.answer == "yes":
             if not answer.requester or not answer.stable_id:
                 raise _refuse(error=NO_ANSWER)
-            _check_requester(opened.call_id, content.requester, answer.requester)
+            _check_requester(
+                opened.call_id,
+                content.requester,
+                answer.requester,
+                stable_id=answer.stable_id,
+            )
             return await _forward(
                 config,
                 server,

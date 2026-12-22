@@ -106,7 +106,7 @@ def _rights_check(
     refusal = target_refusal(requester, tool, call.arguments)
     if refusal is not None:
         return refusal, None, []
-    facts.append((target_fact(requester, tool, call.arguments), None))
+    facts.append((target_fact(requester, tool, call.arguments, call), None))
     return None, None, [(fact, who) for fact, who in facts if fact is not None]
 
 
