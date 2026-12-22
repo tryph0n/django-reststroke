@@ -481,7 +481,7 @@ class Rule(models.Model):
 class RuleActivation(_AppendOnlyModel):
     """A record of who activated the waiting text of a rule (#133).
 
-    Records are only added: the model refuses a change and a deletion. A
+    Records are only added: the model refuses a change and a deletion, except in the purge. A
     record cites the rule by its pk as text, as an audit entry
     does, and copies no rule text. PROTECT keeps the records when a user is
     deleted. ``by_superuser_alone`` is true when a superuser activated the text
@@ -528,7 +528,7 @@ class RuleActivation(_AppendOnlyModel):
 class RuleRemoval(_AppendOnlyModel):
     """A record that a rule was removed (#558).
 
-    Records are only added: the model refuses a change and a deletion. The
+    Records are only added: the model refuses a change and a deletion, except in the purge. The
     record cites the rule by its pk as text, as ``RuleActivation`` and
     ``RuleVersion`` do, and holds no link to the tool: it copies the server and
     tool names, because a link locks the tool row at the commit and breaks when
@@ -572,7 +572,7 @@ class RuleRemoval(_AppendOnlyModel):
 class RuleVersion(RuleText, _AppendOnlyModel):
     """A text of a rule that was in force: one version, kept for the audit (#192).
 
-    Versions are only added: the model refuses a change and a deletion, as the
+    Versions are only added: the model refuses a change and a deletion, except in the purge, as the
     audit does. ``activations.activate_rule()`` adds one at each activation. The
     version in force of a rule is the one that ``Rule.in_force`` points to; a
     waiting text is not a version but its own row (``WaitingRuleText``). A

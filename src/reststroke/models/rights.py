@@ -344,7 +344,7 @@ class DecisionRightEntry(_AppendOnlyModel):
     ``kind`` says which of the two rights that decide who may decide a call:
     the right to decide (``DecisionRight``) or the right to decide one's own
     calls (``OwnCallRight``). Records are only added: the model refuses a change
-    and a deletion. The record copies the names of the tool and the group, so
+    and a deletion, except in the purge. The record copies the names of the tool and the group, so
     it stays readable when either is deleted (the links empty). It also copies
     the sensitivity level of a right to decide (empty for the other kind).
     ``actor`` is empty when reststroke does not know who acted, as for a right
@@ -404,7 +404,7 @@ class GroupMembershipEntry(_AppendOnlyModel):
 
     A person gets the right to decide the calls to a tool when they join a group
     that holds it, so the record says who was in the group on a day. Records
-    are only added: the model refuses a change and a deletion. The record copies
+    are only added: the model refuses a change and a deletion, except in the purge. The record copies
     the name of the group, so it stays readable when the group is deleted (the
     link empties). ``person`` is the person added or removed: PROTECT keeps the
     record of a user, so the host deactivates or anonymizes the user and does
@@ -453,7 +453,7 @@ class PersonStatusEntry(_AppendOnlyModel):
     An active superuser may decide the calls to every tool, and an inactive
     person may decide none, so the two flags change who may decide as much as a
     group does. Records are only added: the model refuses a change and a
-    deletion. ``person`` is the user whose flag changed: PROTECT keeps the
+    deletion, except in the purge. ``person`` is the user whose flag changed: PROTECT keeps the
     record of a user, so the host deactivates or anonymizes the user and does
     not delete them. ``actor`` is empty when reststroke does not know who acted,
     as for a change made in code.
@@ -497,7 +497,7 @@ class TeamManagerEntry(_AppendOnlyModel):
 
     A manager sees the decision counts of the members of a team and sets their
     notification choices, so the record says who named or removed each manager,
-    and when. Records are only added: the model refuses a change and a deletion.
+    and when. Records are only added: the model refuses a change and a deletion, except in the purge.
     The record copies the name of the team, so it stays readable when the group
     is deleted (the link empties). ``person`` is the manager: PROTECT keeps the
     record of a user, so the host deactivates or anonymizes the user and does

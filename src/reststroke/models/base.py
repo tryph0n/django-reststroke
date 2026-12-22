@@ -1,3 +1,6 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, ClassVar
 
 from django.db import models, router
@@ -47,16 +50,39 @@ class AppendOnlyError(Exception):
     """Raised when code tries to change or delete an audit row."""
 
 
+_purging: ContextVar[bool] = ContextVar("reststroke_purging", default=False)
+
+
+@contextmanager
+def _allow_purge() -> Iterator[None]:
+    """Let the querysets of the audit models delete, in this context only.
+
+    Only the audit purge uses it. A context variable belongs to the thread (or
+    the task) that sets it, so a delete from another thread of the process is
+    still refused during a run. The deletion of one instance stays refused.
+    """
+    token = _purging.set(True)
+    try:
+        yield
+    finally:
+        _purging.reset(token)
+
+
 class _AppendOnlyQuerySet(models.QuerySet):
-    """A queryset that adds rows and refuses every change and deletion."""
+    """A queryset that adds rows and refuses every change.
+
+    It also refuses every deletion outside the audit purge (``_allow_purge()``).
+    """
 
     def update(self, **kwargs: Any) -> int:
         """Refuse the change."""
         raise AppendOnlyError(f"{self.model.__name__} rows cannot be changed.")
 
     def delete(self) -> tuple[int, dict[str, int]]:
-        """Refuse the deletion."""
-        raise AppendOnlyError(f"{self.model.__name__} rows cannot be deleted.")
+        """Refuse the deletion, except inside ``_allow_purge()``."""
+        if not _purging.get():
+            raise AppendOnlyError(f"{self.model.__name__} rows cannot be deleted.")
+        return super().delete()
 
     def bulk_update(self, *args: Any, **kwargs: Any) -> int:
         """Refuse the change."""
@@ -70,10 +96,12 @@ class _AppendOnlyQuerySet(models.QuerySet):
 
 
 class _AppendOnlyModel(models.Model):
-    """A row of the audit: added once, never changed or deleted.
+    """A row of the audit: added once, never changed, deleted only by the purge.
 
-    ``save()`` only inserts and ``delete()`` is refused, and the manager
-    refuses ``update``, ``delete``, ``bulk_update`` and ``bulk_create`` with
+    ``save()`` only inserts and ``delete()`` is refused. The command
+    ``purge_audit`` is the one way to remove rows, once they are older than the
+    retention in the setting ``RESTSTROKE_AUDIT_RETENTION_DAYS`` (``reststroke.audit_purge``): outside a run,
+    each deletion is refused. The manager refuses ``update``, ``delete``, ``bulk_update`` and ``bulk_create`` with
     ``update_conflicts``. The admin "delete" action calls none of these, so the
     admins of these models give no change or delete permission. Raw SQL is not
     covered. The ``SET_NULL`` of a deleted tool bypasses the manager: it stays

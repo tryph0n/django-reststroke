@@ -280,7 +280,7 @@ class AuditEntry(_AppendOnlyModel):
     reststroke acts there; with several approvals, ``person`` says which person
     the entry is about.
 
-    Entries are only added: the model refuses a change and a deletion.
+    Entries are only added: the model refuses a change and a deletion, except in the purge.
     An entry cites a call and a user by reference and copies no
     content. PROTECT keeps the entries when a call or a user is deleted.
 

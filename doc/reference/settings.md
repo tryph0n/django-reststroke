@@ -1,6 +1,6 @@
 # Settings
 
-reststroke reads these settings from the settings of the Django project. Each one has a default.
+reststroke reads these settings from the settings of the Django project. Each one has a default, except `RESTSTROKE_AUDIT_RETENTION_DAYS`.
 
 The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. A host that edits its settings file never reaches this, because the start check stops the project first.
 
@@ -14,6 +14,7 @@ The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when th
 | `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester: an integer, 0 or more | 1000 | `reststroke.calls.arrivals` |
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_DECISION_COUNTS` | `True` or `False` | `False` (off) | `reststroke.pages.team_counts` |
+| `RESTSTROKE_AUDIT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `purge_audit` removes nothing while it is unset | `reststroke.management.commands.purge_audit` |
 
 ## `RESTSTROKE_GATE_KEY_HASHES`
 
@@ -66,3 +67,7 @@ Turns on the inbox page "Decision counts", which gives the number of calls that 
 While it is on, the page and its tab show only to a person for whom the rule of the managers of a team gives at least one person: the managers of a team (named in the admin, in "Team managers") see the members of their teams, active or not, and an active superuser sees every person. Any other person, and every person while the setting is off, gets "not found" and no tab, so the page does not show that it exists. The reader gives a first and a last day; for each of these persons with at least one decision in the period, the page gives the user name, the number of accepted calls and the number of refused calls. Days run from midnight in the default time zone (`TIME_ZONE`), both days included. Only the decisions of persons count: a decision by a rule, a refused attempt and an expired call do not. The audit does not change: it still names each person. The setting does not limit who sets the notification choices: a manager of a team sets them for each member of the team, whether or not the setting is on.
 
 In France, the staff must be told before you turn this on: *"Aucune information concernant personnellement un salarié ne peut être collectée par un dispositif qui n'a pas été porté préalablement à sa connaissance."* (Code du travail, L1222-4). See [Personal data](../how-to/personal-data.md).
+
+## `RESTSTROKE_AUDIT_RETENTION_DAYS`
+
+How long the audit keeps its records, in whole days, 0 included: `manage.py purge_audit` removes the records from before midnight (`TIME_ZONE`) that many days before the current day. It has no default, because the controller of the data chooses the duration. A project that does not set it still starts, because the start check does not read it: only a run of `purge_audit` does. A run with the setting unset, or with a boolean, a text, a negative number or a number too large for a date, removes nothing and ends with an error that names the setting. See [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records).
