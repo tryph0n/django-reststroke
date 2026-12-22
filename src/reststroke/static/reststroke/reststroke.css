@@ -406,7 +406,7 @@
 }
 
 .reststroke-inbox .reststroke-status-accepted,
-.reststroke-inbox .reststroke-status-forwarded {
+.reststroke-inbox .reststroke-status-succeeded {
   color: var(--reststroke-green-text);
 }
 

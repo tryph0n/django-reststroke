@@ -113,7 +113,8 @@ class EarlierCall:
         time: The time of arrival.
         name: The server and the tool, as ``server/tool``, as copied on the
             call.
-        status: The label of the status of the call.
+        status: The status of the call, with its outcome when it was forwarded
+            (see ``status_text()``).
         decided_by: Who decided, when the last decision gave the status of the
             call, else "" (see ``deciders_text``).
         requester: The requester, only when it differs from that of the viewed
@@ -437,6 +438,42 @@ def closing_decision(call: Call) -> Decision | None:
     return None
 
 
+def outcome_text(call: Call) -> str:
+    """Return what the tool did with a forwarded call, as a page says it.
+
+    "" for a call that was not forwarded: only a forwarded call has an outcome.
+    The labels are those of ``Call.Outcome``, as the admin shows them. A call
+    with no outcome stored reads "Not reported yet", never as a success, because
+    any outcome can still come. "Unknown" says that the call may have run or not.
+    This is the outcome of the forward, not the decision (``Decision.Outcome``).
+
+    Args:
+        call: The call.
+    """
+    if call.status != CallStatus.FORWARDED:
+        return ""
+    if not call.outcome:
+        return gettext("Not reported yet")
+    if call.outcome == Call.Outcome.UNKNOWN:
+        return gettext("%(outcome)s (the call may have run or not)") % {
+            "outcome": call.get_outcome_display()
+        }
+    return str(call.get_outcome_display())
+
+
+def status_text(call: Call) -> str:
+    """Return the status of the call, with its outcome after it when it has one.
+
+    For example "Forwarded · Failed". The outcome comes from ``outcome_text()``.
+
+    Args:
+        call: The call.
+    """
+    outcome = outcome_text(call)
+    status = str(call.get_status_display())
+    return f"{status} · {outcome}" if outcome else status
+
+
 def deciders_text(call: Call, user: AbstractUser | None) -> str:
     """Return who closed the call, as the pages say it: "" when nobody did.
 
@@ -607,7 +644,7 @@ def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall],
                 visible=True,
                 time=time_text(earlier.created_at),
                 name=f"{_shown(earlier.server_name)}/{_shown(earlier.tool_name)}",
-                status=str(earlier.get_status_display()),
+                status=status_text(earlier),
                 decided_by=deciders_text(earlier, reader),
                 requester=(
                     ""

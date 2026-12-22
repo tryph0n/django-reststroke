@@ -47,6 +47,8 @@ from reststroke.pages.decision_view import (
     closing_decision,
     deciders_text,
     decisions_with_persons,
+    outcome_text,
+    status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import reason_label
@@ -342,6 +344,8 @@ def _show(
             "decision_view": decision_view,
             "pending": pending,
             "status": call.get_status_display(),
+            "outcome": outcome_text(call),
+            "outcome_unknown": call.outcome == Call.Outcome.UNKNOWN,
             "closing": (
                 None if pending else closing_of(call, request.user, refusals_of([call]))
             ),
@@ -623,6 +627,9 @@ class DecidedCall:
             already loaded.
         tool: The server and the name of the tool, with each hidden character
             shown as a visible escape.
+        status: The status of the call now, with its outcome when it was
+            forwarded (``status_text()``). It is not the decision: an accepted call
+            can be refused before the forward.
         reason: For a refusal, the reason that the person wrote, in its visible
             form; "" for an acceptance.
         url: The decision page of the call.
@@ -630,6 +637,7 @@ class DecidedCall:
 
     decision: Decision
     tool: str
+    status: str
     reason: str
     url: str
 
@@ -658,6 +666,7 @@ def decided_list(request: HttpRequest) -> HttpResponse:
         DecidedCall(
             decision=decision,
             tool=show_hidden(f"{decision.call.server_name}/{decision.call.tool_name}"),
+            status=status_text(decision.call),
             reason=(
                 "\n".join(show_lines(decision.reason))
                 if decision.outcome == REFUSED
@@ -685,6 +694,8 @@ class NamedCall:
         call: The call, with its agent and tool already loaded.
         tool: The server and the name of the tool, with each hidden character
             shown as a visible escape.
+        status: The status of the call, with its outcome when it was forwarded
+            (``status_text()``).
         decided_by: The user name of the person, or the rule with its version
             ("rule N, version V"; "rule N" when none is stored), that gave the
             status of the call; "" for any other call.
@@ -694,6 +705,7 @@ class NamedCall:
 
     call: Call
     tool: str
+    status: str
     decided_by: str
     reason: str
 
@@ -733,6 +745,7 @@ def named_list(request: HttpRequest) -> HttpResponse:
             NamedCall(
                 call=call,
                 tool=show_hidden(f"{call.server_name}/{call.tool_name}"),
+                status=status_text(call),
                 decided_by=closing.by if closing else "",
                 reason=(closing.reason or "") if closing else "",
             )

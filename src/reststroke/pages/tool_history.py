@@ -15,7 +15,11 @@ from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
 from reststroke.models import AuditEntry, Call, Rule, RuleText, RuleVersion, Tool
-from reststroke.pages.decision_view import decisions_with_persons, rule_text
+from reststroke.pages.decision_view import (
+    decisions_with_persons,
+    rule_text,
+    status_text,
+)
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
     _not_found,
@@ -95,6 +99,8 @@ class HistoryCall:
     Attributes:
         call: The call, with its requester and agent already loaded.
         url: The decision page of the call, which checks its own right.
+        status: The status of the call, with its outcome when it was forwarded
+            (``status_text()``).
         decided_by: The user name, or the rule with its version; "" for a call
             that no rule and no person closed.
         reason: For a refused call, the reason that the gate got, in its
@@ -103,6 +109,7 @@ class HistoryCall:
 
     call: Call
     url: str
+    status: str
     decided_by: str
     reason: str
 
@@ -201,6 +208,7 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
             HistoryCall(
                 call=call,
                 url=reverse("reststroke_inbox:decision", args=[call.pk]),
+                status=status_text(call),
                 decided_by=closing.by if closing else "",
                 reason=(closing.reason or "") if closing else "",
             )

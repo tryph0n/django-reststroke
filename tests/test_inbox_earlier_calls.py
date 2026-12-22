@@ -97,8 +97,8 @@ def earlier_calls_of(reader, call):
 @pytest.mark.parametrize(
     ("build", "status", "by"),
     [
-        (forwarded_by_a_rule, "Transmis", RULE),
-        (forwarded_by_the_reader, "Transmis", "decider (vous)"),
+        (forwarded_by_a_rule, "Transmis · Pas encore signalé", RULE),
+        (forwarded_by_the_reader, "Transmis · Pas encore signalé", "decider (vous)"),
         (refused_by_another_person, "Refusé", "other"),
         (refused_at_arrival, "Refusé", ""),
         (refused_before_the_forward, "Refusé", ""),
