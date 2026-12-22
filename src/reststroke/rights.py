@@ -554,6 +554,17 @@ def proposal_tools(user: AbstractUser) -> QuerySet[Tool]:
     )
 
 
+def can_write_proposed_rule(user: AbstractUser, tool: Tool | None) -> bool:
+    """Return whether the user may write a rule text from a proposal of the tool.
+
+    The user needs ``can_read_proposals()`` and the model permission
+    ``reststroke.add_rule`` that the rule admin asks for an addition: the page
+    writes a rule text as the add page of the admin does, so it asks the same.
+    The level of the proposals is checked apart (``covers_proposals()``).
+    """
+    return can_read_proposals(user, tool) and user.has_perm("reststroke.add_rule")
+
+
 def covers_proposals(user: AbstractUser, tool: Tool, level: int) -> bool:
     """Return whether the user may read proposals that read calls up to ``level``.
 

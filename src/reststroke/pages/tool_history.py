@@ -4,11 +4,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
@@ -25,6 +27,7 @@ from reststroke.pages.reasons import reason_label
 from reststroke.rights import (
     can_decide,
     can_read_proposals,
+    can_write_proposed_rule,
     can_write_rules,
     covers_proposals,
     decision_tools,
@@ -37,6 +40,7 @@ from reststroke.rules.evaluation import (
     OBSERVED_FAILED,
     OBSERVED_REFUSE,
 )
+from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
 from reststroke.rules.proposals import Proposal, read_proposals
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden
@@ -318,6 +322,9 @@ class ProposalRow:
             value differs among the calls or is missing from some; an "accept"
             proposal on one argument only.
         accepts: True for an "accept" proposal, which carries a warning.
+        effect_code: The effect as the button sends it.
+        raw_argument: The argument name as the button sends it.
+        raw_value: The text of the argument as the button sends it.
     """
 
     effect: str
@@ -327,6 +334,9 @@ class ProposalRow:
     calls: tuple[ProposedCall, ...]
     varied: str
     accepts: bool
+    effect_code: str
+    raw_argument: str
+    raw_value: str
 
 
 def _proposal_row(proposal: Proposal) -> ProposalRow:
@@ -345,6 +355,9 @@ def _proposal_row(proposal: Proposal) -> ProposalRow:
         ),
         varied=", ".join(show_hidden(name) for name in proposal.varied),
         accepts=proposal.effect == Rule.Effect.ACCEPT,
+        effect_code=proposal.effect,
+        raw_argument=proposal.argument,
+        raw_value=proposal.value,
     )
 
 
@@ -391,5 +404,57 @@ def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
             "tabs": tabs,
             "calls_shown": CALLS_SHOWN,
             "above": above,
+            "tool_id": tool.pk,
+            "may_write": can_write_proposed_rule(request.user, tool),
         },
+    )
+
+
+def _write_message(outcome: ProposalWrite) -> str:
+    if outcome == ProposalWrite.WRITTEN:
+        return gettext(
+            "The rule is written in observation mode. Its text waits for a second "
+            "person to activate it in the admin."
+        )
+    if outcome == ProposalWrite.ABOVE:
+        return gettext(
+            "Some earlier calls to this tool are above your sensitivity level, so "
+            "no rule is written."
+        )
+    return gettext("This proposal no longer holds, so no rule is written.")
+
+
+@login_required
+@require_http_methods(["POST"])
+def write_proposed_rule(request: HttpRequest, tool_id: int) -> HttpResponse:
+    """Write a rule text in observation mode from a proposal, then show the page.
+
+    The request gives the effect, the argument name and the text of the
+    proposal and nothing else. A tool that does not exist, a person who lacks
+    one of the two rights or the permission to add a rule (see
+    ``write_rule_from_proposal()``) get the not-found response. Else the page of
+    the proposals shows a message: the text waits for a second person, or the
+    proposal no longer holds, or the person is below the level of the calls that
+    the proposals read. Only a POST writes.
+
+    Args:
+        request: The request of a logged-in person.
+        tool_id: The pk of the tool.
+    """
+    tool = Tool.objects.filter(pk=tool_id).first()
+    if tool is None or not can_read_proposals(request.user, tool):
+        return _not_found(request)
+    outcome = write_rule_from_proposal(
+        request.user,
+        tool_id,
+        request.POST.get("effect", ""),
+        request.POST.get("argument", ""),
+        request.POST.get("value", ""),
+    )
+    if outcome == ProposalWrite.FORBIDDEN:
+        return _not_found(request)
+    level = messages.SUCCESS if outcome == ProposalWrite.WRITTEN else messages.WARNING
+    messages.add_message(request, level, _write_message(outcome))
+    return HttpResponseRedirect(
+        reverse("reststroke_inbox:tool_proposals", args=[tool_id])
     )

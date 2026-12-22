@@ -36,6 +36,15 @@
     </tbody>
   </table>
   </div>
+  {% if may_write %}
+  <form method="post" action="{% url 'reststroke_inbox:write_proposed_rule' tool_id %}">
+    {% csrf_token %}
+    <input type="hidden" name="effect" value="{{ row.effect_code }}">
+    <input type="hidden" name="argument" value="{{ row.raw_argument }}">
+    <input type="hidden" name="value" value="{{ row.raw_value }}">
+    <input type="submit" class="reststroke-button" value="{% translate "Write this rule" %}">
+  </form>
+  {% endif %}
 </section>
 {% endfor %}
 {% include "reststroke/inbox/_pages.html" %}

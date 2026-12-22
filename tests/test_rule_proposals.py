@@ -405,7 +405,11 @@ def test_no_module_that_decides_a_call_imports_the_proposals():
     source = Path(__file__).parent.parent / "src" / "reststroke"
     deciding = [
         *(source / "calls").glob("*.py"),
-        *(p for p in (source / "rules").glob("*.py") if p.name != "proposals.py"),
+        *(
+            p
+            for p in (source / "rules").glob("*.py")
+            if p.name not in ("proposals.py", "from_proposal.py")
+        ),
         source / "views.py",
         source / "pages" / "inbox.py",
         source / "admin" / "calls.py",
