@@ -471,8 +471,15 @@ class EntranceMiddleware:
     - A request outside ``PASSED_REQUESTS`` is refused. The list is closed: a
       method that the gate does not name, such as a method of a later MCP
       version, is refused too. The notifications pass.
-    - The key ``VERSION_META_KEY`` of the ``_meta`` is dropped, so the tool server
-      runs the version that the gate listed and reststroke stored.
+    - The key ``VERSION_META_KEY`` of the ``_meta`` is dropped, so the agent
+      cannot choose the version of a tool. At the arrival, the proxy sends the
+      highest version of its own last list of the tool server: the list that
+      the gate reported while the cache of 300 seconds holds it, then a list
+      that the proxy takes itself with no report. At the come back, the gate
+      sends no version, so a FastMCP tool server runs its highest. Neither path
+      sends the version that reststroke stored: a version that the tool server
+      adds after the last report can run before reststroke stores it and a
+      person reviews it.
 
     It keeps no state and sends nothing. A fault of its own refuses that request
     only: the session of the agent goes on.
