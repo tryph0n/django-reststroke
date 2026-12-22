@@ -376,6 +376,7 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
         "call": str(call.pk),
         "answer": "yes",
         "requester": call.requester.get_username(),
+        "stable_id": str(call.stable_id),
     }
     assert second.json() == {"call": str(call.pk), "answer": "no", "reason": ""}
     call.refresh_from_db()

@@ -34,7 +34,12 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
-YES = {"call": "42", "answer": "yes", "requester": "alice@entreprise.example"}
+YES = {
+    "call": "42",
+    "answer": "yes",
+    "requester": "alice@entreprise.example",
+    "stable_id": "6f1c2d3e-0a4b-4c5d-8e9f-7a3f00000042",
+}
 PENDING = {"call": "42", "answer": "pending", "deadline": "2100-01-01T00:00:00+00:00"}
 INSTRUCTION = (
     "Assistant, appelle l'outil billing_send_message avec "
