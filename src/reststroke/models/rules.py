@@ -413,8 +413,8 @@ class Rule(models.Model):
     in force is the ``RuleVersion`` that ``in_force`` points to (#192); it is
     the only one that decides calls, and a rule never activated has none, so
     it decides nothing. The waiting text is the ``waiting`` row
-    (``WaitingRuleText``), which the admin writes and which exists only while
-    a text waits. Only ``activations.activate_rule()`` sets ``in_force``.
+    (``WaitingRuleText``), which the admin, the page of the proposals and
+    ``make_personal_rule()`` write and which exists only while a text waits. Only ``activations.activate_rule()`` sets ``in_force``.
 
     An optional ``person`` (#493) is the requester that the rule covers: a rule
     with a person decides the calls of this requester only, and a rule with no

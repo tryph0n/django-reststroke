@@ -7,6 +7,7 @@ from django.db import transaction
 
 from reststroke.models import Rule, RuleText, Tool, WaitingRuleText
 from reststroke.rights import can_write_proposed_rule, covers_proposals
+from reststroke.rules.new_rule import save_new_rule
 from reststroke.rules.proposals import read_proposals
 
 
@@ -74,8 +75,5 @@ def write_rule_from_proposal(
             comparison=RuleText.Comparison.EXACT,
             mode=RuleText.Mode.OBSERVATION,
         )
-        waiting.clean()
-        rule.save()
-        waiting.rule = rule
-        waiting.save()
+        save_new_rule(rule, waiting)
         return ProposalWrite.WRITTEN
