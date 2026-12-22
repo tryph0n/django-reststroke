@@ -167,7 +167,7 @@ def test_a_made_up_method_is_refused_and_reaches_no_tool_server(
 
     assert body["error"]["code"] == -32601
     assert body["error"]["message"] == REQUEST_REFUSED_TEXT
-    assert "com.example/new" not in docs.methods + web.methods
+    assert docs.methods + web.methods == []
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])

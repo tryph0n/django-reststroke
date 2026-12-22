@@ -1,16 +1,24 @@
 import asyncio
 import json
+import threading
+import time
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import pytest
+import uvicorn
 from agents import agent_key
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
+from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError
 from gate_keys import GATE_KEY, HANDLE_SECRET
+from gate_servers import closed_port
 
+from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.config import GateConfig, ToolServer
-from reststroke.gate.server import META_PREFIX, build_gate
+from reststroke.gate.revisions import SESSION_REVISION
+from reststroke.gate.server import META_PREFIX, build_gate, host_check_options
 
 DOCS_KEY = "docs-key-7f3a"
 
@@ -19,6 +27,8 @@ WEB_KEY = "web-key-7f3a"
 
 
 REFUSAL = {"answer": "no", "error": "no_answer"}
+
+FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
 
 
 FIELDS = {
@@ -53,11 +63,11 @@ YES = {"call": "42", "answer": "yes", "requester": RECORDED}
 
 def accepted(tool="docs_search", arguments=ARGUMENTS, requester=FIELDS["requester"]):
     """Return the later answer "yes" of an accepted call, with its stored content."""
-    server, _, name = tool.partition("_")
+    prefix, _, name = tool.partition("_")
     return {
         "call": "42",
         "answer": "yes",
-        "server": server,
+        "server": prefix,
         "tool": name,
         "arguments": arguments,
         "requester": requester,
@@ -81,15 +91,29 @@ AT_DEADLINE = datetime(2100, 1, 1, tzinfo=UTC)
 EXPIRED = {"answer": "no", "error": "call_expired"}
 
 
-def make_config(url, docs, web, time_limit=5.0, docs_limit=None, **options):
+def make_config(
+    url,
+    docs,
+    web,
+    time_limit=5.0,
+    docs_limit=None,
+    revision=SESSION_REVISION,
+    web_revision=None,
+    **options,
+):
+    """Return the config of a gate over ``docs`` and ``web``.
+
+    ``revision`` is the ``mcp_revision`` of ``docs`` and, with no
+    ``web_revision``, of ``web``: the key that a host writes in each table.
+    """
     return GateConfig(
         reststroke_url=url,
         reststroke_key=GATE_KEY,
         handle_secret=HANDLE_SECRET,
         time_limit=time_limit,
         servers=(
-            ToolServer("docs", docs.url, DOCS_KEY, docs_limit),
-            ToolServer("web", web.url, WEB_KEY),
+            ToolServer("docs", docs.url, DOCS_KEY, docs_limit, revision),
+            ToolServer("web", web.url, WEB_KEY, None, web_revision or revision),
         ),
         **options,
     )
@@ -200,18 +224,38 @@ AGENTS = {
 }
 
 
-def run_agent(config, agent, steps, **options):
-    """Run ``steps`` with a client of the given agent revision on the gate."""
+def run_agent(config, agent, steps, client_class=Client, **options):
+    """Run ``steps`` with a client of the given agent revision on the gate.
+
+    An option replaces the setting of the agent revision that has the same name.
+    """
 
     async def run():
-        async with Client(build_gate(config), **AGENTS[agent], **options) as client:
+        async with client_class(
+            build_gate(config), **{**AGENTS[agent], **options}
+        ) as client:
             return await steps(client)
 
     return asyncio.run(run())
 
 
-def reach_tool(stub, config, agent, path, tool, arguments, **options):
-    """List the tools, then call ``tool`` on the arrival path or the come-back path."""
+def reach_tool(
+    stub,
+    config,
+    agent,
+    path,
+    tool,
+    arguments,
+    agent_meta=None,
+    before_answer=None,
+    **options,
+):
+    """List the tools, then call ``tool`` on the arrival path or the come-back path.
+
+    ``agent_meta`` is more ``_meta`` that the agent sends on each call.
+    ``before_answer``, if given, runs after the pending answer and before the
+    come back.
+    """
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted(tool, arguments))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
@@ -219,14 +263,16 @@ def reach_tool(stub, config, agent, path, tool, arguments, **options):
     async def steps(client):
         await client.list_tools()
         result = await client.call_tool(
-            tool, arguments, meta=META, raise_on_error=False
+            tool, arguments, meta={**META, **(agent_meta or {})}, raise_on_error=False
         )
         if path == "come_back":
             handle = pending_handle(result)
+            if before_answer is not None:
+                before_answer()
             result = await client.call_tool(
                 "reststroke-answer",
                 {"handle": handle},
-                meta=KEY_META,
+                meta={**KEY_META, **(agent_meta or {})},
                 raise_on_error=False,
             )
         return result
@@ -245,3 +291,37 @@ def initialize_message(revision):
             "clientInfo": {"name": "probe", "version": "1"},
         },
     }
+
+
+@contextmanager
+def served_gate(config):
+    """Serve the gate over HTTP in a thread; yield its URL."""
+    port = closed_port()
+    app = build_gate(config).http_app(
+        **host_check_options(config), middleware=http_middleware(config)
+    )
+    http = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
+    )
+    thread = threading.Thread(target=http.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 15
+    while not http.started:
+        assert time.monotonic() < deadline, "the gate did not start"
+        time.sleep(0.02)
+    try:
+        yield f"http://127.0.0.1:{port}/mcp"
+    finally:
+        http.should_exit = True
+        thread.join()
+
+
+def run_http_agent(url, agent, steps, headers):
+    """Run ``steps`` with a client of the given revision that sends ``headers``."""
+
+    async def run():
+        transport = StreamableHttpTransport(url, headers={**AGENT_AUTH, **headers})
+        async with Client(transport, **AGENTS[agent]) as client:
+            return await steps(client)
+
+    return asyncio.run(run())

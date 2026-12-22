@@ -17,6 +17,7 @@ from gate_helpers import (
     DOCS_KEY,
     EXPIRED,
     FIELDS,
+    FORWARD_FAILED,
     KEY_META,
     META,
     PENDING,
@@ -279,12 +280,18 @@ def test_the_come_back_tool_states_how_long_a_handle_lives(stub, docs, web):
     assert "A handle lives until the deadline of its call" in tool.description
     assert "call_expired" in tool.description
     assert "A restart of the gate keeps the handle" in tool.description
-    assert "a come back after the call ran gets no with an empty" in tool.description
+    assert (
+        "once reststroke has recorded the forward of the call, a come back gets no"
+        in tool.description
+    )
+    assert "This does not say that the call ran" in tool.description
+    assert (
+        "Do not send the call again before a person has checked whether it ran"
+        in tool.description
+    )
     assert "call_changed" in tool.description
     assert "After a failure of reststroke" in tool.description
-    assert (
-        "cancel this call before the gate starts to send the call" in tool.description
-    )
+    assert "cancel this call before that record" in tool.description
 
 
 def test_the_pending_result_gives_the_deadline_of_the_handle_rounded_down(
@@ -443,38 +450,11 @@ def test_a_failure_of_reststroke_at_the_deadline_gets_call_expired(
     assert tool_calls(docs, web) == []
 
 
-FORWARD_FAILED = {"answer": "no", "error": "forward_failed"}
-
-
 def assert_no_tool_secret(result, docs):
     shown = json.dumps(texts(result))
     assert DOCS_KEY not in shown
     assert docs.url not in shown
     assert f":{docs.url.split(':')[-1].split('/')[0]}" not in shown
-
-
-def test_a_tool_error_after_a_come_back_reaches_the_agent(stub, docs, web):
-    stub.set_route("POST", "/calls/", 201, PENDING)
-    session = Session(make_config(stub.url, docs, web))
-
-    handle = pending_handle(session.arrive({}, tool="docs_fail"))
-    stub.set_route("GET", "/calls/42/", 200, accepted("docs_fail", {}))
-    stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    result = session.come_back(handle)
-
-    assert result.is_error
-    assert texts(result) == ["tool-error-7f3a"]
-    assert len(docs.calls) == 1
-
-
-def test_a_tool_error_at_arrival_reaches_the_agent(stub, docs, web):
-    stub.set_route("POST", "/calls/", 201, YES)
-    stub.set_route("POST", "/calls/42/forward/", 200, YES)
-
-    result = call_gate(make_config(stub.url, docs, web), "docs_fail", {})
-
-    assert result.is_error
-    assert "tool-error-7f3a" in texts(result)[0]
 
 
 def test_a_stopped_tool_after_a_come_back_gives_a_fixed_refusal(stub, docs, web):

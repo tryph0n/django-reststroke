@@ -31,7 +31,7 @@ dependencies = [
 [project.optional-dependencies]
 gate = [
     "cryptography>=42.0.0,<51",
-    "fastmcp>=4.2.6,<4.3",
+    "fastmcp>=4.2.11,<4.3",
     "httpx2>=2.5.0,<3",
 ]
 

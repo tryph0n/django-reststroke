@@ -37,9 +37,9 @@ from reststroke.models import Call, Decision, Rule
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
-    PERSONAL_RULE_MADE,
     decision_done_message,
     fingerprint_was_missing,
+    personal_rule_message,
 )
 from reststroke.pages.decision_view import (
     RefusalForm,
@@ -231,7 +231,7 @@ def _decide(
     else:
         messages.success(request, decision_done_message(decision))
         if decision.personal_rule is not None:
-            messages.info(request, str(PERSONAL_RULE_MADE))
+            messages.info(request, personal_rule_message(decision.personal_rule))
     return HttpResponseRedirect(page_url)
 
 
@@ -769,9 +769,12 @@ class PersonalRuleRow:
 def personal_rules(request: HttpRequest) -> HttpResponse:
     """List the personal rules of the logged-in person, with their state.
 
-    Each row shows the tool and the state: "waits for activation" until a second
-    person activates the rule, then "in force". The page holds one form for each
-    rule, which removes it. It lists no rule of another person.
+    Each row shows the tool and the state of the rule today (``Rule.state``):
+    "Waits for activation" until a second person activates the rule, then
+    "Active" while it decides the calls, "Ended" or "Not yet in force" outside
+    its dates, or "In observation" when it records and decides nothing; a change
+    that waits is added to it. The page holds one form for each rule, which
+    removes it. It lists no rule of another person.
 
     Args:
         request: The request of a logged-in person.

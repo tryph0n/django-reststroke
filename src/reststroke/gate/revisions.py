@@ -3,6 +3,8 @@
 The gate accepts MCP 2025-11-25, which starts with ``initialize``, and MCP
 2026-07-28, which carries the revision in each request: ``ACCEPTED_REVISIONS``,
 which each check uses, so that the lists of ``mcp`` decide nothing (ADR-004).
+``LINK_REVISIONS`` holds the values of ``mcp_revision``, the key that sets what
+the gate speaks to a tool server (``reststroke.gate.config``).
 ``RevisionMiddleware`` is an ASGI middleware around the HTTP app of the gate:
 
 - A request whose ``MCP-Protocol-Version`` header names another revision gets
@@ -35,8 +37,12 @@ type Headers = Iterable[tuple[bytes, bytes]]
 SESSION_REVISION = "2025-11-25"
 MODERN_REVISION = "2026-07-28"
 ACCEPTED_REVISIONS = (SESSION_REVISION, MODERN_REVISION)
+# What the gate may speak to a tool server. It is its own list: a revision that
+# the gate accepts from an agent is not for that reason one that it speaks to a
+# tool server.
+LINK_REVISIONS = (SESSION_REVISION, MODERN_REVISION)
 # The body limit of mcp 2.3.0 (DEFAULT_MAX_REQUEST_BODY_SIZE in
-# mcp/server/transport_security.py), which FastMCP 4.2.6 does not change.
+# mcp/server/transport_security.py), which FastMCP 4.2.11 does not change.
 BODY_LIMIT = 4 * 1024 * 1024
 VERSION_HEADER = b"mcp-protocol-version"
 UNSUPPORTED_PROTOCOL_VERSION = -32022  # The MCP 2026-07-28 error code.
