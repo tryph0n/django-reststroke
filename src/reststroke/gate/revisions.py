@@ -42,7 +42,7 @@ ACCEPTED_REVISIONS = (SESSION_REVISION, MODERN_REVISION)
 # tool server.
 LINK_REVISIONS = (SESSION_REVISION, MODERN_REVISION)
 # The body limit of mcp 2.3.0 (DEFAULT_MAX_REQUEST_BODY_SIZE in
-# mcp/server/transport_security.py), which FastMCP 4.2.6 does not change.
+# mcp/server/transport_security.py), which FastMCP 4.2.11 does not change.
 BODY_LIMIT = 4 * 1024 * 1024
 VERSION_HEADER = b"mcp-protocol-version"
 UNSUPPORTED_PROTOCOL_VERSION = -32022  # The MCP 2026-07-28 error code.

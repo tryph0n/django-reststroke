@@ -63,10 +63,11 @@ reststroke with no stored report.
 
 import asyncio
 import contextlib
+import dataclasses
 import hmac
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from importlib.metadata import version
 from typing import Any
@@ -80,6 +81,7 @@ from fastmcp.server import create_proxy
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyClient
 from fastmcp.tools.base import Tool, ToolResult
+from mcp.server.context import ServerRequestContext
 from mcp.types import (
     DiscoverResult,
     InitializeResult,
@@ -142,6 +144,8 @@ PASSED_REQUESTS = frozenset(
 )
 REQUEST_REFUSED_TEXT = "The gate does not pass this request."
 METHOD_NOT_FOUND = -32601  # The JSON-RPC 2.0 error code.
+# The key of the ``_meta`` with which FastMCP lets a client choose a tool version.
+VERSION_META_KEY = "fastmcp"
 
 ANSWER_TOOL = "reststroke-answer"
 FORWARD_FAILED = "forward_failed"
@@ -241,9 +245,10 @@ class _TimeLimited:
     ``TimeoutError``; with ``None`` nothing changes. This is the
     one place that bounds every operation toward a tool server, the lists that
     FastMCP runs itself to find a called tool included. The read timeout of
-    the FastMCP 4.2.6 client cannot do it: it can only extend its default of
-    300 s, and it bounds each read, not the operation. Closing the session stays
-    outside the limit: FastMCP waits for it up to its ``client_disconnect_timeout``.
+    the FastMCP 4.2.11 client cannot do it: it bounds each read, not
+    the operation (the read limit of 300 s comes from ``_http_client``). Closing
+    the session stays outside the limit: FastMCP waits for it up to its
+    ``client_disconnect_timeout``.
 
     The connect and each list are bounded here. The call is bounded in
     ``_OneSendSession``, because the proxy of a 2026-07-28 link calls
@@ -251,7 +256,7 @@ class _TimeLimited:
 
     One deadline for one operation holds because the gate never connects the
     client that it gives the proxy, so the proxy opens a new copy of it
-    (``Client.new()``) for each operation (FastMCP 4.2.6 reuses a connected
+    (``Client.new()``) for each operation (FastMCP 4.2.11 reuses a connected
     client for every operation).
     """
 
@@ -439,22 +444,65 @@ def _log_forward_failure(server_name: str, error: Exception) -> None:
     )
 
 
-class RequestListMiddleware(Middleware):
-    """Refuse each request of the agent that is not in ``PASSED_REQUESTS``.
+class EntranceMiddleware:
+    """Refuse and clean each request of the agent before any code of FastMCP runs.
 
-    The list is closed: a method that the gate does not name, such as a method
-    of a later MCP version, is refused too. The notifications pass.
+    It sits first in the middleware list of the MCP library (``install_entrance``),
+    ahead of the root dispatch of FastMCP, because FastMCP can read a request
+    before its own middlewares: a ``resources/read`` that a middleware refuses
+    still made the proxy list the tool servers, and a ``fastmcp`` key in the
+    ``_meta`` of a call let the agent choose the version of a tool that the
+    proxy asks for. One place holds both rules, for every method:
+
+    - A request outside ``PASSED_REQUESTS`` is refused. The list is closed: a
+      method that the gate does not name, such as a method of a later MCP
+      version, is refused too. The notifications pass.
+    - The key ``VERSION_META_KEY`` of the ``_meta`` is dropped, so the tool server
+      runs the version that the gate listed and reststroke stored.
+
+    It keeps no state and sends nothing. A fault of its own refuses that request
+    only: the session of the agent goes on.
     """
 
-    async def on_message(
-        self,
-        context: MiddlewareContext,
-        call_next: CallNext,
-    ) -> object:
-        """Raise an MCP error for a request outside the list."""
-        if context.type == "request" and context.method not in PASSED_REQUESTS:
+    async def __call__(self, ctx: ServerRequestContext, call_next: Any) -> Any:
+        """Refuse the request, or pass it on with the version of the agent dropped."""
+        if ctx.request_id is None:
+            return await call_next(ctx)
+        if ctx.method not in PASSED_REQUESTS:
             raise McpError(code=METHOD_NOT_FOUND, message=REQUEST_REFUSED_TEXT)
-        return await call_next(context)
+        try:
+            cleaned = _without_version(ctx)
+        except Exception:
+            logger.exception("the entrance could not read a request, refused")
+            raise McpError(
+                code=METHOD_NOT_FOUND, message=REQUEST_REFUSED_TEXT
+            ) from None
+        return await call_next(cleaned)
+
+
+def _without_version(ctx: ServerRequestContext) -> ServerRequestContext:
+    """Return ``ctx`` with the key ``VERSION_META_KEY`` out of its ``_meta``."""
+    changes: dict[str, Any] = {}
+    if isinstance(ctx.params, Mapping):
+        meta = ctx.params.get("_meta")
+        if isinstance(meta, Mapping) and VERSION_META_KEY in meta:
+            changes["params"] = {
+                **ctx.params,
+                "_meta": {k: v for k, v in meta.items() if k != VERSION_META_KEY},
+            }
+    if isinstance(ctx.meta, Mapping) and VERSION_META_KEY in ctx.meta:
+        changes["meta"] = {k: v for k, v in ctx.meta.items() if k != VERSION_META_KEY}
+    return dataclasses.replace(ctx, **changes) if changes else ctx
+
+
+def install_entrance(gate: FastMCP) -> None:
+    """Put ``EntranceMiddleware`` first in the middleware list of the MCP library.
+
+    The list is the private attribute ``_mcp_server`` of FastMCP, which the MCP
+    library can change in a minor release: a missing attribute stops the start
+    with an ``AttributeError``, so a gate never runs without the entrance.
+    """
+    gate._mcp_server.middleware.insert(0, EntranceMiddleware())
 
 
 class AnnouncementMiddleware(Middleware):
@@ -462,7 +510,7 @@ class AnnouncementMiddleware(Middleware):
 
     FastMCP announces the same features for any server: prompts, resources,
     logging, change notices and the MCP Apps extension. The gate refuses the
-    requests that use them (``RequestListMiddleware``), so it announces none.
+    requests that use them (``EntranceMiddleware``), so it announces none.
     The only revision of 2026-07-28 is the one that the gate accepts.
     """
 
@@ -766,7 +814,7 @@ def build_gate(config: GateConfig) -> FastMCP:
         version=version("django-reststroke"),
         auth=sign_in_provider(sign_in) if sign_in else None,
     )
-    gate.add_middleware(RequestListMiddleware())
+    install_entrance(gate)
     gate.add_middleware(AnnouncementMiddleware())
     servers = {server.name: server for server in config.servers}
     for server in config.servers:
