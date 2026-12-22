@@ -16,6 +16,9 @@ from langgraph_agent.connection import GateConnection, is_lost
 
 logger = logging.getLogger(__name__)
 
+# The published names of the gate (doc/reference/public-api.md), copied so that
+# the module imports nothing of reststroke; a test fails when a copy differs
+# from the constants of the gate.
 ANSWER_TOOL = "reststroke-answer"
 META_PREFIX = "io.github.tryph0n.reststroke/"
 
