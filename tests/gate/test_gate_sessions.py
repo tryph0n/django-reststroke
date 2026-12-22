@@ -8,6 +8,7 @@ from declarations import OPEN
 from fastmcp import Client
 from fastmcp.exceptions import McpError
 from gate_helpers import (
+    AGENTS,
     ARGUMENTS,
     DOCS_KEY,
     META,
@@ -17,6 +18,7 @@ from gate_helpers import (
     agent_text,
     call_gate,
     make_config,
+    run_agent,
     served_definition,
     texts,
     tool_calls,
@@ -69,18 +71,15 @@ REFUSED_REQUESTS = {
 }
 
 
+@pytest.mark.parametrize("agent", AGENTS)
 @pytest.mark.parametrize("case", REFUSED_REQUESTS)
 def test_a_request_other_than_the_list_and_the_calls_is_refused(
-    stub, rich_docs, web, case
+    stub, rich_docs, web, case, agent
 ):
     config = make_config(stub.url, rich_docs, web)
 
-    async def run():
-        async with Client(build_gate(config)) as client:
-            return await REFUSED_REQUESTS[case](client)
-
     with pytest.raises(McpError, match=re.escape(REQUEST_REFUSED_TEXT)):
-        asyncio.run(run())
+        run_agent(config, agent, REFUSED_REQUESTS[case])
 
     assert rich_docs.methods == []
     assert web.methods == []

@@ -50,7 +50,10 @@ def test_the_agent_cannot_choose_the_version_of_a_tool(
 
     assert texts(result) == ["version 2.0"]
     (call,) = tool_calls(versioned_docs)
-    assert call["meta"].get("fastmcp", {}).get("version") in (None, "2.0")
+    if path == "arrival":
+        assert call["meta"]["fastmcp"] == {"version": "2.0"}
+    else:
+        assert "fastmcp" not in call["meta"]
 
 
 def entrance_session(url):
@@ -60,6 +63,12 @@ def entrance_session(url):
 
 def message(method, params, identifier):
     return {"jsonrpc": "2.0", "id": identifier, "method": method, "params": params}
+
+
+def assert_lists_tools(url, session):
+    status, _, listed = tools_list(url, session)
+    assert status == 200
+    assert "docs_search" in tool_names(listed)
 
 
 def test_a_session_goes_on_after_a_refused_request_and_odd_meta(
@@ -80,18 +89,18 @@ def test_a_session_goes_on_after_a_refused_request_and_odd_meta(
     _, _, refused = post(
         gate_url, message("resources/read", {"uri": "memo://x"}, 10), session
     )
-    for number, params in enumerate(odd_calls, start=11):
-        post(gate_url, message("tools/call", params, number), session)
-        status, _, listed = tools_list(gate_url, session)
-        assert status == 200
-        assert "docs_search" in tool_names(listed)
-
     assert refused["error"]["code"] == -32601
-    _, _, answer = post(
-        gate_url,
-        message("tools/call", odd_calls[1], 20),
-        session,
-    )
+    assert_lists_tools(gate_url, session)
+
+    _, _, odd_meta = post(gate_url, message("tools/call", odd_calls[0], 11), session)
+    assert "error" in odd_meta or odd_meta["result"]["isError"]
+    assert_lists_tools(gate_url, session)
+
+    _, _, odd_key = post(gate_url, message("tools/call", odd_calls[1], 12), session)
+    assert odd_key["result"]["content"][0]["text"] == "found q on docs"
+    assert_lists_tools(gate_url, session)
+
+    _, _, answer = post(gate_url, message("tools/call", odd_calls[1], 20), session)
     assert answer["result"]["content"][0]["text"] == "found q on docs"
 
 
