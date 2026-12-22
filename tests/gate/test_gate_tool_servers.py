@@ -16,6 +16,7 @@ from gate_helpers import (
     META,
     PENDING,
     RECORDED,
+    STABLE_ID,
     YES,
     accepted,
     agent_text,
@@ -37,7 +38,7 @@ from mcp.types import (
 )
 
 from reststroke.gate.revisions import MODERN_REVISION
-from reststroke.gate.server import REQUESTER_KEY, build_gate
+from reststroke.gate.server import REQUESTER_KEY, STABLE_ID_KEY, build_gate
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
@@ -235,7 +236,7 @@ LINK_META_2026_07_28 = {
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
 @pytest.mark.parametrize("agent", AGENTS)
-def test_the_tool_server_gets_the_requester_and_the_keys_of_the_link_only(
+def test_the_tool_server_gets_the_requester_the_identifier_and_the_keys_of_the_link_only(
     stub, raw, web, link, agent, path
 ):
     reach_tool(
@@ -252,8 +253,9 @@ def test_the_tool_server_gets_the_requester_and_the_keys_of_the_link_only(
     meta = dict(call["meta"])
     meta.pop("progressToken", None)
     link_keys = LINK_META_2026_07_28 if link == "2026-07-28" else set()
-    assert set(meta) == {REQUESTER_KEY} | link_keys
+    assert set(meta) == {REQUESTER_KEY, STABLE_ID_KEY} | link_keys
     assert meta[REQUESTER_KEY] == RECORDED
+    assert meta[STABLE_ID_KEY] == STABLE_ID
     if link == "2026-07-28":
         assert meta["io.modelcontextprotocol/clientCapabilities"] == {}
         assert meta["io.modelcontextprotocol/logLevel"] == "debug"

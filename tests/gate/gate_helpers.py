@@ -58,7 +58,10 @@ ARGUMENTS = {"query": "été", "limit": 10}
 RECORDED = FIELDS["requester"]
 
 
-YES = {"call": "42", "answer": "yes", "requester": RECORDED}
+STABLE_ID = "6f1c2d3e-0a4b-4c5d-8e9f-7a3f00000042"
+
+
+YES = {"call": "42", "answer": "yes", "requester": RECORDED, "stable_id": STABLE_ID}
 
 
 def accepted(tool="docs_search", arguments=ARGUMENTS, requester=FIELDS["requester"]):
