@@ -63,7 +63,7 @@ def test_the_command_writes_the_count_of_each_model(world):
     assert line.startswith("Removed records: ")
     assert "toolmarkentry: 2" in line
     assert "ruleversion: 0" in line
-    assert len(line.split(", ")) == len(PLAIN) + 2
+    assert len(line.split(", ")) == len(PLAIN) + 5
 
 
 def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(world, monkeypatch):
@@ -83,7 +83,9 @@ def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(world, monkeypat
     out = StringIO()
     with pytest.raises(RuntimeError):
         call_command("purge_audit", "--retention-days=0", stdout=out)
-    assert out.getvalue().strip() == "Removed records: toolmarkentry: 2"
+    assert out.getvalue().strip() == (
+        "Removed records: auditentry: 0, decision: 0, call: 0, toolmarkentry: 2"
+    )
 
 
 def test_the_purge_handles_each_append_only_model_and_each_cited_version():

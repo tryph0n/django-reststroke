@@ -6,11 +6,13 @@ which calls ``purge_audit()`` here. reststroke never runs it by itself.
 
 The cut is midnight (``TIME_ZONE``) that many days before the current day, so
 a run never removes a record of the current day: the daily limit and the daily
-budget of the rules count those. This module removes the records of the models
-other than ``AuditEntry``. These stay, because a read of the audit or an
-arrival needs them: the version in force of each rule, each version replaced
-after the cut, each version that a kept record cites (by rule and number), and
-the last review of each tool.
+budget of the rules count those. This module removes each old record, and an
+old call with all its entries and decisions. These stay, because a read of the
+audit or an arrival needs them: the pending calls, the forwarded calls that wait
+for their outcome, each call with an entry at the cut or later (with all its
+entries and decisions), the version in force of each rule, each version
+replaced after the cut, each version that a kept record cites (by rule and
+number), and the last review of each tool.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -37,6 +39,7 @@ from reststroke.models import (
     ToolReview,
 )
 from reststroke.models.base import _allow_purge
+from reststroke.statuses import CallStatus
 from reststroke.tools.reviews import reviews_after
 from reststroke.utils.days import day_of, midnight_of
 
@@ -130,6 +133,58 @@ def _old_reviews(cut: datetime) -> QuerySet:
     )
 
 
+def _old_calls(cut: datetime) -> QuerySet:
+    """Return the calls that go: final or accepted, with no entry at the cut or later.
+
+    A final call is refused, expired, or forwarded with an outcome. A pending
+    call and a forwarded call with no outcome stay: the answers and the pages
+    read them. A call with no entry stays too, so the cut has no entry to
+    compare with.
+    """
+    entries = AuditEntry.objects.filter(call=OuterRef("pk"))
+    final = Q(status__in=(CallStatus.REFUSED, CallStatus.EXPIRED, CallStatus.ACCEPTED))
+    sent = Q(status=CallStatus.FORWARDED) & ~Q(outcome="")
+    return Call.objects.filter(final | sent).filter(
+        Exists(entries), ~Exists(entries.filter(created_at__gte=cut))
+    )
+
+
+def _remove_calls(cut: datetime, counts: dict[str, int]) -> None:
+    """Delete the old calls with their entries and decisions, one transaction each batch.
+
+    A batch locks its calls and skips the calls that another transaction holds
+    (a decision, a send, the refusal of the open calls of an agent, another
+    run). It then reads the calls again under the lock, because a write that
+    committed in between can have added an entry after the cut: such a call
+    stays. A write that waits for the lock of a removed call finds no call.
+    The entries and the decisions go before the call, because they cite it.
+    A run that stops between two batches leaves no call without its entries.
+
+    ``counts`` gets the number removed, by model name, after each batch.
+    """
+    for model in (AuditEntry, Decision, Call):
+        counts[model._meta.model_name] = 0
+    old = _old_calls(cut)
+    left_out: set[int] = set()
+    while True:
+        with transaction.atomic():
+            locked = list(
+                old.exclude(pk__in=left_out)
+                .select_for_update(skip_locked=True)
+                .order_by("pk")
+                .values_list("pk", flat=True)[:BATCH_SIZE]
+            )
+            if not locked:
+                return
+            pks = list(old.filter(pk__in=locked).values_list("pk", flat=True))
+            left_out.update(set(locked) - set(pks))
+            with _allow_purge():
+                for model in (AuditEntry, Decision):
+                    removed = model.objects.filter(call__in=pks).delete()[0]
+                    counts[model._meta.model_name] += removed
+                counts["call"] += Call.objects.filter(pk__in=pks).delete()[0]
+
+
 def _remove(queryset: QuerySet, counts: dict[str, int]) -> None:
     """Delete the rows of ``queryset``, one short transaction for each batch.
 
@@ -159,7 +214,7 @@ def purge_audit(
     now: datetime | None = None,
     counts: dict[str, int] | None = None,
 ) -> dict[str, int]:
-    """Remove the old records of each audit model that cites no call.
+    """Remove the old calls with their entries and decisions, then the old records.
 
     Args:
         retention_days: See ``cut_for()``.
@@ -175,6 +230,7 @@ def purge_audit(
     """
     cut = cut_for(retention_days, now or timezone.now())
     counts = {} if counts is None else counts
+    _remove_calls(cut, counts)
     for model in _PLAIN_MODELS:
         _remove(model.objects.filter(created_at__lt=cut), counts)
     _remove(_old_reviews(cut), counts)

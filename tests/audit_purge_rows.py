@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -146,7 +147,9 @@ def a_call(world, **fields):
         tool=world["tool"],
         tool_name="search",
         server_name="docs",
-        session=AgentSession.objects.create(agent=world["agent"], reference="s"),
+        session=AgentSession.objects.create(
+            agent=world["agent"], reference=uuid4().hex
+        ),
         origin_reference="o",
         fingerprint="f" * 64,
         **fields,
