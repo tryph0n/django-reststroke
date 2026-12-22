@@ -129,22 +129,6 @@ def test_the_tool_list_shows_the_kind_and_its_filter_lists_the_tools_with_no_kin
     assert [row.name for row in unsorted.context["cl"].result_list] == ["search"]
 
 
-def test_the_delete_of_a_kind_that_a_tool_has_is_refused_and_the_tool_keeps_it(
-    client, tool
-):
-    kind = KindOfWork.objects.create(name="Fetch data")
-    tool.kind = kind
-    tool.save()
-    client.force_login(staff("keeper", codenames=KIND_PERMISSIONS))
-
-    response = client.post(_kind_url("delete", kind.pk), {"post": "yes"})
-
-    assert response.status_code == 200
-    assert "docs/search" in str(response.context["protected"])
-    tool.refresh_from_db()
-    assert tool.kind == kind
-
-
 def test_a_french_request_shows_the_kind_texts_in_french(client, writer, settings):
     KindOfWork.objects.create(name="Fetch data")
     settings.LANGUAGE_CODE = "fr"

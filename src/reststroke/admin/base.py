@@ -3,10 +3,15 @@ from typing import Any
 from django.contrib import admin
 from django.db import models
 from django.http import HttpRequest, HttpResponse
+from django.urls import reverse
 from django.utils.html import format_html
+from django.utils.http import urlencode
 from django.utils.safestring import SafeString
+from django.utils.text import capfirst
+from django.utils.translation import gettext_lazy as _
 
 from reststroke.agent_lists import one_change
+from reststroke.models import Rule, WaitingRuleText
 from reststroke.pages.reasons import reason_label
 from reststroke.right_entries import acting_as
 
@@ -111,3 +116,78 @@ class _ReadOnlyAdmin(admin.ModelAdmin):
         self, request: HttpRequest, obj: models.Model | None = None
     ) -> bool:
         return False
+
+
+class _KindFilter(admin.RelatedFieldListFilter):
+    """Filter by kind, with the empty choice "No kind" (Django labels it "-")."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.empty_value_display = _("No kind")
+
+
+# A holder with no admin of its own counts as viewed by a person who may view the
+# model that it belongs to, and its rows show on the list of that model, under
+# the prefix of the lookup.
+_VIEWED_THROUGH = {WaitingRuleText: (Rule, "waiting__")}
+
+
+class _NamesHoldersAdmin(admin.ModelAdmin):
+    """Names what holds an object that rows protect, on its delete page (#458).
+
+    The delete view of Django lists each protected row whose admin refuses the
+    delete as a missing permission: the admins of calls, sessions, tools and rule
+    versions refuse every delete, so a superuser read that the account lacked a
+    permission that nobody has. Here the page names each type of row that holds
+    the object, with its number counted in the database, and loads no row. A type
+    that the person may view links to its list, filtered on the object; another
+    type shows its number only. An object that nothing holds gets the page of
+    Django, with its missing permissions. The delete page passes one object, and
+    the admins that use this class have no bulk action.
+    """
+
+    def get_deleted_objects(
+        self, objs: Any, request: HttpRequest
+    ) -> tuple[list[Any], dict[str, int], set[str], list[Any]]:
+        """Return the holders as the protected list, or what Django returns."""
+        (obj,) = objs
+        holders = []
+        for relation in obj._meta.get_fields(include_hidden=True):
+            if not (
+                relation.auto_created
+                and not relation.concrete
+                and (relation.one_to_many or relation.one_to_one)
+                and relation.on_delete is models.PROTECT
+            ):
+                continue
+            holder = relation.related_model
+            field = relation.field.name
+            number = holder._default_manager.filter(**{field: obj}).count()
+            if number:
+                holders.append(self._holder_line(request, holder, field, obj, number))
+        if not holders:
+            return super().get_deleted_objects(objs, request)
+        return [], {}, set(), holders
+
+    def _holder_line(
+        self,
+        request: HttpRequest,
+        holder: type[models.Model],
+        field: str,
+        obj: models.Model,
+        number: int,
+    ) -> SafeString:
+        """Return "Type: number", a link to the filtered list if the person may view it."""
+        label = capfirst(holder._meta.verbose_name_plural)
+        viewed, prefix = _VIEWED_THROUGH.get(holder, (holder, ""))
+        if not (
+            self.admin_site.is_registered(viewed)
+            and self.admin_site.get_model_admin(viewed).has_view_permission(request)
+        ):
+            return format_html("{}: {}", label, number)
+        opts = viewed._meta
+        url = reverse(
+            f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_changelist"
+        )
+        query = urlencode({f"{prefix}{field}__id__exact": obj.pk})
+        return format_html('<a href="{}?{}">{}: {}</a>', url, query, label, number)
