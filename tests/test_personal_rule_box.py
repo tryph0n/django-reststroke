@@ -1,16 +1,30 @@
+from datetime import date
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError
 from django.urls import reverse
+from django.utils.translation import gettext
 from inbox_helpers import arrive, url
 from requesters import make_known
-from rules import rule_in_force
-from tools import allow_decisions, client_of, person, search_tool
+from rules import activate, propose, rule_in_force
+from tools import allow_decisions, client_of, person, search_tool, superuser
 
 from reststroke.calls.decisions import DecisionRefused, decide
-from reststroke.models import AuditEntry, Call, Decision, OwnCallRight, Rule, Tool
-from reststroke.pages.decision_messages import PERSONAL_RULE_MADE
+from reststroke.models import (
+    AuditEntry,
+    Call,
+    Decision,
+    OwnCallRight,
+    Rule,
+    Tool,
+)
+from reststroke.pages.decision_messages import (
+    PERSONAL_RULE_IN_FORCE,
+    PERSONAL_RULE_MADE,
+)
+from reststroke.rules.personal import make_personal_rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -256,3 +270,65 @@ def test_the_admin_does_not_offer_the_box_to_another_person(call, requester, too
     page_url = reverse("admin:reststroke_call_accept", args=[call.pk])
 
     assert BOX not in client_of(other).get(page_url).content.decode()
+
+
+def accept_in_the_inbox(call, user):
+    return client_of(user).post(
+        url("accept", call),
+        {"fingerprint": call.compute_fingerprint(), "personal_rule": "1"},
+        follow=True,
+    )
+
+
+def accept_in_the_admin(call, user):
+    return client_of(user).post(
+        reverse("admin:reststroke_call_accept", args=[call.pk]),
+        {"fingerprint": call.compute_fingerprint(), "personal_rule": "1"},
+        follow=True,
+    )
+
+
+def page_text(response):
+    return response.content.decode().replace("&#x27;", "'")
+
+
+@pytest.mark.parametrize("accept_page", [accept_in_the_inbox, accept_in_the_admin])
+@pytest.mark.parametrize(
+    ("text", "state"),
+    [
+        pytest.param({}, "Active", id="active"),
+        pytest.param({"end_date": date(2000, 1, 1)}, "Ended", id="ended"),
+        pytest.param(
+            {"start_date": date(2999, 1, 1)}, "Not yet in force", id="not yet"
+        ),
+        pytest.param(
+            {"mode": Rule.Mode.OBSERVATION}, "In observation", id="observation"
+        ),
+    ],
+)
+def test_the_box_finding_a_rule_in_force_says_its_state_not_that_it_is_made(
+    call, requester, tool, accept_page, text, state
+):
+    user = make_superuser_requester(requester)
+    rule = make_personal_rule(user, tool)
+    propose(rule, user, **text)
+    activate(rule, superuser("second"))
+
+    page = page_text(accept_page(call, user))
+
+    assert str(PERSONAL_RULE_MADE) not in page
+    assert str(PERSONAL_RULE_IN_FORCE).format(state=gettext(state)) in page
+    assert len(rules_of(user, tool)) == 1
+
+
+@pytest.mark.parametrize("accept_page", [accept_in_the_inbox, accept_in_the_admin])
+def test_the_box_finding_a_waiting_rule_says_it_is_made_and_waits(
+    call, requester, tool, accept_page
+):
+    user = make_superuser_requester(requester)
+    make_personal_rule(user, tool)
+
+    page = page_text(accept_page(call, user))
+
+    assert str(PERSONAL_RULE_MADE) in page
+    assert str(PERSONAL_RULE_IN_FORCE).split("{")[0] not in page
