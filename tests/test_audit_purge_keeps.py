@@ -27,6 +27,7 @@ from reststroke.models import (
     ToolReview,
 )
 from reststroke.statuses import CallStatus
+from reststroke.tools.reviews import changes_since_review
 
 
 def test_a_review_goes_when_a_later_review_of_its_tool_stays(world):
@@ -36,6 +37,18 @@ def test_a_review_goes_when_a_later_review_of_its_tool_stays(world):
     counts = purge_audit(0, now=NOW)
     assert counts["toolreview"] == 2
     assert pks(ToolReview) == {last.pk}
+
+
+def test_of_two_reviews_at_the_same_time_the_larger_key_stays_and_is_the_baseline(
+    world,
+):
+    tool = world["tool"]
+    review(MIDNIGHT - SECOND, world, seen={"name": "older"})
+    last = review(MIDNIGHT - SECOND, world, seen=tool.definition_view())
+    counts = purge_audit(0, now=NOW)
+    assert counts["toolreview"] == 1
+    assert pks(ToolReview) == {last.pk}
+    assert changes_since_review(tool) == []
 
 
 def test_a_review_or_version_at_the_cut_stays_and_one_second_earlier_goes(world):

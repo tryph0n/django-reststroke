@@ -117,7 +117,7 @@ def plain_row(name, at, world):
     }[name]()
 
 
-def review(at, world, tool=True):
+def review(at, world, tool=True, seen=None):
     return ToolReview.objects.create(
         created_at=at,
         tool=world["tool"] if tool else None,
@@ -125,6 +125,7 @@ def review(at, world, tool=True):
         tool_name="search",
         actor=world["alice"],
         fingerprint="a" * 64,
+        seen=seen or {},
     )
 
 
