@@ -12,6 +12,7 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _KindFilter, _NamesHoldersAdmin, _ReadOnlyAdmin
+from reststroke.admin.shown import ShownNamesAdmin
 from reststroke.models import (
     KindOfWork,
     Tool,
@@ -34,6 +35,7 @@ from reststroke.tools.reviews import (
     definition_text,
     review_tool,
 )
+from reststroke.utils.characters import show_hidden
 
 _UNKNOWN_DEFINITION = _(
     "No stored tool list holds the definition of this tool, so it cannot be "
@@ -83,7 +85,7 @@ class _RaiseOnlyToolForm(ModelForm):
 
 
 @admin.register(Tool)
-class ToolAdmin(admin.ModelAdmin):
+class ToolAdmin(ShownNamesAdmin):
     """Sets the mark "sends data out", the declaration and the kind of work.
 
     The model permissions are not enough: a person also needs the right to
@@ -194,6 +196,8 @@ class ToolAdmin(admin.ModelAdmin):
             "title": _("Review a tool"),
             "opts": self.opts,
             "tool": tool,
+            "server_name": show_hidden(tool.server),
+            "tool_name": show_hidden(tool.name),
             "definition_text": definition_text(tool.definition_view()),
             "changes": changes_since_review(tool),
             "known": bool(tool.definition),

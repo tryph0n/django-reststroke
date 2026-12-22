@@ -23,6 +23,7 @@ from django.utils.text import format_lazy, normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _KindFilter, _ReadOnlyAdmin
+from reststroke.admin.shown import ShownNamesAdmin, shown_label
 from reststroke.models import (
     Rule,
     RuleActivation,
@@ -50,7 +51,6 @@ from reststroke.rules.activations import (
 )
 from reststroke.rules.personal import may_remove_personal_rule
 from reststroke.rules.weakening import weaker_fields
-from reststroke.utils.characters import show_hidden
 from reststroke.utils.days import day_of
 
 _ACTIVATION_MESSAGES = {
@@ -320,7 +320,7 @@ class _WaitingKindFilter(admin.RelatedFieldListFilter):
 
 
 @admin.register(Rule)
-class RuleAdmin(admin.ModelAdmin):
+class RuleAdmin(ShownNamesAdmin):
     """Sets the rules on the tools.
 
     The model permissions are not enough: a person also needs a right to write
@@ -363,7 +363,7 @@ class RuleAdmin(admin.ModelAdmin):
         if obj is None:
             return ["tool", *_WAITING_FIELDS]
         return [
-            "tool",
+            self.shown("tool"),
             "covered_person",
             *_IN_FORCE_FIELDS,
             *_WAITING_FIELDS,
@@ -382,7 +382,7 @@ class RuleAdmin(admin.ModelAdmin):
             return []
         shown = [] if self.has_change_permission(request, obj) else _WAITING_FIELDS
         return [
-            "tool",
+            self.shown("tool"),
             "covered_person",
             *_IN_FORCE_FIELDS,
             *shown,
@@ -393,13 +393,13 @@ class RuleAdmin(admin.ModelAdmin):
     @admin.display(description=_("person covered"), ordering="person")
     def covered_person(self, obj: Rule) -> str:
         """Show the person that a personal rule covers, with hidden characters visible."""
-        return "" if obj.person is None else show_hidden(str(obj.person))
+        return "" if obj.person is None else shown_label(obj.person)
 
     @admin.display(description=_("author of the waiting text"))
     def waiting_author(self, obj: Rule) -> str:
         """Show the person who wrote the waiting text, if one waits."""
         waiting = getattr(obj, "waiting", None)
-        return "" if waiting is None else show_hidden(str(waiting.author))
+        return "" if waiting is None else shown_label(waiting.author)
 
     @admin.display(description=_("activation"))
     def activation(self, obj: Rule) -> SafeString | str:

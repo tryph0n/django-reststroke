@@ -24,6 +24,7 @@ from reststroke.models import (
     AgentSession,
     AgentStateEntry,
 )
+from reststroke.utils.characters import show_hidden
 
 
 @admin.register(Agent)
@@ -58,6 +59,20 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
     readonly_fields = ("key",)
     list_display = ("name", "is_active", "created_at")
     list_filter = ("is_active",)
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Agent | None = None
+    ) -> list[str]:
+        """Show a name that holds a hidden character as read-only, in visible form.
+
+        The input of the form would write the raw character in the page, and a
+        save would store the escape as the new name. Such a name cannot be
+        changed here.
+        """
+        fields = super().get_readonly_fields(request, obj)
+        if obj is not None and show_hidden(obj.name) != obj.name:
+            return [*fields, self.shown("name")]
+        return fields
 
     def get_form(
         self, request: HttpRequest, obj: Agent | None = None, **kwargs: Any
@@ -111,6 +126,7 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
             "opts": self.opts,
             "original": agent,
             "agent": agent,
+            "agent_name": show_hidden(agent.name),
         }
         if request.method == "POST":
             key = agent.make_key()
