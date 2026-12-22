@@ -6,6 +6,7 @@ from arrival_requests import arrival_answer, post_forward
 from django.core.management import call_command
 from django.db import DatabaseError, transaction
 from django.urls import reverse
+from gate_helpers import logged_fields
 from requesters import make_known
 from rules import rule_in_force
 from tools import person, search_tool
@@ -86,16 +87,16 @@ def test_the_record_of_a_transition_names_the_call_by_both_identifiers(
     ):
         decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
 
-    [record] = [r for r in caplog.records if r.name == LOGGER]
-    fields = {k: v for k, v in vars(record).items() if k.startswith("reststroke_")}
-    assert fields == {
-        "reststroke_event": "call_transition",
-        "reststroke_call_id": str(call.pk),
-        "reststroke_stable_id": str(call.stable_id),
-        "reststroke_old_status": "pending",
-        "reststroke_new_status": "accepted",
-        "reststroke_actor_id": decider.pk,
-    }
+    assert logged_fields(caplog, "call_transition") == [
+        {
+            "reststroke_event": "call_transition",
+            "reststroke_call_id": str(call.pk),
+            "reststroke_stable_id": str(call.stable_id),
+            "reststroke_old_status": "pending",
+            "reststroke_new_status": "accepted",
+            "reststroke_actor_id": decider.pk,
+        }
+    ]
 
 
 def test_a_call_that_a_rule_decides_writes_the_rule_in_its_line(gate, tool, lines):

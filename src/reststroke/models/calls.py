@@ -398,7 +398,7 @@ class AuditEntry(_AppendOnlyModel):
                 call_id=str(self.call_id),
                 stable_id=str(self.call.stable_id),
                 old_status=self.old_status or None,
-                new_status=self.new_status,
+                new_status=str(self.new_status),
                 code=self.reason_code or None,
                 actor_id=self.actor_id,
                 rule=self.rule or None,
