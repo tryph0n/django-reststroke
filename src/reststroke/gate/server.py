@@ -79,8 +79,14 @@ from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError, ToolError
 from fastmcp.server import create_proxy
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
+
+# Private on purpose: the proxy filters the _meta of a result at the arrival,
+# and this one filter serves both paths. The test of the come-back _meta fails if
+# FastMCP changes it. ``_as_sent`` relies on its default identity "proxy", as
+# ``create_proxy`` does.
 from fastmcp.server.providers.proxy import ProxyClient, _forwardable_server_meta
 from fastmcp.tools.base import RawStructuredToolResult, Tool, ToolResult
+from fastmcp.utilities.json_schema import is_object_schema
 from mcp.server.context import ServerRequestContext
 from mcp.types import (
     CallToolResult,
@@ -728,7 +734,7 @@ def _check_requester(call_id: str, checked: str, given: str) -> None:
         raise _refuse(error=CALL_CHANGED)
 
 
-async def _list_for_headers(client: ToolProxyClient) -> None:
+async def _list_for_headers(client: ToolProxyClient, tool: str) -> dict | None:
     """List all the pages of the tools, on a 2026-07-28 link only.
 
     The library builds the ``Mcp-Param-*`` header of a marked argument
@@ -737,9 +743,15 @@ async def _list_for_headers(client: ToolProxyClient) -> None:
     so it takes one on the connection of the call, inside the same time limit.
     The list goes to no one and reports nothing to reststroke. A tool that is
     not in it still gets its call, because a person accepted that call.
+
+    Return the output schema of ``tool`` from that list, for ``_as_sent``; None
+    when the tool has none, is not in the list, or the link is 2025-11-25, which
+    takes no list.
     """
-    if client.protocol_version == MODERN_REVISION:
-        await client.list_tools(cache_mode="bypass")
+    if client.protocol_version != MODERN_REVISION:
+        return None
+    listed = await client.list_tools(cache_mode="bypass")
+    return next((t.output_schema for t in listed if t.name == tool), None)
 
 
 async def _forward(
@@ -758,8 +770,8 @@ async def _forward(
     no trace context from the ``reststroke-answer`` call.
 
     When the tool answers, the outcome goes to reststroke. The result reaches
-    the agent as the tool sent it, a tool error included (``_as_sent``). A forward that gives no result gives a
-    fixed refusal, with no error text: it may carry the URL of the tool server.
+    the agent as the tool sent it, a tool error included (``_as_sent``). A
+    forward that gives no result gives a fixed refusal, with no error text: it may carry the URL of the tool server.
     It reports no outcome, because the call may have run or not. The call is
     never forwarded again. The end of the ``time_limit`` of the tool server, a
     list before the call (``_list_for_headers``) that fails, and a result that is
@@ -767,7 +779,7 @@ async def _forward(
     """
     try:
         async with tool_client(server) as client:
-            await _list_for_headers(client)
+            output_schema = await _list_for_headers(client, content.tool)
             result = await client.call_tool_mcp(
                 content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )
@@ -775,24 +787,30 @@ async def _forward(
         _log_forward_failure(server.name, error)
         raise _refuse(error=FORWARD_FAILED) from None
     await report_outcome(config, call_id, FAILED if result.is_error else SUCCEEDED)
-    return _as_sent(result)
+    return _as_sent(result, output_schema)
 
 
-def _as_sent(result: CallToolResult) -> ToolResult:
+def _as_sent(result: CallToolResult, output_schema: dict | None) -> ToolResult:
     """Return the result of a tool as the proxy gives it at the arrival.
 
-    Each content block, the structured content, the error flag and the ``_meta``
-    pass, so the two paths differ only by the wait for a person. The ``_meta``
-    goes through the filter of the proxy: it drops the keys of the link and the
-    ``serverInfo`` of the tool server, and the gate then stamps its own.
-    ``ToolResult`` refuses a structured content that is not an object, which
-    ``RawStructuredToolResult`` takes: it is used only for such a value, because
-    it puts a value under ``result`` toward an agent of 2025-11-25, an object
-    included.
+    This follows ``ProxyTool.run`` of FastMCP 4.2.11, so the two paths differ
+    only by the wait for a person. Each content block, the structured content,
+    the error flag and the ``_meta`` pass. The ``_meta`` goes through the
+    filter of the proxy: it drops the keys of the link and the ``serverInfo`` of
+    the tool server, and the gate then stamps its own. ``RawStructuredToolResult``
+    takes the structured content when the result has the field and the value is
+    not an object, or the tool has an output schema that is not an object
+    (``output_schema``, from the list of the link). It is used only then,
+    because ``ToolResult`` refuses a value that is not an object and
+    ``RawStructuredToolResult`` puts a value under ``result`` toward an agent of
+    2025-11-25, an object included.
     """
     meta = _forwardable_server_meta(result.meta) or None
     structured = result.structured_content
-    if structured is not None and not isinstance(structured, dict):
+    if "structured_content" in result.model_fields_set and (
+        not isinstance(structured, dict)
+        or (output_schema is not None and not is_object_schema(output_schema))
+    ):
         return RawStructuredToolResult(
             content=result.content,
             structured_content=structured,

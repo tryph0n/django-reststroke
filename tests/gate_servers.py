@@ -353,6 +353,12 @@ REF_SCHEMA = {
         "unused": {"type": "string"},
     },
 }
+ANY_SCHEMA = {
+    "anyOf": [
+        {"type": "object", "properties": {"n": {"type": "string"}}},
+        {"type": "array"},
+    ]
+}
 RICH_CONTENT = [
     {"type": "text", "text": "first-7f3a"},
     {"type": "text", "text": "second-7f3a"},
@@ -396,7 +402,8 @@ class RawToolServer:
     a structured content and a ``_meta``), ``empty_error`` (a tool error with no
     content), ``with_meta`` (a result with a structured content and a ``_meta``
     that names the tool server) and ``list_result`` (a result whose structured
-    content is a list).
+    content is a list) and ``any_shape`` (an output schema that is not an object,
+    and a result that is one).
 
     ``speaks`` lists the revisions that the server answers; a request of another
     revision gets HTTP 400 with an empty body, or, with ``names_other``, the error
@@ -540,9 +547,15 @@ class RawToolServer:
                 for tool in tools:
                     if tool["name"] == "structured":
                         tool["outputSchema"] = STRUCTURED_SCHEMA
+                    if tool["name"] == "any_shape":
+                        tool["outputSchema"] = ANY_SCHEMA
                     if tool["name"] == "refs":
                         tool["inputSchema"] = REF_SCHEMA
                         tool["outputSchema"] = REF_SCHEMA
+                # A 2025-11-25 client refuses a list with an output schema that is
+                # not an object, so only a 2026-07-28 link lists such a tool.
+                if not modern:
+                    tools = [tool for tool in tools if tool["name"] != "any_shape"]
                 tools = [tool for tool in tools if tool["name"] not in raw.hidden]
                 self.result(message, {"tools": tools, **page, **final})
 
@@ -635,6 +648,10 @@ class RawToolServer:
                         {**text, "structuredContent": {"n": 1}, "_meta": RESULT_META}
                         | final,
                     )
+                elif name == "any_shape":
+                    self.result(
+                        message, {**text, "structuredContent": {"n": "x"}, **final}
+                    )
                 elif name == "list_result":
                     self.result(
                         message, {**text, "structuredContent": [1, "a"], **final}
@@ -677,6 +694,7 @@ RAW_TOOLS = (
     "empty_error",
     "with_meta",
     "list_result",
+    "any_shape",
     "redirect",
     "notify",
     "log",
