@@ -10,10 +10,10 @@ from typing import ClassVar
 import httpx2
 import pytest
 from billing.models import CreditNote, Customer, Invoice
+from demo_gate_process import StubReststroke
 from demo_servers import demo_gate, running_tools
 from demo_users import person
 from django.core.management import call_command
-from gate_servers import StubReststroke
 from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR
 from scripted_agent import __main__ as scripted_main

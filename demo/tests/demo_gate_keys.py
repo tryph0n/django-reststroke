@@ -10,7 +10,8 @@ DEMO_GATE = Path(__file__).resolve().parents[2] / "docker" / "demo"
 GATE_KEY = read_key(DEMO_GATE / "gate.key")
 # The handle secret of the demo gate: a test that builds a gate with it also
 # proves that the file of the demo loads.
-HANDLE_SECRET = read_handle_secret(DEMO_GATE / "handle.secret")
+HANDLE_SECRET_FILE = DEMO_GATE / "handle.secret"
+HANDLE_SECRET = read_handle_secret(HANDLE_SECRET_FILE)
 GATE_HEADERS = {"Authorization": f"Bearer {GATE_KEY}"}
 
 
