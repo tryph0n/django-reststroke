@@ -60,7 +60,8 @@ class _Counted:
     """A call with the effects of its decisions and its last one.
 
     ``counts`` is False for a call that the counting leaves out but that a
-    person accepted: it counts in no proposal and only blocks a "refuse" one.
+    person decided: it counts in no proposal and only blocks the proposal of
+    the other effect in each group that it falls in.
     ``several`` is True for a call that needs more than one approval.
     """
 

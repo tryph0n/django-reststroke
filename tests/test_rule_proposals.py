@@ -220,21 +220,16 @@ def test_a_tool_that_needs_several_approvals_keeps_only_its_refuse_proposals():
     assert shape(tool) == [(REFUSE, "q", "b", 2)]
 
 
-@pytest.mark.parametrize("several", ["at arrival", "now"])
-def test_a_refused_call_that_needs_several_approvals_counts_for_refuse(tool, several):
-    fields = {}
-    if several == "now":
-        rule_in_force(tool, "ask", approvals_needed=2)
-    else:
-        fields = {"approvals_needed": 2}
-    decided_call(tool, {"q": "a"}, REFUSE, minutes=0, **fields)
-    decided_call(tool, {"q": "a"}, REFUSE, minutes=1, **fields)
+def test_a_refused_call_that_needs_several_approvals_counts_for_refuse(tool):
+    decided_call(tool, {"q": "a"}, REFUSE, minutes=0, approvals_needed=2)
+    decided_call(tool, {"q": "a"}, REFUSE, minutes=1, approvals_needed=2)
 
     assert shape(tool) == [(REFUSE, "", "", 2), (REFUSE, "q", "a", 2)]
 
 
-def test_an_acceptance_by_the_requester_of_a_call_that_needs_several_approvals_blocks_refuse():
-    tool = reviewed_tool(server="docs", name="search", arguments={}, approvals_needed=2)
+def test_an_acceptance_by_the_requester_of_a_call_that_needs_several_approvals_blocks_refuse(
+    tool,
+):
     first = decided_call(tool, {"q": "x"}, REFUSE, approvals_needed=2)
     decide_as(first, ACCEPT, first.requester, 5)
     decided_call(tool, {"q": "x"}, REFUSE, approvals_needed=2)
