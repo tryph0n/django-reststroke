@@ -8,7 +8,9 @@ from django.contrib import admin, messages
 from django.contrib.admin.utils import display_for_field, unquote
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MaxValueValidator
+from django.db.models import BigIntegerField, QuerySet
 from django.db.models.fields.related import ForeignKey
+from django.db.models.functions import Cast
 from django.forms import ModelChoiceField
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -639,21 +641,65 @@ class RuleActivationAdmin(_ReadOnlyAdmin):
     list_select_related = ("actor", "author")
 
 
+_RULE_NUMBER = Cast("rule", BigIntegerField())
+
+
+class _RuleFilter(admin.SimpleListFilter):
+    """Shows the versions of one rule only, the rules in the order of their numbers."""
+
+    title = _("rule")
+    parameter_name = "rule"
+
+    def lookups(
+        self, request: HttpRequest, model_admin: admin.ModelAdmin
+    ) -> list[tuple[str, str]]:
+        """Return each rule that has a version, by number."""
+        rules = (
+            model_admin.get_queryset(request)
+            .order_by(_RULE_NUMBER)
+            .values_list("rule", flat=True)
+            .distinct()
+        )
+        return [(rule, rule) for rule in rules]
+
+    def queryset(self, request: HttpRequest, queryset: QuerySet) -> QuerySet:
+        """Keep the versions of the chosen rule."""
+        if self.value() is None:
+            return queryset
+        return queryset.filter(rule=self.value())
+
+
 @admin.register(RuleVersion)
 class RuleVersionAdmin(_ReadOnlyAdmin):
-    """Shows each text of a rule that was in force, with filters."""
+    """Shows each text of a rule that was in force, with filters.
+
+    The rule of a version is the pk of the rule as text, so the list sorts on
+    its number: rule 2 comes before rule 10.
+    """
 
     actions = None
     list_display = (
         "__str__",
         "created_at",
-        "rule",
+        "shown_rule",
         "number",
         *RuleText.text_field_names(),
         "author",
     )
-    list_filter = ("effect", "mode", ("kind", _KindFilter), "created_at")
+    list_filter = (_RuleFilter, "effect", "mode", ("kind", _KindFilter), "created_at")
     list_select_related = ("author", "kind")
+
+    def get_ordering(self, request: HttpRequest) -> list[Any]:
+        """Sort by the number of the rule, then the number of the version."""
+        return [_RULE_NUMBER, "number"]
+
+    @admin.display(
+        description=RuleVersion._meta.get_field("rule").verbose_name,
+        ordering=_RULE_NUMBER,
+    )
+    def shown_rule(self, version: RuleVersion) -> str:
+        """Show the rule of the version, sorted by number."""
+        return version.rule
 
 
 @admin.register(RuleRemoval)
