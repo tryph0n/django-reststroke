@@ -183,7 +183,7 @@ class AuditEntryInline(admin.TabularInline):
     def has_delete_permission(
         self, request: HttpRequest, obj: models.Model | None = None
     ) -> bool:
-        """Refuse the deletion: an entry is never deleted."""
+        """Refuse the deletion: only the command ``purge_audit`` removes entries."""
         return False
 
     def has_view_permission(
@@ -518,6 +518,9 @@ class CallAdmin(_ReadOnlyAdmin):
                     fingerprint=request.POST.get("fingerprint", ""),
                     personal_rule=personal,
                 )
+            except Call.DoesNotExist as gone:
+                # The audit purge removed the call after the page read it (#559).
+                raise Http404 from gone
             except DecisionRefused as refused:
                 if fingerprint_was_missing(
                     refused, call, request.POST.get("fingerprint", "")

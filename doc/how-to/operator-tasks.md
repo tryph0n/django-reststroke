@@ -1,6 +1,6 @@
 # Operator tasks
 
-This page gives the steps of the operator of a host for a key or a handle secret that leaked, for a tool that changes, and for an outage or a restore. Each procedure says what the agent and the persons who decide see. The facts are in ADR-004; follow the link of each procedure for the rules. The first setup is in [Run the gate and add an agent](gate-and-agent.md) and [Add a tool](add-a-tool.md).
+This page gives the steps of the operator of a host for a key or a handle secret that leaked, for a tool that changes, and for an outage or a restore, and for the old audit records. Each procedure says what the agent and the persons who decide see. The facts are in ADR-004; follow the link of each procedure for the rules. The first setup is in [Run the gate and add an agent](gate-and-agent.md) and [Add a tool](add-a-tool.md).
 
 ## A leaked agent key
 
@@ -159,3 +159,39 @@ A failover to a standby server that lost committed transactions counts as a rest
 What the agent and the persons who decide see: each agent that comes back with a handle of the old secret gets `unknown_handle` for the calls that waited, and sends them again. An old call that the restore brings back stays in the inbox until its deadline if it still waits, and stays accepted and never runs through the gate if it was accepted; a call that a person accepts after step 3 does not run through the gate, so they decide the new call. The guide is the only guard: a host that skips step 3 lets an old handle run a call a second time.
 
 The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)), so a restore does not change them.
+
+## Remove the old audit records
+
+The audit keeps each record until the host removes it: reststroke never removes one by itself. The command `purge_audit` removes the records older than a retention that you choose, in whole days, 0 included. You give it in the setting `RESTSTROKE_AUDIT_RETENTION_DAYS` ([Settings](../reference/settings.md#reststroke-audit-retention-days)), and the command takes no argument. There is no default, because the controller of the data chooses the duration, and a project that does not set it still starts. A run with the setting unset, or with a value that is not a whole number of days (a boolean, a text, a negative number, a number too large for a date), removes nothing and ends with an error that names the setting.
+
+```python
+RESTSTROKE_AUDIT_RETENTION_DAYS = 365
+```
+
+```sh
+python manage.py purge_audit
+```
+
+The cut is midnight (`TIME_ZONE`) that many days before the current day, so a run never removes a record of the current day: the daily limit and the daily budget of the rules count those. A record from before the cut goes, with these exceptions:
+
+- A call goes, with its audit entries and its decisions, when it is final (accepted and never sent, refused, expired, or forwarded with an outcome) and its last audit entry is from before the cut. A pending call, a forwarded call with no outcome and a call with an entry at the cut or later stay with all their entries and decisions.
+- The version in force of each rule, each version replaced after the cut and each version that a kept record cites stay, also when older than the cut. A version that only a removed call cited goes in the same run.
+- The last review of each tool stays.
+
+Output, one line, with the number removed for each model (a Django model name, in the order of the run): `Removed records: auditentry: <a>, decision: <b>, call: <c>, toolmarkentry: <n>, toolapprovalsentry: <n>, ruleactivation: <n>, ruleremoval: <n>, decisionrightentry: <n>, groupmembershipentry: <n>, personstatusentry: <n>, teammanagerentry: <n>, agentstateentry: <n>, toolreview: <n>, ruleversion: <n>`. A run removes the rows in batches of 500, one transaction for each batch. A run that fails writes the counts of the batches that committed only, and the next run goes on where it stopped. Two runs at the same time end with no error and remove each row once.
+
+On a host, cron runs the command, for example every day at 03:00. Add this line with `crontab -e`, with your paths:
+
+```
+0 3 * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py purge_audit >> /path/to/purge_audit.log 2>&1
+```
+
+In another project, use its `manage.py` and its environment file, as for the line of `expire_calls` ([Install in your project](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute)).
+
+What the persons who decide see: the pages no longer show or count a removed call, for example among the earlier refusals of a session or in the decision counts of a team, so choose the setting with this in mind. A person who decides a call that a run removed gets the page "not found", as for a call that does not exist. An agent that sends again an accepted call that the run removed gets `unknown_call`.
+
+Limits:
+
+- A read of a call in the milliseconds when a run removes it can give a server error (the GET answer of the gate interface, and `refusal_of()` in `calls/arrivals.py`, read the call in more than one query). The next read answers as for an unknown call.
+- A call whose arrival read the rules before the cut and commits after a run can cite a removed version, because only the versions replaced after the cut stay. It needs one arrival open from before the cut until the run.
+- The content of the calls that stay is not touched: see [Empty the content fields](personal-data.md#empty-the-content-fields).

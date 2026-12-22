@@ -218,6 +218,9 @@ def _decide(
             fingerprint=posted,
             personal_rule=personal,
         )
+    except Call.DoesNotExist:
+        # The audit purge removed the call after the page read it (#559).
+        return _not_found(request)
     except DecisionRefused as refused:
         if refused.reason_code in _RIGHT_CODES:
             return _not_found(request)
