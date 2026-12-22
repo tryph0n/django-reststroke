@@ -38,6 +38,10 @@ A read tool returns only what the requester can see. The acceptance of another p
 
 A tool of the host finds the requester in the `_meta` key `io.github.tryph0n.reststroke/requester` of the tool call. The gate sets it from the answer of reststroke ([step 11 of "Run the gate and add an agent"](gate-and-agent.md#11-what-each-tool-server-gets); ADR-004, ["The forward"](../adr/004-gate-interface.md#the-forward)). The tool filters with this key, not with an argument, because the arguments come from the model. With FastMCP, a tool reads the key in `ctx.request_context.meta`. The test tool server `tests/gate_servers.py` reads the same object.
 
+### The tool drops a call that it already ran
+
+The gate never sends a call twice, but the same call can reach a tool again: a restore of the database brings back a call that ran, and a tool server that hands the work to a queue can get it twice after its own crash. The `_meta` key `io.github.tryph0n.reststroke/stable_id` of the tool call holds the stable identifier of the call: random, unique, never changed, and with no personal data. A tool keeps the identifiers that it ran, in the same transaction as its effect, and drops a call whose identifier it already holds. When the effect is outside a database (an email, a payment), the tool server gives the identifier to that service as its idempotency key, or keeps the identifiers in a store that a restore of the reststroke database does not roll back. An agent that sends a call again makes a new call with a new identifier, so the identifier does not catch that repeat.
+
 ### The tool refuses a target that the requester cannot see
 
 A tool of the host refuses, on its side, a call on a target that the requester cannot see. It answers as if the target did not exist, so the refusal does not tell the agent that the target exists. reststroke also refuses such a call before it goes to a person ([Add a tool, step 3](add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record)).

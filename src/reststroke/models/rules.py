@@ -15,6 +15,16 @@ from reststroke.models.tools import KindOfWork, Tool
 from reststroke.utils.days import day_of
 
 
+def is_plain_text(text: str) -> bool:
+    """Return whether a person can read ``text`` whole at the activation.
+
+    It holds no character that is not printable and does not start or end with
+    a space, which a person cannot see. The empty text passes: the caller
+    decides whether it may be empty.
+    """
+    return text == text.strip() and text.isprintable()
+
+
 class RuleText(models.Model):
     """The text of a rule: what it decides, on which calls, and when.
 
@@ -315,7 +325,7 @@ class RuleText(models.Model):
                 'The comparison "ends with" needs at least one text, and no text '
                 "may be empty."
             )
-        elif any(line != line.strip() or not line.isprintable() for line in lines):
+        elif not all(is_plain_text(line) for line in lines):
             errors["texts"] = _(
                 "No text may start or end with a space, or hold a character that "
                 "is not printable: a person cannot see it at the activation."
@@ -403,8 +413,9 @@ class Rule(models.Model):
     in force is the ``RuleVersion`` that ``in_force`` points to (#192); it is
     the only one that decides calls, and a rule never activated has none, so
     it decides nothing. The waiting text is the ``waiting`` row
-    (``WaitingRuleText``), which the admin writes and which exists only while
-    a text waits. Only ``activations.activate_rule()`` sets ``in_force``.
+    (``WaitingRuleText``), which the admin, the page of the proposals and
+    ``make_personal_rule()`` write and which exists only while a text waits.
+    Only ``activations.activate_rule()`` sets ``in_force``.
 
     An optional ``person`` (#493) is the requester that the rule covers: a rule
     with a person decides the calls of this requester only, and a rule with no

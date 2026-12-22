@@ -61,7 +61,7 @@ The arrival, the later answer and the forward answer with one JSON object, `{"ca
 
 ## The forward
 
-`POST calls/<id>/forward/` with `Content-Type: application/json`; reststroke does not read the body. The answer is 200 with [the answer](#the-answer). Its `yes` has one more key, `requester`: the user name that reststroke recorded for the call; only the request that forwards the call gets this `yes`. After the media type, an unknown identifier gets `unknown_call`. The checks before the forward, and the answer of each case, are in [The forward](../adr/004-gate-interface.md#the-forward).
+`POST calls/<id>/forward/` with `Content-Type: application/json`; reststroke does not read the body. The answer is 200 with [the answer](#the-answer). Its `yes` has two more keys, `requester`: the user name that reststroke recorded for the call, and `stable_id`: the stable identifier of the call (`Call.stable_id`, a UUID version 4 as text, random, unique and never changed); only the request that forwards the call gets this `yes`. After the media type, an unknown identifier gets `unknown_call`. The checks before the forward, and the answer of each case, are in [The forward](../adr/004-gate-interface.md#the-forward).
 
 ## The outcome
 

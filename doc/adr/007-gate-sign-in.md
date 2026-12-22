@@ -86,7 +86,7 @@ Before this ADR, the agent names the requester of each call, and no token proves
 
 ### No token passed on
 
-- The gate sends the token to no tool server and to no route of reststroke. A tool server gets the tool key and the requester that reststroke recorded, as in ADR-004, "The forward"; reststroke gets the key of the gate and a body built from fixed fields.
+- The gate sends the token to no tool server and to no route of reststroke. A tool server gets the tool key, the requester that reststroke recorded and the stable identifier of the call, as in ADR-004, "The forward"; reststroke gets the key of the gate and a body built from fixed fields.
 - Reason: MCP forbids it: "The MCP server MUST NOT pass through the token it received from the MCP client."
 
 ### Plain HTTP, for one machine

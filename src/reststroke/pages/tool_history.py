@@ -2,16 +2,19 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
-from reststroke.models import AuditEntry, Call, RuleText, RuleVersion, Tool
+from reststroke.models import AuditEntry, Call, Rule, RuleText, RuleVersion, Tool
 from reststroke.pages.decision_view import decisions_with_persons, rule_text
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
@@ -21,17 +24,29 @@ from reststroke.pages.inbox import (
     inbox_tabs,
 )
 from reststroke.pages.reasons import reason_label
-from reststroke.rights import can_decide, can_write_rules, decision_tools, history_tools
+from reststroke.rights import (
+    can_decide,
+    can_read_proposals,
+    can_write_proposed_rule,
+    can_write_rules,
+    covers_proposals,
+    decision_tools,
+    history_tools,
+    proposal_tools,
+)
 from reststroke.rules.evaluation import (
     OBSERVED_ACCEPT,
     OBSERVED_ASK,
     OBSERVED_FAILED,
     OBSERVED_REFUSE,
 )
+from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
+from reststroke.rules.proposals import Proposal, read_proposals
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden
 
 HISTORY_TAB = "reststroke_inbox:history"
+CALLS_SHOWN = 20
 
 
 @dataclass(frozen=True)
@@ -42,11 +57,14 @@ class ListedTool:
         name: The server and the name of the tool, in their visible form.
         url: The history of the tool, "" when the reader may not decide it.
         observation_url: The observation page of the tool.
+        proposals_url: The page of the proposals of the tool, "" when the reader
+            lacks the right to decide its calls or the right to write its rules.
     """
 
     name: str
     url: str
     observation_url: str
+    proposals_url: str
 
 
 @dataclass(frozen=True)
@@ -112,6 +130,11 @@ def tool_list(request: HttpRequest) -> HttpResponse:
         .filter(pk__in=[tool.pk for tool in page])
         .values_list("pk", flat=True)
     )
+    proposed = set(
+        proposal_tools(request.user)
+        .filter(pk__in=[tool.pk for tool in page])
+        .values_list("pk", flat=True)
+    )
     rows = [
         ListedTool(
             name=show_hidden(f"{tool.server}/{tool.name}"),
@@ -122,6 +145,11 @@ def tool_list(request: HttpRequest) -> HttpResponse:
             ),
             observation_url=reverse(
                 "reststroke_inbox:tool_observation", args=[tool.pk]
+            ),
+            proposals_url=(
+                reverse("reststroke_inbox:tool_proposals", args=[tool.pk])
+                if tool.pk in proposed
+                else ""
             ),
         )
         for tool in page
@@ -267,4 +295,166 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
             "page": page,
             "tabs": tabs,
         },
+    )
+
+
+@dataclass(frozen=True)
+class ProposedCall:
+    """A call of a proposal on the page: its number, its link and its decision time."""
+
+    number: int
+    url: str
+    decided_at: datetime
+
+
+@dataclass(frozen=True)
+class ProposalRow:
+    """One proposal of the page of the proposals of a tool.
+
+    Attributes:
+        effect: The label of the effect, "Accept" or "Refuse".
+        argument: The argument name in its visible form, "" for every call.
+        value: The exact text of the argument in its visible form, "" for every
+            call.
+        total: The number of calls that the proposal comes from.
+        calls: The newest ``CALLS_SHOWN`` of them, newest decision first.
+        varied: The names, in their visible form, of the other arguments whose
+            value differs among the calls or is missing from some; an "accept"
+            proposal on one argument only.
+        accepts: True for an "accept" proposal, which carries a warning.
+        effect_code: The effect as the button sends it.
+        raw_argument: The argument name as the button sends it.
+        raw_value: The text of the argument as the button sends it.
+    """
+
+    effect: str
+    argument: str
+    value: str
+    total: int
+    calls: tuple[ProposedCall, ...]
+    varied: str
+    accepts: bool
+    effect_code: str
+    raw_argument: str
+    raw_value: str
+
+
+def _proposal_row(proposal: Proposal) -> ProposalRow:
+    return ProposalRow(
+        effect=str(Rule.Effect(proposal.effect).label),
+        argument=show_hidden(proposal.argument),
+        value=show_hidden(proposal.value),
+        total=len(proposal.calls),
+        calls=tuple(
+            ProposedCall(
+                call.call_id,
+                reverse("reststroke_inbox:decision", args=[call.call_id]),
+                call.decided_at,
+            )
+            for call in proposal.calls[:CALLS_SHOWN]
+        ),
+        varied=", ".join(show_hidden(name) for name in proposal.varied),
+        accepts=proposal.effect == Rule.Effect.ACCEPT,
+        effect_code=proposal.effect,
+        raw_argument=proposal.argument,
+        raw_value=proposal.value,
+    )
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
+    """List the rules that the repeated decisions of persons on a tool propose.
+
+    The page is for a person who may both decide the calls to the tool and write
+    its rules: it shows texts of real calls, and the right to write rules opens
+    no call. Any other reader, and a tool that does not exist, get the same
+    not-found response. The proposals are computed at each load
+    (``read_proposals()``) and the page writes nothing. It names no requester and
+    no person who decided. When the highest level of the calls that the proposals
+    read is above every right of the person to decide the tool, the page shows one
+    sentence and no proposal (``covers_proposals()``), because a missing proposal
+    would tell the person something about a call whose arguments they cannot see.
+    Each proposal shows its newest ``CALLS_SHOWN`` calls and their total, and the
+    queries do not grow with the number of rows.
+
+    Args:
+        request: The request of a logged-in person. ``page`` gives the page of
+            ``ROWS_PER_PAGE`` proposals, and a wrong value gives the nearest
+            page.
+        tool_id: The pk of the tool.
+    """
+    tool = Tool.objects.filter(pk=tool_id).first()
+    if tool is None or not can_read_proposals(request.user, tool):
+        return _not_found(request)
+    read = read_proposals(tool)
+    above = not covers_proposals(request.user, tool, read.level)
+    page = Paginator([] if above else read.proposals, ROWS_PER_PAGE).get_page(
+        request.GET.get("page")
+    )
+    rows = [_proposal_row(proposal) for proposal in page]
+    tabs = inbox_tabs(request.user, HISTORY_TAB, len(decidable_calls(request.user)))
+    return render(
+        request,
+        "reststroke/inbox/history_proposals.html",
+        {
+            "tool_name": show_hidden(f"{tool.server}/{tool.name}"),
+            "rows": rows,
+            "page": page,
+            "tabs": tabs,
+            "calls_shown": CALLS_SHOWN,
+            "above": above,
+            "tool_id": tool.pk,
+            "may_write": can_write_proposed_rule(request.user, tool),
+        },
+    )
+
+
+def _write_message(outcome: ProposalWrite) -> str:
+    if outcome == ProposalWrite.WRITTEN:
+        return gettext(
+            "The rule is written in observation mode. Its text waits for a second "
+            "person to activate it in the admin."
+        )
+    if outcome == ProposalWrite.ABOVE:
+        return gettext(
+            "Some earlier calls to this tool are above your sensitivity level, so "
+            "no rule is written."
+        )
+    return gettext("This proposal no longer holds, so no rule is written.")
+
+
+@login_required
+@require_http_methods(["POST"])
+def write_proposed_rule(request: HttpRequest, tool_id: int) -> HttpResponse:
+    """Write a rule text in observation mode from a proposal, then show the page.
+
+    The request gives the effect, the argument name and the text of the
+    proposal and nothing else. A tool that does not exist, a person who lacks
+    one of the two rights or the permission to add a rule (see
+    ``write_rule_from_proposal()``) get the not-found response. Else the page of
+    the proposals shows a message: the text waits for a second person, or the
+    proposal no longer holds, or the person is below the level of the calls that
+    the proposals read. Only a POST writes.
+
+    Args:
+        request: The request of a logged-in person.
+        tool_id: The pk of the tool.
+    """
+    tool = Tool.objects.filter(pk=tool_id).first()
+    if tool is None or not can_write_proposed_rule(request.user, tool):
+        return _not_found(request)
+    outcome = write_rule_from_proposal(
+        request.user,
+        tool_id,
+        request.POST.get("effect", ""),
+        request.POST.get("argument", ""),
+        request.POST.get("value", ""),
+    )
+    if outcome == ProposalWrite.FORBIDDEN:
+        return _not_found(request)
+    level = messages.SUCCESS if outcome == ProposalWrite.WRITTEN else messages.WARNING
+    messages.add_message(request, level, _write_message(outcome))
+    return HttpResponseRedirect(
+        reverse("reststroke_inbox:tool_proposals", args=[tool_id])
     )

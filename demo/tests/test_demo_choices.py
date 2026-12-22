@@ -1,12 +1,11 @@
 import pytest
-from arrival_requests import arrival_answer, arrival_body
 from billing.notifications import muted
+from demo_arrivals import arrival_answer, arrival_body
 from demo_gate_keys import gate_client
+from demo_users import make_known, person, search_tool
 from django.conf import settings
 from django.core import mail
 from django.urls import reverse
-from requesters import make_known
-from tools import person, search_tool
 
 from reststroke.models import Call, NotificationChoice
 from reststroke.signals import (

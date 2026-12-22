@@ -3,6 +3,7 @@
 from io import StringIO
 
 import pytest
+from demo_users import person, superuser
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -10,7 +11,6 @@ from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client
 from django.urls import reverse
-from tools import person, superuser
 
 from reststroke.models import Call
 
