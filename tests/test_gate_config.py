@@ -447,3 +447,39 @@ def test_a_logging_value_that_is_not_a_table_stops_the_gate(tmp_path):
     path.write_text('logging = "INFO"\n' + path.read_text())
     with pytest.raises(ConfigError, match="config: 'logging' must be a table"):
         load_config(path)
+
+
+@pytest.mark.parametrize("name", ["time_limit", "key"])
+def test_an_unknown_server_key_stops_the_gate_without_showing_its_value(tmp_path, name):
+    path = write_config(tmp_path)
+    path.write_text(path.read_text() + f'{name} = "secret-value"\n')
+    with pytest.raises(ConfigError) as error:
+        load_config(path)
+    assert f"config: server 'docs': unknown table or key '{name}'" in str(error.value)
+    assert "secret-value" not in str(error.value)
+
+
+def with_server_name(tmp_path, name):
+    path = write_config(tmp_path)
+    path.write_text(path.read_text().replace("[servers.docs]", f'[servers."{name}"]'))
+    return path
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["", "my docs", "d\u00e9j\u00e0", "a/b", "x" * 127],
+    ids=["empty", "space", "non-ascii", "slash", "too-long"],
+)
+def test_a_server_name_that_mcp_does_not_allow_in_a_tool_name_stops_the_gate(
+    tmp_path, name
+):
+    with pytest.raises(ConfigError, match=r"server '.*': the name must have 1 to 126"):
+        load_config(with_server_name(tmp_path, name))
+
+
+def test_a_server_name_of_126_characters_of_each_allowed_kind_starts_the_gate(
+    tmp_path,
+):
+    name = ("aZ09_-." * 18)[:126]
+    (server,) = load_config(with_server_name(tmp_path, name)).servers
+    assert server.name == name

@@ -165,7 +165,23 @@ or key 'signin'``. The table ``[sign_in]`` is optional, so the gate cannot tell
 a file with no sign-in from a misspelt table, and a gate that started in key
 mode by mistake would refuse each agent program only at its first request.
 The message holds the name, never a value. A new key of the config needs its
-name in ``TOP_LEVEL_NAMES`` or ``SIGN_IN_NAMES``.
+name in ``TOP_LEVEL_NAMES``, ``SIGN_IN_NAMES`` or ``SERVER_NAMES``.
+
+A table ``[servers.<name>]`` follows the same rule: a key other than ``url``,
+``key_file``, ``mcp_revision`` and ``tool_time_limit`` stops the gate at start
+with ``gate not started: config: server 'docs': unknown table or key
+'time_limit'``, so that a ``time_limit`` typed there (it is the limit toward
+reststroke, not toward a tool server) does not pass unseen. The message holds
+the key and the server, never a value, because a value typed under a wrong name
+can be a secret.
+
+The name of a server starts each tool name that the agent sees
+(``<server>_<tool>``), and MCP allows in a tool name only ASCII letters, digits,
+``_``, ``-`` and ``.``, from 1 to 128 characters. So the name of a server has 1
+to 126 characters of these kinds (the ``_`` and one character of the tool
+follow), else the gate stops at start with a message that names the server and
+the allowed characters. A full name over 128 characters can still reach the
+agent, because the gate learns the tool names only at the list.
 
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
@@ -194,6 +210,15 @@ MCP_SUFFIX = "/mcp"
 TIME_LIMIT_MESSAGE = "config: 'time_limit' must be a finite positive number of seconds"
 TOOL_TIME_LIMIT_MESSAGE = (
     "{where}: 'tool_time_limit' must be a finite positive number of seconds"
+)
+# The name of a tool server: the agent sees each tool as "<server>_<tool>", and MCP
+# allows 1 to 128 characters of these kinds in a tool name. 126 leaves room for the
+# "_" and one character of the tool.
+SERVER_NAME = re.compile(r"[A-Za-z0-9_.-]{1,126}")
+SERVER_NAME_MESSAGE = (
+    "config: server {name!r}: the name must have 1 to 126 characters, only ASCII "
+    "letters, digits, '_', '-' and '.', because the agent sees each tool as "
+    "<server>_<tool>"
 )
 MCP_REVISION_MESSAGE = "{where}: 'mcp_revision' must be one of {revisions}"
 
@@ -228,6 +253,7 @@ TOP_LEVEL_NAMES = frozenset(
         "logging",
     }
 )
+SERVER_NAMES = frozenset({"url", "key_file", "mcp_revision", "tool_time_limit"})
 SIGN_IN_NAMES = frozenset(
     {
         "issuer",
@@ -529,8 +555,11 @@ def load_config(path: str | Path) -> GateConfig:
     servers = []
     for name, table in tables.items():
         where = f"server {name!r}"
+        if not SERVER_NAME.fullmatch(name):
+            raise ConfigError(SERVER_NAME_MESSAGE.format(name=name))
         if not isinstance(table, dict):
             raise ConfigError(f"{where}: must be a table")
+        _reject_unknown(table, SERVER_NAMES, f"{where}: ")
         url = _require(table, "url", str, where)
         key_file = _require(table, "key_file", str, where)
         key = read_key(config_path.parent / str(key_file))
