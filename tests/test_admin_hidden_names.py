@@ -289,6 +289,15 @@ def test_a_save_and_a_delete_leave_the_visible_form_in_the_message_and_the_log(
     assert LogEntry.objects.latest("pk").object_repr == "c\\u202ed"
 
 
+def test_the_delete_page_escapes_a_name_in_its_list_as_in_its_texts(admin_client):
+    agent = Agent.objects.create(name="x\u00a0y", purpose="x")
+    content = admin_client.get(
+        reverse("admin:reststroke_agent_delete", args=[agent.pk])
+    ).content.decode()
+    assert "x\u00a0y" not in content
+    assert "x\\u00a0y" in content
+
+
 def test_the_messages_keep_the_words_around_a_name_unescaped(admin_client):
     agent = named_rows("a\u202eb")[Agent]
     content = admin_client.post(

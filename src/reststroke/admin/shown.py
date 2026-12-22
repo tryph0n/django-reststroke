@@ -25,7 +25,7 @@ from django.utils.safestring import SafeData, SafeString
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.utils.characters import kind_of, show_hidden
+from reststroke.utils.characters import show_hidden
 
 
 def shown_label(obj: Any) -> str:
@@ -114,14 +114,12 @@ class _ShownEntries:
 
 
 def _shown_in(value: Any) -> Any:
-    """Return ``value`` with each control, format and bidi character shown, in lists.
+    """Return ``value`` with each hidden character shown, in nested lists.
 
-    The texts are made of the object texts and of the translated words around
-    them, which can hold a no-break space: only the characters that a text
-    argument can refuse are escaped.
+    A safe text stays safe: the escapes add no markup.
     """
     if isinstance(value, str):
-        text = "".join(show_hidden(c) if kind_of(c) else c for c in value)
+        text = show_hidden(value)
         return SafeString(text) if isinstance(value, SafeData) else text
     if isinstance(value, list | tuple):
         return [_shown_in(item) for item in value]
@@ -359,8 +357,8 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
     ) -> HttpResponse:
         """Name the object in its visible form on the delete page.
 
-        The template of Django writes ``escaped_object`` in the page that says
-        why a delete is refused, and ``object`` in the others.
+        The template of Django writes ``escaped_object`` in the three texts of
+        the page, and ``object`` only in the breadcrumb.
         """
         if context.get("object") is not None:
             context["escaped_object"] = shown_label(context["object"])
