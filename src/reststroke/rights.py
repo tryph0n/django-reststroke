@@ -538,6 +538,22 @@ def history_tools(user: AbstractUser) -> QuerySet[Tool]:
     )
 
 
+def can_read_proposals(user: AbstractUser, tool: Tool | None) -> bool:
+    """Return whether the user can read the proposed rules of the tool.
+
+    The proposals show texts of real calls, and the right to write rules opens
+    no call, so the user needs both ``can_decide()`` and ``can_write_rules()``.
+    """
+    return can_decide(user, tool) and can_write_rules(user, tool)
+
+
+def proposal_tools(user: AbstractUser) -> QuerySet[Tool]:
+    """Return the tools whose proposed rules the user can read (``can_read_proposals()``)."""
+    return Tool.objects.filter(pk__in=decision_tools(user).values("pk")).filter(
+        pk__in=rule_tools(user).values("pk")
+    )
+
+
 def persons_with_visible_counts(reader: AbstractUser) -> QuerySet[AbstractUser]:
     """Return the persons whose accepted and refused counts the reader may see.
 

@@ -24,10 +24,11 @@ from reststroke.pages.inbox import (
 from reststroke.pages.reasons import reason_label
 from reststroke.rights import (
     can_decide,
+    can_read_proposals,
     can_write_rules,
     decision_tools,
     history_tools,
-    rule_tools,
+    proposal_tools,
 )
 from reststroke.rules.evaluation import (
     OBSERVED_ACCEPT,
@@ -124,8 +125,8 @@ def tool_list(request: HttpRequest) -> HttpResponse:
         .filter(pk__in=[tool.pk for tool in page])
         .values_list("pk", flat=True)
     )
-    written = set(
-        rule_tools(request.user)
+    proposed = set(
+        proposal_tools(request.user)
         .filter(pk__in=[tool.pk for tool in page])
         .values_list("pk", flat=True)
     )
@@ -142,7 +143,7 @@ def tool_list(request: HttpRequest) -> HttpResponse:
             ),
             proposals_url=(
                 reverse("reststroke_inbox:tool_proposals", args=[tool.pk])
-                if tool.pk in decided and tool.pk in written
+                if tool.pk in proposed
                 else ""
             ),
         )
@@ -366,11 +367,7 @@ def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
         tool_id: The pk of the tool.
     """
     tool = Tool.objects.filter(pk=tool_id).first()
-    if (
-        tool is None
-        or not can_decide(request.user, tool)
-        or not can_write_rules(request.user, tool)
-    ):
+    if tool is None or not can_read_proposals(request.user, tool):
         return _not_found(request)
     page = Paginator(proposals_of(tool), ROWS_PER_PAGE).get_page(
         request.GET.get("page")
