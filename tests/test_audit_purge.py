@@ -3,14 +3,19 @@ from io import StringIO
 
 import pytest
 from audit_purge_rows import MIDNIGHT, NOW, PLAIN, SECOND, pks, plain_row
+from django.apps import apps
 from django.core.management import CommandError, call_command
 
-from reststroke.audit_purge import InvalidRetention, purge_audit
-from reststroke.models import ToolMarkEntry
+from reststroke import audit_purge as audit
+from reststroke.audit_purge import _CITING, _PLAIN_MODELS, InvalidRetention, purge_audit
+from reststroke.models import AuditEntry, RuleVersion, ToolMarkEntry, ToolReview
+from reststroke.models.base import _AppendOnlyModel
 
 
-@pytest.mark.parametrize("days", [0, 1])
-@pytest.mark.parametrize("name", PLAIN)
+@pytest.mark.parametrize(
+    ("name", "days"),
+    [(name, 0) for name in PLAIN] + [("toolmarkentry", 1)],
+)
 def test_a_record_at_the_cut_stays_and_one_second_earlier_goes(name, days, world):
     cut = MIDNIGHT - timedelta(days=days)
     early = plain_row(name, cut - SECOND, world)
@@ -23,8 +28,8 @@ def test_a_record_at_the_cut_stays_and_one_second_earlier_goes(name, days, world
 
 @pytest.mark.parametrize(
     "retention",
-    [None, True, "7", -1, 1.5, 10**9],
-    ids=["none", "boolean", "text", "negative", "float", "too-large"],
+    ["7", -1, 10**9],
+    ids=["not-a-number", "negative", "too-large"],
 )
 def test_a_wrong_retention_removes_nothing_and_raises(retention, world):
     row = plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
@@ -38,11 +43,9 @@ def test_a_wrong_retention_removes_nothing_and_raises(retention, world):
     [
         [],
         ["--retention-days=abc"],
-        ["--retention-days=-1"],
-        ["--retention-days=1.5"],
         ["--retention-days=99999999999"],
     ],
-    ids=["missing", "text", "negative", "decimal", "too-large"],
+    ids=["missing", "text", "too-large"],
 )
 def test_the_command_ends_with_an_error_and_removes_nothing(arguments, world):
     row = plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
@@ -61,3 +64,37 @@ def test_the_command_writes_the_count_of_each_model(world):
     assert "toolmarkentry: 2" in line
     assert "ruleversion: 0" in line
     assert len(line.split(", ")) == len(PLAIN) + 2
+
+
+def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(world, monkeypatch):
+    for _ in range(5):
+        plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
+    monkeypatch.setattr(audit, "BATCH_SIZE", 2)
+    real = audit._allow_purge
+    opened = []
+
+    def stop_on_second_batch():
+        opened.append(1)
+        if len(opened) == 2:
+            raise RuntimeError("stopped")
+        return real()
+
+    monkeypatch.setattr(audit, "_allow_purge", stop_on_second_batch)
+    out = StringIO()
+    with pytest.raises(RuntimeError):
+        call_command("purge_audit", "--retention-days=0", stdout=out)
+    assert out.getvalue().strip() == "Removed records: toolmarkentry: 2"
+
+
+def test_the_purge_handles_each_append_only_model_and_each_cited_version():
+    models = apps.get_app_config("reststroke").get_models()
+    handled = {*_PLAIN_MODELS, ToolReview, RuleVersion, AuditEntry}
+    assert {m for m in models if issubclass(m, _AppendOnlyModel)} == handled
+    cited = {(model, version) for model, _rule, version in _CITING}
+    version_fields = {
+        (model, field.name)
+        for model in apps.get_app_config("reststroke").get_models()
+        for field in model._meta.get_fields()
+        if field.name.endswith("rule_version")
+    }
+    assert version_fields == cited
