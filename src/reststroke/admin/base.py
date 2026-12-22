@@ -10,6 +10,7 @@ from django.utils.safestring import SafeString
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
+from reststroke.admin.shown import ShownNamesAdmin
 from reststroke.agent_lists import one_change
 from reststroke.models import Rule, WaitingRuleText
 from reststroke.pages.reasons import reason_label
@@ -28,7 +29,7 @@ def _coded_label(code: str) -> SafeString | str:
     return format_html('<span title="{}">{}</span>', code, label)
 
 
-class LockedChangeAdmin(admin.ModelAdmin):
+class LockedChangeAdmin(ShownNamesAdmin):
     """Store nothing, and say so, when a save finds that a delete removed the row.
 
     The default ``save_model()`` of Django runs an ``UPDATE`` and, when that
@@ -96,7 +97,7 @@ class OneListChangeAdmin(admin.ModelAdmin):
             super().save_related(request, form, formsets, change)
 
 
-class _ReadOnlyAdmin(admin.ModelAdmin):
+class _ReadOnlyAdmin(ShownNamesAdmin):
     """Shows rows that only the services of reststroke write.
 
     A change, an addition or a deletion by hand would skip the decision
@@ -132,7 +133,7 @@ class _KindFilter(admin.RelatedFieldListFilter):
 _VIEWED_THROUGH = {WaitingRuleText: (Rule, "waiting__")}
 
 
-class _NamesHoldersAdmin(admin.ModelAdmin):
+class _NamesHoldersAdmin(ShownNamesAdmin):
     """Names what holds an object that rows protect, on its delete page (#458).
 
     The delete view of Django lists each protected row whose admin refuses the
