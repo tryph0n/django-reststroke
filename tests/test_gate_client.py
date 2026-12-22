@@ -109,6 +109,7 @@ def test_a_bad_answer_is_a_refusal(stub, case):
     [
         ({"call": "42", "answer": "no", "reason": 5}, "bad_reason"),
         ({"call": "42", "answer": "yes", "requester": 5}, "bad_requester"),
+        ({"call": "42", "answer": "yes", "stable_id": 5}, "bad_stable_id"),
     ],
 )
 def test_a_value_of_the_wrong_type_is_a_refusal_with_its_code(stub, caplog, body, code):

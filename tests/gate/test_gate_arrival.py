@@ -16,7 +16,9 @@ from gate_helpers import (
     FIELDS,
     META,
     PENDING,
+    RECORDED,
     REFUSAL,
+    STABLE_ID,
     WEB_KEY,
     YES,
     Session,
@@ -108,10 +110,22 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
 
 
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])
-def test_a_yes_on_the_forward_without_a_requester_is_refused(stub, docs, web, moment):
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"stable_id": STABLE_ID},
+        {"requester": RECORDED, "stable_id": ""},
+    ],
+    ids=["no-requester", "empty-id"],
+)
+def test_a_yes_on_the_forward_without_a_requester_or_an_id_is_refused(
+    stub, docs, web, moment, given
+):
     stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted())
-    stub.set_route("POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes"})
+    stub.set_route(
+        "POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes", **given}
+    )
     session = Session(make_config(stub.url, docs, web))
 
     result = session.arrive()

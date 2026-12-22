@@ -1,4 +1,5 @@
 import logging
+import uuid
 from collections.abc import Iterable
 from typing import Any
 
@@ -61,6 +62,14 @@ class Call(_StatusModel):
         max_length=16,
         choices=RequesterProof,
         default=RequesterProof.NAMED,
+    )
+    # Set once when the call is stored (#601), never changed. Random and unique,
+    # so it does not come from the row number: a restore of the database gives
+    # the row numbers again. The fingerprint does not cover it, for the reason
+    # given for ``requester_proof``. The forward gives it to the gate, which
+    # gives it to the tool, so that a tool can drop a call that it ran.
+    stable_id = models.UUIDField(
+        _("stable identifier"), default=uuid.uuid4, editable=False, unique=True
     )
     tool = models.ForeignKey(
         Tool,

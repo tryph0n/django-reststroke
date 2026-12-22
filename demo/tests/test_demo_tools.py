@@ -10,13 +10,13 @@ import pytest
 from billing.models import CreditNote, Customer, Invoice, Reminder
 from billing.roles import BILLING_MANAGERS, SUPPORT
 from demo_servers import KEY, running_tools, tools_account
+from demo_users import person, superuser
 from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
-from tools import person, superuser
 
 pytestmark = pytest.mark.django_db(transaction=True)
 

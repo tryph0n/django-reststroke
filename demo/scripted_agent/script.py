@@ -16,7 +16,8 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED
 
 # The published names of the gate (doc/reference/public-api.md): an agent knows
-# only these, so the script does not import them from the gate.
+# only these, so the script does not import them from the gate; a demo test fails
+# when a copy differs from the gate.
 ANSWER_TOOL = "reststroke-answer"
 META_PREFIX = "io.github.tryph0n.reststroke/"
 

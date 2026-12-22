@@ -339,7 +339,8 @@ def forward(request: HttpRequest, call_id: str) -> JsonResponse:
 
     "yes" only for the request that forwards the call; a later request gets the
     answer of the status. This "yes" also gives the requester that reststroke
-    recorded, for the read tool that the gate calls.
+    recorded, for the read tool that the gate calls, and the stable identifier of
+    the call, for the tool that runs it.
     """
     if request.content_type != "application/json":
         return _error(UNSUPPORTED_MEDIA_TYPE)
@@ -353,6 +354,7 @@ def forward(request: HttpRequest, call_id: str) -> JsonResponse:
                 "call": str(call.pk),
                 "answer": "yes",
                 "requester": call.requester.get_username(),
+                "stable_id": str(call.stable_id),
             }
         )
     return JsonResponse(_answer_body(call))
