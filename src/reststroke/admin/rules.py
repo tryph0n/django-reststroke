@@ -8,7 +8,7 @@ from django.contrib import admin, messages
 from django.contrib.admin.utils import display_for_field, unquote
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import MaxValueValidator
-from django.db.models import BigIntegerField, QuerySet
+from django.db.models import BigIntegerField, Case, QuerySet, When
 from django.db.models.fields.related import ForeignKey
 from django.db.models.functions import Cast
 from django.forms import ModelChoiceField
@@ -641,7 +641,14 @@ class RuleActivationAdmin(_ReadOnlyAdmin):
     list_select_related = ("actor", "author")
 
 
-_RULE_NUMBER = Cast("rule", BigIntegerField())
+# The rule is the pk as text, but the model does not forbid other text: only a
+# number of at most 18 digits is cast, so other text sorts by its text, after the
+# numbers in ascending order and before them in descending order.
+_RULE_NUMBER = Case(
+    When(rule__regex=r"^[0-9]{1,18}$", then=Cast("rule", BigIntegerField())),
+    default=None,
+    output_field=BigIntegerField(),
+)
 
 
 class _RuleFilter(admin.SimpleListFilter):
@@ -656,7 +663,7 @@ class _RuleFilter(admin.SimpleListFilter):
         """Return each rule that has a version, by number."""
         rules = (
             model_admin.get_queryset(request)
-            .order_by(_RULE_NUMBER)
+            .order_by(_RULE_NUMBER, "rule")
             .values_list("rule", flat=True)
             .distinct()
         )
@@ -691,7 +698,7 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
 
     def get_ordering(self, request: HttpRequest) -> list[Any]:
         """Sort by the number of the rule, then the number of the version."""
-        return [_RULE_NUMBER, "number"]
+        return [_RULE_NUMBER, "rule", "number"]
 
     @admin.display(
         description=RuleVersion._meta.get_field("rule").verbose_name,
