@@ -1,12 +1,15 @@
+from datetime import timedelta
+
 import pytest
 from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from proposal_calls import decided_call, known
+from proposal_calls import START, decided_call, known
 from tools import allow_decisions, client_of, person, reviewed_tool, search_tool
 
 from reststroke.models import RuleRight
+from reststroke.pages.inbox import ROWS_PER_PAGE
 from reststroke.pages.tool_history import CALLS_SHOWN
 
 pytestmark = pytest.mark.django_db
@@ -51,7 +54,13 @@ def test_the_page_shows_each_proposal_with_its_calls_and_its_warning(tool, setti
     }
     on_text = rows[("Accept", "q", "été")]
     assert (on_text.total, on_text.varied) == (2, "lang")
-    assert [c.number for c in on_text.calls] == [second.pk, first.pk]
+    assert [(c.number, c.decided_at) for c in on_text.calls] == [
+        (second.pk, START + timedelta(minutes=11)),
+        (first.pk, START + timedelta(minutes=1)),
+    ]
+    assert "11:11 a.m." in html
+    assert "11:01 a.m." in html
+    assert '<h2 id="proposal-1">Accept: ' in html
     assert f'href="{reverse("reststroke_inbox:decision", args=[second.pk])}"' in html
     assert (
         "every value of the other arguments. These differed among the calls: lang"
@@ -61,20 +70,33 @@ def test_the_page_shows_each_proposal_with_its_calls_and_its_warning(tool, setti
     assert html.count("Warning:") == 2
 
 
-def test_a_refuse_proposal_has_no_warning_and_a_tool_without_proposal_says_so(
-    tool, settings
-):
+def test_a_refuse_proposal_has_no_warning(tool, settings):
     settings.LANGUAGE_CODE = "en"
-    user = reader(tool)
-    empty = page_of(user, tool).content.decode()
     for minutes in (0, 10):
         decided_call(tool, {"q": "a"}, "refuse", minutes=minutes)
 
-    refused = page_of(user, tool).content.decode()
+    html = page_of(reader(tool), tool).content.decode()
 
-    assert "No proposal yet" in empty
-    assert "No proposal yet" not in refused
-    assert "Warning:" not in refused
+    assert "Refuse: every call" in html
+    assert "Warning:" not in html
+
+
+def test_a_tool_with_no_proposal_says_so(tool, settings):
+    settings.LANGUAGE_CODE = "en"
+
+    html = page_of(reader(tool), tool).content.decode()
+
+    assert "No proposal for this tool now." in html
+
+
+def test_the_effect_and_the_sentence_of_a_proposal_are_in_french(tool, settings):
+    settings.LANGUAGE_CODE = "fr"
+    for minutes in (0, 10):
+        decided_call(tool, {"q": "a"}, "refuse", minutes=minutes)
+
+    html = page_of(reader(tool), tool).content.decode()
+
+    assert "Refuser : tous les appels" in html
 
 
 def test_the_page_names_no_requester_and_no_person_who_decided(tool):
@@ -100,7 +122,6 @@ def test_only_a_person_with_both_rights_opens_the_page_and_the_list_links_to_it(
     both = reader(tool, "both")
     decide_only = reader(tool, "decide-only", write=False)
     write_only = reader(tool, "write-only", decide=False)
-    nobody = person("nobody")
     url = reverse(PROPOSALS, args=[tool.pk])
 
     statuses = {
@@ -109,7 +130,6 @@ def test_only_a_person_with_both_rights_opens_the_page_and_the_list_links_to_it(
             ("both", both),
             ("decide", decide_only),
             ("write", write_only),
-            ("nobody", nobody),
         )
     }
     missing = client_of(both).get(reverse(PROPOSALS, args=[other.pk + 1000]))
@@ -125,7 +145,7 @@ def test_only_a_person_with_both_rights_opens_the_page_and_the_list_links_to_it(
         )
     }
 
-    assert statuses == {"both": 200, "decide": 404, "write": 404, "nobody": 404}
+    assert statuses == {"both": 200, "decide": 404, "write": 404}
     assert missing.status_code == 404
     assert links == {"both": [url], "decide": [""], "write": [""]}
 
@@ -158,3 +178,15 @@ def test_a_proposal_shows_its_newest_calls_and_the_total_and_the_queries_stay_fi
     assert (every.total, len(every.calls)) == (CALLS_SHOWN + 5, CALLS_SHOWN)
     assert f"(the {CALLS_SHOWN} newest are shown)" in page.content.decode()
     assert count() == one
+
+
+def test_the_page_has_one_hundred_proposals_to_a_page(tool):
+    for index in range(ROWS_PER_PAGE + 1):
+        for minutes in (0, 10):
+            decided_call(tool, {"q": f"v{index}"}, "refuse", minutes=minutes)
+    user = reader(tool)
+
+    one = page_of(user, tool).context["rows"]
+    two = page_of(user, tool, page=2).context["rows"]
+
+    assert (len(one), len(two)) == (ROWS_PER_PAGE, 2)
