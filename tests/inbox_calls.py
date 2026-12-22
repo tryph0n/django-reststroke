@@ -53,3 +53,16 @@ def expired_after_an_acceptance(known, tool, decider):
     )
     assert expire_calls() == 1
     return call
+
+
+def forwarded_by_the_reader(known, tool, decider):
+    call = arrive()
+    accepted_by(call, decider)
+    assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
+    return call
+
+
+def accepted_not_forwarded(known, tool, decider):
+    call = arrive()
+    accepted_by(call, decider)
+    return call

@@ -22,7 +22,7 @@
     <tr>
       <td><a href="{{ row.url }}">{{ row.call.pk }}</a></td>
       <td>{{ row.call.requester.get_username|visible }}</td>
-      <td>{{ row.call.get_status_display }}</td>
+      <td>{{ row.status }}</td>
       <td>{% if row.decided_by %}{{ row.decided_by }}{% else %}—{% endif %}</td>
       <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}</td>
       <td>{{ row.call.created_at }}</td>

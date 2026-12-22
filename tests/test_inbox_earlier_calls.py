@@ -10,6 +10,7 @@ from django.utils import timezone
 from inbox_calls import (
     accepted_by,
     expired_after_an_acceptance,
+    forwarded_by_the_reader,
     refused_at_arrival,
     refused_before_the_forward,
     waiting_again,
@@ -63,13 +64,6 @@ def forwarded_by_a_rule(known, tool, decider):
     return call
 
 
-def forwarded_by_the_reader(known, tool, decider):
-    call = arrive()
-    accepted_by(call, decider)
-    assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
-    return call
-
-
 def refused_by_another_person(known, tool, decider):
     call = arrive()
     decide(
@@ -97,8 +91,8 @@ def earlier_calls_of(reader, call):
 @pytest.mark.parametrize(
     ("build", "status", "by"),
     [
-        (forwarded_by_a_rule, "Transmis", RULE),
-        (forwarded_by_the_reader, "Transmis", "decider (vous)"),
+        (forwarded_by_a_rule, "Transmis · Pas encore signalé", RULE),
+        (forwarded_by_the_reader, "Transmis · Pas encore signalé", "decider (vous)"),
         (refused_by_another_person, "Refusé", "other"),
         (refused_at_arrival, "Refusé", ""),
         (refused_before_the_forward, "Refusé", ""),

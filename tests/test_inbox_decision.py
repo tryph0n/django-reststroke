@@ -10,7 +10,9 @@ from django.utils import timezone
 from django.utils.html import escape
 from inbox_calls import (
     accepted_by,
+    accepted_not_forwarded,
     expired_after_an_acceptance,
+    forwarded_by_the_reader,
     refused_above_the_daily_limit,
     refused_at_arrival,
     refused_before_the_forward,
@@ -28,7 +30,6 @@ from reststroke.calls.decisions import (
     decide,
 )
 from reststroke.calls.expiries import expire_calls
-from reststroke.calls.forwards import forward_call
 from reststroke.models import (
     AuditEntry,
     Call,
@@ -318,13 +319,6 @@ REFUSE = Decision.Outcome.REFUSED
 RULE = object()
 
 
-def accepted_by_the_reader(known, tool, decider):
-    call = arrive()
-    accepted_by(call, decider)
-    assert forward_call(call.pk)[0].status == CallStatus.FORWARDED
-    return call
-
-
 def refused_by_another_person(known, tool, decider):
     call = arrive()
     decide(
@@ -354,7 +348,7 @@ def expired_with_no_decision(known, tool, decider):
 @pytest.mark.parametrize(
     ("build", "expected"),
     [
-        (accepted_by_the_reader, (ACCEPT, "decider (vous)", None)),
+        (forwarded_by_the_reader, (ACCEPT, "decider (vous)", None)),
         (refused_by_another_person, (REFUSE, "other", "Too late")),
         (refused_by_a_rule, (REFUSE, RULE, reason_label(REFUSED_BY_RULE))),
         (refused_at_arrival, ("", "", NOT_ALLOWED)),
@@ -394,12 +388,6 @@ def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_versio
     assert closing.by == f"règle {rule.pk}, version 1"
 
 
-def accepted_not_forwarded(known, tool, decider):
-    call = arrive()
-    accepted_by(call, decider)
-    return call
-
-
 def waiting_at_arrival(known, tool, decider):
     return arrive()
 
@@ -418,7 +406,7 @@ ACCEPT_TAG = "Ce qui part si vous acceptez"
 @pytest.mark.parametrize(
     ("build", "shown"),
     [
-        (accepted_by_the_reader, False),
+        (forwarded_by_the_reader, False),
         (refused_by_another_person, False),
         (refused_by_a_rule, False),
         (refused_at_arrival, False),
