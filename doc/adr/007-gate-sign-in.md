@@ -13,7 +13,7 @@
 - The list of requesters of the agent still applies ("The list of the agent").
 - A waiting call is bound to the agent key and to the pair `iss` and `sub` ("The handle").
 - The gate passes the token to no tool server and to no route of reststroke ("No token passed on").
-- The gate refuses a plain `http` URL unless `allow_plain_http = true`, which is for one machine; the rest of the production setup is #380 ("Plain HTTP, for one machine").
+- The gate refuses a plain `http` URL unless `allow_plain_http = true`, which is for one machine; the production setup is a how-to page ("Plain HTTP, for one machine").
 - The scopes that the gate publishes are a setting, `["openid"]` by default ("The scopes").
 
 Words of this ADR:
@@ -92,7 +92,7 @@ Before this ADR, the agent names the requester of each call, and no token proves
 ### Plain HTTP, for one machine
 
 - The gate refuses at start an `http` URL among `issuer`, `jwks_url` and `resource_url`, unless the table `[sign_in]` sets `allow_plain_http = true` (a TOML boolean, false when missing). With the key, each `http` URL writes one WARNING at start.
-- The production setup (HTTPS, a deployment guide, client registration, a post-quantum key exchange) is #380 (T6.60, The sign-in mode in production).
+- The production setup (HTTPS, the settings of the authorization server, client registration, the hybrid key exchange, the end of an access) is in the how-to page "Set up the sign-in mode for production".
 - Reason: MCP requires HTTPS for the authorization server, and plain HTTP is safe only when no other machine can read the link. The answer of `jwks_url` decides which tokens pass, so whoever changes it on the link can sign a token that the gate accepts; an `http` `resource_url` sends the token of the user in clear. A setup on one machine has no public address, so it sets the key.
 - `resource_url` must end with `/mcp` (#438), because the gate gives it as `resource` and a client refuses metadata whose `resource` differs from the URL that it used (RFC 9728). A gate that a proxy serves at another path cannot use the mode. A setting for the path can be added later without breaking any config.
 

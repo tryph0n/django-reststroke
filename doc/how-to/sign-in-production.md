@@ -46,13 +46,69 @@ At Keycloak, the realm default of 5 minutes fits: keep it ([Access Token Lifespa
 
 ### A refresh token that works once, and offline sessions with an end
 
-The agent program is a public client that holds an offline token. This token, not the access token, keeps a stolen session alive, and MCP requires rotation of refresh tokens for public clients ([Token Theft](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#token-theft)). At Keycloak, in Realm settings, Sessions and Tokens, set:
+The agent program is a public client that holds an offline token. This token, not the access token, keeps a stolen session alive, and MCP requires rotation of refresh tokens for public clients ([Token Theft](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#token-theft)). At Keycloak, in Realm settings, set:
 
-- [Revoke Refresh Token](https://www.keycloak.org/docs/latest/server_admin/index.html#_revoke-refresh-token) on: a refresh token then works once ([rotation](https://www.keycloak.org/docs/latest/server_admin/index.html#_refresh_token_rotation)).
-- [Offline Session Max Limited](https://www.keycloak.org/docs/latest/server_admin/index.html#_offline-session-max-limited) on: an offline session then ends at [Offline Session Max](https://www.keycloak.org/docs/latest/server_admin/index.html#_offline-session-max), 60 days by default.
+- [Revoke Refresh Token](https://www.keycloak.org/docs/latest/server_admin/index.html#_revoke-refresh-token) (Tokens tab) on: a refresh token then works once ([rotation](https://www.keycloak.org/docs/latest/server_admin/index.html#_refresh_token_rotation)).
+- [Offline Session Max Limited](https://www.keycloak.org/docs/latest/server_admin/index.html#_offline-session-max-limited) (Sessions tab) on: an offline session then ends at [Offline Session Max](https://www.keycloak.org/docs/latest/server_admin/index.html#_offline-session-max), 60 days by default.
 
 Both are off by default and apply to the whole realm. The realm of the checks turns both on (`revokeRefreshToken`, `offlineSessionMaxLifespanEnabled`) and keeps the default for Offline Session Max.
 
 ### The right to offline tokens
 
-A stock MCP client also asks for the scope `offline_access` when the server lists it, and Keycloak refuses the token step for a user that has no right to offline tokens. The user needs the realm role `offline_access`, which the default roles of a new realm hold, and the client needs the `offline_access` client scope as an optional scope, which Keycloak sets by default ([Offline access](https://www.keycloak.org/docs/latest/server_admin/index.html#offline-access)). Keep both, or give them back to the users of the agent programs.
+A stock MCP client also asks for the scope `offline_access` when the server lists it, and Keycloak refuses the token step for a user that has no right to offline tokens. The user needs the realm role `offline_access`, which the default roles of a new realm hold, and the client needs the `offline_access` client scope as an optional scope, which Keycloak sets by default ([Offline access](https://www.keycloak.org/docs/latest/server_admin/index.html#offline-access)). Keep both, or give them back to the users of the agent programs. The realm of the checks does not set them: it relies on these Keycloak defaults.
+
+## What to set at the gate and around it
+
+### The reverse proxy with TLS in front of the gate
+
+The gate serves plain HTTP, so a proxy gives TLS. Set the proxy as the section [Agents on other machines](gate-and-agent.md#agents-on-other-machines) says: it holds the settings of the proxy, the hybrid key exchange and the check of the group, and this page repeats none of them. The agent programs use the public `https` URL of the gate through the proxy, which is `resource_url` below.
+
+### The values of a production gate
+
+In the config file of the gate, set `allowed_hosts` at the top with the host name that the proxy forwards in the Host header, and the table `[sign_in]`:
+
+```toml
+allowed_hosts = ["gate.example"]
+
+[sign_in]
+issuer = "https://idp.example:8443/realms/gate-check"
+jwks_url = "https://idp.example:8443/realms/gate-check/protocol/openid-connect/certs"
+audience = "https://gate.example/mcp"
+resource_url = "https://gate.example/mcp"
+requester_claim = "email"
+client_ids = ["agent-program"]
+```
+
+These are the values of the [config of the checks](https://github.com/tryph0n/django-reststroke/blob/main/docker/idp-https/gate.toml), with one difference: the run fetches the keys at `localhost`, because its machine has no entry for `idp.example` and the certificate covers `localhost`. The keys:
+
+- `issuer` and `jwks_url`: those of the authorization server of the host. `issuer` must equal the `iss` of the tokens exactly, so use the `https` host name that Keycloak writes in `iss` (see its host name option above). The keys can be fetched at another name that the certificate covers.
+- `audience`: the gate URL that the audience mapper puts in `aud`. `resource_url`: the public `https` URL of the gate through the proxy, ending with `/mcp`.
+- `client_ids`: the client of each agent program, as registered once at the server.
+- No `allow_plain_http`: the gate then refuses an `http` URL at start.
+
+### How the gate trusts a private authority
+
+When the certificate of the authorization server comes from a private authority, the gate must trust that authority to fetch the signing keys. The check of the token (`JWTVerifier` of FastMCP) opens a new HTTP client for each fetch with its default trust, and the gate gives it no client of its own. That trust reads the environment variable `SSL_CERT_FILE` (a file of trusted authorities), else `SSL_CERT_DIR`, else the system store of the machine ([httpx2 `default_ssl_context`](https://github.com/pydantic/httpx2/blob/v2.16.0/src/httpcore2/httpcore2/_ssl.py#L20-L40)). The checks of reststroke run it with `SSL_CERT_FILE`; they do not run `SSL_CERT_DIR` or the system store.
+
+`SSL_CERT_FILE` replaces the system store, it does not add to it: when another HTTPS link of the gate (reststroke, a tool server) uses a certificate of a public authority, the file holds the public authorities too.
+
+This fetch needs HTTPS but not the hybrid key exchange, because the signing keys are public.
+
+A gate that does not trust the authority gives 401 to each request and writes a WARNING `keys_fetch_failed`. To alert on this event or on `plain_http`, put the event code in the log format ([step 13](gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host)).
+
+### Agent programs that the server does not know
+
+An agent program that registers itself gets tokens that the gate refuses (see "One client for each agent program"). A host that cannot register each agent program by hand can put an OAuth proxy in front of the server. reststroke does not run one: no host needs it yet, and it changes the meaning of `client_ids`. An example is the `clientId` setting of the [MCP authentication of agentgateway](https://agentgateway.dev/docs/standalone/latest/documentation/configuration/security/authentication/mcp-authn/): it answers each registration request with one client that the host registers once at its server. Its costs for the gate:
+
+- It runs only on an MCP backend.
+- It removes the token that it checked, so a `passthrough` [backend authentication](https://agentgateway.dev/docs/standalone/latest/documentation/configuration/security/backend-authn/key/#pass-through-client-credentials) must send it on. The documentation shows `passthrough` after a JWT policy, not after this one: test it before you rely on it.
+- All agent programs share one client ID, so `client_ids` no longer limits the tokens to one client for each agent program.
+- The gateway, not the gate, serves the protected resource metadata, with itself as the authorization server.
+
+### When a person or an agent program must lose access at once
+
+The gate accepts an access token until its `exp` and asks the server about no revocation, so a cancel at the server alone takes effect when the token expires. reststroke cuts access at once on its side:
+
+- A person: deactivate their account in reststroke, or remove them from the list of the agent ([step 7](gate-and-agent.md#7-set-the-requesters-of-the-agent)). reststroke then refuses their calls at the arrival, and again before a waiting call runs, whatever their token. Then disable the user at Keycloak, which stops each refresh, and revoke their offline tokens (the Consents tab of the user, see [Offline access](https://www.keycloak.org/docs/latest/server_admin/index.html#offline-access)), so that they stay dead if the user is enabled again.
+- An agent program: stop or disable the agent ([step 8](gate-and-agent.md#8-disable-an-agent)).
+- A sign-out at Keycloak does not end the access tokens already given: they end at their `exp` ([Signing out all active sessions](https://www.keycloak.org/docs/latest/server_admin/index.html#signing-out-all-active-sessions)). Keep their life short (see "A short access token life").
