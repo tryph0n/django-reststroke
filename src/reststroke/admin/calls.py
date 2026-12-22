@@ -133,11 +133,7 @@ class DecisionInline(ShownNamesInline):
     reads its decisions.
     """
 
-    shown_fields = (
-        "call",
-        "rule",
-        "decided_by",
-    )
+    shown_fields = ("decided_by",)
 
     model = Decision
     fields = (
@@ -214,7 +210,6 @@ class AuditEntryInline(ShownNamesInline):
     """
 
     shown_fields = (
-        "call",
         "requester",
         "origin_reference",
         "actor",

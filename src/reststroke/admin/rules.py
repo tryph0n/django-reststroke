@@ -329,11 +329,7 @@ class RuleAdmin(ShownNamesAdmin):
     in force changes by activation, and a change never saves the rule.
     """
 
-    shown_fields = (
-        "tool",
-        "in_force",
-        "person",
-    )
+    shown_fields = ("tool",)
 
     actions = None
     form = _RuleForm
