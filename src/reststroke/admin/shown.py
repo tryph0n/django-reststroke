@@ -160,12 +160,12 @@ class ShownNames:
     """Give an admin or an inline the visible form of the names of its model.
 
     ``shown_fields`` lists the fields that hold a name: a text that a person
-    typed or that a program sent, or a foreign key whose object shows such a
-    text. Each one gets a display with the visible form, and a foreign key a
-    second one that links to its object, for a read-only field of a form. A
-    read-only name, and a list column, take the display by their plain name.
-    The select fields of a form on a listed name label each object with its
-    visible form.
+    typed or that a program sent, or a foreign key or a many-to-many field
+    whose objects show such a text. Each one gets a display with the visible
+    form, and a foreign key a second one that links to its object, for a
+    read-only field of a form. A read-only name, and a list column, take the
+    display by their plain name. The select fields of a form on a listed name
+    label each object with its visible form.
     """
 
     shown_fields: tuple[str, ...] = ()
@@ -175,6 +175,7 @@ class ShownNames:
         for name in self.shown_fields:
             field = self.model._meta.get_field(name)
             if field.many_to_many:
+                setattr(self, shown_name(name), self._many_display(field))
                 continue
             setattr(self, shown_name(name), self._field_display(field, link=False))
             if field.is_relation:
@@ -206,6 +207,16 @@ class ShownNames:
                 return show_hidden(value)
             label = shown_label(value)
             return self._link(value, label) if link else label
+
+        return display
+
+    def _many_display(self, field: Any) -> Any:
+        """Return the display of a many-to-many field: each object in visible form."""
+
+        @admin.display(description=capfirst(field.verbose_name))
+        def display(obj: models.Model) -> str:
+            items = getattr(obj, field.name).all()
+            return ", ".join(shown_label(item) for item in items)
 
         return display
 

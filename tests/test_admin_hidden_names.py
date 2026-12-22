@@ -246,6 +246,19 @@ def test_the_change_page_of_an_agent_keeps_its_name_editable_and_shows_it_visibl
     assert "a\\u202eb" in content
 
 
+def test_a_viewer_of_an_agent_reads_its_requesters_and_groups_in_visible_form(client):
+    agent = Agent.objects.create(name="agent", purpose="x")
+    agent.requesters.add(person("a\u202eb"))
+    agent.requester_groups.add(Group.objects.create(name="c\u202ed"))
+    client.force_login(staff("viewer", codenames=("view_agent",)))
+    content = client.get(
+        reverse("admin:reststroke_agent_change", args=[agent.pk])
+    ).content.decode()
+    assert RAW.search(content) is None
+    assert "a\\u202eb" in content
+    assert "c\\u202ed" in content
+
+
 def test_a_save_and_a_delete_leave_the_visible_form_in_the_message_and_the_log(
     admin_client,
 ):
