@@ -183,6 +183,13 @@ follow), else the gate stops at start with a message that names the server and
 the allowed characters. A full name over 128 characters can still reach the
 agent, because the gate learns the tool names only at the list.
 
+The ``url`` of a server holds no user and no password (``user:password@host``),
+or the gate stops at start with a message that names the server and the key,
+never the value, because the value holds the password. The HTTP client would send
+them as ``Authorization: Basic``, in place of the tool key as ``Authorization:
+Bearer``, so a tool server that checks its key would refuse each request, and
+the log would show the password. A ``url`` with neither starts the gate as before.
+
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
 fragment). Each ``http`` URL writes one WARNING at start (``log_plain_http``),
@@ -219,6 +226,10 @@ SERVER_NAME_MESSAGE = (
     "config: server {name!r}: the name must have 1 to 126 characters, only ASCII "
     "letters, digits, '_', '-' and '.', because the agent sees each tool as "
     "<server>_<tool>"
+)
+URL_CREDENTIALS_MESSAGE = (
+    "{where}: 'url' must hold no user and no password: the HTTP client would "
+    "send them as 'Authorization: Basic' in place of the tool key of 'key_file'"
 )
 MCP_REVISION_MESSAGE = "{where}: 'mcp_revision' must be one of {revisions}"
 
@@ -560,7 +571,9 @@ def load_config(path: str | Path) -> GateConfig:
         if not isinstance(table, dict):
             raise ConfigError(f"{where}: must be a table")
         _reject_unknown(table, SERVER_NAMES, f"{where}: ")
-        url = _require(table, "url", str, where)
+        url = str(_require(table, "url", str, where))
+        if "@" in urlsplit(url).netloc:
+            raise ConfigError(URL_CREDENTIALS_MESSAGE.format(where=where))
         key_file = _require(table, "key_file", str, where)
         key = read_key(config_path.parent / str(key_file))
         tool_time_limit = None
@@ -572,7 +585,7 @@ def load_config(path: str | Path) -> GateConfig:
         servers.append(
             ToolServer(
                 name=name,
-                url=str(url),
+                url=url,
                 key=key,
                 time_limit=tool_time_limit,
                 mcp_revision=mcp_revision,

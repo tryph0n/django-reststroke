@@ -459,6 +459,21 @@ def test_an_unknown_server_key_stops_the_gate_without_showing_its_value(tmp_path
     assert "secret-value" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    "netloc",
+    ["user:pw-9x@127.0.0.1:9001", "user@127.0.0.1:9001", ":pw-9x@127.0.0.1:9001"],
+    ids=["user-and-password", "user-only", "password-only"],
+)
+def test_a_tool_server_url_with_a_user_or_a_password_stops_the_gate(tmp_path, netloc):
+    path = write_config(tmp_path)
+    path.write_text(path.read_text().replace("127.0.0.1:9001", netloc, 1))
+    with pytest.raises(ConfigError) as error:
+        load_config(path)
+    assert "server 'docs': 'url' must hold no user and no password" in str(error.value)
+    assert "key_file" in str(error.value)
+    assert "pw-9x" not in str(error.value)
+
+
 def with_server_name(tmp_path, name):
     path = write_config(tmp_path)
     path.write_text(path.read_text().replace("[servers.docs]", f'[servers."{name}"]'))
