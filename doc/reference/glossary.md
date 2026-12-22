@@ -16,7 +16,7 @@ arrival
   The request with which the gate gives a new call to reststroke, before any person sees it. reststroke checks the call and answers at once, or stores it as waiting; see [The arrival](gate-interface.md#the-arrival).
 
 audit entry
-  The record that each status change of a call gets. The models and the admin of reststroke refuse to change or delete it; see [Two-person activation, append-only audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+  The record that each status change of a call gets. The models and the admin of reststroke refuse to change it, and refuse to delete it except the command `purge_audit` ([Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records)); see [Two-person activation, append-only audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
 
 deadline
   The time before which a person who decides must accept or refuse a call that waits. Past the deadline, the call gets no; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
