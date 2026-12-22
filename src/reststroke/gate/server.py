@@ -445,6 +445,14 @@ def _new_handle(
 
 
 def _log_forward_failure(server_name: str, error: Exception) -> None:
+    """Log the type of the fault of a failed forward, never its text.
+
+    At the arrival, the proxy of FastMCP wraps each error of the tool run in a
+    ``ToolError``; the line names the error under it, so both paths name the
+    same fault. The text can hold the URL of the tool server.
+    """
+    if isinstance(error, ToolError) and error.__cause__ is not None:
+        error = error.__cause__
     logger.warning(
         "forward to tool server %s failed: %s", server_name, type(error).__name__
     )

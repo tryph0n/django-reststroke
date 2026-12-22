@@ -31,11 +31,16 @@ def slow_call(stub, docs, web, moment, **options):
 
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])
 def test_a_tool_server_that_hangs_past_its_limit_fails_the_forward_once(
-    stub, docs, web, link, moment
+    stub, docs, web, link, moment, caplog
 ):
     result = slow_call(stub, docs, web, moment, docs_limit=0.5, revision=link)
 
     assert agent_text(result) == FORWARD_FAILED
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("forward to tool server")
+    ] == ["forward to tool server docs failed: TimeoutError"]
     assert [call["tool"] for call in docs.calls] == ["slow"]
     assert reports_to(stub) == []
 
