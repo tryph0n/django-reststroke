@@ -133,6 +133,12 @@ class DecisionInline(ShownNamesInline):
     reads its decisions.
     """
 
+    shown_fields = (
+        "call",
+        "rule",
+        "decided_by",
+    )
+
     model = Decision
     fields = (
         "outcome",
@@ -206,6 +212,15 @@ class AuditEntryInline(ShownNamesInline):
     Nobody adds, changes or deletes an entry. A person who may view the audit
     entries reads them here.
     """
+
+    shown_fields = (
+        "call",
+        "requester",
+        "origin_reference",
+        "actor",
+        "person",
+        "rule",
+    )
 
     model = AuditEntry
     fields = (
@@ -325,6 +340,19 @@ class CallAdmin(_ReadOnlyAdmin):
     Only the decision buttons change a call. The names of the tool are copied
     on the call, so a call whose tool is removed stays readable.
     """
+
+    shown_fields = (
+        "agent",
+        "requester",
+        "tool",
+        "kind",
+        "tool_name",
+        "server_name",
+        "session",
+        "origin_reference",
+        "approvals_rule",
+        "level_rule",
+    )
 
     inlines = (DecisionInline, AuditEntryInline)
 

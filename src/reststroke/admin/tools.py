@@ -65,6 +65,8 @@ class KindOfWorkAdmin(_NamesHoldersAdmin):
     the decision view shows it for each call of a tool of this kind.
     """
 
+    shown_fields = ("name",)
+
     actions = None
     fields = ("name", "what_to_check")
     list_display = ("name",)
@@ -102,6 +104,12 @@ class ToolAdmin(ShownNamesAdmin):
     here, and each change of the mark is recorded with its actor. No bulk
     action.
     """
+
+    shown_fields = (
+        "server",
+        "name",
+        "kind",
+    )
 
     actions = None
     fields = (
@@ -266,6 +274,14 @@ class ToolAdmin(ShownNamesAdmin):
 class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
     """Shows who set the number of approvals of a tool, with filters."""
 
+    shown_fields = (
+        "__str__",
+        "tool",
+        "server_name",
+        "tool_name",
+        "actor",
+    )
+
     actions = None
     list_display = (
         "__str__",
@@ -282,6 +298,14 @@ class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
 @admin.register(ToolMarkEntry)
 class ToolMarkEntryAdmin(_ReadOnlyAdmin):
     """Shows who set or removed the mark "sends data out", with filters."""
+
+    shown_fields = (
+        "__str__",
+        "tool",
+        "server_name",
+        "tool_name",
+        "actor",
+    )
 
     actions = None
     list_display = (
@@ -303,6 +327,14 @@ class ToolReviewAdmin(_ReadOnlyAdmin):
     The definition that the person saw shows each hidden character as an
     escape, as on the review page.
     """
+
+    shown_fields = (
+        "__str__",
+        "tool",
+        "server_name",
+        "tool_name",
+        "actor",
+    )
 
     actions = None
     list_display = ("__str__", "created_at", "server_name", "tool_name", "actor")

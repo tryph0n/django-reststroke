@@ -68,7 +68,7 @@ class LockedChangeAdmin(ShownNamesAdmin):
             )
 
 
-class OneListChangeAdmin(ShownNamesAdmin):
+class OneListChangeAdmin(admin.ModelAdmin):
     """Save the many-to-many fields of a page as one change of the agent lists.
 
     The form writes each field with ``set()``, which removes before it adds,

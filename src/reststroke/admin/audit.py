@@ -43,6 +43,16 @@ class ReasonCodeFilter(admin.SimpleListFilter):
 class AuditEntryAdmin(_ReadOnlyAdmin):
     """Shows the audit entries, with filters. Nobody changes or deletes one."""
 
+    shown_fields = (
+        "__str__",
+        "call",
+        "requester",
+        "origin_reference",
+        "actor",
+        "person",
+        "rule",
+    )
+
     actions = None
     list_display = (
         "__str__",

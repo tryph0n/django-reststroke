@@ -5,22 +5,27 @@ names that can hold a control, format or bidirectional character, which changes
 the order of a text or hides a part of it. A model keeps its raw text, because
 other code reads it (``str(tool)`` is a key of the settings), so the pages of
 the admin show a visible form instead, with ``show_hidden()``.
+
+Each admin of reststroke lists the fields that hold a name in ``shown_fields``.
+The admins of the host that inherit the public classes of reststroke are not
+changed: they keep the fields that they show.
 """
 
 from collections.abc import Iterator
 from typing import Any
 
-from django.contrib import admin, messages
-from django.contrib.admin.utils import unquote
+from django.contrib import admin
+from django.contrib.admin.utils import quote, unquote
 from django.contrib.auth import get_user_model
-from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from django.http import HttpRequest, HttpResponse
+from django.urls import NoReverseMatch, reverse
+from django.utils.html import escape, format_html
 from django.utils.safestring import SafeData, SafeString
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.utils.characters import show_hidden
+from reststroke.utils.characters import kind_of, show_hidden
 
 
 def shown_label(obj: Any) -> str:
@@ -34,12 +39,15 @@ def shown_label(obj: Any) -> str:
     return show_hidden(str(obj))
 
 
-def shown_name(name: str) -> str:
+def shown_name(name: str, link: bool = False) -> str:
     """Return the name of the display that ``ShownNames`` makes for a field.
 
-    ``__str__`` gives the display of the whole object.
+    ``__str__`` gives the display of the whole object. ``link`` asks for the
+    display of a related object that links to its page, for a read-only field.
     """
-    return "safe_label" if name == "__str__" else f"safe_{name}"
+    if name == "__str__":
+        return "safe_label"
+    return f"safe_link_{name}" if link else f"safe_{name}"
 
 
 class _Shown:
@@ -59,23 +67,64 @@ class _Shown:
         return shown_label(self._obj)
 
 
-def _is_name_field(field: Any) -> bool:
-    """Say whether an admin shows the field as a name: a text or an object.
+class _ShownUser:
+    """A user whose name and full name show their hidden characters."""
 
-    A character field with no fixed choices holds a text that a person typed or
-    that a program sent. A foreign key shows the text of its object.
+    def __init__(self, user: Any) -> None:
+        self._user = user
+
+    def __getattr__(self, name: str) -> Any:
+        value = getattr(self._user, name)
+        if name in ("get_username", "get_full_name"):
+            return lambda: show_hidden(value())
+        return value
+
+
+class _ShownEntry:
+    """A log entry of the admin whose user shows its hidden characters."""
+
+    def __init__(self, entry: Any) -> None:
+        self._entry = entry
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._entry, name)
+
+    @property
+    def user(self) -> _ShownUser:
+        """Return the user of the entry, in visible form."""
+        return _ShownUser(self._entry.user)
+
+
+class _ShownEntries:
+    """The page of log entries of a history page, with each user in visible form.
+
+    The template of Django writes the name of each user as it is. It is not
+    copied here, so that its words keep their translation.
     """
-    if isinstance(field, models.ForeignKey):
-        return True
-    return isinstance(field, models.CharField) and not field.choices
+
+    def __init__(self, entries: Any) -> None:
+        self._entries = entries
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._entries, name)
+
+    def __iter__(self) -> Iterator[_ShownEntry]:
+        return (_ShownEntry(entry) for entry in self._entries)
+
+    def __len__(self) -> int:
+        return len(self._entries)
 
 
 def _shown_in(value: Any) -> Any:
-    """Return ``value`` with the hidden characters of each text shown, in lists."""
-    if isinstance(value, SafeData):
-        return SafeString(show_hidden(str(value)))
+    """Return ``value`` with each control, format and bidi character shown, in lists.
+
+    The texts are made of the object texts and of the translated words around
+    them, which can hold a no-break space: only the characters that a text
+    argument can refuse are escaped.
+    """
     if isinstance(value, str):
-        return show_hidden(value)
+        text = "".join(show_hidden(c) if kind_of(c) else c for c in value)
+        return SafeString(text) if isinstance(value, SafeData) else text
     if isinstance(value, list | tuple):
         return [_shown_in(item) for item in value]
     return value
@@ -112,53 +161,90 @@ class ShownValuesFilter(admin.AllValuesFieldListFilter):
 class ShownNames:
     """Give an admin or an inline the visible form of the names of its model.
 
-    Each character field with no fixed choices and each foreign key of the
-    model gets a display with the visible form, and ``__str__`` one for the
-    whole object. A read-only name, and a read-only field of the form, take the
-    display by their plain name. The select fields of a form label each object
-    with its visible form.
+    ``shown_fields`` lists the fields that hold a name: a text that a person
+    typed or that a program sent, or a foreign key whose object shows such a
+    text. ``"__str__"`` stands for the whole object. Each one gets a display
+    with the visible form, and a foreign key a second one that links to its
+    object, for a read-only field of a form. A read-only name, and a list
+    column, take the display by their plain name. The select fields of a form
+    on a listed name label each object with its visible form.
     """
+
+    shown_fields: tuple[str, ...] = ()
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        for field in self.model._meta.concrete_fields:
-            if _is_name_field(field):
-                setattr(self, shown_name(field.name), self._field_display(field))
-        setattr(self, shown_name("__str__"), self._object_display())
+        for name in self.shown_fields:
+            if name == "__str__":
+                setattr(self, shown_name(name), self._object_display())
+                continue
+            field = self.model._meta.get_field(name)
+            if field.many_to_many:
+                continue
+            setattr(self, shown_name(name), self._field_display(field, link=False))
+            if field.is_relation:
+                setattr(
+                    self, shown_name(name, link=True), self._field_display(field, True)
+                )
 
-    def _field_display(self, field: Any) -> Any:
+    def _link(self, obj: models.Model, label: str) -> SafeString | str:
+        """Return the label as a link to the page of the object, when it has one."""
+        opts = obj._meta
+        try:
+            url = reverse(
+                f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_change",
+                args=[quote(obj.pk)],
+            )
+        except NoReverseMatch:
+            return label
+        return format_html('<a href="{}">{}</a>', url, label)
+
+    def _field_display(self, field: Any, link: bool) -> Any:
         """Return the display of a field: its value, hidden characters shown."""
 
         @admin.display(description=capfirst(field.verbose_name), ordering=field.name)
-        def display(obj: models.Model) -> str:
+        def display(obj: models.Model) -> SafeString | str:
             value = getattr(obj, field.name)
             if value is None:
                 return str(self.get_empty_value_display())
-            return shown_label(value) if field.is_relation else show_hidden(value)
+            if not field.is_relation:
+                return show_hidden(value)
+            label = shown_label(value)
+            return self._link(value, label) if link else label
 
         return display
 
-    @staticmethod
-    def _object_display() -> Any:
-        """Return the display of the whole object."""
+    def _object_display(self) -> Any:
+        """Return the display of the whole object, sorted as the base column is."""
+        ordering = self.model._meta.ordering
+        description = capfirst(self.model._meta.verbose_name)
 
-        @admin.display(description=_("object"))
+        @admin.display(
+            description=description, ordering=ordering[0] if ordering else "pk"
+        )
         def display(obj: models.Model) -> str:
             return shown_label(obj)
 
         return display
 
-    def shown(self, name: Any) -> Any:
-        """Return the name of the display of a field, or ``name`` when it has none."""
-        if isinstance(name, str) and (
-            name == "__str__" or hasattr(self, shown_name(name))
-        ):
-            return shown_name(name)
+    def shown(self, name: Any, link: bool = False) -> Any:
+        """Return the name of the display of a field, or ``name`` when it has none.
+
+        With ``link``, a related object gets the display that links to it.
+        """
+        if not isinstance(name, str):
+            return name
+        for candidate in (shown_name(name, link), shown_name(name)):
+            if hasattr(self, candidate):
+                return candidate
         return name
 
     def get_readonly_fields(self, request: HttpRequest, obj: Any = None) -> Any:
-        """Take the visible form for each read-only name that has one."""
-        return [self.shown(name) for name in super().get_readonly_fields(request, obj)]
+        """Take the visible form, with its link, for each read-only name."""
+        return [
+            self.shown(name, link=True)
+            for name in super().get_readonly_fields(request, obj)
+        ]
 
     def _all_read_only(self, request: HttpRequest, obj: Any) -> bool:
         """Say whether the page shows every field read-only."""
@@ -172,7 +258,7 @@ class ShownNames:
         def one(name: Any) -> Any:
             if isinstance(name, list | tuple):
                 return tuple(one(item) for item in name)
-            shown = self.shown(name)
+            shown = self.shown(name, link=True)
             return shown if all_readonly or shown in readonly else name
 
         return [
@@ -183,17 +269,23 @@ class ShownNames:
     def formfield_for_foreignkey(
         self, db_field: Any, request: HttpRequest, **kwargs: Any
     ) -> Any:
-        """Label each choice of a foreign key with its visible form."""
-        return _with_shown_labels(
-            super().formfield_for_foreignkey(db_field, request, **kwargs)
-        )
+        """Label each choice of a listed foreign key with its visible form."""
+        formfield = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        return self._labelled(db_field, formfield)
 
     def formfield_for_manytomany(
         self, db_field: Any, request: HttpRequest, **kwargs: Any
     ) -> Any:
-        """Label each choice of a many-to-many field with its visible form."""
-        return _with_shown_labels(
-            super().formfield_for_manytomany(db_field, request, **kwargs)
+        """Label each choice of a listed many-to-many field with its visible form."""
+        formfield = super().formfield_for_manytomany(db_field, request, **kwargs)
+        return self._labelled(db_field, formfield)
+
+    def _labelled(self, db_field: Any, formfield: Any) -> Any:
+        """Give the choices of the field their visible form when the field is listed."""
+        return (
+            _with_shown_labels(formfield)
+            if db_field.name in self.shown_fields
+            else formfield
         )
 
 
@@ -206,35 +298,26 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
 
     On top of ``ShownNames``, it gives the visible form to what Django builds
     from ``str(obj)``: the title, the subtitle and the breadcrumb of the change,
-    history and delete pages, the list of what a delete removes, the messages,
-    and the text that the log of the admin stores for an object. Each list
-    column that is a name, and each list filter on a name, shows the visible
-    form.
+    history and delete pages, the list of what a delete removes, the messages
+    of a save and a delete, and the text that the log of the admin stores for an
+    object. Each listed name that is a list column, and each list filter on
+    one, shows the visible form.
     """
-
-    def _field(self, name: Any) -> Any:
-        """Return the model field that a plain name gives, or None."""
-        if not isinstance(name, str) or "__" in name:
-            return None
-        try:
-            return self.model._meta.get_field(name)
-        except FieldDoesNotExist:
-            return None
 
     def _all_read_only(self, request: HttpRequest, obj: Any) -> bool:
         """Say whether a person who may not change the object sees every field read-only."""
         return obj is not None and not self.has_change_permission(request, obj)
 
     def get_list_display(self, request: HttpRequest) -> Any:
-        """Show each column that is a name in its visible form."""
+        """Show each column that is a listed name in its visible form."""
         return [self.shown(name) for name in super().get_list_display(request)]
 
     def get_list_filter(self, request: HttpRequest) -> Any:
-        """Filter a name or a related object with the visible form of each choice."""
+        """Filter a listed name or related object with the visible form of each choice."""
         filters = []
         for item in super().get_list_filter(request):
-            field = self._field(item)
-            if field is not None and _is_name_field(field):
+            if isinstance(item, str) and item in self.shown_fields:
+                field = self.model._meta.get_field(item)
                 item = (
                     item,
                     ShownRelatedFilter if field.is_relation else ShownValuesFilter,
@@ -272,12 +355,20 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
                 "title": _("Change history: %s") % label,
                 **(extra_context or {}),
             }
-        return super().history_view(request, object_id, extra_context)
+        response = super().history_view(request, object_id, extra_context)
+        context = getattr(response, "context_data", None)
+        if context is not None and "action_list" in context:
+            context["action_list"] = _ShownEntries(context["action_list"])
+        return response
 
     def render_delete_form(
         self, request: HttpRequest, context: dict[str, Any]
     ) -> HttpResponse:
-        """Name the object in its visible form on the delete page."""
+        """Name the object in its visible form on the delete page.
+
+        The template of Django writes ``escaped_object`` in the page that says
+        why a delete is refused, and ``object`` in the others.
+        """
         if context.get("object") is not None:
             context["escaped_object"] = shown_label(context["object"])
             context["object"] = _Shown(context["object"])
@@ -290,18 +381,43 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
         )
         return _shown_in(to_delete), model_count, perms_needed, _shown_in(protected)
 
+    def _saved(self, request: HttpRequest, obj: Any) -> None:
+        """Remember the object that the message of the save names."""
+        request._reststroke_saved = obj
+
+    def response_add(
+        self, request: HttpRequest, obj: Any, post_url_continue: str | None = None
+    ) -> HttpResponse:
+        """Name the object in its visible form in the message of the addition."""
+        self._saved(request, obj)
+        return super().response_add(request, obj, post_url_continue)
+
+    def response_change(self, request: HttpRequest, obj: Any) -> HttpResponse:
+        """Name the object in its visible form in the message of the change."""
+        self._saved(request, obj)
+        return super().response_change(request, obj)
+
+    def response_delete(
+        self, request: HttpRequest, obj_display: str, obj_id: Any
+    ) -> HttpResponse:
+        """Name the object in its visible form in the message of the delete."""
+        return super().response_delete(request, show_hidden(obj_display), obj_id)
+
     def message_user(
-        self,
-        request: HttpRequest,
-        message: Any,
-        level: int | str = messages.INFO,
-        extra_tags: str = "",
-        fail_silently: bool = False,
+        self, request: HttpRequest, message: Any, *args: Any, **kwargs: Any
     ) -> None:
-        """Show the message in the visible form: it names the object that was saved."""
-        super().message_user(
-            request, _shown_in(message), level, extra_tags, fail_silently
-        )
+        """Write the object that a save names in its visible form.
+
+        Only the text of the object is replaced: the words around it are
+        translated and can hold characters that are not to be escaped.
+        """
+        obj = getattr(request, "_reststroke_saved", None)
+        if obj is not None and isinstance(message, SafeData):
+            raw = escape(str(obj))
+            visible = escape(shown_label(obj))
+            if raw and raw != visible:
+                message = SafeString(message.replace(raw, visible))
+        super().message_user(request, message, *args, **kwargs)
 
     def log_addition(self, request: HttpRequest, obj: Any, message: Any) -> Any:
         """Log with the visible form of the object."""
