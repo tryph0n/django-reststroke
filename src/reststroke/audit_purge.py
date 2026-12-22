@@ -136,15 +136,18 @@ def _old_reviews(cut: datetime) -> QuerySet:
 def _old_calls(cut: datetime) -> QuerySet:
     """Return the calls that go: final or accepted, with no entry at the cut or later.
 
-    A final call is refused, expired, or forwarded with an outcome. A pending
-    call and a forwarded call with no outcome stay: the answers and the pages
+    An ended call is refused, expired, or forwarded with an outcome; an
+    accepted call goes too, because it is not sent. A pending call and a
+    forwarded call with no outcome stay: the answers and the pages
     read them. A call with no entry stays too, so the cut has no entry to
     compare with.
     """
     entries = AuditEntry.objects.filter(call=OuterRef("pk"))
-    final = Q(status__in=(CallStatus.REFUSED, CallStatus.EXPIRED, CallStatus.ACCEPTED))
-    sent = Q(status=CallStatus.FORWARDED) & ~Q(outcome="")
-    return Call.objects.filter(final | sent).filter(
+    ended_or_accepted = Q(
+        status__in=(CallStatus.REFUSED, CallStatus.EXPIRED, CallStatus.ACCEPTED)
+    )
+    with_outcome = Q(status=CallStatus.FORWARDED) & ~Q(outcome="")
+    return Call.objects.filter(ended_or_accepted | with_outcome).filter(
         Exists(entries), ~Exists(entries.filter(created_at__gte=cut))
     )
 
@@ -160,7 +163,8 @@ def _remove_calls(cut: datetime, counts: dict[str, int]) -> None:
     The entries and the decisions go before the call, because they cite it.
     A run that stops between two batches leaves no call without its entries.
 
-    ``counts`` gets the number removed, by model name, after each batch.
+    ``counts`` gets the number removed, by model name, after each batch that
+    committed: a batch that fails adds nothing.
     """
     for model in (AuditEntry, Decision, Call):
         counts[model._meta.model_name] = 0
@@ -179,16 +183,22 @@ def _remove_calls(cut: datetime, counts: dict[str, int]) -> None:
             pks = list(old.filter(pk__in=locked).values_list("pk", flat=True))
             left_out.update(set(locked) - set(pks))
             with _allow_purge():
-                for model in (AuditEntry, Decision):
-                    removed = model.objects.filter(call__in=pks).delete()[0]
-                    counts[model._meta.model_name] += removed
-                counts["call"] += Call.objects.filter(pk__in=pks).delete()[0]
+                removed = {
+                    model._meta.model_name: model.objects.filter(call__in=pks).delete()[
+                        0
+                    ]
+                    for model in (AuditEntry, Decision)
+                }
+                removed["call"] = Call.objects.filter(pk__in=pks).delete()[0]
+        for name, count in removed.items():
+            counts[name] += count
 
 
 def _remove(queryset: QuerySet, counts: dict[str, int]) -> None:
     """Delete the rows of ``queryset``, one short transaction for each batch.
 
-    ``counts`` gets the number removed, by model name, after each batch.
+    ``counts`` gets the number removed, by model name, after each batch that
+    committed: a batch that fails adds nothing.
 
     Each batch locks its rows and skips the rows that another run locks, so two
     runs never delete the same row and none waits for the other. A run that
@@ -206,7 +216,8 @@ def _remove(queryset: QuerySet, counts: dict[str, int]) -> None:
             if not batch:
                 return
             with _allow_purge():
-                counts[name] += queryset.model.objects.filter(pk__in=batch).delete()[0]
+                removed = queryset.model.objects.filter(pk__in=batch).delete()[0]
+        counts[name] += removed
 
 
 def purge_audit(
