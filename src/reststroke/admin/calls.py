@@ -133,6 +133,10 @@ class DecisionInline(admin.TabularInline):
         """Declare the link of the cited rule as read-only."""
         return [*super().get_readonly_fields(request, obj), self._cited_rule(request)]
 
+    def get_queryset(self, request: HttpRequest) -> models.QuerySet:
+        """Load the person who decided with each decision: one query for all."""
+        return super().get_queryset(request).select_related("decided_by")
+
     def has_view_permission(
         self, request: HttpRequest, obj: models.Model | None = None
     ) -> bool:
@@ -167,6 +171,12 @@ class AuditEntryInline(admin.TabularInline):
     def shown_reason_code(self, entry: AuditEntry) -> SafeString | str:
         """Return the label of the stored code of the entry."""
         return _coded_label(entry.reason_code)
+
+    def get_queryset(self, request: HttpRequest) -> models.QuerySet:
+        """Load the persons that an entry cites with the entries: one query."""
+        return (
+            super().get_queryset(request).select_related("requester", "actor", "person")
+        )
 
     def has_add_permission(
         self, request: HttpRequest, obj: models.Model | None = None
