@@ -225,8 +225,11 @@ def test_the_agent_filter_of_the_call_list_gives_each_name_in_visible_form(
     content = admin_client.get(
         reverse("admin:reststroke_call_changelist")
     ).content.decode()
-    block = content[content.index('<search id="changelist-filter"') :]
-    block = block[: block.index("</search>")]
+    found = re.search(
+        r'<(search|nav) id="changelist-filter"[^>]*>(.*?)</\1>', content, re.DOTALL
+    )
+    assert found, "no filter block"
+    block = found.group(2)
     assert "a\\u202eb" in block
     assert RAW.search(block) is None
 
