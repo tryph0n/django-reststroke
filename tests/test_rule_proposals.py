@@ -230,14 +230,81 @@ def test_no_accept_proposal_for_a_tool_marked_sends_data_out_but_refusals_stay()
     assert shape(tool) == [(REFUSE, "q", "b", 2)]
 
 
-def test_a_tool_that_needs_several_approvals_gives_none_because_its_calls_need_them():
+def test_a_tool_that_needs_several_approvals_keeps_only_its_refuse_proposals():
     tool = reviewed_tool(server="docs", name="search", arguments={}, approvals_needed=2)
     decided_call(tool, {"q": "a"}, ACCEPT)
     decided_call(tool, {"q": "a"}, ACCEPT)
     decided_call(tool, {"q": "b"}, REFUSE)
     decided_call(tool, {"q": "b"}, REFUSE)
 
+    assert shape(tool) == [(REFUSE, "q", "b", 2)]
+
+
+@pytest.mark.parametrize("effect", [ACCEPT, REFUSE])
+@pytest.mark.parametrize("several", ["at arrival", "now"])
+def test_a_call_that_needs_several_approvals_counts_for_refuse_and_not_for_accept(
+    tool, effect, several
+):
+    if several == "now":
+        rule_in_force(tool, "ask", approvals_needed=2)
+        fields = {}
+    else:
+        fields = {"approvals_needed": 2}
+    decided_call(tool, {"q": "a"}, effect, minutes=0, **fields)
+    decided_call(tool, {"q": "a"}, effect, minutes=1, **fields)
+
+    expected = [(REFUSE, "", "", 2), (REFUSE, "q", "a", 2)]
+    assert shape(tool) == (expected if effect == REFUSE else [])
+
+
+def test_an_accept_group_loses_its_calls_that_need_several_approvals_and_keeps_the_rest(
+    tool,
+):
+    decided_call(tool, {"q": "a"}, ACCEPT, approvals_needed=2)
+    decided_call(tool, {"q": "a"}, ACCEPT)
     assert shape(tool) == []
+
+    decided_call(tool, {"q": "a"}, ACCEPT)
+
+    assert shape(tool) == [(ACCEPT, "", "", 2), (ACCEPT, "q", "a", 2)]
+
+
+def several_approvals_on_x(tool, x_calls):
+    rule_in_force(tool, "ask", "q", "x", approvals_needed=2)
+
+
+def a_level_on_x(tool, x_calls):
+    rule_in_force(tool, "ask", "q", "x", level=1)
+
+
+def a_review_after_x(tool, x_calls):
+    review_at(tool, 100, known("reviewer"))
+
+
+def accepted_by_their_requester(tool, x_calls):
+    for call in x_calls:
+        on_the_own_call(call, tool)
+
+
+@pytest.mark.parametrize(
+    "leave_out",
+    [
+        several_approvals_on_x,
+        a_level_on_x,
+        a_review_after_x,
+        accepted_by_their_requester,
+    ],
+)
+def test_a_left_out_call_that_a_person_accepted_blocks_the_refuse_group_it_falls_in(
+    tool, leave_out
+):
+    x_calls = [decided_call(tool, {"q": "x"}, ACCEPT, minutes=m) for m in (0, 1)]
+    for minutes in (200, 201):
+        decided_call(tool, {"q": "y"}, REFUSE, minutes=minutes)
+
+    leave_out(tool, x_calls)
+
+    assert shape(tool) == [(REFUSE, "q", "y", 2)]
 
 
 def calls_of_two_texts(tool):

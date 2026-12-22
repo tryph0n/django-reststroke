@@ -55,11 +55,18 @@ class Proposal:
 
 @dataclass(frozen=True)
 class _Counted:
-    """A call that counts, with the effects of its decisions and its last one."""
+    """A call with the effects of its decisions and its last one.
+
+    ``counts`` is False for a call that the counting leaves out but that a
+    person accepted: it counts in no proposal and only blocks a "refuse" one.
+    ``several`` is True for a call that needs more than one approval.
+    """
 
     call: Call
     effects: frozenset[str]
     decided_at: datetime
+    counts: bool = True
+    several: bool = False
 
 
 def proposals_of(tool: Tool) -> list[Proposal]:
@@ -68,17 +75,26 @@ def proposals_of(tool: Tool) -> list[Proposal]:
     The proposals are computed now from the stored calls and decisions, and
     written nowhere: nothing that decides a call reads them. Only the decisions
     of persons count, except a decision on the call that the person made. A
-    call does not count when its level is above 0 or it needs more than one
-    approval, at its arrival or now (``requirements_now()``), when it holds an
-    acceptance by a person of values that it no longer has, or when it arrived
-    before the last review of the tool. A tool to review gives none.
+    call does not count when its level is above 0, when it holds an acceptance
+    by a person of values that it no longer has, or when it arrived before the
+    last review of the tool (a level is read at its arrival and now, with
+    ``requirements_now()``). A tool to review gives none.
+
+    A call that needs more than one approval, at its arrival or now, counts for
+    a "refuse" proposal and not for an "accept" one: the refusal of one person
+    refuses it, and a "refuse" rule wins over every other rule and passes no
+    call, whereas no "accept" rule passes such a call. So a tool that needs
+    several approvals keeps its "refuse" proposals only. A call that does not
+    count but that a person accepted still blocks the "refuse" proposal of each
+    group that it falls in, and is shown in no proposal: its values may be
+    hidden, and a rule that refuses it would go against a person.
 
     A group of counted calls, every call or those whose argument ``N`` is
     exactly the text ``V``, gives a proposal when it holds at least
     ``MINIMUM_CALLS`` calls and all their decisions have one outcome. No
     proposal comes from an argument whose name or value is not a plain text of
-    1 to 255 characters, nor a "accept" proposal for a tool that sends data out
-    or needs several approvals, nor a proposal that a rule of the tool for
+    1 to 255 characters, nor an "accept" proposal for a tool that sends data out,
+    nor a proposal that a rule of the tool for
     every requester already holds, waiting or in force, with the same effect,
     argument and text.
 
@@ -104,16 +120,18 @@ def proposals_of(tool: Tool) -> list[Proposal]:
             if _is_rule_text(name) and isinstance(value, str) and _is_rule_text(value):
                 groups[(name, value)].append(item)
     held = _held_by_rules(tool, rules)
-    accept_allowed = not tool.sends_data_out and tool.approvals_needed == 1
+    accept_allowed = not tool.sends_data_out
     proposals = []
     for (name, value), items in groups.items():
         effects = set().union(*(item.effects for item in items))
-        if len(items) < MINIMUM_CALLS or len(effects) != 1:
+        if len(effects) != 1:
             continue
         (effect,) = effects
-        if effect == Rule.Effect.ACCEPT and not accept_allowed:
-            continue
-        if (effect, name, value) in held:
+        if effect == Rule.Effect.ACCEPT:
+            if not accept_allowed:
+                continue
+            items = [item for item in items if item.counts and not item.several]
+        if len(items) < MINIMUM_CALLS or (effect, name, value) in held:
             continue
         proposals.append(_proposal(effect, name, value, items))
     proposals.sort(key=lambda p: (-len(p.calls), p.argument, p.value, p.effect))
@@ -125,15 +143,14 @@ def _is_rule_text(text: str) -> bool:
 
 
 def _counted_calls(tool: Tool, rules: list[Rule]) -> list[_Counted]:
-    """Return the calls of the tool that count, with their counted decisions."""
+    """Return the calls that count or block, with their decisions of persons."""
     review = ToolReview.objects.filter(tool=tool).order_by(*LAST_REVIEW_ORDER).first()
     decisions = (
         Decision.objects.filter(call__tool=tool, decided_by__isnull=False)
         .select_related("call")
         .order_by("call_id", "decided_at", "pk")
     )
-    if review is not None:
-        decisions = decisions.filter(call__created_at__gte=review.created_at)
+    cutoff = None if review is None else review.created_at
     by_call: dict[int, list[Decision]] = defaultdict(list)
     for decision in decisions:
         by_call[decision.call_id].append(decision)
@@ -141,32 +158,46 @@ def _counted_calls(tool: Tool, rules: list[Rule]) -> list[_Counted]:
     for decided in by_call.values():
         call = decided[0].call
         call.tool = tool
-        item = _count(call, decided, rules)
+        item = _count(call, decided, rules, cutoff)
         if item is not None:
             counted.append(item)
     return counted
 
 
-def _count(call: Call, decided: list[Decision], rules: list[Rule]) -> _Counted | None:
-    """Return the call with its counted decisions, or None when it counts for none."""
-    if call.level > 0 or call.approvals_needed > 1:
-        return None
-    fingerprint = call.compute_fingerprint()
-    if any(
-        d.outcome == Decision.Outcome.ACCEPTED and d.fingerprint != fingerprint
-        for d in decided
-    ):
-        return None
+def _count(
+    call: Call, decided: list[Decision], rules: list[Rule], cutoff: datetime | None
+) -> _Counted | None:
+    """Return the call as it counts, or as it blocks, or None when it does neither."""
     others = [d for d in decided if d.decided_by_id != call.requester_id]
-    if not others:
-        return None
-    now = requirements_now(call, rules)
-    if now.level > 0 or now.approvals > 1:
-        return None
+    fingerprint = call.compute_fingerprint()
+    left_out = (
+        call.level > 0
+        or (cutoff is not None and call.created_at < cutoff)
+        or not others
+        or any(
+            d.outcome == Decision.Outcome.ACCEPTED and d.fingerprint != fingerprint
+            for d in decided
+        )
+    )
+    several = call.approvals_needed > 1
+    if not left_out:
+        now = requirements_now(call, rules)
+        left_out = now.level > 0
+        several = several or now.approvals > 1
+    if left_out:
+        if all(d.outcome != Decision.Outcome.ACCEPTED for d in decided):
+            return None
+        return _Counted(
+            call,
+            frozenset({Rule.Effect.ACCEPT}),
+            max(d.decided_at for d in decided),
+            counts=False,
+        )
     return _Counted(
         call,
         frozenset(_EFFECT_OF_OUTCOME[d.outcome] for d in others),
         max(d.decided_at for d in others),
+        several=several,
     )
 
 
