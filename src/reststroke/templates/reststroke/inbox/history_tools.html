@@ -6,7 +6,7 @@
 <p>{% translate "The tools whose calls you may decide or whose rules you write. Open the history of a tool to see its calls and what decided them, or its rules in observation." %}</p>
 <ul>
   {% for row in rows %}
-  <li>{% if row.url %}<a href="{{ row.url }}">{{ row.name }}</a> ({% endif %}<a href="{{ row.observation_url }}">{% if row.url %}{% translate "rules in observation" %}{% else %}{{ row.name }}{% endif %}</a>{% if row.url %}){% endif %}</li>
+  <li>{% if row.url %}<a href="{{ row.url }}">{{ row.name }}</a> ({% endif %}<a href="{{ row.observation_url }}">{% if row.url %}{% translate "rules in observation" %}{% else %}{{ row.name }}{% endif %}</a>{% if row.url %}){% endif %}{% if row.proposals_url %} <a href="{{ row.proposals_url }}">{% translate "proposed rules" %}</a>{% endif %}</li>
   {% endfor %}
 </ul>
 {% include "reststroke/inbox/_pages.html" %}

@@ -1,0 +1,43 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% blocktranslate %}Proposed rules for {{ tool_name }}{% endblocktranslate %}{% endblock %}
+{% block content %}
+<h1 id="history-title">{% blocktranslate %}Proposed rules for {{ tool_name }}{% endblocktranslate %}</h1>
+<p>{% translate "Each proposal is a rule that the repeated decisions of persons on this tool could support. A proposal decides no call: it is computed now from the calls that persons decided, and nothing is stored." %}</p>
+{% if rows %}
+{% for row in rows %}
+<section aria-labelledby="proposal-{{ forloop.counter }}">
+  <h2 id="proposal-{{ forloop.counter }}">{{ row.effect }}: {% if row.argument %}{% blocktranslate with argument=row.argument value=row.value %}the calls whose argument {{ argument }} is exactly {{ value }}{% endblocktranslate %}{% else %}{% translate "every call" %}{% endif %}</h2>
+  {% if row.accepts %}
+  {% if row.argument %}
+  <p><strong>{% translate "Warning:" %}</strong> {% translate "this rule would accept every value of the other arguments." %}{% if row.varied %} {% blocktranslate with names=row.varied %}These differed among the calls: {{ names }}.{% endblocktranslate %}{% endif %}</p>
+  {% else %}
+  <p><strong>{% translate "Warning:" %}</strong> {% translate "this rule would accept every call to the tool." %}</p>
+  {% endif %}
+  {% endif %}
+  <p>{% blocktranslate count total=row.total %}{{ total }} call{% plural %}{{ total }} calls{% endblocktranslate %}{% if row.total > calls_shown %} {% blocktranslate with shown=calls_shown %}(the {{ shown }} newest are shown){% endblocktranslate %}{% endif %}</p>
+  <div class="reststroke-table-box" role="region" aria-labelledby="proposal-{{ forloop.counter }}" tabindex="0">
+  <table class="reststroke-calls">
+    <thead>
+      <tr>
+        <th>{% translate "number" %}</th>
+        <th>{% translate "decided at" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for call in row.calls %}
+      <tr>
+        <td><a href="{{ call.url }}">{{ call.number }}</a></td>
+        <td>{{ call.decided_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "No proposal yet: no decisions of persons repeat on this tool." %}</p>
+{% endif %}
+{% endblock %}

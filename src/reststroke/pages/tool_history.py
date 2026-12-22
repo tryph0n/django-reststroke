@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -11,7 +12,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
-from reststroke.models import AuditEntry, Call, RuleText, RuleVersion, Tool
+from reststroke.models import AuditEntry, Call, Rule, RuleText, RuleVersion, Tool
 from reststroke.pages.decision_view import decisions_with_persons, rule_text
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
@@ -21,17 +22,25 @@ from reststroke.pages.inbox import (
     inbox_tabs,
 )
 from reststroke.pages.reasons import reason_label
-from reststroke.rights import can_decide, can_write_rules, decision_tools, history_tools
+from reststroke.rights import (
+    can_decide,
+    can_write_rules,
+    decision_tools,
+    history_tools,
+    rule_tools,
+)
 from reststroke.rules.evaluation import (
     OBSERVED_ACCEPT,
     OBSERVED_ASK,
     OBSERVED_FAILED,
     OBSERVED_REFUSE,
 )
+from reststroke.rules.proposals import Proposal, proposals_of
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden
 
 HISTORY_TAB = "reststroke_inbox:history"
+CALLS_SHOWN = 20
 
 
 @dataclass(frozen=True)
@@ -42,11 +51,14 @@ class ListedTool:
         name: The server and the name of the tool, in their visible form.
         url: The history of the tool, "" when the reader may not decide it.
         observation_url: The observation page of the tool.
+        proposals_url: The page of the proposals of the tool, "" when the reader
+            lacks the right to decide its calls or the right to write its rules.
     """
 
     name: str
     url: str
     observation_url: str
+    proposals_url: str
 
 
 @dataclass(frozen=True)
@@ -112,6 +124,11 @@ def tool_list(request: HttpRequest) -> HttpResponse:
         .filter(pk__in=[tool.pk for tool in page])
         .values_list("pk", flat=True)
     )
+    written = set(
+        rule_tools(request.user)
+        .filter(pk__in=[tool.pk for tool in page])
+        .values_list("pk", flat=True)
+    )
     rows = [
         ListedTool(
             name=show_hidden(f"{tool.server}/{tool.name}"),
@@ -122,6 +139,11 @@ def tool_list(request: HttpRequest) -> HttpResponse:
             ),
             observation_url=reverse(
                 "reststroke_inbox:tool_observation", args=[tool.pk]
+            ),
+            proposals_url=(
+                reverse("reststroke_inbox:tool_proposals", args=[tool.pk])
+                if tool.pk in decided and tool.pk in written
+                else ""
             ),
         )
         for tool in page
@@ -266,5 +288,103 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
             "rows": rows,
             "page": page,
             "tabs": tabs,
+        },
+    )
+
+
+@dataclass(frozen=True)
+class ProposedCall:
+    """A call of a proposal on the page: its number, its link and its decision time."""
+
+    number: int
+    url: str
+    decided_at: datetime
+
+
+@dataclass(frozen=True)
+class ProposalRow:
+    """One proposal of the page of the proposals of a tool.
+
+    Attributes:
+        effect: The label of the effect, "Accept" or "Refuse".
+        argument: The argument name in its visible form, "" for every call.
+        value: The exact text of the argument in its visible form, "" for every
+            call.
+        total: The number of calls that the proposal comes from.
+        calls: The newest ``CALLS_SHOWN`` of them, newest decision first.
+        varied: The names, in their visible form, of the other arguments whose
+            value differs among the calls or is missing from some; an "accept"
+            proposal on one argument only.
+        accepts: True for an "accept" proposal, which carries a warning.
+    """
+
+    effect: str
+    argument: str
+    value: str
+    total: int
+    calls: tuple[ProposedCall, ...]
+    varied: str
+    accepts: bool
+
+
+def _proposal_row(proposal: Proposal) -> ProposalRow:
+    return ProposalRow(
+        effect=str(Rule.Effect(proposal.effect).label),
+        argument=show_hidden(proposal.argument),
+        value=show_hidden(proposal.value),
+        total=len(proposal.calls),
+        calls=tuple(
+            ProposedCall(
+                call.call_id,
+                reverse("reststroke_inbox:decision", args=[call.call_id]),
+                call.decided_at,
+            )
+            for call in proposal.calls[:CALLS_SHOWN]
+        ),
+        varied=", ".join(show_hidden(name) for name in proposal.varied),
+        accepts=proposal.effect == Rule.Effect.ACCEPT,
+    )
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
+    """List the rules that the repeated decisions of persons on a tool propose.
+
+    The page is for a person who may both decide the calls to the tool and write
+    its rules: it shows texts of real calls, and the right to write rules opens
+    no call. Any other reader, and a tool that does not exist, get the same
+    not-found response. The proposals are computed at each load
+    (``proposals_of()``) and the page writes nothing. It names no requester and
+    no person who decided. Each proposal shows its newest ``CALLS_SHOWN`` calls
+    and their total, and the queries do not grow with the number of rows.
+
+    Args:
+        request: The request of a logged-in person. ``page`` gives the page of
+            ``ROWS_PER_PAGE`` proposals, and a wrong value gives the nearest
+            page.
+        tool_id: The pk of the tool.
+    """
+    tool = Tool.objects.filter(pk=tool_id).first()
+    if (
+        tool is None
+        or not can_decide(request.user, tool)
+        or not can_write_rules(request.user, tool)
+    ):
+        return _not_found(request)
+    page = Paginator(proposals_of(tool), ROWS_PER_PAGE).get_page(
+        request.GET.get("page")
+    )
+    rows = [_proposal_row(proposal) for proposal in page]
+    tabs = inbox_tabs(request.user, HISTORY_TAB, len(decidable_calls(request.user)))
+    return render(
+        request,
+        "reststroke/inbox/history_proposals.html",
+        {
+            "tool_name": show_hidden(f"{tool.server}/{tool.name}"),
+            "rows": rows,
+            "page": page,
+            "tabs": tabs,
+            "calls_shown": CALLS_SHOWN,
         },
     )

@@ -25,6 +25,11 @@ urlpatterns = [
         tool_history.tool_observation,
         name="tool_observation",
     ),
+    path(
+        "history/<int:tool_id>/proposals/",
+        tool_history.tool_proposals,
+        name="tool_proposals",
+    ),
     path("mine/", inbox.named_list, name="mine"),
     path("team-counts/", inbox.team_counts, name="team_counts"),
     path("notifications/", inbox.notification_choices, name="notifications"),
