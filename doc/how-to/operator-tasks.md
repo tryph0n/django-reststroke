@@ -133,7 +133,7 @@ A restore takes back each change made after the backup point, and the gate keeps
 
 A run with a gate that kept its handle secret shows these effects of a restore to a point before the response to a leak:
 
-- The old key of an agent works again, and a disabled agent is active again. A key made after the backup point is refused: the gate answers HTTP 401 `unauthorized`, because reststroke does not know its hash.
+- The old key of an agent works again, and a disabled agent is active again. The end date of a key goes back to its value at the backup point too, so a key that an end date stopped after it works again. A key made after the backup point is refused: the gate answers HTTP 401 `unauthorized`, because reststroke does not know its hash.
 - A call that a new key, a disable or the removal of a requester refused after the backup point is `pending` or `accepted` again, as it was at the backup point.
 - A decision made after the backup point is gone: its call waits again.
 - A call that ran after the backup point is `pending` or `accepted` again, as it was at the backup point. When its agent comes back with the old handle, the call runs a second time: at once if it is `accepted`, or once a person accepts it again. A tool that keeps the stable identifiers of the calls that it ran drops it ([The tool drops a call that it already ran](host-advice.md#the-tool-drops-a-call-that-it-already-ran)).
