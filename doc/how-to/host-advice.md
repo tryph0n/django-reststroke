@@ -40,7 +40,7 @@ A tool of the host finds the requester in the `_meta` key `io.github.tryph0n.res
 
 ### The tool drops a call that it already ran
 
-The gate never sends a call twice, but the same call can reach a tool again: a restore of the database brings back a call that ran, and a tool server that hands the work to a queue can get it twice after its own crash. The `_meta` key `io.github.tryph0n.reststroke/call_id` of the tool call holds the stable identifier of the call: random, unique, never changed, and with no personal data. A tool keeps the identifiers that it ran, in the same transaction as its effect, and drops a call whose identifier it already holds. An agent that sends a call again makes a new call with a new identifier, so the identifier does not catch that repeat.
+The gate never sends a call twice, but the same call can reach a tool again: a restore of the database brings back a call that ran, and a tool server that hands the work to a queue can get it twice after its own crash. The `_meta` key `io.github.tryph0n.reststroke/stable_id` of the tool call holds the stable identifier of the call: random, unique, never changed, and with no personal data. A tool keeps the identifiers that it ran, in the same transaction as its effect, and drops a call whose identifier it already holds. When the effect is outside a database (an email, a payment), the tool server gives the identifier to that service as its idempotency key, or keeps the identifiers in a store that a restore of the reststroke database does not roll back. An agent that sends a call again makes a new call with a new identifier, so the identifier does not catch that repeat.
 
 ### The tool refuses a target that the requester cannot see
 

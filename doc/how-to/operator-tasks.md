@@ -136,7 +136,7 @@ A run with a gate that kept its handle secret shows these effects of a restore t
 - The old key of an agent works again, and a disabled agent is active again. A key made after the backup point is refused: the gate answers HTTP 401 `unauthorized`, because reststroke does not know its hash.
 - A call that a new key, a disable or the removal of a requester refused after the backup point is `pending` or `accepted` again, as it was at the backup point.
 - A decision made after the backup point is gone: its call waits again.
-- A call that ran after the backup point is `pending` or `accepted` again, as it was at the backup point. When its agent comes back with the old handle, the call runs a second time: at once if it is `accepted`, or once a person accepts it again.
+- A call that ran after the backup point is `pending` or `accepted` again, as it was at the backup point. When its agent comes back with the old handle, the call runs a second time: at once if it is `accepted`, or once a person accepts it again. A tool that keeps the stable identifiers of the calls that it ran drops it ([The tool drops a call that it already ran](host-advice.md#the-tool-drops-a-call-that-it-already-ran)).
 - A call made after the backup point is gone, and a new call takes its id. Once a person accepts the new call, the agent of the lost call can come back with its key and its old handle: the new call runs if its tool, arguments and requester are those of the lost call, whatever agent sent it. Else the agent gets `call_changed`, and the tool gets nothing.
 - The rules, the reviews of tools and the marks "sends data out" are as at the backup point.
 - The audit entries made after the backup point are gone.
