@@ -16,12 +16,15 @@ from gate_helpers import (
     FIELDS,
     META,
     PENDING,
+    RECORDED,
     REFUSAL,
+    STABLE_ID,
     WEB_KEY,
     YES,
     Session,
     accepted,
     agent_text,
+    assert_still_pending,
     call_gate,
     make_config,
     pending_handle,
@@ -108,10 +111,24 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
 
 
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])
-def test_a_yes_on_the_forward_without_a_requester_is_refused(stub, docs, web, moment):
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"requester": "", "stable_id": STABLE_ID},
+        {"stable_id": STABLE_ID},
+        {"requester": RECORDED},
+        {"requester": RECORDED, "stable_id": ""},
+    ],
+    ids=["empty-requester", "no-requester", "no-id", "empty-id"],
+)
+def test_a_yes_on_the_forward_without_a_requester_or_an_id_is_refused(
+    stub, docs, web, moment, given
+):
     stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted())
-    stub.set_route("POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes"})
+    stub.set_route(
+        "POST", "/calls/42/forward/", 200, {"call": "42", "answer": "yes", **given}
+    )
     session = Session(make_config(stub.url, docs, web))
 
     result = session.arrive()
@@ -119,6 +136,25 @@ def test_a_yes_on_the_forward_without_a_requester_is_refused(stub, docs, web, mo
         result = session.come_back(pending_handle(result))
 
     assert agent_text(result) == REFUSAL
+    assert tool_calls(docs, web) == []
+
+
+@pytest.mark.parametrize("moment", ["arrival", "come_back"])
+def test_a_yes_on_the_forward_with_an_id_that_is_not_a_text_gives_no_call(
+    stub, docs, web, moment
+):
+    stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
+    stub.set_route("GET", "/calls/42/", 200, accepted())
+    stub.set_route("POST", "/calls/42/forward/", 200, {**YES, "stable_id": 42})
+    session = Session(make_config(stub.url, docs, web))
+
+    result = session.arrive()
+    if moment == "arrival":
+        assert agent_text(result) == REFUSAL
+    else:
+        handle = pending_handle(result)
+        assert_still_pending(session.come_back(handle), handle)
+
     assert tool_calls(docs, web) == []
 
 

@@ -69,6 +69,7 @@ class Answer:
     reason: str = ""
     error: str = ""
     requester: str = ""
+    stable_id: str = ""
     deadline: datetime | None = None
     content: Content | None = None
 
@@ -149,6 +150,9 @@ def _read_answer(
     requester = body.get("requester", "")
     if not isinstance(requester, str):
         return _refusal(response.status_code, "bad_requester")
+    stable_id = body.get("stable_id", "")
+    if not isinstance(stable_id, str):
+        return _refusal(response.status_code, "bad_stable_id")
     deadline = None
     if answer == "pending":
         deadline = _read_deadline(body.get("deadline"))
@@ -160,6 +164,7 @@ def _read_answer(
         call=call,
         reason=reason,
         requester=requester,
+        stable_id=stable_id,
         deadline=deadline,
         content=content,
     )

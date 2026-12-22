@@ -25,8 +25,11 @@ the field name; the field ``agent_key`` is the key of the agent, which tells
 reststroke which agent calls (#190). The gate asks reststroke for the answer.
 On "yes" it asks reststroke to forward the call, and it sends the call to the
 tool only on a "yes" to that request. That "yes" carries the requester that
-reststroke recorded, and the gate gives it to the tool in the ``_meta`` key
-``REQUESTER_KEY``. No other ``_meta`` value of the agent reaches the tool.
+reststroke recorded and the stable identifier of the call, and the gate gives
+them to the tool in the ``_meta`` keys ``REQUESTER_KEY`` and ``CALL_ID_KEY``:
+a tool that keeps the identifiers that it ran drops a repeat (#601). A "yes"
+with no requester or no identifier gives the agent ``no_answer`` and the tool
+nothing. No other ``_meta`` value of the agent reaches the tool.
 When the tool answers, the gate reports the outcome to
 reststroke: "failed" for a tool error, else "succeeded" (#185). On "pending"
 the agent gets a handle and the deadline of the handle, and it comes back with
@@ -142,6 +145,8 @@ FINAL_RESULT = "complete"  # The result type of a final result (MCP 2026-07-28).
 META_PREFIX = "io.github.tryph0n.reststroke/"
 
 REQUESTER_KEY = META_PREFIX + "requester"
+
+CALL_ID_KEY = META_PREFIX + "call_id"
 
 REQUIRED_FIELDS = ("agent_key", "requester", "session_reference", "origin_reference")
 OPTIONAL_FIELDS = ("requester_message", "justification", "evidence")
@@ -704,11 +709,12 @@ class GateMiddleware(Middleware):
         if answer.answer == "yes":
             answer = await ask_forward(self.config, call_id)
         if answer.answer == "yes":
-            if not answer.requester:
+            if not answer.requester or not answer.stable_id:
                 raise _refuse(error=NO_ANSWER)
             _check_requester(call_id, str(body["requester"]), answer.requester)
             meta.clear()
             meta[REQUESTER_KEY] = answer.requester
+            meta[CALL_ID_KEY] = answer.stable_id
             try:
                 result = await call_next(context)
             except Exception as error:  # noqa: BLE001
@@ -777,11 +783,12 @@ async def _forward(
     call_id: str,
     content: Content,
     requester: str,
+    stable_id: str,
 ) -> ToolResult:
     """Send a call to its tool server, with no ``_meta`` of the agent.
 
     The ``_meta`` is ``REQUESTER_KEY``, the requester that reststroke
-    recorded, plus the keys that the link sets for itself, such as its own
+    recorded, ``CALL_ID_KEY``, the stable identifier of the call, plus the keys that the link sets for itself, such as its own
     ``progressToken``. No value of the agent passes, the trace context
     included: ``build_gate`` turns the FastMCP telemetry off, so the link takes
     no trace context from the ``reststroke-answer`` call.
@@ -799,7 +806,9 @@ async def _forward(
         async with tool_client(server) as client:
             output_schema = await _list_before_call(client, content.tool)
             result = await client.call_tool_mcp(
-                content.tool, content.arguments, meta={REQUESTER_KEY: requester}
+                content.tool,
+                content.arguments,
+                meta={REQUESTER_KEY: requester, CALL_ID_KEY: stable_id},
             )
     except Exception as error:  # noqa: BLE001
         _log_forward_failure(server.name, error)
@@ -1000,11 +1009,16 @@ def build_gate(config: GateConfig) -> FastMCP:
             # reaches its tool at most once.
             raise _still_pending(handle, opened)
         if answer.answer == "yes":
-            if not answer.requester:
+            if not answer.requester or not answer.stable_id:
                 raise _refuse(error=NO_ANSWER)
             _check_requester(opened.call_id, content.requester, answer.requester)
             return await _forward(
-                config, server, opened.call_id, content, answer.requester
+                config,
+                server,
+                opened.call_id,
+                content,
+                answer.requester,
+                answer.stable_id,
             )
         raise _refuse(reason=answer.reason)
 
