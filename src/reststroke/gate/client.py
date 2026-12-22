@@ -17,6 +17,10 @@ from reststroke.utils.codes import (
     UNKNOWN_AGENT,
     UNKNOWN_REQUESTER,
 )
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -113,51 +117,77 @@ def _read_content(body: dict[str, object]) -> Content | None:
     return None
 
 
-def _refusal(status: int | None, code: str) -> Answer:
+def _refusal(
+    status: int | None, code: str, call_id: str = "", *, is_error_type: bool = False
+) -> Answer:
+    """Log that reststroke gave no usable answer; return the refusal.
+
+    ``code`` is the code of the answer, or with ``is_error_type`` the class
+    name of the error that stopped the exchange.
+    """
     if code and not SHORT_CODE.fullmatch(code):
         code = UNSHOWN_CODE
-    logger.warning("reststroke gave no usable answer: status=%s error=%s", status, code)
+    logger.warning(
+        "reststroke gave no usable answer: status=%s error=%s",
+        status,
+        code,
+        extra=log_fields(
+            Event.NO_USABLE_ANSWER,
+            call_id=call_id or None,
+            http_status=status,
+            code=None if is_error_type else code or None,
+            error_type=code if is_error_type else None,
+        ),
+    )
     return Answer("no", error=NO_ANSWER)
 
 
 def _read_answer(
-    response: httpx2.Response, expected_status: int, with_content: bool = False
+    response: httpx2.Response,
+    expected_status: int,
+    with_content: bool = False,
+    call_id: str = "",
 ) -> Answer:
     try:
         body = response.json()
     except ValueError:
-        return _refusal(response.status_code, "invalid_json")
+        return _refusal(response.status_code, "invalid_json", call_id)
     if response.status_code != expected_status:
         code = body.get("error") if isinstance(body, dict) else None
         if (
             response.status_code in UNKNOWN_REQUESTER_STATUSES
             and code == UNKNOWN_REQUESTER
         ):
-            logger.warning("reststroke refused the call: unknown requester")
+            logger.warning(
+                "reststroke refused the call: unknown requester",
+                extra=log_fields(Event.UNKNOWN_REQUESTER, call_id=call_id or None),
+            )
             return Answer("no", reason=NOT_ALLOWED)
-        return _refusal(response.status_code, code if isinstance(code, str) else "")
+        return _refusal(
+            response.status_code, code if isinstance(code, str) else "", call_id
+        )
     if not isinstance(body, dict):
-        return _refusal(response.status_code, "not_an_object")
+        return _refusal(response.status_code, "not_an_object", call_id)
     call = body.get("call")
     answer = body.get("answer")
     if not isinstance(call, str) or answer not in ANSWERS:
-        return _refusal(response.status_code, "bad_answer")
+        return _refusal(response.status_code, "bad_answer", call_id)
     reason = ""
     if answer == "no":
         reason = body.get("reason", "")
         if not isinstance(reason, str):
-            return _refusal(response.status_code, "bad_reason")
+            return _refusal(response.status_code, "bad_reason", call_id)
     requester = body.get("requester", "")
     if not isinstance(requester, str):
-        return _refusal(response.status_code, "bad_requester")
+        return _refusal(response.status_code, "bad_requester", call_id)
     stable_id = body.get("stable_id", "")
     if not isinstance(stable_id, str):
-        return _refusal(response.status_code, "bad_stable_id")
+        return _refusal(response.status_code, "bad_stable_id", call_id)
     deadline = None
     if answer == "pending":
         deadline = _read_deadline(body.get("deadline"))
         if deadline is None:
-            return _refusal(response.status_code, "bad_deadline")
+            return _refusal(response.status_code, "bad_deadline", call_id)
     content = _read_content(body) if with_content and answer == "yes" else None
     return Answer(
         answer,
@@ -187,14 +217,15 @@ async def _exchange(
     path: str,
     expected_status: int,
     with_content: bool = False,
+    call_id: str = "",
     **options: object,
 ) -> Answer:
     try:
         response = await _send(config, method, path, **options)
-        return _read_answer(response, expected_status, with_content)
+        return _read_answer(response, expected_status, with_content, call_id)
     # Any failure, a timeout or a closed port included, is a refusal.
     except Exception as error:  # noqa: BLE001
-        return _refusal(None, type(error).__name__)
+        return _refusal(None, type(error).__name__, call_id, is_error_type=True)
 
 
 async def send_call(config: GateConfig, body: dict[str, object]) -> Answer:
@@ -215,7 +246,12 @@ async def ask_answer(config: GateConfig, call_id: str) -> Answer:
     A "yes" has its ``content`` when reststroke gives a usable one.
     """
     return await _exchange(
-        config, "GET", f"/calls/{quote(call_id, safe='')}/", 200, with_content=True
+        config,
+        "GET",
+        f"/calls/{quote(call_id, safe='')}/",
+        200,
+        with_content=True,
+        call_id=call_id,
     )
 
 
@@ -229,6 +265,7 @@ async def ask_forward(config: GateConfig, call_id: str) -> Answer:
         "POST",
         f"/calls/{quote(call_id, safe='')}/forward/",
         200,
+        call_id=call_id,
         content="{}",
         headers={"Content-Type": "application/json"},
     )
@@ -314,6 +351,7 @@ async def report_refused(config: GateConfig, server: str, code: str) -> None:
         server: The name of the tool server in the configuration.
         code: The ``code`` of the ``ToolsNotStored`` of the report.
     """
+    status = error_type = None
     try:
         response = await _send(
             config,
@@ -324,24 +362,35 @@ async def report_refused(config: GateConfig, server: str, code: str) -> None:
         )
     # Any failure, a timeout or a closed port included, is only logged.
     except Exception as error:  # noqa: BLE001
-        detail = f"error={type(error).__name__}"
+        error_type = type(error).__name__
+        detail = f"error={error_type}"
     else:
         if response.status_code == 200:
             return
-        detail = f"status={response.status_code}"
+        status = response.status_code
+        detail = f"status={status}"
     logger.warning(
         "reststroke did not take the notice of a refused tool report: server=%s %s",
         server,
         detail,
+        extra=log_fields(
+            Event.TOOL_REPORT_NOTICE_FAILED,
+            server=server,
+            http_status=status,
+            error_type=error_type,
+        ),
     )
 
 
-async def report_outcome(config: GateConfig, call_id: str, outcome: str) -> None:
+async def report_outcome(
+    config: GateConfig, call_id: str, outcome: str, *, stable_id: str
+) -> None:
     """Report the outcome of a forwarded call: ``SUCCEEDED`` or ``FAILED``.
 
     The agent already has the result of the tool, so a report that fails is
     only logged, and it is not sent again: the call gets the outcome "unknown"
-    after the delay.
+    after the delay. ``stable_id`` is not sent: it only names the call in the
+    log line of a failed report.
     """
     try:
         response = await _send(
@@ -354,12 +403,28 @@ async def report_outcome(config: GateConfig, call_id: str, outcome: str) -> None
     # Any failure, a timeout or a closed port included, is only logged.
     except Exception as error:  # noqa: BLE001
         logger.warning(
-            "reststroke did not store the outcome: error=%s", type(error).__name__
+            "reststroke did not store the outcome: error=%s",
+            type(error).__name__,
+            extra=log_fields(
+                Event.OUTCOME_NOT_STORED,
+                call_id=call_id,
+                stable_id=stable_id,
+                http_status=None,
+                error_type=type(error).__name__,
+            ),
         )
         return
     if response.status_code != 200:
         logger.warning(
-            "reststroke did not store the outcome: status=%s", response.status_code
+            "reststroke did not store the outcome: status=%s",
+            response.status_code,
+            extra=log_fields(
+                Event.OUTCOME_NOT_STORED,
+                call_id=call_id,
+                stable_id=stable_id,
+                http_status=response.status_code,
+                error_type=None,
+            ),
         )
 
 

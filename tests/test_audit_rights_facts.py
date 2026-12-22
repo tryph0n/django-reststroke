@@ -133,6 +133,31 @@ def test_a_target_function_that_fails_without_the_status_keeps_the_answer_and_th
     ]
 
 
+@visibility("fails_without_the_status")
+def test_a_target_function_that_fails_at_the_forward_names_the_call_in_its_log_line(
+    caplog,
+):
+    make_agent()
+    read_tool()
+    root = person("root", is_superuser=True)
+    call = arrive("root", "read", RECORD)
+    decide(call, root, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    caplog.clear()
+
+    forward_call(call.pk)
+
+    [record] = [r for r in caplog.records if r.name == "reststroke.rights"]
+    fields = {k: v for k, v in vars(record).items() if k.startswith("reststroke_")}
+    assert fields == {
+        "reststroke_event": "target_function_failed",
+        "reststroke_call_id": str(call.pk),
+        "reststroke_stable_id": str(call.stable_id),
+        "reststroke_tool": "docs/read",
+        "reststroke_error_type": "ProgrammingError",
+        "reststroke_code": "superuser_only_target",
+    }
+
+
 def test_a_call_made_with_only_the_right_to_decide_has_an_entry_that_says_so():
     make_agent()
     person("manager", search_tool())

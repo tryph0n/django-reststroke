@@ -6,6 +6,7 @@ from arrival_requests import arrival_answer, post_forward
 from django.core.management import call_command
 from django.db import DatabaseError, transaction
 from django.urls import reverse
+from gate_helpers import logged_fields
 from requesters import make_known
 from rules import rule_in_force
 from tools import person, search_tool
@@ -71,6 +72,31 @@ def test_each_transition_of_a_call_writes_one_line_with_identifiers_only(
     assert forward.startswith(f"call {call.pk}: accepted -> forwarded, reason=")
     for line in (arrival, decision, forward):
         assert "arguments-7f3a" not in line
+
+
+def test_the_record_of_a_transition_names_the_call_by_both_identifiers(
+    gate, tool, caplog, django_capture_on_commit_callbacks
+):
+    decider = person("decider", tool)
+    call = arrive(gate)
+    caplog.clear()
+
+    with (
+        caplog.at_level(logging.INFO, logger=LOGGER),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+
+    assert logged_fields(caplog, "call_transition") == [
+        {
+            "reststroke_event": "call_transition",
+            "reststroke_call_id": str(call.pk),
+            "reststroke_stable_id": str(call.stable_id),
+            "reststroke_old_status": "pending",
+            "reststroke_new_status": "accepted",
+            "reststroke_actor_id": decider.pk,
+        }
+    ]
 
 
 def test_a_call_that_a_rule_decides_writes_the_rule_in_its_line(gate, tool, lines):

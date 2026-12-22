@@ -18,6 +18,10 @@ from django.core.management.base import BaseCommand, CommandError
 
 from reststroke.calls.expiries import expire_calls, send_reminders
 from reststroke.calls.outcomes import give_unknown_outcomes
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +52,12 @@ class Command(BaseCommand):
         try:
             reminders = send_reminders()
         except Exception as error:
-            logger.exception("The reminder pass of expire_calls failed")
+            logger.exception(
+                "The reminder pass of expire_calls failed",
+                extra=log_fields(
+                    Event.REMINDER_PASS_FAILED, error_type=type(error).__name__
+                ),
+            )
             reminders = 0
             failure = error
         self.stdout.write(

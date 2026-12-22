@@ -8,8 +8,10 @@ from gate_helpers import (
     DOCS_KEY,
     FORWARD_FAILED,
     META,
+    STABLE_ID,
     YES,
     agent_text,
+    logged_fields,
     make_config,
     reach_tool,
     reports_to,
@@ -41,6 +43,15 @@ def test_a_tool_server_that_hangs_past_its_limit_fails_the_forward_once(
         for record in caplog.records
         if record.getMessage().startswith("forward to tool server")
     ] == ["forward to tool server docs failed: TimeoutError"]
+    assert logged_fields(caplog, "forward_failed") == [
+        {
+            "reststroke_event": "forward_failed",
+            "reststroke_call_id": "42",
+            "reststroke_stable_id": STABLE_ID,
+            "reststroke_server": "docs",
+            "reststroke_error_type": "TimeoutError",
+        }
+    ]
     assert [call["tool"] for call in docs.calls] == ["slow"]
     assert reports_to(stub) == []
 

@@ -58,6 +58,10 @@ from reststroke.utils.days import day_of, start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 from reststroke.utils.text import has_unstorable, visible, visible_text
 
 # The name that Public API publishes, kept when the module moves.
@@ -267,7 +271,10 @@ def _agent_of_key(agent_key: str) -> Agent:
     """
     agent = find_agent(agent_key)
     if agent is None:
-        logger.warning("arrival refused: no agent has the key of the call")
+        logger.warning(
+            "arrival refused: no agent has the key of the call",
+            extra=log_fields(Event.ARRIVAL_NO_AGENT),
+        )
         raise ArrivalError(UNKNOWN_AGENT)
     return agent
 

@@ -17,6 +17,10 @@ from reststroke.statuses import (
     CallStatus,
 )
 from reststroke.utils.fingerprint import compute_fingerprint
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 logger = logging.getLogger("reststroke.transitions")
 
@@ -389,4 +393,15 @@ class AuditEntry(_AppendOnlyModel):
             self.actor_id or "-",
             self.rule or "-",
             self.rule_version if self.rule_version is not None else "-",
+            extra=log_fields(
+                Event.CALL_TRANSITION,
+                call_id=str(self.call_id),
+                stable_id=str(self.call.stable_id),
+                old_status=self.old_status or None,
+                new_status=str(self.new_status),
+                code=self.reason_code or None,
+                actor_id=self.actor_id,
+                rule=self.rule or None,
+                rule_version=self.rule_version,
+            ),
         )
