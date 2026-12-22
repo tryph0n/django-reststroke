@@ -179,29 +179,21 @@ def test_a_result_that_breaks_its_output_schema_reaches_the_agent(
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
 @pytest.mark.parametrize("agent", AGENTS)
-@pytest.mark.parametrize(
-    ("tool", "arguments", "outcome", "is_error", "shown"),
-    [
-        ("docs_search", ARGUMENTS, "succeeded", False, "found été on docs"),
-        ("docs_fail", {}, "failed", True, "tool-error-7f3a"),
-    ],
-    ids=["result", "tool-error"],
-)
-def test_a_result_and_a_tool_error_reach_the_agent_with_one_outcome(
-    stub, docs, web, link, agent, path, tool, arguments, outcome, is_error, shown
+def test_a_result_reaches_the_agent_with_one_outcome(
+    stub, docs, web, link, agent, path
 ):
     result = reach_tool(
         stub,
         make_config(stub.url, docs, web, revision=link),
         agent,
         path,
-        tool,
-        arguments,
+        "docs_search",
+        ARGUMENTS,
     )
 
-    assert result.is_error == is_error
-    assert texts(result) == [shown]
-    assert [report["body"]["outcome"] for report in reports_to(stub)] == [outcome]
+    assert not result.is_error
+    assert texts(result) == ["found été on docs"]
+    assert [report["body"]["outcome"] for report in reports_to(stub)] == ["succeeded"]
     assert len(docs.calls) == 1
 
 

@@ -341,6 +341,38 @@ MARKED_SCHEMA = {
     "type": "object",
     "properties": {"region": {"type": "string", "x-mcp-header": "Region"}},
 }
+REF_SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "item": {"$ref": "#/$defs/item"},
+        "remote": {"$ref": "https://example.com/schemas/remote.json"},
+    },
+    "$defs": {
+        "item": {"type": "object", "properties": {"id": {"type": "integer"}}},
+        "unused": {"type": "string"},
+    },
+}
+ANY_SCHEMA = {
+    "anyOf": [
+        {"type": "object", "properties": {"n": {"type": "string"}}},
+        {"type": "array"},
+    ]
+}
+RICH_CONTENT = [
+    {"type": "text", "text": "first-7f3a"},
+    {"type": "text", "text": "second-7f3a"},
+    {"type": "image", "data": "aGk=", "mimeType": "image/png"},
+    {"type": "audio", "data": "aGk=", "mimeType": "audio/wav"},
+    {
+        "type": "resource",
+        "resource": {"uri": "file:///r.txt", "mimeType": "text/plain", "text": "r"},
+    },
+]
+RESULT_META = {
+    "com.example/trace": "trace-7f3a",
+    "io.modelcontextprotocol/serverInfo": {"name": "the-tool-server", "version": "9"},
+}
 SECOND_PAGE = "page-2"
 LOG_TEXT = "log-text-7f3a"
 STRUCTURED_SCHEMA = {
@@ -364,7 +396,15 @@ class RawToolServer:
     (a stream with a log message, then the result) and ``marked`` (on the
     second page of the list; its argument ``region`` has the mark
     ``x-mcp-header``, and on a 2026-07-28 link a call without the matching
-    ``Mcp-Param-Region`` header is refused).
+    ``Mcp-Param-Region`` header is refused), ``refs`` (input and output schemas
+    with a local ``$ref``, a ``$ref`` to a URL and an unused ``$defs``),
+    ``rich_error`` (a tool error with two texts, an image, an audio, a resource,
+    a structured content and a ``_meta``), ``empty_error`` (a tool error with no
+    content), ``with_meta`` (a result with a structured content and a ``_meta``
+    that names the tool server), ``list_result`` (a result whose structured
+    content is a list), ``null_result`` (a result whose structured content is
+    null) and ``any_shape`` (an output schema that is not an object, and a
+    result that is one).
 
     ``speaks`` lists the revisions that the server answers; a request of another
     revision gets HTTP 400 with an empty body, or, with ``names_other``, the error
@@ -508,6 +548,15 @@ class RawToolServer:
                 for tool in tools:
                     if tool["name"] == "structured":
                         tool["outputSchema"] = STRUCTURED_SCHEMA
+                    if tool["name"] == "any_shape":
+                        tool["outputSchema"] = ANY_SCHEMA
+                    if tool["name"] == "refs":
+                        tool["inputSchema"] = REF_SCHEMA
+                        tool["outputSchema"] = REF_SCHEMA
+                # A 2025-11-25 client refuses a list with an output schema that is
+                # not an object, so only a 2026-07-28 link lists such a tool.
+                if not modern:
+                    tools = [tool for tool in tools if tool["name"] != "any_shape"]
                 tools = [tool for tool in tools if tool["name"] not in raw.hidden]
                 self.result(message, {"tools": tools, **page, **final})
 
@@ -581,6 +630,35 @@ class RawToolServer:
                         self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
                     self.wfile.flush()
                     self.close_connection = True
+                elif name == "rich_error":
+                    self.result(
+                        message,
+                        {
+                            "content": RICH_CONTENT,
+                            "structuredContent": {"n": 1},
+                            "isError": True,
+                            "_meta": RESULT_META,
+                            **final,
+                        },
+                    )
+                elif name == "empty_error":
+                    self.result(message, {"content": [], "isError": True, **final})
+                elif name == "with_meta":
+                    self.result(
+                        message,
+                        {**text, "structuredContent": {"n": 1}, "_meta": RESULT_META}
+                        | final,
+                    )
+                elif name == "any_shape":
+                    self.result(
+                        message, {**text, "structuredContent": {"n": "x"}, **final}
+                    )
+                elif name == "null_result":
+                    self.result(message, {**text, "structuredContent": None, **final})
+                elif name == "list_result":
+                    self.result(
+                        message, {**text, "structuredContent": [1, "a"], **final}
+                    )
                 elif name == "structured":
                     self.result(
                         message, {**text, "structuredContent": {"n": "x"}, **final}
@@ -614,6 +692,13 @@ RAW_TOOLS = (
     "drop",
     "sse_drop",
     "structured",
+    "refs",
+    "rich_error",
+    "empty_error",
+    "with_meta",
+    "list_result",
+    "null_result",
+    "any_shape",
     "redirect",
     "notify",
     "log",

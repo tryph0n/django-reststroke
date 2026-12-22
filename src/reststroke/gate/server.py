@@ -79,10 +79,17 @@ from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError, ToolError
 from fastmcp.server import create_proxy
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
-from fastmcp.server.providers.proxy import ProxyClient
-from fastmcp.tools.base import Tool, ToolResult
+
+# Private on purpose: the proxy filters the _meta of a result at the arrival,
+# and this one filter serves both paths. The test of the come-back _meta fails if
+# FastMCP changes it. ``_as_sent`` relies on its default identity "proxy", as
+# ``create_proxy`` does.
+from fastmcp.server.providers.proxy import ProxyClient, _forwardable_server_meta
+from fastmcp.tools.base import RawStructuredToolResult, Tool, ToolResult
+from fastmcp.utilities.json_schema import is_object_schema
 from mcp.server.context import ServerRequestContext
 from mcp.types import (
+    CallToolResult,
     DiscoverResult,
     InitializeResult,
     ServerCapabilities,
@@ -154,7 +161,6 @@ CALL_EXPIRED = "call_expired"
 UNKNOWN_HANDLE = "unknown_handle"
 # What reststroke gives for an accepted call is not what the handle covers.
 CALL_CHANGED = "call_changed"
-TOOL_ERROR_TEXT = "The tool returned an error."
 PENDING_NEXT = (
     f"Call {ANSWER_TOOL} with this handle later, before the deadline, to learn "
     "if a person accepted the call."
@@ -240,7 +246,7 @@ class _TimeLimited:
 
     An operation is the connect and then the list of the tools, or the connect
     and then the call; at the come back on a 2026-07-28 link it is the connect,
-    the list of all the pages (``_list_for_headers``) and the call. It ends at
+    the list of all the pages (``_list_before_call``) and the call. It ends at
     ``time_limit`` seconds from the start of the connect, with a
     ``TimeoutError``; with ``None`` nothing changes. This is the
     one place that bounds every operation toward a tool server, the lists that
@@ -728,8 +734,10 @@ def _check_requester(call_id: str, checked: str, given: str) -> None:
         raise _refuse(error=CALL_CHANGED)
 
 
-async def _list_for_headers(client: ToolProxyClient) -> None:
-    """List all the pages of the tools, on a 2026-07-28 link only.
+async def _list_before_call(client: ToolProxyClient, tool: str) -> dict | None:
+    """List the tools before a come-back call, on a 2026-07-28 link only.
+
+    It reads all the pages and returns the output schema of the called tool.
 
     The library builds the ``Mcp-Param-*`` header of a marked argument
     (``x-mcp-header``) from the list that the same client read before the call,
@@ -737,9 +745,15 @@ async def _list_for_headers(client: ToolProxyClient) -> None:
     so it takes one on the connection of the call, inside the same time limit.
     The list goes to no one and reports nothing to reststroke. A tool that is
     not in it still gets its call, because a person accepted that call.
+
+    Return the output schema of ``tool`` from that list, for ``_as_sent``; None
+    when the tool has none, is not in the list, or the link is 2025-11-25, which
+    takes no list.
     """
-    if client.protocol_version == MODERN_REVISION:
-        await client.list_tools(cache_mode="bypass")
+    if client.protocol_version != MODERN_REVISION:
+        return None
+    listed = await client.list_tools(cache_mode="bypass")
+    return next((t.output_schema for t in listed if t.name == tool), None)
 
 
 async def _forward(
@@ -757,17 +771,18 @@ async def _forward(
     included: ``build_gate`` turns the FastMCP telemetry off, so the link takes
     no trace context from the ``reststroke-answer`` call.
 
-    When the tool answers, the outcome goes to reststroke. A tool error reaches
-    the agent with the text of the tool. A forward that gives no result gives a
-    fixed refusal, with no error text: it may carry the URL of the tool server.
-    It reports no outcome, because the call may have run or not. The call is
-    never forwarded again. The end of the ``time_limit`` of the tool server, a
-    list before the call (``_list_for_headers``) that fails, and a result that is
-    not final, are such failures.
+    When the tool answers, the outcome goes to reststroke. The result reaches
+    the agent as the tool sent it, a tool error included (``_as_sent``). A
+    forward that gives no result gives a fixed refusal, with no error text: it
+    may carry the URL of the tool server. It reports no outcome, because the
+    call may have run or not. The call is never forwarded again. The end of the
+    ``time_limit`` of the tool server, a list before the call
+    (``_list_before_call``) that fails, and a result that is not final, are
+    such failures.
     """
     try:
         async with tool_client(server) as client:
-            await _list_for_headers(client)
+            output_schema = await _list_before_call(client, content.tool)
             result = await client.call_tool_mcp(
                 content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )
@@ -775,11 +790,41 @@ async def _forward(
         _log_forward_failure(server.name, error)
         raise _refuse(error=FORWARD_FAILED) from None
     await report_outcome(config, call_id, FAILED if result.is_error else SUCCEEDED)
-    if result.is_error:
-        text = "".join(block.text for block in result.content if hasattr(block, "text"))
-        raise ToolError(text or TOOL_ERROR_TEXT)
+    return _as_sent(result, output_schema)
+
+
+def _as_sent(result: CallToolResult, output_schema: dict | None) -> ToolResult:
+    """Return the result of a tool as the proxy gives it at the arrival.
+
+    This follows ``ProxyTool.run`` of FastMCP 4.2.11, so the two paths differ
+    only by the wait for a person. Each content block, the structured content,
+    the error flag and the ``_meta`` pass. The ``_meta`` goes through the
+    filter of the proxy: it drops the keys of the link and the ``serverInfo`` of
+    the tool server, and the gate then stamps its own. ``RawStructuredToolResult``
+    takes the structured content when the result has the field and the value is
+    not an object, or the tool has an output schema that is not an object
+    (``output_schema``, from the list of the link). It is used only then,
+    because ``ToolResult`` refuses a value that is not an object and
+    ``RawStructuredToolResult`` puts a value under ``result`` toward an agent of
+    2025-11-25, an object included.
+    """
+    meta = _forwardable_server_meta(result.meta) or None
+    structured = result.structured_content
+    if "structured_content" in result.model_fields_set and (
+        not isinstance(structured, dict)
+        or (output_schema is not None and not is_object_schema(output_schema))
+    ):
+        return RawStructuredToolResult(
+            content=result.content,
+            structured_content=structured,
+            meta=meta,
+            is_error=result.is_error,
+        )
     return ToolResult(
-        content=result.content, structured_content=result.structured_content
+        content=result.content,
+        structured_content=structured,
+        meta=meta,
+        is_error=result.is_error,
     )
 
 
@@ -813,6 +858,7 @@ def build_gate(config: GateConfig) -> FastMCP:
         "reststroke-gate",
         version=version("django-reststroke"),
         auth=sign_in_provider(sign_in) if sign_in else None,
+        dereference_schemas=False,
     )
     install_entrance(gate)
     gate.add_middleware(AnnouncementMiddleware())
@@ -825,6 +871,10 @@ def build_gate(config: GateConfig) -> FastMCP:
             # report and the tool server stays closed (#291); the default turns
             # it into an empty list, which reststroke stores.
             provider_error_strategy="raise",
+            # The agent gets each definition as the tool server serves it, the
+            # one that reststroke stores. The default replaces a $ref by its
+            # content and drops $defs, for the gate and for each proxy.
+            dereference_schemas=False,
         )
         proxy.add_middleware(GateMiddleware(server, config, proxy))
         gate.mount(proxy, namespace=server.name)
