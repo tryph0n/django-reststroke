@@ -77,8 +77,9 @@ with ``server '<name>': 'mcp_revision' must be one of ...``. A tool server
 that agrees on another revision, an older one such as 2025-06-18 or 2024-11-05
 included, is refused: the gate closes the connection, with no fallback to what
 the server offers. A wrong revision gives an empty tool list for that server
-and one log line for each list (see ``GateMiddleware.on_list_tools``); on a
-call, the agent gets ``forward_failed`` and the tool server gets no call. The key sets what the gate speaks
+and one log line for each list (see ``GateMiddleware.on_list_tools``), and a
+call gives the agent ``Unknown tool``, or ``forward_failed`` when an earlier
+list passed; the tool server gets no call. The key sets what the gate speaks
 toward a tool server only: the revisions that an agent may speak do not change.
 ``tool_time_limit`` is the limit in seconds of each operation toward that tool
 server (the connect and then a list of its tools, also the one
