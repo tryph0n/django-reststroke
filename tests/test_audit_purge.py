@@ -47,26 +47,37 @@ def test_a_wrong_retention_removes_nothing_and_raises(retention, world):
 
 
 @pytest.mark.parametrize(
-    "arguments",
-    [
-        [],
-        ["--retention-days=abc"],
-        ["--retention-days=99999999999"],
-    ],
-    ids=["missing", "text", "too-large"],
+    "value",
+    [None, True, "7", -1, 99999999999],
+    ids=["none", "boolean", "text", "negative", "too-large"],
 )
-def test_the_command_ends_with_an_error_and_removes_nothing(arguments, world):
+def test_the_command_ends_with_an_error_naming_the_setting_and_removes_nothing(
+    value, world, settings
+):
+    settings.RESTSTROKE_AUDIT_RETENTION_DAYS = value
     row = plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
-    with pytest.raises(CommandError):
-        call_command("purge_audit", *arguments, stdout=StringIO())
+    with pytest.raises(CommandError, match="RESTSTROKE_AUDIT_RETENTION_DAYS"):
+        call_command("purge_audit", stdout=StringIO())
     assert pks(ToolMarkEntry) == {row.pk}
 
 
-def test_the_command_writes_the_count_of_each_model(world):
+def test_the_command_with_the_setting_unset_ends_with_an_error_and_removes_nothing(
+    world, settings
+):
+    row = plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
+    with pytest.raises(
+        CommandError, match="RESTSTROKE_AUDIT_RETENTION_DAYS is required"
+    ):
+        call_command("purge_audit", stdout=StringIO())
+    assert pks(ToolMarkEntry) == {row.pk}
+
+
+def test_the_command_writes_the_count_of_each_model(world, settings):
+    settings.RESTSTROKE_AUDIT_RETENTION_DAYS = 0
     plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
     plain_row("toolmarkentry", MIDNIGHT - timedelta(days=501), world)
     out = StringIO()
-    call_command("purge_audit", "--retention-days=0", stdout=out)
+    call_command("purge_audit", stdout=out)
     line = out.getvalue().strip()
     assert line.startswith("Removed records: ")
     assert "toolmarkentry: 2" in line
@@ -74,14 +85,17 @@ def test_the_command_writes_the_count_of_each_model(world):
     assert len(line.split(", ")) == len(PLAIN) + 5
 
 
-def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(world, monkeypatch):
+def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(
+    world, monkeypatch, settings
+):
+    settings.RESTSTROKE_AUDIT_RETENTION_DAYS = 0
     for _ in range(5):
         plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
     monkeypatch.setattr(audit, "BATCH_SIZE", 2)
     stop_on_second_batch(monkeypatch, after_deletes=True)
     out = StringIO()
     with pytest.raises(RuntimeError):
-        call_command("purge_audit", "--retention-days=0", stdout=out)
+        call_command("purge_audit", stdout=out)
     assert out.getvalue().strip() == (
         "Removed records: auditentry: 0, decision: 0, call: 0, toolmarkentry: 2"
     )

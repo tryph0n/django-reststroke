@@ -1,9 +1,12 @@
 """The command that removes the old audit records (#559).
 
 The host runs it from cron, as it runs ``expire_calls``: reststroke never runs
-it by itself. ``--retention-days`` is required and has no default, because the
-controller of the data chooses the duration. A missing or invalid value removes
-nothing and ends with an error. The command writes one line,
+it by itself. The retention is the setting ``RESTSTROKE_AUDIT_RETENTION_DAYS``,
+a whole number of days, 0 or more. It has no default, because the controller of
+the data chooses the duration, and a project that does not set it still starts.
+A run with the setting unset or invalid (a boolean, a text, a negative number or
+a number too large for a date) removes nothing and ends with an error that names
+the setting. The command takes no argument. The command writes one line,
 ``Removed records: <model>: <n>, ...``, with the models in run order
 (``auditentry``, ``decision``, ``call``, ``toolmarkentry``,
 ``toolapprovalsentry``, ``ruleactivation``, ``ruleremoval``,
@@ -13,48 +16,34 @@ run that fails writes the counts of the batches that committed only. See
 ``reststroke.audit_purge`` for the cut and for the records that stay.
 """
 
-import re
-from argparse import ArgumentParser
-
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from reststroke.audit_purge import InvalidRetention, purge_audit
 
+SETTING = "RESTSTROKE_AUDIT_RETENTION_DAYS"
+
 
 class Command(BaseCommand):
-    """Remove the audit records older than the retention that the host gives."""
+    """Remove the audit records older than the retention that the host sets."""
 
     help = (
         "Remove the audit records from before midnight (TIME_ZONE) that many "
         "days before today, and write the number removed for each model. "
-        "--retention-days is required and has no default."
+        "The retention is the setting RESTSTROKE_AUDIT_RETENTION_DAYS, which "
+        "has no default."
     )
-
-    def add_arguments(self, parser: ArgumentParser) -> None:
-        """Add ``--retention-days``, read by ``handle()`` as text or a number."""
-        parser.add_argument(
-            "--retention-days",
-            default=None,
-            help="Whole number of days to keep, 0 or more.",
-        )
 
     def handle(self, *args: object, **options: object) -> None:
         """Purge, then write one line: the number removed for each model."""
-        retention = options["retention_days"]
-        if retention is None:
-            raise CommandError("--retention-days is required: nothing was removed.")
-        if isinstance(retention, str):
-            if not re.fullmatch(r"[0-9]+", retention):
-                raise CommandError(
-                    "--retention-days must be a whole number of days: "
-                    "nothing was removed."
-                )
-            retention = int(retention)
+        if not hasattr(settings, SETTING):
+            raise CommandError(f"{SETTING} is required: nothing was removed.")
+        retention = getattr(settings, SETTING)
         counts: dict[str, int] = {}
         try:
             purge_audit(retention, counts=counts)
         except InvalidRetention as error:
-            raise CommandError(f"{error} Nothing was removed.") from error
+            raise CommandError(f"{SETTING}: {error} Nothing was removed.") from error
         finally:
             if counts:
                 self._write_counts(counts)
