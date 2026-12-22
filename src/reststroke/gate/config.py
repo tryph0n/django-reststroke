@@ -87,8 +87,13 @@ that the gate runs to find a called tool, or the connect and then the call; at
 the come back on a 2026-07-28 link, the connect, the list of all the pages of
 its tools, which the call needs for a marked argument, and the call), a finite
 number above 0 with the same bad values as ``time_limit``; a bad value stops the
-gate at start. With none, the defaults of FastMCP apply (30 s to connect, 300 s
-to read), so that a long tool call is not cut by a new default. At the end of
+gate at start. With none, nothing bounds the time of a call toward that server.
+The defaults of FastMCP stay (30 s to connect, 300 s to read), so that a long
+tool call is not cut, but the 300 s bound each wait for data, not the call: a
+tool server that sends an event at least once every 300 s keeps the call and its
+agent waiting with no end, and so does one that ends its stream after an event,
+because the MCP library opens the stream again each time. Set a
+``tool_time_limit`` for a server that must not hold a call. At the end of
 the limit during a forward (the list before the call included), the agent gets
 ``forward_failed``, the gate reports no outcome and does not send the call
 again, because the call may have run (at the end of the limit during that list,
@@ -165,7 +170,32 @@ or key 'signin'``. The table ``[sign_in]`` is optional, so the gate cannot tell
 a file with no sign-in from a misspelt table, and a gate that started in key
 mode by mistake would refuse each agent program only at its first request.
 The message holds the name, never a value. A new key of the config needs its
-name in ``TOP_LEVEL_NAMES`` or ``SIGN_IN_NAMES``.
+name in ``TOP_LEVEL_NAMES``, ``SIGN_IN_NAMES`` or ``SERVER_NAMES``.
+
+A table ``[servers.<name>]`` follows the same rule: a key other than ``url``,
+``key_file``, ``mcp_revision`` and ``tool_time_limit`` stops the gate at start
+with ``gate not started: config: server 'docs': unknown table or key
+'time_limit'``, so that a ``time_limit`` typed there (it is the limit toward
+reststroke, not toward a tool server) does not pass unseen. The message holds
+the key and the server, never a value, because a value typed under a wrong name
+can be a secret.
+
+The name of a server starts each tool name that the agent sees
+(``<server>_<tool>``), and MCP allows in a tool name only ASCII letters, digits,
+``_``, ``-`` and ``.``, from 1 to 128 characters. So the name of a server has 1
+to 126 characters of these kinds (the ``_`` and one character of the tool
+follow), else the gate stops at start with a message that names the server and
+the allowed characters. A full name over 128 characters can still reach the
+agent, because the gate learns the tool names only at the list.
+
+The ``url`` of a server is an absolute ``http`` or ``https`` URL with a host,
+else the gate stops at start with a message that names the server and the key.
+It holds no user and no password (``user:password@host``),
+or the gate stops at start with a message that names the server and the key,
+never the value, because the value holds the password. The HTTP client would send
+them as ``Authorization: Basic``, in place of the tool key as ``Authorization:
+Bearer``, so a tool server that checks its key would refuse each request, and
+the log would show the password. A ``url`` with neither starts the gate as before.
 
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
@@ -181,7 +211,7 @@ import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from reststroke.gate.revisions import LINK_REVISIONS, SESSION_REVISION
 
@@ -194,6 +224,20 @@ MCP_SUFFIX = "/mcp"
 TIME_LIMIT_MESSAGE = "config: 'time_limit' must be a finite positive number of seconds"
 TOOL_TIME_LIMIT_MESSAGE = (
     "{where}: 'tool_time_limit' must be a finite positive number of seconds"
+)
+# The name of a tool server: the agent sees each tool as "<server>_<tool>", and MCP
+# allows 1 to 128 characters of these kinds in a tool name. 126 leaves room for the
+# "_" and one character of the tool.
+SERVER_NAME = re.compile(r"[A-Za-z0-9_.-]{1,126}")
+SERVER_NAME_MESSAGE = (
+    "config: server {name!r}: the name must have 1 to 126 characters, only ASCII "
+    "letters, digits, '_', '-' and '.', because the agent sees each tool as "
+    "<server>_<tool>"
+)
+SERVER_URL_MESSAGE = "{where}: 'url' must be an absolute http or https URL with a host"
+URL_CREDENTIALS_MESSAGE = (
+    "{where}: 'url' must hold no user and no password: the HTTP client would "
+    "send them as 'Authorization: Basic' in place of the tool key of 'key_file'"
 )
 MCP_REVISION_MESSAGE = "{where}: 'mcp_revision' must be one of {revisions}"
 
@@ -228,6 +272,7 @@ TOP_LEVEL_NAMES = frozenset(
         "logging",
     }
 )
+SERVER_NAMES = frozenset({"url", "key_file", "mcp_revision", "tool_time_limit"})
 SIGN_IN_NAMES = frozenset(
     {
         "issuer",
@@ -374,19 +419,31 @@ def _require(table: dict[str, object], name: str, kind: type, where: str) -> obj
     return value
 
 
-def _url(table: dict[str, object], name: str) -> str:
-    value = str(_require(table, name, str, "config: [sign_in]"))
-    message = (
-        f"config: [sign_in]: {name!r} must be an absolute http or https URL "
-        "with a host and no fragment"
-    )
+def _http_url(value: str, message: str) -> SplitResult:
+    """Return ``value`` split, or raise ``ConfigError(message)``.
+
+    A good value is an absolute ``http`` or ``https`` URL with a host and a
+    port that parses. ``message`` never holds the value.
+    """
     try:
         parts = urlsplit(value)
         host = parts.hostname
         _ = parts.port
     except ValueError:
         raise ConfigError(message) from None
-    if parts.scheme not in ("http", "https") or not host or "#" in value:
+    if parts.scheme not in ("http", "https") or not host:
+        raise ConfigError(message)
+    return parts
+
+
+def _url(table: dict[str, object], name: str) -> str:
+    value = str(_require(table, name, str, "config: [sign_in]"))
+    message = (
+        f"config: [sign_in]: {name!r} must be an absolute http or https URL "
+        "with a host and no fragment"
+    )
+    _http_url(value, message)
+    if "#" in value:
         raise ConfigError(message)
     return value
 
@@ -529,9 +586,15 @@ def load_config(path: str | Path) -> GateConfig:
     servers = []
     for name, table in tables.items():
         where = f"server {name!r}"
+        if not SERVER_NAME.fullmatch(name):
+            raise ConfigError(SERVER_NAME_MESSAGE.format(name=name))
         if not isinstance(table, dict):
             raise ConfigError(f"{where}: must be a table")
-        url = _require(table, "url", str, where)
+        _reject_unknown(table, SERVER_NAMES, f"{where}: ")
+        url = str(_require(table, "url", str, where))
+        parts = _http_url(url, SERVER_URL_MESSAGE.format(where=where))
+        if "@" in parts.netloc:
+            raise ConfigError(URL_CREDENTIALS_MESSAGE.format(where=where))
         key_file = _require(table, "key_file", str, where)
         key = read_key(config_path.parent / str(key_file))
         tool_time_limit = None
@@ -543,7 +606,7 @@ def load_config(path: str | Path) -> GateConfig:
         servers.append(
             ToolServer(
                 name=name,
-                url=str(url),
+                url=url,
                 key=key,
                 time_limit=tool_time_limit,
                 mcp_revision=mcp_revision,

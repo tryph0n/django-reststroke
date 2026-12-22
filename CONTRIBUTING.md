@@ -35,7 +35,7 @@ uv sync --locked --all-extras
 
 Output: `Installed <n> packages in <time>`, then `+ <package>==<version>` lines.
 
-This installs the package, the extra `gate` and the group `dev` (which holds `demo`, `lint` and the test tool Hypothesis). It removes from `.venv` the packages of the other groups (`docs`, `release`, `hooks`, `spikes`, `example`), because `uv sync` is exact: it removes each package that it does not select. A command that needs one of these groups installs it again with `uv run --locked --only-group <group>` (`uv run --locked --group spikes` for the spikes, `uv run --locked --extra gate --group example` for the LangGraph example, which also needs `fastmcp` from the extra `gate`), because `uv run` adds packages and removes none. The commands of sections 8 and 10 and the local hooks (`.pre-commit-config.yaml`) already do so.
+This installs the package, the extra `gate` and the group `dev` (which holds `demo`, `lint` and the test tool Hypothesis). It removes from `.venv` the packages of the other groups (`docs`, `release`, `hooks`, `spikes`, `example`). `uv sync` is exact: it removes each package that it does not select. It keeps prek, which the installed git hooks call, because prek is in `dev`; the group `hooks` holds only `actionlint-py` and `shellcheck-py`. A command that needs one of these groups installs it again with `uv run --locked --only-group <group>` (`uv run --locked --group spikes` for the spikes, `uv run --locked --extra gate --group example` for the LangGraph example, which also needs `fastmcp` from the extra `gate`), because `uv run` adds packages and removes none. The commands of sections 8 and 10 and the local hooks (`.pre-commit-config.yaml`) already do so.
 
 ## 4. Create `.env`
 

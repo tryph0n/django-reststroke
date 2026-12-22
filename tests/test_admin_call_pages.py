@@ -6,7 +6,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from tools import person, staff
 
-from reststroke.models import Agent, AgentSession, Call, Decision
+from reststroke.models import Agent, AgentSession, AuditEntry, Call, Decision
 
 pytestmark = pytest.mark.django_db
 
@@ -250,3 +250,29 @@ def test_the_breadcrumbs_of_each_call_page_load_the_sheet_that_styles_them(
     assert '<ol class="breadcrumbs reststroke-breadcrumbs">' in content
     assert re.search(r'<body class="[^"]*\breststroke-admin\b', content)
     assert 'href="/static/reststroke/reststroke.css"' in content
+
+
+def test_the_number_of_queries_of_a_call_page_does_not_grow_with_its_rows(
+    admin_client,
+):
+    call = make_call()
+    url = pages(call)[1]
+    admin_client.get(url)
+    counts = []
+    for rows in (1, 5):
+        for n in range(rows):
+            user = person(f"cell-{rows}-{n}")
+            Decision.objects.create(
+                call=call, outcome=Decision.Outcome.REFUSED, decided_by=user
+            )
+            AuditEntry.objects.create(
+                call=call,
+                new_status="refused",
+                actor=user,
+                person=user,
+                requester=user,
+            )
+        with CaptureQueriesContext(connection) as queries:
+            admin_client.get(url)
+        counts.append(len(queries))
+    assert counts[0] == counts[1]

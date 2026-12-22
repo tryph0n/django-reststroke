@@ -22,6 +22,7 @@ from reststroke.rules.evaluation import (
     SEVERAL_APPROVALS,
     TOOL_TO_REVIEW,
     Requirements,
+    RuleSource,
 )
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.statuses import CallStatus
@@ -531,6 +532,28 @@ def level_text(level: int, rule: str, version: int | None) -> str:
     }
 
 
+def approvals_source_text(source: RuleSource | None) -> str:
+    """Return what set a number of approvals: its rule with version, or the tool.
+
+    Args:
+        source: The rule that set the number, ``None`` when the tool did.
+    """
+    return gettext("the tool") if source is None else rule_text(*source)
+
+
+def approvals_text(number: int, source: RuleSource | None) -> str:
+    """Return a number of approvals with what set it, as "2 (rule 5, version 1)".
+
+    Args:
+        number: The number of approvals.
+        source: The rule that set it, ``None`` when the tool did.
+    """
+    return gettext("%(number)s (%(source)s)") % {
+        "number": number,
+        "source": approvals_source_text(source),
+    }
+
+
 def requirements_level_text(requirements: Requirements) -> str:
     """Return the level of the requirements, with the rule that gave it (#675).
 
@@ -630,7 +653,7 @@ def approval_state(
     return ApprovalState(
         needed=requirements.approvals,
         approvers=_approver_names(decisions, call.compute_fingerprint(), reader),
-        source=gettext("the tool") if source is None else rule_text(*source),
+        source=approvals_source_text(source),
     )
 
 

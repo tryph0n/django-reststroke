@@ -40,6 +40,7 @@ from reststroke.pages.decision_messages import (
 from reststroke.pages.decision_view import (
     RefusalForm,
     approval_state,
+    approvals_text,
     build_decision_view,
     level_text,
     requirements_level_text,
@@ -52,7 +53,7 @@ from reststroke.rights import (
 from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
 )
-from reststroke.rules.in_force import requirements_now
+from reststroke.rules.in_force import requirements_now, stored_source
 from reststroke.rules.personal import offers_personal_rule
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
@@ -133,6 +134,10 @@ class DecisionInline(admin.TabularInline):
         """Declare the link of the cited rule as read-only."""
         return [*super().get_readonly_fields(request, obj), self._cited_rule(request)]
 
+    def get_queryset(self, request: HttpRequest) -> models.QuerySet:
+        """Load the person who decided with each decision: one query for all."""
+        return super().get_queryset(request).select_related("decided_by")
+
     def has_view_permission(
         self, request: HttpRequest, obj: models.Model | None = None
     ) -> bool:
@@ -167,6 +172,12 @@ class AuditEntryInline(admin.TabularInline):
     def shown_reason_code(self, entry: AuditEntry) -> SafeString | str:
         """Return the label of the stored code of the entry."""
         return _coded_label(entry.reason_code)
+
+    def get_queryset(self, request: HttpRequest) -> models.QuerySet:
+        """Load the persons that an entry cites with the entries: one query."""
+        return (
+            super().get_queryset(request).select_related("requester", "actor", "person")
+        )
 
     def has_add_permission(
         self, request: HttpRequest, obj: models.Model | None = None
@@ -289,6 +300,7 @@ class CallAdmin(_ReadOnlyAdmin):
                     "outcome",
                     "rights_class",
                     "shown_level",
+                    "shown_approvals",
                 )
             },
         ),
@@ -323,6 +335,7 @@ class CallAdmin(_ReadOnlyAdmin):
     readonly_fields = (
         "shown_call",
         "shown_level",
+        "shown_approvals",
         "shown_session",
         "shown_origin_reference",
         "shown_requester_message",
@@ -349,6 +362,22 @@ class CallAdmin(_ReadOnlyAdmin):
         if call.status == CallStatus.PENDING:
             return requirements_level_text(requirements_now(call))
         return level_text(call.level, call.level_rule, call.level_rule_version)
+
+    @admin.display(description=_("approvals needed"))
+    def shown_approvals(self, call: Call) -> str:
+        """Return the number of approvals, with the tool or the rule that set it.
+
+        A call that waits shows the number that the check uses now
+        (``requirements_now()``), as its level does. A call that is decided
+        shows the number of its arrival, because it stores no other.
+        """
+        if call.status == CallStatus.PENDING:
+            requirements = requirements_now(call)
+            return approvals_text(requirements.approvals, requirements.approvals_source)
+        return approvals_text(
+            call.approvals_needed,
+            stored_source(call.approvals_rule, call.approvals_rule_version),
+        )
 
     @admin.display(description=Call._meta.get_field("session").verbose_name)
     def shown_session(self, call: Call) -> str:

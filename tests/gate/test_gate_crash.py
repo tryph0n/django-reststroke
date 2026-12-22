@@ -1,5 +1,4 @@
 import threading
-import time
 
 import pytest
 from agents import make_agent
@@ -15,6 +14,7 @@ from gate_helpers import (
     tool_calls,
 )
 from gate_process import running_gate
+from polling import wait_until
 from test_gate_come_back import agent_call
 from test_gate_forward import real_setup
 from tools import person
@@ -29,13 +29,6 @@ NO_REASON = {"answer": "no", "reason": ""}
 
 def accept(call, decider):
     decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
-
-
-def wait_until(condition):
-    deadline = time.monotonic() + 15
-    while not condition():
-        assert time.monotonic() < deadline, "the condition did not hold in time"
-        time.sleep(0.05)
 
 
 @pytest.mark.django_db(transaction=True)

@@ -287,13 +287,17 @@ def test_the_admin_page_of_a_call_shows_its_level_and_its_source(tool, settings)
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("status", "shown"),
+    ("status", "shown", "approvals"),
     [
-        pytest.param("pending", "3", id="waiting-call-shows-the-level-now"),
-        pytest.param("refused", "0", id="decided-call-keeps-the-level-of-arrival"),
+        pytest.param("pending", "3", "2", id="waiting-call-shows-the-level-now"),
+        pytest.param(
+            "refused", "0", "1 (the tool)", id="decided-call-keeps-the-arrival"
+        ),
     ],
 )
-def test_the_admin_page_of_a_call_after_a_stricter_rule(tool, settings, status, shown):
+def test_the_admin_page_of_a_call_after_a_stricter_rule(
+    tool, settings, status, shown, approvals
+):
     settings.LANGUAGE_CODE = "en"
     call = arrive()
     rule = rule_in_force(tool, ASK, level=3, approvals_needed=2)
@@ -304,6 +308,22 @@ def test_the_admin_page_of_a_call_after_a_stricter_rule(tool, settings, status, 
 
     assert f'<div class="readonly">{shown}' in page
     assert (f"{shown} (rule {rule.pk}, version 1)" in page) is (status == "pending")
+    if status == "pending":
+        approvals = f"{approvals} (rule {rule.pk}, version 1)"
+    assert f"{approvals}</div>" in page
+
+
+@pytest.mark.django_db
+def test_the_admin_page_of_a_decided_call_shows_the_rule_of_its_number(tool, settings):
+    settings.LANGUAGE_CODE = "en"
+    rule = rule_in_force(tool, ASK, approvals_needed=2)
+    call = arrive()
+    Call.objects.filter(pk=call.pk).update(status="refused")
+    url = reverse("admin:reststroke_call_change", args=[call.pk])
+
+    page = client_of(superuser("reader")).get(url).content.decode()
+
+    assert f'<div class="readonly">2 (rule {rule.pk}, version 1)</div>' in page
 
 
 @pytest.mark.django_db

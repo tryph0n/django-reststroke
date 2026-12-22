@@ -86,19 +86,19 @@ def requirements_now(call: Call, rules: Sequence[Rule] | None = None) -> Require
     if found.level <= call.level:
         found = found._replace(
             level=call.level,
-            level_source=_stored_source(call.level_rule, call.level_rule_version),
+            level_source=stored_source(call.level_rule, call.level_rule_version),
         )
     if found.approvals <= call.approvals_needed:
         found = found._replace(
             approvals=call.approvals_needed,
-            approvals_source=_stored_source(
+            approvals_source=stored_source(
                 call.approvals_rule, call.approvals_rule_version
             ),
         )
     return found
 
 
-def _stored_source(rule: str, version: int | None) -> RuleSource | None:
+def stored_source(rule: str, version: int | None) -> RuleSource | None:
     """Return the source that a call stores, or None when it stores no rule."""
     return RuleSource(rule, version) if rule else None
 

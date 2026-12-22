@@ -1,13 +1,13 @@
 import asyncio
 import logging
 import threading
-import time
 
 import pytest
 from demo_servers import running_tools
 from gate_helpers import PENDING
 from gate_process import running_gate
 from gate_servers import closed_port
+from polling import wait_until
 from scripted_agent.script import NO_ANSWER, REFUSAL, play
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -52,13 +52,6 @@ class Agent:
         assert not self.thread.is_alive()
         assert self.error is None
         return self.outcomes
-
-
-def wait_until(condition):
-    deadline = time.monotonic() + 15
-    while not condition():
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
 
 
 def post_arrivals(stub):
