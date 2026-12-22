@@ -173,16 +173,16 @@ The gate sends a tool server the call, the requester that reststroke recorded, i
 
 ## 12. Connect an authorization server
 
-Skip this step to keep the agent key mode. In sign-in mode, the end user signs in at an authorization server, the agent program sends the token of the user in the header `Authorization: Bearer <token>` of each HTTP request, and the gate takes the requester from the token. The mode covers the whole gate: with it on, the header holds the token, not the agent key. The decisions and their reasons are in [ADR-007](../adr/007-gate-sign-in.md); what the mode proves, and what it does not, is in the [Security model](../explanation/security-model.md). This version runs on one machine, on plain HTTP; the production setup is not written yet (#380).
+Skip this step to keep the agent key mode. In sign-in mode, the end user signs in at an authorization server, the agent program sends the token of the user in the header `Authorization: Bearer <token>` of each HTTP request, and the gate takes the requester from the token. The mode covers the whole gate: with it on, the header holds the token, not the agent key. The decisions and their reasons are in [ADR-007](../adr/007-gate-sign-in.md); what the mode proves, and what it does not, is in the [Security model](../explanation/security-model.md). The gate refuses an `http` URL in `issuer`, `jwks_url` or `resource_url` at start, because MCP requires HTTPS for the authorization server and whoever changes the answer of `jwks_url` on the link can sign a token that the gate accepts; for a setup on one machine, set `allow_plain_http = true` in `[sign_in]` (see below). The production setup is not written yet (#380).
 
 Add the table `[sign_in]` to the config file of step 3. Each key is required, except `scopes`; a missing key or a bad value stops the gate at start. A name that the gate does not know also stops it, in the file and inside `[sign_in]`: a misspelt `[signin]` gives `gate not started: config: unknown table or key 'signin'`, not a silent start in key mode. The start line says `in key mode` or `in sign-in mode`. The rule of each key is in the reference of {py:mod}`reststroke.gate.config`.
 
 ```toml
 [sign_in]
-issuer = "http://idp.example/realms/a"
-jwks_url = "http://idp:8080/realms/a/protocol/openid-connect/certs"
-audience = "http://127.0.0.1:8100/mcp"
-resource_url = "http://127.0.0.1:8100/mcp"
+issuer = "https://idp.example/realms/a"
+jwks_url = "https://idp.example/realms/a/protocol/openid-connect/certs"
+audience = "https://gate.example/mcp"
+resource_url = "https://gate.example/mcp"
 requester_claim = "preferred_username"
 client_ids = ["agent-program"]
 scopes = ["openid"]
@@ -194,6 +194,7 @@ scopes = ["openid"]
 - `requester_claim`: the claim that holds the user name of the requester in reststroke.
 - `client_ids`: the client IDs of the agent programs that may send tokens.
 - `scopes`: the scopes that the gate publishes as `scopes_supported`, `["openid"]` by default. Set another list when your authorization server does not use `openid`. The list is never empty.
+- `allow_plain_http`: a TOML boolean, `false` when missing; any other value stops the gate at start. With `false`, an `http` URL in `issuer`, `jwks_url` or `resource_url` stops the gate at start with `gate not started: config: [sign_in]: ...`; the line names the key and `allow_plain_http`, never the URL. Set `true` only for a setup on one machine, with no other machine on the link: each `http` URL then writes one WARNING `plain_http` at start, so that the setup stays visible in the logs.
 
 Ask the team of the authorization server for:
 

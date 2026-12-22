@@ -26,10 +26,10 @@ Format::
     key_file = "/run/secrets/docs_key"
 
     [sign_in]
-    issuer = "http://idp.example/realms/a"
-    jwks_url = "http://idp:8080/realms/a/protocol/openid-connect/certs"
+    issuer = "https://idp.example/realms/a"
+    jwks_url = "https://idp.example/realms/a/protocol/openid-connect/certs"
     audience = "reststroke-gate"
-    resource_url = "http://127.0.0.1:8100/mcp"
+    resource_url = "https://gate.example/mcp"
     requester_claim = "preferred_username"
     client_ids = ["agent-program"]
     scopes = ["openid"]
@@ -199,9 +199,13 @@ the log would show the password. A ``url`` with neither starts the gate as befor
 
 ``issuer``, ``jwks_url`` and ``resource_url`` are absolute ``http`` or ``https``
 URLs with a host and no fragment (RFC 8707 asks for an absolute URI with no
-fragment). Each ``http`` URL writes one WARNING at start (``log_plain_http``),
-because MCP requires HTTPS for the authorization server, and plain HTTP is for
-one machine only.
+fragment). MCP requires HTTPS for the authorization server, and whoever changes
+the answer of ``jwks_url`` on the link can sign a token that the gate accepts,
+so an ``http`` URL stops the gate at start, with a message that names the key
+and ``allow_plain_http``, unless the table sets ``allow_plain_http = true`` (a
+TOML boolean, false when missing; any other value stops the gate). The key is
+for a setup on one machine; with it, each ``http`` URL writes one WARNING at
+start (``log_plain_http``), so that the setup stays visible in the logs.
 """
 
 import base64
@@ -286,6 +290,7 @@ SIGN_IN_NAMES = frozenset(
         "requester_claim",
         "client_ids",
         "scopes",
+        "allow_plain_http",
     }
 )
 
@@ -509,9 +514,25 @@ def _sign_in(data: dict[str, object]) -> SignInConfig | None:
     if not isinstance(table, dict):
         raise ConfigError("config: [sign_in] must be a table")
     _reject_unknown(table, SIGN_IN_NAMES, "[sign_in]: ")
+    allow_plain_http = table.get("allow_plain_http", False)
+    if not isinstance(allow_plain_http, bool):
+        raise ConfigError(
+            "config: [sign_in]: 'allow_plain_http' must be a boolean (true or false)"
+        )
     issuer = _url(table, "issuer")
     jwks_url = _url(table, "jwks_url")
     resource_url = _url(table, "resource_url")
+    if not allow_plain_http:
+        for name, url in (
+            ("issuer", issuer),
+            ("jwks_url", jwks_url),
+            ("resource_url", resource_url),
+        ):
+            if urlsplit(url).scheme == "http":
+                raise ConfigError(
+                    f"config: [sign_in]: {name!r} uses plain http: use https, "
+                    "or set 'allow_plain_http = true' on one machine only"
+                )
     if not resource_url.endswith(MCP_SUFFIX):
         raise ConfigError(
             f"config: [sign_in]: 'resource_url' must end with {MCP_SUFFIX}"
