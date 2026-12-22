@@ -1,7 +1,6 @@
-from audit_purge_rows import NOW, pks
+from audit_purge_rows import NOW, old_call, pks
 from django.urls import reverse
 from inbox_helpers import url
-from test_audit_purge_calls import old_call
 from tools import client_of, person, superuser
 
 from reststroke.audit_purge import purge_audit
