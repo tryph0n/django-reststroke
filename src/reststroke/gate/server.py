@@ -1,9 +1,19 @@
 """The MCP server of the gate: one proxy for each tool server.
 
-The gate speaks MCP 2025-11-25 to each tool server, on both paths and for the
-tool list, whatever the revision of the agent (``TOOL_SERVER_MODE``). It offers a tool
-server no sampling, elicitation or roots: the proxy clients declare none, so a
-tool server that asks gets an error and the agent never sees the request.
+The gate speaks one revision to each tool server, on both paths and for the
+tool list, whatever the revision of the agent: the key ``mcp_revision`` of the
+table of the server, 2025-11-25 with no key (``LINK_MODES``). It never changes
+the revision by itself, and never tries the other one after a failure, because a
+change can put tools to review and a person decides when. One function,
+``tool_client``, gives the client of both paths, so a rule of the link holds on
+each. It offers a tool server no sampling, elicitation or roots: the
+clients declare none, so a tool server that asks gets an error and the agent
+never sees the request. Each accepted call goes out once, with no input response
+and no request state, and only a final result counts (``_OneSendSession``): on a
+2026-07-28 link, any other result gives ``forward_failed`` and no outcome. The
+gate follows no redirect of a tool server, because the library would send the
+call again. It does not check the output schema of a result: the tool ran, so
+the outcome is ``succeeded``.
 
 The session start announces only what the gate serves (``AnnouncementMiddleware``):
 the capability ``tools``, with no sub-capability, and no extension. The gate
@@ -62,8 +72,8 @@ from importlib.metadata import version
 from typing import Any
 
 import fastmcp
+import httpx2
 from fastmcp import Context, FastMCP
-from fastmcp.client import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError, ToolError
 from fastmcp.server import create_proxy
@@ -100,14 +110,25 @@ from reststroke.gate.handle import (
     owner_digest,
     seal,
 )
-from reststroke.gate.revisions import MODERN_REVISION
+from reststroke.gate.revisions import (
+    LINK_REVISIONS,
+    MODERN_REVISION,
+    SESSION_REVISION,
+)
 from reststroke.gate.sign_in import sign_in_provider, signed_in
 from reststroke.utils.keys import key_hash
 from reststroke.utils.text import has_unstorable
 
 logger = logging.getLogger(__name__)
 
-TOOL_SERVER_MODE = "legacy"  # FastMCP name of the handshake era: MCP 2025-11-25.
+# The FastMCP mode of each revision that the gate speaks to a tool server. Never
+# "auto": it changes revision after an error, and the gate never does (ADR-004).
+LINK_MODES = {
+    revision: "legacy" if revision == SESSION_REVISION else revision
+    for revision in LINK_REVISIONS
+}
+
+FINAL_RESULT = "complete"  # The result type of a final result (MCP 2026-07-28).
 
 META_PREFIX = "io.github.tryph0n.reststroke/"
 
@@ -140,37 +161,98 @@ def announced_capabilities() -> ServerCapabilities:
     """Return what the gate announces: the tool list and the calls, nothing else.
 
     No ``listChanged``: the gate opens a new session to a tool server for each
-    request, so it never gets a change notice, and in 2026-07-28 it refuses
-    ``subscriptions/listen``. No ``logging``: the gate passes no log message.
+    request, and drops each change notice that a tool server sends during one. In
+    2026-07-28 it also refuses ``subscriptions/listen``.
+    No ``logging``: the gate passes no log message.
     """
     return ServerCapabilities(tools=ToolsCapability())
+
+
+def _http_client(
+    headers: dict[str, str] | None = None,
+    timeout: httpx2.Timeout | None = None,
+    auth: httpx2.Auth | None = None,
+    **options: Any,
+) -> httpx2.AsyncClient:
+    """Return the HTTP client toward a tool server: it follows no redirect.
+
+    The MCP library sends the body of a request again to the new address of a
+    307 or 308 on the same origin, up to ``max_redirects`` times, so an accepted
+    call would go out twice. Apart from that, this is the client of the library
+    (``create_mcp_http_client``): the same timeouts, and the other options that
+    FastMCP gives are kept.
+    """
+    options["max_redirects"] = 0
+    return httpx2.AsyncClient(
+        headers=headers,
+        timeout=timeout or httpx2.Timeout(30.0, read=300.0),
+        auth=auth,
+        **options,
+    )
 
 
 def tool_transport(server: ToolServer) -> StreamableHttpTransport:
     """Return the transport to a tool server; the only place that sends its key."""
     return StreamableHttpTransport(
-        server.url, headers={"Authorization": f"Bearer {server.key}"}
+        server.url,
+        headers={"Authorization": f"Bearer {server.key}"},
+        httpx_client_factory=_http_client,
     )
+
+
+class NotFinalResult(Exception):
+    """A tool server answered with a result that is not a final result."""
+
+
+class RevisionMismatch(Exception):
+    """A tool server agreed on a revision other than the one of its table."""
+
+
+class _NamedRevision:
+    """A mixin for a FastMCP client: it connects only at the revision it names.
+
+    After the connect, the revision that the tool server agreed must be
+    ``revision``, the ``mcp_revision`` of its table; else the session is closed
+    and ``RevisionMismatch`` is raised, so a tool server that answers
+    ``initialize`` with an older revision is never used. The check matters on a
+    2025-11-25 link only: the library sets the revision of a 2026-07-28 link
+    with no request, so it always holds there.
+    """
+
+    def __init__(self, *args: Any, revision: str, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.revision = revision
+
+    async def __aenter__(self) -> Any:
+        entered = await super().__aenter__()
+        if self.protocol_version != self.revision:
+            await super().__aexit__(None, None, None)
+            raise RevisionMismatch
+        return entered
 
 
 class _TimeLimited:
     """A mixin for a FastMCP client: each operation of the gate has a time limit.
 
     An operation is the connect and then the list of the tools, or the connect
-    and then the call. It ends at ``time_limit`` seconds from the start of the
-    connect, with a ``TimeoutError``; with ``None`` nothing changes. This is the
+    and then the call; at the come back on a 2026-07-28 link it is the connect,
+    the list of all the pages (``_list_for_headers``) and the call. It ends at
+    ``time_limit`` seconds from the start of the connect, with a
+    ``TimeoutError``; with ``None`` nothing changes. This is the
     one place that bounds every operation toward a tool server, the lists that
     FastMCP runs itself to find a called tool included. The read timeout of
     the FastMCP 4.2.6 client cannot do it: it can only extend its default of
     300 s, and it bounds each read, not the operation. Closing the session stays
     outside the limit: FastMCP waits for it up to its ``client_disconnect_timeout``.
 
+    The connect and each list are bounded here. The call is bounded in
+    ``_OneSendSession``, because the proxy of a 2026-07-28 link calls
+    ``client.session.call_tool()`` and not ``call_tool_mcp()``.
+
     One deadline for one operation holds because the gate never connects the
     client that it gives the proxy, so the proxy opens a new copy of it
     (``Client.new()``) for each operation (FastMCP 4.2.6 reuses a connected
-    client for every operation), and because the clients run
-    ``TOOL_SERVER_MODE``: the modern-era proxy call of FastMCP does not go
-    through ``call_tool_mcp``.
+    client for every operation).
     """
 
     def __init__(self, *args: Any, time_limit: float | None, **kwargs: Any) -> None:
@@ -188,17 +270,94 @@ class _TimeLimited:
         async with asyncio.timeout_at(self._deadline):
             return await super().list_tools_mcp(*args, **kwargs)
 
-    async def call_tool_mcp(self, *args: Any, **kwargs: Any) -> Any:
-        async with asyncio.timeout_at(self._deadline):
-            return await super().call_tool_mcp(*args, **kwargs)
+
+class _OneSendSession:
+    """The session of a client toward a tool server, for one send of a call.
+
+    On a 2026-07-28 link, a tool server may answer a call with ``input_required``
+    and wait for the same call again, and the library or the proxy of FastMCP
+    can send it again by itself, with the responses of the agent. The gate never
+    does: its call goes out once, with no input response and no request state,
+    ends at the deadline of the client, and counts only when its result type is
+    ``complete``. On that link, any other result raises ``NotFinalResult``, so the
+    caller reports no outcome, because the call may have run or not. A result
+    with no type on that link is refused by the library. Every other method
+    passes to the real session.
+    """
+
+    def __init__(self, session: Any, client: _TimeLimited) -> None:
+        self._session = session
+        self._client = client
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._session, name)
+
+    async def call_tool(
+        self, name: str, arguments: dict | None = None, **options: Any
+    ) -> Any:
+        """Send the call once and return its result, or raise at once."""
+        options.pop("input_responses", None)
+        options.pop("request_state", None)
+        options["allow_input_required"] = False
+        options["allow_claimed"] = False
+        async with asyncio.timeout_at(self._client._deadline):
+            result = await self._session.call_tool(name, arguments, **options)
+        if result.result_type != FINAL_RESULT:
+            raise NotFinalResult
+        return result
 
 
-class ToolClient(_TimeLimited, Client):
-    """The client of the gate toward a tool server, for a forward at a come back."""
+class _OneSend:
+    """A mixin for a FastMCP client: its ``session`` sends a call once."""
+
+    @property
+    def session(self) -> Any:
+        """Return the session of the client, guarded by ``_OneSendSession``."""
+        return _OneSendSession(super().session, self)
 
 
-class ToolProxyClient(_TimeLimited, ProxyClient):
-    """The client of the proxy of a tool server: the list and the forward."""
+class ToolProxyClient(_NamedRevision, _TimeLimited, _OneSend, ProxyClient):
+    """The client of the gate toward a tool server, for the proxy and the forward."""
+
+
+async def _drop_log_message(message: Any) -> None:
+    """Drop a log message of a tool server: its text can hold data of the call."""
+
+
+def tool_client(server: ToolServer) -> ToolProxyClient:
+    """Return the client toward ``server``: the one place of its options.
+
+    The proxy of the arrival and the forward of the come back both use it, so
+    that a rule of the link holds on both paths. Each option has its value on
+    purpose, because the defaults of ``ProxyClient`` relay the agent to the tool
+    server and back:
+
+    - ``forward_incoming_headers=False``: no HTTP header of the agent reaches
+      the tool server.
+    - ``roots=None``, ``sampling_handler=None``, ``elicitation_handler=None``:
+      the link declares none of them, so a tool server cannot ask the agent.
+    - ``log_handler=_drop_log_message``: a log message of the tool server goes
+      nowhere: not to the agent, and the gate does not log it, where ``None``
+      would send it (the text can hold data of the call). The library under
+      the gate still logs it at DEBUG, and a short extract of a malformed one
+      at WARNING.
+    - ``message_handler=None``: a change notice of a tool server stops at the
+      gate, which announces no ``listChanged``.
+    - ``progress_handler``: left at its default on purpose: the progress of the
+      tool reaches the agent on both paths.
+    """
+    return ToolProxyClient(
+        tool_transport(server),
+        mode=LINK_MODES[server.mcp_revision],
+        time_limit=server.time_limit,
+        revision=server.mcp_revision,
+        forward_incoming_headers=False,
+        roots=None,
+        sampling_handler=None,
+        elicitation_handler=None,
+        log_handler=_drop_log_message,
+        message_handler=None,
+    )
 
 
 def _agent_field(meta: dict | None, field: str) -> str:
@@ -336,15 +495,16 @@ class AnnouncementMiddleware(Middleware):
 
 
 class GateMiddleware(Middleware):
-    """Ask reststroke before a call reaches the tool server ``server_name``.
+    """Ask reststroke before a call reaches the tool server ``server``.
 
     ``proxy`` is the proxy of that tool server, which runs this middleware.
     ``stored`` is true while the tool server is open: the last report of its
     tools is stored. One list and its report run at a time (``report_lock``).
     """
 
-    def __init__(self, server_name: str, config: GateConfig, proxy: FastMCP) -> None:
-        self.server_name = server_name
+    def __init__(self, server: ToolServer, config: GateConfig, proxy: FastMCP) -> None:
+        self.server = server
+        self.server_name = server.name
         self.config = config
         self.proxy = proxy
         self.stored = False
@@ -362,11 +522,17 @@ class GateMiddleware(Middleware):
         the tools of this server out of the list of the gate. After a refused
         report, it first sends the notice (#291). The tool server is closed
         from the start of the list and opens only when the report is stored,
-        so any other end, a cancel included, leaves it closed.
+        so any other end, a cancel included, leaves it closed. A list that the
+        tool server fails writes one line (``_log_list_failure``); the failure
+        still raises.
         """
         async with self.report_lock:
             self.stored = False
-            served = await call_next(context)
+            try:
+                served = await call_next(context)
+            except Exception:
+                self._log_list_failure()
+                raise
             definitions = [
                 tool.to_mcp_tool().model_dump(
                     mode="json", by_alias=True, exclude_none=True
@@ -381,6 +547,32 @@ class GateMiddleware(Middleware):
                 raise
             self.stored = True
         return served
+
+    def _log_list_failure(self) -> None:
+        """Write one line for a list of the tool server that failed.
+
+        Only the error -32022 names the revisions of a server, and an empty 400
+        or a 503 look the same, so the line cannot tell a wrong revision from a
+        server that is down, that refuses the key or that speaks only an older
+        revision: it gives the value to try.
+        It holds the name of the table, never a key, a URL or the text of an
+        error.
+        """
+        revision = self.server.mcp_revision
+        other = next(r for r in LINK_REVISIONS if r != revision)
+        logger.warning(
+            "tool server %s: its tool list failed over MCP %s. If the server "
+            'speaks only %s, set mcp_revision = "%s" in [servers.%s] and restart '
+            "the gate; the gate never changes the revision by itself, and a "
+            "change can put tools to review. A server that is down, that "
+            "refuses the key, that speaks only an older revision or that "
+            "redirects gives the same line.",
+            self.server_name,
+            revision,
+            other,
+            other,
+            self.server_name,
+        )
 
     async def _open(self) -> bool:
         """List a closed tool server before a call; return True once it is open.
@@ -488,6 +680,20 @@ def _check_requester(call_id: str, checked: str, given: str) -> None:
         raise _refuse(error=CALL_CHANGED)
 
 
+async def _list_for_headers(client: ToolProxyClient) -> None:
+    """List all the pages of the tools, on a 2026-07-28 link only.
+
+    The library builds the ``Mcp-Param-*`` header of a marked argument
+    (``x-mcp-header``) from the list that the same client read before the call,
+    and a tool server refuses a call without it. The come back has no such list,
+    so it takes one on the connection of the call, inside the same time limit.
+    The list goes to no one and reports nothing to reststroke. A tool that is
+    not in it still gets its call, because a person accepted that call.
+    """
+    if client.protocol_version == MODERN_REVISION:
+        await client.list_tools(cache_mode="bypass")
+
+
 async def _forward(
     config: GateConfig,
     server: ToolServer,
@@ -507,13 +713,13 @@ async def _forward(
     the agent with the text of the tool. A forward that gives no result gives a
     fixed refusal, with no error text: it may carry the URL of the tool server.
     It reports no outcome, because the call may have run or not. The call is
-    never forwarded again. The end of the ``time_limit`` of the tool server is
-    such a failure.
+    never forwarded again. The end of the ``time_limit`` of the tool server, a
+    list before the call (``_list_for_headers``) that fails, and a result that is
+    not final, are such failures.
     """
     try:
-        async with ToolClient(
-            tool_transport(server), mode=TOOL_SERVER_MODE, time_limit=server.time_limit
-        ) as client:
+        async with tool_client(server) as client:
+            await _list_for_headers(client)
             result = await client.call_tool_mcp(
                 content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )
@@ -565,23 +771,14 @@ def build_gate(config: GateConfig) -> FastMCP:
     servers = {server.name: server for server in config.servers}
     for server in config.servers:
         proxy = create_proxy(
-            ToolProxyClient(
-                tool_transport(server),
-                time_limit=server.time_limit,
-                forward_incoming_headers=False,
-                mode=TOOL_SERVER_MODE,
-                roots=None,
-                sampling_handler=None,
-                elicitation_handler=None,
-                log_handler=None,
-            ),
+            tool_client(server),
             name=server.name,
             # A list error of the tool server raises, so the gate sends no
             # report and the tool server stays closed (#291); the default turns
             # it into an empty list, which reststroke stores.
             provider_error_strategy="raise",
         )
-        proxy.add_middleware(GateMiddleware(server.name, config, proxy))
+        proxy.add_middleware(GateMiddleware(server, config, proxy))
         gate.mount(proxy, namespace=server.name)
 
     @gate.tool(
@@ -590,19 +787,22 @@ def build_gate(config: GateConfig) -> FastMCP:
             "Ask if a person accepted a call that was pending. Pass the handle "
             "from the pending result. On yes, the call is sent to its tool once "
             "and this gives the tool result; on no, this gives the reason (empty "
-            "when the call already ran); on pending, ask again later with the "
-            "same handle. Send the agent key in the _meta key "
-            "io.github.tryph0n.reststroke/agent_key of this call, as for a tool "
-            "call: only the agent that sent the call may come back for it. A "
-            "handle lives until the deadline of its call, given as deadline in "
+            "when reststroke already recorded its forward); on pending, ask "
+            "again later with the same handle. Send the agent key in the _meta "
+            "key io.github.tryph0n.reststroke/agent_key of this call, as for a "
+            "tool call: only the agent that sent the call may come back for it. "
+            "A handle lives until the deadline of its call, given as deadline in "
             f"the pending result (ISO 8601, UTC); after it, this gives the error "
             f"{CALL_EXPIRED}. A restart of the gate keeps the handle. A handle "
-            "works once: a come back after the call ran gets no with an empty "
-            "reason. After a failure of reststroke, or when you cancel this call "
-            "before the gate starts to send the call to its tool, the handle "
-            "stays: ask again with the same handle (after a failure, this gives "
-            "pending again). If the call changed after a person accepted it, this "
-            f"gives the error {CALL_CHANGED} and the call does not run."
+            "works once: once reststroke has recorded the forward of the call, a "
+            "come back gets no with an empty reason. This does not say that the "
+            "call ran: the forward may have failed or been cancelled before the "
+            "call reached its tool. Do not send the call again before a person "
+            "has checked whether it ran. After a failure of reststroke, or when "
+            "you cancel this call before that record, the handle stays: ask "
+            "again with the same handle (after a failure, this gives pending "
+            "again). If the call changed after a person accepted it, this gives "
+            f"the error {CALL_CHANGED} and the call does not run."
         ),
     )
     async def reststroke_answer(handle: str, ctx: Context) -> ToolResult:

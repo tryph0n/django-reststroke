@@ -10,6 +10,7 @@ from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.middleware import Middleware
+from mcp.shared.inbound import encode_header_value
 from mcp.types import (
     ElicitRequest,
     ElicitRequestFormParams,
@@ -18,6 +19,12 @@ from mcp.types import (
     LoggingMessageNotificationParams,
     SamplingMessage,
     TextContent,
+)
+
+from reststroke.gate.revisions import (
+    ACCEPTED_REVISIONS,
+    MODERN_REVISION,
+    SESSION_REVISION,
 )
 
 
@@ -159,7 +166,8 @@ class FakeToolServer:
     only a request state), ``read_input`` (it gives back the input responses
     that it got), and ``ask_client`` (it sends sampling, elicitation
     and roots requests to the client and gives back an outcome for each), and
-    ``log_message`` (it sends a log message to the client, then answers).
+    ``log_message`` (it sends a log message to the client, then answers), and
+    ``progress`` (it reports progress, then answers).
 
     ``setup``, if given, is called with the FastMCP server before the tools are
     added, to give the server more than tools (resources, prompts).
@@ -295,6 +303,11 @@ class FakeToolServer:
             return "logged"
 
         @mcp.tool
+        async def progress(ctx: Context) -> str:
+            await ctx.report_progress(1, 2, "progress-text-7f3a")
+            return "progressed"
+
+        @mcp.tool
         async def ask_client(ctx: Context) -> str:
             return json.dumps(await ask_the_client(ctx))
 
@@ -321,3 +334,287 @@ class FakeToolServer:
 
     def __exit__(self, *exc):
         self.stop()
+
+
+EMPTY_SCHEMA = {"type": "object", "properties": {}}
+MARKED_SCHEMA = {
+    "type": "object",
+    "properties": {"region": {"type": "string", "x-mcp-header": "Region"}},
+}
+SECOND_PAGE = "page-2"
+LOG_TEXT = "log-text-7f3a"
+STRUCTURED_SCHEMA = {
+    "type": "object",
+    "properties": {"n": {"type": "integer"}},
+    "required": ["n"],
+}
+
+
+class RawToolServer:
+    """A tool server over HTTP with no MCP library: it gives the answer that a test names.
+
+    It speaks 2025-11-25 and 2026-07-28, as a tool server that offers both. Its
+    tools, which all take any arguments: ``search``, ``made_up`` (a result with
+    a made-up ``resultType``), ``no_type`` (a result with no ``resultType``,
+    also on a 2026-07-28 link), ``drop`` (it closes the connection with no
+    answer), ``sse_drop`` (a stream with one empty event, then the connection
+    closes), ``structured`` (a result that breaks its output schema),
+    ``redirect`` (a 307 to ``/moved``, which is a 307 to itself), ``notify``
+    (a stream with a ``tools/list_changed`` notice, then the result), ``log``
+    (a stream with a log message, then the result) and ``marked`` (on the
+    second page of the list; its argument ``region`` has the mark
+    ``x-mcp-header``, and on a 2026-07-28 link a call without the matching
+    ``Mcp-Param-Region`` header is refused).
+
+    ``speaks`` lists the revisions that the server answers; a request of another
+    revision gets HTTP 400 with an empty body, or, with ``names_other``, the error
+    -32022 that names the revisions of the server. ``asked`` holds the revision of
+    each request, in order: ``server/discover`` and a header of 2026-07-28 are a
+    request of 2026-07-28, any other is one of 2025-11-25.
+
+    ``hidden`` holds the names of the tools that the list leaves out,
+    ``list_delay`` (seconds) delays the list, and ``list_status``, when not 200,
+    is the HTTP status of the list.
+
+    ``agrees`` is the ``protocolVersion`` of its ``initialize`` answer
+    (2025-11-25 by default); a test may change it while the server runs.
+
+    ``calls`` holds each ``tools/call``: the tool name, its arguments, the keys
+    of its ``_meta`` with their values, the request headers and the whole
+    ``params``. ``methods`` holds the method of each request, in order.
+    """
+
+    def __init__(
+        self,
+        name,
+        key,
+        speaks=ACCEPTED_REVISIONS,
+        names_other=False,
+        agrees=SESSION_REVISION,
+    ):
+        self.name = name
+        self.key = key
+        self.speaks = speaks
+        self.names_other = names_other
+        self.agrees = agrees
+        self.calls = []
+        self.methods = []
+        self.asked = []
+        self.hidden = set()
+        self.list_delay = 0
+        self.list_status = 200
+        raw = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def reply(self, body, status=200):
+                data = json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def result(self, message, result):
+                self.reply({"jsonrpc": "2.0", "id": message["id"], "result": result})
+
+            def refuse_revision(self, message):
+                if not raw.names_other:
+                    self.send_response(400)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                error = {
+                    "code": -32022,
+                    "message": "Unsupported protocol version",
+                    "data": {"supported": list(raw.speaks)},
+                }
+                self.reply({"jsonrpc": "2.0", "id": message["id"], "error": error}, 400)
+
+            def do_GET(self):
+                raw.methods.append("HTTP GET")
+                self.reply({}, 405)
+
+            def do_DELETE(self):
+                self.reply({}, 200)
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                message = json.loads(self.rfile.read(length))
+                headers = {k.lower(): v for k, v in self.headers.items()}
+                method = message["method"]
+                raw.methods.append(method)
+                if "id" not in message:
+                    self.send_response(202)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                modern = headers.get("mcp-protocol-version") == MODERN_REVISION
+                asked = (
+                    MODERN_REVISION
+                    if modern or method == "server/discover"
+                    else SESSION_REVISION
+                )
+                raw.asked.append(asked)
+                if asked not in raw.speaks:
+                    self.refuse_revision(message)
+                    return
+                final = {"resultType": "complete"} if modern else {}
+                if method == "initialize":
+                    self.result(
+                        message,
+                        {
+                            "protocolVersion": raw.agrees,
+                            "capabilities": {"tools": {}},
+                            "serverInfo": {"name": raw.name, "version": "1"},
+                        },
+                    )
+                elif method == "server/discover":
+                    self.result(
+                        message,
+                        {
+                            "supportedVersions": ["2025-11-25", MODERN_REVISION],
+                            "capabilities": {"tools": {}},
+                            "ttlMs": 0,
+                            "cacheScope": "private",
+                            **final,
+                        },
+                    )
+                elif method == "tools/list":
+                    time.sleep(raw.list_delay)
+                    if raw.list_status != 200:
+                        self.reply({}, raw.list_status)
+                        return
+                    self.list_page(message, modern, final)
+                elif method == "tools/call":
+                    self.call(message, final, headers)
+                else:
+                    self.result(message, final)
+
+            def list_page(self, message, modern, final):
+                page = {"ttlMs": 0, "cacheScope": "private"} if modern else {}
+                if (message.get("params") or {}).get("cursor") == SECOND_PAGE:
+                    tools = [{"name": "marked", "inputSchema": MARKED_SCHEMA}]
+                else:
+                    tools = [
+                        {"name": tool, "inputSchema": EMPTY_SCHEMA}
+                        for tool in RAW_TOOLS
+                    ]
+                    page["nextCursor"] = SECOND_PAGE
+                for tool in tools:
+                    if tool["name"] == "structured":
+                        tool["outputSchema"] = STRUCTURED_SCHEMA
+                tools = [tool for tool in tools if tool["name"] not in raw.hidden]
+                self.result(message, {"tools": tools, **page, **final})
+
+            def call(self, message, final, headers):
+                params = message["params"]
+                raw.calls.append(
+                    {
+                        "tool": params["name"],
+                        "arguments": params.get("arguments"),
+                        "meta": dict(params.get("_meta") or {}),
+                        "headers": headers,
+                        "params": params,
+                    }
+                )
+                name = params["name"]
+                text = {"content": [{"type": "text", "text": f"ran {name}"}]}
+                if (
+                    name == "marked"
+                    and final
+                    and headers.get("mcp-param-region")
+                    != encode_header_value(params["arguments"]["region"])
+                ):
+                    self.reply(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": message["id"],
+                            "error": {"code": -32001, "message": "header mismatch"},
+                        },
+                        400,
+                    )
+                elif name == "made_up":
+                    self.result(message, {**text, "resultType": "made-up-7f3a"})
+                elif name == "no_type":
+                    self.result(message, text)
+                elif name == "drop":
+                    self.close_connection = True
+                    self.connection.close()
+                elif name == "sse_drop":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.wfile.write(b"id: ev-1\nretry: 10\ndata: \n\n")
+                    self.wfile.flush()
+                    self.close_connection = True
+                elif name == "redirect":
+                    self.send_response(307)
+                    self.send_header("Location", "/moved")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                elif name in ("notify", "log"):
+                    notice = (
+                        {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
+                        if name == "notify"
+                        else {
+                            "jsonrpc": "2.0",
+                            "method": "notifications/message",
+                            "params": {"level": "warning", "data": LOG_TEXT},
+                        }
+                    )
+                    answer = {
+                        "jsonrpc": "2.0",
+                        "id": message["id"],
+                        "result": {**text, **final},
+                    }
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    for event in (notice, answer):
+                        self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+                    self.wfile.flush()
+                    self.close_connection = True
+                elif name == "structured":
+                    self.result(
+                        message, {**text, "structuredContent": {"n": "x"}, **final}
+                    )
+                else:
+                    self.result(message, {**text, **final})
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_port}/mcp"
+        self.thread = threading.Thread(
+            target=self.server.serve_forever,
+            kwargs={"poll_interval": 0.05},
+            daemon=True,
+        )
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+
+RAW_TOOLS = (
+    "search",
+    "made_up",
+    "no_type",
+    "drop",
+    "sse_drop",
+    "structured",
+    "redirect",
+    "notify",
+    "log",
+)

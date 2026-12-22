@@ -46,7 +46,7 @@ MCP
   The Model Context Protocol. The gate speaks it to an agent and to each tool server; see [Limits of the gate and of the interface](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).
 
 outcome "unknown"
-  The outcome that a call gets, after a delay, when the tool server does not answer a forwarded call: the call may have run or not. The gate does not send the call again; see [The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once).
+  The outcome that a call gets, after a delay, when the gate reports none, for example because the tool server gives no final result to the forwarded call: the call may have run or not. The gate does not send the call again; see [The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once).
 
 person who decides
   A user with a right to decide on the tool of a call that covers its sensitivity level, or a superuser, who accepts or refuses the call while it waits; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).

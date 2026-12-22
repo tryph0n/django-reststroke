@@ -1,7 +1,9 @@
 import pytest
 from gate_helpers import DOCS_KEY, WEB_KEY
 from gate_process import running_gate
-from gate_servers import FakeToolServer, StubReststroke
+from gate_servers import FakeToolServer, RawToolServer, StubReststroke
+
+from reststroke.gate.revisions import ACCEPTED_REVISIONS
 
 
 @pytest.fixture
@@ -28,3 +30,15 @@ def web():
 def gate_url(stub, docs, web, tmp_path):
     with running_gate(tmp_path, stub.url, docs, web) as url:
         yield url
+
+
+@pytest.fixture(params=ACCEPTED_REVISIONS)
+def link(request):
+    """Run the test once for each MCP revision of the link to the tool servers."""
+    return request.param
+
+
+@pytest.fixture
+def raw():
+    with RawToolServer("docs", DOCS_KEY) as server:
+        yield server

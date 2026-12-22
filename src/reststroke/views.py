@@ -56,8 +56,8 @@ UNKNOWN_CALL = "unknown_call"
 # delay after its forward has passed. One code for the three (#185).
 OUTCOME_NOT_OPEN = "outcome_not_open"
 
-# The answer of each status of a call (ADR-004). A forwarded call already ran
-# once, so it answers "no". An expired call will not pass, so it answers "no"
+# The answer of each status of a call (ADR-004). A forwarded call is not sent
+# again, so it answers "no". An expired call will not pass, so it answers "no"
 # (#183).
 ANSWER_OF_STATUS = {
     CallStatus.PENDING: "pending",

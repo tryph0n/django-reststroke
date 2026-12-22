@@ -60,31 +60,53 @@ names that an agent or a proxy puts in the Host header, besides 127.0.0.1,
 always accepts; a request with another Host gets HTTP 421. Set it when the gate
 listens on another address than 127.0.0.1 or runs behind a proxy. Each entry
 is a host name with no ``*``, ``?``, ``[`` or space, because the check reads
-each entry as a pattern; it is not empty and does not start with ``:``. Write an IPv6
-address without brackets. Each table of ``servers`` is one tool server: its name, the
-URL of its MCP endpoint and the file that holds its key, and an optional
-``tool_time_limit``. ``tool_time_limit`` is the limit in seconds of each operation
-toward that tool server (the connect and then a list of its tools, also the one that
-the gate runs to find a called tool, or the connect and then the call), a finite number
-above 0 with the same bad values as ``time_limit``; a bad value stops the gate at
-start. With none, the defaults of FastMCP apply (30 s to connect, 300 s to read), so
-that a long tool call is not cut by a new default. At the end of the limit during a
-forward, the agent gets ``forward_failed``, the gate reports no outcome and does not
-send the call again, because the call may have run. During the list, the tool
-server stays closed, as for any failure of the list. When the tool server does
-not answer the close of the session either, FastMCP waits up to 5 s more
+each entry as a pattern; it is not empty and does not start with ``:``. Write
+an IPv6 address without brackets. Each table of ``servers`` is one tool server:
+its name, the URL of its MCP endpoint and the file that holds its key, and two
+optional keys:
+``mcp_revision`` and ``tool_time_limit``. ``mcp_revision`` is the one MCP
+revision that the gate speaks to that tool server, ``"2025-11-25"`` or
+``"2026-07-28"``, for its list and for both paths of a call. With no key it is
+``"2025-11-25"``, also for a tool server that speaks both: the gate never changes
+the revision by itself, because a server can describe a tool differently in each
+revision, and the tool then goes to review. A person decides when, so the host
+writes the key. The gate does not try the other revision when the first one
+fails, and it does not change to 2026-07-28 when the server offers it. A value
+that is not one of the two revisions, or not a text, stops the gate at start
+with ``server '<name>': 'mcp_revision' must be one of ...``. A tool server
+that agrees on another revision, an older one such as 2025-06-18 or 2024-11-05
+included, is refused: the gate closes the connection, with no fallback to what
+the server offers. A wrong revision gives an empty tool list for that server
+and one log line for each list (see ``GateMiddleware.on_list_tools``), and a
+call gives the agent ``Unknown tool``, or ``forward_failed`` when an earlier
+list passed; the tool server gets no call. The key sets what the gate speaks
+toward a tool server only: the revisions that an agent may speak do not change.
+``tool_time_limit`` is the limit in seconds of each operation toward that tool
+server (the connect and then a list of its tools, also the one
+that the gate runs to find a called tool, or the connect and then the call; at
+the come back on a 2026-07-28 link, the connect, the list of all the pages of
+its tools, which the call needs for a marked argument, and the call), a finite
+number above 0 with the same bad values as ``time_limit``; a bad value stops the
+gate at start. With none, the defaults of FastMCP apply (30 s to connect, 300 s
+to read), so that a long tool call is not cut by a new default. At the end of
+the limit during a forward (the list before the call included), the agent gets
+``forward_failed``, the gate reports no outcome and does not send the call
+again, because the call may have run (at the end of the limit during that list,
+it has not run, and the gate does not send it either). During the list, the
+tool server stays closed, as for any failure of the list. When the tool server
+does not answer the close of the session either, FastMCP waits up to 5 s more
 (``client_disconnect_timeout``). One call of an agent can make several of these
-operations (FastMCP lists the tools again before it answers ``Unknown tool``, and
-the call follows a list), each with its own limit and its own close; at the end of
-the limit during a list, the agent gets the FastMCP error ``Unknown tool``, or
-``no_answer`` when FastMCP still finds the tool in its cache of 300 seconds. A relative
-``key_file`` or ``reststroke_key_file`` is relative to the directory of the
-config file. The key is the content of the file without the final newline. A
-missing or empty file, a file that is not valid UTF-8 and a key that holds a
-character outside visible ASCII (`!` to `~`) stop the gate at start, for the
-key of the gate and for the key of each tool alike, so that no call goes to a
-tool without its key and no request goes to reststroke without the key of the
-gate.
+operations (FastMCP lists the tools again before it answers ``Unknown tool``,
+and the call follows a list), each with its own limit and its own close; at the
+end of the limit during a list, the agent gets the FastMCP error
+``Unknown tool``, or ``no_answer`` when FastMCP still finds the tool in its
+cache of 300 seconds. A relative ``key_file`` or ``reststroke_key_file`` is
+relative to the directory of the config file. The key is the content of the
+file without the final newline. A missing or empty file, a file that is not
+valid UTF-8 and a key that holds a character outside visible ASCII (`!` to
+`~`) stop the gate at start, for the key of the gate and for the key of each
+tool alike, so that no call goes to a tool without its key and no request goes
+to reststroke without the key of the gate.
 
 The table ``[logging]`` is optional. It is a dictionary of
 ``logging.config.dictConfig``, the form of the ``LOGGING`` setting of Django: the
@@ -161,6 +183,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from reststroke.gate.revisions import LINK_REVISIONS, SESSION_REVISION
+
 logger = logging.getLogger(__name__)
 
 # The path that the gate serves the MCP endpoint at; a sign-in resource_url ends
@@ -171,6 +195,7 @@ TIME_LIMIT_MESSAGE = "config: 'time_limit' must be a finite positive number of s
 TOOL_TIME_LIMIT_MESSAGE = (
     "{where}: 'tool_time_limit' must be a finite positive number of seconds"
 )
+MCP_REVISION_MESSAGE = "{where}: 'mcp_revision' must be one of {revisions}"
 
 # An entry of allowed_hosts: the check of the Host header reads it as a pattern
 # (fnmatch), so no "*", "?" or "[", and a blank entry or one that starts with a
@@ -222,16 +247,20 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class ToolServer:
-    """One tool server: its name, its MCP URL, its key and its time limit.
+    """One tool server: its name, its MCP URL, its key, its limit and its revision.
 
     ``time_limit`` is the time in seconds that one operation toward this tool
     server may take (a list, or a forward); ``None`` keeps the FastMCP defaults.
+    ``mcp_revision`` is the one MCP revision that the gate speaks to this tool
+    server, for the list and for both paths of a call. A tool server that agrees
+    on another revision is refused.
     """
 
     name: str
     url: str
     key: str = field(repr=False)
     time_limit: float | None = None
+    mcp_revision: str = SESSION_REVISION
 
 
 @dataclass(frozen=True)
@@ -395,6 +424,14 @@ def _time_limit(value: object, message: str) -> float:
     return seconds
 
 
+def _mcp_revision(value: object, where: str) -> str:
+    """Return ``value`` if it names one of the accepted revisions, else raise."""
+    if not isinstance(value, str) or value not in LINK_REVISIONS:
+        revisions = " or ".join(f'"{revision}"' for revision in LINK_REVISIONS)
+        raise ConfigError(MCP_REVISION_MESSAGE.format(where=where, revisions=revisions))
+    return value
+
+
 def _reject_unknown(
     table: dict[str, object], known: frozenset[str], where: str
 ) -> None:
@@ -502,8 +539,15 @@ def load_config(path: str | Path) -> GateConfig:
             tool_time_limit = _time_limit(
                 table["tool_time_limit"], TOOL_TIME_LIMIT_MESSAGE.format(where=where)
             )
+        mcp_revision = _mcp_revision(table.get("mcp_revision", SESSION_REVISION), where)
         servers.append(
-            ToolServer(name=name, url=str(url), key=key, time_limit=tool_time_limit)
+            ToolServer(
+                name=name,
+                url=str(url),
+                key=key,
+                time_limit=tool_time_limit,
+                mcp_revision=mcp_revision,
+            )
         )
     sign_in = _sign_in(data)
     logging_setup = data.get("logging")
