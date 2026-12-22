@@ -16,7 +16,6 @@ from tools import (
 )
 
 from reststroke.models import RuleRight
-from reststroke.pages.inbox import ROWS_PER_PAGE
 from reststroke.pages.tool_history import CALLS_SHOWN
 
 pytestmark = pytest.mark.django_db
@@ -96,7 +95,7 @@ def test_a_tool_with_no_proposal_says_so(tool, settings):
     assert "No proposal for this tool now." in html
 
 
-def test_the_effect_and_the_sentence_of_a_proposal_are_in_french(tool, settings):
+def test_the_heading_of_a_proposal_is_in_french(tool, settings):
     settings.LANGUAGE_CODE = "fr"
     for minutes in (0, 10):
         decided_call(tool, {"q": "a"}, "refuse", minutes=minutes)
@@ -187,8 +186,9 @@ def test_a_proposal_shows_its_newest_calls_and_the_total_and_the_queries_stay_fi
     assert count() == one
 
 
-def test_the_page_has_one_hundred_proposals_to_a_page(tool):
-    for index in range(ROWS_PER_PAGE + 1):
+def test_the_proposals_come_a_page_at_a_time(tool, monkeypatch):
+    monkeypatch.setattr("reststroke.pages.tool_history.ROWS_PER_PAGE", 2)
+    for index in range(2):
         for minutes in (0, 10):
             decided_call(tool, {"q": f"v{index}"}, "refuse", minutes=minutes)
     user = reader(tool)
@@ -196,7 +196,7 @@ def test_the_page_has_one_hundred_proposals_to_a_page(tool):
     one = page_of(user, tool).context["rows"]
     two = page_of(user, tool, page=2).context["rows"]
 
-    assert (len(one), len(two)) == (ROWS_PER_PAGE, 2)
+    assert (len(one), len(two)) == (2, 1)
 
 
 @pytest.mark.parametrize(

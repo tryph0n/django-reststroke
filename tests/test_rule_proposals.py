@@ -10,7 +10,7 @@ from rules import rule_in_force, waiting_rule
 from tools import reviewed_tool, search_tool
 
 from reststroke.models import Call, Decision, Rule, Tool
-from reststroke.rules.proposals import proposals_of, read_proposals
+from reststroke.rules.proposals import read_proposals
 
 pytestmark = pytest.mark.django_db
 
@@ -26,7 +26,7 @@ def tool():
 
 def shape(tool):
     """Return each proposal as (effect, argument, value, number of calls)."""
-    return [(p.effect, p.argument, p.value, len(p.calls)) for p in proposals_of(tool)]
+    return [(p.effect, p.argument, p.value, len(p.calls)) for p in read_proposals(tool).proposals]
 
 
 @pytest.mark.parametrize("effect", [ACCEPT, REFUSE])
@@ -41,7 +41,7 @@ def test_decisions_that_repeat_give_a_proposal_for_every_call_and_for_each_text(
     )
     decided_call(tool, {"q": "b", "page": 3}, effect, minutes=20)
 
-    found = proposals_of(tool)
+    found = read_proposals(tool).proposals
 
     assert [(p.effect, p.argument, p.value) for p in found] == [
         (effect, "", ""),
@@ -140,7 +140,7 @@ def test_a_tool_to_review_gives_no_proposal():
     decided_call(tool, {"q": "a"}, REFUSE)
     decided_call(tool, {"q": "a"}, REFUSE, level=2)
 
-    assert proposals_of(tool) == []
+    assert read_proposals(tool).proposals == []
     assert read_proposals(tool).level == 0
 
 
@@ -183,7 +183,7 @@ def test_a_text_of_255_characters_and_with_inner_spaces_gives_a_proposal(tool):
     decided_call(tool, {"q": value, "r": "a b"}, ACCEPT)
     decided_call(tool, {"q": value, "r": "a b"}, ACCEPT)
 
-    assert [(p.argument, p.value) for p in proposals_of(tool)] == [
+    assert [(p.argument, p.value) for p in read_proposals(tool).proposals] == [
         EVERY_CALL,
         ("q", value),
         ("r", "a b"),
@@ -378,7 +378,7 @@ def test_the_computation_writes_nothing(tool):
     decided_call(tool, {"q": "a"}, ACCEPT)
 
     with CaptureQueriesContext(connection) as queries:
-        assert proposals_of(tool)
+        assert read_proposals(tool).proposals
 
     assert {q["sql"].split()[0] for q in queries} == {"SELECT"}
 
@@ -386,7 +386,7 @@ def test_the_computation_writes_nothing(tool):
 def test_the_queries_do_not_grow_with_the_calls(tool):
     def count():
         with CaptureQueriesContext(connection) as queries:
-            proposals_of(tool)
+            read_proposals(tool)
         return len(queries)
 
     for _ in range(2):
@@ -418,12 +418,15 @@ def test_no_module_that_decides_a_call_imports_the_proposals():
     assert importing == []
 
 
-def test_the_read_gives_the_highest_level_now_of_every_decided_call(tool):
+@pytest.mark.parametrize("left_out_by", ["stored level", "level now, own call only"])
+def test_the_read_gives_the_highest_level_now_of_every_decided_call(tool, left_out_by):
     decided_call(tool, {"q": "a"}, "accept", minutes=0)
-    decided_call(tool, {"q": "a"}, "accept", minutes=10, level=1)
-    assert read_proposals(tool).level == 1
+    if left_out_by == "stored level":
+        decided_call(tool, {"q": "a"}, "accept", minutes=10, level=1)
+        level = 1
+    else:
+        rule_in_force(tool, "ask", "q", "b", level=3)
+        decided_call(tool, {"q": "b"}, "refuse", minutes=10, by=known("requester"))
+        level = 3
 
-    rule_in_force(tool, "ask", "q", "b", level=3)
-    decided_call(tool, {"q": "b"}, "refuse", minutes=20)
-
-    assert read_proposals(tool).level == 3
+    assert read_proposals(tool).level == level

@@ -361,8 +361,9 @@ def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
     no person who decided. When the highest level of the calls that the proposals
     read is above every right of the person to decide the tool, the page shows one
     sentence and no proposal (``covers_proposals()``), because a missing proposal
-    would tell the person something about a call whose arguments they cannot see. Each proposal shows its newest ``CALLS_SHOWN`` calls
-    and their total, and the queries do not grow with the number of rows.
+    would tell the person something about a call whose arguments they cannot see.
+    Each proposal shows its newest ``CALLS_SHOWN`` calls and their total, and the
+    queries do not grow with the number of rows.
 
     Args:
         request: The request of a logged-in person. ``page`` gives the page of

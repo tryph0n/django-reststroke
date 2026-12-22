@@ -69,7 +69,7 @@ class _Counted:
     call: Call
     effects: frozenset[str]
     decided_at: datetime
-    level: int = 0
+    level: int
     counts: bool = True
     several: bool = False
 
@@ -79,7 +79,7 @@ class ProposalsRead:
     """The proposals of a tool and the highest level of the calls read for them.
 
     Attributes:
-        proposals: As ``proposals_of()`` returns them.
+        proposals: The proposals, most calls first.
         level: The highest sensitivity level now among the calls with a decision
             by a person, left-out calls included; 0 for a tool to review, which
             reads no call. A proposal groups the calls, and a missing proposal
@@ -89,14 +89,6 @@ class ProposalsRead:
 
     proposals: list[Proposal]
     level: int
-
-
-def proposals_of(tool: Tool) -> list[Proposal]:
-    """Return the proposals of ``tool``, the proposal with most calls first.
-
-    See ``read_proposals()``, which also gives the level that guards the read.
-    """
-    return read_proposals(tool).proposals
 
 
 def read_proposals(tool: Tool) -> ProposalsRead:
