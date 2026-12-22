@@ -301,6 +301,22 @@ class _InForceFilter(admin.ChoicesFieldListFilter):
         self.title = format_lazy(_("{field} in force"), field=self.title)
 
 
+class _WaitingKindFilter(admin.RelatedFieldListFilter):
+    """A filter on the kind of the waiting text, titled so, with no empty choice.
+
+    The empty choice would also list each rule that has no waiting text, so the
+    filter offers only the kinds.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.title = format_lazy(_("{field} waiting"), field=self.title)
+
+    @property
+    def include_empty_choice(self) -> bool:
+        return False
+
+
 @admin.register(Rule)
 class RuleAdmin(admin.ModelAdmin):
     """Sets the rules on the tools.
@@ -323,7 +339,7 @@ class RuleAdmin(admin.ModelAdmin):
     list_filter = (
         ("in_force__effect", _InForceFilter),
         ("in_force__mode", _InForceFilter),
-        ("waiting__kind", _KindFilter),
+        ("waiting__kind", _WaitingKindFilter),
         "tool",
     )
     list_select_related = (

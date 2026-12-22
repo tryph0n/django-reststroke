@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 19:54+0000\n"
+"POT-Creation-Date: 2026-12-22 10:40+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -28,6 +28,9 @@ msgstr "Pas encore de clé."
 
 msgid "Make a new key"
 msgstr "Créer une nouvelle clé"
+
+msgid "No kind"
+msgstr "Sans type de travail"
 
 msgid "server of the tool"
 msgstr "serveur de l’outil"
@@ -105,6 +108,10 @@ msgstr "Le fuseau horaire du projet est {zone}."
 msgid "{field} in force"
 msgstr "{field} en vigueur"
 
+#, python-brace-format
+msgid "{field} waiting"
+msgstr "{field} en attente"
+
 msgid "state"
 msgstr "état"
 
@@ -153,9 +160,6 @@ msgid ""
 msgstr ""
 "L’outil a changé depuis l’affichage de la page. Relisez-le avant de le "
 "revoir."
-
-msgid "No kind"
-msgstr "Sans type de travail"
 
 msgid "Only a superuser can lower the number of approvals."
 msgstr "Seul un superutilisateur peut baisser le nombre d’approbations."

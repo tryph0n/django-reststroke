@@ -158,9 +158,11 @@ def test_a_holder_links_to_its_rows_only_for_a_person_who_may_view_them_and_the_
 
 
 def test_the_agent_page_links_to_the_lists_filtered_on_the_agent_for_a_person_who_may_view_them():
-    _held_by_calls(None, 1)
+    _held_by_calls(None, 2)
     agent = Agent.objects.get()
-    make_agent("other")
+    other = make_agent("other")
+    session = AgentSession.objects.create(agent=other, reference="session-9")
+    Call.objects.filter(pk=Call.objects.last().pk).update(agent=other, session=session)
     client = client_of(
         staff(
             "keeper",
@@ -189,6 +191,13 @@ def test_the_number_of_queries_of_the_page_does_not_grow_with_the_number_of_call
         with CaptureQueriesContext(connection) as queries:
             page = client.get(_delete_url("kindofwork", kind.pk))
         assert f"Calls: {number}" in page.content.decode()
+        reads = [
+            q["sql"]
+            for q in queries.captured_queries
+            if '"reststroke_call"' in q["sql"]
+        ]
+        assert reads
+        assert all(sql.startswith("SELECT COUNT(*)") for sql in reads)
         counts.append(len(queries))
 
     assert counts[0] == counts[1]
@@ -207,3 +216,17 @@ def test_an_agent_that_nothing_holds_still_says_that_a_right_to_delete_is_missin
     assert MISSING in page.content.decode()
     assert posted.status_code == 403
     assert Agent.objects.filter(pk=agent.pk).exists()
+
+
+def test_the_rule_list_filters_on_the_kind_of_the_waiting_text_and_offers_no_empty_choice(
+    client,
+):
+    kind = KindOfWork.objects.create(name="Pay")
+    _held_by_waiting_texts(kind, 1)
+    _held_by_waiting_texts(KindOfWork.objects.create(name="Fetch"), 1)
+    client.force_login(superuser("boss"))
+
+    page = client.get(reverse("admin:reststroke_rule_changelist")).content.decode()
+
+    assert "kind of work waiting" in page
+    assert "No kind" not in page
