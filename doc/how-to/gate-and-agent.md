@@ -115,6 +115,8 @@ The program also sends the key in the `_meta` of each `tools/call`, under the ke
 
 A new key stops the old one at once. The calls of the agent that wait, or that a person accepted and that the gate did not forward yet, are refused for good, with the reason `agent_key_changed`: the agent program sends them again with the new key.
 
+The key can also have an end date, set on the same page ("Key end date"). The day is a day of the time zone of the project and it is included: a call that arrives on a later day is refused at entry with the reason `agent_key_ended`, and so is each call of the agent that waits, or that a person accepted, when the gate asks to forward it on a later day, also after a later acceptance. Nothing is saved when the day passes: the forward checks it. A new key keeps the end date. To end the use of an open call before its forward, disable the agent or make a new key.
+
 In the demo, `seed_demo` gives the demo agent the key `demo-agent-key-not-a-secret`, which the scripted agent sends; this key is in the repository and is not a secret.
 
 ## 7. Set the requesters of the agent
