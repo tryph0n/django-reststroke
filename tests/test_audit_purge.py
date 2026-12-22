@@ -2,7 +2,15 @@ from datetime import timedelta
 from io import StringIO
 
 import pytest
-from audit_purge_rows import MIDNIGHT, NOW, PLAIN, SECOND, pks, plain_row
+from audit_purge_rows import (
+    MIDNIGHT,
+    NOW,
+    PLAIN,
+    SECOND,
+    pks,
+    plain_row,
+    stop_on_second_batch,
+)
 from django.apps import apps
 from django.core.management import CommandError, call_command
 
@@ -70,16 +78,7 @@ def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(world, monkeypat
     for _ in range(5):
         plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
     monkeypatch.setattr(audit, "BATCH_SIZE", 2)
-    real = audit._allow_purge
-    opened = []
-
-    def stop_on_second_batch():
-        opened.append(1)
-        if len(opened) == 2:
-            raise RuntimeError("stopped")
-        return real()
-
-    monkeypatch.setattr(audit, "_allow_purge", stop_on_second_batch)
+    stop_on_second_batch(monkeypatch)
     out = StringIO()
     with pytest.raises(RuntimeError):
         call_command("purge_audit", "--retention-days=0", stdout=out)

@@ -10,6 +10,7 @@ from audit_purge_rows import (
     pks,
     plain_row,
     review,
+    stop_on_second_batch,
     version,
 )
 from race_threads import start_threads
@@ -200,16 +201,7 @@ def test_a_run_stopped_between_two_batches_is_continued_by_the_next(world, monke
     for _ in range(5):
         plain_row("toolmarkentry", old, world)
     monkeypatch.setattr(audit, "BATCH_SIZE", 2)
-    real = audit._allow_purge
-    opened = []
-
-    def stop_on_second_batch():
-        opened.append(1)
-        if len(opened) == 2:
-            raise RuntimeError("stopped")
-        return real()
-
-    monkeypatch.setattr(audit, "_allow_purge", stop_on_second_batch)
+    real = stop_on_second_batch(monkeypatch)
     with pytest.raises(RuntimeError):
         purge_audit(0, now=NOW)
     assert len(pks(ToolMarkEntry)) == 3

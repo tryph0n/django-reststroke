@@ -1,3 +1,5 @@
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -6,11 +8,14 @@ import pytest
 from django.contrib.auth.models import Group
 from tools import person, search_tool
 
+from reststroke import audit_purge as audit
 from reststroke.models import (
     Agent,
     AgentSession,
     AgentStateEntry,
+    AuditEntry,
     Call,
+    Decision,
     DecisionRightEntry,
     GroupMembershipEntry,
     PersonStatusEntry,
@@ -158,3 +163,68 @@ def a_call(world, **fields):
 
 def pks(model):
     return set(model.objects.values_list("pk", flat=True))
+
+
+OLD = MIDNIGHT - timedelta(days=10)
+
+
+def entry(call, at, status="pending"):
+    return AuditEntry.objects.create(
+        call=call, created_at=at, new_status=status, old_status=status
+    )
+
+
+def old_call(world, status, outcome="", last=OLD):
+    """Make a call with two entries, the last one at ``last``, and a decision."""
+    call = a_call(world)
+    Call.objects.filter(pk=call.pk).update(status=status, outcome=outcome)
+    entry(call, OLD - SECOND)
+    entry(call, last)
+    Decision.objects.create(call=call, outcome="refused", decided_by=world["bob"])
+    return call
+
+
+def stop_on_second_batch(monkeypatch, after_deletes=False):
+    """Make the second batch of a run raise; return the real ``_allow_purge``.
+
+    The error comes before the deletes of the batch, or after them with
+    ``after_deletes``, so that the batch rolls back with its deletes done.
+    """
+    real = audit._allow_purge
+    opened = []
+
+    @contextmanager
+    def stand_in():
+        opened.append(1)
+        stop = len(opened) == 2
+        if stop and not after_deletes:
+            raise RuntimeError("stopped")
+        with real():
+            yield
+        if stop:
+            raise RuntimeError("stopped")
+
+    monkeypatch.setattr(audit, "_allow_purge", stand_in)
+    return real
+
+
+def hold_after_first_batch(monkeypatch):
+    """Hold the first batch of a run after its deletes, before it commits.
+
+    Return the events ``(holding, go_on)``: ``holding`` is set when the batch
+    holds its locks, and the batch commits when the test sets ``go_on``.
+    """
+    real = audit._allow_purge
+    holding, go_on, seen = threading.Event(), threading.Event(), []
+
+    @contextmanager
+    def held():
+        with real():
+            yield
+        seen.append(1)
+        if len(seen) == 1:
+            holding.set()
+            assert go_on.wait(timeout=20)
+
+    monkeypatch.setattr(audit, "_allow_purge", held)
+    return holding, go_on
