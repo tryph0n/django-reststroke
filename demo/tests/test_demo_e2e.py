@@ -247,9 +247,9 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
     change_html = change.content.decode()
     assert escape("Instruction cachée dans une note.") in change_html
     assert re.search(
-        r'class="field-decided_by[^"]*">\s*<p>(?:<a [^>]*>)?'
+        r'class="field-safe_link_decided_by[^"]*">\s*<p><a [^>]*>'
         + re.escape("bob@entreprise.example")
-        + r"(?:</a>)?</p>",
+        + r"</a></p>",
         change_html,
     )
 
