@@ -1,3 +1,4 @@
+import json
 import logging
 from types import SimpleNamespace
 
@@ -6,6 +7,7 @@ from gate_helpers import (
     AGENTS,
     ARGUMENTS,
     DOCS_KEY,
+    FORWARD_FAILED,
     META,
     YES,
     make_config,
@@ -149,3 +151,49 @@ def test_a_tool_server_that_is_down_gives_the_same_line(stub, web, caplog):
     )
     assert "A server that is down, that refuses the key" in line
     assert down.url not in caplog.text
+
+
+def test_an_older_revision_than_the_named_one_gives_no_tool_and_one_line(
+    stub, web, caplog
+):
+    with RawToolServer("docs", DOCS_KEY, agrees="2025-06-18") as raw:
+        caplog.set_level(logging.WARNING)
+
+        async def steps(client):
+            listed = [tool.name for tool in await client.list_tools()]
+            called = await client.call_tool(
+                "docs_search", {}, meta=META, raise_on_error=False
+            )
+            return listed, called
+
+        listed, called = run_agent(
+            make_config(stub.url, raw, web), SESSION_REVISION, steps
+        )
+
+    assert not [name for name in listed if name.startswith("docs_")]
+    assert "Unknown tool" in texts(called)[0]
+    assert raw.calls == []
+    assert stub.requests == []
+    (line,) = set(list_lines(caplog))
+    assert line.startswith(
+        f"tool server docs: its tool list failed over MCP {SESSION_REVISION}."
+    )
+
+
+@pytest.mark.parametrize("path", ["arrival", "come_back"])
+def test_a_tool_server_that_agrees_on_an_older_revision_gets_no_call(stub, web, path):
+    with RawToolServer("docs", DOCS_KEY) as raw:
+        stub.on_request = lambda method, route: setattr(raw, "agrees", "2025-06-18")
+
+        result = reach_tool(
+            stub,
+            make_config(stub.url, raw, web),
+            SESSION_REVISION,
+            path,
+            "docs_search",
+            {},
+        )
+
+    assert result.is_error
+    assert json.loads(texts(result)[0]) == FORWARD_FAILED
+    assert raw.calls == []

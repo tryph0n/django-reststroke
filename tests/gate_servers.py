@@ -381,11 +381,19 @@ class RawToolServer:
     ``params``. ``methods`` holds the method of each request, in order.
     """
 
-    def __init__(self, name, key, speaks=ACCEPTED_REVISIONS, names_other=False):
+    def __init__(
+        self,
+        name,
+        key,
+        speaks=ACCEPTED_REVISIONS,
+        names_other=False,
+        agrees=SESSION_REVISION,
+    ):
         self.name = name
         self.key = key
         self.speaks = speaks
         self.names_other = names_other
+        self.agrees = agrees
         self.calls = []
         self.methods = []
         self.asked = []
@@ -457,7 +465,7 @@ class RawToolServer:
                     self.result(
                         message,
                         {
-                            "protocolVersion": "2025-11-25",
+                            "protocolVersion": raw.agrees,
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": raw.name, "version": "1"},
                         },

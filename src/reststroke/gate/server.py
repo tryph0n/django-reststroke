@@ -228,20 +228,35 @@ class _TimeLimited:
     client for every operation).
     """
 
-    def __init__(self, *args: Any, time_limit: float | None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        *args: Any,
+        time_limit: float | None,
+        revision: str,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(*args, **kwargs)
         self.time_limit = time_limit
+        self.revision = revision
         self._deadline: float | None = None
 
     async def __aenter__(self) -> Any:
         if self.time_limit is not None:
             self._deadline = asyncio.get_running_loop().time() + self.time_limit
         async with asyncio.timeout_at(self._deadline):
-            return await super().__aenter__()
+            entered = await super().__aenter__()
+        if self.protocol_version != self.revision:
+            await super().__aexit__(None, None, None)
+            raise RevisionMismatch
+        return entered
 
     async def list_tools_mcp(self, *args: Any, **kwargs: Any) -> Any:
         async with asyncio.timeout_at(self._deadline):
             return await super().list_tools_mcp(*args, **kwargs)
+
+
+class RevisionMismatch(Exception):
+    """A tool server agreed on a revision other than the one of its table."""
 
 
 class _OneSendSession:
@@ -323,6 +338,7 @@ def tool_client(server: ToolServer) -> ToolProxyClient:
         tool_transport(server),
         mode=LINK_MODES[server.mcp_revision],
         time_limit=server.time_limit,
+        revision=server.mcp_revision,
         forward_incoming_headers=False,
         roots=None,
         sampling_handler=None,

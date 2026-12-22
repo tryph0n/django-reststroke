@@ -73,9 +73,12 @@ revision, and the tool then goes to review. A person decides when, so the host
 writes the key. The gate does not try the other revision when the first one
 fails, and it does not change to 2026-07-28 when the server offers it. A value
 that is not one of the two revisions, or not a text, stops the gate at start
-with ``server '<name>': 'mcp_revision' must be one of ...``. A wrong
-revision gives an empty tool list for that server and one log line for each
-list (see ``GateMiddleware.on_list_tools``). The key sets what the gate speaks
+with ``server '<name>': 'mcp_revision' must be one of ...``. A tool server
+that agrees on another revision, an older one such as 2025-06-18 or 2024-11-05
+included, is refused: the gate closes the connection, with no fallback to what
+the server offers. A wrong revision gives an empty tool list for that server
+and one log line for each list (see ``GateMiddleware.on_list_tools``); on a
+call, the agent gets ``forward_failed`` and the tool server gets no call. The key sets what the gate speaks
 toward a tool server only: the revisions that an agent may speak do not change.
 ``tool_time_limit`` is the limit in seconds of each operation toward that tool
 server (the connect and then a list of its tools, also the one
@@ -248,7 +251,8 @@ class ToolServer:
     ``time_limit`` is the time in seconds that one operation toward this tool
     server may take (a list, or a forward); ``None`` keeps the FastMCP defaults.
     ``mcp_revision`` is the one MCP revision that the gate speaks to this tool
-    server, for the list and for both paths of a call.
+    server, for the list and for both paths of a call. A tool server that agrees
+    on another revision is refused.
     """
 
     name: str
