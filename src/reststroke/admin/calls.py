@@ -183,7 +183,7 @@ class AuditEntryInline(admin.TabularInline):
     def has_delete_permission(
         self, request: HttpRequest, obj: models.Model | None = None
     ) -> bool:
-        """Refuse the deletion: an entry is never deleted."""
+        """Refuse the deletion: only the command ``purge_audit`` removes entries."""
         return False
 
     def has_view_permission(

@@ -242,7 +242,7 @@ class AgentStateEntry(_AppendOnlyModel):
 
     ``is_active`` is the new value of ``Agent.is_active``: false for a stop,
     true for a restart. Records are only added: the model refuses a change and
-    a deletion. The record copies the name of the agent, so it stays readable
+    a deletion, except in the purge. The record copies the name of the agent, so it stays readable
     when the agent is deleted (the link empties). PROTECT keeps the records
     when a user is deleted.
     """

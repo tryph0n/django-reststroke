@@ -1,8 +1,8 @@
 """The purge of the old audit records (#559).
 
-The audit keeps each record, and its models refuse every delete. A host that
-must keep its records for a limited time runs the command ``purge_audit``,
-which calls ``purge_audit()`` here. reststroke never runs it by itself.
+The models of the audit refuse every delete, except in a run of the command
+``purge_audit``, which calls ``purge_audit()`` here: a host that must keep its
+records for a limited time runs it. reststroke never runs it by itself.
 
 The cut is midnight (``TIME_ZONE``) that many days before the current day, so
 a run never removes a record of the current day: the daily limit and the daily
@@ -13,6 +13,11 @@ for their outcome, each call with an entry at the cut or later (with all its
 entries and decisions), the version in force of each rule, each version
 replaced after the cut, each version that a kept record cites (by rule and
 number), and the last review of each tool.
+
+Limit: a read of a call in the milliseconds when a run removes it can give a
+server error, because the call is gone between two queries of the read (the
+GET answer of the gate interface, ``views.py``, and ``refusal_of()`` in
+``calls/arrivals.py``); the next read answers as for an unknown call.
 """
 
 from datetime import UTC, datetime, timedelta

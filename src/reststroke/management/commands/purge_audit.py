@@ -3,8 +3,14 @@
 The host runs it from cron, as it runs ``expire_calls``: reststroke never runs
 it by itself. ``--retention-days`` is required and has no default, because the
 controller of the data chooses the duration. A missing or invalid value removes
-nothing and ends with an error. See ``reststroke.audit_purge`` for the cut and
-for the records that stay.
+nothing and ends with an error. The command writes one line,
+``Removed records: <model>: <n>, ...``, with the models in run order
+(``auditentry``, ``decision``, ``call``, ``toolmarkentry``,
+``toolapprovalsentry``, ``ruleactivation``, ``ruleremoval``,
+``decisionrightentry``, ``groupmembershipentry``, ``personstatusentry``,
+``teammanagerentry``, ``agentstateentry``, ``toolreview``, ``ruleversion``). A
+run that fails writes the counts of the batches that committed only. See
+``reststroke.audit_purge`` for the cut and for the records that stay.
 """
 
 import re
