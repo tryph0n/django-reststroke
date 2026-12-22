@@ -70,12 +70,19 @@ def accepted_call(gate, decider):
 def test_an_accepted_call_is_forwarded_once(gate, known, decider):
     call = accepted_call(gate, decider)
     entries = AuditEntry.objects.filter(call=call).count()
+    before = get_answer(call.pk, gate).json()
 
     first = post_forward(call.pk, gate)
 
     assert first.status_code == 200
     assert first["Content-Type"] == "application/json"
-    assert first.json() == {**answer(call, "yes"), "requester": "requester"}
+    assert first.json() == {
+        **answer(call, "yes"),
+        "requester": "requester",
+        "stable_id": str(call.stable_id),
+    }
+    assert "stable_id" not in before
+    assert "stable_id" not in get_answer(call.pk, gate).json()
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     entry = AuditEntry.objects.filter(call=call).last()
