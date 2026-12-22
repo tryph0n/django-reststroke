@@ -26,7 +26,10 @@ def tool():
 
 def shape(tool):
     """Return each proposal as (effect, argument, value, number of calls)."""
-    return [(p.effect, p.argument, p.value, len(p.calls)) for p in read_proposals(tool).proposals]
+    return [
+        (p.effect, p.argument, p.value, len(p.calls))
+        for p in read_proposals(tool).proposals
+    ]
 
 
 @pytest.mark.parametrize("effect", [ACCEPT, REFUSE])
