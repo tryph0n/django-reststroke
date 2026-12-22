@@ -401,9 +401,10 @@ class RawToolServer:
     ``rich_error`` (a tool error with two texts, an image, an audio, a resource,
     a structured content and a ``_meta``), ``empty_error`` (a tool error with no
     content), ``with_meta`` (a result with a structured content and a ``_meta``
-    that names the tool server) and ``list_result`` (a result whose structured
-    content is a list) and ``any_shape`` (an output schema that is not an object,
-    and a result that is one).
+    that names the tool server), ``list_result`` (a result whose structured
+    content is a list), ``null_result`` (a result whose structured content is
+    null) and ``any_shape`` (an output schema that is not an object, and a
+    result that is one).
 
     ``speaks`` lists the revisions that the server answers; a request of another
     revision gets HTTP 400 with an empty body, or, with ``names_other``, the error
@@ -652,6 +653,8 @@ class RawToolServer:
                     self.result(
                         message, {**text, "structuredContent": {"n": "x"}, **final}
                     )
+                elif name == "null_result":
+                    self.result(message, {**text, "structuredContent": None, **final})
                 elif name == "list_result":
                     self.result(
                         message, {**text, "structuredContent": [1, "a"], **final}
@@ -694,6 +697,7 @@ RAW_TOOLS = (
     "empty_error",
     "with_meta",
     "list_result",
+    "null_result",
     "any_shape",
     "redirect",
     "notify",

@@ -246,7 +246,7 @@ class _TimeLimited:
 
     An operation is the connect and then the list of the tools, or the connect
     and then the call; at the come back on a 2026-07-28 link it is the connect,
-    the list of all the pages (``_list_for_headers``) and the call. It ends at
+    the list of all the pages (``_list_before_call``) and the call. It ends at
     ``time_limit`` seconds from the start of the connect, with a
     ``TimeoutError``; with ``None`` nothing changes. This is the
     one place that bounds every operation toward a tool server, the lists that
@@ -734,8 +734,10 @@ def _check_requester(call_id: str, checked: str, given: str) -> None:
         raise _refuse(error=CALL_CHANGED)
 
 
-async def _list_for_headers(client: ToolProxyClient, tool: str) -> dict | None:
-    """List all the pages of the tools, on a 2026-07-28 link only.
+async def _list_before_call(client: ToolProxyClient, tool: str) -> dict | None:
+    """List the tools before a come-back call, on a 2026-07-28 link only.
+
+    It reads all the pages and returns the output schema of the called tool.
 
     The library builds the ``Mcp-Param-*`` header of a marked argument
     (``x-mcp-header``) from the list that the same client read before the call,
@@ -771,15 +773,16 @@ async def _forward(
 
     When the tool answers, the outcome goes to reststroke. The result reaches
     the agent as the tool sent it, a tool error included (``_as_sent``). A
-    forward that gives no result gives a fixed refusal, with no error text: it may carry the URL of the tool server.
-    It reports no outcome, because the call may have run or not. The call is
-    never forwarded again. The end of the ``time_limit`` of the tool server, a
-    list before the call (``_list_for_headers``) that fails, and a result that is
-    not final, are such failures.
+    forward that gives no result gives a fixed refusal, with no error text: it
+    may carry the URL of the tool server. It reports no outcome, because the
+    call may have run or not. The call is never forwarded again. The end of the
+    ``time_limit`` of the tool server, a list before the call
+    (``_list_before_call``) that fails, and a result that is not final, are
+    such failures.
     """
     try:
         async with tool_client(server) as client:
-            output_schema = await _list_for_headers(client, content.tool)
+            output_schema = await _list_before_call(client, content.tool)
             result = await client.call_tool_mcp(
                 content.tool, content.arguments, meta={REQUESTER_KEY: requester}
             )
