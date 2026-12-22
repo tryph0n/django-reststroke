@@ -24,6 +24,10 @@ from reststroke.models import (
 )
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.utils.declaration import target_values
+from reststroke.utils.log_fields import (
+    Event,
+    log_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -288,6 +292,12 @@ def target_fact(
             tool,
             type(error).__name__,
             SUPERUSER_ONLY_TARGET,
+            extra=log_fields(
+                Event.TARGET_FUNCTION_FAILED,
+                tool=str(tool),
+                error_type=type(error).__name__,
+                code=SUPERUSER_ONLY_TARGET,
+            ),
         )
         return SUPERUSER_ONLY_TARGET
     return None if refusal is None else SUPERUSER_ONLY_TARGET

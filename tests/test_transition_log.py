@@ -73,6 +73,31 @@ def test_each_transition_of_a_call_writes_one_line_with_identifiers_only(
         assert "arguments-7f3a" not in line
 
 
+def test_the_record_of_a_transition_names_the_call_by_both_identifiers(
+    gate, tool, caplog, django_capture_on_commit_callbacks
+):
+    decider = person("decider", tool)
+    call = arrive(gate)
+    caplog.clear()
+
+    with (
+        caplog.at_level(logging.INFO, logger=LOGGER),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+
+    [record] = [r for r in caplog.records if r.name == LOGGER]
+    fields = {k: v for k, v in vars(record).items() if k.startswith("reststroke_")}
+    assert fields == {
+        "reststroke_event": "call_transition",
+        "reststroke_call_id": str(call.pk),
+        "reststroke_stable_id": str(call.stable_id),
+        "reststroke_old_status": "pending",
+        "reststroke_new_status": "accepted",
+        "reststroke_actor_id": decider.pk,
+    }
+
+
 def test_a_call_that_a_rule_decides_writes_the_rule_in_its_line(gate, tool, lines):
     rule = rule_in_force(tool, Rule.Effect.ACCEPT)
     made = []
