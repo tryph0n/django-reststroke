@@ -1,3 +1,4 @@
+import threading
 from datetime import timedelta
 
 import pytest
@@ -11,7 +12,7 @@ from audit_purge_rows import (
     review,
     version,
 )
-from race_threads import run_threads
+from race_threads import start_threads
 
 from reststroke import audit_purge as audit
 from reststroke.audit_purge import purge_audit
@@ -49,7 +50,7 @@ def test_a_version_goes_unless_it_is_in_force_or_replaced_after_the_cut(world):
     old = MIDNIGHT - timedelta(days=10)
     rule = Rule.objects.create(tool=world["tool"])
     name = str(rule.pk)
-    gone = version(name, 1, old, world)
+    version(name, 1, old, world)
     replaced_after = version(name, 2, old + SECOND, world)
     in_force = version(name, 3, MIDNIGHT + SECOND, world)
     Rule.objects.filter(pk=rule.pk).update(in_force=in_force)
@@ -59,7 +60,6 @@ def test_a_version_goes_unless_it_is_in_force_or_replaced_after_the_cut(world):
     counts = purge_audit(0, now=NOW)
     assert counts["ruleversion"] == 1
     assert pks(RuleVersion) == {replaced_after.pk, in_force.pk, in_force_old.pk}
-    assert gone.pk not in pks(RuleVersion)
 
 
 def cite_by_audit_entry(rule, number, world):
@@ -123,11 +123,10 @@ def cite_by_approvals(rule, number, world):
 def test_a_version_that_a_kept_record_cites_stays_also_when_old(cite, world):
     old = MIDNIGHT - timedelta(days=10)
     cited = version("R", 1, old, world)
-    uncited = version("R", 2, old, world)
+    version("R", 2, old, world)
     cite("R", 1, world)
     purge_audit(0, now=NOW)
     assert pks(RuleVersion) == {cited.pk}
-    assert uncited.pk not in pks(RuleVersion)
 
 
 def test_a_version_that_only_an_old_removed_record_cites_goes_in_the_same_run(world):
@@ -146,17 +145,36 @@ def test_a_version_that_only_an_old_removed_record_cites_goes_in_the_same_run(wo
     assert pks(RuleVersion) == set()
 
 
-def test_two_runs_at_the_same_time_remove_each_record_once(
+def test_a_run_does_not_wait_for_rows_that_another_run_holds(
     world, transactional_db, monkeypatch
 ):
     old = MIDNIGHT - timedelta(days=500)
     for _ in range(12):
         plain_row("toolmarkentry", old, world)
     monkeypatch.setattr(audit, "BATCH_SIZE", 2)
-    first, second = run_threads(
-        lambda: purge_audit(0, now=NOW), lambda: purge_audit(0, now=NOW)
-    )
-    assert first["toolmarkentry"] + second["toolmarkentry"] == 12
+    holding = threading.Event()
+    go_on = threading.Event()
+    released = []
+    real = audit._allow_purge
+
+    def hold_the_first_batch_of_the_worker():
+        if threading.current_thread() is not threading.main_thread() and (
+            not holding.is_set()
+        ):
+            holding.set()
+            released.append(go_on.wait(timeout=5))
+        return real()
+
+    monkeypatch.setattr(audit, "_allow_purge", hold_the_first_batch_of_the_worker)
+    workers = start_threads(lambda: purge_audit(0, now=NOW))
+    assert holding.wait(timeout=5)
+    main = purge_audit(0, now=NOW)
+    go_on.set()
+    (worker,) = workers.join()
+
+    assert released == [True]
+    assert main["toolmarkentry"] == 10
+    assert worker["toolmarkentry"] == 2
     assert pks(ToolMarkEntry) == set()
 
 
