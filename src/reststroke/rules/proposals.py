@@ -63,17 +63,46 @@ class _Counted:
     person decided: it counts in no proposal and only blocks the proposal of
     the other effect in each group that it falls in.
     ``several`` is True for a call that needs more than one approval.
+    ``level`` is the sensitivity level of the call now (``requirements_now()``).
     """
 
     call: Call
     effects: frozenset[str]
     decided_at: datetime
+    level: int = 0
     counts: bool = True
     several: bool = False
 
 
+@dataclass(frozen=True)
+class ProposalsRead:
+    """The proposals of a tool and the highest level of the calls read for them.
+
+    Attributes:
+        proposals: As ``proposals_of()`` returns them.
+        level: The highest sensitivity level now among the calls with a decision
+            by a person, left-out calls included; 0 for a tool to review, which
+            reads no call. A proposal groups the calls, and a missing proposal
+            tells that some call differs, so a reader whose right is below this
+            level must not read the proposals (see ``covers_proposals()``).
+    """
+
+    proposals: list[Proposal]
+    level: int
+
+
 def proposals_of(tool: Tool) -> list[Proposal]:
     """Return the proposals of ``tool``, the proposal with most calls first.
+
+    See ``read_proposals()``, which also gives the level that guards the read.
+    """
+    return read_proposals(tool).proposals
+
+
+def read_proposals(tool: Tool) -> ProposalsRead:
+    """Return the proposals of ``tool`` with the highest level of the calls read.
+
+    The proposal with most calls comes first.
 
     The proposals are computed now from the stored calls and decisions, and
     written nowhere: nothing that decides a call reads them. Only the decisions
@@ -109,12 +138,13 @@ def proposals_of(tool: Tool) -> list[Proposal]:
 
     Returns:
         The proposals, ordered by their number of calls (largest first), then
-        "every call" first, then by argument and value.
+        "every call" first, then by argument and value, and the highest level.
     """
     if tool.to_review:
-        return []
+        return ProposalsRead([], 0)
     rules = rules_in_force([tool.pk])[tool.pk]
     counted = _counted_calls(tool, rules)
+    level = max((item.level for item in counted), default=0)
     groups: dict[tuple[str, str], list[_Counted]] = defaultdict(list)
     for item in counted:
         groups[("", "")].append(item)
@@ -147,7 +177,7 @@ def proposals_of(tool: Tool) -> list[Proposal]:
             continue
         proposals.append(_proposal(effect, name, value, items))
     proposals.sort(key=lambda p: (-len(p.calls), p.argument, p.value, p.effect))
-    return proposals
+    return ProposalsRead(proposals, level)
 
 
 def _is_rule_text(text: str, field: str) -> bool:
@@ -180,8 +210,9 @@ def _count(
     """Return the call as it counts, or as it blocks when it is left out."""
     others = [d for d in decided if d.decided_by_id != call.requester_id]
     fingerprint = call.compute_fingerprint()
+    now = requirements_now(call, rules)
     left_out = (
-        call.level > 0
+        now.level > 0
         or (cutoff is not None and call.created_at < cutoff)
         or not others
         or any(
@@ -189,15 +220,23 @@ def _count(
             for d in decided
         )
     )
-    several = call.approvals_needed > 1
-    if not left_out:
-        now = requirements_now(call, rules)
-        left_out = now.level > 0
-        several = several or now.approvals > 1
+    several = now.approvals > 1
     effects = frozenset(_EFFECT_OF_OUTCOME[d.outcome] for d in decided)
     if left_out:
-        return _Counted(call, effects, max(d.decided_at for d in decided), counts=False)
-    return _Counted(call, effects, max(d.decided_at for d in others), several=several)
+        return _Counted(
+            call,
+            effects,
+            max(d.decided_at for d in decided),
+            level=now.level,
+            counts=False,
+        )
+    return _Counted(
+        call,
+        effects,
+        max(d.decided_at for d in others),
+        level=now.level,
+        several=several,
+    )
 
 
 def _held_by_rules(tool: Tool, rules: list[Rule]) -> set[tuple[str, str, str]]:

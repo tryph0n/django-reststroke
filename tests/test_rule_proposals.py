@@ -10,7 +10,7 @@ from rules import rule_in_force, waiting_rule
 from tools import reviewed_tool, search_tool
 
 from reststroke.models import Call, Decision, Rule, Tool
-from reststroke.rules.proposals import proposals_of
+from reststroke.rules.proposals import proposals_of, read_proposals
 
 pytestmark = pytest.mark.django_db
 
@@ -138,9 +138,10 @@ def test_a_call_after_the_last_review_counts_and_one_before_does_not(tool):
 def test_a_tool_to_review_gives_no_proposal():
     tool = Tool.objects.create(server="docs", name="search", arguments={})
     decided_call(tool, {"q": "a"}, REFUSE)
-    decided_call(tool, {"q": "a"}, REFUSE)
+    decided_call(tool, {"q": "a"}, REFUSE, level=2)
 
     assert proposals_of(tool) == []
+    assert read_proposals(tool).level == 0
 
 
 def test_the_own_decision_does_not_count_but_another_on_the_same_call_does(tool):
@@ -415,3 +416,14 @@ def test_no_module_that_decides_a_call_imports_the_proposals():
                 importing.append(path.name)
 
     assert importing == []
+
+
+def test_the_read_gives_the_highest_level_now_of_every_decided_call(tool):
+    decided_call(tool, {"q": "a"}, "accept", minutes=0)
+    decided_call(tool, {"q": "a"}, "accept", minutes=10, level=1)
+    assert read_proposals(tool).level == 1
+
+    rule_in_force(tool, "ask", "q", "b", level=3)
+    decided_call(tool, {"q": "b"}, "refuse", minutes=20)
+
+    assert read_proposals(tool).level == 3
