@@ -87,8 +87,13 @@ that the gate runs to find a called tool, or the connect and then the call; at
 the come back on a 2026-07-28 link, the connect, the list of all the pages of
 its tools, which the call needs for a marked argument, and the call), a finite
 number above 0 with the same bad values as ``time_limit``; a bad value stops the
-gate at start. With none, the defaults of FastMCP apply (30 s to connect, 300 s
-to read), so that a long tool call is not cut by a new default. At the end of
+gate at start. With none, nothing bounds the time of a call toward that server.
+The defaults of FastMCP stay (30 s to connect, 300 s to read), so that a long
+tool call is not cut, but the 300 s bound each wait for data, not the call: a
+tool server that sends an event at least once every 300 s keeps the call and its
+agent waiting with no end, and so does one that ends its stream after an event,
+because the MCP library opens the stream again each time. Set a
+``tool_time_limit`` for a server that must not hold a call. At the end of
 the limit during a forward (the list before the call included), the agent gets
 ``forward_failed``, the gate reports no outcome and does not send the call
 again, because the call may have run (at the end of the limit during that list,
