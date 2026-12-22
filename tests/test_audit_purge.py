@@ -78,7 +78,7 @@ def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(world, monkeypat
     for _ in range(5):
         plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
     monkeypatch.setattr(audit, "BATCH_SIZE", 2)
-    stop_on_second_batch(monkeypatch)
+    stop_on_second_batch(monkeypatch, after_deletes=True)
     out = StringIO()
     with pytest.raises(RuntimeError):
         call_command("purge_audit", "--retention-days=0", stdout=out)
