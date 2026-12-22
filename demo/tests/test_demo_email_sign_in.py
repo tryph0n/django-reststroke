@@ -2,11 +2,11 @@
 
 import pytest
 from asgiref.sync import async_to_sync
+from demo_users import person
 from django.contrib.auth import aauthenticate, authenticate
 from django.contrib.auth.models import Permission
 from django.test import Client
 from django.urls import reverse
-from tools import person
 
 pytestmark = pytest.mark.django_db
 

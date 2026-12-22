@@ -11,6 +11,7 @@ import httpx2
 import pytest
 from billing.models import CreditNote, Customer, Invoice
 from demo_servers import demo_gate, running_tools
+from demo_users import person
 from django.core.management import call_command
 from gate_servers import StubReststroke
 from mcp.shared.exceptions import MCPError
@@ -27,7 +28,6 @@ from scripted_agent.script import (
     play,
     resolving_client_factory,
 )
-from tools import person
 
 from reststroke.models import Call
 from reststroke.statuses import CallStatus
