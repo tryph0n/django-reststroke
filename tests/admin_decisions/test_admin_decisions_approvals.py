@@ -62,4 +62,7 @@ def test_the_admin_page_of_a_call_that_needs_one_approval_says_nothing_of_them(
 ):
     Call.objects.filter(pk=call.pk).update(approvals_needed=1)
 
-    assert "Approvals" not in client_of(decider).get(change_url(call)).content.decode()
+    page = client_of(decider).get(change_url(call)).content.decode()
+
+    assert "Approvals:" not in page
+    assert "Number set by" not in page
