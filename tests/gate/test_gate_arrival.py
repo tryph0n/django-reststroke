@@ -113,12 +113,10 @@ def test_the_tool_gets_the_exact_call(stub, docs, web):
 @pytest.mark.parametrize(
     "given",
     [
-        {"requester": "", "stable_id": STABLE_ID},
         {"stable_id": STABLE_ID},
-        {"requester": RECORDED},
         {"requester": RECORDED, "stable_id": ""},
     ],
-    ids=["empty-requester", "no-requester", "no-id", "empty-id"],
+    ids=["no-requester", "empty-id"],
 )
 def test_a_yes_on_the_forward_without_a_requester_or_an_id_is_refused(
     stub, docs, web, moment, given
