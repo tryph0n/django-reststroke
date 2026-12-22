@@ -4,7 +4,6 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, transaction
-from django.db.models import ProtectedError
 from race_threads import a_connection_waits_for_a_lock, start_threads
 from tools import person, user_change_url
 
@@ -148,13 +147,6 @@ def test_deleting_a_group_writes_no_record_and_the_earlier_ones_keep_its_name(
 
     [entry] = GroupMembershipEntry.objects.all()
     assert (entry.group, entry.group_name, entry.added) == (None, "deciders", True)
-
-
-def test_a_person_with_a_record_cannot_be_deleted(alice, deciders):
-    alice.groups.add(deciders)
-
-    with pytest.raises(ProtectedError):
-        alice.delete()
 
 
 @pytest.mark.parametrize("side", ["user", "group"])

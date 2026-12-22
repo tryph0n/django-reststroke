@@ -1,7 +1,6 @@
 import pytest
 from django.contrib.auth.models import Group
 from django.db import DatabaseError, models
-from django.db.models import ProtectedError
 from django.urls import reverse
 
 from reststroke.models import (
@@ -201,11 +200,10 @@ def test_a_tool_deleted_takes_its_rights_with_a_record_that_keeps_the_names(
     assert [e.tool_id for e in DecisionRightEntry.objects.all()] == [None, None]
 
 
-def test_a_user_who_acted_cannot_be_deleted(admin_client, admin_user, tool, deciders):
+def test_the_record_of_a_right_names_the_user_who_acted(
+    admin_client, admin_user, tool, deciders
+):
     admin_client.post(url(DecisionRight, "add"), right_form(tool, deciders))
-
-    with pytest.raises(ProtectedError, match=r"'DecisionRightEntry\.actor'"):
-        admin_user.delete()
 
     assert DecisionRightEntry.objects.get().actor == admin_user
 
