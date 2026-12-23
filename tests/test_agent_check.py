@@ -1,14 +1,16 @@
 import json
 import logging
+from datetime import date
 
 import pytest
 from agents import agent_key, make_agent
 from arrival_requests import arrived_call
+from clocks import paris
 from declarations import OPEN
 from django.urls import reverse
 from requesters import make_requester
 
-from reststroke.models import AgentSession, AuditEntry, Call, Tool
+from reststroke.models import Agent, AgentSession, AuditEntry, Call, Tool
 
 pytestmark = pytest.mark.django_db
 
@@ -56,16 +58,43 @@ def test_the_key_of_an_active_agent_gets_yes_and_stores_nothing(gate, url):
     assert stored_counts() == counts
 
 
-def test_the_key_of_a_disabled_agent_gets_no_with_the_reason_and_stores_nothing(
+def test_the_key_of_a_disabled_agent_gets_no_with_the_reason_also_when_it_ended(
     gate, url
 ):
     store_rows(is_active=False)
+    Agent.objects.update(key_end_date=date(2000, 1, 1))
     counts = stored_counts()
 
     response = check(gate, url, {"agent_key": KEY})
 
     assert response.status_code == 200
     assert response.json() == {"answer": "no", "reason": "agent_disabled"}
+    assert stored_counts() == counts
+
+
+ON_THE_END_DAY = date(2026, 6, 15)
+
+
+@pytest.mark.parametrize(
+    ("moment", "answer"),
+    [
+        (paris(15, 23, 59), {"answer": "yes"}),
+        (paris(16, 0, 0), {"answer": "no", "reason": "agent_key_ended"}),
+    ],
+    ids=["on the end day", "the day after"],
+)
+def test_the_end_date_of_the_key_is_read_on_the_day_of_the_check(
+    gate, url, clock, moment, answer
+):
+    store_rows()
+    Agent.objects.update(key_end_date=ON_THE_END_DAY)
+    clock(moment)
+    counts = stored_counts()
+
+    response = check(gate, url, {"agent_key": KEY})
+
+    assert response.status_code == 200
+    assert response.json() == answer
     assert stored_counts() == counts
 
 
@@ -153,16 +182,17 @@ def test_a_get_gets_405(gate, url):
 
 
 @pytest.mark.parametrize(
-    ("key", "active", "expected"),
+    ("key", "agent_fields", "expected"),
     [
-        ("key-of-nobody", True, "no agent has the key"),
-        (KEY, False, "'assistant' is disabled"),
+        ("key-of-nobody", {}, "no agent has the key"),
+        (KEY, {"is_active": False}, "'assistant' is disabled"),
+        (KEY, {"key_end_date": date(2000, 1, 1)}, "'assistant' has ended"),
     ],
 )
 def test_a_refused_key_writes_one_warning_that_never_holds_the_key(
-    gate, url, caplog, key, active, expected
+    gate, url, caplog, key, agent_fields, expected
 ):
-    make_agent(is_active=active)
+    make_agent(**agent_fields)
 
     with caplog.at_level(logging.DEBUG):
         check(gate, url, {"agent_key": key})

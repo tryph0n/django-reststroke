@@ -85,17 +85,26 @@ def test_an_unknown_key_gets_401(stub, docs, web, caplog):
     assert not stub.reports
 
 
-def test_a_disabled_agent_gets_403_and_no_tool_server_is_asked(stub, docs, web, caplog):
-    stub.set_route(*CHECK, 200, {"answer": "no", "reason": "agent_disabled"})
+@pytest.mark.parametrize(
+    ("code", "logged"),
+    [("agent_disabled", "is disabled"), ("agent_key_ended", "has ended")],
+)
+def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
+    stub, docs, web, caplog, code, logged
+):
+    stub.set_route(*CHECK, 200, {"answer": "no", "reason": code})
     config = make_config(stub.url, docs, web)
 
     with caplog.at_level(logging.WARNING):
         answer = list_tools(config)
 
     assert answer.status_code == 403
-    assert answer.json() == {"error": "agent_disabled"}
+    assert answer.json() == {"error": code}
     assert "WWW-Authenticate" not in answer.headers
-    assert "disabled" in caplog.text
+    assert [r.levelno for r in caplog.records if r.name.startswith("reststroke")] == [
+        logging.WARNING
+    ]
+    assert logged in caplog.text
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
     assert not stub.reports

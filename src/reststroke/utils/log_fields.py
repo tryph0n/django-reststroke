@@ -26,6 +26,7 @@ class Event(StrEnum):
     ARRIVAL_NO_AGENT_KEY = "arrival_no_agent_key"
     AGENT_CHECK_NO_AGENT = "agent_check_no_agent"
     AGENT_CHECK_DISABLED = "agent_check_disabled"
+    AGENT_CHECK_KEY_ENDED = "agent_check_key_ended"
     CALL_TRANSITION = "call_transition"
     REMINDER_PASS_FAILED = "reminder_pass_failed"
     TARGET_FUNCTION_FAILED = "target_function_failed"
@@ -34,6 +35,7 @@ class Event(StrEnum):
     KEY_MISSING = "key_missing"
     KEY_REFUSED = "key_refused"
     KEY_AGENT_DISABLED = "key_agent_disabled"
+    KEY_ENDED = "key_ended"
     KEY_NO_ANSWER = "key_no_answer"
     NO_USABLE_ANSWER = "no_usable_answer"
     UNKNOWN_REQUESTER = "unknown_requester"
@@ -63,6 +65,7 @@ EVENTS: dict[Event, tuple[str, ...]] = {
     Event.ARRIVAL_NO_AGENT_KEY: (),
     Event.AGENT_CHECK_NO_AGENT: (),
     Event.AGENT_CHECK_DISABLED: ("agent",),
+    Event.AGENT_CHECK_KEY_ENDED: ("agent",),
     Event.CALL_TRANSITION: (
         "call_id",
         "stable_id",
@@ -86,6 +89,7 @@ EVENTS: dict[Event, tuple[str, ...]] = {
     Event.KEY_MISSING: (),
     Event.KEY_REFUSED: (),
     Event.KEY_AGENT_DISABLED: (),
+    Event.KEY_ENDED: (),
     Event.KEY_NO_ANSWER: (),
     Event.NO_USABLE_ANSWER: ("call_id", "http_status", "code", "error_type"),
     Event.UNKNOWN_REQUESTER: ("call_id",),
