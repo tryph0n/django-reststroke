@@ -37,6 +37,19 @@ Limits:
 - With a retention of 0 days, a run that started before midnight and still works when the purge passes loses its row; its end write then fails, so a successful run ends with an error. With the advised purge time this needs a run of hours.
 - With no audit retention, nothing removes the history: it grows by about 1,440 rows a day.
 
+## The history and the late warning in the admin
+
+The admin lists the history under "Scheduled job runs", newest first, with a filter on the job and on the result. A run with no end shows "running, or stopped before its end", because it may still work or may have been killed. Nobody adds, changes or deletes a row there, superusers included: a history that can change proves nothing.
+
+The top of the app page of reststroke and of each list page of its admin shows one line for each needed job that is late: "The scheduled job `expire_calls` has had no successful run since `<time>`." (the time in the time zone of the project), or "... has had no successful run yet." for a job with no successful run, with a link "See its runs" to the history of that job. A job is late when the start of its last successful run is older than its advised frequency plus its margin. Runs that failed or have no end do not count. A job that is not needed (its setting is unset) shows no line. The warning reads only the history, so a new job of the list is watched with no other change.
+
+Only a person with the view permission of the history (`reststroke.view_scheduledjobrun`; a superuser has it) sees the history and the warning, as Django's permissions decide for each page of the admin. A person who decides calls with no such permission sees no warning.
+
+Limits:
+
+- The home page of the admin shows no warning, because a library that ships `admin/index.html` takes this page from the host.
+- A needed job with no successful run yet shows the warning until its first one, also when its scheduler is right: after a new install, an upgrade that adds the job, or when you set its setting. A daily job can show it for up to a day. A run against another database writes its row there, so this database still shows the job late, which is true.
+
 ## `expire_calls`
 
 It moves the calls past their deadline to "expired", gives the late outcomes "unknown" and sends the reminders: see [Install in your project, step 6](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute). Without it, a waiting call gets no reminder and a call past its deadline keeps the status "pending" in the database. With cron, add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):

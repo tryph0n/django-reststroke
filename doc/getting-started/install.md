@@ -155,7 +155,7 @@ python manage.py expire_calls
 
 Output: `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>`. The gate then gets `no` with the reason `deadline_passed`. The reminder and the signal `call_refused` reach the persons only when a receiver of your project sends a message: see [Advice to the host](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits). If the reminder pass fails (for example on a database error; a bad `RESTSTROKE_REMINDER_SECONDS` stops the project at start, so it reaches the pass only when code changes the setting after the start), the command still does the expiries and the outcomes, logs the error, writes the summary line and exits with an error.
 
-A host runs the command on a schedule: [Run the scheduled jobs](../how-to/scheduled-jobs.md) gives its advised frequency and an example for cron. reststroke recommends no scheduler.
+A host runs the command on a schedule: [Run the scheduled jobs](../how-to/scheduled-jobs.md) gives its advised frequency and an example for cron. reststroke recommends no scheduler. The admin warns when `expire_calls` is late, for a person who may view the history of the runs: see [the late warning](../how-to/scheduled-jobs.md#the-history-and-the-late-warning-in-the-admin).
 
 Without a schedule, a waiting call gets no reminder, and a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: `decide()` refuses a late acceptance, and the gate answers `call_expired` to an agent that comes back with the handle ([ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)).
 
