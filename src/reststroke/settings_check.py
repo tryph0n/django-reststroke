@@ -1,4 +1,4 @@
-"""The check of the ``RESTSTROKE_*`` settings that a number or a flag bounds.
+"""The check of the ``RESTSTROKE_*`` settings that a number, a flag, a list or a path bounds.
 
 ``ReststrokeConfig.ready()`` runs it at each start, WSGI and ASGI included, so
 that a bad value stops the start with a message that names the setting, instead
@@ -11,6 +11,7 @@ from typing import TypeGuard
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.module_loading import import_string
 
 # Ten years. The code adds the seconds to a date, and a date ends at the year
 # 9999; a fixed ceiling far from it is simple to check.
@@ -77,6 +78,14 @@ def _check_sign_in_ways() -> None:
                 f"{name} must be a list of dotted backend paths with at least one "
                 f"path, not {backends!r}. An empty list would let nobody decide."
             )
+        unknown = [
+            path for path in backends if path not in settings.AUTHENTICATION_BACKENDS
+        ]
+        if unknown:
+            raise ImproperlyConfigured(
+                f"{name} names {unknown!r}, which is not in AUTHENTICATION_BACKENDS: "
+                "no session could carry it, so nobody could decide."
+            )
     name = "RESTSTROKE_DECIDING_CHECK"
     if hasattr(settings, name):
         path = getattr(settings, name)
@@ -84,3 +93,9 @@ def _check_sign_in_ways() -> None:
             raise ImproperlyConfigured(
                 f"{name} must be the dotted path of a function, not {path!r}."
             )
+        try:
+            import_string(path)
+        except ImportError as error:
+            raise ImproperlyConfigured(
+                f"{name} names {path!r}, which cannot be imported: {error}"
+            ) from error

@@ -217,7 +217,6 @@ def refusal_codes() -> tuple[str, ...]:
         SEVERAL_APPROVALS,
         TOOL_TO_REVIEW,
     )
-    from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
     from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
     from reststroke.utils.declaration import (
         CHARACTER_NOT_ALLOWED,
@@ -258,7 +257,6 @@ def refusal_codes() -> tuple[str, ...]:
         NO_RIGHT_TO_DECIDE,
         OWN_CALL_RESERVED,
         OWN_CALL_ABOVE_RIGHTS,
-        SIGN_IN_WAY_NOT_ALLOWED,
         TOOL_TO_REVIEW,
         SEVERAL_APPROVALS,
     )

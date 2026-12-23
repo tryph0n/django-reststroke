@@ -196,14 +196,16 @@ def decide(
     code. The status change, the decision and its audit entry are in one
     transaction (#18). A decision that only the superuser status allowed gets a
     second entry in it, with the code of ``decision_fact()`` (#44). A refused
-    attempt whose code comes from ``decision_refusal()``, and the entry of
+    attempt whose code comes from ``decision_refusal()`` or is
+    ``SIGN_IN_WAY_NOT_ALLOWED``, and the entry of
     ``decision_fact()``, name the user in ``person`` (#667).
 
     ``request`` is the request of the person, from the inbox or the admin. When
     the host named the sign-in ways that may decide (``sign_in_refusal()``), a
     session that signed in another way gets ``SIGN_IN_WAY_NOT_ALLOWED``, also a
-    superuser. With no request (the demo seed, a command, a test), or with no
-    setting, no sign-in way is checked.
+    superuser. With a setting set and no request, the decision is refused too:
+    the check fails closed, so a caller that forgets the request is not let in.
+    With no setting, no sign-in way is checked.
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal
     the fingerprint computed again from the locked call; an acceptance also

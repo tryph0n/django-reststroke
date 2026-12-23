@@ -37,7 +37,8 @@ DECISION_MESSAGES = {
     ),
     SIGN_IN_WAY_NOT_ALLOWED: _(
         "You signed in a way that this installation does not allow to decide "
-        "calls. Sign in the way that it names, then decide again."
+        "calls. Sign in again with the way that your organisation gives for "
+        "decisions, then decide again."
     ),
     ALREADY_APPROVED: _(
         "You already accepted this call: it waits for the acceptance of other persons."

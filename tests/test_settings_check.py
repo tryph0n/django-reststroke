@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
+from sign_in_checks import BACKENDS, CHECK, IDP, LOCAL, SHARED
 
 from reststroke.settings_check import check_settings
 
@@ -121,8 +122,26 @@ def test_the_check_of_the_sign_in_way_is_a_dotted_path(settings, value):
         check_settings()
 
 
+def test_a_backend_that_is_not_in_the_authentication_backends_stops_the_start(
+    settings,
+):
+    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.AUTHENTICATION_BACKENDS = [LOCAL]
+
+    with pytest.raises(ImproperlyConfigured, match="AUTHENTICATION_BACKENDS"):
+        check_settings()
+
+
+def test_a_check_of_the_sign_in_way_that_cannot_be_imported_stops_the_start(settings):
+    settings.RESTSTROKE_DECIDING_CHECK = "no.such.module.function"
+
+    with pytest.raises(ImproperlyConfigured, match="cannot be imported"):
+        check_settings()
+
+
 def test_the_settings_of_the_sign_in_ways_pass_with_good_values(settings):
-    settings.RESTSTROKE_DECIDING_BACKENDS = ("a.B", "c.D")
-    settings.RESTSTROKE_DECIDING_CHECK = "host.way_may_decide"
+    settings.AUTHENTICATION_BACKENDS = BACKENDS
+    settings.RESTSTROKE_DECIDING_BACKENDS = (IDP, SHARED)
+    settings.RESTSTROKE_DECIDING_CHECK = CHECK
 
     check_settings()

@@ -11,6 +11,7 @@ from collections.abc import Sequence
 
 from django.conf import settings
 from django.contrib import auth
+from django.db import transaction
 from django.http import HttpRequest
 from django.utils.module_loading import import_string
 
@@ -36,8 +37,9 @@ def deciding_check() -> str | None:
 def sign_in_refusal(request: HttpRequest | None) -> str | None:
     """Return ``SIGN_IN_WAY_NOT_ALLOWED`` when the sign-in of the request may not decide.
 
-    With neither ``RESTSTROKE_DECIDING_BACKENDS`` nor ``RESTSTROKE_DECIDING_CHECK``,
-    and with no request (the demo seed, a command, a test), the answer is None.
+    With neither ``RESTSTROKE_DECIDING_BACKENDS`` nor ``RESTSTROKE_DECIDING_CHECK``
+    the answer is None, with or without a request. With a setting and no request
+    it is the refusal: a caller that forgets the request is not let in.
     With a setting and a request, the decision needs each setting that is set:
 
     - ``RESTSTROKE_DECIDING_BACKENDS``: the backend that Django stores in the
@@ -47,14 +49,18 @@ def sign_in_refusal(request: HttpRequest | None) -> str | None:
       that share one backend, for example the ones of django-allauth (see its
       ``get_authentication_records()``). Any other result than True, and any
       error, refuse the decision; a log line gives the type of the error only.
+      It runs in a savepoint inside the transaction of ``decide()``, under the lock
+      of the call, so an error of the database does not abort that transaction.
 
     Args:
         request: The request of the person who decides, or None.
     """
     backends = deciding_backends()
     check = deciding_check()
-    if request is None or (backends is None and check is None):
+    if backends is None and check is None:
         return None
+    if request is None:
+        return SIGN_IN_WAY_NOT_ALLOWED
     if backends is not None and _session_backend(request) not in backends:
         return SIGN_IN_WAY_NOT_ALLOWED
     if check is not None and not _host_allows(check, request):
@@ -71,7 +77,8 @@ def _session_backend(request: HttpRequest) -> str | None:
 
 def _host_allows(path: str, request: HttpRequest) -> bool:
     try:
-        return import_string(path)(request) is True
+        with transaction.atomic():
+            return import_string(path)(request) is True
     # Any error of the function of the host refuses the decision.
     except Exception as error:  # noqa: BLE001
         logger.warning(

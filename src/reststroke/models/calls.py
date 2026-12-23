@@ -303,7 +303,8 @@ class AuditEntry(_AppendOnlyModel):
     ``person`` names the person whom the check of the right to decide is about:
     the entries with ``NO_RIGHT_TO_DECIDE``, ``OWN_CALL_ABOVE_RIGHTS``,
     ``OWN_CALL_RESERVED`` and ``SUPERUSER_ONLY_DECISION``, at the decision and at
-    the forward (#667). It is empty on the other entries, and on those written
+    the forward, and ``SIGN_IN_WAY_NOT_ALLOWED``, at the decision only (#667). It
+    is empty on the other entries, and on those written
     before the field existed. At the forward ``actor`` stays empty, because
     reststroke acts there; with several approvals, ``person`` says which person
     the entry is about.
@@ -358,7 +359,8 @@ class AuditEntry(_AppendOnlyModel):
         verbose_name=_("actor"),
     )
     # The person whom the check of the right to decide is about (#667), as
-    # ``person`` of the other records. Empty on every other entry. ``actor`` stays
+    # ``person`` of the other records, and for a refused sign-in way at the
+    # decision. Empty on every other entry. ``actor`` stays
     # empty at the forward: reststroke acts there.
     person = models.ForeignKey(
         settings.AUTH_USER_MODEL,
