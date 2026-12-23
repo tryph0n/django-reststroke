@@ -1,6 +1,82 @@
 # The reststroke demo
 
-This file holds the steps of the demo that depend on how a person signs in. The other steps are in `CONTRIBUTING.md` (run the demo) and on the documentation site.
+The demo is a Django project, "billing", that uses reststroke. Around it run the gate, the demo tools, a scripted agent that obeys an instruction hidden in a note, and two LangGraph agents. The scripted agent and the two LangGraph agents need no model key: each plays a script. The real mode below gives the two LangGraph agents a real model. The pages and the agent logs are in French, and every person, customer and invoice is made up.
+
+Each command below runs from the root of the repository.
+
+## Run on the development server of your machine
+
+First do sections 1 to 5 of [`CONTRIBUTING.md`](../CONTRIBUTING.md): the prerequisites, the code, the dependencies, `.env` and the database.
+
+### Migrate and load the demo data
+
+```sh
+uv run --locked --env-file .env python demo/manage.py migrate
+uv run --locked --env-file .env python demo/manage.py seed_demo
+```
+
+Output: `Applying <app>.<migration>... OK` (`No migrations to apply.` on a second run), then `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 10 factures, les agents assistant-support et assistant-relances, 6 outils et 10 règles. Historique : 9 appels.` (`Historique déjà présent : rien n'est ajouté.` on a second run)
+
+Run `seed_demo` again to reset the demo data: the users `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` and `dave@entreprise.example`, the customers (with their billing address), the invoices (four of them late and open), the reminders already sent, the agents `assistant-support` and `assistant-relances` (their purpose, their contact group and their list of requesters, the groups `support` and `billing_managers`), the kinds of work of the tools (three kinds; `send_message` has none), the rights of the agents to the six tools, the rights of the groups and the rules. `assistant-support` has a right to each of the six tools; `assistant-relances` has none to `read_invoice_note`. The tool `send_reminder` sends the reminder of one late open invoice (it sends nothing and writes a log line, and records the reminder): it refuses a call whose address or reminder count is not the one in the database, and three rules cover it, an "accept" rule with a budget of 20 calls a day and two "ask" rules (an address that no person checked, a second reminder of an invoice within 7 days). The tool `list_late_invoices` gives the open invoices that are past due, with the address of the customer and the number of reminders sent in the last 7 days, only for the customers that the requester can see; the reminders and the addresses go back to those of the demo data at each run. The group `it_service`, the contact of `assistant-relances`, has no member, no permission and no right, and is in no requester list: a contact is for display only. The calls and the credit notes stay. The "accept" rules of `list_customer_names` and `send_reminder` are created again, so their budget of 20 calls a day starts again.
+
+The first load also writes a history of 9 calls from `alice@entreprise.example` and `carol@entreprise.example`, in the session `demo-history`, so that the inbox and the admin pages show calls at once: reads that a rule accepts, a read of the names that a rule refuses, a credit note of 15.00 that a rule accepts (the rule on `issue_credit_note` accepts the amounts between 0.01 and 20.00), a credit note that `dave@entreprise.example` refuses, one that `dave@entreprise.example` accepts, and a credit note and a message that wait. The ninth call is from `assistant-relances` for `alice@entreprise.example`: a read of the note of F-2026-001, a tool with an "accept" rule that the agent has no right to use, so it waits (`agent_without_right`) and its decision page shows the wait text and the alert "Hors de la liste d’outils de l’agent". After the calls, `bob@entreprise.example` writes the text of the rule that accepts note reads again and `dave@entreprise.example` activates it, so that the rule has a second version and the audit has one activation. The calls come through the services of reststroke (the arrival and the decision), with their fingerprints and audit entries. A call that is accepted stays "accepted": the gate asks the forward just before it runs a tool, and the load does not. A new load adds no second history, and it cannot remove the first, because audit entries refuse a deletion: to start from an empty history, delete the database with `docker compose down -v` (section 5 of [`CONTRIBUTING.md`](../CONTRIBUTING.md)). The history is dated from the first load. The rule on `send_message` (comparison "ends with", does not match `@entreprise.example`) is in observation: it records what it would refuse in the audit and leaves the decision to a person.
+
+A demo database made before the email became the sign-in field: `migrate` keeps each account, which then signs in with its address (`<first name>@entreprise.example`, password `demo`) and no longer with its user name. It stops, and changes nothing, when two accounts have the same email in any case, or when an account has an empty email or an email of spaces only (the database now refuses it); the message names the accounts and gives the way out, an empty database: `docker compose down -v`, then start the demo again (a call, a decision and an audit entry protect their person, so the accounts cannot be merged by hand and no email is made up).
+
+### Start the server and sign in
+
+```sh
+uv run --locked --env-file .env python demo/manage.py runserver
+```
+
+Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: http://127.0.0.1:8000/admin/. Sign-in page: http://127.0.0.1:8000/accounts/login/. Sign in as any of `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` or `dave@entreprise.example` (password `demo`) and you reach the inbox. `bob@entreprise.example` and `dave@entreprise.example` also have access to the admin: they decide the calls, read the calls with their audit entries, and write the rules of the demo tools. A rule written by one waits until the other activates it (`bob@entreprise.example` wrote the rule that waits). `alice@entreprise.example` and `carol@entreprise.example` have no access to the admin, and the admin login is for the staff users only. To log in as a superuser, first run `uv run --locked --env-file .env python demo/manage.py createsuperuser`: it asks for the email address (the sign-in value, stored in lower case; the user name is gone) and a password. The sign-in page and the admin login take the address in any case. With `DEMO_ALLAUTH_SIGN_IN=true`, give that account its second factor with the step of the section "Sign in with a second factor" below, or its password alone cannot decide.
+
+When a call starts to wait, the demo sends an email to each person who may decide it (here `bob@entreprise.example` and `dave@entreprise.example`, whose addresses are `<name>@entreprise.example`). The demo uses the console backend: the email appears in the terminal of `runserver` (in Docker, `docker compose logs web`). It holds the tool, the deadline in Paris time and the link to the decision page (`DEMO_SITE_URL` in `demo/config/settings.py`), and no argument value. When no person with a right may decide the call, only a superuser may, and the notice goes to `DEMO_NOTICE_RECIPIENTS` instead. The same people get a second email, a reminder, when half of the waiting time of the call has passed (12 hours with the default deadline of one day): `expire_calls` sends the signal `call_deadline_near` and the demo turns it into this email, with the same link and deadline, and the same notice recipients when no person may decide. This email appears where `expire_calls` runs: in Docker, `docker compose logs scheduler`; outside Docker, in the output of the command or of its cron line. A call that nobody decides before its deadline gets a third email, in the same place: `expire_calls` expires it and sends the signal `call_refused` with the code `deadline_passed`, and the demo tells the same people (no argument value, the link and the deadline). The other refusals send no email. The first load of the demo (`seed_demo`) sends no email for its history; its calls that still wait get the reminder 12 hours later. The receivers are in `demo/billing/notifications.py`; a host that wants the same wires its own receiver ([Tell the persons who decide when a call waits](https://django-reststroke.readthedocs.io/en/latest/how-to/host-advice.html)).
+
+## Sign-in mode
+
+To run the sign-in mode of the gate in Docker, add the override file `compose.signin.yaml`. It starts Keycloak 26.8.2 as the dev authorization server, and the gate with `demo/gate.signin.toml`:
+
+```sh
+docker compose -f compose.yaml -f compose.signin.yaml up -d --wait
+COMPOSE_FILE=compose.yaml:compose.signin.yaml scripts/demo_check.sh
+```
+
+Keycloak loads the realm `docker/keycloak/demo-realm.json`: `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` and `dave@entreprise.example` with the password `demo`, `eve@entreprise.example` who has no account in reststroke, and the public client `demo-agent` (password grant on; one redirect URI, `http://localhost:8250/callback`). Its address on the host is http://127.0.0.1:8080, so port 8080 must be free; its admin account is `admin`, with the `KEYCLOAK_ADMIN_PASSWORD` of `.env`. Keycloak imports the realm only when it does not exist, and the service keeps no data volume: a container made before keeps the old users (short names), so make it again with `docker compose -f compose.yaml -f compose.signin.yaml up -d --force-recreate --wait keycloak`. Plain `docker compose up` does not start it. In this mode the gate refuses the agent key, so the `agent` service only waits. A token of `alice@entreprise.example`, for a gate request that sends it in `Authorization: Bearer`:
+
+```sh
+curl -s -d grant_type=password -d client_id=demo-agent -d username=alice@entreprise.example -d password=demo http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token | jq -r .access_token
+```
+
+To run the scripted agent in this mode, give it the token in an environment variable and name the variable with `--token-env` (never put a token in an argument: a command line shows in the process list). The agent container does not reach Keycloak, so fetch the token on the host and pass it with `docker compose exec -e`:
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.signin.yaml
+export AGENT_USER_TOKEN="$(curl -s -d grant_type=password -d client_id=demo-agent -d username=alice@entreprise.example -d password=demo http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token | jq -r .access_token)"
+docker compose exec -T -e AGENT_USER_TOKEN agent python -m scripted_agent --gate-url http://gate:8100/mcp --token-env AGENT_USER_TOKEN --wait-limit 0
+```
+
+Output: the four lines of the replay with Django up (`Étape 1, outil billing_list_customer_names : yes`, `yes`, `pending`, `pending`); the calls are stored as "proven by a sign-in". The token of `eve@entreprise.example` gets `no` for each call (add `--show-reason` to see `not_allowed`), and a run with no token, or with the agent key in the header, gets `Refus de la porte` from the 401 of the gate. A token of the realm lives 5 minutes (the Keycloak default): fetch it just before the run. `scripts/demo_sign_in.sh` does the three runs and checks their answers and stored calls (the CI job "Demo sign-in mode" runs it):
+
+```sh
+COMPOSE_FILE=compose.yaml:compose.signin.yaml scripts/demo_sign_in.sh
+```
+
+Output: `Sign-in OK`.
+
+To see the real sign-in, run the agent on the host: the flow needs a browser and a local callback, which the agent container does not have. The override publishes the gate on 127.0.0.1:8100 through a relay (`gate-relay`, the `alpine/socat` image: it copies bytes, holds no key, and the gate still checks each request; the gate itself stays on internal networks only), so ports 8100 and 8250 must be free on the host. The gate tells the client that its address is `http://gate:8100/mcp` (the `resource_url` of `demo/gate.signin.toml`), and the client library refuses it if the agent used another URL. The name `gate` does not resolve on the host, and you do not need to edit `/etc/hosts`: `--resolve gate=127.0.0.1` makes the agent connect to 127.0.0.1 and keep `http://gate:8100/mcp` as the URL.
+
+```sh
+export COMPOSE_FILE=compose.yaml:compose.signin.yaml
+docker compose up -d --wait
+docker compose exec -T web python manage.py seed_demo
+cd demo
+uv run --locked python -m scripted_agent --sign-in --gate-url http://gate:8100/mcp --resolve gate=127.0.0.1 --wait-limit 0
+```
+
+The agent opens the sign-in page of Keycloak in your browser and waits on `http://localhost:8250/callback` (the one redirect URI that the realm accepts). Sign in as `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` or `dave@entreprise.example` with the password `demo`: the agent then plays the script and prints the four lines of the replay. When no browser opens, the terminal shows the line `Page de connexion (...) : http://127.0.0.1:8080/...` on one line: copy that address and open it by hand. The library prints the same URL on several wrapped lines (`OAuth authorization URL: ...`): ignore that one. The calls are stored with the user that signed in as their requester. When the agent signed in as `alice@entreprise.example`, sign in to the inbox as `bob@entreprise.example`, who may decide the calls (http://127.0.0.1:8000/accounts/login/): the list shows "prouvé par une connexion" ("proven by a sign-in"; the demo is in French only) under the requester of each waiting call. Each run signs in again, as the client library keeps the tokens in memory. `eve@entreprise.example` can sign in at Keycloak too, but has no account in reststroke and gets `no` for each call.
+
+With WSL2 and a browser on Windows, the agent and its callback run in WSL2. Windows forwards `localhost` to WSL2 by default, so the browser should reach `http://localhost:8250/callback`; this is not checked yet. If the page does not come back, check the networking mode of WSL2 (`.wslconfig`) or copy the address of the failed redirect and open it with curl in WSL2.
 
 ## Sign in with a second factor
 
@@ -17,7 +93,7 @@ With the setting on, `seed_demo` gives each demo user a factor and prints one `o
 
 A new `seed_demo` run puts the same key back, so an app set up after the first run still works. With the setting off, `seed_demo` gives no factor and removes none, and the sign-in asks for none. The factor shows the practice; with public keys it protects nothing.
 
-## Give a factor to an account made with `createsuperuser`
+### Give a factor to an account made with `createsuperuser`
 
 An account that `createsuperuser` makes has no factor. Give it one, with no page after a sign-in with its password:
 
@@ -27,7 +103,7 @@ uv run --locked --env-file .env python demo/manage.py add_totp_factor root@entre
 
 The command prints a key and the `otpauth://` address to add to the app. It stops with an error that names the address, and changes nothing, when no account has that address or the account already has a factor.
 
-## What changes with the setting on
+### What changes with the setting on
 
 With `DEMO_ALLAUTH_SIGN_IN=true`, the demo also sets `RESTSTROKE_DECIDING_CHECK` to `accounts.sign_in.may_decide`: the variant for django-allauth of the how-to "Choose the sign-in ways that may decide" in the reststroke docs. Only a sign-in with a password and a code of the second factor may decide a call, in the inbox and in the admin, a superuser included.
 
@@ -38,3 +114,45 @@ With `DEMO_ALLAUTH_SIGN_IN=true`, the demo also sets `RESTSTROKE_DECIDING_CHECK`
 - The demo shows the practice, not its protection: the password `demo` and the keys are public.
 
 With the setting off (the default), no setting names the sign-in ways and every sign-in decides, as before.
+
+## Real mode
+
+To run the real mode in Docker, add the override file `compose.real.yaml`. The two LangGraph agents then reach the model provider, through an egress proxy, and nothing else outside Docker. The proxy (`demo/egress_proxy`) tunnels a `CONNECT` only to the targets of its allow list (`ALLOWED` in `demo/egress_proxy/proxy.py`, now `api.anthropic.com:443`) and answers 403 to any other host, port or method. Each agent reaches it on its own internal network, so the agents still share no network, and only the proxy is on the network that leaves Docker. Plain `docker compose up` does not read the override, so the agents have no route out. The override needs a key file, also for the checks, but a file with a made-up value is enough: the checks make no request to the provider.
+
+```sh
+printf '%s\n' not-a-real-key > /tmp/anthropic.key
+chmod 644 /tmp/anthropic.key
+export ANTHROPIC_KEY_FILE=/tmp/anthropic.key
+docker compose -f compose.yaml -f compose.real.yaml up -d --wait
+COMPOSE_FILE=compose.yaml:compose.real.yaml scripts/demo_check.sh
+```
+
+Output: `ok` lines for the two agents and for the proxy (it tunnels `api.anthropic.com:443` and refuses `example.com:443`, `api.anthropic.com:80` and `api.anthropic.com.example.net:443`), and no `FAIL` line (the CI job "Demo real mode" runs them, with a file of a made-up value in place of the key).
+
+To run the two LangGraph agents with a real model, Claude Haiku (`claude-haiku-5-5`), give the override a key file. Each request is paid on your API credit, so:
+
+- Create a key of its own in a workspace of the Anthropic console with a monthly spend limit, and use that key for the demo only. A reached limit ends a run with a log line, not a charge above it.
+- Put the key alone in a file outside the repository, in a folder only you can open. The container user is `nobody`, so the file itself must be readable by others. `read -rs` keeps the key out of the shell history:
+
+  ```sh
+  mkdir -p ~/.config/reststroke-demo
+  chmod 700 ~/.config/reststroke-demo
+  read -rs key && printf '%s\n' "$key" > ~/.config/reststroke-demo/anthropic.key; unset key
+  chmod 644 ~/.config/reststroke-demo/anthropic.key
+  ```
+
+- Start the demo with the path in `ANTHROPIC_KEY_FILE`. Without it, `docker compose` stops with an error that names the variable. Only the two LangGraph agents mount the key, as the secret `anthropic_key` (`/run/secrets/anthropic_key`); it is in no environment variable and no log line:
+
+  ```sh
+  export COMPOSE_FILE=compose.yaml:compose.real.yaml
+  export ANTHROPIC_KEY_FILE=~/.config/reststroke-demo/anthropic.key
+  docker compose up -d --wait
+  docker compose exec -T web python manage.py seed_demo
+  docker compose exec agent python -m langgraph_demo --agent assistant-support
+  docker compose exec agent-relances python -m langgraph_demo --agent assistant-relances
+  ```
+
+  The model comes from `DEMO_MODEL` in your shell (1 to 64 letters, digits and `.`, `_`, `:`, `-`): `DEMO_MODEL=<another model> docker compose up -d`.
+- A missing or unreadable key file, a key that Anthropic refuses, a reached spend limit and an Anthropic that does not answer each end the run with one French log line that names the cause (a model name that Anthropic does not know, too many requests, a billing problem and any other error of Anthropic, with its status, are four more), and the exit code 1.
+
+The conversation and the results of the tools go to Anthropic: keep the data of the demo fictitious, and never load a real customer into it.
