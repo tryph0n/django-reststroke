@@ -246,7 +246,9 @@
 }
 
 .reststroke-inbox textarea {
+  /* "in srgb": Firefox draws thick bands from hard stops between oklch colors. */
   background-image: repeating-linear-gradient(
+    in srgb,
     transparent 0 23px,
     var(--reststroke-field-rule) 23px 24px
   );
