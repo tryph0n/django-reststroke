@@ -56,7 +56,10 @@ class Migration(migrations.Migration):
                         condition=models.Q(("result", "succeeded")),
                         fields=["job", "-started_at"],
                         name="reststroke_last_success",
-                    )
+                    ),
+                    models.Index(
+                        fields=["-started_at", "-id"], name="reststroke_run_newest"
+                    ),
                 ],
             },
         ),

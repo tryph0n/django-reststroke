@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
@@ -38,7 +39,8 @@ class ScheduledJobRun(models.Model):
                 condition=Q(result="succeeded"),
                 name="reststroke_last_success",
             ),
+            models.Index(fields=["-started_at", "-id"], name="reststroke_run_newest"),
         )
 
     def __str__(self) -> str:
-        return f"{self.job} {self.started_at:%Y-%m-%d %H:%M:%S}"
+        return f"{self.job} {timezone.localtime(self.started_at):%Y-%m-%d %H:%M:%S}"
