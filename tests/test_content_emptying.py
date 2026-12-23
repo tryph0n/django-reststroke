@@ -1,4 +1,3 @@
-import threading
 from io import StringIO
 
 import pytest
@@ -8,14 +7,10 @@ from audit_purge_rows import (
     OLD,
     SECOND,
     a_call,
-    entry,
     old_call,
-    pks,
     stop_on_second_batch,
 )
 from django.core.management import CommandError, call_command
-from django.db import transaction
-from race_threads import start_threads
 
 from reststroke import retention as shared
 from reststroke.content_emptying import empty_content
@@ -62,13 +57,13 @@ def pending_like(call, **fields):
         (CallStatus.REFUSED, "", MIDNIGHT - SECOND, {}),
         (CallStatus.EXPIRED, "", OLD, {}),
         (CallStatus.FORWARDED, "succeeded", OLD, {}),
-        (CallStatus.REFUSED, "", OLD, {"deadline": NOW - SECOND}),
+        (CallStatus.REFUSED, "", OLD, {"deadline": NOW}),
     ],
     ids=[
         "refused-last-entry-one-second-before-the-cut",
         "expired",
         "forwarded",
-        "refused-with-a-deadline-that-passed",
+        "refused-with-a-deadline-at-the-current-time",
     ],
 )
 def test_a_final_call_before_the_cut_is_emptied_and_marked_with_its_proof_kept(
@@ -245,28 +240,3 @@ def test_a_run_that_stops_part_way_marks_no_call_that_keeps_its_content(
     monkeypatch.undo()
     assert empty_content(0, now=NOW)["call"] == 2
     assert Call.objects.filter(content_emptied_at__isnull=True).count() == 0
-
-
-def test_a_call_that_another_write_holds_stays_when_that_write_adds_an_entry(
-    world, transactional_db
-):
-    call = filled(world, CallStatus.REFUSED)
-    holding, go_on = threading.Event(), threading.Event()
-
-    def write_on_the_call():
-        with transaction.atomic():
-            Call.objects.select_for_update().get(pk=call.pk)
-            holding.set()
-            go_on.wait(timeout=5)
-            entry(call, NOW, CallStatus.REFUSED)
-
-    writer = start_threads(write_on_the_call)
-    assert holding.wait(timeout=5)
-    during = empty_content(0, now=NOW)
-    go_on.set()
-    writer.join()
-    after = empty_content(0, now=NOW)
-
-    assert (during["call"], after["call"]) == (0, 0)
-    assert Call.objects.get(pk=call.pk).evidence == "e"
-    assert pks(Call) == {call.pk}

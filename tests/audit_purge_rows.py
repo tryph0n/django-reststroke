@@ -186,7 +186,7 @@ def old_call(world, status, outcome="", last=OLD):
 
 
 def stop_on_second_batch(monkeypatch, after_deletes=False):
-    """Make the second batch of a run raise, whatever the run (purge or emptying).
+    """Make the second batch of each locked-batch loop (``retention.in_locked_batches()``) raise, in the purge or the emptying.
 
     The error comes before the work of the batch, or after it with
     ``after_deletes``, so that the batch rolls back with its work done. Call

@@ -386,8 +386,10 @@ def test_the_page_of_a_refused_call_says_that_its_emptied_reason_was_emptied(
 
     assert "Too late" in before
     assert "Too late" not in after
-    assert 'class="reststroke-reason"></p>' not in after
-    assert "il n’a pas été envoyé vide" in after
+    assert (
+        '<p class="reststroke-reason">Vidé : le contenu a été vidé, '
+        "il n’a pas été envoyé vide.</p>"
+    ) in after
 
 
 def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_version_2(
