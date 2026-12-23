@@ -86,7 +86,8 @@ reststroke checks in this order: the key of the gate, the media type, the JSON (
 `POST agents/check/` with the body `{"agent_key": "<key>"}`. The answer is 200:
 
 - `{"answer": "yes"}` for the key of an active agent;
-- `{"answer": "no", "reason": "agent_disabled"}` for the key of a disabled agent.
+- `{"answer": "no", "reason": "agent_disabled"}` for the key of a disabled agent;
+- `{"answer": "no", "reason": "agent_key_ended"}` for the key of an active agent whose end date (`Agent.key_end_date`) is before the day of the check. The day is the day of the check in `TIME_ZONE`, and the end date itself still passes. A disabled agent whose key has ended gets `agent_disabled`.
 
 reststroke checks in this order: the key of the gate, the media type, the JSON (`invalid_json`), the key (`invalid_field` with `"field": "agent_key"`: absent, not a string, or empty), then the agent (`unknown_agent`). The lookup is the one of the arrival, so a key with U+0000 or a surrogate code point is a key of no agent. What the route stores and logs: [The check of an agent key](../adr/004-gate-interface.md#the-check-of-an-agent-key).
 
@@ -135,14 +136,15 @@ In key mode, the gate refuses an HTTP request of the agent whose header holds no
 
 ## The refusals of the gate in key mode
 
-In key mode (no `[sign_in]` table in the config of the gate), the program of the agent sends its key in `Authorization: Bearer <key>` on each HTTP request, and the gate asks reststroke about it with [the check of an agent key](#the-check-of-an-agent-key). The gate itself refuses a request in these three cases, before it reads the request. The refused request reaches no MCP session and no tool server. The body is `{"error": "<code>"}`, as in [Errors](#errors), with `Content-Type: application/json`.
+In key mode (no `[sign_in]` table in the config of the gate), the program of the agent sends its key in `Authorization: Bearer <key>` on each HTTP request, and the gate asks reststroke about it with [the check of an agent key](#the-check-of-an-agent-key). The gate itself refuses a request in these four cases, before it reads the request. The refused request reaches no MCP session and no tool server. The body is `{"error": "<code>"}`, as in [Errors](#errors), with `Content-Type: application/json`.
 
 | Case | HTTP status | Header | Body |
 |---|---|---|---|
 | no `Authorization` header, a scheme other than `Bearer` (`bearer` in any case is read as `Bearer`), an empty key, or a key that reststroke answers `unknown_agent` | 401 | `WWW-Authenticate: Bearer` | `{"error": "unauthorized"}` |
 | the key of a disabled agent | 403 | none | `{"error": "agent_disabled"}` |
+| the key of an agent past its end date | 403 | none | `{"error": "agent_key_ended"}` |
 | no answer of reststroke within `time_limit`, or any other answer to the check of the key (an error, `unknown_gate`, a body that is not the expected JSON) | 503 | none | `{"error": "no_answer"}` |
 
 - `unauthorized` is a code of the gate, not of reststroke: reststroke never sends it.
-- In sign-in mode these refusals do not exist: the header holds the token of the user and the gate does not ask reststroke about it. A call of a disabled agent gets the stored refusal `agent_disabled` at the arrival, not a 403 ([ADR-007](../adr/007-gate-sign-in.md)).
+- In sign-in mode these refusals do not exist: the header holds the token of the user and the gate does not ask reststroke about it. A call of a disabled agent gets the stored refusal `agent_disabled`, and a call of a key past its end date gets the stored refusal `agent_key_ended`, at the arrival, not a 403 ([ADR-007](../adr/007-gate-sign-in.md)).
 - The reasons of these statuses and the log line of each refusal: [The identity of the agent](../adr/004-gate-interface.md#the-identity-of-the-agent).
