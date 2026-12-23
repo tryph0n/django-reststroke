@@ -185,6 +185,11 @@ def _check_texts(rules: tuple[int | None, dict], value: object) -> str | None:
     return None
 
 
+def is_target(declared: Mapping[str, object]) -> bool:
+    """Say whether one declared argument is a target (``"target": True``)."""
+    return declared.get("target") is True
+
+
 def target_arguments(
     declaration: Mapping[str, Mapping[str, object]], arguments: Mapping[str, object]
 ) -> dict[str, object]:
@@ -196,7 +201,7 @@ def target_arguments(
     return {
         name: arguments[name]
         for name, declared in declaration.items()
-        if declared.get("target") is True and name in arguments
+        if is_target(declared) and name in arguments
     }
 
 
