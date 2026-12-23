@@ -62,7 +62,7 @@ This line runs the demo project of a clone of the repository. cron starts the co
 
 ## `purge_audit`
 
-It removes the audit records older than the retention that you set: see [Remove the old audit records](operator-tasks.md#remove-the-old-audit-records). With cron, for example at 03:00:
+It removes the audit records older than the retention that you set: see [Remove the old audit records](operator-tasks.md#remove-the-old-audit-records). A host whose app connects with a [database role that cannot change the audit](host-advice.md#a-database-role-that-cannot-change-the-audit) runs it with the migration role. With cron, for example at 03:00:
 
 ```
 0 3 * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py purge_audit >> /path/to/purge_audit.log 2>&1
