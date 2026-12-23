@@ -30,6 +30,7 @@ class Event(StrEnum):
     CALL_TRANSITION = "call_transition"
     REMINDER_PASS_FAILED = "reminder_pass_failed"
     TARGET_FUNCTION_FAILED = "target_function_failed"
+    TARGET_VERSION_UNREADABLE = "target_version_unreadable"
     TOOL_REPORT_REFUSED = "tool_report_refused"
     GATE_STARTING = "gate_starting"
     KEY_MISSING = "key_missing"
@@ -78,6 +79,13 @@ EVENTS: dict[Event, tuple[str, ...]] = {
     ),
     Event.REMINDER_PASS_FAILED: ("error_type",),
     Event.TARGET_FUNCTION_FAILED: (
+        "call_id",
+        "stable_id",
+        "tool",
+        "error_type",
+        "code",
+    ),
+    Event.TARGET_VERSION_UNREADABLE: (
         "call_id",
         "stable_id",
         "tool",

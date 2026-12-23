@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 03:01+0000\n"
+"POT-Creation-Date: 2026-12-23 03:37+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -360,6 +360,9 @@ msgstr "règle du niveau"
 
 msgid "version of the rule of the level"
 msgstr "version de la règle du niveau"
+
+msgid "target versions"
+msgstr "versions des cibles"
 
 msgid "fingerprint"
 msgstr "empreinte"
@@ -1316,6 +1319,9 @@ msgstr "La cible n’existe pas"
 
 msgid "The host did not say who can see the target of the tool"
 msgstr "L’hôte n’a pas dit qui peut voir la cible de l’outil"
+
+msgid "The target changed since the call arrived"
+msgstr "La cible a changé depuis l’arrivée de l’appel"
 
 msgid "The requester has no right to make calls to the tool"
 msgstr "Le demandeur n’a pas le droit de faire des appels à l’outil"

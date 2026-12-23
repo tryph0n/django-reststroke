@@ -183,6 +183,21 @@ def _check_texts(rules: tuple[int | None, dict], value: object) -> str | None:
     return None
 
 
+def target_arguments(
+    declaration: Mapping[str, Mapping[str, object]], arguments: Mapping[str, object]
+) -> dict[str, object]:
+    """Return the target arguments that the call sends, as name to value.
+
+    The call must already match the declaration (``check_arguments()``), so
+    each value is a string. The order is the one of the declaration.
+    """
+    return {
+        name: arguments[name]
+        for name, declared in declaration.items()
+        if declared.get("target") is True and name in arguments
+    }
+
+
 def target_values(
     declaration: Mapping[str, Mapping[str, object]], arguments: Mapping[str, object]
 ) -> list[object]:
@@ -191,11 +206,7 @@ def target_values(
     The call must already match the declaration (``check_arguments()``), so
     each value is a string.
     """
-    return [
-        arguments[name]
-        for name, declared in declaration.items()
-        if declared.get("target") is True and name in arguments
-    ]
+    return list(target_arguments(declaration, arguments).values())
 
 
 def check_arguments(

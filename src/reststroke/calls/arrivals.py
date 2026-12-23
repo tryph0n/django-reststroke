@@ -36,6 +36,7 @@ from reststroke.rights import (
     can_make_call,
     target_fact,
     target_refusal,
+    target_versions,
 )
 from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
@@ -327,6 +328,7 @@ def _save_call(
     session_reference: str,
     origin_reference: str,
     requester_proven: bool,
+    target_versions: dict[str, str],
     rights_class: str,
     outcome: RuleOutcome,
     requirements: Requirements,
@@ -360,6 +362,7 @@ def _save_call(
             if requester_proven
             else Call.RequesterProof.NAMED
         ),
+        target_versions=target_versions,
         rights_class=rights_class,
         kind_id=_kind_id_of(tool, outcome.rule),
         approvals_needed=requirements.approvals,
@@ -523,7 +526,11 @@ def receive_call(
        ``target_not_visible``, ``target_not_found`` or ``target_not_declared``,
        #181; the gate gets ``target_not_visible``
        for the three). The fact ``target_fact()`` is kept for a superuser whom
-       the function of the host lets see the targets only with this status.
+       the function of the host lets see the targets only with this status. When
+       the call passes, the version of each target is read for a tool that
+       ``RESTSTROKE_TARGET_VERSION`` names and stored with the call (#602); an
+       error of that function, or a value that is not a text, goes up and
+       stores nothing.
     10. Check the rights and the daily limit. The fact ``call_right_and_fact()``
         is kept for a call within the rights whose requester has no
         ``CallRight`` on the tool (the right came from the right to decide, or
@@ -650,10 +657,12 @@ def receive_call(
             refusal = INACTIVE_REQUESTER
         # 9. Check the target.
         facts = []
+        versions: dict[str, str] = {}
         if refusal is None:
             refusal = target_refusal(found_requester, found_tool, call_arguments)
             if refusal is None:
                 facts.append(target_fact(found_requester, found_tool, call_arguments))
+                versions = target_versions(found_tool, call_arguments)
         # 10. Check the rights and the daily limit.
         rights_class = ""
         above_rights = False
@@ -721,6 +730,7 @@ def receive_call(
             session_reference=session_reference,
             origin_reference=origin_reference,
             requester_proven=requester_proven,
+            target_versions=versions,
             rights_class=rights_class,
             outcome=outcome,
             requirements=requirements,
