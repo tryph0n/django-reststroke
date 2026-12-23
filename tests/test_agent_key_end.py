@@ -1,8 +1,7 @@
 """The end date of the key of an agent stops its calls (#590)."""
 
 import re
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
+from datetime import date
 
 import pytest
 from agents import agent_key, make_agent
@@ -13,6 +12,7 @@ from arrival_requests import (
     post_arrival,
     post_forward,
 )
+from clocks import paris
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -25,24 +25,8 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-PARIS = ZoneInfo("Europe/Paris")
 END = date(2026, 6, 15)
 ENDED = "agent_key_ended"
-
-
-def paris(day, hour, minute=0, second=0):
-    return datetime(2026, 6, day, hour, minute, second, tzinfo=PARIS)
-
-
-@pytest.fixture
-def clock(monkeypatch):
-    """Return a function that sets the reading of the clock of the project."""
-
-    def set_clock(moment):
-        monkeypatch.setattr(timezone, "now", lambda: moment)
-
-    set_clock(paris(10, 12))
-    return set_clock
 
 
 @pytest.fixture
