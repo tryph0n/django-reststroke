@@ -85,7 +85,7 @@ django-allauth writes a record at each step of a sign-in, before the sign-in end
 
 - Point `LOGIN_URL` and `LOGOUT_REDIRECT_URL` to `"account_login"`, the sign-in of django-allauth.
 - Keep no `LoginView` route, such as the `login` route of [Install, step 3](../getting-started/install.md#3-include-the-urls).
-- Wrap the admin login with `admin.site.login = secure_admin_login(admin.site.login)`, with `secure_admin_login` from `allauth.account.decorators`: the admin then sends a person who is not signed in to `LOGIN_URL`.
+- Wrap the admin login with `admin.site.login = secure_admin_login(require_GET(admin.site.login))`, with `secure_admin_login` from `allauth.account.decorators` and `require_GET` from `django.views.decorators.http` ([Django, `require_GET`](https://docs.djangoproject.com/en/6.1/topics/http/decorators/#django.views.decorators.http.require_GET)): the admin then sends a person who is not signed in to `LOGIN_URL`, and takes no password. Without `require_GET`, a staff member who is already signed in can post the password of another account to the admin login and become that account: the functions above refuse the decisions of that session, but the switch itself stays open.
 
 ### What a refusal does
 
