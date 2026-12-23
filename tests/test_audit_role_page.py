@@ -9,7 +9,8 @@ from reststroke.models.base import _AppendOnlyModel
 PAGE = Path(__file__).parents[1] / "doc" / "how-to" / "host-advice.md"
 HEADING = "### A database role that cannot change the audit\n"
 REVOKE = re.compile(
-    r"^REVOKE [A-Z, ]+ ON\s+(.+?)\s+FROM \w+;$", re.DOTALL | re.MULTILINE
+    r"^REVOKE UPDATE, DELETE, TRUNCATE ON\s+(.+?)\s+FROM \w+;$",
+    re.DOTALL | re.MULTILINE,
 )
 GRANT_COLUMNS = re.compile(
     r"^GRANT UPDATE \(([\w, ]+)\) ON (\w+) TO \w+;$", re.MULTILINE
@@ -18,7 +19,8 @@ GRANT_COLUMNS = re.compile(
 
 def _recipe() -> str:
     section = PAGE.read_text().split(HEADING)[1].split("\n### ")[0]
-    return re.search(r"```sql\n(.*?)```", section, re.DOTALL).group(1)
+    blocks = re.findall(r"```sql\n(.*?)```", section, re.DOTALL)
+    return next(block for block in blocks if "REVOKE" in block)
 
 
 def _set_null_columns(model) -> set[str]:

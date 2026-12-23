@@ -105,14 +105,22 @@ Use two roles:
 - The migration role owns the tables and runs `migrate`.
 - The app role is the one that the running project uses. It owns no table, is no superuser and is not a member of the migration role, because ["the right to modify or destroy an object is inherent in being the object's owner, and cannot be granted or revoked in itself"](https://www.postgresql.org/docs/current/ddl-priv.html) (the members of the owning role can inherit it).
 
-On each audit table (the table of each model that cannot be changed), the app role gets SELECT and INSERT, and UPDATE only on the columns that a delete sets to null: when a tool, a group or an agent is deleted, Django runs an UPDATE that sets to null the link of the audit records that cite it. On every other table, the app role keeps the rights that the project needs. Run this as the migration role (or a superuser), with the schema of your tables (`public` here) and your own login settings for the app role:
+On each audit table (the table of each model that cannot be changed), the app role gets SELECT and INSERT, and UPDATE only on the columns that a delete sets to null: when a tool, a group or an agent is deleted, Django runs an UPDATE that sets to null the link of the audit records that cite it. On every other table, the app role keeps the rights that the project needs. If other applications use the same schema, grant on the tables of this project only, or use a dedicated schema: the grant below covers every table of the schema.
+
+Run both blocks as the migration role (or a superuser), with the schema of your tables (`public` here) and your own login settings for the app role. First create the role. This runs once, because a second run fails with "role already exists":
 
 ```sql
-CREATE ROLE reststroke_app LOGIN;
+CREATE ROLE reststroke_app LOGIN PASSWORD 'change-me';
+```
+
+Then run the grants. Run the whole block as one unit: if a statement fails, nothing applies, and the app role must not be used until it passes.
+
+```sql
+BEGIN;
 
 GRANT USAGE ON SCHEMA public TO reststroke_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO reststroke_app;
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO reststroke_app;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reststroke_app;
 
 REVOKE UPDATE, DELETE, TRUNCATE ON
     reststroke_agentstateentry,
@@ -136,10 +144,12 @@ GRANT UPDATE (group_id) ON reststroke_teammanagerentry TO reststroke_app;
 GRANT UPDATE (tool_id) ON reststroke_toolapprovalsentry TO reststroke_app;
 GRANT UPDATE (tool_id) ON reststroke_toolmarkentry TO reststroke_app;
 GRANT UPDATE (tool_id) ON reststroke_toolreview TO reststroke_app;
+
+COMMIT;
 ```
 
 - The running project connects with the app role. Run these commands with the migration role: `migrate` and `purge_audit`. `purge_audit` deletes audit records, so the database refuses it to the app role ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records), [Run the scheduled jobs](scheduled-jobs.md#purge_audit)).
-- Run the grants again, as the migration role, after each `migrate` that adds a table or a column. A grant covers only the tables that exist when it runs: ["`ALTER DEFAULT PRIVILEGES` ... does not affect privileges assigned to already-existing objects"](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
+- Run the grants block again (not the `CREATE ROLE`), as the migration role, after each `migrate` that adds a table or a column. A grant covers only the tables that exist when it runs: ["`ALTER DEFAULT PRIVILEGES` ... does not affect privileges assigned to already-existing objects"](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
 - The migration role and a superuser keep every right on the audit. The recipe protects against the app role, not against a person who holds the migration role ([The technical team](../explanation/security-model.md)).
 
 ### The AI provider
