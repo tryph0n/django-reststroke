@@ -155,17 +155,9 @@ python manage.py expire_calls
 
 Output: `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>`. The gate then gets `no` with the reason `deadline_passed`. The reminder and the signal `call_refused` reach the persons only when a receiver of your project sends a message: see [Advice to the host](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits). If the reminder pass fails (for example on a database error; a bad `RESTSTROKE_REMINDER_SECONDS` stops the project at start, so it reaches the pass only when code changes the setting after the start), the command still does the expiries and the outcomes, logs the error, writes the summary line and exits with an error.
 
-On a host, cron runs the command every minute. Add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
+A host runs the command on a schedule: [Run the scheduled jobs](../how-to/scheduled-jobs.md) gives its advised frequency and an example for cron. reststroke recommends no scheduler.
 
-```
-* * * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py expire_calls >> /path/to/expire_calls.log 2>&1
-```
-
-This line runs the demo project of a clone of the repository. cron starts the command with almost no environment variables and keeps no output. `--env-file .env` loads the variables of the app, and `>> /path/to/expire_calls.log 2>&1` keeps the summary line and the errors. In another project, use its `manage.py` and its environment file.
-
-The demo in Docker runs `expire_calls` every minute in its `scheduler` service (`compose.yaml`).
-
-Without this line, a waiting call gets no reminder, and a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: `decide()` refuses a late acceptance, and the gate answers `call_expired` to an agent that comes back with the handle ([ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)).
+Without a schedule, a waiting call gets no reminder, and a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: `decide()` refuses a late acceptance, and the gate answers `call_expired` to an agent that comes back with the handle ([ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)).
 
 ## 7. Check the setup
 
@@ -180,8 +172,8 @@ A user who is not signed in opens `http://127.0.0.1:8000/inbox/` and gets your l
 
 ## Operation
 
-- The command writes `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>` at each run. With the cron line above, the file `expire_calls.log` keeps it.
+- The command writes `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>` at each run. Keep the output of your scheduler to keep this line.
 - The command `empty_content` empties the content of the finished calls older than the retention in the setting `RESTSTROKE_CONTENT_RETENTION_DAYS`, and keeps the calls and the audit. reststroke never runs it by itself: see [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields).
-- The command `purge_audit` removes the audit records older than the retention in the setting `RESTSTROKE_AUDIT_RETENTION_DAYS`. reststroke never runs it by itself, and no record goes without it: see [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records), with its cron line.
+- The command `purge_audit` removes the audit records older than the retention in the setting `RESTSTROKE_AUDIT_RETENTION_DAYS`. reststroke never runs it by itself, and no record goes without it: see [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records). [Run the scheduled jobs](../how-to/scheduled-jobs.md) gives its frequency.
 - The loggers that reststroke writes to, and the names that you can set in the `LOGGING` setting of your project, are listed in [Public API](../reference/public-api.md#logger-names). The gate runs as its own process and never reads that setting: give it its own setup in the table `[logging]` of its config file ([Send the logs to a tool of the host](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host)).
 - In key mode, an HTTP request to the gate with an unknown agent key in the header makes reststroke write a log line at the level WARNING: `agent check refused: no agent has the key`, and the gate writes `request refused: reststroke refused the agent key`; a request with no key writes `request refused: no agent key` in the log of the gate. A call whose header key is valid and whose `_meta` key is unknown writes `arrival refused: no agent has the key of the call`, and a call with no key in the `_meta` writes `arrival refused: the call has no agent key`. Each line names the attempt and not the key ([ADR-004, "The identity of the agent"](../adr/004-gate-interface.md#the-identity-of-the-agent)).

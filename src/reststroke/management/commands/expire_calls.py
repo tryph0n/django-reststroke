@@ -7,9 +7,8 @@ It expires the pending calls past their deadline (each sends the signal
 delay. Then it sends one reminder (the signal ``call_deadline_near``) for each
 pending call near its deadline: when half of its waiting time has passed, or,
 when ``RESTSTROKE_REMINDER_SECONDS`` is set, when the time left is at most this
-value (0 sends none). A host runs it every minute from cron: see the
-page "Install in your project" of the documentation
-(doc/getting-started/install.md).
+value (0 sends none). A host runs it on a schedule: see the page "Run the
+scheduled jobs" of the documentation (doc/how-to/scheduled-jobs.md).
 """
 
 import logging
