@@ -7,7 +7,6 @@ from audit_purge_rows import OLD, SECOND, old_call, pks, plain_row, review
 from audit_role_recipe import grants_block, sql_blocks
 from django.core.management import call_command
 from django.db import ProgrammingError, connection, transaction
-from django.db.utils import InternalError
 from gate_keys import gate_client
 from requesters import make_known
 from tools import person, search_tool
@@ -22,7 +21,6 @@ from reststroke.models import (
 )
 from reststroke.statuses import CallStatus
 
-ROLE = "reststroke_app_736"
 APP_ROLE = re.compile(r"\breststroke_app\b")
 AUDIT_TABLES = (
     "reststroke_auditentry",
@@ -31,17 +29,23 @@ AUDIT_TABLES = (
 )
 
 
+def _role_name() -> str:
+    """Name the role after the test database: roles are global to the cluster."""
+    return f"{connection.settings_dict['NAME']}_app"
+
+
 def _with_role_name(sql: str) -> str:
-    renamed = APP_ROLE.sub(ROLE, sql)
+    renamed = APP_ROLE.sub(connection.ops.quote_name(_role_name()), sql)
     assert renamed != sql
     return renamed
 
 
 def _drop_role(cursor) -> None:
-    cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", [ROLE])
+    cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", [_role_name()])
     if cursor.fetchone():
-        cursor.execute(f"DROP OWNED BY {ROLE}")
-        cursor.execute(f"DROP ROLE {ROLE}")
+        role = connection.ops.quote_name(_role_name())
+        cursor.execute(f"DROP OWNED BY {role}")
+        cursor.execute(f"DROP ROLE {role}")
 
 
 @pytest.fixture
@@ -50,7 +54,7 @@ def app_role(db):
 
     The connection commits on its own, so the role exists for the connection of
     the test, which stays in its transaction. The role is global to the cluster:
-    the finalizer drops it, with its grants, also when the test fails.
+    the finalizer drops it, with its grants, also when the test or the grants block fails.
     """
     create = _with_role_name(sql_blocks()[0])
     grants = _with_role_name(grants_block())
@@ -63,19 +67,22 @@ def app_role(db):
             cursor.execute(grants)
         yield
     finally:
-        with setup.cursor() as cursor:
-            _drop_role(cursor)
-        setup.close()
+        try:
+            setup.rollback()
+            with setup.cursor() as cursor:
+                _drop_role(cursor)
+        finally:
+            setup.close()
 
 
 def _as_app_role():
     with connection.cursor() as cursor:
-        cursor.execute(f"SET LOCAL ROLE {ROLE}")
+        cursor.execute(f"SET LOCAL ROLE {connection.ops.quote_name(_role_name())}")
 
 
 def _refused_by_the_database(sql: str) -> None:
     with (
-        pytest.raises((ProgrammingError, InternalError)) as error,
+        pytest.raises(ProgrammingError) as error,
         transaction.atomic(),
         connection.cursor() as cursor,
     ):
@@ -141,14 +148,23 @@ def test_the_delete_of_a_tool_a_group_and_an_agent_nulls_the_column_of_their_rec
             actor=alice,
         ),
     }
-    before = {
-        name: {
-            field.name: getattr(row, field.name)
-            for field in row._meta.concrete_fields
-            if not field.is_relation
-        }
-        for name, row in rows.items()
+    nulled = {
+        "mark": ["tool_id"],
+        "approvals": ["tool_id"],
+        "review": ["tool_id"],
+        "right": ["tool_id", "group_id"],
+        "agent_state": ["agent_id"],
+        "membership": ["group_id"],
+        "manager": ["group_id"],
     }
+    expected = {}
+    for name, row in rows.items():
+        values = {
+            field.attname: getattr(row, field.attname)
+            for field in row._meta.concrete_fields
+        }
+        assert all(values[column] is not None for column in nulled[name])
+        expected[name] = {**values, **dict.fromkeys(nulled[name])}
     _as_app_role()
 
     tool.delete()
@@ -158,15 +174,9 @@ def test_the_delete_of_a_tool_a_group_and_an_agent_nulls_the_column_of_their_rec
     for name, row in rows.items():
         row.refresh_from_db()
         assert {
-            field.name: getattr(row, field.name)
+            field.attname: getattr(row, field.attname)
             for field in row._meta.concrete_fields
-            if not field.is_relation
-        } == before[name]
-    assert (rows["mark"].tool_id, rows["approvals"].tool_id) == (None, None)
-    assert (rows["review"].tool_id, rows["agent_state"].agent_id) == (None, None)
-    assert (rows["right"].tool_id, rows["right"].group_id) == (None, None)
-    assert (rows["membership"].group_id, rows["manager"].group_id) == (None, None)
-    assert rows["mark"].server_name == "docs"
+        } == expected[name]
 
 
 def test_the_database_refuses_update_delete_and_truncate_of_an_audit_table(
@@ -200,7 +210,7 @@ def test_expire_calls_and_empty_content_run_under_the_role_and_purge_audit_is_re
 
     call_command("expire_calls", stdout=StringIO())
     call_command("empty_content", stdout=StringIO())
-    with pytest.raises((ProgrammingError, InternalError)) as error:
+    with pytest.raises(ProgrammingError) as error:
         call_command("purge_audit", stdout=StringIO())
 
     assert "permission denied" in str(error.value)
