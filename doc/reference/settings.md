@@ -2,7 +2,7 @@
 
 reststroke reads these settings from the settings of the Django project. Each one has a default, except `RESTSTROKE_AUDIT_RETENTION_DAYS` and `RESTSTROKE_CONTENT_RETENTION_DAYS`.
 
-The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. A host that edits its settings file never reaches this, because the start check stops the project first.
+The app checks the number settings, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_DECIDING_BACKENDS` and `RESTSTROKE_DECIDING_CHECK` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. A host that edits its settings file never reaches this, because the start check stops the project first.
 
 | Setting | Unit | Default | Read by |
 | --- | --- | --- | --- |
@@ -15,6 +15,8 @@ The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when th
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_TARGET_VERSION` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_DECISION_COUNTS` | `True` or `False` | `False` (off) | `reststroke.pages.team_counts` |
+| `RESTSTROKE_DECIDING_BACKENDS` | a list of dotted backend paths, not empty | unset: every sign-in may decide | `reststroke.sign_in_ways` |
+| `RESTSTROKE_DECIDING_CHECK` | the dotted path of `function(request)` | unset: every sign-in may decide | `reststroke.sign_in_ways` |
 | `RESTSTROKE_AUDIT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `purge_audit` removes nothing while it is unset | `reststroke.management.commands.purge_audit` |
 | `RESTSTROKE_CONTENT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `empty_content` empties nothing while it is unset | `reststroke.management.commands.empty_content` |
 
@@ -88,6 +90,15 @@ Turns on the inbox page "Decision counts", which gives the number of calls that 
 While it is on, the page and its tab show only to a person for whom the rule of the managers of a team gives at least one person: the managers of a team (named in the admin, in "Team managers") see the members of their teams, active or not, and an active superuser sees every person. Any other person, and every person while the setting is off, gets "not found" and no tab, so the page does not show that it exists. The reader gives a first and a last day; for each of these persons with at least one decision in the period, the page gives the user name, the number of accepted calls and the number of refused calls. Days run from midnight in the default time zone (`TIME_ZONE`), both days included. Only the decisions of persons count: a decision by a rule, a refused attempt and an expired call do not. The audit does not change: it still names each person. The setting does not limit who sets the notification choices: a manager of a team sets them for each member of the team, whether or not the setting is on.
 
 In France, the staff must be told before you turn this on: *"Aucune information concernant personnellement un salarié ne peut être collectée par un dispositif qui n'a pas été porté préalablement à sa connaissance."* (Code du travail, L1222-4). See [Personal data](../how-to/personal-data.md).
+
+## `RESTSTROKE_DECIDING_BACKENDS` and `RESTSTROKE_DECIDING_CHECK`
+
+The sign-in ways that may decide a call, in the inbox and in the admin. With neither setting, every Django sign-in decides, as the rights allow. With one or both, a decision from a session that signed in another way is refused: the call stays as it was, the person gets a message, and the audit entry has the code `sign_in_way_not_allowed` with the person named. The rule binds a superuser too. When both are set, a decision needs both to allow it. The settings are read at each decision. [Choose the sign-in ways that may decide](../how-to/sign-in-ways-that-decide.md) gives the steps and examples.
+
+- `RESTSTROKE_DECIDING_BACKENDS`: a list (or tuple or set) of dotted backend paths, for example `["mozilla_django_oidc.auth.OIDCAuthenticationBackend"]`. The decision is allowed when the backend that Django stored in the session (`request.session["_auth_user_backend"]`, [Django, selecting the authentication backend](https://docs.djangoproject.com/en/6.1/topics/auth/default/#selecting-the-authentication-backend)) is in the list. An empty list, or a value that is not a list of texts, stops the start: an empty list would let nobody decide.
+- `RESTSTROKE_DECIDING_CHECK`: the dotted path of `function(request)`, which returns `True` when the sign-in of the request may decide. It is for the hosts whose sign-in ways share one backend, such as django-allauth. Any other result than `True` refuses the decision, and so does an error of the function or a path that does not import: the decision fails closed, and a log line gives the type of the error, with no message.
+
+A decision that no request goes with is not checked: `decide()` called with no `request`, as the demo seed and the tests of a host do. The admin and the inbox always pass theirs. An agent key and the identity of the gate never decide a call, because no route of the gate calls `decide()`.
 
 ## `RESTSTROKE_AUDIT_RETENTION_DAYS`
 

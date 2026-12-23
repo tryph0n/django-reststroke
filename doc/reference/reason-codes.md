@@ -27,7 +27,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 
 ## A person decides a call
 
-`src/reststroke/calls/decisions.py`, except the last row (`src/reststroke/utils/codes.py`, which the gate also imports).
+`src/reststroke/calls/decisions.py`, except the last two rows: `sign_in_way_not_allowed` is in `src/reststroke/sign_in_ways.py`, and `deadline_passed` in `src/reststroke/utils/codes.py`, which the gate also imports.
 
 | Code | Label | Constant |
 |---|---|---|
@@ -36,6 +36,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 | `already_approved` | The person already accepted the call | `ALREADY_APPROVED` |
 | `approval_recorded` | An acceptance before the last one: the call keeps waiting | `APPROVAL_RECORDED` |
 | `fingerprint_mismatch` | The call changed since it was read or accepted | `FINGERPRINT_MISMATCH` |
+| `sign_in_way_not_allowed` | The person signed in a way that the host does not allow to decide | `SIGN_IN_WAY_NOT_ALLOWED` |
 | `deadline_passed` | The deadline of the call has passed | `DEADLINE_PASSED` |
 
 ## The arguments of the call
@@ -90,7 +91,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 
 `src/reststroke/rights.py`. These codes are facts, not refusals: the rights and the superuser status of a user can change later, so the entry keeps what gave the right at the time of the step.
 
-The entry of `superuser_only_decision` names the person whom it is about in the field `person` (#667), at the decision and at the forward, and its actor is empty at the forward. The other three facts are about the requester, which the field `requester` of the entry already names, so they leave `person` empty. The refusals `no_right_to_decide`, `own_call_above_rights` and `own_call_reserved` name their person the same way.
+The entry of `superuser_only_decision` names the person whom it is about in the field `person` (#667), at the decision and at the forward, and its actor is empty at the forward. The other three facts are about the requester, which the field `requester` of the entry already names, so they leave `person` empty. The refusals `no_right_to_decide`, `own_call_above_rights`, `own_call_reserved` and `sign_in_way_not_allowed` name their person the same way.
 
 | Code | Label | Constant |
 |---|---|---|
