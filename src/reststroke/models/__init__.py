@@ -33,6 +33,7 @@ from reststroke.models.rules import (
     RuleVersion,
     WaitingRuleText,
 )
+from reststroke.models.scheduled_jobs import ScheduledJobRun
 from reststroke.models.tools import (
     KindOfWork,
     Tool,
@@ -64,6 +65,7 @@ __all__ = [
     "RuleRight",
     "RuleText",
     "RuleVersion",
+    "ScheduledJobRun",
     "TeamManager",
     "TeamManagerEntry",
     "Tool",

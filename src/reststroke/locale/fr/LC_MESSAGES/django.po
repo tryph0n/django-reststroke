@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:58+0000\n"
+"POT-Creation-Date: 2026-12-23 02:31+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -869,6 +869,36 @@ msgstr "Une règle personnelle n’a pas d’argument."
 
 msgid "A personal rule has no daily budget."
 msgstr "Une règle personnelle n’a pas de budget quotidien."
+
+msgid "succeeded"
+msgstr "réussi"
+
+msgid "failed"
+msgstr "échoué"
+
+msgid "job"
+msgstr "tâche"
+
+msgid "start"
+msgstr "début"
+
+msgid "end"
+msgstr "fin"
+
+msgid "result"
+msgstr "résultat"
+
+msgid "removed or emptied"
+msgstr "supprimés ou vidés"
+
+msgid "error"
+msgstr "erreur"
+
+msgid "scheduled job run"
+msgstr "passage d’une tâche planifiée"
+
+msgid "scheduled job runs"
+msgstr "passages des tâches planifiées"
 
 msgid "what to check"
 msgstr "à vérifier"
