@@ -84,11 +84,31 @@ def test_a_refusal_without_a_reason_stores_nothing(call, decider, data):
     response = client_of(decider).post(
         refuse_url(call), {"fingerprint": call.compute_fingerprint(), **data}
     )
-    assert response.url == refuse_url(call)
+    assert response.status_code == 200
+    assert response.context["refusal_form"]["reason"].value() == data["reason"]
+    assert response.context["fingerprint"] == call.compute_fingerprint()
     assert page_messages(response) == [REASON_NEEDED_MESSAGE]
     assert page_levels(response) == [messages.ERROR]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+    assert AuditEntry.objects.count() == entries
+
+
+def test_a_refused_reason_gives_the_access_refusal_or_the_page_of_a_decided_call(
+    call, decider, viewer
+):
+    entries = AuditEntry.objects.count()
+    blank = {"fingerprint": call.compute_fingerprint(), "reason": "  "}
+
+    assert client_of(viewer).post(refuse_url(call), blank).status_code == 403
+
+    Call.objects.filter(pk=call.pk).update(status=CallStatus.REFUSED)
+    response = client_of(decider).post(refuse_url(call), blank)
+
+    assert response.status_code == 302
+    assert response.url == change_url(call)
+    assert page_messages(response)[-1] == "Cet appel n’attend plus de décision."
     assert not Decision.objects.exists()
     assert AuditEntry.objects.count() == entries
 

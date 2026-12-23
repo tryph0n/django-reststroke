@@ -609,9 +609,10 @@ class CallAdmin(_ReadOnlyAdmin):
         """Decide the call of a POST, and return where the person goes next.
 
         Returns:
-            A redirect, or None when a refusal came too late because the content
-            of the call changed: the page of the refusal then comes back with the
-            new content and the reason that the person typed.
+            A redirect, or None when the page of the refusal must come back, with
+            the call as it is now and the reason that the person typed: the
+            form refused the reason, or a refusal came too late because the
+            content of the call changed.
         """
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
@@ -620,7 +621,7 @@ class CallAdmin(_ReadOnlyAdmin):
             form = RefusalForm(request.POST)
             if not form.is_valid():
                 self.message_user(request, form.errors["reason"][0], messages.ERROR)
-                return HttpResponseRedirect(refuse_url)
+                return None
             reason = form.cleaned_data["reason"]
         personal = outcome == Decision.Outcome.ACCEPTED and bool(
             request.POST.get("personal_rule")
@@ -675,9 +676,10 @@ class CallAdmin(_ReadOnlyAdmin):
         ``decide()``, which checks the right, the status and the fingerprint
         and audits a refusal. The view catches the refusal and redirects, so
         that a request inside a transaction keeps the audit entry. A refusal
-        that comes too late because the content changed, and the button that asks
-        for the new content, give the page of the refusal back with the new
-        content and the typed reason; neither decides.
+        that comes too late because the content changed, a reason that the form
+        refuses, and the button that asks for the new content, give the page of
+        the refusal back with the new content and the typed reason; none of them
+        decides.
         """
         call = self._viewable_call(request, object_id)
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
