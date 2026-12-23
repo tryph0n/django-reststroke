@@ -6,7 +6,6 @@
 :hidden:
 :caption: Getting started
 
-getting-started/tutorial
 getting-started/install
 ```
 

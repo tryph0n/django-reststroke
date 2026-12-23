@@ -1,12 +1,12 @@
 # Install in your project
 
-This page adds reststroke to a Django project. To see it work first, follow the [tutorial](tutorial.md).
+This page adds reststroke to a Django project.
 
 ## Requirements
 
 - Python 3.12 or later.
 - Django 5.2 (long-term support) or 6.1 (`django>=5.2,!=6.0.*,<6.3` in `pyproject.toml`). Django 6.0 is excluded: its support ends in April 2027 and no CI cell tests it. Django 5.2 runs on Python 3.12 to 3.14, the newest Python that it supports; with Django 6.1, the CI tests Python 3.12 and 3.15.
-- The demo and the CI tests run on PostgreSQL, with `USE_TZ = True`. Both are required in your project:
+- The CI tests run on PostgreSQL, with `USE_TZ = True`. Both are required in your project:
   - Use PostgreSQL as the default database. On SQLite, `select_for_update()` has no effect, so the locks that reststroke takes do not hold ([Django, `select_for_update()`](https://docs.djangoproject.com/en/6.1/ref/models/querysets/#select-for-update)).
   - Keep `USE_TZ = True`, which is the default of Django ([Django, `USE_TZ`](https://docs.djangoproject.com/en/6.1/ref/settings/#use-tz)). With `USE_TZ = False`, Django gives naive datetimes. Then the start of the day for the daily limits ([`start_of_day`](https://github.com/tryph0n/django-reststroke/blob/a2c794d4fe7564e873d6b589f370e2396b43d886/src/reststroke/utils/days.py#L13-L15), used in [`arrivals.py`](https://github.com/tryph0n/django-reststroke/blob/a2c794d4fe7564e873d6b589f370e2396b43d886/src/reststroke/calls/arrivals.py#L153) and [`arrivals.py`](https://github.com/tryph0n/django-reststroke/blob/a2c794d4fe7564e873d6b589f370e2396b43d886/src/reststroke/calls/arrivals.py#L224)), the fingerprint of a call ([`fingerprint.py`](https://github.com/tryph0n/django-reststroke/blob/a2c794d4fe7564e873d6b589f370e2396b43d886/src/reststroke/utils/fingerprint.py#L29-L31), which refuses a naive datetime) and the time that the inbox and the decision page show ([`decision_view.py`](https://github.com/tryph0n/django-reststroke/blob/a2c794d4fe7564e873d6b589f370e2396b43d886/src/reststroke/pages/decision_view.py#L233-L237)) raise `ValueError`. The gate turns the error into the refusal `no_answer` for the agent and logs `reststroke gave no usable answer: status=500 error=...` ([`gate/client.py`](https://github.com/tryph0n/django-reststroke/blob/a2c794d4fe7564e873d6b589f370e2396b43d886/src/reststroke/gate/client.py#L112-L125), [`gate/server.py`](https://github.com/tryph0n/django-reststroke/blob/a2c794d4fe7564e873d6b589f370e2396b43d886/src/reststroke/gate/server.py#L422)). The agent gets no HTTP 500 and no hint of the cause.
   - `manage.py check` warns about both (`reststroke.W001` for a default database that is not PostgreSQL, `reststroke.W002` for `USE_TZ = False`), each with what to do. They are warnings: the project still starts.
@@ -54,7 +54,7 @@ INSTALLED_APPS = [
 
 ## 3. Include the URLs
 
-In the root URL configuration, as the demo does (`demo/config/urls.py`):
+In the root URL configuration:
 
 ```python
 from django.contrib import admin
@@ -72,7 +72,7 @@ urlpatterns = [
 
 - `reststroke.urls` is the interface that the gate calls. Choose its prefix: the gate uses the address of that prefix as its `reststroke_url`, for example `http://127.0.0.1:8000/reststroke/`. Each route there answers only a known gate ([Gate interface](../reference/gate-interface.md#transport)). Each route checks the key of the gate first, and is exempt from the CSRF check of Django. So do not add a login rule or a CSRF rule for these routes ([ADR-004, "The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate) and ["CSRF and the media type"](../adr/004-gate-interface.md#csrf-and-the-media-type)).
 - The two `accounts/` routes are the sign-in and the sign-out of the inbox: `LOGIN_URL` below names the first, and the second gives the button "Sign out".
-- `reststroke.inbox_urls` holds the pages of the inbox, where the persons who decide read and decide the calls, and where the persons who write the rules of a tool read the rules in observation. They do not need the admin, which shows all the calls and is reserved to the technical team. These pages need the session, authentication, messages and CSRF middleware, the messages context processor, and a `LOGIN_URL`. The `startproject` template already holds the middleware and the context processor, so you change only the line `"DIRS"` and add the three `LOGIN_*` settings. The demo sets them in `demo/config/settings.py`; it finds its login template in its app `accounts`, so the line `"DIRS"` is for your project:
+- `reststroke.inbox_urls` holds the pages of the inbox, where the persons who decide read and decide the calls, and where the persons who write the rules of a tool read the rules in observation. They do not need the admin, which shows all the calls and is reserved to the technical team. These pages need the session, authentication, messages and CSRF middleware, the messages context processor, and a `LOGIN_URL`. The `startproject` template already holds the middleware and the context processor, so you change only the line `"DIRS"` and add the three `LOGIN_*` settings. The line `"DIRS"` is for the login template of your project:
 
 ```python
 MIDDLEWARE = [
@@ -102,12 +102,12 @@ LOGIN_REDIRECT_URL = "reststroke_inbox:list"
 LOGOUT_REDIRECT_URL = "login"
 ```
 
-By default, the demo sets `LOGIN_URL` to the login view of the project (`django.contrib.auth.views.LoginView`, URL name `login`), so every demo user signs in there, and `LOGOUT_REDIRECT_URL` sends a person who signs out back to it; with `DEMO_ALLAUTH_SIGN_IN=true`, both name the sign-in page of django-allauth (`demo/README.md`). The admin login would not do: it lets in only users with `is_staff` ([Django, `is_staff`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_staff)), so a person who decides would get the form again, with an error that asks for the sign-in value (in the demo, the email) and the password of a staff account. Choose one:
+`LOGIN_URL` names the login view of the project (`django.contrib.auth.views.LoginView`, URL name `login`), so each person signs in there, and `LOGOUT_REDIRECT_URL` sends a person who signs out back to it. The admin login would not do: it lets in only users with `is_staff` ([Django, `is_staff`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_staff)), so a person who decides would get the form again, with an error that asks for the sign-in value (the sign-in field of your user model) and the password of a staff account. Choose one:
 
 - Give `LOGIN_URL` the login view of your project ([Django, `LoginView`](https://docs.djangoproject.com/en/6.1/topics/auth/default/#django.contrib.auth.views.LoginView)). The persons who decide then need no admin right.
 - Or set `is_staff` on each person who decides. It gives no permission on any admin page, but the admin is for the technical team ([Advice to the host](../how-to/host-advice.md#the-admin-is-for-the-technical-team)), so prefer the login view.
 
-With the first choice, the `login` route above needs its URL name, because `LOGIN_URL = "login"` is a URL name: with no route of that name, a person who is not signed in gets a server error (`NoReverseMatch`) on `/inbox/`. The view also needs the template `registration/login.html`, which neither Django nor reststroke ships (the demo has one, `demo/accounts/templates/registration/login.html`). The line `"DIRS"` above lets Django find one in the folder `templates` of your project. A minimal one, `templates/registration/login.html`:
+With the first choice, the `login` route above needs its URL name, because `LOGIN_URL = "login"` is a URL name: with no route of that name, a person who is not signed in gets a server error (`NoReverseMatch`) on `/inbox/`. The view also needs the template `registration/login.html`, which neither Django nor reststroke ships. The line `"DIRS"` above lets Django find one in the folder `templates` of your project. A minimal one, `templates/registration/login.html`:
 
 ```html
 <!doctype html>

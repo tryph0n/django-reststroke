@@ -64,24 +64,13 @@ The maintainer sets the plan and shapes each issue with an AI agent, which write
 
 ## Try the demo
 
-The demo runs in Docker: a Django project with reststroke, the gate, demo tools and a scripted agent that obeys an instruction hidden in a note. You need git and Docker; the [tutorial](https://django-reststroke.readthedocs.io/en/latest/getting-started/tutorial.html) gives the versions and the ports. The demo is in French.
-
-```sh
-git clone https://github.com/tryph0n/django-reststroke.git
-cd django-reststroke
-cp .env.example .env
-docker compose up -d --wait
-docker compose exec web python manage.py seed_demo
-docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
-```
-
-The last command then waits for a person. The [tutorial](https://django-reststroke.readthedocs.io/en/latest/getting-started/tutorial.html) shows how to refuse that call as `bob@entreprise.example` in the [inbox](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-inbox), and what the agent logs then.
+The demo runs in Docker with no model key: a Django project with reststroke, the gate, demo tools and a scripted agent that obeys an instruction hidden in a note. Its steps and its walk-through are in [the README of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md). The demo is in French.
 
 ## Requirements
 
 - Python 3.12 or later.
 - Django 5.2 (with Python 3.12 to 3.14) or 6.1. Django 6.0 is excluded.
-- PostgreSQL as the default database, and `USE_TZ = True` (the default of Django): both are required ([details](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#requirements)). The demo and the CI tests run on PostgreSQL.
+- PostgreSQL as the default database, and `USE_TZ = True` (the default of Django): both are required ([details](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#requirements)). The CI tests run on PostgreSQL.
 
 ## Quick start
 

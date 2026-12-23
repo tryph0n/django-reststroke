@@ -55,17 +55,17 @@ Limits:
 It moves the calls past their deadline to "expired", gives the late outcomes "unknown" and sends the reminders: see [Install in your project, step 6](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute). Without it, a waiting call gets no reminder and a call past its deadline keeps the status "pending" in the database. With cron, add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
 
 ```
-* * * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py expire_calls >> /path/to/expire_calls.log 2>&1
+* * * * * cd /path/to/your/project && /path/to/uv run --locked --env-file .env python manage.py expire_calls >> /path/to/expire_calls.log 2>&1
 ```
 
-This line runs the demo project of a clone of the repository. cron starts the command with almost no environment variables and keeps no output. `--env-file .env` loads the variables of the app, and `>> /path/to/expire_calls.log 2>&1` keeps the summary line and the errors. In another project, use its `manage.py` and its environment file. The demo in Docker runs the command in its `scheduler` service (`compose.yaml`).
+cron starts the command with almost no environment variables and keeps no output. `--env-file .env` loads the variables of the app, and `>> /path/to/expire_calls.log 2>&1` keeps the summary line and the errors.
 
 ## `purge_audit`
 
 It removes the audit records older than the retention that you set: see [Remove the old audit records](operator-tasks.md#remove-the-old-audit-records). A host whose app connects with a [database role that cannot change the audit](host-advice.md#a-database-role-that-cannot-change-the-audit) runs it with the migration role. With cron, for example at 03:00:
 
 ```
-0 3 * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py purge_audit >> /path/to/purge_audit.log 2>&1
+0 3 * * * cd /path/to/your/project && /path/to/uv run --locked --env-file .env python manage.py purge_audit >> /path/to/purge_audit.log 2>&1
 ```
 
 ## `empty_content`
@@ -73,7 +73,7 @@ It removes the audit records older than the retention that you set: see [Remove 
 It empties the content of the finished calls older than the retention that you set, and keeps the calls and the audit: see [Empty the content fields](personal-data.md#empty-the-content-fields). With cron, for example at 03:30:
 
 ```
-30 3 * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py empty_content >> /path/to/empty_content.log 2>&1
+30 3 * * * cd /path/to/your/project && /path/to/uv run --locked --env-file .env python manage.py empty_content >> /path/to/empty_content.log 2>&1
 ```
 
 The lines above are examples of cron, not a recommendation of it.

@@ -22,8 +22,8 @@
 # - gate-web: the gate asks the web app for the answer to each call, with its
 #   own key (the secret gate_key), which only the gate holds, and the gate
 #   seals its handles with its own secret (handle_secret);
-# - gate-tools: the gate reaches the tools, and only the gate holds their key
-#   (the secret billing_key);
+# - gate-tools: the gate reaches the tools with their key (the secret
+#   billing_key), which only the gate and the tools mount;
 # - tools-db: the tools reach the database with their own account.
 # So the agent cannot call a tool directly, and neither the agent nor the web
 # app and the scheduler (Django) can read the key or reach a tool.

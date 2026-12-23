@@ -38,7 +38,7 @@ How long before its deadline a call that waits for a person gets its reminder, i
 
 ## `RESTSTROKE_REFUSAL_SIGNAL`
 
-Whether reststroke sends the signals `call_refused` (a call ends with "no") and `request_refused` (the arrival refuses a request of a known gate before a call exists). Each place that ends a call with "no" sends it: a refusal at entry or by a rule, a person, the check before the forward, the stop of an agent and `expire_calls` (the code `deadline_passed`); `request_refused` goes for each error of the arrival after the check of the key of the gate. The setting is unset, `True` or `False`: the signal is on when it is unset or `True`. Any other value (`"False"`, `0`, `None`) stops the start, so that a text read from an environment variable cannot keep the signals on by mistake. With `False`, no signal goes and the call is still refused or expires (and the request still gets its error), and a receiver of your project, such as the email of the demo, gets nothing. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+Whether reststroke sends the signals `call_refused` (a call ends with "no") and `request_refused` (the arrival refuses a request of a known gate before a call exists). Each place that ends a call with "no" sends it: a refusal at entry or by a rule, a person, the check before the forward, the stop of an agent and `expire_calls` (the code `deadline_passed`); `request_refused` goes for each error of the arrival after the check of the key of the gate. The setting is unset, `True` or `False`: the signal is on when it is unset or `True`. Any other value (`"False"`, `0`, `None`) stops the start, so that a text read from an environment variable cannot keep the signals on by mistake. With `False`, no signal goes and the call is still refused or expires (and the request still gets its error), and a receiver of your project, such as one that sends an email, gets nothing. See [Tell the persons who decide when a call waits](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 
 ## `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`
 
@@ -46,7 +46,7 @@ The number of calls above their rights that one requester can make in one day: a
 
 ## `RESTSTROKE_TARGET_VISIBILITY`
 
-The function that tells who sees a record, for each tool that names one. The keys are the tools, as `"<server>/<name>"`; each value is the dotted path of a function `function(user, target)`. A value that is not a dict, or a path that is not a text or cannot be imported, stops the start with a message that names the setting and the tool; a key that names no tool does not. `target` is the value of an argument that the declaration of the tool marks `target`. The demo sets:
+The function that tells who sees a record, for each tool that names one. The keys are the tools, as `"<server>/<name>"`; each value is the dotted path of a function `function(user, target)`. A value that is not a dict, or a path that is not a text or cannot be imported, stops the start with a message that names the setting and the tool; a key that names no tool does not. `target` is the value of an argument that the declaration of the tool marks `target`. For example, for two tools of a billing app:
 
 ```python
 RESTSTROKE_TARGET_VISIBILITY = {
