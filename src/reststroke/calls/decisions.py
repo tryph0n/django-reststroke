@@ -5,11 +5,13 @@ from collections.abc import Iterable, Mapping
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Q, QuerySet
+from django.http import HttpRequest
 
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import decision_fact, decision_refusal
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.rules.personal import make_personal_rule, offers_personal_rule
+from reststroke.sign_in_ways import sign_in_refusal
 from reststroke.signals import send_call_refused
 from reststroke.statuses import CallStatus
 from reststroke.utils.codes import DEADLINE_PASSED
@@ -176,12 +178,14 @@ def decide(
     *,
     fingerprint: str,
     personal_rule: bool = False,
+    request: HttpRequest | None = None,
 ) -> Decision:
     """Record the decision of the user on the call, and return it.
 
     The call is read again under a row lock, so of two decisions at the same
-    time only one counts. The right is checked before the status, the status
-    before the fingerprint, the fingerprint before the deadline: a call whose
+    time only one counts. The right is checked before the sign-in way, the
+    sign-in way before the status, the status before the fingerprint, the
+    fingerprint before the deadline: a call whose
     deadline has passed can still be refused, but not accepted (#183), even
     before the expiry moves it to "expired". The right must cover the
     sensitivity level of the call, read after the lock, so a level rule
@@ -192,8 +196,16 @@ def decide(
     code. The status change, the decision and its audit entry are in one
     transaction (#18). A decision that only the superuser status allowed gets a
     second entry in it, with the code of ``decision_fact()`` (#44). A refused
-    attempt whose code comes from ``decision_refusal()``, and the entry of
+    attempt whose code comes from ``decision_refusal()`` or is
+    ``SIGN_IN_WAY_NOT_ALLOWED``, and the entry of
     ``decision_fact()``, name the user in ``person`` (#667).
+
+    ``request`` is the request of the person, from the inbox or the admin. When
+    the host named the sign-in ways that may decide (``sign_in_refusal()``), a
+    session that signed in another way gets ``SIGN_IN_WAY_NOT_ALLOWED``, also a
+    superuser. With a setting set and no request, the decision is refused too:
+    the check fails closed, so a caller that forgets the request is not let in.
+    With no setting, no sign-in way is checked.
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal
     the fingerprint computed again from the locked call; an acceptance also
@@ -231,7 +243,7 @@ def decide(
         # Read once, after the lock: the right, the number of approvals, the fact
         # and the personal rule then judge the call by the same rules.
         rules = rules_in_force([locked.tool_id])[locked.tool_id]
-        refusal = decision_refusal(user, locked, rules)
+        refusal = decision_refusal(user, locked, rules) or sign_in_refusal(request)
         if refusal is not None:
             code = refusal
         elif locked.status != CallStatus.PENDING:

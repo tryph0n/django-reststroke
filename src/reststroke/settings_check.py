@@ -1,4 +1,4 @@
-"""The check of the ``RESTSTROKE_*`` settings that a number or a flag bounds.
+"""The check of the ``RESTSTROKE_*`` settings that a number, a flag, a list or a path bounds.
 
 ``ReststrokeConfig.ready()`` runs it at each start, WSGI and ASGI included, so
 that a bad value stops the start with a message that names the setting, instead
@@ -11,6 +11,7 @@ from typing import TypeGuard
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.module_loading import import_string
 
 # Ten years. The code adds the seconds to a date, and a date ends at the year
 # 9999; a fixed ceiling far from it is simple to check.
@@ -42,7 +43,10 @@ def check_settings() -> None:
     Raises:
         ImproperlyConfigured: A number setting is not an int in its range, or
             ``RESTSTROKE_REFUSAL_SIGNAL`` is set to something else than
-            ``True`` or ``False``. An unset setting passes.
+            ``True`` or ``False``, or a setting of the sign-in ways that may
+            decide is not a path or a list of paths, names a backend that is not in
+            ``AUTHENTICATION_BACKENDS``, or names a check that cannot be
+            imported. An unset setting passes.
     """
     for name in SECONDS_SETTINGS:
         if hasattr(settings, name):
@@ -59,3 +63,41 @@ def check_settings() -> None:
         flag = getattr(settings, name)
         if flag is not True and flag is not False:
             raise ImproperlyConfigured(f"{name} must be True or False, not {flag!r}.")
+    _check_sign_in_ways()
+
+
+def _check_sign_in_ways() -> None:
+    """Check the two settings that name the sign-in ways that may decide."""
+    name = "RESTSTROKE_DECIDING_BACKENDS"
+    if hasattr(settings, name):
+        backends = getattr(settings, name)
+        if (
+            not isinstance(backends, list | tuple | set | frozenset)
+            or not backends
+            or not all(isinstance(path, str) and path for path in backends)
+        ):
+            raise ImproperlyConfigured(
+                f"{name} must be a list of dotted backend paths with at least one "
+                f"path, not {backends!r}. An empty list would let nobody decide."
+            )
+        unknown = [
+            path for path in backends if path not in settings.AUTHENTICATION_BACKENDS
+        ]
+        if unknown:
+            raise ImproperlyConfigured(
+                f"{name} names {unknown!r}, which is not in AUTHENTICATION_BACKENDS: "
+                "no session could carry it, so nobody could decide."
+            )
+    name = "RESTSTROKE_DECIDING_CHECK"
+    if hasattr(settings, name):
+        path = getattr(settings, name)
+        if not isinstance(path, str) or not path:
+            raise ImproperlyConfigured(
+                f"{name} must be the dotted path of a function, not {path!r}."
+            )
+        try:
+            import_string(path)
+        except ImportError as error:
+            raise ImproperlyConfigured(
+                f"{name} names {path!r}, which cannot be imported: {error}"
+            ) from error

@@ -226,6 +226,7 @@ def _decide(
             reason,
             fingerprint=posted,
             personal_rule=personal,
+            request=request,
         )
     except Call.DoesNotExist:
         # The audit purge removed the call after the page read it (#559).

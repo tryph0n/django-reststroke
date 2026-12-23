@@ -91,6 +91,7 @@ NOT_A_REFUSAL = {
     "outcome_unknown",
     "rule_evaluation_failed",
     "sends_data_out",
+    "sign_in_way_not_allowed",
     "superuser_only_call_right",
     "superuser_only_decision",
     "superuser_only_target",

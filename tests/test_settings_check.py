@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
+from sign_in_checks import BACKENDS, CHECK, IDP, LOCAL, SHARED
 
 from reststroke.settings_check import check_settings
 
@@ -99,3 +100,48 @@ def test_a_wsgi_application_does_not_build_with_a_bad_value(tmp_path, line, fail
     assert (result.returncode != 0) == fails
     if fails:
         assert "ImproperlyConfigured" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "value",
+    [[], (), "backend.Path", "", [""], [1], None, 5],
+    ids=repr,
+)
+def test_the_backends_that_may_decide_are_a_non_empty_list_of_paths(settings, value):
+    settings.RESTSTROKE_DECIDING_BACKENDS = value
+
+    with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_DECIDING_BACKENDS"):
+        check_settings()
+
+
+@pytest.mark.parametrize("value", ["", None, 5, ["a.b"]], ids=repr)
+def test_the_check_of_the_sign_in_way_is_a_dotted_path(settings, value):
+    settings.RESTSTROKE_DECIDING_CHECK = value
+
+    with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_DECIDING_CHECK"):
+        check_settings()
+
+
+def test_a_backend_that_is_not_in_the_authentication_backends_stops_the_start(
+    settings,
+):
+    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.AUTHENTICATION_BACKENDS = [LOCAL]
+
+    with pytest.raises(ImproperlyConfigured, match="AUTHENTICATION_BACKENDS"):
+        check_settings()
+
+
+def test_a_check_of_the_sign_in_way_that_cannot_be_imported_stops_the_start(settings):
+    settings.RESTSTROKE_DECIDING_CHECK = "no.such.module.function"
+
+    with pytest.raises(ImproperlyConfigured, match="cannot be imported"):
+        check_settings()
+
+
+def test_the_settings_of_the_sign_in_ways_pass_with_good_values(settings):
+    settings.AUTHENTICATION_BACKENDS = BACKENDS
+    settings.RESTSTROKE_DECIDING_BACKENDS = (IDP, SHARED)
+    settings.RESTSTROKE_DECIDING_CHECK = CHECK
+
+    check_settings()

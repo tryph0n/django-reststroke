@@ -101,6 +101,7 @@ Each log line of reststroke and of the gate gives, as separate attributes of its
 | `reminder_pass_failed` | The reminder pass of `expire_calls` failed (with the traceback). | `error_type` |
 | `target_function_failed` | The target function of the host raised for the requester without the superuser status. | `call_id`, `stable_id` (at the forward only), `tool`, `error_type`, `code` |
 | `target_version_unreadable` | The version of a target cannot be compared at the forward: the version function of the host raised or gave no text, or the call stored no version. The call is refused with `target_changed`. | `call_id`, `stable_id`, `tool`, `error_type` (`MissingVersion` when no version was stored), `code` |
+| `sign_in_check_failed` | The check of the host for the sign-in ways that may decide (`RESTSTROKE_DECIDING_CHECK`) raised or did not import. The decision is refused with `sign_in_way_not_allowed`. | `error_type`, `code` |
 | `tool_report_refused` | The report of the tools of a server is refused, and its tools wait for a review. | `server`, `code` |
 | `gate_starting` | The gate starts. | `host`, `port`, `mode` |
 | `plain_http` | A URL of `[sign_in]` uses plain http. | `field` |
