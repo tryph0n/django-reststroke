@@ -162,7 +162,8 @@ def _remove(queryset: QuerySet, counts: dict[str, int]) -> None:
     committed: a batch that fails adds nothing.
 
     Each batch locks its rows and skips the rows that another run locks, so two
-    runs never delete the same row and none waits for the other. A run that
+    runs never delete the same row and none waits for the other. It reads them
+    again under the lock (``retention.in_locked_batches()``). A run that
     stops between two batches leaves only whole batches deleted.
     """
     name = queryset.model._meta.model_name
