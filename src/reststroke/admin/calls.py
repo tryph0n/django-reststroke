@@ -40,6 +40,7 @@ from reststroke.pages.decision_messages import (
     personal_rule_message,
 )
 from reststroke.pages.decision_view import (
+    EMPTIED_TEXT,
     RefusalForm,
     approval_state,
     approvals_text,
@@ -415,7 +416,14 @@ class CallAdmin(_ReadOnlyAdmin):
         (_("Arguments"), {"fields": ("shown_arguments",)}),
         (
             _("Time and integrity"),
-            {"fields": ("created_at", "deadline", "fingerprint")},
+            {
+                "fields": (
+                    "created_at",
+                    "deadline",
+                    "fingerprint",
+                    "content_emptied_at",
+                )
+            },
         ),
     )
     readonly_fields = (
@@ -478,21 +486,29 @@ class CallAdmin(_ReadOnlyAdmin):
     @admin.display(description=Call._meta.get_field("requester_message").verbose_name)
     def shown_requester_message(self, call: Call) -> str:
         """Return the message of the requester, hidden characters shown."""
+        if call.content_emptied_at:
+            return EMPTIED_TEXT
         return "\n".join(show_lines(call.requester_message))
 
     @admin.display(description=Call._meta.get_field("justification").verbose_name)
     def shown_justification(self, call: Call) -> str:
         """Return the justification, hidden characters shown."""
+        if call.content_emptied_at:
+            return EMPTIED_TEXT
         return "\n".join(show_lines(call.justification))
 
     @admin.display(description=Call._meta.get_field("evidence").verbose_name)
     def shown_evidence(self, call: Call) -> str:
         """Return the evidence, hidden characters shown."""
+        if call.content_emptied_at:
+            return EMPTIED_TEXT
         return "\n".join(show_lines(call.evidence))
 
     @admin.display(description=Call._meta.get_field("arguments").verbose_name)
     def shown_arguments(self, call: Call) -> SafeString | str:
         """Return the arguments as indented JSON, hidden characters shown."""
+        if call.content_emptied_at:
+            return EMPTIED_TEXT
         if call.arguments is None:
             return ""
         text = json.dumps(call.arguments, indent=2, ensure_ascii=False, sort_keys=True)

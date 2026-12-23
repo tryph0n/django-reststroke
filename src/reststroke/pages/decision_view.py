@@ -30,6 +30,8 @@ from reststroke.utils.characters import show_hidden, show_lines
 
 EARLIER_CALLS_SHOWN = 20
 
+EMPTIED_TEXT = _("Emptied: the content was emptied, it was not sent empty.")
+
 _NO_RULE_TEXT = _("No rule decides this call, so a person decides.")
 _ASKED_TEXT = _("Rule %(rule)s asks a person to decide.")
 _WAIT_TEXTS = {
@@ -206,6 +208,9 @@ class DecisionView:
         approvals: The approvals of a pending call that needs more than one
             (``approval_state()``), else None (the page then shows nothing
             about approvals).
+        content_emptied: True when the command ``empty_content`` emptied the
+            content of the call (#83): the empty texts and arguments were not
+            sent empty, and the page says so.
 
     Each text has its hidden characters shown as visible escapes, and keeps its
     line feeds.
@@ -236,6 +241,7 @@ class DecisionView:
     level_text: str
     earlier_refusals: list[tuple[str, str]]
     approvals: ApprovalState | None
+    content_emptied: bool
 
 
 def _waiting_entry(call: Call) -> AuditEntry | None:
@@ -329,11 +335,15 @@ def _argument_text(value: object) -> str:
 
 def _agent_rows(call: Call) -> list[tuple[str, str]]:
     """Return the label and the text of each field that the agent wrote."""
+    if call.content_emptied_at:
+        no_evidence = EMPTIED_TEXT
+    else:
+        no_evidence = _("The agent cites no evidence.")
     return [
         (_("justification"), _shown(call.justification)),
         (
             _("evidence (quoted by the agent, not verified)"),
-            _shown(call.evidence) or _("The agent cites no evidence."),
+            _shown(call.evidence) or no_evidence,
         ),
     ]
 
@@ -780,4 +790,5 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         level_text=requirements_level_text(requirements),
         earlier_refusals=_earlier_refusals(call, reader),
         approvals=approval_state(call, reader, requirements),
+        content_emptied=call.content_emptied_at is not None,
     )
