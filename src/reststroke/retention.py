@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 
 from reststroke.models import AuditEntry
 from reststroke.utils.days import day_of, midnight_of
@@ -45,6 +45,15 @@ def cut_for(retention_days: object, now: datetime) -> datetime:
     except OverflowError as error:
         raise InvalidRetention("The retention is too large for a date.") from error
     return cut
+
+
+def deadline_over(now: datetime) -> Q:
+    """Match the calls with no deadline or a deadline at or before ``now``.
+
+    The gate still reads a call until its deadline, so the purge and the
+    emptying leave a call whose deadline is after ``now``.
+    """
+    return Q(deadline__isnull=True) | Q(deadline__lte=now)
 
 
 def with_entries_all_before(calls: QuerySet, cut: datetime) -> QuerySet:

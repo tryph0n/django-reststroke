@@ -162,7 +162,7 @@ The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not
 
 ## Remove the old audit records
 
-The audit keeps each record until the host removes it: reststroke never removes one by itself. The command `purge_audit` removes the records older than a retention that you choose, in whole days, 0 included. You give it in the setting `RESTSTROKE_AUDIT_RETENTION_DAYS` ([Settings](../reference/settings.md#reststroke-audit-retention-days)), and the command takes no argument. There is no default, because the controller of the data chooses the duration, and a project that does not set it still starts. A run with the setting unset, or with a value that is not a whole number of days (a boolean, a text, a negative number, a number too large for a date), removes nothing and ends with an error that names the setting.
+The audit keeps each record until the host removes it: reststroke never removes one by itself. The command `purge_audit` removes the records older than a retention that you choose, in whole days, 0 included. You give it in the setting `RESTSTROKE_AUDIT_RETENTION_DAYS` ([Settings](../reference/settings.md#reststroke_audit_retention_days)), and the command takes no argument. There is no default, because the controller of the data chooses the duration, and a project that does not set it still starts. A run with the setting unset, or with a value that is not a whole number of days (a boolean, a text, a negative number, a number too large for a date), removes nothing and ends with an error that names the setting.
 
 ```python
 RESTSTROKE_AUDIT_RETENTION_DAYS = 365
@@ -174,7 +174,7 @@ python manage.py purge_audit
 
 The cut is midnight (`TIME_ZONE`) that many days before the current day, so a run never removes a record of the current day: the daily limit and the daily budget of the rules count those. A record from before the cut goes, with these exceptions:
 
-- A call goes, with its audit entries and its decisions, when it is final (accepted and never sent, refused, expired, or forwarded with an outcome) and its last audit entry is from before the cut. A pending call, a forwarded call with no outcome and a call with an entry at the cut or later stay with all their entries and decisions.
+- A call goes, with its audit entries and its decisions, when it is final (accepted and never sent, refused, expired, or forwarded with an outcome) its last audit entry is from before the cut, and its deadline, if it has one, is not after the current time: until the deadline, the gate still gives the agent the reason of a refusal. A pending call, a call whose deadline is after the run, a forwarded call with no outcome and a call with an entry at the cut or later stay with all their entries and decisions.
 - The version in force of each rule, each version replaced after the cut and each version that a kept record cites stay, also when older than the cut. A version that only a removed call cited goes in the same run.
 - The last review of each tool stays.
 - A run of a scheduled job that started before the cut goes (the history of [Run the scheduled jobs](scheduled-jobs.md#the-history-of-the-runs)), except the last successful run of each job, because the late warning reads it.

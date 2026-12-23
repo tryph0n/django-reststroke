@@ -8,7 +8,8 @@ The cut is midnight (``TIME_ZONE``) that many days before the current day, so
 a run never removes a record of the current day: the daily limit and the daily
 budget of the rules count those. This module removes each old record, and an
 old call with all its entries and decisions. These stay, because a read of the
-audit or an arrival needs them: the pending calls, the forwarded calls that wait
+audit or an arrival needs them: the pending calls, each call whose deadline is after
+the run (the gate still reads it), the forwarded calls that wait
 for their outcome, each call with an entry at the cut or later (with all its
 entries and decisions), the version in force of each rule, each version
 replaced after the cut, each version that a kept record cites (by rule and
@@ -127,25 +128,29 @@ def _old_runs(cut: datetime) -> QuerySet:
     )
 
 
-def _old_calls(cut: datetime) -> QuerySet:
+def _old_calls(cut: datetime, now: datetime) -> QuerySet:
     """Return the calls that go: final or accepted, with no entry at the cut or later.
 
     An ended call is refused, expired, or forwarded with an outcome; an
     accepted call goes too, because it is not sent. A pending call and a
     forwarded call with no outcome stay: the answers and the pages
     read them. A call with no entry stays too, so the cut has no entry to
-    compare with.
+    compare with. A call whose deadline is after ``now`` stays: the gate still
+    reads it (``retention.deadline_over()``).
     """
     ended_or_accepted = Q(
         status__in=(CallStatus.REFUSED, CallStatus.EXPIRED, CallStatus.ACCEPTED)
     )
     with_outcome = Q(status=CallStatus.FORWARDED) & ~Q(outcome="")
     return with_entries_all_before(
-        Call.objects.filter(ended_or_accepted | with_outcome), cut
+        Call.objects.filter(
+            ended_or_accepted | with_outcome, retention.deadline_over(now)
+        ),
+        cut,
     )
 
 
-def _remove_calls(cut: datetime, counts: dict[str, int]) -> None:
+def _remove_calls(cut: datetime, now: datetime, counts: dict[str, int]) -> None:
     """Delete the old calls with their entries and decisions, one transaction each batch.
 
     The batches lock their calls and read them again under the lock (see
@@ -171,7 +176,7 @@ def _remove_calls(cut: datetime, counts: dict[str, int]) -> None:
             removed["call"] = Call.objects.filter(pk__in=pks).delete()[0]
         return removed
 
-    for removed in retention.in_locked_batches(_old_calls(cut), delete):
+    for removed in retention.in_locked_batches(_old_calls(cut, now), delete):
         for name, count in removed.items():
             counts[name] += count
 
@@ -217,9 +222,10 @@ def purge_audit(
     Raises:
         InvalidRetention: When the retention is not valid; nothing is removed.
     """
-    cut = cut_for(retention_days, now or timezone.now())
+    now = now or timezone.now()
+    cut = cut_for(retention_days, now)
     counts = {} if counts is None else counts
-    _remove_calls(cut, counts)
+    _remove_calls(cut, now, counts)
     for model in _PLAIN_MODELS:
         _remove(model.objects.filter(created_at__lt=cut), counts)
     _remove(_old_reviews(cut), counts)
