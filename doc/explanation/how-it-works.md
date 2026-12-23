@@ -46,7 +46,7 @@ The fingerprint is a SHA-256 digest of the call. Before the gate sends an accept
 
 ## Tool keys in the gate, fail closed
 
-Your agent holds no tool key. Only the gate holds the keys of the tools, and no tool key reaches the agent or reststroke. Django keeps only the hashes of the keys of the gate and of each agent. In the demo, the agent shares a network only with the gate, and a script checks that it reaches the gate and not the tools, the web app or the database.
+Your agent holds no tool key. Only the gate holds the keys of the tools, and no tool key reaches the agent or reststroke. Django keeps only the hashes of the keys of the gate and of each agent.
 
 While your Django project does not answer, no call passes the gate: the gate refuses a new call (a timeout, a closed port or an error of reststroke is a refusal), and a call that waits keeps waiting. The [Security model](security-model.md) gives this limit.
 

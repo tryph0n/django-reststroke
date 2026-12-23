@@ -26,13 +26,13 @@ RESTSTROKE_GATE_KEY_HASHES = [
 ]
 ```
 
-reststroke keeps only the hash. The demo settings already hold the hash of the demo key, `docker/demo/gate.key`.
+reststroke keeps only the hash.
 
 To replace a key without a stop, follow [A leaked gate key](operator-tasks.md#a-leaked-gate-key).
 
 ## 3. Write the config file of the gate
 
-The gate reads a TOML file. Its format and its defaults are in the reference of {py:mod}`reststroke.gate.config`; the demo uses `demo/gate.toml`. Set:
+The gate reads a TOML file. Its format and its defaults are in the reference of {py:mod}`reststroke.gate.config`. Set:
 
 - `reststroke_url`: the address of the prefix of `reststroke.urls` ([Install in your project](../getting-started/install.md), step 3), for example `http://127.0.0.1:8000/reststroke/`.
 - `reststroke_key_file`: the key file of step 1.
@@ -117,15 +117,13 @@ A new key stops the old one at once. The calls of the agent that wait, or that a
 
 The key can also have an end date, set on the same page ("Key end date"). The day is a day of the time zone of the project and it is included: in key mode, the gate refuses each HTTP request of the agent on a later day with a 403 `agent_key_ended` and nothing is stored (one WARNING line); a call that waits expires at its deadline and a call that a person accepted stays `accepted`. In sign-in mode, a call that arrives on a later day is refused at entry with the stored reason `agent_key_ended`, and so is each call of the agent that waits, or that a person accepted, when the gate asks to forward it on a later day, also after a later acceptance. Nothing is saved when the day passes: the forward checks it. A new key keeps the end date. To end the use of an open call before its forward, disable the agent or make a new key.
 
-In the demo, `seed_demo` gives the demo agent the key `demo-agent-key-not-a-secret`, which the scripted agent sends; this key is in the repository and is not a secret.
-
 ## 7. Set the requesters of the agent
 
 On the same page, set the requesters of the agent: the users and the groups for whom it may act. A call whose requester is not in the list (a user, or a member of a listed group) is refused with the reason `not_allowed`, and so is each call of an agent with an empty list.
 
 A requester who leaves the list loses the calls of that agent that wait or that a person accepted and that the gate did not forward yet: they are refused for good, with the reason `not_allowed` (`requester_left_list` if the list names the requester again). The page of the agent checks the list once, after its last field, so a save that moves a requester from the person entry to a group that holds them, or from one listed group to another, keeps the calls. Outside such a save, a removal refuses at once. So:
 
-- If your page of the users changes the groups of a person, make it inherit `reststroke.admin.OneListChangeAdmin`, as the demo does. It checks the lists once (above), and it gives the person who saved the page to the {py:class}`reststroke.models.GroupMembershipEntry` records of the persons added to or removed from a group, and to the {py:class}`reststroke.models.PersonStatusEntry` records of the superuser and active flags; a page that does not inherit it writes these records with no person, and so does a change in code.
+- If your page of the users changes the groups of a person, make it inherit `reststroke.admin.OneListChangeAdmin`. It checks the lists once (above), and it gives the person who saved the page to the {py:class}`reststroke.models.GroupMembershipEntry` records of the persons added to or removed from a group, and to the {py:class}`reststroke.models.PersonStatusEntry` records of the superuser and active flags; a page that does not inherit it writes these records with no person, and so does a change in code.
 - Code that moves a requester runs its writes in `with reststroke.agent_lists.one_change():`.
 
 A person with the change permission on agents sees every user name and group name on this page, because the person picks the list among them.

@@ -87,7 +87,6 @@ TEMPLATES = [
 - Without the context processor, the nonce is in the header but not in the pages, and Django warns with the check `security.W027`.
 - Start with `SECURE_CSP_REPORT_ONLY`. It blocks nothing, and the browser shows in its console what the policy would block. Open each page of your project and read the console, then move the policy to `SECURE_CSP`. A policy that blocks a page of your project must be found before it blocks a person.
 - A policy that has a nonce in `style-src` blocks each `style=` attribute. A page of your project, or a template that you override, that has one needs a rule in a style sheet instead.
-- The demo sets `SECURE_CSP` with this policy in `demo/config/settings.py`, on Django 6.0 and later; on 5.2 it sends no policy.
 
 ### The refresh of the open decision pages
 
