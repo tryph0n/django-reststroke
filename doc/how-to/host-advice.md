@@ -107,7 +107,7 @@ Use two roles:
 
 On each audit table (the table of each model that cannot be changed), the app role gets SELECT and INSERT, and UPDATE only on the columns that a delete sets to null: when a tool, a group or an agent is deleted, Django runs an UPDATE that sets to null the link of the audit records that cite it. On every other table, the app role keeps the rights that the project needs. If other applications use the same schema, grant on the tables of this project only, or use a dedicated schema: the grant below covers every table of the schema.
 
-Run both blocks as the migration role (or a superuser), with the schema of your tables (`public` here) and your own login settings for the app role. First create the role. This runs once, because a second run fails with "role already exists":
+Run the first block as a superuser or a role with `CREATEROLE`, and the grants block as the migration role (or a superuser), with the schema of your tables (`public` here) and your own login settings for the app role. First create the role. This runs once, because a second run fails with "role already exists":
 
 ```sql
 CREATE ROLE reststroke_app LOGIN PASSWORD 'change-me';
@@ -151,6 +151,7 @@ COMMIT;
 - The running project connects with the app role. Run these commands with the migration role: `migrate` and `purge_audit`. `expire_calls` and `empty_content` run with the app role. `purge_audit` deletes audit records, so the database refuses it to the app role ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records), [Run the scheduled jobs](scheduled-jobs.md#purge_audit)).
 - Run the grants block again (not the `CREATE ROLE`), as the migration role, after each `migrate` that adds a table or a column. A grant covers only the tables that exist when it runs: ["`ALTER DEFAULT PRIVILEGES` ... does not affect privileges assigned to already-existing objects"](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
 - The migration role and a superuser keep every right on the audit. The recipe protects against the app role, not against a person who holds the migration role ([The technical team](../explanation/security-model.md)).
+- The grant on the sequences serves the tables whose id is a `serial`, made by Django before 4.1, for example the tables of an older project; Django 4.1 and later make identity columns, which need no right on a sequence. USAGE does not allow `setval`, so the app role cannot set a sequence back.
 
 ### The AI provider
 
