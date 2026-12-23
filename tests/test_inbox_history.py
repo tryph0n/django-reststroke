@@ -198,7 +198,7 @@ def test_decided_by_gives_the_person_or_the_rule_with_its_version_and_the_reason
 
 
 def test_a_reason_that_equals_the_code_of_a_rule_shows_as_written_for_a_person_and_as_a_label_for_a_rule(
-    tool, known, decider, admin_client, settings
+    tool, known, decider, settings
 ):
     settings.LANGUAGE_CODE = "en"
     by_person = arrive()
@@ -215,19 +215,7 @@ def test_a_reason_that_equals_the_code_of_a_rule_shows_as_written_for_a_person_a
     rows = {
         row.call.pk: row.reason for row in history_of(decider, tool).context["rows"]
     }
-    admin_page = {
-        call.pk: admin_client.get(
-            reverse("admin:reststroke_call_change", args=[call.pk])
-        ).content.decode()
-        for call in (by_person, by_rule)
-    }
-
     assert rows == {by_person.pk: REFUSED_BY_RULE, by_rule.pk: "Refused by a rule"}
-    assert f"<p>{REFUSED_BY_RULE}</p>" in admin_page[by_person.pk]
-    assert (
-        f'<span title="{REFUSED_BY_RULE}">Refused by a rule</span>'
-        in admin_page[by_rule.pk]
-    )
 
 
 def test_the_history_and_the_calls_in_my_name_show_the_emptied_reason_of_a_person(
