@@ -54,6 +54,7 @@ The test `test_no_template_holds_what_a_strict_csp_blocks` allows this one scrip
 
 - The state URL carries what the page showed: the fingerprint, the approvals, and whether it had a button that accepts. The answer tells only what changed since then.
 - The answer never holds a new fingerprint. When the content of the call changed, the page loses its two decisions and asks the person to read the call again. Reason: a page that took the new fingerprint could send a decision on a content that nobody read.
+- The page that refuses offers the new content as a button of its refusal form, "Show the call as it is now", so that the answer to it is the page with the new content and the reason that the person typed. The button decides nothing and takes nothing as read: the person refuses with a new click. A refusal that came too late, because the content changed, gets the same answer. The link of the page that accepts has no reason to keep, and stays a link. A person whose session ended loses the reason at the sign-in.
 
 ### When the script asks, and when it stops
 
@@ -68,7 +69,7 @@ The test `test_no_template_holds_what_a_strict_csp_blocks` allows this one scrip
 - An open and visible page sends one request every 2 s. A host that limits the rate of requests must let them pass: an answer 429 stops the refresh with no word, until the person comes back to the tab.
 - A page can still be out of date: a refresh failed or did not come yet. It can then send a decision, and `decide()` refuses it when the call is decided, changed or past its deadline. The refresh is a help for the person and not a guard.
 - The remaining time, the tabs and the next call stay as they were when the page loaded.
-- The notice comes after the buttons, so that no button moves. On a small window (for example 1280x720), it can be outside the visible part of the page. When the call is accepted, refused or expired, the status at the top changes too. When the call still waits (a content that changed, a new approval, a deadline that passes), the status stays "Pending" and nothing at the top tells the change.
+- The notice comes after the buttons, so that no button moves. On a small window (for example 1280x720), it can be outside the visible part of the page. When the call is accepted, refused or expired, the status at the top changes too. When the content of a call that waits changed, the status at the top says so ("Pending · content changed") and the answer holds the same label, so that a person sees the change in the visible part of the page. A new approval or a deadline that passes leaves the status "Pending", and nothing at the top tells the change.
 - The notice tells a number of approvals that changes, except a drop to one approval: the page then does not tell that the next acceptance closes the call. This is rare: the number of the tool or of a rule was raised after the call arrived, then lowered again. The notice does not tell a new source of the same number (the tool or a rule). The decision itself stays correct.
 - The test suite runs no browser. It proves the state URL and the rules; the script and the layout were checked with a browser, under the policy of the demo. A person who changes the script or the layout of the decision page checks them again in a browser.
 - A second script, or a library, needs a new ADR.
