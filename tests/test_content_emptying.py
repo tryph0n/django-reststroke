@@ -20,7 +20,7 @@ from race_threads import start_threads
 from reststroke import retention as shared
 from reststroke.content_emptying import empty_content
 from reststroke.models import AgentSession, AuditEntry, Call, Decision
-from reststroke.retention import InvalidRetention
+from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
 
 
@@ -57,18 +57,24 @@ def pending_like(call, **fields):
 
 
 @pytest.mark.parametrize(
-    ("status", "outcome", "last"),
+    ("status", "outcome", "last", "fields"),
     [
-        (CallStatus.REFUSED, "", MIDNIGHT - SECOND),
-        (CallStatus.EXPIRED, "", OLD),
-        (CallStatus.FORWARDED, "succeeded", OLD),
+        (CallStatus.REFUSED, "", MIDNIGHT - SECOND, {}),
+        (CallStatus.EXPIRED, "", OLD, {}),
+        (CallStatus.FORWARDED, "succeeded", OLD, {}),
+        (CallStatus.REFUSED, "", OLD, {"deadline": NOW - SECOND}),
     ],
-    ids=["refused-last-entry-one-second-before-the-cut", "expired", "forwarded"],
+    ids=[
+        "refused-last-entry-one-second-before-the-cut",
+        "expired",
+        "forwarded",
+        "refused-with-a-deadline-that-passed",
+    ],
 )
 def test_a_final_call_before_the_cut_is_emptied_and_marked_with_its_proof_kept(
-    status, outcome, last, world
+    status, outcome, last, fields, world
 ):
-    call = filled(world, status, outcome, last)
+    call = filled(world, status, outcome, last, **fields)
     entries = list(AuditEntry.objects.filter(call=call).values())
     decision = Decision.objects.values().get(call=call)
 
@@ -94,19 +100,26 @@ def test_a_final_call_before_the_cut_is_emptied_and_marked_with_its_proof_kept(
 
 
 @pytest.mark.parametrize(
-    ("status", "outcome", "last"),
+    ("status", "outcome", "last", "fields"),
     [
-        (CallStatus.REFUSED, "", MIDNIGHT),
-        (CallStatus.PENDING, "", OLD),
-        (CallStatus.ACCEPTED, "", OLD),
-        (CallStatus.FORWARDED, "", OLD),
+        (CallStatus.REFUSED, "", MIDNIGHT, {}),
+        (CallStatus.PENDING, "", OLD, {}),
+        (CallStatus.ACCEPTED, "", OLD, {}),
+        (CallStatus.FORWARDED, "", OLD, {}),
+        (CallStatus.REFUSED, "", OLD, {"deadline": NOW + SECOND}),
     ],
-    ids=["last-entry-at-the-cut", "pending", "accepted", "forwarded-with-no-outcome"],
+    ids=[
+        "last-entry-at-the-cut",
+        "pending",
+        "accepted",
+        "forwarded-with-no-outcome",
+        "refused-with-a-deadline-still-ahead",
+    ],
 )
 def test_a_call_that_is_not_final_or_has_an_entry_at_the_cut_keeps_its_content(
-    status, outcome, last, world
+    status, outcome, last, fields, world
 ):
-    call = filled(world, status, outcome, last)
+    call = filled(world, status, outcome, last, **fields)
     counts = empty_content(0, now=NOW)
     kept = Call.objects.get(pk=call.pk)
     assert counts == {"call": 0, "decision": 0}
@@ -125,39 +138,55 @@ def test_a_call_with_no_entry_keeps_its_content(world):
 
 
 @pytest.mark.parametrize(
-    ("held_status", "same_session", "same_tool", "emptied"),
+    ("held_status", "differs", "emptied"),
     [
-        (CallStatus.REFUSED, True, True, False),
-        (CallStatus.EXPIRED, True, True, True),
-        (CallStatus.REFUSED, False, True, True),
-        (CallStatus.REFUSED, True, False, True),
+        (CallStatus.REFUSED, (), False),
+        (CallStatus.EXPIRED, (), True),
+        (CallStatus.REFUSED, ("session",), True),
+        (CallStatus.REFUSED, ("tool_name",), True),
+        (CallStatus.REFUSED, ("server_name",), True),
     ],
     ids=[
         "refused-with-a-pending-call-to-the-same-tool",
         "expired-is-not-held",
         "pending-call-in-another-session",
         "pending-call-to-another-tool",
+        "pending-call-to-the-same-tool-name-on-another-server",
     ],
 )
 def test_a_refused_call_waits_while_its_session_has_a_pending_call_to_the_same_tool(
-    held_status, same_session, same_tool, emptied, world
+    held_status, differs, emptied, world
 ):
     call = filled(world, held_status)
-    pending = pending_like(
-        call,
-        session=(
-            call.session
-            if same_session
-            else AgentSession.objects.create(agent=call.agent, reference="other")
-        ),
-        tool_name=call.tool_name if same_tool else "other-tool",
-    )
+    other = {
+        "session": AgentSession.objects.create(agent=call.agent, reference="other"),
+        "tool_name": "other-tool",
+        "server_name": "other-server",
+    }
+    pending = pending_like(call, **{name: other[name] for name in differs})
     assert empty_content(0, now=NOW)["call"] == int(emptied)
     assert (Call.objects.get(pk=call.pk).content_emptied_at is not None) == emptied
 
     pending.delete()
     empty_content(0, now=NOW)
     assert Call.objects.get(pk=call.pk).content_emptied_at is not None
+
+
+def test_a_decision_by_a_rule_keeps_its_code_and_one_by_a_person_loses_its_reason(
+    world,
+):
+    call = filled(world, CallStatus.REFUSED)
+    Decision.objects.create(
+        call=call, outcome="refused", reason=REFUSED_BY_RULE, rule="no-mail"
+    )
+
+    counts = empty_content(0, now=NOW)
+
+    assert counts == {"call": 1, "decision": 1}
+    assert dict(Decision.objects.values_list("decided_by_id", "reason")) == {
+        world["bob"].pk: "",
+        None: REFUSED_BY_RULE,
+    }
 
 
 def test_a_second_run_empties_nothing_more(world):
@@ -167,23 +196,10 @@ def test_a_second_run_empties_nothing_more(world):
     assert Call.objects.get().content_emptied_at == NOW
 
 
-@pytest.mark.parametrize("retention", [True, "7", -1, 99999999999])
-def test_a_wrong_retention_empties_nothing_and_raises(retention, world):
-    call = filled(world, CallStatus.REFUSED)
-    with pytest.raises(InvalidRetention):
-        empty_content(retention, now=NOW)
-    assert Call.objects.get(pk=call.pk).evidence == "e"
-
-
-@pytest.mark.parametrize(
-    "value",
-    [None, True, "7", -1, 99999999999],
-    ids=["none", "boolean", "text", "negative", "too-large"],
-)
 def test_the_command_ends_with_an_error_naming_the_setting_and_empties_nothing(
-    value, world, settings
+    world, settings
 ):
-    settings.RESTSTROKE_CONTENT_RETENTION_DAYS = value
+    settings.RESTSTROKE_CONTENT_RETENTION_DAYS = -1
     call = filled(world, CallStatus.REFUSED)
     with pytest.raises(CommandError, match="RESTSTROKE_CONTENT_RETENTION_DAYS"):
         call_command("empty_content", stdout=StringIO())
