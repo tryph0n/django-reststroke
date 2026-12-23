@@ -44,7 +44,9 @@ def check_settings() -> None:
         ImproperlyConfigured: A number setting is not an int in its range, or
             ``RESTSTROKE_REFUSAL_SIGNAL`` is set to something else than
             ``True`` or ``False``, or a setting of the sign-in ways that may
-            decide is not a path or a list of paths. An unset setting passes.
+            decide is not a path or a list of paths, names a backend that is not in
+            ``AUTHENTICATION_BACKENDS``, or names a check that cannot be
+            imported. An unset setting passes.
     """
     for name in SECONDS_SETTINGS:
         if hasattr(settings, name):

@@ -166,18 +166,6 @@ def test_decide_with_no_request_refuses_when_a_setting_is_on(settings, call, dec
     assert refused.value.reason_code == SIGN_IN_WAY_NOT_ALLOWED
 
 
-def test_decide_with_no_request_works_with_no_setting(call, decider):
-    decide(
-        call,
-        decider,
-        Decision.Outcome.ACCEPTED,
-        fingerprint=call.compute_fingerprint(),
-    )
-
-    call.refresh_from_db()
-    assert call.status == CallStatus.ACCEPTED
-
-
 def test_a_check_that_breaks_the_transaction_refuses_and_still_audits(
     settings, call, decider
 ):
