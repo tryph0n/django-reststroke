@@ -299,8 +299,8 @@ def agent_check(request: HttpRequest) -> JsonResponse:
     (#190). It stores no call, no session and no audit entry, and an active
     key writes no log line. A refused key writes one WARNING line that never
     holds the key. The flag and the end date are read with no lock: a check at
-    the moment of the disable can still answer "yes", and the next tool call is refused at
-    arrival.
+    the moment of the disable, or of the move of the end date to an earlier
+    day, can still answer "yes", and the next tool call is refused at arrival.
     """
     if request.content_type != "application/json":
         return _error(UNSUPPORTED_MEDIA_TYPE)

@@ -27,10 +27,13 @@ class Agent(models.Model):
     (``reststroke.agent_lists``, #267).
 
     The optional ``key_end_date`` is the last day on which the key works, in the
-    time zone of the project (#590). A call that arrives after it is refused at
-    entry with ``agent_key_ended``, and the forward refuses an open call of the
-    agent after it. No save happens when the day passes, so ``save()`` refuses
-    nothing for it. A new key keeps the day.
+    time zone of the project (#590). In sign-in mode, a call that arrives after
+    it is refused at entry with ``agent_key_ended``, and the forward refuses an
+    open call of the agent after it. In key mode, the gate refuses each request
+    of the key after it (#591) and stores nothing, so an open call is not
+    refused: it expires at its deadline, or stays accepted, until a person
+    disables the agent or makes a new key. No save happens when the day
+    passes, so ``save()`` refuses nothing for it. A new key keeps the day.
 
     The ``purpose`` says what the agent is for, and the optional ``contact``
     group says whom to ask about it (#443). Both are for display: a change of

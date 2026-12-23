@@ -462,16 +462,16 @@ def _key_verdict(response: httpx2.Response) -> str:
 
 
 async def check_agent_key(config: GateConfig, key: str) -> str:
-    """Ask reststroke whether ``key`` is the key of an active agent (#356).
+    """Ask reststroke whether ``key`` is the key of an agent that may call (#356).
 
     Args:
         config: The configuration of the gate.
         key: The agent key from the ``Authorization`` header.
 
     Returns:
-        ``KEY_ACTIVE``, ``KEY_DISABLED``, ``KEY_ENDED`` or ``KEY_UNKNOWN`` when reststroke
-        gave one of its documented answers, else ``KEY_NO_ANSWER`` (an error,
-        another answer or the time limit): the gate fails closed.
+        ``KEY_ACTIVE``, ``KEY_DISABLED``, ``KEY_ENDED`` or ``KEY_UNKNOWN`` when
+        reststroke gave one of its documented answers, else ``KEY_NO_ANSWER`` (an
+        error, another answer or the time limit): the gate fails closed.
     """
     try:
         response = await _send(
