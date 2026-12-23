@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Checks the isolation of the running demo (compose.yaml): each agent (agent
 # and agent-relances) reaches only the gate and shares no network with the
-# other agent, no container but the gate and the tools reads the key of the
-# tools, no container but the gate reads the key of the gate, and Django (web
-# and scheduler) reaches neither the tools nor a key.
+# other agent, no agent reads the key of the tools, the key of the gate or the
+# handle secret of the gate, the gate reads all three, and Django (web and
+# scheduler) reaches no tool and reads none of them. Which containers mount the
+# key of the tools is set in compose.yaml and is not checked here.
 # With the sign-in override (COMPOSE_FILE=compose.yaml:compose.signin.yaml), it
 # also checks that the gate reaches Keycloak, and that the agent, web and
 # scheduler reach neither Keycloak nor the relay that publishes the gate on the
