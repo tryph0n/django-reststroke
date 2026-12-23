@@ -19,7 +19,7 @@ The page must show the change by itself, within about 2 s, because a person wait
 ### A script of the package asks a state URL
 
 - The page of a call that waits loads one script, `reststroke/refresh.js`, from the static files of the package. It has no dependency and no build step.
-- Every 2 s, the script asks the state URL of the call (`calls/<number>/state/` in the inbox, `<number>/state/` in the admin). The answer is JSON: the status and its label (which says "content changed" for a call that waits with a new content), the flag `content_changed`, a text that tells what changed, the decisions that are still possible.
+- Every 2 s, the script asks the state URL of the call (`calls/<number>/state/` in the inbox, `<number>/state/` in the admin). The answer is JSON: the status and its label (which says "content changed" for a call that waits with a new content), the flag `content_changed`, a text that tells what changed, the decisions that are still possible, and the flag `final` for a final status (below).
 - The server holds every rule and every text (`src/reststroke/pages/refresh.py`). The script only puts the text in its place and disables buttons. Reason: the rules are tested and translated with the rest of the package, and the script stays small enough to read in one minute.
 - The same persons as for the page can read the state. The request is a GET that only reads the database.
 
