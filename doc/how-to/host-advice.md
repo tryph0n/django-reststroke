@@ -148,7 +148,7 @@ GRANT UPDATE (tool_id) ON reststroke_toolreview TO reststroke_app;
 COMMIT;
 ```
 
-- The running project connects with the app role. Run these commands with the migration role: `migrate` and `purge_audit`. `purge_audit` deletes audit records, so the database refuses it to the app role ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records), [Run the scheduled jobs](scheduled-jobs.md#purge_audit)).
+- The running project connects with the app role. Run these commands with the migration role: `migrate` and `purge_audit`. `expire_calls` and `empty_content` run with the app role. `purge_audit` deletes audit records, so the database refuses it to the app role ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records), [Run the scheduled jobs](scheduled-jobs.md#purge_audit)).
 - Run the grants block again (not the `CREATE ROLE`), as the migration role, after each `migrate` that adds a table or a column. A grant covers only the tables that exist when it runs: ["`ALTER DEFAULT PRIVILEGES` ... does not affect privileges assigned to already-existing objects"](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
 - The migration role and a superuser keep every right on the audit. The recipe protects against the app role, not against a person who holds the migration role ([The technical team](../explanation/security-model.md)).
 
