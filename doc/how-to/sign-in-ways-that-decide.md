@@ -1,6 +1,6 @@
 # Choose the sign-in ways that may decide
 
-reststroke writes no sign-in. A Django library of your project signs the people who decide in, for example through your identity provider, and reststroke checks only the right to decide. This page gives the libraries, the simple route that needs no setting, and the two settings for a host that keeps local accounts. The settings are in [Settings](../reference/settings.md#reststroke-deciding-backends-and-reststroke-deciding-check).
+reststroke writes no sign-in. A Django library of your project signs the people who decide in, for example through your identity provider, and reststroke checks only the right to decide. This page gives the libraries, the local emergency accounts that a host keeps, and the two settings that name the sign-in ways that may decide. The settings are in [Settings](../reference/settings.md#reststroke-deciding-backends-and-reststroke-deciding-check).
 
 ## Sign in through an identity provider
 
@@ -14,16 +14,20 @@ Each host has its own stack, and these libraries test their own flow against a p
 
 Set `LOGIN_URL` to the sign-in of the library ([Install, step 3](../getting-started/install.md#3-include-the-urls)).
 
-## The simple route: no local password at all
+## Keep local emergency accounts
 
-When nobody signs in with a local password, no setting is needed, because every sign-in that remains is the one of your provider:
+Keep a few local accounts that sign in with a password and do not depend on your identity provider, so that your technical team can still administer when the provider is down. Microsoft gives this practice for its own provider ([Microsoft Entra, manage emergency access admin accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access)):
 
-- Remove `django.contrib.auth.backends.ModelBackend` from `AUTHENTICATION_BACKENDS`, and keep no other backend that checks a password, so that Django accepts no password of its own.
-- With django-allauth, set `SOCIALACCOUNT_ONLY = True`, which turns off its local sign-in pages ([django-allauth, configuration](https://docs.allauth.org/en/latest/socialaccount/configuration.html)). Two login views of Django still check a password through `AUTHENTICATION_BACKENDS`, the allauth backend included: the `login` route of [Install, step 3](../getting-started/install.md#3-include-the-urls) (`LoginView`) and the login of the Django admin. Do not keep that route: point `LOGIN_URL` and `LOGOUT_REDIRECT_URL` to the sign-in of django-allauth. Wrap the admin login with `admin.site.login = secure_admin_login(admin.site.login)` from `allauth.account.decorators`, so that the admin asks for the allauth sign-in first ([django-allauth, admin](https://docs.allauth.org/en/latest/common/admin.html)).
+- Keep at least two: *"Create two or more emergency access accounts."*
+- Protect them with a second factor, for example `allauth.mfa` of django-allauth. OWASP: *"Require MFA for administrative or other high privileged users."* ([OWASP, Multifactor Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#quick-recommendations)).
+- Alert on each of their sign-ins: *"Monitor all sign-in and audit log activity for emergency access accounts with alerts to detect unnecessary or unauthorized use."* A receiver of the Django signal `user_logged_in` can send the alert: *"Sent when a user logs in successfully"* ([Django, `user_logged_in`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.signals.user_logged_in)).
+- Use them to administer, not to decide: *"Use emergency access accounts only for emergency or 'break glass' scenarios where normal administrative accounts can't be used."*
 
-## When the host keeps local accounts
+The settings below refuse only their decisions on calls: these accounts keep the admin. A host whose decisions must go on while the provider is down can let them decide with a second factor, with the variant for django-allauth below.
 
-A host may keep a local account, for example an emergency administrator. Without a setting, any Django sign-in decides, so a person who steals the local password of a person who decides can decide in their place, and so can the emergency superuser. Name the sign-in ways that may decide, and a decision from any other way is refused.
+## Name the sign-in ways that may decide
+
+Without a setting, any Django sign-in decides, so a person who steals the local password of a person who decides can decide in their place, and so can an emergency superuser. Name the sign-in ways that may decide, and a decision from any other way is refused.
 
 Django keeps in the session the backend that signed the person in: *"When a user logs in, the user's ID and the backend that was used for authentication are saved in the user's session"* ([Django, selecting the authentication backend](https://docs.djangoproject.com/en/6.1/topics/auth/default/#selecting-the-authentication-backend)).
 
@@ -58,6 +62,31 @@ RESTSTROKE_DECIDING_CHECK = "myproject.signin.may_decide"
 
 The function takes the request and returns `True` when the sign-in may decide. Anything else, an error included, refuses the decision. The function runs in a savepoint, under the lock of the call: keep it short, and do not wait on the network in it. When both settings are set, a decision needs both to allow it.
 
+A host whose decisions must go on while the provider is down can use this function instead. It also lets a local password decide when the sign-in had a second factor of `allauth.mfa`, for example for the emergency superusers:
+
+```python
+# myproject/signin.py
+from allauth.account.authentication import get_authentication_records
+
+
+def may_decide(request):
+    records = get_authentication_records(request, request.user)
+    methods = {record["method"] for record in records}
+    if "socialaccount" in methods and "password" not in methods:
+        return True
+    return "password" in methods and "mfa" in methods
+```
+
+The second branch needs `allauth.mfa` in `INSTALLED_APPS`: without it, no record has the method `mfa`, and only the provider decides. A browser that django-allauth trusts (`MFA_TRUST_ENABLED`) skips the second factor, so its sign-in writes no `mfa` record and is refused ([django-allauth 65.23.2, `mfa/stages.py`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/mfa/stages.py#L28-L39)).
+
+### Route every sign-in through django-allauth
+
+django-allauth writes a record at each step of a sign-in, before the sign-in ends: *"having entries here does not imply that a user is fully signed in"* ([django-allauth 65.23.2, `record_authentication()`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/account/internal/flows/login.py#L45-L50)). A Django login view that does not go through django-allauth can end a sign-in that django-allauth left halfway, and the records stay. For example, a person whose account has a second factor of `allauth.mfa` completes the step of the provider, leaves the step of the second factor, and posts their local password to the plain admin login or to a `LoginView`: the session is then theirs and still holds the record of the provider, so both functions above let them decide, and the second factor was never asked. The admin docs of django-allauth also say of the admin login: *"Two-factor authentication is not enforced."* ([django-allauth, admin](https://docs.allauth.org/en/latest/common/admin.html)). So:
+
+- Point `LOGIN_URL` and `LOGOUT_REDIRECT_URL` to `"account_login"`, the sign-in of django-allauth.
+- Keep no `LoginView` route, such as the `login` route of [Install, step 3](../getting-started/install.md#3-include-the-urls).
+- Wrap the admin login with `admin.site.login = secure_admin_login(admin.site.login)`, with `secure_admin_login` from `allauth.account.decorators`: the admin then sends a person who is not signed in to `LOGIN_URL`.
+
 ### What a refusal does
 
 In the inbox and in the admin, a refused decision leaves the call as it was, shows the person a message, and writes an audit entry with the code `sign_in_way_not_allowed` and the person named ([Reason codes](../reference/reason-codes.md)). The rule binds a superuser too. The right to decide is checked first: a person with no right gets the answer of the right.
@@ -71,5 +100,5 @@ An agent key and the identity of the gate never decide a call, as before: no rou
 ## Limits and warnings
 
 - **A login proxy.** If you put a login proxy in front of Django, Django must not trust a header that a client can send. Django says, on `RemoteUserMiddleware`: *"must not be deployed in configurations where a client can supply the header"* ([Django, authentication using `REMOTE_USER`](https://docs.djangoproject.com/en/6.1/howto/auth-remote-user/)). Make the proxy remove that header from each request that comes from outside.
-- **A person disabled at the provider.** A person whom you disable in your identity provider keeps an open Django session until it ends, unless the sign-in library asks the provider again (for example `SessionRefresh` of mozilla-django-oidc). reststroke refuses an inactive user at each request, so deactivate the user in Django too, or shorten the session.
+- **A person disabled at the provider.** A person whom you disable in your identity provider keeps an open Django session until it ends, unless the sign-in library asks the provider again (for example `SessionRefresh` of mozilla-django-oidc), or the provider ends the session itself. With django-allauth and OpenID Connect, the provider can end the Django sessions of a person by a back-channel logout to `/accounts/oidc/{id}/logout/backchannel/`, and *"Back-channel logout requires `allauth.usersessions` to be installed"* ([django-allauth, OpenID Connect](https://docs.allauth.org/en/latest/socialaccount/providers/openid_connect.html#back-channel-logout)). reststroke refuses an inactive user at each request, so deactivate the user in Django too, or shorten the session.
 - **The sign-in itself.** The login factors, who may sign in and the settings of the provider are yours to manage; reststroke does not see them.

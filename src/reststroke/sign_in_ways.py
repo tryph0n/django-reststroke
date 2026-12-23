@@ -1,9 +1,10 @@
-"""The sign-in ways that may decide a call (``RESTSTROKE_DECIDING_BACKENDS``).
+"""The sign-in ways that may decide a call.
 
-With no setting, every Django sign-in decides. With a setting, a decision from
-a session that signed in another way is refused. The check fails closed: a
-session that shows no allowed way, or an error of the function of the host,
-refuses the decision.
+The host names them with ``RESTSTROKE_DECIDING_BACKENDS``,
+``RESTSTROKE_DECIDING_CHECK`` or both. With no setting, every Django sign-in
+decides. With a setting, a decision from a session that signed in another way
+is refused. The check fails closed: a session that shows no allowed way, or an
+error of the function of the host, refuses the decision.
 """
 
 import logging
