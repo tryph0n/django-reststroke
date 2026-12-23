@@ -257,7 +257,9 @@ def test_the_help_text_of_the_end_date_names_the_time_zone_of_the_project(
     ).content.decode()
 
     row = re.search(
-        r'class="form-row field-key_end_date".*?</div>\s*</div>', page, re.DOTALL
+        r'class="form-row field-key_end_date".*?(?=class="form-row|</fieldset>)',
+        page,
+        re.DOTALL,
     )
     assert row is not None
     assert "Asia/Tokyo" in row.group(0)
