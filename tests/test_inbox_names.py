@@ -70,5 +70,5 @@ def test_each_inbox_page_shows_the_agent_and_user_names_in_their_visible_form(
     for name, page in pages.items():
         for fragment in expected[name]:
             assert fragment in page, name
-        if name != "mine":  # the header names the reader, out of scope
-            assert text == shown or text not in page, name
+        assert text == shown or text not in page, name
+    assert f"Signed in: requester {shown}" in pages["mine"]

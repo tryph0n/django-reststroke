@@ -1,4 +1,4 @@
-{% load i18n static %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
+{% load i18n reststroke_text static %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
 <meta charset="utf-8">
@@ -16,7 +16,7 @@
   <div class="reststroke-account">
   {% block account %}
     {% if request.user.is_authenticated %}
-    <span class="reststroke-account-name">{% blocktranslate with name=request.user.get_username %}Signed in: {{ name }}{% endblocktranslate %}</span>
+    <span class="reststroke-account-name">{% blocktranslate with name=request.user.get_username|visible %}Signed in: {{ name }}{% endblocktranslate %}</span>
     {% endif %}
     {% url 'logout' as logout_url %}
     {% if logout_url %}
