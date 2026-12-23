@@ -24,7 +24,9 @@ whatever the declaration says.
 A ``string`` argument can also declare ``target`` (a boolean, false by default):
 its value names a record, and the requester must be able to see that record
 (``rights.target_refusal()``). ``target`` on another type, or a value that is
-not a boolean, breaks the declaration.
+not a boolean, breaks the declaration. For a tool that
+``RESTSTROKE_TARGET_VERSION`` names, the forward also refuses a call whose record
+changed since the arrival (``rights.target_version_refusal()``).
 
 ``declaration_errors()`` says what breaks a declaration, so that the person who
 saves a tool learns it before a call is refused (#187). It is stricter than the
@@ -183,6 +185,21 @@ def _check_texts(rules: tuple[int | None, dict], value: object) -> str | None:
     return None
 
 
+def target_arguments(
+    declaration: Mapping[str, Mapping[str, object]], arguments: Mapping[str, object]
+) -> dict[str, object]:
+    """Return the target arguments that the call sends, as name to value.
+
+    The call must already match the declaration (``check_arguments()``), so
+    each value is a string. The order is the one of the declaration.
+    """
+    return {
+        name: arguments[name]
+        for name, declared in declaration.items()
+        if declared.get("target") is True and name in arguments
+    }
+
+
 def target_values(
     declaration: Mapping[str, Mapping[str, object]], arguments: Mapping[str, object]
 ) -> list[object]:
@@ -191,11 +208,7 @@ def target_values(
     The call must already match the declaration (``check_arguments()``), so
     each value is a string.
     """
-    return [
-        arguments[name]
-        for name, declared in declaration.items()
-        if declared.get("target") is True and name in arguments
-    ]
+    return list(target_arguments(declaration, arguments).values())
 
 
 def check_arguments(

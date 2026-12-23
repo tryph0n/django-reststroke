@@ -41,6 +41,8 @@ The data migration of step 1 does not check the declaration. A migration uses th
 
 When the declaration marks an argument `target`, add the tool to the setting `RESTSTROKE_TARGET_VISIBILITY` ([Settings](../reference/settings.md#reststroke_target_visibility)). Without that entry, reststroke refuses each call that names a record when the call arrives. The refusal is `target_not_declared` in the audit, and the agent gets `target_not_visible` ({py:func}`reststroke.rights.target_refusal`).
 
+A record can change between the arrival and the forward. To refuse the call then, add the tool to the setting `RESTSTROKE_TARGET_VERSION` ([Settings](../reference/settings.md#reststroke_target_version)), with a function that gives the version of the record: the forward refuses a call whose target has another version with the code `target_changed`.
+
 ## 4. Know the mark "sends data out"
 
 A new tool has the mark "sends data out" ({py:attr}`reststroke.models.Tool.sends_data_out`, true by default). No "accept" rule applies to a marked tool: a person decides its calls, unless a "refuse" rule refuses them.

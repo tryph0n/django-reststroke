@@ -153,6 +153,13 @@ class Call(_StatusModel):
     level_rule_version = models.PositiveIntegerField(
         _("version of the rule of the level"), null=True, blank=True
     )
+    # Set once at arrival (#602), never changed: the version of each target of the
+    # call, by name of the target argument, for a tool that
+    # ``RESTSTROKE_TARGET_VERSION`` names, else empty. It holds no value of a
+    # target, because the content of a call can be emptied (#83). The forward
+    # compares it with the versions that the host gives then. The fingerprint does
+    # not cover it, for the reason given for ``requester_proof``.
+    target_versions = models.JSONField(_("target versions"), default=dict, blank=True)
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     created_at = models.DateTimeField(_("arrived at"), default=timezone.now)

@@ -6,7 +6,7 @@ An item is public when the README, a page of this site or an ADR tells a host, a
 
 ## Settings
 
-The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTSTROKE_OUTCOME_SECONDS`, `RESTSTROKE_REMINDER_SECONDS`, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`, `RESTSTROKE_TARGET_VISIBILITY`, `RESTSTROKE_DECISION_COUNTS`, `RESTSTROKE_AUDIT_RETENTION_DAYS` and `RESTSTROKE_CONTENT_RETENTION_DAYS`: see [Settings](settings.md).
+The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTSTROKE_OUTCOME_SECONDS`, `RESTSTROKE_REMINDER_SECONDS`, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`, `RESTSTROKE_TARGET_VISIBILITY`, `RESTSTROKE_TARGET_VERSION`, `RESTSTROKE_DECISION_COUNTS`, `RESTSTROKE_AUDIT_RETENTION_DAYS` and `RESTSTROKE_CONTENT_RETENTION_DAYS`: see [Settings](settings.md).
 
 ## Commands
 
@@ -100,6 +100,7 @@ Each log line of reststroke and of the gate gives, as separate attributes of its
 | `agent_check_key_ended` | The check of an agent key is refused: the key is past its end date. | `agent` |
 | `reminder_pass_failed` | The reminder pass of `expire_calls` failed (with the traceback). | `error_type` |
 | `target_function_failed` | The target function of the host raised for the requester without the superuser status. | `call_id`, `stable_id` (at the forward only), `tool`, `error_type`, `code` |
+| `target_version_unreadable` | The version of a target cannot be compared at the forward: the version function of the host raised or gave no text, or the call stored no version. The call is refused with `target_changed`. | `call_id`, `stable_id`, `tool`, `error_type` (`MissingVersion` when no version was stored), `code` |
 | `tool_report_refused` | The report of the tools of a server is refused, and its tools wait for a review. | `server`, `code` |
 | `gate_starting` | The gate starts. | `host`, `port`, `mode` |
 | `plain_http` | A URL of `[sign_in]` uses plain http. | `field` |

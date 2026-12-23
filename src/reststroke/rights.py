@@ -23,7 +23,7 @@ from reststroke.models import (
     Tool,
 )
 from reststroke.rules.in_force import requirements_now, rules_in_force
-from reststroke.utils.declaration import target_values
+from reststroke.utils.declaration import target_arguments, target_values
 from reststroke.utils.log_fields import (
     Event,
     log_fields,
@@ -37,6 +37,9 @@ TARGET_NOT_VISIBLE = "target_not_visible"
 TARGET_NOT_FOUND = "target_not_found"
 # A call names a record to a tool for which the host gave no function.
 TARGET_NOT_DECLARED = "target_not_declared"
+# The version of a target that the call names is not the version that the call
+# stored at its arrival, or the host function cannot give one to compare (#602).
+TARGET_CHANGED = "target_changed"
 # The user has no right to decide the calls to the tool of the call, or none that
 # covers the sensitivity level of the call.
 NO_RIGHT_TO_DECIDE = "no_right_to_decide"
@@ -263,6 +266,89 @@ def target_refusal(
         if seen is not True:
             return TARGET_NOT_VISIBLE
     return None
+
+
+def _read_version(path: str, target: object) -> str:
+    """Return the version that the function at ``path`` gives for ``target``.
+
+    A value that is not a text raises ``TypeError``: only a text can be stored
+    and compared.
+    """
+    version = import_string(path)(target)
+    if not isinstance(version, str):
+        raise TypeError("the version of a target must be a text")
+    return version
+
+
+def target_versions(tool: Tool, arguments: Mapping[str, object]) -> dict[str, str]:
+    """Return the version of each target of the call, by name of its argument (#602).
+
+    The host gives, for each tool that needs it, the function that returns the
+    version of a record: ``RESTSTROKE_TARGET_VERSION`` maps ``"<server>/<name>"`` to
+    the dotted path of ``function(target)``, which returns a text that changes when
+    the record changes in a way that matters. The result is empty when the setting
+    does not name the tool, or when the call names no target, and then no function
+    runs. The stored result holds only the names of the arguments and the versions,
+    no value of a target, because the content of a call can be emptied (#83).
+
+    The call must have passed ``target_refusal()``. The function must not raise: an
+    error, or a value that is not a text (``TypeError``), goes up to the caller
+    (the arrival then stores nothing). The database is read at each call: no cache.
+    """
+    path = getattr(settings, "RESTSTROKE_TARGET_VERSION", {}).get(str(tool))
+    if path is None:
+        return {}
+    return {
+        name: _read_version(path, target)
+        for name, target in target_arguments(tool.arguments, arguments).items()
+    }
+
+
+def target_version_refusal(call: Call, tool: Tool) -> str | None:
+    """Return ``TARGET_CHANGED`` when a target changed since the arrival, else None.
+
+    Only a tool that ``RESTSTROKE_TARGET_VERSION`` names, with a call that names a
+    target, is checked. A version that cannot be compared counts as a change,
+    because only an equal version proves that the target did not change: an error of
+    the function, a value that is not a text, or a target with no stored version
+    (the call arrived before the setting named the tool). The function runs in a
+    savepoint, so a database error does not break the transaction of the forward,
+    and no error goes up: a log line gives the tool and the type of the error, with
+    no value. The requester must see each target (``target_refusal()`` gives None).
+    """
+    stored = call.target_versions
+    try:
+        with transaction.atomic():
+            now = target_versions(tool, call.arguments)
+    # Any error of the function of the host is a change.
+    except Exception as error:  # noqa: BLE001
+        _log_unreadable_version(call, tool, type(error).__name__)
+        return TARGET_CHANGED
+    for name, version in now.items():
+        if name not in stored:
+            _log_unreadable_version(call, tool, "MissingVersion")
+            return TARGET_CHANGED
+        if stored[name] != version:
+            return TARGET_CHANGED
+    return None
+
+
+def _log_unreadable_version(call: Call, tool: Tool, error_type: str) -> None:
+    logger.warning(
+        "the version of a target of %s cannot be compared (%s): the call is refused "
+        "with %s",
+        tool,
+        error_type,
+        TARGET_CHANGED,
+        extra=log_fields(
+            Event.TARGET_VERSION_UNREADABLE,
+            call_id=str(call.pk),
+            stable_id=str(call.stable_id),
+            tool=str(tool),
+            error_type=error_type,
+            code=TARGET_CHANGED,
+        ),
+    )
 
 
 def target_fact(

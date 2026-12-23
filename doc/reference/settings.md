@@ -13,6 +13,7 @@ The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when th
 | `RESTSTROKE_REFUSAL_SIGNAL` | `True` or `False` | `True` (on) | `reststroke.signals` |
 | `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT` | calls a day, for each requester: an integer, 0 or more | 1000 | `reststroke.calls.arrivals` |
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
+| `RESTSTROKE_TARGET_VERSION` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_DECISION_COUNTS` | `True` or `False` | `False` (off) | `reststroke.pages.team_counts` |
 | `RESTSTROKE_AUDIT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `purge_audit` removes nothing while it is unset | `reststroke.management.commands.purge_audit` |
 | `RESTSTROKE_CONTENT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `empty_content` empties nothing while it is unset | `reststroke.management.commands.empty_content` |
@@ -60,6 +61,25 @@ The rules of the function (`reststroke.rights.target_refusal()`):
 - For a superuser whom it lets see each target, reststroke calls it once more with a copy of the user without the superuser status, and the audit keeps `superuser_only_target` when this second call refuses or raises (`reststroke.rights.target_fact()`). This second call does not change the answer; an error in it writes a warning to the logger `reststroke.rights`.
 
 A call refused here gets `no` with the reason `target_not_visible`, whether the record is not visible, does not exist, or the tool has no function in this setting. A call that names no record is not checked. The database is read at each call: no cache.
+
+## `RESTSTROKE_TARGET_VERSION`
+
+The function that gives the version of a record, for each tool that needs it: a call is accepted for its target as it was when the call arrived, and a record can change before the run (an order that ships in between). The keys are the tools, as `"<server>/<name>"`; each value is the dotted path of a function `function(target)` that returns a text that changes when the record changes in a way that matters (a version number, the time of the last change). Only the tools that the setting names are checked, because only the host knows which changes matter. A tool with no entry, and a call that names no target, read and store no version.
+
+```python
+RESTSTROKE_TARGET_VERSION = {
+    "orders/ship_order": "orders.versions.order_version",
+}
+```
+
+When the call arrives, after the check of the visibility (`target_refusal()`), reststroke reads the version of each target and stores it with the call (`Call.target_versions`: the name of each target argument and its version, no value of a target, because the content of a call can be emptied). At the forward, after the check of the visibility, it reads each version again. A version that differs refuses the call with the code `target_changed`, which the agent gets as it is, because the requester sees the target. The call does not wait again: the agent can make the call again, and the new call stores the new version.
+
+The rules of the function:
+
+- It returns a text, with no value of the target and no personal data: `empty_content` does not empty `Call.target_versions`. It does not raise. At the arrival, an error or a value that is not a text gives the HTTP 500 of any error, nothing is stored, and the gate refuses the call.
+- At the forward, a version that cannot be compared counts as a change, because only an equal version proves that the target did not change: an error of the function (a database error included, which runs in a savepoint), a value that is not a text, or a target with no stored version. A warning to the logger `reststroke.rights` gives the tool and the type of the error (event `target_version_unreadable`), and no value.
+- When the host adds a tool to the setting, the open calls of that tool have no stored version, so their forward refuses them.
+- The function reads the record with no lock, and the tool runs after the forward, so a change after that read is not seen: the tool still checks the record on its side.
 
 ## `RESTSTROKE_DECISION_COUNTS`
 
