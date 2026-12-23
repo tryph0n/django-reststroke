@@ -152,9 +152,12 @@ class DecisionInline(ShownNamesInline):
         """Return the label of the stored code of a refusal by a rule.
 
         The text that a person typed shows as written: it is their own words.
+        A blank reason on an emptied call says so: the command emptied it.
         """
         if decision.reason == REFUSED_BY_RULE:
             return _coded_label(decision.reason)
+        if not decision.reason and decision.call.content_emptied_at:
+            return EMPTIED_TEXT
         return decision.reason
 
     def _cited_rule(self, request: HttpRequest) -> Any:
@@ -193,8 +196,8 @@ class DecisionInline(ShownNamesInline):
         ]
 
     def get_queryset(self, request: HttpRequest) -> models.QuerySet:
-        """Load the person who decided with each decision: one query for all."""
-        return super().get_queryset(request).select_related("decided_by")
+        """Load the person who decided and the call with each decision: one query."""
+        return super().get_queryset(request).select_related("decided_by", "call")
 
     def has_view_permission(
         self, request: HttpRequest, obj: models.Model | None = None
