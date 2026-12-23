@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -50,11 +50,12 @@ from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST, CallStatus
 from reststroke.utils.codes import (
     AGENT_DISABLED,
+    AGENT_KEY_ENDED,
     NOT_ALLOWED,
     UNKNOWN_AGENT,
     UNKNOWN_REQUESTER,
 )
-from reststroke.utils.days import day_of, start_of_day
+from reststroke.utils.days import day_of, has_ended, start_of_day
 from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
@@ -279,7 +280,7 @@ def _agent_of_key(agent_key: str) -> Agent:
     return agent
 
 
-def _agent_refusal(agent: Agent, agent_key: str) -> str | None:
+def _agent_refusal(agent: Agent, agent_key: str, today: date) -> str | None:
     """Return the code that refuses the call of the agent now, or ``None``.
 
     The agent is read under a shared lock on its row. The disable of an agent
@@ -289,21 +290,26 @@ def _agent_refusal(agent: Agent, agent_key: str) -> str | None:
     arrival first, then the save refuses the new call; save first, then this
     read sees it (#243, #266). A call that carries a key other than the stored
     one is refused with ``agent_key_changed``, and a disabled agent replaces
-    that code with ``agent_disabled``. The lock is shared, so arrivals of one
-    agent do not wait for each other. ``select_for_update()`` has no shared
-    mode.
+    that code with ``agent_disabled``. A key whose end date is before ``today``
+    (the day of the one clock reading of the arrival) is refused with
+    ``agent_key_ended``, read with the other two under the same lock, so a save
+    of the end date just before the transaction is seen (#590). The lock is
+    shared, so arrivals of one agent do not wait for each other.
+    ``select_for_update()`` has no shared mode.
     """
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT is_active, key_hash FROM {Agent._meta.db_table} "
+            f"SELECT is_active, key_hash, key_end_date FROM {Agent._meta.db_table} "
             "WHERE id = %s FOR SHARE",
             [agent.pk],
         )
-        is_active, stored_hash = cursor.fetchone()
+        is_active, stored_hash, end_date = cursor.fetchone()
     if not is_active:
         return AGENT_DISABLED
     if stored_hash != key_hash(agent_key):
         return AGENT_KEY_CHANGED
+    if has_ended(end_date, today):
+        return AGENT_KEY_ENDED
     return None
 
 
@@ -466,9 +472,10 @@ def receive_call(
     class.
 
     The clock is read once, at the start of the transaction (#254). That moment
-    gives the day of the daily limit (step 10), of the budgets and of the dates
-    of the rules (step 11), and the time of the call, of its decision and of its
-    audit entries (step 13), so the audit shows the moment that decided the call.
+    gives the day of the end date of the key (step 6), of the daily limit
+    (step 10), of the budgets and of the dates of the rules (step 11), and the
+    time of the call, of its decision and of its audit entries (step 13), so the
+    audit shows the moment that decided the call.
 
     1. Look up the agent of ``agent_key``.
     2. Check the characters: a name or a reference with U+0000 or a surrogate
@@ -497,7 +504,10 @@ def receive_call(
        under a shared row lock, so an agent that is disabled after its lookup
        still gets the refusal (#243). So does a call whose key is no longer the
        key of its agent: its audit entry holds the code ``agent_key_changed``
-       (#266). The code of this step replaces the code of the arguments.
+       (#266). So does a call whose key has an end date before the day of the
+       arrival: its audit entry holds the code ``agent_key_ended`` (#590), which
+       ``agent_disabled`` and ``agent_key_changed`` replace. The code of this
+       step replaces the code of the arguments.
     7. Check the list of the requester. A call whose requester is not in the
        list of its agent is refused, with no rule and no decision, also when
        the tool is unknown (the call then has no tool): its audit entry holds
@@ -589,9 +599,9 @@ def receive_call(
         else rules_in_force([found_tool.pk], [found_requester.pk])[found_tool.pk]
     )
     with transaction.atomic():
-        # The one reading of the clock of the arrival: the day of the daily
-        # limit, of the budgets and of the dates of the rules, and the time
-        # that the call and its entries show (#254).
+        # The one reading of the clock of the arrival: the day of the end date of
+        # the key, of the daily limit, of the budgets and of the dates of the rules,
+        # and the time that the call and its entries show (#254).
         now = timezone.now()
         # 4. Check the arguments.
         if is_too_deep(call_arguments):
@@ -624,7 +634,7 @@ def receive_call(
             _lock_requester(found_requester)
         # 6. Check the agent.
         # After the checks that make the arguments storable, and before the others.
-        agent_refusal = _agent_refusal(found_agent, agent_key)
+        agent_refusal = _agent_refusal(found_agent, agent_key, day_of(now))
         if agent_refusal is not None:
             refusal = agent_refusal
         # 7. Check the list of the requester.

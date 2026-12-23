@@ -60,7 +60,7 @@ from reststroke.rules.evaluation import (
     TOOL_TO_REVIEW,
 )
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
-from reststroke.utils.codes import AGENT_DISABLED, DEADLINE_PASSED
+from reststroke.utils.codes import AGENT_DISABLED, AGENT_KEY_ENDED, DEADLINE_PASSED
 from reststroke.utils.declaration import (
     CHARACTER_NOT_ALLOWED,
     MISSING_ARGUMENT,
@@ -104,6 +104,7 @@ REASON_LABELS = {
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
     AGENT_DISABLED: _("The agent is disabled"),
     AGENT_KEY_CHANGED: _("The agent got a new key"),
+    AGENT_KEY_ENDED: _("The key of the agent ended"),
     REQUESTER_NOT_ALLOWED: _("The agent may not act for the requester"),
     REQUESTER_LEFT_LIST: _("The requester left the list of the agent"),
     DAILY_LIMIT_REACHED: _(

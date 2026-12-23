@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 22:55+0000\n"
+"POT-Creation-Date: 2026-12-22 23:14+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -28,6 +28,10 @@ msgstr "Pas encore de clé."
 
 msgid "Make a new key"
 msgstr "Créer une nouvelle clé"
+
+#, python-brace-format
+msgid "The time zone of the project is {zone}."
+msgstr "Le fuseau horaire du projet est {zone}."
 
 msgid "No kind"
 msgstr "Sans type de travail"
@@ -98,10 +102,6 @@ msgstr "Oui"
 
 msgid "No"
 msgstr "Non"
-
-#, python-brace-format
-msgid "The time zone of the project is {zone}."
-msgstr "Le fuseau horaire du projet est {zone}."
 
 #, python-brace-format
 msgid "{field} in force"
@@ -226,6 +226,17 @@ msgstr "groupe de contact"
 
 msgid "The group to ask about the agent. It gives no right."
 msgstr "Le groupe à interroger au sujet de l’agent. Il ne donne aucun droit."
+
+msgid "key end date"
+msgstr "date de fin de la clé"
+
+msgid ""
+"Leave empty for no end. The key stops after this day, and so do the calls of "
+"the agent that are still open. The day is included. A new key keeps this day."
+msgstr ""
+"Laisser vide pour aucune fin. La clé s’arrête après ce jour, et les appels "
+"de l’agent encore ouverts aussi. Le jour est inclus. Une nouvelle clé garde "
+"ce jour."
 
 msgid "created at"
 msgstr "date de création"
@@ -1278,6 +1289,9 @@ msgstr "L’agent est désactivé"
 
 msgid "The agent got a new key"
 msgstr "L’agent a reçu une nouvelle clé"
+
+msgid "The key of the agent ended"
+msgstr "La clé de l’agent a dépassé sa date de fin"
 
 msgid "The agent may not act for the requester"
 msgstr "L’agent n’a pas le droit d’agir pour le demandeur"

@@ -2,6 +2,7 @@
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.utils import timezone
 
 from reststroke.calls.arrivals import (
     INACTIVE_REQUESTER,
@@ -23,6 +24,8 @@ from reststroke.rules.evaluation import SEVERAL_APPROVALS, TOOL_TO_REVIEW
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.signals import send_call_refused, send_call_waiting
 from reststroke.statuses import REQUESTER_LEFT_LIST, CallStatus
+from reststroke.utils.codes import AGENT_KEY_ENDED
+from reststroke.utils.days import day_of, has_ended
 from reststroke.utils.declaration import check_arguments
 
 
@@ -32,22 +35,24 @@ def _rights_check(
     """Return the code that bars the forward, the person it is about, and the facts.
 
     The checks run in this order: the list of the agent still names the requester
-    (``REQUESTER_LEFT_LIST``), the tool still exists (``TOOL_REMOVED``), the arguments
-    still match its declaration (``DECLARATION_CHANGED``), the requester is active
-    (``INACTIVE_REQUESTER``), the requester of a call that is not above their rights can
-    still make calls to the tool (``REQUESTER_RIGHT_LOST``), each person who accepted
-    can still decide the call (``decision_refusal()``, in the order of their decisions:
-    a right that covers the level that the rules in force give now, #671),
-    a call that a rule accepted goes to a tool that a person reviewed
-    (``TOOL_TO_REVIEW``, #292), the number of distinct persons who accepted the call
-    reaches the number that the call needs now (``requirements_now()``: of its
-    arrival, of its tool or of a rule in force) when that number is above 1
-    (``SEVERAL_APPROVALS``, #599, #674), and last the requester can still see each
-    target (``target_refusal()``). A call that a rule accepted has no person,
-    so a number above 1 refuses it. The list comes first, as at the arrival, so the
-    answer for a requester whom the list no longer names depends on no other check. It
-    catches a change of the list that ``reststroke.agent_lists`` did not refuse: a write
-    that skips its signals, or a race with an arrival (#267). The tool and the
+    (``REQUESTER_LEFT_LIST``), the key of the agent has not ended (``AGENT_KEY_ENDED``,
+    #590: the day of the forward in ``TIME_ZONE`` is after the end date; no save refuses
+    the open calls when the day passes, so the forward checks it), the tool still exists
+    (``TOOL_REMOVED``), the arguments still match its declaration
+    (``DECLARATION_CHANGED``), the requester is active (``INACTIVE_REQUESTER``), the
+    requester of a call that is not above their rights can still make calls to the tool
+    (``REQUESTER_RIGHT_LOST``), each person who accepted can still decide the call
+    (``decision_refusal()``, in the order of their decisions: a right that covers the
+    level that the rules in force give now, #671), a call that a rule accepted goes to a
+    tool that a person reviewed (``TOOL_TO_REVIEW``, #292), the number of distinct
+    persons who accepted the call reaches the number that the call needs now
+    (``requirements_now()``: of its arrival, of its tool or of a rule in force) when
+    that number is above 1 (``SEVERAL_APPROVALS``, #599, #674), and last the requester
+    can still see each target (``target_refusal()``). A call that a rule accepted has no
+    person, so a number above 1 refuses it. The list comes first, as at the arrival, so
+    the answer for a requester whom the list no longer names depends on no other check.
+    It catches a change of the list that ``reststroke.agent_lists`` did not refuse: a
+    write that skips its signals, or a race with an arrival (#267). The tool and the
     declaration come next, because the other checks need them. The review check applies
     only to a call that a rule accepted, because a person who accepted decided that
     call, and the review guards only the "accept" rules (#187). It refuses the call and
@@ -55,8 +60,7 @@ def _rights_check(
     that waits again gets one, which the fingerprint covers, so a person could refuse it
     but not accept it. The function of the host runs last, only when all the rights
     hold. Each check reads the database: no cache. The rules in force are read once, so
-    the persons
-    and their number are judged by the same rules.
+    the persons and their number are judged by the same rules.
 
     The person is the first person who accepted and lost the right to decide, when the
     code comes from that check, else None (#667). Each fact comes with its person:
@@ -73,6 +77,8 @@ def _rights_check(
     # forward holds only the lock of the call, the last in the lock order.
     if not call.agent.may_act_for(call.requester):
         return REQUESTER_LEFT_LIST, None, []
+    if has_ended(call.agent.key_end_date, day_of(timezone.now())):
+        return AGENT_KEY_ENDED, None, []
     tool = call.tool
     if tool is None:
         return TOOL_REMOVED, None, []

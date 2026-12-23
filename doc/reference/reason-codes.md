@@ -55,7 +55,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 
 ## The agent and the requester
 
-`src/reststroke/calls/arrivals.py` for the first five rows, `src/reststroke/utils/codes.py` for `agent_disabled` (the gate also imports it), `src/reststroke/statuses.py` for the last two.
+`src/reststroke/calls/arrivals.py` for the first five rows, `src/reststroke/utils/codes.py` for `agent_disabled` (the gate also imports it) and `agent_key_ended`, `src/reststroke/statuses.py` for `agent_key_changed` and `requester_left_list`.
 
 | Code | Label | Constant |
 |---|---|---|
@@ -66,6 +66,7 @@ The four `observed_` codes are the effect that a rule in observation alone would
 | `daily_limit_reached` | The requester reached the daily limit of calls above their rights | `DAILY_LIMIT_REACHED` |
 | `agent_disabled` | The agent is disabled | `AGENT_DISABLED` |
 | `agent_key_changed` | The agent got a new key | `AGENT_KEY_CHANGED` |
+| `agent_key_ended` | The key of the agent ended | `AGENT_KEY_ENDED` |
 | `requester_left_list` | The requester left the list of the agent | `REQUESTER_LEFT_LIST` |
 
 ## The rights and the targets

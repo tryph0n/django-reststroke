@@ -26,6 +26,12 @@ class Agent(models.Model):
     who leaves that list loses the open calls of the agent
     (``reststroke.agent_lists``, #267).
 
+    The optional ``key_end_date`` is the last day on which the key works, in the
+    time zone of the project (#590). A call that arrives after it is refused at
+    entry with ``agent_key_ended``, and the forward refuses an open call of the
+    agent after it. No save happens when the day passes, so ``save()`` refuses
+    nothing for it. A new key keeps the day.
+
     The ``purpose`` says what the agent is for, and the optional ``contact``
     group says whom to ask about it (#443). Both are for display: a change of
     either leaves the open calls open, and the contact gives no right. An
@@ -70,6 +76,16 @@ class Agent(models.Model):
         related_name="+",
         verbose_name=_("contact group"),
         help_text=_("The group to ask about the agent. It gives no right."),
+    )
+    key_end_date = models.DateField(
+        _("key end date"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Leave empty for no end. The key stops after this day, and so do the "
+            "calls of the agent that are still open. The day is included. A new "
+            "key keeps this day."
+        ),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 

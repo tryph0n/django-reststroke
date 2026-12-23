@@ -4,10 +4,12 @@ from django.contrib import admin
 from django.db import models
 from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.functional import lazy
 from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.safestring import SafeString
-from django.utils.text import capfirst
+from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.shown import ShownNamesAdmin
@@ -15,6 +17,22 @@ from reststroke.agent_lists import one_change
 from reststroke.models import Rule, WaitingRuleText
 from reststroke.pages.reasons import reason_label
 from reststroke.right_entries import acting_as
+
+_zone_name = lazy(timezone.get_default_timezone_name, str)
+
+
+def with_zone_name(help_text: Any) -> Any:
+    """Return the help text of a field of a day, with the time zone of the project.
+
+    A reader in another time zone cannot otherwise tell the moment when a day
+    starts. ``TIME_ZONE`` is not in the model, so the admin adds the name to the
+    form field and no migration depends on it.
+    """
+    return format_lazy(
+        "{} {}",
+        help_text,
+        format_lazy(_("The time zone of the project is {zone}."), zone=_zone_name()),
+    )
 
 
 def _coded_label(code: str) -> SafeString | str:

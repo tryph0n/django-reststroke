@@ -16,13 +16,12 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
 from django.utils import timezone
-from django.utils.functional import lazy
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.text import format_lazy, normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.admin.base import _KindFilter, _ReadOnlyAdmin
+from reststroke.admin.base import _KindFilter, _ReadOnlyAdmin, with_zone_name
 from reststroke.admin.shown import ShownNamesAdmin, shown_label
 from reststroke.models import (
     Rule,
@@ -253,7 +252,6 @@ class _RuleFormBase(forms.ModelForm):
 
 
 _DAY_FIELDS = ("daily_budget", "start_date", "end_date")
-_zone_name = lazy(timezone.get_default_timezone_name, str)
 
 
 def _waiting_formfield(name: str) -> forms.Field:
@@ -274,13 +272,7 @@ def _waiting_formfield(name: str) -> forms.Field:
     ]
     field = model_field.formfield(**({"max_value": min(maxima)} if maxima else {}))
     if name in _DAY_FIELDS:
-        field.help_text = format_lazy(
-            "{} {}",
-            field.help_text,
-            format_lazy(
-                _("The time zone of the project is {zone}."), zone=_zone_name()
-            ),
-        )
+        field.help_text = with_zone_name(field.help_text)
     return field
 
 
