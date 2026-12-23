@@ -205,3 +205,11 @@ def test_the_sign_in_setting_reaches_the_web_service():
     on = config_of("compose.yaml", env=env)
 
     assert on["services"]["web"]["environment"]["DEMO_ALLAUTH_SIGN_IN"] == "true"
+
+
+def test_the_sign_in_setting_is_off_in_the_example_environment():
+    env = {k: v for k, v in os.environ.items() if k != "DEMO_ALLAUTH_SIGN_IN"}
+
+    off = config_of("compose.yaml", env=env)
+
+    assert off["services"]["web"]["environment"]["DEMO_ALLAUTH_SIGN_IN"] == "false"

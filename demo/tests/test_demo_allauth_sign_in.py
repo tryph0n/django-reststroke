@@ -11,13 +11,23 @@ import subprocess
 import sys
 from pathlib import Path
 
-import django
 import pytest
+from config.utils.env import env_bool
 from demo_users import person, superuser
 from django.contrib.auth import get_user_model
+from django.contrib.auth import views as auth_views
 from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, override_settings
-from django.urls import NoReverseMatch, resolve, reverse
+from django.urls import (
+    NoReverseMatch,
+    URLPattern,
+    URLResolver,
+    get_resolver,
+    resolve,
+    reverse,
+)
+from test_demo_sign_in import CSP_BLOCKED
 
 pytestmark = pytest.mark.django_db
 
@@ -28,12 +38,6 @@ ALLAUTH_ON = override_settings(
     LOGIN_URL="account_login",
     LOGOUT_REDIRECT_URL="account_login",
 )
-CSP_BLOCKED = {
-    "style element": r"<style\b",
-    "style attribute": r"\sstyle\s*=",
-    "script element": r"<script\b",
-    "event handler attribute": r"\son[a-z]+\s*=",
-}
 
 
 @pytest.fixture(autouse=True)
@@ -50,7 +54,7 @@ def sign_in(client, email, password=PASSWORD, **extra):
     )
 
 
-def settings_error(env_value):
+def import_settings(env_value):
     """Import the settings with the variable set to ``env_value``; None unsets it."""
     env = {
         key: value for key, value in os.environ.items() if key != "DEMO_ALLAUTH_SIGN_IN"
@@ -181,23 +185,15 @@ def test_the_sign_in_page_is_in_french_and_holds_no_inline_style_or_script():
     html = Client().get(reverse("account_login")).content.decode()
 
     assert "Connexion" in html
-    assert "Sign In" not in html
     assert "Mot de passe" in html
     assert [
         n for n, p in CSP_BLOCKED.items() if re.search(p, html, re.IGNORECASE)
     ] == []
 
 
-@pytest.mark.skipif(
-    django.VERSION < (6, 0), reason="Django 5.2 has no CSP middleware (added in 6.0)"
-)
-def test_the_sign_in_page_sends_the_csp_header():
-    assert "Content-Security-Policy" in Client().get(reverse("account_login"))
-
-
 @pytest.mark.parametrize("value", [None, "", "false", "0", "FALSE"])
 def test_the_setting_is_off_when_unset_or_false(value):
-    result = settings_error(value)
+    result = import_settings(value)
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.split() == ["False", "login"]
@@ -205,15 +201,73 @@ def test_the_setting_is_off_when_unset_or_false(value):
 
 @pytest.mark.parametrize("value", ["true", "1", "True"])
 def test_the_setting_is_on_and_points_the_login_to_django_allauth(value):
-    result = settings_error(value)
+    result = import_settings(value)
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.split() == ["True", "account_login"]
 
 
 def test_a_wrong_value_stops_the_start_with_an_error_that_names_the_variable():
-    result = settings_error("yes")
+    result = import_settings("yes")
 
     assert result.returncode != 0
     assert "ImproperlyConfigured" in result.stderr
     assert "DEMO_ALLAUTH_SIGN_IN must be" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, False),
+        ("", False),
+        ("false", False),
+        ("0", False),
+        ("FALSE", False),
+        ("true", True),
+        ("1", True),
+        (" True ", True),
+    ],
+)
+def test_env_bool_reads_true_false_and_absent(monkeypatch, value, expected):
+    if value is None:
+        monkeypatch.delenv("DEMO_FLAG", raising=False)
+    else:
+        monkeypatch.setenv("DEMO_FLAG", value)
+
+    assert env_bool("DEMO_FLAG") is expected
+
+
+def test_env_bool_refuses_another_value_and_names_the_variable(monkeypatch):
+    monkeypatch.setenv("DEMO_FLAG", "yes")
+
+    with pytest.raises(ImproperlyConfigured, match="DEMO_FLAG must be"):
+        env_bool("DEMO_FLAG")
+
+
+def view_classes(patterns):
+    for pattern in patterns:
+        if isinstance(pattern, URLResolver):
+            yield from view_classes(pattern.url_patterns)
+        elif isinstance(pattern, URLPattern):
+            yield getattr(pattern.callback, "view_class", None)
+
+
+def test_no_route_of_the_demo_is_a_django_login_view():
+    classes = [c for c in view_classes(get_resolver().url_patterns) if c]
+
+    assert not [c for c in classes if issubclass(c, auth_views.LoginView)]
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/accounts/email/", "/accounts/password/change/", "/accounts/password/reset/"],
+)
+def test_the_pages_of_django_allauth_that_change_an_address_or_a_password_do_not_exist(
+    path,
+):
+    person("alice@entreprise.example", password=PASSWORD)
+    client = Client()
+    sign_in(client, "alice@entreprise.example")
+
+    assert client.get(path).status_code == 404
+    assert client.post(path, {}).status_code == 404

@@ -18,6 +18,7 @@ Including another URLconf
 from accounts.forms import AdminSignInForm, SignInForm
 from allauth.account import views as allauth_views
 from allauth.account.decorators import secure_admin_login
+from allauth.account.models import EmailAddress
 from allauth.account.urls import urlpatterns as allauth_account_urls
 from django.conf import settings
 from django.contrib import admin
@@ -26,9 +27,13 @@ from django.urls import include, path
 from django.views.decorators.http import require_GET
 
 admin.site.login_form = AdminSignInForm
+# The demo signs in with User.email; the addresses of django-allauth are not used.
+admin.site.unregister(EmailAddress)
 
-# No page to create an account: the demo users come from seed_demo.
-ALLAUTH_URLS = [p for p in allauth_account_urls if p.name != "account_signup"]
+# Only the sign-in routes of django-allauth: no sign-up, and no page that
+# changes an address or a password, which the demo users share.
+ALLAUTH_URL_NAMES = {"account_login", "account_logout", "account_inactive"}
+ALLAUTH_URLS = [p for p in allauth_account_urls if p.name in ALLAUTH_URL_NAMES]
 
 
 def build_urlpatterns(allauth_sign_in):
