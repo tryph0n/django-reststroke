@@ -41,7 +41,6 @@ from reststroke.pages.decision_messages import (
     refused_too_late,
 )
 from reststroke.pages.decision_view import (
-    EMPTIED_TEXT,
     SHOW_NEW_CONTENT,
     RefusalForm,
     approval_state,
@@ -51,13 +50,11 @@ from reststroke.pages.decision_view import (
     refusal_form_again,
     requirements_level_text,
 )
+from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.rights import (
     decision_refusal,
     may_view_calls,
-)
-from reststroke.rules.evaluation import (
-    REFUSED_BY_RULE,
 )
 from reststroke.rules.in_force import requirements_now, stored_source
 from reststroke.rules.personal import offers_personal_rule
@@ -157,11 +154,11 @@ class DecisionInline(ShownNamesInline):
         The text that a person typed shows as written: it is their own words.
         A blank reason on an emptied call says so: the command emptied it.
         """
-        if decision.reason == REFUSED_BY_RULE:
+        if is_rule_reason(decision):
             return _coded_label(decision.reason)
-        if not decision.reason and decision.call.content_emptied_at:
-            return EMPTIED_TEXT
-        return decision.reason
+        return shown_reason(
+            decision, decision.reason, decision.call.content_emptied_at is not None
+        )
 
     def _cited_rule(self, request: HttpRequest) -> Any:
         """Return the read-only column that links the cited rule, once per request."""

@@ -32,6 +32,7 @@ from reststroke.calls.outcomes import (
     OUTCOME_SUCCEEDED,
     OUTCOME_UNKNOWN,
 )
+from reststroke.models import Decision
 from reststroke.rights import (
     CALL_RIGHT_FROM_DECISION_RIGHT,
     DECLARATION_CHANGED,
@@ -72,6 +73,8 @@ from reststroke.utils.declaration import (
     UNSTORABLE_CHARACTER,
     WRONG_TYPE,
 )
+
+EMPTIED_TEXT = _("Emptied: the content was emptied, it was not sent empty.")
 
 REASON_LABELS = {
     REFUSED_BY_RULE: _("Refused by a rule"),
@@ -156,3 +159,34 @@ def reason_label(code: str) -> str:
     """Return the label of the code in the active language, or the code itself."""
     label = REASON_LABELS.get(code)
     return code if label is None else str(label)
+
+
+def is_rule_reason(decision: Decision | None) -> bool:
+    """Say whether the reason of the decision is a code, not the words of a person.
+
+    A rule writes a code (``refused_by_rule``), and so does a refusal that no
+    decision made (at arrival or before the forward): ``decision`` is None then.
+    A person writes their own words, also when they type a text that equals a
+    code.
+    """
+    return decision is None or decision.decided_by_id is None
+
+
+def shown_reason(decision: Decision | None, text: str, emptied: bool) -> str:
+    """Return the reason as a page shows it.
+
+    Args:
+        decision: The decision that gave the reason, or None.
+        text: The stored reason: the words of a person or a code.
+        emptied: True when the command ``empty_content`` emptied the call. It
+            empties the words of a person and keeps a code.
+
+    Returns:
+        The label of a code (a code with no label as is), the words of a person
+        as written, or the emptied text for words that were emptied.
+    """
+    if is_rule_reason(decision):
+        return reason_label(text)
+    if not text and emptied:
+        return str(EMPTIED_TEXT)
+    return text

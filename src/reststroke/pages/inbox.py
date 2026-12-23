@@ -54,7 +54,7 @@ from reststroke.pages.decision_view import (
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
-from reststroke.pages.reasons import reason_label
+from reststroke.pages.reasons import shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.team_counts import (
     PeriodForm,
@@ -310,8 +310,8 @@ def closing_of(
     reason = None
     if call.status == CallStatus.REFUSED:
         text, _moment = refusals[call.pk]
-        by_person = last is not None and last.decided_by_id is not None
-        reason = "\n".join(show_lines(text if by_person else reason_label(text)))
+        shown = shown_reason(last, text, call.content_emptied_at is not None)
+        reason = "\n".join(show_lines(shown))
     if last is None:
         return Closing(outcome="", by="", at=None, reason=reason)
     return Closing(

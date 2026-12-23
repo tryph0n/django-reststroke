@@ -131,7 +131,9 @@ def test_the_filter_shows_labels_and_filters_on_the_stored_code(admin_client, ca
     ]
 
 
-def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule(admin_client, call):
+def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule_and_the_words_of_a_person_as_written(
+    admin_client, call
+):
     Decision.objects.create(
         call=call,
         outcome=Decision.Outcome.REFUSED,
@@ -154,8 +156,9 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule(admin_client,
     content = page(admin_client, PAGE, call.pk).content.decode()
 
     shown = '<span title="refused_by_rule">Refusé par une règle</span>'
-    assert content.count(shown) == 2
+    assert content.count(shown) == 1
     assert "<p>Out of scope</p>" in content
+    assert "<p>refused_by_rule</p>" in content
 
 
 def test_the_page_of_a_call_shows_the_label_of_a_refusal_at_entry(admin_client, call):
