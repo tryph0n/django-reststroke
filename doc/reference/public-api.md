@@ -95,6 +95,7 @@ Each log line of reststroke and of the gate gives, as separate attributes of its
 | `arrival_no_agent_key` | The arrival is refused: the call has no agent key. | none |
 | `agent_check_no_agent` | The check of an agent key is refused: no agent has the key. | none |
 | `agent_check_disabled` | The check of an agent key is refused: the agent is disabled. | `agent` |
+| `agent_check_key_ended` | The check of an agent key is refused: the key is past its end date. | `agent` |
 | `reminder_pass_failed` | The reminder pass of `expire_calls` failed (with the traceback). | `error_type` |
 | `target_function_failed` | The target function of the host raised for the requester without the superuser status. | `call_id`, `stable_id` (at the forward only), `tool`, `error_type`, `code` |
 | `tool_report_refused` | The report of the tools of a server is refused, and its tools wait for a review. | `server`, `code` |
@@ -103,6 +104,7 @@ Each log line of reststroke and of the gate gives, as separate attributes of its
 | `key_missing` | A request has no agent key. | none |
 | `key_refused` | reststroke refused the agent key. | none |
 | `key_agent_disabled` | The agent of the key is disabled. | none |
+| `key_ended` | The key of the agent is past its end date. | none |
 | `key_no_answer` | reststroke gave no answer to the check of the agent key. | none |
 | `no_usable_answer` | reststroke gave no usable answer. | `call_id`, `http_status`, `code` (of an answer) or `error_type` (the exchange failed) |
 | `unknown_requester` | reststroke refused the call: unknown requester. | `call_id` |

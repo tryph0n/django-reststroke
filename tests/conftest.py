@@ -1,5 +1,7 @@
 import pytest
 from audit_purge_rows import world  # noqa: F401
+from clocks import paris
+from django.utils import timezone
 from gate_keys import gate_client
 from tools import superuser
 
@@ -60,3 +62,17 @@ def _agents_act_for_everyone():
     yield
     post_save.disconnect(sender=user_model, dispatch_uid="list-user")
     post_save.disconnect(sender=Agent, dispatch_uid="list-agent")
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Return a function that sets the reading of the clock of the project.
+
+    The reading starts at noon on 10 June 2026 in Paris.
+    """
+
+    def set_clock(moment):
+        monkeypatch.setattr(timezone, "now", lambda: moment)
+
+    set_clock(paris(10, 12))
+    return set_clock
