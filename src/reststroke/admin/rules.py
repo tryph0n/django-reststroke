@@ -22,7 +22,12 @@ from django.utils.text import format_lazy, normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _KindFilter, _ReadOnlyAdmin, with_zone_name
-from reststroke.admin.shown import ShownNamesAdmin, shown_label
+from reststroke.admin.shown import (
+    ShownNamesAdmin,
+    ShownRelatedFilter,
+    shown_label,
+    with_shown_labels,
+)
 from reststroke.models import (
     Rule,
     RuleActivation,
@@ -106,17 +111,18 @@ def _plain(value: object) -> object:
     return value
 
 
-_TYPED_BY_A_PERSON = ("argument", "value")
+_TYPED_BY_A_PERSON = ("argument", "value", "kind")
 
 
 def _shown(name: str, value: Any) -> Any:
     """Return the value of a field of the text, in visible form for a typed text.
 
-    The argument name and the value of a rule are free text that no check
-    keeps from a hidden character, so a page that shows them shows each such
-    character as a visible escape. Only the inputs of a form hold them raw.
+    The argument name and the value of a rule, and the name of a kind of work,
+    are free text that no check keeps from a hidden character, so a page that
+    shows them shows each such character as a visible escape. Only the inputs
+    of a form hold them raw.
     """
-    return show_hidden(value) if name in _TYPED_BY_A_PERSON and value else value
+    return show_hidden(str(value)) if name in _TYPED_BY_A_PERSON and value else value
 
 
 def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
@@ -284,7 +290,9 @@ def _waiting_formfield(name: str) -> forms.Field:
         for validator in model_field.validators
         if isinstance(validator, MaxValueValidator)
     ]
-    field = model_field.formfield(**({"max_value": min(maxima)} if maxima else {}))
+    field = with_shown_labels(
+        model_field.formfield(**({"max_value": min(maxima)} if maxima else {}))
+    )
     if name in _DAY_FIELDS:
         field.help_text = with_zone_name(field.help_text)
     return field
@@ -309,7 +317,7 @@ class _InForceFilter(admin.ChoicesFieldListFilter):
         self.title = format_lazy(_("{field} in force"), field=self.title)
 
 
-class _WaitingKindFilter(admin.RelatedFieldListFilter):
+class _WaitingKindFilter(ShownRelatedFilter):
     """A filter on the kind of the waiting text, titled so, with no empty choice.
 
     The empty choice would also list each rule that has no waiting text, so the
