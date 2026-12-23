@@ -267,6 +267,7 @@ def test_no_route_of_the_demo_is_a_django_login_view():
         "/accounts/2fa/",
         "/accounts/2fa/totp/activate/",
         "/accounts/2fa/totp/deactivate/",
+        "/accounts/2fa/trust/",
         "/accounts/2fa/reauthenticate/",
     ],
 )

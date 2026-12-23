@@ -1,10 +1,14 @@
 from typing import Any
 
-from allauth.mfa.totp.internal.auth import generate_totp_secret
 from django.core.management.base import BaseCommand, CommandError
 
 from accounts.models import User
-from accounts.totp import AlreadyHasFactor, give_totp_factor, totp_uri
+from accounts.totp import (
+    AlreadyHasFactor,
+    give_totp_factor,
+    new_totp_secret,
+    totp_uri,
+)
 
 
 class Command(BaseCommand):
@@ -20,11 +24,13 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         email = options["email"]
-        matches = list(User.objects.filter(email__iexact=email)[:2])
-        if len(matches) != 1:
-            raise CommandError(f"{email} : aucun compte ne correspond à cette adresse.")
-        user = matches[0]
-        secret = generate_totp_secret()
+        try:
+            user = User.objects.get(email__iexact=email)
+        except User.DoesNotExist:
+            raise CommandError(
+                f"{email} : aucun compte ne correspond à cette adresse."
+            ) from None
+        secret = new_totp_secret()
         try:
             give_totp_factor(user, secret)
         except AlreadyHasFactor:

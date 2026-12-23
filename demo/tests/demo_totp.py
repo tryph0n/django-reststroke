@@ -4,12 +4,15 @@ The sign-in tests set the URL configuration of django-allauth with
 ``override_settings``, as ``test_demo_allauth_sign_in.py``.
 """
 
+import base64
+import hashlib
+import hmac
+import struct
 import time
 from io import StringIO
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from allauth.mfa.totp.internal.auth import format_hotp_value, hotp_value
 from billing.demo_data import PASSWORD
 from django.core.cache import cache
 from django.core.management import call_command
@@ -29,7 +32,12 @@ def sign_in_on():
 
 
 def code_of(secret):
-    return format_hotp_value(hotp_value(secret, int(time.time()) // 30))
+    """Return the current code of a base32 secret (RFC 6238: SHA-1, 30 s, 6 digits)."""
+    counter = struct.pack(">Q", int(time.time()) // 30)
+    digest = hmac.new(base64.b32decode(secret), counter, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    number = struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF
+    return f"{number % 10**6:06d}"
 
 
 def seed(**settings_override):

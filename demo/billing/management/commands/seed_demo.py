@@ -2,8 +2,7 @@ import asyncio
 from datetime import timedelta
 from typing import Any
 
-from accounts.totp import give_totp_factor, totp_uri
-from allauth.mfa.models import Authenticator
+from accounts.totp import replace_totp_factor, totp_uri
 from demo_tools.server import build_server
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -147,10 +146,7 @@ class Command(BaseCommand):
         # setting off the seed gives none and removes none.
         if settings.DEMO_ALLAUTH_SIGN_IN:
             for email, secret in TOTP_SECRETS.items():
-                Authenticator.objects.filter(
-                    user=users[email], type=Authenticator.Type.TOTP
-                ).delete()
-                give_totp_factor(users[email], secret)
+                replace_totp_factor(users[email], secret)
 
         customers = {}
         for name, manager in CUSTOMERS.items():

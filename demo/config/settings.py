@@ -131,8 +131,11 @@ ACCOUNT_SIGNUP_ENABLED = False
 ACCOUNT_EMAIL_VERIFICATION = "none"
 
 # The second factor is an authenticator app (TOTP), made by seed_demo and by
-# add_totp_factor. No recovery codes, no security keys, and no bypass code
-# (MFA_TOTP_INSECURE_BYPASS_CODE stays unset: with DEBUG on it ends any sign-in).
+# add_totp_factor. MFA_TOTP_ISSUER is set because these commands have no request
+# to read a site name from.
+# No recovery codes, no security keys, no "trust this browser" (MFA_TRUST_ENABLED
+# stays off), and no bypass code (MFA_TOTP_INSECURE_BYPASS_CODE stays unset: with
+# DEBUG on it ends any sign-in).
 MFA_SUPPORTED_TYPES = ["totp"]
 MFA_TOTP_ISSUER = "reststroke demo"
 
