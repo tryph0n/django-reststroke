@@ -9,6 +9,7 @@ before it runs a tool, so each accepted call of the history stays "accepted".
 from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.test.utils import override_settings
 
 from billing.demo_data import (
     AGENT,
@@ -111,7 +112,12 @@ def write_history() -> int:
     Returns:
         The number of calls written, 0 when the history exists.
     """
-    return _write_first_agent_history() + _write_second_agent_call()
+    # The decisions of the history have no request, and with a check of the
+    # sign-in ways set, a decision with no request is refused. The rule is off
+    # for this call only: override_settings puts the setting back when the
+    # call ends, also on an error.
+    with override_settings(RESTSTROKE_DECIDING_CHECK=None):
+        return _write_first_agent_history() + _write_second_agent_call()
 
 
 def _write_first_agent_history() -> int:

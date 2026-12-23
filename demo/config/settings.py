@@ -139,6 +139,13 @@ ACCOUNT_EMAIL_VERIFICATION = "none"
 MFA_SUPPORTED_TYPES = ["totp"]
 MFA_TOTP_ISSUER = "reststroke demo"
 
+# With the sign-in through django-allauth, only the sign-ins that
+# accounts.sign_in.may_decide allows may decide a call: a local password with a
+# second factor. With the setting off, no setting names the sign-in ways: every
+# sign-in decides, as before.
+if DEMO_ALLAUTH_SIGN_IN:
+    RESTSTROKE_DECIDING_CHECK = "accounts.sign_in.may_decide"
+
 # The hash of the key of each gate that may call reststroke: the demo gate
 # reads its key from docker/demo/gate.key, which is not a secret. Make the key
 # of another gate with: python manage.py new_gate_key <file>
