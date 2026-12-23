@@ -76,7 +76,7 @@ When the call arrives, after the check of the visibility (`target_refusal()`), r
 
 The rules of the function:
 
-- It returns a text. It does not raise. At the arrival, an error or a value that is not a text gives the HTTP 500 of any error, nothing is stored, and the gate refuses the call.
+- It returns a text, with no value of the target and no personal data: `empty_content` does not empty `Call.target_versions`. It does not raise. At the arrival, an error or a value that is not a text gives the HTTP 500 of any error, nothing is stored, and the gate refuses the call.
 - At the forward, a version that cannot be compared counts as a change, because only an equal version proves that the target did not change: an error of the function (a database error included, which runs in a savepoint), a value that is not a text, or a target with no stored version. A warning to the logger `reststroke.rights` gives the tool and the type of the error (event `target_version_unreadable`), and no value.
 - When the host adds a tool to the setting, the open calls of that tool have no stored version, so their forward refuses them.
 - The function reads the record with no lock, and the tool runs after the forward, so a change after that read is not seen: the tool still checks the record on its side.

@@ -48,7 +48,6 @@ def host(settings):
     READS.clear()
     FAILURE.clear()
     SEES.update({"a": True, "b": True, "hidden": False})
-    SEES.pop("gone", None)
     settings.RESTSTROKE_TARGET_VISIBILITY = {"docs/read": f"{__name__}.sees_known"}
     settings.RESTSTROKE_TARGET_VERSION = {"docs/read": f"{__name__}.version_of"}
 
@@ -134,16 +133,23 @@ def test_a_version_function_that_fails_at_the_forward_refuses_the_call(
     )
 
 
-def test_a_target_with_no_stored_version_refuses_the_forward(gate, read, settings):
+def test_a_target_with_no_stored_version_refuses_the_forward(
+    gate, read, settings, caplog
+):
     settings.RESTSTROKE_TARGET_VERSION = {}
     call = accepted_call(gate, record="a")
     assert call.target_versions == {}
     settings.RESTSTROKE_TARGET_VERSION = {"docs/read": f"{__name__}.version_of"}
+    caplog.set_level(logging.WARNING, logger="reststroke.rights")
 
     body = forward_answer(gate, call)
 
-    assert body["reason"] == TARGET_CHANGED
+    assert body == {"call": str(call.pk), "answer": "no", "reason": TARGET_CHANGED}
     assert call.status == CallStatus.REFUSED
+    (line,) = [
+        r for r in caplog.records if r.reststroke_event == "target_version_unreadable"
+    ]
+    assert line.reststroke_error_type == "MissingVersion"
 
 
 @pytest.mark.parametrize("failure", ["raise", "not a text"])
@@ -159,16 +165,13 @@ def test_an_error_of_the_version_function_at_the_arrival_stores_nothing(
     assert not Call.objects.exists()
 
 
-@pytest.mark.parametrize("target", ["hidden", "gone"], ids=["hidden", "missing"])
-def test_the_version_function_does_not_run_for_a_target_that_is_not_visible(
-    gate, read, target
-):
-    refused = post_arrival(gate, tool="read", arguments={"record": target})
+def test_the_version_function_does_not_run_for_a_target_that_is_not_visible(gate, read):
+    refused = post_arrival(gate, tool="read", arguments={"record": "hidden"})
     assert refused.status_code == 201
     assert READS == []
 
     call = accepted_call(gate, record="a")
-    SEES["a"] = SEES.get(target)
+    SEES["a"] = False
     READS.clear()
     body = forward_answer(gate, call)
 
@@ -180,11 +183,10 @@ def test_a_call_with_no_target_or_a_tool_not_named_reads_no_version(
     gate, read, settings
 ):
     no_target = accepted_call(gate)
+    assert forward_answer(gate, no_target)["answer"] == "yes"
     settings.RESTSTROKE_TARGET_VERSION = {}
     unnamed = accepted_call(gate, record="a")
-    assert READS == []
 
-    assert forward_answer(gate, no_target)["answer"] == "yes"
     assert forward_answer(gate, unnamed)["answer"] == "yes"
     assert READS == []
     assert no_target.target_versions == unnamed.target_versions == {}

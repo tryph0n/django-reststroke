@@ -50,19 +50,19 @@ def _rights_check(
     (``requirements_now()``: of its arrival, of its tool or of a rule in force) when
     that number is above 1 (``SEVERAL_APPROVALS``, #599, #674), and last the requester
     can still see each target (``target_refusal()``), then no target changed since the
-    arrival (``target_version_refusal()``, ``TARGET_CHANGED``, #602). A call that a rule accepted has no
-    person, so a number above 1 refuses it. The list comes first, as at the arrival, so
-    the answer for a requester whom the list no longer names depends on no other check.
-    It catches a change of the list that ``reststroke.agent_lists`` did not refuse: a
-    write that skips its signals, or a race with an arrival (#267). The tool and the
-    declaration come next, because the other checks need them. The review check applies
-    only to a call that a rule accepted, because a person who accepted decided that
-    call, and the review guards only the "accept" rules (#187). It refuses the call and
-    does not make it wait again: a call that a rule accepted has no deadline, and a call
-    that waits again gets one, which the fingerprint covers, so a person could refuse it
-    but not accept it. The functions of the host run last, only when all the rights
-    hold. Each check reads the database: no cache. The rules in force are read once, so
-    the persons and their number are judged by the same rules.
+    arrival (``target_version_refusal()``, ``TARGET_CHANGED``, #602). A call that a rule
+    accepted has no person, so a number above 1 refuses it. The list comes first, as at
+    the arrival, so the answer for a requester whom the list no longer names depends on
+    no other check. It catches a change of the list that ``reststroke.agent_lists`` did
+    not refuse: a write that skips its signals, or a race with an arrival (#267). The
+    tool and the declaration come next, because the other checks need them. The review
+    check applies only to a call that a rule accepted, because a person who accepted
+    decided that call, and the review guards only the "accept" rules (#187). It refuses
+    the call and does not make it wait again: a call that a rule accepted has no
+    deadline, and a call that waits again gets one, which the fingerprint covers, so a
+    person could refuse it but not accept it. The functions of the host run last, only
+    when all the rights hold. Each check reads the database: no cache. The rules in
+    force are read once, so the persons and their number are judged by the same rules.
 
     The person is the first person who accepted and lost the right to decide, when the
     code comes from that check, else None (#667). Each fact comes with its person:

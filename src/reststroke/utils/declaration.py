@@ -24,7 +24,9 @@ whatever the declaration says.
 A ``string`` argument can also declare ``target`` (a boolean, false by default):
 its value names a record, and the requester must be able to see that record
 (``rights.target_refusal()``). ``target`` on another type, or a value that is
-not a boolean, breaks the declaration.
+not a boolean, breaks the declaration. For a tool that
+``RESTSTROKE_TARGET_VERSION`` names, the forward also refuses a call whose record
+changed since the arrival (``rights.target_version_refusal()``).
 
 ``declaration_errors()`` says what breaks a declaration, so that the person who
 saves a tool learns it before a call is refused (#187). It is stricter than the
