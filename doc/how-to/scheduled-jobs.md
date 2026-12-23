@@ -25,15 +25,16 @@ Each run of a job of the list adds one row to a history in the database (the mod
 - the count of the rows removed or emptied: the records that `purge_audit` removed, also when it failed after some batches; the calls that `empty_content` emptied; none for `expire_calls`, and none for a run that failed before any count, because 0 would say that it removed nothing;
 - the error text of a failed run.
 
-The error text is the message of an error whose whole text reststroke writes (the setting errors of `purge_audit` and `empty_content`). For any other error it holds only the class names of the error and of its cause, at most 500 characters, because a database error can quote the values of a row. The whole error stays in the output of the run, which your scheduler keeps.
+The error text, at most 500 characters, is the message of an error whose whole text reststroke writes (the setting errors of `purge_audit` and `empty_content`). For any other error it holds only the class names of the error and of its cause, because a database error can quote the values of a row. The whole error stays in the output of the run, which your scheduler keeps.
 
-An exception of the work, `KeyboardInterrupt` and `SystemExit` included, gives "failed" and an end, and the command ends with that exception as before. A run that cannot write its row at its start does no work and ends with an error. A row with no end is never a success. `purge_audit` removes the rows that started before its cut, except the last successful run of each job, which the late warning reads.
+An exception of the work, `KeyboardInterrupt` and `SystemExit` included, gives "failed" and an end, and the command ends with that exception as before. A run that cannot write its row at its start does no work and ends with an error. A run that cannot write its end ends with the error of that write, and its row keeps no end; the error of the work stays in the output, above it. A row with no end is never a success. `purge_audit` removes the rows that started before its cut, except the last successful run of each job, which the late warning reads.
 
 Limits:
 
 - A run stopped with no Python exception (SIGKILL, SIGTERM, a crash) keeps a row with no end, because the command installs no signal handler: one would replace the handler of a scheduler app that runs the command in its own process.
 - A run inside a transaction of its caller loses its row when that transaction rolls back.
 - Two runs of one job at the same time add two rows.
+- With a retention of 0 days, a run that started before midnight and still works when the purge passes loses its row; its end write then fails, so a successful run ends with an error. With the advised purge time this needs a run of hours.
 - With no audit retention, nothing removes the history: it grows by about 1,440 rows a day.
 
 ## `expire_calls`

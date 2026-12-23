@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from reststroke.models import ScheduledJobRun
 
-MAX_ERROR_LENGTH = 500
+MAX_ERROR_LENGTH = ScheduledJobRun._meta.get_field("error").max_length
 
 
 class SettingError(CommandError):

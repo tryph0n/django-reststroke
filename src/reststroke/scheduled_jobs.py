@@ -2,10 +2,12 @@
 
 reststroke installs no job and recommends no scheduler: the host chooses it.
 This module lists the commands that need one, with the frequency that the docs
-advise, so that a scheduler app can create the jobs from the list and the
-history of the runs (a later part of #52) can tell when a job is late. A new
-scheduled command adds one entry to ``SCHEDULED_JOBS`` and one row to the table
-of ``doc/how-to/scheduled-jobs.md``, and changes no other code.
+advise, so that a scheduler app can create the jobs from the list and the late
+warning of the admin can read the history of the runs
+(``reststroke.scheduled_runs``). A new scheduled command records its runs with
+``recorded_run()``, adds one entry to ``SCHEDULED_JOBS`` and one row to the table
+of ``doc/how-to/scheduled-jobs.md``, and changes no code of the history or the
+warning.
 """
 
 from dataclasses import dataclass

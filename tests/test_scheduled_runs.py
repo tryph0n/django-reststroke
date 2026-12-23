@@ -1,4 +1,3 @@
-import threading
 from datetime import timedelta
 from io import StringIO
 
@@ -13,6 +12,7 @@ from audit_purge_rows import (
 from django.core.management import CommandError, call_command
 from django.db import DatabaseError, IntegrityError, connection
 from django.utils import timezone
+from race_threads import run_threads
 
 from reststroke import retention
 from reststroke.audit_purge import purge_audit
@@ -58,15 +58,9 @@ def test_the_row_is_committed_with_no_end_before_the_work_starts(monkeypatch):
     seen = {}
 
     def work():
-        def read():
-            seen["rows"] = list(
-                ScheduledJobRun.objects.values_list("ended_at", "result")
-            )
-            connection.close()
-
-        thread = threading.Thread(target=read)
-        thread.start()
-        thread.join()
+        [seen["rows"]] = run_threads(
+            lambda: list(ScheduledJobRun.objects.values_list("ended_at", "result"))
+        )
         return 0
 
     monkeypatch.setattr(expire_calls, "expire_calls", work)
@@ -221,11 +215,11 @@ def test_the_purge_removes_the_old_runs_except_the_last_successful_one_of_each_j
             job=job, started_at=started, ended_at=started, result=result
         )
 
-    old_success = make("a", 9, Result.SUCCEEDED)
+    make("a", 9, Result.SUCCEEDED)
     last_success = make("a", 5, Result.SUCCEEDED)
-    failed_after = make("a", 3, Result.FAILED)
-    running_after = make("a", 2, "")
-    only_failed = make("b", 4, Result.FAILED)
+    make("a", 3, Result.FAILED)
+    make("a", 2, "")
+    make("b", 4, Result.FAILED)
     today = ScheduledJobRun.objects.create(job="a", started_at=NOW)
 
     counts = purge_audit(0, now=NOW)
@@ -235,6 +229,3 @@ def test_the_purge_removes_the_old_runs_except_the_last_successful_one_of_each_j
         last_success.pk,
         today.pk,
     }
-    assert not {old_success, failed_after, running_after, only_failed} & set(
-        ScheduledJobRun.objects.all()
-    )
