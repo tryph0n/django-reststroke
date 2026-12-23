@@ -15,6 +15,7 @@ import logging
 from reststroke.gate.client import (
     KEY_ACTIVE,
     KEY_DISABLED,
+    KEY_ENDED,
     KEY_UNKNOWN,
     NO_ANSWER,
     check_agent_key,
@@ -28,7 +29,7 @@ from reststroke.gate.revisions import (
     Scope,
     Send,
 )
-from reststroke.utils.codes import AGENT_DISABLED
+from reststroke.utils.codes import AGENT_DISABLED, AGENT_KEY_ENDED
 from reststroke.utils.log_fields import (
     Event,
     log_fields,
@@ -104,6 +105,12 @@ class AgentKeyMiddleware:
                 extra=log_fields(Event.KEY_AGENT_DISABLED),
             )
             await refuse(send, 403, AGENT_DISABLED, challenge=False)
+        elif verdict == KEY_ENDED:
+            logger.warning(
+                "request refused: the key of the agent has ended",
+                extra=log_fields(Event.KEY_ENDED),
+            )
+            await refuse(send, 403, AGENT_KEY_ENDED, challenge=False)
         else:
             logger.warning(
                 "request refused: no answer from reststroke",

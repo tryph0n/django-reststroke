@@ -12,6 +12,7 @@ import httpx2
 from reststroke.gate.config import GateConfig
 from reststroke.utils.codes import (
     AGENT_DISABLED,
+    AGENT_KEY_ENDED,
     NOT_ALLOWED,
     SHORT_CODE,
     UNKNOWN_AGENT,
@@ -431,6 +432,7 @@ async def report_outcome(
 # The verdicts of ``check_agent_key``.
 KEY_ACTIVE = "active"
 KEY_DISABLED = "disabled"
+KEY_ENDED = "ended"
 KEY_UNKNOWN = "unknown"
 KEY_NO_ANSWER = "no_answer"
 
@@ -449,8 +451,11 @@ def _key_verdict(response: httpx2.Response) -> str:
     if response.status_code == 200:
         if body.get("answer") == "yes":
             return KEY_ACTIVE
-        if body.get("answer") == "no" and body.get("reason") == AGENT_DISABLED:
-            return KEY_DISABLED
+        if body.get("answer") == "no":
+            if body.get("reason") == AGENT_DISABLED:
+                return KEY_DISABLED
+            if body.get("reason") == AGENT_KEY_ENDED:
+                return KEY_ENDED
     if response.status_code == 403 and body.get("error") == UNKNOWN_AGENT:
         return KEY_UNKNOWN
     return KEY_NO_ANSWER
@@ -464,7 +469,7 @@ async def check_agent_key(config: GateConfig, key: str) -> str:
         key: The agent key from the ``Authorization`` header.
 
     Returns:
-        ``KEY_ACTIVE``, ``KEY_DISABLED`` or ``KEY_UNKNOWN`` when reststroke
+        ``KEY_ACTIVE``, ``KEY_DISABLED``, ``KEY_ENDED`` or ``KEY_UNKNOWN`` when reststroke
         gave one of its documented answers, else ``KEY_NO_ANSWER`` (an error,
         another answer or the time limit): the gate fails closed.
     """

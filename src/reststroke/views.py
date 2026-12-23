@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.debug import sensitive_variables
@@ -32,10 +33,12 @@ from reststroke.tools.definitions import forget_definitions, store_definitions
 from reststroke.utils import strict_json
 from reststroke.utils.codes import (
     AGENT_DISABLED,
+    AGENT_KEY_ENDED,
     SHORT_CODE,
     UNKNOWN_AGENT,
     UNKNOWN_REQUESTER,
 )
+from reststroke.utils.days import day_of, has_ended
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
 from reststroke.utils.log_fields import (
@@ -287,12 +290,16 @@ def arrival(request: HttpRequest) -> JsonResponse:
 def agent_check(request: HttpRequest) -> JsonResponse:
     """Tell the gate whether the key of an agent is the key of an active agent.
 
+    A disabled agent gets ``agent_disabled``, and an active agent whose key is
+    past its end date (the day of the check, in ``TIME_ZONE``) gets
+    ``agent_key_ended`` (#591).
+
     The gate asks it on each HTTP request of an agent (#355). The body holds
     the agent key, so an error report shows no local variable of this view
     (#190). It stores no call, no session and no audit entry, and an active
     key writes no log line. A refused key writes one WARNING line that never
-    holds the key. The flag is read with no lock: a check at the moment of the
-    disable can still answer "yes", and the next tool call is refused at
+    holds the key. The flag and the end date are read with no lock: a check at
+    the moment of the disable can still answer "yes", and the next tool call is refused at
     arrival.
     """
     if request.content_type != "application/json":
@@ -320,6 +327,13 @@ def agent_check(request: HttpRequest) -> JsonResponse:
             extra=log_fields(Event.AGENT_CHECK_DISABLED, agent=agent.name),
         )
         return JsonResponse({"answer": "no", "reason": AGENT_DISABLED})
+    if has_ended(agent.key_end_date, day_of(timezone.now())):
+        logger.warning(
+            "agent check refused: the key of the agent %r has ended",
+            agent.name,
+            extra=log_fields(Event.AGENT_CHECK_KEY_ENDED, agent=agent.name),
+        )
+        return JsonResponse({"answer": "no", "reason": AGENT_KEY_ENDED})
     return JsonResponse({"answer": "yes"})
 
 

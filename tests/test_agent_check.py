@@ -1,14 +1,17 @@
 import json
 import logging
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from agents import agent_key, make_agent
 from arrival_requests import arrived_call
 from declarations import OPEN
 from django.urls import reverse
+from django.utils import timezone
 from requesters import make_requester
 
-from reststroke.models import AgentSession, AuditEntry, Call, Tool
+from reststroke.models import Agent, AgentSession, AuditEntry, Call, Tool
 
 pytestmark = pytest.mark.django_db
 
@@ -67,6 +70,62 @@ def test_the_key_of_a_disabled_agent_gets_no_with_the_reason_and_stores_nothing(
     assert response.status_code == 200
     assert response.json() == {"answer": "no", "reason": "agent_disabled"}
     assert stored_counts() == counts
+
+
+ON_THE_END_DAY = date(2026, 6, 15)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Return a function that sets the reading of the clock of the project."""
+
+    def set_clock(moment):
+        monkeypatch.setattr(timezone, "now", lambda: moment)
+
+    return set_clock
+
+
+def paris(day, hour, minute=0):
+    return datetime(2026, 6, day, hour, minute, tzinfo=ZoneInfo("Europe/Paris"))
+
+
+@pytest.mark.parametrize(
+    ("moment", "is_active", "answer"),
+    [
+        (paris(15, 23, 59), True, {"answer": "yes"}),
+        (paris(16, 0, 0), True, {"answer": "no", "reason": "agent_key_ended"}),
+        (paris(16, 0, 0), False, {"answer": "no", "reason": "agent_disabled"}),
+    ],
+    ids=["on the end day", "the day after", "disabled and ended"],
+)
+def test_the_end_date_of_the_key_is_read_on_the_day_of_the_check(
+    gate, url, clock, moment, is_active, answer
+):
+    store_rows()
+    Agent.objects.update(key_end_date=ON_THE_END_DAY, is_active=is_active)
+    clock(moment)
+    counts = stored_counts()
+
+    response = check(gate, url, {"agent_key": KEY})
+
+    assert response.status_code == 200
+    assert response.json() == answer
+    assert stored_counts() == counts
+
+
+def test_an_ended_key_writes_one_warning_that_names_the_agent_and_not_the_key(
+    gate, url, clock, caplog
+):
+    make_agent(key_end_date=ON_THE_END_DAY)
+    clock(paris(16, 9))
+
+    with caplog.at_level(logging.DEBUG):
+        check(gate, url, {"agent_key": KEY})
+
+    ours = [r for r in caplog.records if r.name.startswith("reststroke")]
+    assert [record.levelno for record in ours] == [logging.WARNING]
+    assert "'assistant' has ended" in caplog.text
+    assert KEY not in caplog.text
 
 
 REFUSED = [
