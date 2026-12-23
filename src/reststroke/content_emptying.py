@@ -32,7 +32,7 @@ from django.utils import timezone
 
 from reststroke import retention
 from reststroke.models import Call, Decision
-from reststroke.retention import cut_for, with_entries_all_before
+from reststroke.retention import cut_for, deadline_over, with_entries_all_before
 from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
 
@@ -53,9 +53,8 @@ def _to_empty(cut: datetime, now: datetime) -> QuerySet:
         Q(status=CallStatus.FORWARDED) & ~Q(outcome="")
     )
     held_by_a_pending_call = Q(status=CallStatus.REFUSED) & Exists(pending_after_it)
-    deadline_over = Q(deadline__isnull=True) | Q(deadline__lte=now)
     return with_entries_all_before(
-        Call.objects.filter(final, deadline_over, content_emptied_at__isnull=True),
+        Call.objects.filter(final, deadline_over(now), content_emptied_at__isnull=True),
         cut,
     ).filter(~held_by_a_pending_call)
 

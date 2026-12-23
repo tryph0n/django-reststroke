@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -6,6 +7,7 @@ from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from inbox_calls import accepted_by, refused_at_arrival
 from inbox_helpers import arrive
 from requesters import make_known
@@ -21,6 +23,7 @@ from tools import (
 
 from reststroke.calls.decisions import decide
 from reststroke.calls.forwards import forward_call
+from reststroke.content_emptying import empty_content
 from reststroke.models import (
     AuditEntry,
     Call,
@@ -31,6 +34,7 @@ from reststroke.models import (
     RuleRight,
     Tool,
 )
+from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
 from reststroke.utils.codes import NOT_ALLOWED
 
@@ -191,6 +195,59 @@ def test_decided_by_gives_the_person_or_the_rule_with_its_version_and_the_reason
         reason,
     )
     assert cells[2:4] == [row.decided_by or "—", row.reason or "—"]
+
+
+def test_a_reason_that_equals_the_code_of_a_rule_shows_as_written_for_a_person_and_as_a_label_for_a_rule(
+    tool, known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    by_person = arrive()
+    decide(
+        by_person,
+        decider,
+        REFUSE,
+        REFUSED_BY_RULE,
+        fingerprint=by_person.compute_fingerprint(),
+    )
+    rule_in_force(tool, Rule.Effect.REFUSE)
+    by_rule = arrive(answer="no")
+
+    rows = {
+        row.call.pk: row.reason for row in history_of(decider, tool).context["rows"]
+    }
+    assert rows == {by_person.pk: REFUSED_BY_RULE, by_rule.pk: "Refused by a rule"}
+
+
+def test_the_history_and_the_calls_in_my_name_show_the_emptied_reason_of_a_person(
+    tool, known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    refused_by_a_person(known, tool, decider)
+    refused_at_arrival(known, tool, decider)
+    pages = {
+        "history": history_of(decider, tool),
+        "mine": client_of(known).get(reverse("reststroke_inbox:mine")),
+    }
+    before = {
+        name: [row.reason for row in page.context["rows"]]
+        for name, page in pages.items()
+    }
+
+    empty_content(0, now=timezone.now() + timedelta(days=2))
+    after = {
+        "history": [row.reason for row in history_of(decider, tool).context["rows"]],
+        "mine": [
+            row.reason
+            for row in client_of(known)
+            .get(reverse("reststroke_inbox:mine"))
+            .context["rows"]
+        ],
+    }
+
+    emptied = "Emptied: the content was emptied, it was not sent empty."
+    for name in pages:
+        assert sorted(before[name]) == sorted(["Too late", NOT_ALLOWED])
+        assert sorted(after[name]) == sorted([emptied, NOT_ALLOWED])
 
 
 def test_a_tool_name_and_a_user_name_with_a_hidden_character_show_it_as_an_escape(

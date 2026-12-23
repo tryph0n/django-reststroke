@@ -2,7 +2,7 @@
 
 reststroke reads these settings from the settings of the Django project. Each one has a default, except `RESTSTROKE_AUDIT_RETENTION_DAYS` and `RESTSTROKE_CONTENT_RETENTION_DAYS`.
 
-The app checks the number settings, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_DECIDING_BACKENDS` and `RESTSTROKE_DECIDING_CHECK` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value of `RESTSTROKE_REMINDER_SECONDS` changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. The other settings are checked at the start only. A host that edits its settings file never reaches this, because the start check stops the project first.
+The app checks the number settings, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_DECIDING_BACKENDS`, `RESTSTROKE_DECIDING_CHECK`, `RESTSTROKE_TARGET_VISIBILITY` and `RESTSTROKE_TARGET_VERSION` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value of `RESTSTROKE_REMINDER_SECONDS` changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. The other settings are checked at the start only. A host that edits its settings file never reaches this, because the start check stops the project first.
 
 | Setting | Unit | Default | Read by |
 | --- | --- | --- | --- |
@@ -46,7 +46,7 @@ The number of calls above their rights that one requester can make in one day: a
 
 ## `RESTSTROKE_TARGET_VISIBILITY`
 
-The function that tells who sees a record, for each tool that names one. The keys are the tools, as `"<server>/<name>"`; each value is the dotted path of a function `function(user, target)`. `target` is the value of an argument that the declaration of the tool marks `target`. The demo sets:
+The function that tells who sees a record, for each tool that names one. The keys are the tools, as `"<server>/<name>"`; each value is the dotted path of a function `function(user, target)`. A value that is not a dict, or a path that is not a text or cannot be imported, stops the start with a message that names the setting and the tool; a key that names no tool does not. `target` is the value of an argument that the declaration of the tool marks `target`. The demo sets:
 
 ```python
 RESTSTROKE_TARGET_VISIBILITY = {
@@ -66,7 +66,7 @@ A call refused here gets `no` with the reason `target_not_visible`, whether the 
 
 ## `RESTSTROKE_TARGET_VERSION`
 
-The function that gives the version of a record, for each tool that needs it: a call is accepted for its target as it was when the call arrived, and a record can change before the run (an order that ships in between). The keys are the tools, as `"<server>/<name>"`; each value is the dotted path of a function `function(target)` that returns a text that changes when the record changes in a way that matters (a version number, the time of the last change). Only the tools that the setting names are checked, because only the host knows which changes matter. A tool with no entry, and a call that names no target, read and store no version.
+The function that gives the version of a record, for each tool that needs it: a call is accepted for its target as it was when the call arrived, and a record can change before the run (an order that ships in between). The keys are the tools, as `"<server>/<name>"`; each value is the dotted path of a function `function(target)` that returns a text that changes when the record changes in a way that matters (a version number, the time of the last change). A value that is not a dict, or a path that is not a text or cannot be imported, stops the start with a message that names the setting and the tool; a key that names no tool does not. Only the tools that the setting names are checked, because only the host knows which changes matter. A tool with no entry, and a call that names no target, read and store no version.
 
 ```python
 RESTSTROKE_TARGET_VERSION = {

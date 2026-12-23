@@ -17,6 +17,7 @@ from rules import (
 from tools import reviewed_tool
 
 from reststroke.models import Call, Rule
+from reststroke.models.rules import is_plain_text
 
 pytestmark = pytest.mark.django_db
 
@@ -144,6 +145,7 @@ def test_a_refuse_rule_on_a_deny_list_refuses_the_addresses_that_end_with_a_text
         pytest.param("refuse", {"argument": "to", "texts": "@a\n @b"}, "texts"),
         pytest.param("refuse", {"argument": "to", "texts": "@a\n \n@b"}, "texts"),
         pytest.param("refuse", {"argument": "to", "texts": "@a\u200b"}, "texts"),
+        pytest.param("refuse", {"argument": "to", "texts": "@a\u3164"}, "texts"),
         pytest.param(
             "refuse", {"argument": "to", "texts": "@a", "value": "x"}, "value"
         ),
@@ -216,3 +218,20 @@ def test_the_type_the_choice_and_the_texts_go_through_the_form_the_pages_and_the
         listing = client.get(reverse(f"admin:reststroke_{name}"))
         assert b"@partner.example" in listing.content
         assert LABEL in listing.content.decode()
+
+
+@pytest.mark.parametrize(
+    ("text", "plain"),
+    [
+        pytest.param("", True, id="empty"),
+        pytest.param("@société example", True, id="accent-and-inner-space"),
+        pytest.param(" a", False, id="starts-with-space"),
+        pytest.param("a\u200b", False, id="zero-width-space"),
+        pytest.param("a\u3164b", False, id="hangul-filler-a-letter"),
+        pytest.param("@a\u2800", False, id="braille-blank-at-the-end"),
+        pytest.param("a\ufe0f", False, id="variation-selector-a-mark"),
+        pytest.param("a\u034f", False, id="grapheme-joiner-a-mark"),
+    ],
+)
+def test_a_text_is_plain_when_a_person_can_read_it_whole(text, plain):
+    assert is_plain_text(text) is plain

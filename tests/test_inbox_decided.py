@@ -10,7 +10,9 @@ from inbox_helpers import arrive
 from requesters import make_known
 from tools import client_of, person, search_tool
 
-from reststroke.models import Decision
+from reststroke.calls.decisions import decide
+from reststroke.content_emptying import empty_content
+from reststroke.models import Call, Decision
 
 pytestmark = pytest.mark.django_db
 
@@ -77,6 +79,35 @@ def test_an_acceptance_shows_a_dash_and_a_refusal_its_reason_in_visible_form(
     cells = re.findall(r"<td>([^<]*)</td>", decided_response(decider).content.decode())
     assert "—" in cells
     assert "no\\u202eway" in cells
+
+
+def test_an_emptied_reason_shows_as_the_emptied_text_and_a_reason_that_stays_as_written(
+    known, decider, settings
+):
+    emptied, kept = arrive(), arrive()
+    for call in (emptied, kept):
+        decide(
+            call,
+            decider,
+            REFUSED,
+            "Too late",
+            fingerprint=call.compute_fingerprint(),
+        )
+    before = [row.reason for row in decided_response(decider, settings).context["rows"]]
+    cut = timezone.now() + timedelta(days=2)
+    Call.objects.filter(pk=kept.pk).update(deadline=cut + timedelta(days=1))
+
+    empty_content(0, now=cut)
+    after = {
+        row.decision.call_id: row.reason
+        for row in decided_response(decider).context["rows"]
+    }
+
+    assert before == ["Too late", "Too late"]
+    assert after == {
+        emptied.pk: "Emptied: the content was emptied, it was not sent empty.",
+        kept.pk: "Too late",
+    }
 
 
 def test_the_tab_shows_to_a_person_who_may_decide_and_is_the_current_page(

@@ -11,7 +11,9 @@ so the answer does not follow the Unicode version of the host's Python. A code
 point that Unicode reserves for future format characters (U+2065, U+FFF0 to
 U+FFF8, U+E0000 to U+E0FFF) is in the list, assigned or not. Any other
 unassigned code point is not. ``is_hidden()`` also reads the category of the
-character in the Unicode version of the host's Python.
+character in the Unicode version of the host's Python, and flags U+2800 BRAILLE
+PATTERN BLANK, a symbol that shows as a blank (``_BLANK_SYMBOLS``). ``kind_of()``
+does not flag it, so a text argument that holds it is still accepted.
 """
 
 import unicodedata
@@ -57,6 +59,11 @@ _FORMAT_RANGES = (
     (0x1D173, 0x1D17A),
     (0xE0000, 0xE0FFF),
 )
+# Characters of a category that is not a space, that show as a blank: the Unicode
+# NamesList says of U+2800 BRAILLE PATTERN BLANK (category So) that it "is imaged
+# as a fixed-width blank in many fonts" and "does not act as a space". Only
+# ``is_hidden()`` reads this set.
+_BLANK_SYMBOLS = frozenset(chr(code) for code in (0x2800,))
 
 
 def _in(ranges: tuple[tuple[int, int], ...], code: int) -> bool:
@@ -81,9 +88,10 @@ def is_hidden(character: str) -> bool:
 
     True for a refusable character (``kind_of``), and for the categories that
     show as nothing or as another character: private use, surrogate,
-    unassigned, and any space other than the ASCII space.
+    unassigned, any space other than the ASCII space, and U+2800 BRAILLE
+    PATTERN BLANK, which shows as a blank.
     """
-    if kind_of(character) is not None:
+    if kind_of(character) is not None or character in _BLANK_SYMBOLS:
         return True
     category = unicodedata.category(character)
     return category in ("Co", "Cs", "Cn") or (category == "Zs" and character != " ")

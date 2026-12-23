@@ -8,6 +8,7 @@ from arrival_requests import arrived_call
 from clocks import paris
 from declarations import OPEN
 from django.urls import reverse
+from gate_helpers import logged_fields
 from requesters import make_requester
 
 from reststroke.models import Agent, AgentSession, AuditEntry, Call, Tool
@@ -182,15 +183,27 @@ def test_a_get_gets_405(gate, url):
 
 
 @pytest.mark.parametrize(
-    ("key", "agent_fields", "expected"),
+    ("key", "agent_fields", "expected", "event", "agent"),
     [
-        ("key-of-nobody", {}, "no agent has the key"),
-        (KEY, {"is_active": False}, "'assistant' is disabled"),
-        (KEY, {"key_end_date": date(2000, 1, 1)}, "'assistant' has ended"),
+        ("key-of-nobody", {}, "no agent has the key", "agent_check_no_agent", None),
+        (
+            KEY,
+            {"is_active": False},
+            "'assistant' is disabled",
+            "agent_check_disabled",
+            "assistant",
+        ),
+        (
+            KEY,
+            {"key_end_date": date(2000, 1, 1)},
+            "'assistant' has ended",
+            "agent_check_key_ended",
+            "assistant",
+        ),
     ],
 )
-def test_a_refused_key_writes_one_warning_that_never_holds_the_key(
-    gate, url, caplog, key, agent_fields, expected
+def test_a_refused_key_writes_one_warning_with_its_event_that_never_holds_the_key(
+    gate, url, caplog, key, agent_fields, expected, event, agent
 ):
     make_agent(**agent_fields)
 
@@ -201,6 +214,9 @@ def test_a_refused_key_writes_one_warning_that_never_holds_the_key(
     assert [record.levelno for record in ours] == [logging.WARNING]
     assert expected in caplog.text
     assert key not in caplog.text
+    assert logged_fields(caplog, event) == [
+        {"reststroke_event": event, **({"reststroke_agent": agent} if agent else {})}
+    ]
 
 
 def test_an_active_key_writes_no_log_line(gate, url, caplog):

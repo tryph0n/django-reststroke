@@ -12,7 +12,7 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _KindFilter, _NamesHoldersAdmin, _ReadOnlyAdmin
-from reststroke.admin.shown import ShownNamesAdmin
+from reststroke.admin.shown import ShownNamesAdmin, shown_label
 from reststroke.models import (
     KindOfWork,
     Tool,
@@ -138,9 +138,9 @@ class ToolAdmin(ShownNamesAdmin):
     @admin.display(
         description=_("kind of work"), ordering="kind__name", empty_value=_("No kind")
     )
-    def kind_of_work(self, obj: Tool) -> KindOfWork | None:
-        """Show the kind of the tool, or "No kind"."""
-        return obj.kind
+    def kind_of_work(self, obj: Tool) -> str | None:
+        """Show the kind of the tool in visible form, or "No kind"."""
+        return None if obj.kind is None else shown_label(obj.kind)
 
     @admin.display(description=_("to review"), boolean=True)
     def to_review(self, obj: Tool) -> bool:

@@ -41,7 +41,6 @@ from reststroke.pages.decision_messages import (
     refused_too_late,
 )
 from reststroke.pages.decision_view import (
-    EMPTIED_TEXT,
     SHOW_NEW_CONTENT,
     RefusalForm,
     approval_state,
@@ -51,13 +50,11 @@ from reststroke.pages.decision_view import (
     refusal_form_again,
     requirements_level_text,
 )
+from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.rights import (
     decision_refusal,
     may_view_calls,
-)
-from reststroke.rules.evaluation import (
-    REFUSED_BY_RULE,
 )
 from reststroke.rules.in_force import requirements_now, stored_source
 from reststroke.rules.personal import offers_personal_rule
@@ -157,11 +154,11 @@ class DecisionInline(ShownNamesInline):
         The text that a person typed shows as written: it is their own words.
         A blank reason on an emptied call says so: the command emptied it.
         """
-        if decision.reason == REFUSED_BY_RULE:
+        if is_rule_reason(decision):
             return _coded_label(decision.reason)
-        if not decision.reason and decision.call.content_emptied_at:
-            return EMPTIED_TEXT
-        return decision.reason
+        return shown_reason(
+            decision, decision.reason, decision.call.content_emptied_at is not None
+        )
 
     def _cited_rule(self, request: HttpRequest) -> Any:
         """Return the read-only column that links the cited rule, once per request."""
@@ -612,9 +609,10 @@ class CallAdmin(_ReadOnlyAdmin):
         """Decide the call of a POST, and return where the person goes next.
 
         Returns:
-            A redirect, or None when a refusal came too late because the content
-            of the call changed: the page of the refusal then comes back with the
-            new content and the reason that the person typed.
+            A redirect, or None when the page of the refusal must come back, with
+            the call as it is now and the reason that the person typed: the
+            form refused the reason, or a refusal came too late because the
+            content of the call changed.
         """
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
@@ -623,7 +621,7 @@ class CallAdmin(_ReadOnlyAdmin):
             form = RefusalForm(request.POST)
             if not form.is_valid():
                 self.message_user(request, form.errors["reason"][0], messages.ERROR)
-                return HttpResponseRedirect(refuse_url)
+                return None
             reason = form.cleaned_data["reason"]
         personal = outcome == Decision.Outcome.ACCEPTED and bool(
             request.POST.get("personal_rule")
@@ -678,9 +676,10 @@ class CallAdmin(_ReadOnlyAdmin):
         ``decide()``, which checks the right, the status and the fingerprint
         and audits a refusal. The view catches the refusal and redirects, so
         that a request inside a transaction keeps the audit entry. A refusal
-        that comes too late because the content changed, and the button that asks
-        for the new content, give the page of the refusal back with the new
-        content and the typed reason; neither decides.
+        that comes too late because the content changed, a reason that the form
+        refuses, and the button that asks for the new content, give the page of
+        the refusal back with the new content and the typed reason; none of them
+        decides.
         """
         call = self._viewable_call(request, object_id)
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])

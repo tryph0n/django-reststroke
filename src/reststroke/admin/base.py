@@ -12,7 +12,7 @@ from django.utils.safestring import SafeString
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.admin.shown import ShownNamesAdmin
+from reststroke.admin.shown import ShownNamesAdmin, ShownRelatedFilter
 from reststroke.agent_lists import one_change
 from reststroke.models import Rule, WaitingRuleText
 from reststroke.pages.reasons import reason_label
@@ -137,8 +137,8 @@ class _ReadOnlyAdmin(ShownNamesAdmin):
         return False
 
 
-class _KindFilter(admin.RelatedFieldListFilter):
-    """Filter by kind, with the empty choice "No kind" (Django labels it "-")."""
+class _KindFilter(ShownRelatedFilter):
+    """Filter by kind, in visible form, with the empty choice "No kind"."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

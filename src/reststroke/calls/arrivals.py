@@ -57,7 +57,11 @@ from reststroke.utils.codes import (
     UNKNOWN_REQUESTER,
 )
 from reststroke.utils.days import day_of, has_ended, start_of_day
-from reststroke.utils.declaration import UNSTORABLE_CHARACTER, check_arguments
+from reststroke.utils.declaration import (
+    UNSTORABLE_CHARACTER,
+    check_arguments,
+    is_target,
+)
 from reststroke.utils.depth import is_too_deep
 from reststroke.utils.keys import key_hash
 from reststroke.utils.log_fields import (
@@ -756,7 +760,7 @@ def public_reason(code: str, tool: Tool | None) -> str:
         return TARGET_NOT_VISIBLE
     if code == DECLARATION_CHANGED:
         declares_target = tool is not None and any(
-            declared.get("target") is True for declared in tool.arguments.values()
+            is_target(declared) for declared in tool.arguments.values()
         )
         return TARGET_NOT_VISIBLE if declares_target else code
     if code in COARSE_CODES:

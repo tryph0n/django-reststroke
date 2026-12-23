@@ -23,38 +23,54 @@ from reststroke.statuses import CallStatus
 
 
 @pytest.mark.parametrize(
-    ("status", "outcome", "last"),
+    ("status", "outcome", "last", "fields"),
     [
-        (CallStatus.REFUSED, "", MIDNIGHT - SECOND),
-        (CallStatus.EXPIRED, "", OLD),
-        (CallStatus.ACCEPTED, "", OLD),
-        (CallStatus.FORWARDED, "succeeded", OLD),
+        (CallStatus.REFUSED, "", MIDNIGHT - SECOND, {}),
+        (CallStatus.EXPIRED, "", OLD, {}),
+        (CallStatus.ACCEPTED, "", OLD, {}),
+        (CallStatus.FORWARDED, "succeeded", OLD, {}),
+        (CallStatus.REFUSED, "", OLD, {"deadline": NOW}),
+        (CallStatus.ACCEPTED, "", OLD, {"deadline": NOW}),
     ],
     ids=[
         "refused-last-entry-one-second-before-the-cut",
         "expired",
         "accepted-not-sent",
         "forwarded-with-outcome",
+        "refused-with-a-deadline-at-the-current-time",
+        "accepted-with-a-deadline-at-the-current-time",
     ],
 )
-def test_an_old_call_goes_with_its_entries_and_decisions(status, outcome, last, world):
-    old_call(world, status, outcome, last)
+def test_an_old_call_goes_with_its_entries_and_decisions(
+    status, outcome, last, fields, world
+):
+    old_call(world, status, outcome, last, **fields)
     counts = purge_audit(0, now=NOW)
     assert (counts["call"], counts["auditentry"], counts["decision"]) == (1, 2, 1)
     assert (pks(Call), pks(AuditEntry), pks(Decision)) == (set(), set(), set())
 
 
 @pytest.mark.parametrize(
-    ("status", "last"),
+    ("status", "last", "fields"),
     [
-        (CallStatus.ACCEPTED, MIDNIGHT),
-        (CallStatus.PENDING, OLD),
-        (CallStatus.FORWARDED, OLD),
+        (CallStatus.ACCEPTED, MIDNIGHT, {}),
+        (CallStatus.PENDING, OLD, {}),
+        (CallStatus.FORWARDED, OLD, {}),
+        (CallStatus.REFUSED, OLD, {"deadline": NOW + SECOND}),
+        (CallStatus.ACCEPTED, OLD, {"deadline": NOW + SECOND}),
     ],
-    ids=["last-entry-at-the-cut", "pending", "forwarded-with-no-outcome"],
+    ids=[
+        "last-entry-at-the-cut",
+        "pending",
+        "forwarded-with-no-outcome",
+        "refused-with-a-deadline-still-ahead",
+        "accepted-with-a-deadline-still-ahead",
+    ],
 )
-def test_a_call_that_stays_keeps_all_its_entries_and_decisions(status, last, world):
-    call = old_call(world, status, last=last)
+def test_a_call_that_stays_keeps_all_its_entries_and_decisions(
+    status, last, fields, world
+):
+    call = old_call(world, status, last=last, **fields)
     entries, decisions = pks(AuditEntry), pks(Decision)
     counts = purge_audit(0, now=NOW)
     assert (counts["call"], counts["auditentry"], counts["decision"]) == (0, 0, 0)
