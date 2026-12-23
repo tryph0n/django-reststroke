@@ -245,8 +245,11 @@
   font: inherit;
 }
 
+/* The gradients with oklch colors say "in srgb": Firefox draws thick bands, or no
+   stripes, from hard stops between oklch colors otherwise. */
 .reststroke-inbox textarea {
   background-image: repeating-linear-gradient(
+    in srgb,
     transparent 0 23px,
     var(--reststroke-field-rule) 23px 24px
   );
@@ -329,7 +332,7 @@
 .reststroke-inbox .reststroke-agent-text {
   border: 1px dotted var(--reststroke-dotted);
   background: repeating-linear-gradient(
-    -45deg,
+    -45deg in srgb,
     var(--reststroke-hatch-dark) 0 5px,
     var(--reststroke-hatch-light) 5px 10px
   );
@@ -458,6 +461,10 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
+}
+
+.reststroke-inbox .reststroke-panel .reststroke-button[hidden] {
+  display: none;
 }
 
 .reststroke-inbox .reststroke-panel textarea {

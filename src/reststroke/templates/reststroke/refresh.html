@@ -2,7 +2,7 @@
 <div class="reststroke-refresh" role="status" data-reststroke-refresh="{{ state_url }}">
   <div class="reststroke-banner" hidden>
     <p class="reststroke-notice"></p>
-    <p><a href="{{ page_url }}">{% translate "Show the call as it is now" %}</a></p>
+    <p>{% if reload_form %}<button type="submit" class="{{ button_class|default:"reststroke-button" }}" form="{{ reload_form }}" name="show_new_content" value="1" formnovalidate data-reststroke-reload hidden>{% translate "Show the call as it is now" %}</button>{% else %}<a href="{{ page_url }}">{% translate "Show the call as it is now" %}</a>{% endif %}</p>
   </div>
 </div>
 <script src="{% static 'reststroke/refresh.js' %}" defer></script>

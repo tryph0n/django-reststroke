@@ -97,6 +97,17 @@ def personal_rule_message(rule: Rule) -> str:
     return str(PERSONAL_RULE_IN_FORCE).format(state=rule.state)
 
 
+def refused_too_late(refused: DecisionRefused, outcome: str) -> bool:
+    """Return whether a refusal came too late because the content changed.
+
+    The page then comes back with the new content and the typed reason.
+    """
+    return (
+        outcome == Decision.Outcome.REFUSED
+        and refused.reason_code == FINGERPRINT_MISMATCH
+    )
+
+
 def fingerprint_was_missing(
     refused: DecisionRefused, call: Call, posted_fingerprint: str
 ) -> bool:

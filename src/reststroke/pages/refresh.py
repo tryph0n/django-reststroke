@@ -7,6 +7,7 @@ script only puts the texts in their place. The reasons are in ADR-008.
 """
 
 from collections.abc import Mapping
+from typing import NamedTuple
 
 from django.contrib.auth.models import AbstractUser
 from django.db.models import prefetch_related_objects
@@ -30,6 +31,14 @@ from reststroke.pages.decision_view import (
 )
 from reststroke.rules.in_force import requirements_now
 from reststroke.statuses import OPEN_STATUSES, CallStatus
+
+
+class _Changes(NamedTuple):
+    """What an open page learns: what changed, and what it can still do."""
+
+    lines: list[str]
+    decisions: list[str]
+    content_changed: bool
 
 
 def _approvals_text(approvals: ApprovalState | None) -> str:
@@ -78,40 +87,45 @@ def refresh_answer(request: HttpRequest, call: Call) -> JsonResponse:
         call: The call, as stored now.
 
     Returns:
-        JSON with ``status`` and ``label`` (the status of the call and its text),
-        ``notice`` (what changed since the page loaded, one sentence or fact on each
-        line, "" for nothing), ``decisions`` (the outcomes that the page can still
-        offer) and ``final`` (True when the status of the call cannot change any
-        more, so that the page stops asking).
+        JSON with ``status`` and ``label`` (the status of the call and its text; for
+        a call that waits with a new content, the text says so, so that the status
+        at the top of the page tells the change), ``notice`` (what changed since the
+        page loaded, one sentence or fact on each line, "" for nothing),
+        ``decisions`` (the outcomes that the page can still offer),
+        ``content_changed`` (True when the page can offer the new content, the
+        button "Show the call as it is now") and ``final`` (True when the status of
+        the call cannot change any more, so that the page stops asking).
     """
-    lines, decisions = _changes(call, request.user, request.GET)
+    changes = _changes(call, request.user, request.GET)
+    label = call.get_status_display()
+    if changes.content_changed:
+        label = gettext("%(status)s · content changed") % {"status": label}
     return JsonResponse(
         {
             "status": call.status,
-            "label": call.get_status_display(),
-            "notice": "\n".join(lines),
-            "decisions": decisions,
+            "label": label,
+            "notice": "\n".join(changes.lines),
+            "decisions": changes.decisions,
+            "content_changed": changes.content_changed,
             "final": call.status not in OPEN_STATUSES,
         }
     )
 
 
-def _changes(
-    call: Call, reader: AbstractUser, shown: Mapping[str, str]
-) -> tuple[list[str], list[str]]:
-    """Return the lines that tell what changed, and the decisions still possible.
+def _changes(call: Call, reader: AbstractUser, shown: Mapping[str, str]) -> _Changes:
+    """Return what changed since the page loaded, and the decisions still possible.
 
     ``shown`` holds what the page showed (``state_url()``).
     """
     if call.status != CallStatus.PENDING:
-        return _closing_lines(call, reader), []
+        return _Changes(_closing_lines(call, reader), [], content_changed=False)
     fingerprint = call.compute_fingerprint()
     if shown.get("fingerprint") != fingerprint:
         changed = gettext(
             "The content of this call changed after this page loaded. "
             "Read it again before you decide."
         )
-        return [changed], []
+        return _Changes([changed], [], content_changed=True)
     lines = []
     decisions: list[str] = [Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED]
     blocker = acceptance_blocker(call, reader, fingerprint)
@@ -122,7 +136,7 @@ def _changes(
     approvals = approval_state(call, reader, requirements_now(call))
     if approvals is not None and shown.get("approvals") != _approvals_text(approvals):
         lines += approval_lines(approvals)
-    return lines, decisions
+    return _Changes(lines, decisions, content_changed=False)
 
 
 def _closing_lines(call: Call, reader: AbstractUser) -> list[str]:

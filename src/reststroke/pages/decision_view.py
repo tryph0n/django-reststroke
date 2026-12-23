@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NamedTuple
@@ -103,6 +103,23 @@ class RefusalForm(forms.Form):
                 self.fields["reason"].error_messages["required"], code="required"
             )
         return reason
+
+
+SHOW_NEW_CONTENT = "show_new_content"
+
+
+def refusal_form_again(posted: Mapping[str, str]) -> RefusalForm:
+    """Return the refusal form of a page that comes back with the typed reason.
+
+    The page comes back when the person asked for the new content of a call that
+    changed (the button named ``SHOW_NEW_CONTENT``), and when a refusal came too
+    late. The form is not bound: it shows no error, and the person decides with a
+    new click.
+
+    Args:
+        posted: The data of the request that the person sent.
+    """
+    return RefusalForm(initial={"reason": posted.get("reason", "")})
 
 
 @dataclass(frozen=True)

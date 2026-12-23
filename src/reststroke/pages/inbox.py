@@ -40,14 +40,17 @@ from reststroke.pages.decision_messages import (
     decision_done_message,
     fingerprint_was_missing,
     personal_rule_message,
+    refused_too_late,
 )
 from reststroke.pages.decision_view import (
+    SHOW_NEW_CONTENT,
     RefusalForm,
     build_decision_view,
     closing_decision,
     deciders_text,
     decisions_with_persons,
     outcome_line,
+    refusal_form_again,
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
@@ -203,6 +206,10 @@ def _decide(
     request: HttpRequest, call: Call, outcome: str, page_url: str
 ) -> HttpResponse:
     reason = ""
+    if outcome == REFUSED and SHOW_NEW_CONTENT in request.POST:
+        if decision_refusal(request.user, call) is not None:
+            return _not_found(request)
+        return _show(request, call, refusal_form_again(request.POST))
     if outcome == REFUSED and decision_refusal(request.user, call) is None:
         form = RefusalForm(request.POST)
         if not form.is_valid():
@@ -230,6 +237,9 @@ def _decide(
             messages.error(request, str(NO_FINGERPRINT_MESSAGE))
         else:
             messages.error(request, str(DECISION_MESSAGES[refused.reason_code]))
+            if refused_too_late(refused, outcome):
+                # The person gets the new content and the reason that they typed.
+                return _show(request, call, refusal_form_again(request.POST))
     else:
         messages.success(request, decision_done_message(decision))
         if decision.personal_rule is not None:

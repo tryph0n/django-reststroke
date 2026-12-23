@@ -38,14 +38,17 @@ from reststroke.pages.decision_messages import (
     decision_done_message,
     fingerprint_was_missing,
     personal_rule_message,
+    refused_too_late,
 )
 from reststroke.pages.decision_view import (
     EMPTIED_TEXT,
+    SHOW_NEW_CONTENT,
     RefusalForm,
     approval_state,
     approvals_text,
     build_decision_view,
     level_text,
+    refusal_form_again,
     requirements_level_text,
 )
 from reststroke.pages.refresh import refresh_answer, state_url
@@ -603,6 +606,67 @@ class CallAdmin(_ReadOnlyAdmin):
             raise PermissionDenied
         return refresh_answer(request, call)
 
+    def _post_decision(
+        self, request: HttpRequest, call: Call, outcome: str
+    ) -> HttpResponse | None:
+        """Decide the call of a POST, and return where the person goes next.
+
+        Returns:
+            A redirect, or None when a refusal came too late because the content
+            of the call changed: the page of the refusal then comes back with the
+            new content and the reason that the person typed.
+        """
+        change_url = reverse("admin:reststroke_call_change", args=[call.pk])
+        refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
+        reason = ""
+        if outcome == Decision.Outcome.REFUSED:
+            form = RefusalForm(request.POST)
+            if not form.is_valid():
+                self.message_user(request, form.errors["reason"][0], messages.ERROR)
+                return HttpResponseRedirect(refuse_url)
+            reason = form.cleaned_data["reason"]
+        personal = outcome == Decision.Outcome.ACCEPTED and bool(
+            request.POST.get("personal_rule")
+        )
+        try:
+            decision = decide(
+                call,
+                request.user,
+                outcome,
+                reason,
+                fingerprint=request.POST.get("fingerprint", ""),
+                personal_rule=personal,
+            )
+        except Call.DoesNotExist as gone:
+            # The audit purge removed the call after the page read it (#559).
+            raise Http404 from gone
+        except DecisionRefused as refused:
+            if fingerprint_was_missing(
+                refused, call, request.POST.get("fingerprint", "")
+            ):
+                self.message_user(request, str(NO_FINGERPRINT_MESSAGE), messages.ERROR)
+                return HttpResponseRedirect(change_url)
+            self.message_user(
+                request,
+                str(DECISION_MESSAGES[refused.reason_code]),
+                messages.ERROR,
+            )
+            if refused_too_late(refused, outcome):
+                return None
+            if refused.reason_code == FINGERPRINT_MISMATCH:
+                return HttpResponseRedirect(refuse_url)
+        else:
+            self.message_user(
+                request, decision_done_message(decision), messages.SUCCESS
+            )
+            if decision.personal_rule is not None:
+                self.message_user(
+                    request,
+                    personal_rule_message(decision.personal_rule),
+                    messages.INFO,
+                )
+        return HttpResponseRedirect(change_url)
+
     def decide_view(
         self, request: HttpRequest, object_id: str, outcome: str
     ) -> HttpResponse:
@@ -612,60 +676,18 @@ class CallAdmin(_ReadOnlyAdmin):
         fingerprint of what the page showed, and always goes through
         ``decide()``, which checks the right, the status and the fingerprint
         and audits a refusal. The view catches the refusal and redirects, so
-        that a request inside a transaction keeps the audit entry.
+        that a request inside a transaction keeps the audit entry. A refusal
+        that comes too late because the content changed, and the button that asks
+        for the new content, give the page of the refusal back with the new
+        content and the typed reason; neither decides.
         """
         call = self._viewable_call(request, object_id)
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
-        if request.method == "POST":
-            reason = ""
-            if outcome == Decision.Outcome.REFUSED:
-                form = RefusalForm(request.POST)
-                if not form.is_valid():
-                    self.message_user(request, form.errors["reason"][0], messages.ERROR)
-                    return HttpResponseRedirect(refuse_url)
-                reason = form.cleaned_data["reason"]
-            personal = outcome == Decision.Outcome.ACCEPTED and bool(
-                request.POST.get("personal_rule")
-            )
-            try:
-                decision = decide(
-                    call,
-                    request.user,
-                    outcome,
-                    reason,
-                    fingerprint=request.POST.get("fingerprint", ""),
-                    personal_rule=personal,
-                )
-            except Call.DoesNotExist as gone:
-                # The audit purge removed the call after the page read it (#559).
-                raise Http404 from gone
-            except DecisionRefused as refused:
-                if fingerprint_was_missing(
-                    refused, call, request.POST.get("fingerprint", "")
-                ):
-                    self.message_user(
-                        request, str(NO_FINGERPRINT_MESSAGE), messages.ERROR
-                    )
-                    return HttpResponseRedirect(change_url)
-                self.message_user(
-                    request,
-                    str(DECISION_MESSAGES[refused.reason_code]),
-                    messages.ERROR,
-                )
-                if refused.reason_code == FINGERPRINT_MISMATCH:
-                    return HttpResponseRedirect(refuse_url)
-            else:
-                self.message_user(
-                    request, decision_done_message(decision), messages.SUCCESS
-                )
-                if decision.personal_rule is not None:
-                    self.message_user(
-                        request,
-                        personal_rule_message(decision.personal_rule),
-                        messages.INFO,
-                    )
-            return HttpResponseRedirect(change_url)
+        if request.method == "POST" and SHOW_NEW_CONTENT not in request.POST:
+            done = self._post_decision(request, call, outcome)
+            if done is not None:
+                return done
         if decision_refusal(request.user, call) is not None:
             raise PermissionDenied
         if call.status != CallStatus.PENDING:
@@ -708,7 +730,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 offers_acceptance=accepting,
             ),
             "fingerprint": fingerprint,
-            "refusal_form": None if accepting else RefusalForm(),
+            "refusal_form": None if accepting else refusal_form_again(request.POST),
             "offer_personal_rule": accepting
             and offers_personal_rule(request.user, call),
         }

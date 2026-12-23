@@ -169,7 +169,7 @@ def activate_a_rule_that_needs_two(call, reader, other):
         (
             change_the_content,
             "pending",
-            "Pending",
+            "Pending · content changed",
             (
                 "The content of this call changed after this page loaded. "
                 "Read it again before you decide."
@@ -219,6 +219,7 @@ def test_an_open_page_learns_what_changed_and_what_it_can_still_decide(
         "label": label,
         "notice": notice,
         "decisions": decisions,
+        "content_changed": change is change_the_content,
         "final": final,
     }
 
