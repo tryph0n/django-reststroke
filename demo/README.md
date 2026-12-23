@@ -32,8 +32,8 @@ The command prints a key and the `otpauth://` address to add to the app. It stop
 With `DEMO_ALLAUTH_SIGN_IN=true`, the demo also sets `RESTSTROKE_DECIDING_CHECK` to `accounts.sign_in.may_decide`: the variant for django-allauth of the how-to "Choose the sign-in ways that may decide" in the reststroke docs. Only a sign-in with a password and a code of the second factor may decide a call, in the inbox and in the admin, a superuser included.
 
 - An account that has no factor, for example an account of `createsuperuser` before its step, still signs in with its password. It keeps the access that it has, the admin included, but a decision is refused: the call stays as it was, the page says that this sign-in way may not decide, and the audit entry has the code `sign_in_way_not_allowed`. Give the account its factor (above), sign in again with the code, and it decides.
-- A person who is not staff gets no admin page: the admin sends them to the admin login.
-- `seed_demo` loads the same data and history as with the setting off. It turns the rule off only while it writes the history, because that history decides with no request; the rule is back when the command ends.
+- A person who is not staff gets no admin page: the admin sends them to the admin login, which answers 403 (Forbidden) with no form. With the setting off, the admin login shows its form and says that the account may not open the page.
+- `seed_demo` loads the same data and history as with the setting off. It turns the rule off only while it writes the history, because that history decides with no request; the rule is back as soon as the history is written, also on an error.
 - The demo has no provider sign-in, so the provider branch of the function is proved by a test of its records, not by a sign-in.
 - The demo shows the practice, not its protection: the password `demo` and the keys are public.
 
