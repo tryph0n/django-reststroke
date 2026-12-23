@@ -19,7 +19,7 @@ Set `LOGIN_URL` to the sign-in of the library ([Install, step 3](../getting-star
 When nobody signs in with a local password, no setting is needed, because every sign-in that remains is the one of your provider:
 
 - Remove `django.contrib.auth.backends.ModelBackend` from `AUTHENTICATION_BACKENDS`, and keep no other backend that checks a password, so that Django accepts no password of its own.
-- With django-allauth, set `SOCIALACCOUNT_ONLY = True`, which turns off its local sign-in pages ([django-allauth, configuration](https://docs.allauth.org/en/latest/socialaccount/configuration.html)). The Django admin has its own login view, which checks a password through `AUTHENTICATION_BACKENDS`, the allauth backend included. Wrap it with `admin.site.login = secure_admin_login(admin.site.login)` from `allauth.account.decorators`, so that the admin asks for the allauth sign-in first ([django-allauth, admin](https://docs.allauth.org/en/latest/common/admin.html)).
+- With django-allauth, set `SOCIALACCOUNT_ONLY = True`, which turns off its local sign-in pages ([django-allauth, configuration](https://docs.allauth.org/en/latest/socialaccount/configuration.html)). Two login views of Django still check a password through `AUTHENTICATION_BACKENDS`, the allauth backend included: the `login` route of [Install, step 3](../getting-started/install.md#3-include-the-urls) (`LoginView`) and the login of the Django admin. Do not keep that route: point `LOGIN_URL` and `LOGOUT_REDIRECT_URL` to the sign-in of django-allauth. Wrap the admin login with `admin.site.login = secure_admin_login(admin.site.login)` from `allauth.account.decorators`, so that the admin asks for the allauth sign-in first ([django-allauth, admin](https://docs.allauth.org/en/latest/common/admin.html)).
 
 ## When the host keeps local accounts
 
@@ -62,7 +62,7 @@ The function takes the request and returns `True` when the sign-in may decide. A
 
 In the inbox and in the admin, a refused decision leaves the call as it was, shows the person a message, and writes an audit entry with the code `sign_in_way_not_allowed` and the person named ([Reason codes](../reference/reason-codes.md)). The rule binds a superuser too. The right to decide is checked first: a person with no right gets the answer of the right.
 
-A test of your project sets the backend of the session with `client.force_login(user, backend="...")` ([Django, `Client.force_login()`](https://docs.djangoproject.com/en/6.1/topics/testing/tools/#django.test.Client.force_login)), with no provider and no network. With a setting set, a decision made with no request is refused too, so a command or a test of your project passes a request that carries the backend of the session.
+A test of your project sets the backend of the session with `client.force_login(user, backend="...")` ([Django, `Client.force_login()`](https://docs.djangoproject.com/en/6.1/topics/testing/tools/#django.test.Client.force_login)), with no provider and no network. With a setting set, a decision made with no request is refused too: the check fails closed.
 
 ## What does not decide
 
