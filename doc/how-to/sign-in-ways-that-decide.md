@@ -19,7 +19,7 @@ Set `LOGIN_URL` to the sign-in of the library ([Install, step 3](../getting-star
 Keep a few local accounts that sign in with a password and do not depend on your identity provider, so that your technical team can still administer when the provider is down. Microsoft gives this practice for its own provider ([Microsoft Entra, manage emergency access admin accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access)):
 
 - Keep at least two: *"Create two or more emergency access accounts."*
-- Protect them with a second factor, for example `allauth.mfa` of django-allauth. OWASP: *"Require MFA for administrative or other high privileged users."* ([OWASP, Multifactor Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#quick-recommendations)).
+- Give each of them a second factor from its creation, for example `allauth.mfa` of django-allauth. OWASP: *"Require MFA for administrative or other high privileged users."* ([OWASP, Multifactor Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#quick-recommendations)).
 - Alert on each of their sign-ins: *"Monitor all sign-in and audit log activity for emergency access accounts with alerts to detect unnecessary or unauthorized use."* A receiver of the Django signal `user_logged_in` can send the alert: *"Sent when a user logs in successfully"* ([Django, `user_logged_in`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.signals.user_logged_in)).
 - Use them to administer, not to decide: *"Use emergency access accounts only for emergency or 'break glass' scenarios where normal administrative accounts can't be used."*
 
@@ -53,7 +53,11 @@ from allauth.account.authentication import get_authentication_records
 def may_decide(request):
     records = get_authentication_records(request, request.user)
     methods = {record["method"] for record in records}
-    return "socialaccount" in methods and "password" not in methods
+    return (
+        "socialaccount" in methods
+        and "password" not in methods
+        and not request.user.has_usable_password()
+    )
 ```
 
 ```python
@@ -72,20 +76,30 @@ from allauth.account.authentication import get_authentication_records
 def may_decide(request):
     records = get_authentication_records(request, request.user)
     methods = {record["method"] for record in records}
-    if "socialaccount" in methods and "password" not in methods:
+    if (
+        "socialaccount" in methods
+        and "password" not in methods
+        and not request.user.has_usable_password()
+    ):
         return True
     return "password" in methods and "mfa" in methods
 ```
 
 The second branch needs `allauth.mfa` in `INSTALLED_APPS`: without it, no record has the method `mfa`, and only the provider decides. A browser that django-allauth trusts (`MFA_TRUST_ENABLED`) skips the second factor, so its sign-in writes no `mfa` record and is refused ([django-allauth 65.23.2, `mfa/stages.py`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/mfa/stages.py#L28-L39)).
 
+A sign-in with the local password alone gives a session that can change the account in the pages of django-allauth. With it, a person who steals that password can link their own account at the provider. They can also add a second factor of `allauth.mfa` to an account that has none: django-allauth asks for the password again, which they have. The provider branch of both functions above refuses an account that keeps a usable local password, so the link does not let that person decide. The variant still lets the password and the new second factor decide. So:
+
+- Give each account that keeps a usable local password a second factor of `allauth.mfa` from its creation: the sign-in of django-allauth then never ends with the password alone. OWASP: *"If the application provides multiple ways for a user to authenticate these should all require MFA, or have other protections implemented."* ([OWASP, Multifactor Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#when-to-require-mfa)).
+- Give an unusable password to each account that signs in only through the provider: call `set_unusable_password()`, then save the user ([Django, `set_unusable_password()`](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.set_unusable_password)). Only such an account decides through the provider branch.
+- To see each new link and each new second factor, send an alert from a receiver of the django-allauth signals `social_account_added` ([`socialaccount/signals.py`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/socialaccount/signals.py#L17)) and `authenticator_added` ([`mfa/signals.py`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/mfa/signals.py#L17)).
+
 ### Route every sign-in through django-allauth
 
-django-allauth writes a record at each step of a sign-in, before the sign-in ends: *"having entries here does not imply that a user is fully signed in"* ([django-allauth 65.23.2, `record_authentication()`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/account/internal/flows/login.py#L45-L50)). A Django login view that does not go through django-allauth can end a sign-in that django-allauth left halfway, and the records stay. For example, a person whose account has a second factor of `allauth.mfa` completes the step of the provider, leaves the step of the second factor, and posts their local password to the plain admin login or to a `LoginView`: the session is then theirs and still holds the record of the provider, so both functions above let them decide, and the second factor was never asked. The admin docs of django-allauth also say of the admin login: *"Two-factor authentication is not enforced."* ([django-allauth, admin](https://docs.allauth.org/en/latest/common/admin.html)). So:
+django-allauth writes a record at each step of a sign-in, before the sign-in ends: *"having entries here does not imply that a user is fully signed in"* ([django-allauth 65.23.2, `record_authentication()`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/account/internal/flows/login.py#L45-L50)). A Django login view that does not go through django-allauth can end a sign-in that django-allauth left halfway, and the records stay. For example, a person whose account has a second factor of `allauth.mfa` completes the step of the provider, leaves the step of the second factor, and posts their local password to the plain admin login or to a `LoginView`: the session is then theirs and still holds the record of the provider, and the second factor was never given. Both functions above refuse that session, but only through their test of `has_usable_password()`. Such a view also ends a sign-in with the local password alone, for an account with a second factor too, against the advice above. The admin docs of django-allauth also say of the admin login: *"Two-factor authentication is not enforced."* ([django-allauth, admin](https://docs.allauth.org/en/latest/common/admin.html)). So:
 
 - Point `LOGIN_URL` and `LOGOUT_REDIRECT_URL` to `"account_login"`, the sign-in of django-allauth.
 - Keep no `LoginView` route, such as the `login` route of [Install, step 3](../getting-started/install.md#3-include-the-urls).
-- Wrap the admin login with `admin.site.login = secure_admin_login(require_GET(admin.site.login))`, with `secure_admin_login` from `allauth.account.decorators` and `require_GET` from `django.views.decorators.http` ([Django, `require_GET`](https://docs.djangoproject.com/en/6.1/topics/http/decorators/#django.views.decorators.http.require_GET)): the admin then sends a person who is not signed in to `LOGIN_URL`, and takes no password. Without `require_GET`, a staff member who is already signed in can post the password of another account to the admin login and become that account: the functions above refuse the decisions of that session, but the switch itself stays open.
+- In `urls.py`, before `admin.site.urls`, wrap the login of each `AdminSite`, for example `admin.site.login = secure_admin_login(require_GET(admin.site.login))`, with `secure_admin_login` from `allauth.account.decorators` and `require_GET` from `django.views.decorators.http` ([Django, `require_GET`](https://docs.djangoproject.com/en/6.1/topics/http/decorators/#django.views.decorators.http.require_GET)): the admin then sends a person who is not signed in to `LOGIN_URL`, and takes no password. `admin.site.urls` reads `admin.site.login` when it builds the URLs of the admin ([Django 6.1.4, `contrib/admin/sites.py`](https://github.com/django/django/blob/6.1.4/django/contrib/admin/sites.py#L277)). Without `require_GET`, a staff member who is already signed in can post the password of another account to the admin login and become that account: the functions above refuse the decisions of that session, but the switch itself stays open.
 
 ### What a refusal does
 
