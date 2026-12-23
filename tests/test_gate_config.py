@@ -1,8 +1,10 @@
 import json
 import logging
+from pathlib import Path
 
 import pytest
 
+from reststroke.gate import config as config_module
 from reststroke.gate.config import (
     ConfigError,
     SignInConfig,
@@ -340,15 +342,74 @@ def test_an_unknown_sign_in_key_stops_the_gate_without_showing_its_value(tmp_pat
     assert "secret-value" not in str(error.value)
 
 
-def test_https_urls_write_no_warning_and_an_http_url_writes_one(tmp_path, caplog):
+HTTP_URLS = {
+    "issuer": "http://idp.example/realms/a",
+    "jwks_url": "http://idp.example/realms/a/certs",
+    "resource_url": "http://gate.example/mcp",
+}
+
+
+@pytest.mark.parametrize("key", HTTP_URLS)
+@pytest.mark.parametrize("allow", [MISSING, False], ids=["key-missing", "key-false"])
+def test_an_http_url_stops_the_gate_unless_plain_http_is_allowed(tmp_path, key, allow):
+    path = sign_in_config(tmp_path, allow_plain_http=allow, **{key: HTTP_URLS[key]})
+    with pytest.raises(ConfigError) as error:
+        load_config(path)
+    message = str(error.value)
+    assert message.startswith(f"config: [sign_in]: {key!r} uses plain http")
+    assert "allow_plain_http" in message
+    assert "idp.example" not in message
+    assert "gate.example" not in message
+
+
+@pytest.mark.parametrize("value", ["true", 1, 0, "", ["true"]])
+def test_a_plain_http_key_that_is_not_a_boolean_stops_the_gate(tmp_path, value):
+    with pytest.raises(ConfigError, match=r"\[sign_in\]: 'allow_plain_http' must be"):
+        load_config(sign_in_config(tmp_path, allow_plain_http=value))
+
+
+def test_each_http_url_writes_one_warning_when_plain_http_is_allowed(tmp_path, caplog):
+    path = sign_in_config(tmp_path, allow_plain_http=True, **HTTP_URLS)
     with caplog.at_level(logging.WARNING):
-        log_plain_http(load_config(sign_in_config(tmp_path)).sign_in)
-    assert caplog.records == []
+        log_plain_http(load_config(path).sign_in)
+    assert [
+        (record.reststroke_event, record.reststroke_field) for record in caplog.records
+    ] == [("plain_http", key) for key in HTTP_URLS]
+
+
+@pytest.mark.parametrize("allow", [MISSING, False, True])
+def test_https_urls_start_with_or_without_the_key_and_write_no_warning(
+    tmp_path, caplog, allow
+):
     with caplog.at_level(logging.WARNING):
-        config = load_config(sign_in_config(tmp_path, jwks_url="http://idp:8080/certs"))
+        config = load_config(sign_in_config(tmp_path, allow_plain_http=allow))
         log_plain_http(config.sign_in)
-    (record,) = caplog.records
-    assert "jwks_url" in record.getMessage()
+    assert caplog.records == []
+
+
+def sign_in_example(text):
+    """Return the ``[sign_in]`` table of a TOML example inside ``text``."""
+    start = text.index("[sign_in]\n")
+    end = min(
+        text.index(stop, start) for stop in ("\n\n", "\n```") if stop in text[start:]
+    )
+    return text[start:end] + "\n"
+
+
+HOW_TO = Path(__file__).parents[1] / "doc" / "how-to"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [None, HOW_TO / "gate-and-agent.md", HOW_TO / "sign-in-production.md"],
+    ids=["module-docstring", "gate-guide", "production-guide"],
+)
+def test_the_sign_in_example_of_the_docs_loads_as_written(tmp_path, path):
+    text = config_module.__doc__ if path is None else path.read_text()
+    table = sign_in_example(text)
+    config_path = write_config(tmp_path)
+    config_path.write_text(config_path.read_text() + table)
+    assert load_config(config_path).sign_in is not None
 
 
 @pytest.mark.parametrize(

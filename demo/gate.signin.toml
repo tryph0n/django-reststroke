@@ -24,3 +24,5 @@ requester_claim = "preferred_username"
 client_ids = ["demo-agent"]
 # Published as scopes_supported: Keycloak accepts openid.
 scopes = ["openid"]
+# The demo runs on one machine over plain http; a host uses https and omits this.
+allow_plain_http = true
