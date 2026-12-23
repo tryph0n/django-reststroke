@@ -33,7 +33,7 @@
 # 127.0.0.1:8100. The relay copies bytes, holds no key and parses nothing; the
 # gate still checks each request. Only the relay and the
 # gate are on gate-relay: the agent, web and scheduler do not reach the relay.
-# The host runs the agent as in CONTRIBUTING.md, section 7: the name gate
+# The host runs the agent as in `demo/README.md`, section "Sign-in mode": the name gate
 # resolves only in Docker, so the agent maps it to 127.0.0.1 (--resolve) and
 # keeps http://gate:8100/mcp, the resource_url of the gate.
 
