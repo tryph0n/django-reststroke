@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     # After "accounts": its templates replace those of django-allauth.
     "allauth",
     "allauth.account",
+    "allauth.mfa",
 ]
 
 MIDDLEWARE = [
@@ -128,6 +129,12 @@ ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_SIGNUP_ENABLED = False
 ACCOUNT_EMAIL_VERIFICATION = "none"
+
+# The second factor is an authenticator app (TOTP), made by seed_demo and by
+# add_totp_factor. No recovery codes, no security keys, and no bypass code
+# (MFA_TOTP_INSECURE_BYPASS_CODE stays unset: with DEBUG on it ends any sign-in).
+MFA_SUPPORTED_TYPES = ["totp"]
+MFA_TOTP_ISSUER = "reststroke demo"
 
 # The hash of the key of each gate that may call reststroke: the demo gate
 # reads its key from docker/demo/gate.key, which is not a secret. Make the key

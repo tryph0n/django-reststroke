@@ -260,9 +260,17 @@ def test_no_route_of_the_demo_is_a_django_login_view():
 
 @pytest.mark.parametrize(
     "path",
-    ["/accounts/email/", "/accounts/password/change/", "/accounts/password/reset/"],
+    [
+        "/accounts/email/",
+        "/accounts/password/change/",
+        "/accounts/password/reset/",
+        "/accounts/2fa/",
+        "/accounts/2fa/totp/activate/",
+        "/accounts/2fa/totp/deactivate/",
+        "/accounts/2fa/reauthenticate/",
+    ],
 )
-def test_the_pages_of_django_allauth_that_change_an_address_or_a_password_do_not_exist(
+def test_the_pages_of_django_allauth_that_change_an_address_a_password_or_a_factor_do_not_exist(
     path,
 ):
     person("alice@entreprise.example", password=PASSWORD)

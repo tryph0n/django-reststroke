@@ -1,0 +1,27 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Two-Factor Authentication" %}{% endblock %}
+{% block account %}{% endblock %}
+{% block content %}
+<h1>{% translate "Two-Factor Authentication" %}</h1>
+<div class="reststroke-panel">
+  <p>{% blocktranslate %}Your account is protected by two-factor authentication. Please enter an authenticator code:{% endblocktranslate %}</p>
+  <form method="post" action="{% url 'mfa_authenticate' %}">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+    <p>
+      {{ field.label_tag }}
+      {% if field.errors %}<span class="reststroke-field-error">{{ field.errors.0 }}</span>{% endif %}
+      {{ field }}
+    </p>
+    {% endfor %}
+    <input type="submit" class="reststroke-button" value="{% translate "Sign In" %}">
+  </form>
+  <form method="post" action="{% url 'account_logout' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'account_login' %}">
+    <input type="submit" class="reststroke-button" value="{% translate "Cancel" %}">
+  </form>
+</div>
+{% endblock %}

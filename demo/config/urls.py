@@ -20,6 +20,8 @@ from allauth.account import views as allauth_views
 from allauth.account.decorators import secure_admin_login
 from allauth.account.models import EmailAddress
 from allauth.account.urls import urlpatterns as allauth_account_urls
+from allauth.mfa.base.urls import urlpatterns as allauth_mfa_urls
+from allauth.mfa.models import Authenticator
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
@@ -29,11 +31,17 @@ from django.views.decorators.http import require_GET
 admin.site.login_form = AdminSignInForm
 # The demo signs in with User.email; the addresses of django-allauth are not used.
 admin.site.unregister(EmailAddress)
+# The factors are made by seed_demo and by the command add_totp_factor; the admin
+# page of an authenticator would show the secret of a factor in clear.
+admin.site.unregister(Authenticator)
 
 # Only the sign-in routes of django-allauth: no sign-up, and no page that
-# changes an address or a password, which the demo users share.
+# changes an address or a password, which the demo users share; and only the
+# page that asks for the code of the second factor, not the pages that add,
+# remove or list the factors.
 ALLAUTH_URL_NAMES = {"account_login", "account_logout", "account_inactive"}
 ALLAUTH_URLS = [p for p in allauth_account_urls if p.name in ALLAUTH_URL_NAMES]
+ALLAUTH_MFA_URLS = [p for p in allauth_mfa_urls if p.name == "mfa_authenticate"]
 
 
 def build_urlpatterns(allauth_sign_in):
@@ -55,6 +63,7 @@ def build_urlpatterns(allauth_sign_in):
             # The inbox page reaches the logout view by this name.
             path("accounts/logout/", allauth_views.logout, name="logout"),
             path("accounts/", include(ALLAUTH_URLS)),
+            path("accounts/2fa/", include(ALLAUTH_MFA_URLS)),
         ]
     else:
         sign_in = [
