@@ -83,7 +83,7 @@ def test_a_pass_expires_only_the_waiting_calls_past_their_deadline(
 
 
 def cron_line():
-    page = ROOT / "doc" / "getting-started" / "install.md"
+    page = ROOT / "doc" / "how-to" / "scheduled-jobs.md"
     lines = [
         line for line in page.read_text().splitlines() if line.startswith("* * * * * ")
     ]
