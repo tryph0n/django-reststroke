@@ -126,7 +126,7 @@ def _shown_in(value: Any) -> Any:
     return value
 
 
-def _with_shown_labels(formfield: Any) -> Any:
+def with_shown_labels(formfield: Any) -> Any:
     """Make the choices of a select field write the visible form of each object."""
     if formfield is not None and hasattr(formfield, "label_from_instance"):
         formfield.label_from_instance = shown_label
@@ -274,7 +274,7 @@ class ShownNames:
     def _labelled(self, db_field: Any, formfield: Any) -> Any:
         """Give the choices of the field their visible form when the field is listed."""
         return (
-            _with_shown_labels(formfield)
+            with_shown_labels(formfield)
             if db_field.name in self.shown_fields
             else formfield
         )

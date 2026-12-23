@@ -5,7 +5,7 @@ import time
 
 import pytest
 from fastmcp import FastMCP
-from gate_helpers import AGENT_AUTH, FIELDS, make_config
+from gate_helpers import AGENT_AUTH, FIELDS, logged_fields, make_config
 from gate_keys import GATE_KEY
 from test_gate_config import write_config
 from test_gate_host_check import MODERN, TOOL_LIST, post, reached_nothing
@@ -66,6 +66,7 @@ def test_a_request_with_no_bearer_key_gets_401_and_reststroke_is_not_asked(
     assert answer.json() == {"error": "unauthorized"}
     assert reached_nothing(stub, docs, web)
     assert "no agent key" in caplog.text
+    assert logged_fields(caplog, "key_missing") == [{"reststroke_event": "key_missing"}]
     assert "dXNlcjpwdw==" not in caplog.text
 
 
@@ -80,17 +81,21 @@ def test_an_unknown_key_gets_401(stub, docs, web, caplog):
     assert answer.headers["WWW-Authenticate"] == "Bearer"
     assert answer.json() == {"error": "unauthorized"}
     assert "refused the agent key" in caplog.text
+    assert logged_fields(caplog, "key_refused") == [{"reststroke_event": "key_refused"}]
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
     assert not stub.reports
 
 
 @pytest.mark.parametrize(
-    ("code", "logged"),
-    [("agent_disabled", "is disabled"), ("agent_key_ended", "has ended")],
+    ("code", "logged", "event"),
+    [
+        ("agent_disabled", "is disabled", "key_agent_disabled"),
+        ("agent_key_ended", "has ended", "key_ended"),
+    ],
 )
 def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
-    stub, docs, web, caplog, code, logged
+    stub, docs, web, caplog, code, logged, event
 ):
     stub.set_route(*CHECK, 200, {"answer": "no", "reason": code})
     config = make_config(stub.url, docs, web)
@@ -105,6 +110,7 @@ def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
         logging.WARNING
     ]
     assert logged in caplog.text
+    assert logged_fields(caplog, event) == [{"reststroke_event": event}]
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
     assert not stub.reports
@@ -150,6 +156,9 @@ def test_no_usable_answer_from_reststroke_gets_503_and_reaches_no_session(
     assert answer.json() == {"error": "no_answer"}
     assert "WWW-Authenticate" not in answer.headers
     assert "no answer from reststroke" in caplog.text
+    assert logged_fields(caplog, "key_no_answer") == [
+        {"reststroke_event": "key_no_answer"}
+    ]
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
     assert not stub.reports

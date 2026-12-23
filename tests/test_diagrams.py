@@ -40,7 +40,7 @@ def pair(directory: Path, name: str, source: str, png: bytes) -> None:
     (directory / f"{name}.drawio.png").write_bytes(png)
 
 
-def test_the_four_diagrams_of_the_repository_match_their_sources():
+def test_each_diagram_of_the_repository_matches_its_source():
     assert check_diagrams.problems(DIAGRAMS) == []
 
 

@@ -1,6 +1,6 @@
 # Choose the sign-in ways that may decide
 
-reststroke writes no sign-in. A Django library of your project signs the people who decide in, for example through your identity provider, and reststroke checks only the right to decide. This page gives the libraries, the local emergency accounts that a host keeps, and the two settings that name the sign-in ways that may decide. The settings are in [Settings](../reference/settings.md#reststroke-deciding-backends-and-reststroke-deciding-check).
+reststroke writes no sign-in. A Django library of your project signs the people who decide in, for example through your identity provider, and reststroke checks only the right to decide. This page gives the libraries, the local emergency accounts that a host keeps, and the two settings that name the sign-in ways that may decide. The settings are in [Settings](../reference/settings.md#reststroke_deciding_backends-and-reststroke_deciding_check).
 
 ## Sign in through an identity provider
 

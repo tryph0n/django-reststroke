@@ -145,3 +145,41 @@ def test_the_settings_of_the_sign_in_ways_pass_with_good_values(settings):
     settings.RESTSTROKE_DECIDING_CHECK = CHECK
 
     check_settings()
+
+
+TARGET_SETTINGS = ["RESTSTROKE_TARGET_VISIBILITY", "RESTSTROKE_TARGET_VERSION"]
+
+
+@pytest.mark.parametrize("name", TARGET_SETTINGS)
+@pytest.mark.parametrize(
+    ("value", "match"),
+    [
+        pytest.param(CHECK, "must be a dict", id="not-a-dict"),
+        pytest.param({"docs/search": None}, "docs/search", id="not-a-text"),
+        pytest.param({"docs/search": ""}, "docs/search", id="empty-text"),
+        pytest.param(
+            {"docs/search": "no.such.module.function"},
+            "docs/search.*cannot be imported",
+            id="cannot-be-imported",
+        ),
+    ],
+)
+def test_a_bad_function_of_a_target_setting_stops_the_start_naming_setting_and_tool(
+    settings, name, value, match
+):
+    setattr(settings, name, value)
+
+    with pytest.raises(ImproperlyConfigured, match=f"{name}.*{match}"):
+        check_settings()
+
+
+@pytest.mark.parametrize("name", TARGET_SETTINGS)
+@pytest.mark.parametrize(
+    "value",
+    [{}, {"docs/search": CHECK}, {"no/such_tool": CHECK}],
+    ids=["empty", "importable", "key-names-no-tool"],
+)
+def test_a_target_setting_that_is_empty_or_imports_still_starts(settings, name, value):
+    setattr(settings, name, value)
+
+    check_settings()

@@ -11,7 +11,7 @@ from django.core.validators import MaxValueValidator
 from django.db.models import BigIntegerField, Case, QuerySet, When
 from django.db.models.fields.related import ForeignKey
 from django.db.models.functions import Cast
-from django.forms import ModelChoiceField
+from django.forms import ModelChoiceField, ModelForm
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
@@ -22,7 +22,12 @@ from django.utils.text import format_lazy, normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.base import _KindFilter, _ReadOnlyAdmin, with_zone_name
-from reststroke.admin.shown import ShownNamesAdmin, shown_label
+from reststroke.admin.shown import (
+    ShownNamesAdmin,
+    ShownRelatedFilter,
+    shown_label,
+    with_shown_labels,
+)
 from reststroke.models import (
     Rule,
     RuleActivation,
@@ -50,6 +55,7 @@ from reststroke.rules.activations import (
 )
 from reststroke.rules.personal import may_remove_personal_rule
 from reststroke.rules.weakening import weaker_fields
+from reststroke.utils.characters import show_hidden
 from reststroke.utils.days import day_of
 
 _ACTIVATION_MESSAGES = {
@@ -105,6 +111,20 @@ def _plain(value: object) -> object:
     return value
 
 
+_TYPED_BY_A_PERSON = ("argument", "value", "kind")
+
+
+def _shown(name: str, value: Any) -> Any:
+    """Return the value of a field of the text, in visible form for a typed text.
+
+    The argument name and the value of a rule, and the name of a kind of work,
+    are free text that no check keeps from a hidden character, so a page that
+    shows them shows each such character as a visible escape. Only the inputs
+    of a form hold them raw.
+    """
+    return show_hidden(str(value)) if name in _TYPED_BY_A_PERSON and value else value
+
+
 def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
     """Return a row for each field of the text: label, both texts, hidden value."""
     rows = []
@@ -117,7 +137,7 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
                 value = dict(field.flatchoices).get(value, value)
             elif isinstance(value, bool):
                 value = _("Yes") if value else _("No")
-            shown.append("" if value is None else _plain(value))
+            shown.append("" if value is None else _shown(name, _plain(value)))
         if isinstance(waiting, date):
             waiting = waiting.isoformat()
         elif isinstance(field, ForeignKey):
@@ -270,10 +290,27 @@ def _waiting_formfield(name: str) -> forms.Field:
         for validator in model_field.validators
         if isinstance(validator, MaxValueValidator)
     ]
-    field = model_field.formfield(**({"max_value": min(maxima)} if maxima else {}))
+    field = with_shown_labels(
+        model_field.formfield(**({"max_value": min(maxima)} if maxima else {}))
+    )
     if name in _DAY_FIELDS:
         field.help_text = with_zone_name(field.help_text)
     return field
+
+
+def _day_help_texts(*prefixes: str) -> dict[str, Any]:
+    """Return the help text of each field of a day under each prefix, with the zone.
+
+    A row that the admin shows read-only takes its help text from ``help_texts``
+    of the form, else from the model field of that name, and a name that is not
+    a model field gets none. So each read-only row of a day names the time zone
+    of the project through this dict, as the inputs of the waiting text do.
+    """
+    return {
+        f"{prefix}{name}": with_zone_name(RuleText._meta.get_field(name).help_text)
+        for prefix in prefixes
+        for name in _DAY_FIELDS
+    }
 
 
 # One declared field for each field of the text, named with the prefix.
@@ -295,7 +332,7 @@ class _InForceFilter(admin.ChoicesFieldListFilter):
         self.title = format_lazy(_("{field} in force"), field=self.title)
 
 
-class _WaitingKindFilter(admin.RelatedFieldListFilter):
+class _WaitingKindFilter(ShownRelatedFilter):
     """A filter on the kind of the waiting text, titled so, with no empty choice.
 
     The empty choice would also list each rule that has no waiting text, so the
@@ -364,6 +401,16 @@ class RuleAdmin(ShownNamesAdmin):
             "waiting_author",
             "activation",
         ]
+
+    def get_form(
+        self, request: HttpRequest, obj: Rule | None = None, **kwargs: Any
+    ) -> type[ModelForm]:
+        """Name the time zone in the help text of each read-only row of a day."""
+        kwargs["help_texts"] = {
+            **_day_help_texts(_IN_FORCE_PREFIX, _WAITING_PREFIX),
+            **kwargs.get("help_texts", {}),
+        }
+        return super().get_form(request, obj, **kwargs)
 
     def get_readonly_fields(
         self, request: HttpRequest, obj: Rule | None = None
@@ -571,10 +618,13 @@ def _waiting_display(name: str) -> Callable[[RuleAdmin, Rule], str]:
         waiting = getattr(obj, "waiting", None)
         if waiting is None:
             return ""
-        return display_for_field(
-            getattr(waiting, name),
-            RuleText._meta.get_field(name),
-            self.get_empty_value_display(),
+        return _shown(
+            name,
+            display_for_field(
+                getattr(waiting, name),
+                RuleText._meta.get_field(name),
+                self.get_empty_value_display(),
+            ),
         )
 
     return display
@@ -599,8 +649,11 @@ def _in_force_display(name: str) -> Callable[[RuleAdmin, Rule], object]:
         text = obj.in_force
         if text is None:
             return ""
-        return display_for_field(
-            getattr(text, name), field, self.get_empty_value_display()
+        return _shown(
+            name,
+            display_for_field(
+                getattr(text, name), field, self.get_empty_value_display()
+            ),
         )
 
     return display
@@ -703,6 +756,16 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
     )
     list_filter = (_RuleFilter, "effect", "mode", ("kind", _KindFilter), "created_at")
     list_select_related = ("author", "kind")
+
+    def get_form(
+        self, request: HttpRequest, obj: RuleVersion | None = None, **kwargs: Any
+    ) -> type[ModelForm]:
+        """Name the time zone in the help text of each field of a day."""
+        kwargs["help_texts"] = {
+            **_day_help_texts(""),
+            **kwargs.get("help_texts", {}),
+        }
+        return super().get_form(request, obj, **kwargs)
 
     def get_ordering(self, request: HttpRequest) -> list[Any]:
         """Sort by the number of the rule, then the number of the version."""

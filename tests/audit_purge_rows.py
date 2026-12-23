@@ -175,10 +175,10 @@ def entry(call, at, status="pending"):
     )
 
 
-def old_call(world, status, outcome="", last=OLD):
+def old_call(world, status, outcome="", last=OLD, **fields):
     """Make a call with two entries, the last one at ``last``, and a decision."""
     call = a_call(world)
-    Call.objects.filter(pk=call.pk).update(status=status, outcome=outcome)
+    Call.objects.filter(pk=call.pk).update(status=status, outcome=outcome, **fields)
     entry(call, OLD - SECOND)
     entry(call, last)
     Decision.objects.create(call=call, outcome="refused", decided_by=world["bob"])

@@ -497,6 +497,13 @@
   color: var(--body-fg);
 }
 
+/* The button names its form with the attribute "form" and sits outside it, so
+   the admin rule "form .button" does not reach it. */
+.reststroke-admin .reststroke-refresh [data-reststroke-reload] {
+  font-family: var(--font-family-primary);
+  font-size: 0.8125rem;
+}
+
 .reststroke-inbox .reststroke-field-error {
   color: var(--reststroke-red-text);
   font-weight: 700;

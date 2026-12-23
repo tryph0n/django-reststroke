@@ -5,7 +5,6 @@ import logging
 import pytest
 from fastmcp import Client
 from fastmcp.client.elicitation import ElicitResult
-from fastmcp.exceptions import McpError
 from fastmcp.server.providers.proxy import ProxyClient
 from gate_helpers import (
     AGENTS,
@@ -36,6 +35,7 @@ from mcp.types import (
     ProgressNotificationParams,
     RootsListChangedNotification,
 )
+from polling import wait_until_async
 
 from reststroke.gate.revisions import MODERN_REVISION
 from reststroke.gate.server import REQUESTER_KEY, STABLE_ID_KEY, build_gate
@@ -143,8 +143,11 @@ def test_a_call_that_the_agent_cancels_while_the_tool_runs_reaches_it_once(
                 {"handle": pending_handle(kept)},
                 KEY_META,
             )
-        with pytest.raises(McpError):
-            await client.call_tool(name, arguments, meta=meta, timeout=0.5)
+        call = asyncio.create_task(client.call_tool(name, arguments, meta=meta))
+        await wait_until_async(lambda: docs.calls)
+        call.cancel()
+        await asyncio.wait([call])
+        assert call.cancelled()
         # The tool keeps running: this wait is the proof that the gate sends
         # nothing more and reports nothing while it does.
         await asyncio.sleep(1)

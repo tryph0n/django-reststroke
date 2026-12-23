@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
+from reststroke.pages.reasons import EMPTIED_TEXT
 from reststroke.rights import call_visibility, covering_rights
 from reststroke.rules.evaluation import (
     DAILY_BUDGET_USED_UP,
@@ -29,8 +30,6 @@ from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
 EARLIER_CALLS_SHOWN = 20
-
-EMPTIED_TEXT = _("Emptied: the content was emptied, it was not sent empty.")
 
 _NO_RULE_TEXT = _("No rule decides this call, so a person decides.")
 _ASKED_TEXT = _("Rule %(rule)s asks a person to decide.")

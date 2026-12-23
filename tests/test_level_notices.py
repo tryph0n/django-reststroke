@@ -24,9 +24,21 @@ from reststroke.utils.days import day_of
 pytestmark = pytest.mark.django_db
 
 ASK = Rule.Effect.ASK
-TODAY = day_of(timezone.now())
 DAY = timedelta(days=1)
+DATES = ("start_date", "end_date")
 ASK_2 = {"effect": ASK, "argument": "query", "value": "été", "level": 2}
+
+
+def today():
+    return day_of(timezone.now())
+
+
+def dated(text):
+    """Return ``text`` with its start and end dates given in days from today."""
+    return {
+        field: today() + value * DAY if field in DATES else value
+        for field, value in text.items()
+    }
 
 
 @pytest.fixture
@@ -70,11 +82,9 @@ def activation_page(rule, user):
         pytest.param(
             [0, 1], {**ASK_2, "mode": Rule.Mode.OBSERVATION}, False, id="observation"
         ),
-        pytest.param([0, 1], {**ASK_2, "end_date": TODAY - DAY}, False, id="ended"),
-        pytest.param([0, 1], {**ASK_2, "end_date": TODAY}, True, id="last-day-today"),
-        pytest.param(
-            [0, 1], {**ASK_2, "start_date": TODAY + DAY}, True, id="starts-later"
-        ),
+        pytest.param([0, 1], {**ASK_2, "end_date": -1}, False, id="ended"),
+        pytest.param([0, 1], {**ASK_2, "end_date": 0}, True, id="last-day-today"),
+        pytest.param([0, 1], {**ASK_2, "start_date": 1}, True, id="starts-later"),
         pytest.param(
             [0, 1],
             {**ASK_2, "effect": Rule.Effect.REFUSE, "level": 0},
@@ -86,7 +96,7 @@ def activation_page(rule, user):
 def test_the_activation_page_says_when_no_right_covers_the_level_of_the_text(
     tool, writer, activator, rights, waiting, notice
 ):
-    rule = waiting_rule(tool, author=writer, **waiting)
+    rule = waiting_rule(tool, author=writer, **dated(waiting))
     for number, level in enumerate(rights):
         allow_decisions(staff(f"decider-{number}"), tool, level)
 
@@ -125,10 +135,10 @@ def test_the_notice_names_the_level_of_the_waiting_text_not_the_one_in_force(
     ("texts", "levels"),
     [
         pytest.param([ASK_2, {**ASK_2, "level": 1}, ASK_2], [1, 2], id="sorted-once"),
-        pytest.param([{**ASK_2, "end_date": TODAY - DAY}], [], id="ended"),
-        pytest.param([{**ASK_2, "start_date": TODAY + DAY}], [], id="not-yet"),
-        pytest.param([{**ASK_2, "end_date": TODAY}], [2], id="last-day-today"),
-        pytest.param([{**ASK_2, "start_date": TODAY}], [2], id="first-day-today"),
+        pytest.param([{**ASK_2, "end_date": -1}], [], id="ended"),
+        pytest.param([{**ASK_2, "start_date": 1}], [], id="not-yet"),
+        pytest.param([{**ASK_2, "end_date": 0}], [2], id="last-day-today"),
+        pytest.param([{**ASK_2, "start_date": 0}], [2], id="first-day-today"),
         pytest.param([{**ASK_2, "level": 0}], [], id="level-0"),
         pytest.param([{**ASK_2, "mode": Rule.Mode.OBSERVATION}], [], id="observation"),
         pytest.param(
@@ -140,9 +150,9 @@ def test_the_notice_names_the_level_of_the_waiting_text_not_the_one_in_force(
     ],
 )
 def test_the_levels_that_the_rules_in_force_give(tool, texts, levels):
-    rules = [rule_in_force(tool, **text) for text in texts]
+    rules = [rule_in_force(tool, **dated(text)) for text in texts]
 
-    assert levels_given(rules, TODAY) == levels
+    assert levels_given(rules, today()) == levels
 
 
 def right_page(right):
@@ -163,9 +173,9 @@ def test_the_page_of_a_right_shows_the_levels_of_the_rules_in_force_on_its_tool(
     rule_in_force(tool, **{**ASK_2, "level": 4, "mode": Rule.Mode.OBSERVATION})
     waiting_rule(tool, **{**ASK_2, "level": 5})
     rule_in_force(other, **{**ASK_2, "level": 6})
-    rule_in_force(tool, **{**ASK_2, "level": 7, "end_date": TODAY - DAY})
-    rule_in_force(tool, **{**ASK_2, "level": 8, "start_date": TODAY + DAY})
-    rule_in_force(tool, **{**ASK_2, "level": 3, "end_date": TODAY})
+    rule_in_force(tool, **dated({**ASK_2, "level": 7, "end_date": -1}))
+    rule_in_force(tool, **dated({**ASK_2, "level": 8, "start_date": 1}))
+    rule_in_force(tool, **dated({**ASK_2, "level": 3, "end_date": 0}))
 
     page = right_page(right_on(tool))
 

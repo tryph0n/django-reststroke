@@ -12,17 +12,23 @@ from django.utils.translation import pgettext_lazy
 
 from reststroke.models.base import _AppendOnlyModel
 from reststroke.models.tools import KindOfWork, Tool
+from reststroke.utils.characters import is_hidden
 from reststroke.utils.days import day_of, has_ended
 
 
 def is_plain_text(text: str) -> bool:
     """Return whether a person can read ``text`` whole at the activation.
 
-    It holds no character that is not printable and does not start or end with
-    a space, which a person cannot see. The empty text passes: the caller
-    decides whether it may be empty.
+    It refuses a text that starts or ends with a space, one that holds a
+    character that is not printable, and one that holds a character that
+    ``is_hidden()`` flags because it shows as nothing, such as U+3164 HANGUL
+    FILLER. The empty text passes: the caller decides whether it may be empty.
     """
-    return text == text.strip() and text.isprintable()
+    return (
+        text == text.strip()
+        and text.isprintable()
+        and not any(is_hidden(character) for character in text)
+    )
 
 
 class RuleText(models.Model):
@@ -328,7 +334,7 @@ class RuleText(models.Model):
         elif not all(is_plain_text(line) for line in lines):
             errors["texts"] = _(
                 "No text may start or end with a space, or hold a character that "
-                "is not printable: a person cannot see it at the activation."
+                "a person cannot see: they could not read it at the activation."
             )
         return errors
 

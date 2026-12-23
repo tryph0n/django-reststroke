@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -354,16 +355,56 @@ def test_the_rule_list_shows_the_state_of_each_rule_today(tool, monkeypatch):
     assert gettext("Ended") in page
 
 
-@pytest.mark.parametrize("name", ["daily_budget", "start_date", "end_date"])
-def test_the_help_text_of_a_day_field_names_the_time_zone_of_the_project(
-    tool, settings, name
-):
+DAY_FIELDS = ["daily_budget", "start_date", "end_date"]
+
+
+def row_of(page, name):
+    """Return the block of the row of the field ``name``, not the whole page."""
+    for block in page.split('<div class="form-row')[1:]:
+        if re.match(rf'[^"]*\bfield-{name}[\s"]', block):
+            return block.split("</fieldset>")[0]
+    raise AssertionError(f"no row of {name}")
+
+
+@pytest.fixture
+def tokyo_rule(tool, settings):
+    """Return a rule with a text in force and a waiting text, in the zone of Tokyo."""
     settings.TIME_ZONE = "Asia/Tokyo"
-    writer = client_of(staff("writer", WRITER_PERMISSIONS, right_on=tool))
+    rule = rule_in_force(tool, ACCEPT)
+    propose(rule, staff("author", WRITER_PERMISSIONS, right_on=tool), effect=ACCEPT)
+    return rule
 
-    response = writer.get(reverse("admin:reststroke_rule_add"))
 
-    form = response.context["adminform"].form
-    assert "Asia/Tokyo" in str(form[f"waiting_{name}"].help_text)
-    assert "Asia/Tokyo" in response.text
-    assert "Asia/Tokyo" not in str(form["waiting_effect"].help_text)
+@pytest.mark.parametrize("name", DAY_FIELDS)
+@pytest.mark.parametrize("prefix", ["in_force_", "waiting_"])
+@pytest.mark.parametrize(
+    "permissions",
+    [WRITER_PERMISSIONS, ("view_rule",)],
+    ids=["may-change", "may-only-view"],
+)
+def test_each_row_of_a_day_on_the_rule_page_names_the_time_zone(
+    tool, tokyo_rule, permissions, prefix, name
+):
+    reader = client_of(staff("reader", permissions, right_on=tool))
+
+    page = reader.get(
+        reverse("admin:reststroke_rule_change", args=[tokyo_rule.pk])
+    ).text
+
+    assert "Asia/Tokyo" in row_of(page, f"{prefix}{name}")
+    assert "Asia/Tokyo" not in row_of(page, f"{prefix}effect")
+
+
+@pytest.mark.parametrize("name", DAY_FIELDS)
+def test_each_row_of_a_day_on_the_page_of_a_rule_version_names_the_time_zone(
+    tool, tokyo_rule, name
+):
+    version = RuleVersion.objects.get(rule=str(tokyo_rule.pk))
+    reader = client_of(staff("reader", ("view_ruleversion",)))
+
+    page = reader.get(
+        reverse("admin:reststroke_ruleversion_change", args=[version.pk])
+    ).text
+
+    assert "Asia/Tokyo" in row_of(page, name)
+    assert "Asia/Tokyo" not in row_of(page, "effect")
