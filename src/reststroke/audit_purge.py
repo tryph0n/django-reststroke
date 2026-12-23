@@ -8,12 +8,12 @@ The cut is midnight (``TIME_ZONE``) that many days before the current day, so
 a run never removes a record of the current day: the daily limit and the daily
 budget of the rules count those. This module removes each old record, and an
 old call with all its entries and decisions. These stay, because a read of the
-audit or an arrival needs them: the pending calls, each call whose deadline is after
-the run (the gate still reads it), the forwarded calls that wait
-for their outcome, each call with an entry at the cut or later (with all its
-entries and decisions), the version in force of each rule, each version
-replaced after the cut, each version that a kept record cites (by rule and
-number), and the last review of each tool. It also removes the runs of the scheduled jobs
+audit or an arrival needs them: the pending calls, each call whose deadline is
+after the run (the gate still reads it), the forwarded calls that wait for their
+outcome, each call with an entry at the cut or later (with all its entries and
+decisions), the version in force of each rule, each version replaced after the
+cut, each version that a kept record cites (by rule and number), and the last
+review of each tool. It also removes the runs of the scheduled jobs
 (``ScheduledJobRun``) that started before the cut, except the last successful
 run of each job.
 
