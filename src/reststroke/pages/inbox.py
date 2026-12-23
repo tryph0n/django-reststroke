@@ -28,6 +28,7 @@ from reststroke.agent_entries import stop_agent
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
+    FINGERPRINT_MISMATCH,
     DecisionRefused,
     acceptance_blocker,
     approved_by,
@@ -42,12 +43,14 @@ from reststroke.pages.decision_messages import (
     personal_rule_message,
 )
 from reststroke.pages.decision_view import (
+    SHOW_NEW_CONTENT,
     RefusalForm,
     build_decision_view,
     closing_decision,
     deciders_text,
     decisions_with_persons,
     outcome_line,
+    refusal_form_again,
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
@@ -204,6 +207,8 @@ def _decide(
 ) -> HttpResponse:
     reason = ""
     if outcome == REFUSED and decision_refusal(request.user, call) is None:
+        if SHOW_NEW_CONTENT in request.POST:
+            return _show(request, call, refusal_form_again(request.POST))
         form = RefusalForm(request.POST)
         if not form.is_valid():
             messages.error(request, form.errors["reason"][0])
@@ -230,6 +235,9 @@ def _decide(
             messages.error(request, str(NO_FINGERPRINT_MESSAGE))
         else:
             messages.error(request, str(DECISION_MESSAGES[refused.reason_code]))
+            if outcome == REFUSED and refused.reason_code == FINGERPRINT_MISMATCH:
+                # The person gets the new content and the reason that they typed.
+                return _show(request, call, refusal_form_again(request.POST))
     else:
         messages.success(request, decision_done_message(decision))
         if decision.personal_rule is not None:

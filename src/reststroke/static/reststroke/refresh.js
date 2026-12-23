@@ -7,6 +7,8 @@
  * - It sets text and never markup, a style or code from a string, because a host can
  *   run a strict Content-Security-Policy.
  * - It moves no decision button: the notice comes after the buttons.
+ * - The button "Show the call as it is now" belongs to the refusal form, so that the
+ *   page comes back with the typed reason. It decides nothing.
  * - It never sets the fingerprint of a form: a person decides on what they read.
  * - It holds no text and no rule: the server gives both (reststroke/pages/refresh.py).
  */
@@ -21,6 +23,7 @@
   const notice = region.querySelector(".reststroke-notice");
   const badge = document.querySelector("[data-reststroke-status]");
   const buttons = document.querySelectorAll("[data-reststroke-outcome]");
+  const reload = region.querySelector("[data-reststroke-reload]");
 
   let timer = null;
   let asking = false;
@@ -33,7 +36,13 @@
         `reststroke-status-${state.status}`,
       );
       badge.dataset.reststrokeStatus = state.status;
+    }
+    // The label can change with the status unchanged: a content that changed.
+    if (badge.textContent !== state.label) {
       badge.textContent = state.label;
+    }
+    if (reload !== null) {
+      reload.hidden = !state.content_changed;
     }
     for (const button of buttons) {
       button.disabled = !state.decisions.includes(button.dataset.reststrokeOutcome);

@@ -34,7 +34,7 @@
       <p id="reststroke-accept-help">{% translate "The call goes as is, with the arguments of the comparison." %}</p>
     </form>
     {% endif %}
-    <form method="post" action="{{ refuse_url }}">
+    <form method="post" action="{{ refuse_url }}" id="reststroke-refuse-form">
       {% csrf_token %}
       <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
       {{ refusal_form.reason.label_tag }}
@@ -45,7 +45,7 @@
       {{ refusal_form.reason }}
       <input type="submit" class="reststroke-button" data-reststroke-outcome="refused" value="{% translate "Refuse this call" %}">
     </form>
-    {% include "reststroke/refresh.html" %}
+    {% include "reststroke/refresh.html" with reload_form="reststroke-refuse-form" %}
     {% else %}
     {% if closing.outcome %}
     <p class="reststroke-stamp reststroke-stamp-{{ closing.outcome }}">{% if closing.outcome == "accepted" %}{% translate "Accepted" context "call status" %}{% else %}{% translate "Refused" context "call status" %}{% endif %}</p>
