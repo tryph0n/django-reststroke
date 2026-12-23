@@ -46,7 +46,8 @@ def check_settings() -> None:
             ``True`` or ``False``, or a setting of the sign-in ways that may
             decide is not a path or a list of paths, names a backend that is not in
             ``AUTHENTICATION_BACKENDS``, or names a check that cannot be
-            imported. An unset setting passes.
+            imported, or a setting of the target functions is not a dict of texts
+            that import. An unset setting passes.
     """
     for name in SECONDS_SETTINGS:
         if hasattr(settings, name):
@@ -64,6 +65,7 @@ def check_settings() -> None:
         if flag is not True and flag is not False:
             raise ImproperlyConfigured(f"{name} must be True or False, not {flag!r}.")
     _check_sign_in_ways()
+    _check_target_functions()
 
 
 def _check_sign_in_ways() -> None:
@@ -90,14 +92,45 @@ def _check_sign_in_ways() -> None:
             )
     name = "RESTSTROKE_DECIDING_CHECK"
     if hasattr(settings, name):
-        path = getattr(settings, name)
-        if not isinstance(path, str) or not path:
+        _check_function_path(name, getattr(settings, name))
+
+
+_TARGET_SETTINGS = ("RESTSTROKE_TARGET_VISIBILITY", "RESTSTROKE_TARGET_VERSION")
+
+
+def _check_function_path(label: str, path: object) -> None:
+    """Raise ``ImproperlyConfigured`` unless ``path`` is the dotted path of a function.
+
+    ``label`` names the setting, and the tool for a value of a dict setting.
+    """
+    if not isinstance(path, str) or not path:
+        raise ImproperlyConfigured(
+            f"{label} must be the dotted path of a function, not {path!r}."
+        )
+    try:
+        import_string(path)
+    except ImportError as error:
+        raise ImproperlyConfigured(
+            f"{label} names {path!r}, which cannot be imported: {error}"
+        ) from error
+
+
+def _check_target_functions() -> None:
+    """Check the two settings that map a tool to the function of the host.
+
+    A path that cannot be imported would otherwise fail at the first call that
+    names a target of that tool, with the HTTP 500 of any error. A key that
+    names no tool passes: the tools are rows of the database, which the start
+    does not read.
+    """
+    for name in _TARGET_SETTINGS:
+        if not hasattr(settings, name):
+            continue
+        functions = getattr(settings, name)
+        if not isinstance(functions, dict):
             raise ImproperlyConfigured(
-                f"{name} must be the dotted path of a function, not {path!r}."
+                f'{name} must be a dict of "<server>/<name>" to a dotted path, '
+                f"not {functions!r}."
             )
-        try:
-            import_string(path)
-        except ImportError as error:
-            raise ImproperlyConfigured(
-                f"{name} names {path!r}, which cannot be imported: {error}"
-            ) from error
+        for tool, path in functions.items():
+            _check_function_path(f"{name} for the tool {tool!r}", path)
