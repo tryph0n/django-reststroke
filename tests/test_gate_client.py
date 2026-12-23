@@ -1,4 +1,5 @@
 import asyncio
+import pkgutil
 import subprocess
 import sys
 import time
@@ -9,6 +10,7 @@ from gate_helpers import logged_fields
 from gate_keys import HANDLE_SECRET
 from gate_servers import StubReststroke, closed_port
 
+import reststroke.gate
 from reststroke.gate.client import Answer, ask_answer, ask_forward, send_call
 from reststroke.gate.config import GateConfig
 
@@ -167,9 +169,14 @@ def test_the_body_carries_every_field(stub):
 
 
 def test_the_gate_imports_no_django():
+    modules = [
+        f"reststroke.gate.{module.name}"
+        for module in pkgutil.iter_modules(reststroke.gate.__path__)
+    ]
     code = (
-        "import sys\n"
-        "import reststroke.gate.config, reststroke.gate.client, reststroke.gate.server\n"
+        "import sys, importlib\n"
+        f"for name in {modules!r}:\n"
+        "    importlib.import_module(name)\n"
         "assert not [m for m in sys.modules if m.split('.')[0] == 'django'], 'django'\n"
     )
     result = subprocess.run(
