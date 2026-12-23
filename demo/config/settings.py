@@ -16,6 +16,13 @@ from config.utils.env import env_bool, env_list
 
 DEBUG = env_bool("DJANGO_DEBUG")
 
+# On: every sign-in goes through django-allauth (the sign-in page and the admin
+# login), as the docs ask of a host that names the sign-in ways that may
+# decide. Off: the sign-in views of Django, as before. The apps of django-allauth
+# are loaded in both cases; only the URLs, LOGIN_URL (and LOGOUT_REDIRECT_URL with
+# it) and RESTSTROKE_DECIDING_CHECK change.
+DEMO_ALLAUTH_SIGN_IN = env_bool("DEMO_ALLAUTH_SIGN_IN")
+
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY.strip():
     if not DEBUG:
@@ -39,6 +46,10 @@ INSTALLED_APPS = [
     "reststroke",
     "accounts",
     "billing",
+    # After "accounts": its templates replace those of django-allauth.
+    "allauth",
+    "allauth.account",
+    "allauth.mfa",
 ]
 
 MIDDLEWARE = [
@@ -49,6 +60,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 # Django 5.2 has no CSP (added in 6.0): there the demo sends no policy, and the
@@ -111,6 +123,30 @@ AUTH_USER_MODEL = "accounts.User"
 # that is not an address.
 AUTHENTICATION_BACKENDS = ["accounts.backends.EmailBackend"]
 
+# django-allauth signs in by address: the user model has no username, and the
+# demo users and their groups come from seed_demo, so nobody signs up.
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+ACCOUNT_SIGNUP_ENABLED = False
+ACCOUNT_EMAIL_VERIFICATION = "none"
+
+# The second factor is an authenticator app (TOTP), made by seed_demo and by
+# add_totp_factor. MFA_TOTP_ISSUER is set because these commands have no request
+# to read a site name from.
+# No recovery codes, no security keys, no "trust this browser" (MFA_TRUST_ENABLED
+# stays off), and no bypass code (MFA_TOTP_INSECURE_BYPASS_CODE stays unset: with
+# DEBUG on it ends any sign-in).
+MFA_SUPPORTED_TYPES = ["totp"]
+MFA_TOTP_ISSUER = "reststroke demo"
+
+# With the sign-in through django-allauth, only the sign-ins that
+# accounts.sign_in.may_decide allows may decide a call: a local password with a
+# second factor. With the setting off, no setting names the sign-in ways: every
+# sign-in decides, as before.
+if DEMO_ALLAUTH_SIGN_IN:
+    RESTSTROKE_DECIDING_CHECK = "accounts.sign_in.may_decide"
+
 # The hash of the key of each gate that may call reststroke: the demo gate
 # reads its key from docker/demo/gate.key, which is not a secret. Make the key
 # of another gate with: python manage.py new_gate_key <file>
@@ -150,9 +186,9 @@ TIME_ZONE = "Europe/Paris"
 # Every demo user signs in at the page of the project: the admin login lets in
 # only staff users, and the staff users keep it for the admin. Without
 # LOGOUT_REDIRECT_URL, the logout view shows the logged-out page of the admin.
-LOGIN_URL = "login"
+LOGIN_URL = "account_login" if DEMO_ALLAUTH_SIGN_IN else "login"
 LOGIN_REDIRECT_URL = "reststroke_inbox:list"
-LOGOUT_REDIRECT_URL = "login"
+LOGOUT_REDIRECT_URL = LOGIN_URL
 
 USE_I18N = True
 

@@ -53,6 +53,16 @@ USERS = {
     "dave@entreprise.example": (BILLING_MANAGERS,),
 }
 
+# The TOTP secret (base32) of each demo user, for an authenticator app. Public,
+# like the password: the demo shows the practice, not its protection. seed_demo
+# gives these factors only when DEMO_ALLAUTH_SIGN_IN is on.
+TOTP_SECRETS = {
+    "alice@entreprise.example": "MRSW23ZNMZQWG5DPOIWWC3DJMNSS4LRO",
+    "bob@entreprise.example": "MRSW23ZNMZQWG5DPOIWWE33CFYXC4LRO",
+    "carol@entreprise.example": "MRSW23ZNMZQWG5DPOIWWGYLSN5WC4LRO",
+    "dave@entreprise.example": "MRSW23ZNMZQWG5DPOIWWIYLWMUXC4LRO",
+}
+
 # The users who can log in to the admin.
 STAFF = ("bob@entreprise.example", "dave@entreprise.example")
 

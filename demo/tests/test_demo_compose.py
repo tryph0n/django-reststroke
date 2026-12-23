@@ -197,3 +197,19 @@ def test_the_real_mode_stops_with_an_error_that_names_the_missing_key_file():
 
     assert result.returncode != 0
     assert "ANTHROPIC_KEY_FILE" in result.stderr
+
+
+def test_the_sign_in_setting_reaches_the_web_service():
+    env = {**os.environ, "DEMO_ALLAUTH_SIGN_IN": "true"}
+
+    on = config_of("compose.yaml", env=env)
+
+    assert on["services"]["web"]["environment"]["DEMO_ALLAUTH_SIGN_IN"] == "true"
+
+
+def test_the_sign_in_setting_is_off_in_the_example_environment():
+    env = {k: v for k, v in os.environ.items() if k != "DEMO_ALLAUTH_SIGN_IN"}
+
+    off = config_of("compose.yaml", env=env)
+
+    assert off["services"]["web"]["environment"]["DEMO_ALLAUTH_SIGN_IN"] == "false"

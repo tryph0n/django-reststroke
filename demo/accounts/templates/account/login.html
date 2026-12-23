@@ -1,0 +1,3 @@
+{% extends "registration/login.html" %}
+{% block action %}{% url 'account_login' %}{% endblock %}
+{% block redirect %}{{ redirect_field }}{% endblock %}

@@ -2,6 +2,7 @@ import re
 
 import django
 import pytest
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
@@ -131,3 +132,20 @@ def test_the_manager_sees_the_audit_entries_on_the_admin_page_of_a_call(seeded):
 
     assert response.status_code == 200
     assert 'id="audit_entries-group"' in response.content.decode()
+
+
+def test_the_admin_shows_no_section_of_the_addresses_of_django_allauth():
+    client = Client()
+    superuser = get_user_model().objects.create_superuser(
+        "root@entreprise.example", "demo"
+    )
+    client.force_login(superuser)
+
+    html = client.get(reverse("admin:index")).content.decode()
+
+    assert "/admin/accounts/" in html
+    assert "/admin/account/" not in html
+
+
+def test_the_demo_offers_no_page_to_create_an_account():
+    assert Client().get("/accounts/signup/").status_code == 404
