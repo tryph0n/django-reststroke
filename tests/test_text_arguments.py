@@ -87,7 +87,7 @@ def test_an_invisible_character_is_refused_unless_allow_format(code, place):
     assert check(place, value, allow_format=True) is None
 
 
-@pytest.mark.parametrize("code", [0x0378, 0x1F600])
+@pytest.mark.parametrize("code", [0x0378, 0x1F600, 0x2800])
 def test_other_unassigned_and_emoji_code_points_pass(code):
     assert check("string", f"a{chr(code)}b") is None
 
@@ -118,6 +118,8 @@ def test_the_refused_characters_are_the_same_on_each_python():
         (chr(0xD800), "\\ud800"),
         (chr(0x0378), "\\u0378"),
         (chr(0x00A0), "\\u00a0"),
+        (chr(0x2800), "\\u2800"),
+        (chr(0x2801), chr(0x2801)),
         (chr(0xFFFF), "\\uffff"),
         (chr(0xE0100), "\\U000e0100"),
         (chr(0x10FFFF), "\\U0010ffff"),

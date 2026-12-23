@@ -228,6 +228,7 @@ def test_the_type_the_choice_and_the_texts_go_through_the_form_the_pages_and_the
         pytest.param(" a", False, id="starts-with-space"),
         pytest.param("a\u200b", False, id="zero-width-space"),
         pytest.param("a\u3164b", False, id="hangul-filler-a-letter"),
+        pytest.param("@a\u2800", False, id="braille-blank-at-the-end"),
         pytest.param("a\ufe0f", False, id="variation-selector-a-mark"),
         pytest.param("a\u034f", False, id="grapheme-joiner-a-mark"),
     ],
