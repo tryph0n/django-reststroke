@@ -5,7 +5,7 @@
 {% block content %}
 <h1>{% translate "Log in" %}</h1>
 <div class="reststroke-panel">
-  <form method="post" action="{% url 'login' %}">
+  <form method="post" action="{% block action %}{% url 'login' %}{% endblock %}">
     {% csrf_token %}
     {{ form.non_field_errors }}
     {% for field in form %}
@@ -15,7 +15,7 @@
       {{ field }}
     </p>
     {% endfor %}
-    <input type="hidden" name="next" value="{{ next }}">
+    {% block redirect %}<input type="hidden" name="next" value="{{ next }}">{% endblock %}
     <input type="submit" class="reststroke-button" value="{% translate "Log in" %}">
   </form>
 </div>

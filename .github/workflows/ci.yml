@@ -137,6 +137,13 @@ jobs:
         run: uv run --no-sync pytest
       - name: Demo tests
         run: uv run --no-sync pytest demo/tests
+      # Django reads the settings once, so the setting needs its own run. Only
+      # the tests of the rule: the other demo tests decide with no request,
+      # which the rule refuses.
+      - name: Demo tests of the rule, with DEMO_ALLAUTH_SIGN_IN on
+        run: uv run --no-sync pytest demo/tests/test_demo_deciding_rule.py
+        env:
+          DEMO_ALLAUTH_SIGN_IN: "true"
 
   demo:
     name: Demo isolation and replay
