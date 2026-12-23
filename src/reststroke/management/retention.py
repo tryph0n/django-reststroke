@@ -6,9 +6,10 @@ of the batches that committed. This class holds that shared part.
 """
 
 from django.conf import settings
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 
 from reststroke.retention import InvalidRetention
+from reststroke.scheduled_runs import SettingError, recorded_run
 
 
 class RetentionCommand(BaseCommand):
@@ -31,22 +32,28 @@ class RetentionCommand(BaseCommand):
         """Run the work; fill ``counts`` after each batch that committed."""
         raise NotImplementedError
 
+    def total(self, counts: dict[str, int]) -> int:
+        """Return the count that the history keeps: by default, all the counts added."""
+        return sum(counts.values())
+
     def handle(self, *args: object, **options: object) -> None:
-        """Check the setting, run, then write one line of counts."""
-        if not hasattr(settings, self.setting):
-            raise CommandError(
-                f"{self.setting} is required: nothing was {self.nothing_done}."
-            )
-        counts: dict[str, int] = {}
-        try:
-            self.run(getattr(settings, self.setting), counts)
-        except InvalidRetention as error:
-            raise CommandError(
-                f"{self.setting}: {error} Nothing was {self.nothing_done}."
-            ) from error
-        finally:
-            if counts:
-                self._write_counts(counts)
+        """Record the run, check the setting, run, then write one line of counts."""
+        with recorded_run(self) as record:
+            if not hasattr(settings, self.setting):
+                raise SettingError(
+                    f"{self.setting} is required: nothing was {self.nothing_done}."
+                )
+            counts: dict[str, int] = {}
+            try:
+                self.run(getattr(settings, self.setting), counts)
+            except InvalidRetention as error:
+                raise SettingError(
+                    f"{self.setting}: {error} Nothing was {self.nothing_done}."
+                ) from error
+            finally:
+                if counts:
+                    record.count = self.total(counts)
+                    self._write_counts(counts)
 
     def _write_counts(self, counts: dict[str, int]) -> None:
         """Write the one line of counts, also when a run stops after some batches."""

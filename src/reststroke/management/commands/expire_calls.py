@@ -17,6 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from reststroke.calls.expiries import expire_calls, send_reminders
 from reststroke.calls.outcomes import give_unknown_outcomes
+from reststroke.scheduled_runs import recorded_run
 from reststroke.utils.log_fields import (
     Event,
     log_fields,
@@ -37,6 +38,11 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args: object, **options: object) -> None:
+        """Record the run and do the passes (see ``_passes()``)."""
+        with recorded_run(self):
+            self._passes()
+
+    def _passes(self) -> None:
         """Do the three passes, then write one summary line with numbers only.
 
         The reminder pass runs last and holds back no expiry and no outcome: an

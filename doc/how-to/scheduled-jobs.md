@@ -15,6 +15,27 @@ The margin is how long after its advised frequency a job still counts as on time
 - `expire_calls` counts its delays in hours (the deadline of a call, the delay of an outcome, the reminder), so ten minutes of margin is enough.
 - `purge_audit` and `empty_content` cut at midnight, by whole days, so a run that misses a day does the work of that day at the next run: one day of margin.
 
+## The history of the runs
+
+Each run of a job of the list adds one row to a history in the database (the model `ScheduledJobRun`). The command records its own runs, because every scheduler runs the command and reststroke cannot read the records of a scheduler. A row holds:
+
+- the job, as the name of its command in text, so that the rows of a command that a later release removes stay readable;
+- the start, written and committed before the work, and the end;
+- the result, "succeeded" or "failed" (empty while the run works);
+- the count of the rows removed or emptied: the records that `purge_audit` removed, also when it failed after some batches; the calls that `empty_content` emptied; none for `expire_calls`, and none for a run that failed before any count, because 0 would say that it removed nothing;
+- the error text of a failed run.
+
+The error text is the message of an error whose whole text reststroke writes (the setting errors of `purge_audit` and `empty_content`). For any other error it holds only the class names of the error and of its cause, at most 500 characters, because a database error can quote the values of a row. The whole error stays in the output of the run, which your scheduler keeps.
+
+An exception of the work, `KeyboardInterrupt` and `SystemExit` included, gives "failed" and an end, and the command ends with that exception as before. A run that cannot write its row at its start does no work and ends with an error. A row with no end is never a success. `purge_audit` removes the rows that started before its cut, except the last successful run of each job, which the late warning reads.
+
+Limits:
+
+- A run stopped with no Python exception (SIGKILL, SIGTERM, a crash) keeps a row with no end, because the command installs no signal handler: one would replace the handler of a scheduler app that runs the command in its own process.
+- A run inside a transaction of its caller loses its row when that transaction rolls back.
+- Two runs of one job at the same time add two rows.
+- With no audit retention, nothing removes the history: it grows by about 1,440 rows a day.
+
 ## `expire_calls`
 
 It moves the calls past their deadline to "expired", gives the late outcomes "unknown" and sends the reminders: see [Install in your project, step 6](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute). Without it, a waiting call gets no reminder and a call past its deadline keeps the status "pending" in the database. With cron, add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):

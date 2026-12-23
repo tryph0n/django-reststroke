@@ -11,7 +11,8 @@ the setting. The command takes no argument. The command writes one line,
 (``auditentry``, ``decision``, ``call``, ``toolmarkentry``,
 ``toolapprovalsentry``, ``ruleactivation``, ``ruleremoval``,
 ``decisionrightentry``, ``groupmembershipentry``, ``personstatusentry``,
-``teammanagerentry``, ``agentstateentry``, ``toolreview``, ``ruleversion``). A
+``teammanagerentry``, ``agentstateentry``, ``toolreview``, ``ruleversion``,
+``scheduledjobrun``, the model of the history of the runs). A
 run that fails writes the counts of the batches that committed only. See
 ``reststroke.audit_purge`` for the cut and for the records that stay.
 """

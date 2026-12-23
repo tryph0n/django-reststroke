@@ -33,3 +33,7 @@ class Command(RetentionCommand):
     def run(self, retention: object, counts: dict[str, int]) -> None:
         """Empty; ``counts`` gets the number of calls and of decisions."""
         empty_content(retention, counts=counts)
+
+    def total(self, counts: dict[str, int]) -> int:
+        """Return the calls emptied, not the decisions."""
+        return counts["call"]
