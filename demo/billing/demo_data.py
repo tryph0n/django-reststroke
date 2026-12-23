@@ -21,8 +21,8 @@ GROUPS = (SUPPORT, BILLING_MANAGERS, IT_SERVICE)
 REQUESTER_GROUPS = (SUPPORT, BILLING_MANAGERS)
 
 # The permissions of each group, as "<app>.<codename>". The billing managers
-# write the rules and read the tools, the calls, the audit entries and the
-# sessions in the admin. They stop an agent from the inbox, because they decide
+# write the rules and read the tools, the calls, the audit entries, the sessions
+# and the history of the scheduled jobs in the admin. They stop an agent from the inbox, because they decide
 # the calls of each demo tool, and they change the address of a customer in the
 # admin (the admin page limits the change to that address) to put a checked
 # address back after they took a reminder over.
@@ -38,6 +38,7 @@ GROUP_PERMISSIONS = {
         "reststroke.view_call",
         "reststroke.view_auditentry",
         "reststroke.view_agentsession",
+        "reststroke.view_scheduledjobrun",
         "reststroke.stop_agent",
         "billing.change_customer",
     ),
