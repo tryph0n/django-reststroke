@@ -60,6 +60,7 @@ module-name = "reststroke"
 # reststroke and this group only. A group, not an extra, so that the package
 # does not depend on the PostgreSQL driver of the demo.
 demo = [
+    "django-allauth[mfa]>=65.23.2,<66",
     "psycopg[binary]>=3.3.9,<4",
 ]
 # The spikes of the ADRs (doc/adr/*-spike.py) import Pydantic AI. A group, not
