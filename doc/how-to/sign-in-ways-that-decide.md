@@ -18,8 +18,8 @@ Set `LOGIN_URL` to the sign-in of the library ([Install, step 3](../getting-star
 
 When nobody signs in with a local password, no setting is needed, because every sign-in that remains is the one of your provider:
 
-- Remove `django.contrib.auth.backends.ModelBackend` from `AUTHENTICATION_BACKENDS`, so that Django accepts no password of its own.
-- With django-allauth, set `SOCIALACCOUNT_ONLY = True` ([django-allauth, configuration](https://docs.allauth.org/en/latest/socialaccount/configuration.html)).
+- Remove `django.contrib.auth.backends.ModelBackend` from `AUTHENTICATION_BACKENDS`, and keep no other backend that checks a password, so that Django accepts no password of its own.
+- With django-allauth, set `SOCIALACCOUNT_ONLY = True`, which turns off its local sign-in pages ([django-allauth, configuration](https://docs.allauth.org/en/latest/socialaccount/configuration.html)). The Django admin has its own login view, which checks a password through `AUTHENTICATION_BACKENDS`, the allauth backend included. Wrap it with `admin.site.login = secure_admin_login(admin.site.login)` from `allauth.account.decorators`, so that the admin asks for the allauth sign-in first ([django-allauth, admin](https://docs.allauth.org/en/latest/common/admin.html)).
 
 ## When the host keeps local accounts
 
@@ -39,7 +39,7 @@ A session that signed in with `ModelBackend` is then refused, and so is a sessio
 
 ### django-allauth: one backend for every way
 
-django-allauth gives each of its sign-ins, local password and identity provider alike, one backend, `allauth.account.auth_backends.AuthenticationBackend`. A list of backends cannot tell them apart. Its own records can: `get_authentication_records(request, user)` lists the ways of the session ([django-allauth 65.23.2, `login.py`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/account/internal/flows/login.py)). Write a function of your project that reads them, and name it:
+django-allauth gives each of its sign-ins, local password and identity provider alike, one backend, `allauth.account.auth_backends.AuthenticationBackend`. A list of backends cannot tell them apart. Its own records can: `get_authentication_records(request, user)` lists the ways of the session ([django-allauth 65.23.2, `authentication.py`](https://github.com/pennersr/django-allauth/blob/65.23.2/allauth/account/authentication.py)). Write a function of your project that reads them, and name it:
 
 ```python
 # myproject/signin.py
@@ -56,13 +56,13 @@ def may_decide(request):
 RESTSTROKE_DECIDING_CHECK = "myproject.signin.may_decide"
 ```
 
-The function takes the request and returns `True` when the sign-in may decide. Anything else, an error included, refuses the decision. When both settings are set, a decision needs both to allow it.
+The function takes the request and returns `True` when the sign-in may decide. Anything else, an error included, refuses the decision. The function runs in a savepoint, under the lock of the call: keep it short, and do not wait on the network in it. When both settings are set, a decision needs both to allow it.
 
 ### What a refusal does
 
 In the inbox and in the admin, a refused decision leaves the call as it was, shows the person a message, and writes an audit entry with the code `sign_in_way_not_allowed` and the person named ([Reason codes](../reference/reason-codes.md)). The rule binds a superuser too. The right to decide is checked first: a person with no right gets the answer of the right.
 
-A test of your project sets the backend of the session with `client.force_login(user, backend="...")` ([Django, `Client.force_login()`](https://docs.djangoproject.com/en/6.1/topics/testing/tools/#django.test.Client.force_login)), with no provider and no network. A call to `decide()` with no `request` (a command, a seed, a test) is not checked.
+A test of your project sets the backend of the session with `client.force_login(user, backend="...")` ([Django, `Client.force_login()`](https://docs.djangoproject.com/en/6.1/topics/testing/tools/#django.test.Client.force_login)), with no provider and no network. With a setting set, a decision made with no request is refused too, so a command or a test of your project passes a request that carries the backend of the session.
 
 ## What does not decide
 
