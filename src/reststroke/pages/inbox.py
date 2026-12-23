@@ -679,7 +679,15 @@ def decided_list(request: HttpRequest) -> HttpResponse:
             tool=show_hidden(f"{decision.call.server_name}/{decision.call.tool_name}"),
             status=status_text(decision.call),
             reason=(
-                "\n".join(show_lines(decision.reason))
+                "\n".join(
+                    show_lines(
+                        shown_reason(
+                            decision,
+                            decision.reason,
+                            decision.call.content_emptied_at is not None,
+                        )
+                    )
+                )
                 if decision.outcome == REFUSED
                 else ""
             ),
