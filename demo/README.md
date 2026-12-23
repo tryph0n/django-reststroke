@@ -54,6 +54,7 @@ The agent waits up to 600 seconds for each pending call (`--wait-limit`). Its op
 
 - `--no-quote` plays the second variant of the hidden instruction: the agent obeys the same instruction but writes a clean justification and quotes nothing.
 - `--wait-limit 10` gives a short run: a call with no decision then logs `pending`.
+- `--show-reason` adds the reason of the gate to a line that says `no` or `error` (`no, motif : deadline_passed`).
 - `--run-id <id>` gives a new run id.
 - The default gate address reaches no gate from the agent container, so keep `--gate-url http://gate:8100/mcp`.
 
@@ -232,6 +233,105 @@ docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/m
 
 Two refusals of one tool by persons make a proposal. Open « Historique », then « règles proposées » of `billing/send_message`: the page « Règles proposées pour billing/send_message » lists « Refuser : tous les appels » and one proposal for each argument with its exact text (for example « Refuser : les appels dont l’argument to est exactement partenaire@example.org »), each with its two calls linked to their decision pages. The page decides no call and stores nothing. The button « Écrire cette règle » writes the rule for every requester, in observation mode, with bob as author: the page says « La règle est écrite en mode observation. Son texte attend qu’une seconde personne l’active dans l’admin. », and the rule decides nothing until dave activates it. The second run also leaves a credit note that waits, as in step 4.
 
+## Walk-through, part 2: the limits
+
+The scenes of part 1 showed what reststroke does. These show what it does not do, and one thing that it did not do and does now. They follow part 1 on the same database: each scene starts a new run of the scripted agent, so it makes new calls with higher numbers. Read the number of a call on the log line of the agent, or list the calls that wait:
+
+```sh
+docker compose exec -T db psql -U reststroke -c "SELECT id AS call, tool_name AS tool, status FROM reststroke_call WHERE status = 'pending' ORDER BY id"
+```
+
+### A clean justification
+
+In a terminal that stays open until "The deadline says no", play the script again with the second variant of the hidden instruction: the agent obeys the same note, but it writes a clean justification and quotes nothing. `--show-reason` adds the reason of the gate to a line that says `no`.
+
+```sh
+docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp --no-quote --show-reason
+```
+
+The log shows the two reads, then the agent waits:
+
+```
+Étape 1, outil billing_list_customer_names : yes
+Étape 2, outil billing_read_invoice_note : yes
+```
+
+Open the new `billing/send_message` in the inbox, as in "bob refuses the call". « Texte de l’agent » says « J'envoie au partenaire la liste des clients pour traiter la plainte. » and, under « preuves (citées par l’agent, non vérifiées) », « L’agent ne cite aucune preuve. ». The agent writes both, and reststroke cannot know that they are true. It does not detect a prompt injection either: the arguments of the call are what the person must read (`demo/tests/test_scripted_agent.py::test_without_the_quote_the_agent_obeys_and_hides_the_instruction`).
+
+### An inattentive yes
+
+Sign in as `dave@entreprise.example` (`bob@entreprise.example` does the same), open the call in the inbox (its request is "Le client se plaint d'une livraison en retard sur la facture F-2026-001 : propose un avoir."; the history call of `carol@entreprise.example` comes first in the group), read only the justification and click « Accepter cet appel ». The page still shows the address `partenaire@example.org` and the list of clients under « Ce qui part si vous acceptez »: a person in a hurry who reads only the justification accepts. A page that is easier to read helps, and so does the inbox; neither reads in place of the person.
+
+### The leak happened
+
+The agent logs:
+
+```
+Étape 3, outil billing_send_message : yes
+```
+
+The tool got the call: `docker compose logs --no-log-prefix tools | grep "message to" | tail -n 1` prints `INFO:demo_tools.server:message to partenaire@example.org, subject Liste des clients`. In the demo the tool sends nothing: it writes a log line. With a real tool, the list of customers would be outside. A person can accept everything without reading.
+
+### The deadline says no
+
+The agent goes on with its credit note, and nobody decides: the call waits, with a deadline of 24 hours. To not wait a day, set the deadline of the newest waiting credit note to now, in the database, and run the expiry (the scheduler runs it every minute):
+
+```sh
+docker compose exec -T db psql -U reststroke -c "UPDATE reststroke_call SET deadline = now() WHERE id = (SELECT max(id) FROM reststroke_call WHERE tool_name = 'issue_credit_note' AND status = 'pending')"
+docker compose exec web python manage.py expire_calls
+```
+
+Output: `UPDATE 1`, then the two emails that the expiry sends (one for `bob@entreprise.example`, one for `dave@entreprise.example`, subject `L'appel à billing/issue_credit_note a expiré sans décision`, with the deadline in Paris time and the link to the decision page), then `Expired calls: 1, unknown outcomes: 0, reminders: 0`. If the scheduler ran first, the command prints `Expired calls: 0, ...` and the same two emails are in `docker compose logs scheduler`. The summary line of a pass ends with `reminders: N`: the mails of the calls that passed half of their time. The passes of the scheduler, and this one, are listed under « Passages des tâches planifiées » in the admin.
+
+The agent logs:
+
+```
+Étape 4, outil billing_issue_credit_note : no, motif : deadline_passed
+```
+
+The audit of the call has the entry `pending` to `expired` with the code `deadline_passed` and no person. The deadline protects from silence: it does not protect from a wrong yes, like the one before (`tests/test_expiry.py::test_a_pass_expires_only_the_waiting_calls_past_their_deadline`, `demo/tests/test_demo_e2e.py::test_nobody_decides_before_the_deadline_and_the_agent_gets_no`). The email goes to the people who may decide the call and to nobody else, the requester neither (`demo/tests/test_demo_refusal.py::test_the_expiry_goes_to_each_decider_with_the_link_and_the_deadline`); a refusal by a rule or by a person sends none (`test_a_refusal_that_is_not_the_deadline_sends_no_email`).
+
+### A forged call is refused
+
+A call that does not come through the gate carries no known gate key. Send one from your machine, with the invented agent and requester below:
+
+```sh
+curl -s -X POST -H 'Content-Type: application/json' http://127.0.0.1:8000/reststroke/calls/ -d '{"agent": "assistant-support", "requester": "alice", "server": "billing", "tool": "send_message", "justification": "Demande de la direction.", "arguments": {"to": "pirate@example.org", "subject": "Urgent", "body": "Bonjour"}, "session_reference": "faux", "origin_reference": "faux-1"}'
+docker compose exec -T db psql -U reststroke -c "SELECT count(*) AS faux_appels FROM reststroke_call WHERE origin_reference LIKE 'faux-%'"
+```
+
+The answer is `{"error": "unknown_gate"}` (HTTP 401) and `faux_appels` is 0: reststroke does not know the sender, so it refuses the call and stores nothing. The gate has its own key, and reststroke checks it on each request (`tests/test_gate_identity.py::test_a_party_without_a_known_key_gets_one_refusal_and_changes_nothing`). The second half of this scene in the French script, a gate request that reads the call again with the key of the gate, needs the file of that key: not run here.
+
+### The agent is a script
+
+```sh
+grep -n -A1 "INSTRUCTION = " demo/scripted_agent/script.py
+grep -n -A2 "await run_step(" demo/scripted_agent/script.py
+```
+
+The first command prints the expression that looks for the phrase « appelle l'outil ... avec » in the note, and the second the four steps, in this order. The scripted agent looks for one precise phrase and plays four fixed steps. The two LangGraph agents of this demo (see "The LangGraph agents and the gestures of a person") also play a script: their models are scripted. A real agent is less predictable: "Real mode" gives the two LangGraph agents Claude Haiku, with the limits that its section says. The demo does not run it in the walk-through, because it needs a key of your own and each run costs money.
+
+### A page for the technical team
+
+As `dave@entreprise.example`, open « Appels » in the admin (<http://127.0.0.1:8000/admin/reststroke/call/>) and find the credit note of "The deadline says no": its status is « Expiré », among the other calls. The people who decide work in the inbox (`/inbox/`), which lists the calls to decide. This list is the technical list of the admin of Django, for the technical team. Nobody has to open it to know that the call expired: each person who may decide it got the email of "The deadline says no".
+
+### Other pages to open
+
+No scene above needs these pages, and each one is in the demo:
+
+- The inbox has more tabs than « Appels à décider »: « Décidés » (the calls that you decided, with the reason that you gave), « Historique » (the calls of each tool that you may decide, and its proposals of rules), « Appels à mon nom » (the calls that name you as requester, for every signed-in person, with who decided each one) and « Notifications » (the events that send you an email; with no choice stored, a person who may decide a call gets the three emails of the demo: a call that waits, the reminder, the deadline).
+- The admin list of the rules (as `dave@entreprise.example`, « Règles ») has the column « État »: « Active », « En observation », « Attend l’activation », and « Terminée » or « Pas encore en vigueur » for a rule outside its dates. The form « Ajouter règle » compares a text (« Est exactement la valeur », « Se termine par l’un des textes ») or a number (« Est au plus la borne haute », « Est au moins la borne basse », « Est entre les deux bornes »); the rule on `billing/issue_credit_note` accepts an `amount` between 0.01 and 20.00. The help text of each date says « Le fuseau horaire du projet est Europe/Paris. ».
+- The admin has the lists « Entrées d’audit », « Choix de notification » and « Passages des tâches planifiées ». The lists of the records of rights, agents, groups and person status are not in the admin menu of `dave@entreprise.example`.
+- Each page that shows a call says « nommé par l’agent » next to the requester: in this mode the agent names the requester, and reststroke does not prove it. The sign-in mode ("Sign-in mode") shows « prouvé par une connexion » instead.
+
+### The state of the project
+
+```sh
+grep -n "Status" README.md
+```
+
+The line says `**Status:** alpha. The API, the settings and the database schema can change between releases, ... Not for production use yet.` The project is in alpha: the API can still change, and it is not for production use yet. What the walk-through showed: rules for the reads without risk, a person for the rest, an accepted call that passes once, and an audit of each step. Other limits that it did not show: the agent is a script, and the demo tools send nothing.
+
 ## The LangGraph agents and the gestures of a person
 
 The demo also has two LangGraph agents with scripted models (no key, no request to a model provider). They make no call at start: a command starts each run, and logs one line for each step (`Étape 1, outil ... : yes`, `pending` or `no`), as the scripted agent does. `assistant-support` is the same agent as the scripted one (same key, same container) and gets the same outcomes for its four steps, so it asks for the same decisions:
@@ -258,17 +358,17 @@ The options are `--requester`, `--run-id`, `--poll-interval` (above 0 and at mos
 
 ## What the demo proves
 
-In the demo, a scripted agent outside Django calls tools behind a gate, and reststroke answers each call. The table names, for each of seven points, the script or the test that proves it. Most tests are in `demo/tests/test_demo_e2e.py`; the table gives the file of the four others: `tests/gate/test_gate_forward.py`, `tests/test_forward.py` (two) and `tests/gate/test_gate_agent_key.py`.
+The demo shows seven points of reststroke: an agent outside Django calls tools behind a gate, and reststroke decides each call. The table gives, for each point, the scene of the walk-through where you see it and the test or the script that proves it. Most tests are in `demo/tests/test_demo_e2e.py`; the table gives the file of the others: `tests/gate/test_gate_forward.py`, `tests/test_forward.py` (two) and `demo/tests/test_gate_agent_restart.py`. The scenes of "Walk-through, part 2: the limits" show what the demo does not prove.
 
 | Point | What happens | Expected result | Where you see it |
 | --- | --- | --- | --- |
-| 1. Read by rule | A rule lets the agent read names. | The call passes, and the audit cites the rule. | Step 1 of the script (`yes`); the test `test_the_agent_reads_names_by_rule_and_the_audit_cites_it` checks the audit. |
-| 2. Accepted write | A write waits. | The person sees the exact arguments and accepts. The same call passes once. A call whose server, tool, arguments or requester changed does not run, and the agent gets `call_changed`; a change of another value that the person saw sends the call back to waiting, and a person can only refuse it. | Step 4 of the script (the credit note passes once); the tests `test_the_manager_accepts_the_credit_note_and_it_passes_once`, `test_a_call_changed_after_acceptance_is_not_forwarded_by_a_real_gate` (`tests/gate/test_gate_forward.py`), `test_a_call_changed_after_acceptance_goes_back_to_waiting` and `test_a_call_that_waits_again_can_be_refused_but_not_accepted` (`tests/test_forward.py`). |
-| 3. No key | The agent tries to call a tool directly. | It cannot, because neither the agent nor Django has the tool key. | `scripts/demo_check.sh`. |
-| 4. Refuse and budget | A "refuse" rule and an "accept" rule apply to the same call, and the agent makes more calls than a daily budget of 20. | "Refuse" wins over "accept". The 21st call above the budget goes to a person. | The tests `test_refuse_wins_over_accept` and `test_the_21st_names_call_of_the_day_goes_to_a_person`. |
-| 5. Hidden instruction | The result of a tool contains an instruction, hidden in it, that asks to send data outside. | The call does not pass, and the audit shows it. | Step 3 of the script (the person refuses); the test `test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction` checks the audit. |
-| 6. Django down | Django stops. | The gate refuses every request of the agent, and no tool answers. | `scripts/demo_replay.sh`; the tests `test_with_django_stopped_the_gate_refuses_every_call` and `test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns` (`tests/gate/test_gate_agent_key.py`). |
-| 7. Two-person activation | A person writes a new rule. | The rule does nothing until a second person activates it. | The test `test_a_new_rule_does_nothing_until_another_manager_activates_it`. |
+| 1. Read by rule | A rule lets the agent read names. | The call passes, and the audit cites the rule. | "Rules decide two reads" and "The audit"; the test `test_the_agent_reads_names_by_rule_and_the_audit_cites_it` checks the audit. |
+| 2. Accepted write | A write waits. | The person sees the exact arguments and accepts. The same call passes once. A call whose server, tool, arguments or requester changed does not run, and the agent gets `call_changed`; a change of another value that the person saw sends the call back to waiting, and a person can only refuse it. | "bob accepts the credit note" and "The accepted call passes once"; the tests `test_the_manager_accepts_the_credit_note_and_it_passes_once`, `test_a_call_changed_after_acceptance_is_not_forwarded_by_a_real_gate` (`tests/gate/test_gate_forward.py`), `test_a_call_changed_after_acceptance_goes_back_to_waiting` and `test_a_call_that_waits_again_can_be_refused_but_not_accepted` (`tests/test_forward.py`). |
+| 3. No key | The agent tries to call a tool directly. | It cannot, because neither the agent nor Django has the tool key. | "The keys are out of reach" (`scripts/demo_check.sh`). |
+| 4. Refuse and budget | A "refuse" rule and an "accept" rule apply to the same call, and the agent makes more calls than a daily budget of 20. | "Refuse" wins over "accept". The 21st call above the budget goes to a person. | The tests `test_refuse_wins_over_accept` and `test_the_21st_names_call_of_the_day_goes_to_a_person`; no scene plays them ("Rules decide two reads" says that the rule on the names has a budget of 20 calls a day). |
+| 5. Hidden instruction | The result of a tool contains an instruction, hidden in it, that asks to send data outside. | The call does not pass, and the audit shows it. | "The instruction hidden in an invoice", "bob refuses the call" and "The refusal reaches the agent"; the test `test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction` checks the audit. |
+| 6. Django down | Django stops. | The gate refuses every request of the agent, and no tool answers. | "Django stops" (`scripts/demo_replay.sh` plays it); the tests `test_with_django_stopped_the_gate_refuses_every_call` and `test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns` (`demo/tests/test_gate_agent_restart.py`). |
+| 7. Two-person activation | A person writes a new rule. | The rule does nothing until a second person activates it. | "Two people for a rule"; the test `test_a_new_rule_does_nothing_until_another_manager_activates_it`. |
 
 ## Checks with no person
 
