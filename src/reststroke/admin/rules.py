@@ -50,6 +50,7 @@ from reststroke.rules.activations import (
 )
 from reststroke.rules.personal import may_remove_personal_rule
 from reststroke.rules.weakening import weaker_fields
+from reststroke.utils.characters import show_hidden
 from reststroke.utils.days import day_of
 
 _ACTIVATION_MESSAGES = {
@@ -105,6 +106,19 @@ def _plain(value: object) -> object:
     return value
 
 
+_TYPED_BY_A_PERSON = ("argument", "value")
+
+
+def _shown(name: str, value: Any) -> Any:
+    """Return the value of a field of the text, in visible form for a typed text.
+
+    The argument name and the value of a rule are free text that no check
+    keeps from a hidden character, so a page that shows them shows each such
+    character as a visible escape. Only the inputs of a form hold them raw.
+    """
+    return show_hidden(value) if name in _TYPED_BY_A_PERSON and value else value
+
+
 def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
     """Return a row for each field of the text: label, both texts, hidden value."""
     rows = []
@@ -117,7 +131,7 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
                 value = dict(field.flatchoices).get(value, value)
             elif isinstance(value, bool):
                 value = _("Yes") if value else _("No")
-            shown.append("" if value is None else _plain(value))
+            shown.append("" if value is None else _shown(name, _plain(value)))
         if isinstance(waiting, date):
             waiting = waiting.isoformat()
         elif isinstance(field, ForeignKey):
@@ -571,10 +585,13 @@ def _waiting_display(name: str) -> Callable[[RuleAdmin, Rule], str]:
         waiting = getattr(obj, "waiting", None)
         if waiting is None:
             return ""
-        return display_for_field(
-            getattr(waiting, name),
-            RuleText._meta.get_field(name),
-            self.get_empty_value_display(),
+        return _shown(
+            name,
+            display_for_field(
+                getattr(waiting, name),
+                RuleText._meta.get_field(name),
+                self.get_empty_value_display(),
+            ),
         )
 
     return display
@@ -599,8 +616,11 @@ def _in_force_display(name: str) -> Callable[[RuleAdmin, Rule], object]:
         text = obj.in_force
         if text is None:
             return ""
-        return display_for_field(
-            getattr(text, name), field, self.get_empty_value_display()
+        return _shown(
+            name,
+            display_for_field(
+                getattr(text, name), field, self.get_empty_value_display()
+            ),
         )
 
     return display
