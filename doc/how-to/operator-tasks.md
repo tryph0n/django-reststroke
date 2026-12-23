@@ -183,6 +183,8 @@ Output, one line, with the number removed for each model (a Django model name, i
 
 A host runs the command on a schedule: [Run the scheduled jobs](scheduled-jobs.md) gives its advised frequency and an example for cron.
 
+A host whose app connects with a [database role that cannot change the audit](host-advice.md#a-database-role-that-cannot-change-the-audit) runs the command with the migration role: the database refuses it to the app role.
+
 What the persons who decide see: the pages no longer show or count a removed call, for example among the earlier refusals of a session or in the decision counts of a team, so choose the setting with this in mind. A person who decides a call that a run removed gets the page "not found", as for a call that does not exist. An agent that sends again an accepted call that the run removed gets `unknown_call`.
 
 Limits:

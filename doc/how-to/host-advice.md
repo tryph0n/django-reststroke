@@ -96,6 +96,63 @@ A decision page that a person keeps open asks the state of its call every 2 s, w
 - If your web server limits the rate of requests, let these pass: the paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, and the page does not say so, until the person leaves its tab and comes back to it.
 - The request only reads the database. With the Django setting `SESSION_SAVE_EVERY_REQUEST` on, Django itself saves the session at each request, so an open page writes the session every 2 s and the session of its person does not end by inactivity. The setting is off by default.
 
+### A database role that cannot change the audit
+
+reststroke refuses to change or delete an audit record in the ORM and in the admin, but raw SQL can. On PostgreSQL, a host can make the database refuse it too: the running project connects with a role that has no UPDATE, DELETE or TRUNCATE on the audit tables. A bug of the app, an SQL injection or a stolen password of the app then cannot change the audit. This is a step of the host: reststroke does not apply it, and its claim stays "append-only in the ORM and the admin".
+
+Use two roles:
+
+- The migration role owns the tables and runs `migrate`.
+- The app role is the one that the running project uses. It owns no table, is no superuser and is not a member of the migration role, because ["the right to modify or destroy an object is inherent in being the object's owner, and cannot be granted or revoked in itself"](https://www.postgresql.org/docs/current/ddl-priv.html) (the members of the owning role can inherit it).
+
+On each audit table (the table of each model that cannot be changed), the app role gets SELECT and INSERT, and UPDATE only on the columns that a delete sets to null: when a tool, a group or an agent is deleted, Django runs an UPDATE that sets to null the link of the audit records that cite it. On every other table, the app role keeps the rights that the project needs. If other applications use the same schema, grant on the tables of this project only, or use a dedicated schema: the grant below covers every table of the schema.
+
+Run the first block as a superuser or a role with `CREATEROLE`, and the grants block as the migration role (or a superuser), with the schema of your tables (`public` here) and your own login settings for the app role. First create the role. This runs once, because a second run fails with "role already exists":
+
+```sql
+CREATE ROLE reststroke_app LOGIN PASSWORD 'change-me';
+```
+
+Then run the grants. Run the whole block as one unit: if a statement fails, nothing applies, and the app role must not be used until it passes.
+
+```sql
+BEGIN;
+
+GRANT USAGE ON SCHEMA public TO reststroke_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO reststroke_app;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO reststroke_app;
+
+REVOKE UPDATE, DELETE, TRUNCATE ON
+    reststroke_agentstateentry,
+    reststroke_auditentry,
+    reststroke_decisionrightentry,
+    reststroke_groupmembershipentry,
+    reststroke_personstatusentry,
+    reststroke_ruleactivation,
+    reststroke_ruleremoval,
+    reststroke_ruleversion,
+    reststroke_teammanagerentry,
+    reststroke_toolapprovalsentry,
+    reststroke_toolmarkentry,
+    reststroke_toolreview
+FROM reststroke_app;
+
+GRANT UPDATE (agent_id) ON reststroke_agentstateentry TO reststroke_app;
+GRANT UPDATE (tool_id, group_id) ON reststroke_decisionrightentry TO reststroke_app;
+GRANT UPDATE (group_id) ON reststroke_groupmembershipentry TO reststroke_app;
+GRANT UPDATE (group_id) ON reststroke_teammanagerentry TO reststroke_app;
+GRANT UPDATE (tool_id) ON reststroke_toolapprovalsentry TO reststroke_app;
+GRANT UPDATE (tool_id) ON reststroke_toolmarkentry TO reststroke_app;
+GRANT UPDATE (tool_id) ON reststroke_toolreview TO reststroke_app;
+
+COMMIT;
+```
+
+- The running project connects with the app role. Run these commands with the migration role: `migrate` and `purge_audit`. `expire_calls` and `empty_content` run with the app role. `purge_audit` deletes audit records, so the database refuses it to the app role ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records), [Run the scheduled jobs](scheduled-jobs.md#purge_audit)).
+- Run the grants block again (not the `CREATE ROLE`), as the migration role, after each `migrate` that adds a table or a column. A grant covers only the tables that exist when it runs: ["`ALTER DEFAULT PRIVILEGES` ... does not affect privileges assigned to already-existing objects"](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
+- The migration role and a superuser keep every right on the audit. The recipe protects against the app role, not against a person who holds the migration role ([The technical team](../explanation/security-model.md)).
+- The grant on the sequences serves the tables whose id is a `serial`, made by Django before 4.1, for example the tables of an older project; Django 4.1 and later make identity columns, which need no right on a sequence. USAGE does not allow `setval`, so the app role cannot set a sequence back.
+
 ### The AI provider
 
 A host that has real data chooses its AI provider by its own rules.
