@@ -2,7 +2,10 @@ import asyncio
 from datetime import timedelta
 from typing import Any
 
+from accounts.totp import give_totp_factor, totp_uri
+from allauth.mfa.models import Authenticator
 from demo_tools.server import build_server
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Group, Permission
@@ -35,6 +38,7 @@ from billing.demo_data import (
     STAFF,
     TOOL_KINDS,
     TOOLS,
+    TOTP_SECRETS,
     USERS,
 )
 from billing.demo_history import write_history
@@ -83,7 +87,11 @@ class Command(BaseCommand):
         "exécution écrit aussi un historique d'appels et une activation de règle (session « demo-history »), "
         "dont un appel d'assistant-relances qui attend, faute de droit sur l'outil, "
         "qu'une exécution suivante n'augmente pas. La règle « accepter » "
-        "avec un budget est créée de nouveau : son budget repart de zéro."
+        "avec un budget est créée de nouveau : son budget repart de zéro. Avec "
+        "DEMO_ALLAUTH_SIGN_IN, elle donne aussi à chaque utilisateur son "
+        "second facteur TOTP (un seul par utilisateur, la même clé à chaque exécution) et "
+        "affiche l'adresse à ajouter à une application d'authentification ; "
+        "sans, elle n'en donne ni n'en retire aucun."
     )
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -132,6 +140,17 @@ class Command(BaseCommand):
             user.groups.set(groups[name] for name in group_names)
             user.user_permissions.clear()
             users[email] = user
+
+        # With the sign-in through django-allauth, each demo user has a second
+        # factor from the start. A new run puts the factor of the demo back, so
+        # an authenticator app set up after the first run still works. With the
+        # setting off the seed gives none and removes none.
+        if settings.DEMO_ALLAUTH_SIGN_IN:
+            for email, secret in TOTP_SECRETS.items():
+                Authenticator.objects.filter(
+                    user=users[email], type=Authenticator.Type.TOTP
+                ).delete()
+                give_totp_factor(users[email], secret)
 
         customers = {}
         for name, manager in CUSTOMERS.items():
@@ -264,6 +283,14 @@ class Command(BaseCommand):
                 WaitingRuleText.objects.create(rule=rule, author=users[author], **text)
 
         written = write_history()
+
+        if options["verbosity"] and settings.DEMO_ALLAUTH_SIGN_IN:
+            self.stdout.write(
+                "Second facteur (application d'authentification), une adresse par "
+                "utilisateur :"
+            )
+            for email, secret in TOTP_SECRETS.items():
+                self.stdout.write(f"{email} : {totp_uri(users[email], secret)}")
 
         if options["verbosity"]:
             self.stdout.write(
