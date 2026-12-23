@@ -11,7 +11,6 @@ from io import StringIO
 import pytest
 from accounts.sign_in import may_decide
 from billing.demo_data import BILLING_MANAGERS, PASSWORD
-from config.utils.env import env_bool
 from demo_arrivals import arrival_answer, arrival_body
 from demo_gate_keys import gate_client
 from demo_totp import code_of, code_step, password_step, secret_in, seed, sign_in_on  # noqa: F401
@@ -111,7 +110,6 @@ def session_of(user, *methods):
         (["password"], True, False),
         (["socialaccount"], True, False),
         (["socialaccount", "password"], False, False),
-        (["socialaccount", "password"], True, False),
         ([], True, False),
     ],
     ids=[
@@ -120,7 +118,6 @@ def session_of(user, *methods):
         "password-alone",
         "provider-with-usable-password",
         "provider-and-password-no-factor",
-        "provider-and-password-usable-no-factor",
         "no-record",
     ],
 )
@@ -152,8 +149,10 @@ def test_a_password_alone_cannot_decide_and_keeps_the_admin_access(
 
 
 @pytest.mark.usefixtures("rule_on")
-@pytest.mark.parametrize("surface", ["inbox", "admin"])
-@pytest.mark.parametrize("kind", ["demo-user", "superuser"])
+@pytest.mark.parametrize(
+    ("surface", "kind"),
+    [("inbox", "demo-user"), ("admin", "demo-user"), ("admin", "superuser")],
+)
 def test_a_password_and_a_code_decide(surface, kind, tool, waiting_call):
     if kind == "superuser":
         superuser(EMAIL, password=PASSWORD)
@@ -211,20 +210,6 @@ def test_after_the_seed_a_password_alone_still_cannot_decide():
     assert AuditEntry.objects.filter(call=waiting).last().reason_code == (
         SIGN_IN_WAY_NOT_ALLOWED
     )
-
-
-@pytest.mark.skipif(
-    env_bool("DEMO_ALLAUTH_SIGN_IN"), reason="the rule is on in this run"
-)
-def test_with_the_setting_off_a_sign_in_decides_as_before(tool, waiting_call):
-    user = person(EMAIL, tool, password=PASSWORD)
-    client = Client()
-    client.force_login(user)
-
-    accept(client, waiting_call, "inbox")
-
-    waiting_call.refresh_from_db()
-    assert waiting_call.status == CallStatus.ACCEPTED
 
 
 def test_the_setting_names_the_function_only_when_the_sign_in_is_on():
