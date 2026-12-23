@@ -37,5 +37,5 @@
   {% endif %}
   <input type="submit" class="default" data-reststroke-outcome="{{ outcome }}" value="{{ submit_label }}">
 </form>
-{% include "reststroke/refresh.html" with page_url=change_url reload_form=refusal_form|yesno:"reststroke-refuse-form," %}
+{% include "reststroke/refresh.html" with page_url=change_url button_class="button" reload_form=refusal_form|yesno:"reststroke-refuse-form," %}
 {% endblock %}

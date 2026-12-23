@@ -38,6 +38,7 @@ from reststroke.pages.decision_messages import (
     decision_done_message,
     fingerprint_was_missing,
     personal_rule_message,
+    refused_too_late,
 )
 from reststroke.pages.decision_view import (
     EMPTIED_TEXT,
@@ -650,9 +651,9 @@ class CallAdmin(_ReadOnlyAdmin):
                 str(DECISION_MESSAGES[refused.reason_code]),
                 messages.ERROR,
             )
+            if refused_too_late(refused, outcome):
+                return None
             if refused.reason_code == FINGERPRINT_MISMATCH:
-                if outcome == Decision.Outcome.REFUSED:
-                    return None
                 return HttpResponseRedirect(refuse_url)
         else:
             self.message_user(

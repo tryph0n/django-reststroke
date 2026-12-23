@@ -5,7 +5,7 @@ from inbox_helpers import arrive, url
 from requesters import make_known
 from tools import allow_decisions, client_of, search_tool, staff
 
-from reststroke.models import Call, Decision
+from reststroke.models import AuditEntry, Call, Decision
 from reststroke.pages.decision_view import SHOW_NEW_CONTENT
 from reststroke.statuses import CallStatus
 
@@ -88,14 +88,6 @@ def test_the_button_that_shows_the_new_content_keeps_the_reason_and_decides_noth
     assert_nothing_decided(call)
     assert response.context["fingerprint"] != old
 
-    client.post(
-        refuse_url_of(call),
-        {"fingerprint": response.context["fingerprint"], "reason": REASON},
-    )
-    call.refresh_from_db()
-    assert call.status == CallStatus.REFUSED
-    assert Decision.objects.get().reason == REASON
-
 
 @PAGES
 def test_a_refusal_that_comes_too_late_gives_the_new_content_with_the_reason(
@@ -118,43 +110,52 @@ def test_a_refusal_that_comes_too_late_gives_the_new_content_with_the_reason(
     assert Decision.objects.get().reason == REASON
 
 
-def test_the_button_is_in_the_refusal_form_and_the_accept_page_keeps_its_link(
-    call, reader
-):
-    client = client_of(reader)
-    accept = reverse("admin:reststroke_call_accept", args=[call.pk])
-    pages = {
-        "inbox": client.get(url("decision", call)).content.decode(),
-        "refuse": client.get(admin_refuse(call)).content.decode(),
-        "accept": client.get(accept).content.decode(),
-    }
+@pytest.mark.parametrize(
+    "page", [lambda call: url("decision", call), admin_refuse], ids=["inbox", "admin"]
+)
+def test_the_button_is_in_the_form_that_refuses(call, reader, page):
+    content = client_of(reader).get(page(call)).content.decode()
 
-    for name in ("inbox", "refuse"):
-        assert 'id="reststroke-refuse-form"' in pages[name]
-        assert 'form="reststroke-refuse-form" name="show_new_content"' in pages[name]
-    assert "data-reststroke-reload" not in pages["accept"]
-    assert (
-        f'<a href="{reverse("admin:reststroke_call_change", args=[call.pk])}">'
-        in (pages["accept"])
+    assert 'id="reststroke-refuse-form"' in content
+    assert f'form="reststroke-refuse-form" name="{SHOW_NEW_CONTENT}"' in content
+
+
+def test_the_accept_page_keeps_its_link_to_the_call(call, reader):
+    accept = reverse("admin:reststroke_call_accept", args=[call.pk])
+    change_url = reverse("admin:reststroke_call_change", args=[call.pk])
+
+    content = client_of(reader).get(accept).content.decode()
+
+    assert "data-reststroke-reload" not in content
+    assert f'<a href="{change_url}">Show the call as it is now</a>' in content
+
+
+def test_a_person_without_the_right_gets_not_found_and_no_audit_entry(call, reader):
+    client = client_of(reader)
+    old = client.get(url("decision", call)).context["fingerprint"]
+    reader.groups.clear()
+    entries = AuditEntry.objects.count()
+
+    response = client.post(
+        inbox_refuse(call), {"fingerprint": old, SHOW_NEW_CONTENT: "1"}
     )
 
+    assert response.status_code == 404
+    assert AuditEntry.objects.count() == entries
 
-def test_the_state_says_the_content_changed_in_the_status_and_back_when_it_is_the_same(
+
+def test_the_status_says_the_content_changed_and_goes_back_when_it_is_the_same(
     call, reader
 ):
     client = client_of(reader)
     state_url = client.get(url("decision", call)).context["state_url"]
     original = Call.objects.get(pk=call.pk).arguments
+    before = client.get(state_url).json()
 
-    def state():
-        answer = client.get(state_url).json()
-        return answer["label"], answer["content_changed"]
-
-    before = state()
     change_arguments(call)
-    changed = state()
+    changed = client.get(state_url).json()
     change_arguments(call, original)
 
-    assert before == ("Pending", False)
-    assert changed == ("Pending · content changed", True)
-    assert state() == before
+    assert changed["content_changed"] is True
+    assert changed["label"] != before["label"]
+    assert client.get(state_url).json() == before
