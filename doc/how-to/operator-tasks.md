@@ -194,4 +194,4 @@ Limits:
 
 - A read of a call in the milliseconds when a run removes it can give a server error (the GET answer of the gate interface, and `refusal_of()` in `calls/arrivals.py`, read the call in more than one query). The next read answers as for an unknown call.
 - A call whose arrival read the rules before the cut and commits after a run can cite a removed version, because only the versions replaced after the cut stay. It needs one arrival open from before the cut until the run.
-- The content of the calls that stay is not touched: see [Empty the content fields](personal-data.md#empty-the-content-fields).
+- The content of the calls that stay is not touched. The command `empty_content` empties the content of finished calls and keeps the calls: see [Empty the content fields](personal-data.md#empty-the-content-fields).

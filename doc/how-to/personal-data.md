@@ -26,9 +26,19 @@ reststroke does not delete a user. Each foreign key to the user model is `PROTEC
 
 ## Empty the content fields
 
-The content fields are `Call.arguments` (set to null), `Call.requester_message`, `Call.justification`, `Call.evidence` and `Decision.reason`. The host empties them with the ORM. No status, constraint or audit entry depends on them (see "The content fields can be emptied" in [ADR-003](../adr/003-crossroads-storage.md)). A command of reststroke for this is planned (T6.27, #83).
+The content fields are `Call.arguments` (set to null), `Call.requester_message`, `Call.justification`, `Call.evidence` and the reason that a person wrote in `Decision.reason` (the stored code of a refusal by a rule, such as `refused_by_rule`, is not content and stays). The command `empty_content` empties them for the finished calls that are old enough. No status, constraint or audit entry depends on them (see "The content fields can be emptied" in [ADR-003](../adr/003-crossroads-storage.md)).
 
-Empty only the fields of a final call. A call is final when it is refused, expired, or forwarded with an outcome (`Call.outcome` is not empty): its row no longer changes. A pending or accepted call keeps its content, because:
+You set how long the content stays in whole days, 0 included, in the setting `RESTSTROKE_CONTENT_RETENTION_DAYS` ([Settings](../reference/settings.md#reststroke-content-retention-days)). It has no default, because the controller of the data chooses the duration, and a project that does not set it still starts. A run with the setting unset, or with a value that is not a whole number of days (a boolean, a text, a negative number, a number too large for a date), empties nothing and ends with an error that names the setting. The command takes no argument, so a scheduler runs it, for example every day with cron, as `purge_audit` ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records)):
+
+```sh
+python manage.py empty_content
+```
+
+The cut is the one of `purge_audit`: midnight (`TIME_ZONE`) that many days before the current day. A call is emptied when it is final (refused, expired, or forwarded with an outcome: `Call.outcome` is not empty), its last audit entry is from before the cut, and its deadline, if it has one, is not after the current time: until the deadline, the gate still gives the agent the reason of a refusal. The command sets the arguments to null, empties the three texts and the reason that a person wrote in each decision of the call (a decision by a rule keeps its code), and sets `Call.content_emptied_at`. The admin and the decision page then say that the content was emptied, so nobody reads an empty field as a call sent with no arguments. The command deletes no audit entry: the origin reference, who requested the call, who accepted or refused it, and when stay. It writes one line, `Emptied content: call: <n>, decision: <n>`; a run that fails writes the counts of the batches that committed, and the next run goes on.
+
+A refused call also keeps its content while its session has a pending call to the same server and tool, because the decision page of that call shows the earlier refusals of its session, server and tool with their reasons. A call that comes later in the same session, or that arrives during a run, shows the earlier refusals with an empty reason, because this rule protects only at the time of the run.
+
+A pending or accepted call keeps its content, because:
 
 - A decision computes the fingerprint again from the content (`reststroke.calls.decisions.decide()`), so an emptied pending call can no longer be accepted.
 - The forward computes it again too (`forward_call()` in `reststroke.calls.forwards`), so an emptied accepted call goes back to pending and can no longer be accepted.

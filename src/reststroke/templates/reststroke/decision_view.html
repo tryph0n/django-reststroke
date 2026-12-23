@@ -8,6 +8,9 @@
 {% if decision_view.tool_outside_list %}
 <p class="reststroke-alert"><strong>{% translate "Outside the tool list of the agent" %}</strong> {% translate "The tool list of the agent does not hold this tool." %}</p>
 {% endif %}
+{% if decision_view.content_emptied %}
+<p class="reststroke-alert"><strong>{% translate "Content emptied" %}</strong> {% translate "The content of this call was emptied. An empty text or no argument below does not mean that the agent sent none." %}</p>
+{% endif %}
 <ol class="reststroke-sections">
   {% if decision_view.approvals %}
   <li>
@@ -42,6 +45,8 @@
             {% endfor %}
           </tbody>
         </table>
+        {% elif decision_view.content_emptied %}
+        <p>{% translate "Emptied: the content was emptied, it was not sent empty." %}</p>
         {% else %}
         <p>{% translate "No argument." %}</p>
         {% endif %}

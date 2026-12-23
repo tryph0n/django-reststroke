@@ -1,6 +1,6 @@
 # Settings
 
-reststroke reads these settings from the settings of the Django project. Each one has a default, except `RESTSTROKE_AUDIT_RETENTION_DAYS`.
+reststroke reads these settings from the settings of the Django project. Each one has a default, except `RESTSTROKE_AUDIT_RETENTION_DAYS` and `RESTSTROKE_CONTENT_RETENTION_DAYS`.
 
 The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. A host that edits its settings file never reaches this, because the start check stops the project first.
 
@@ -15,6 +15,7 @@ The app checks the number settings and `RESTSTROKE_REFUSAL_SIGNAL` once, when th
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_DECISION_COUNTS` | `True` or `False` | `False` (off) | `reststroke.pages.team_counts` |
 | `RESTSTROKE_AUDIT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `purge_audit` removes nothing while it is unset | `reststroke.management.commands.purge_audit` |
+| `RESTSTROKE_CONTENT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `empty_content` empties nothing while it is unset | `reststroke.management.commands.empty_content` |
 
 ## `RESTSTROKE_GATE_KEY_HASHES`
 
@@ -71,3 +72,7 @@ In France, the staff must be told before you turn this on: *"Aucune information 
 ## `RESTSTROKE_AUDIT_RETENTION_DAYS`
 
 How long the audit keeps its records, in whole days, 0 included: `manage.py purge_audit` removes the records from before midnight (`TIME_ZONE`) that many days before the current day. It has no default, because the controller of the data chooses the duration. A project that does not set it still starts, because the start check does not read it: only a run of `purge_audit` does. A run with the setting unset, or with a boolean, a text, a negative number or a number too large for a date, removes nothing and ends with an error that names the setting. See [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records).
+
+## `RESTSTROKE_CONTENT_RETENTION_DAYS`
+
+How long a finished call keeps its content, in whole days, 0 included: `manage.py empty_content` empties the content of the finished calls that [the guide lists](../how-to/personal-data.md#empty-the-content-fields) (a call keeps its content while its deadline is ahead, or while its session has a pending call to the same server and tool) and whose last audit entry is from before midnight (`TIME_ZONE`) that many days before the current day. It has no default, because the controller of the data chooses the duration. A project that does not set it still starts, because the start check does not read it: only a run of `empty_content` does. A run with the setting unset, or with a boolean, a text, a negative number or a number too large for a date, empties nothing and ends with an error that names the setting. See [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields).

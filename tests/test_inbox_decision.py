@@ -30,6 +30,7 @@ from reststroke.calls.decisions import (
     decide,
 )
 from reststroke.calls.expiries import expire_calls
+from reststroke.content_emptying import empty_content
 from reststroke.models import (
     AuditEntry,
     Call,
@@ -371,6 +372,24 @@ def test_a_closed_call_shows_the_decision_that_closed_it(
         by = f"règle {Rule.objects.get().pk}, version 1"
     assert (closing.outcome, closing.by, closing.reason) == (outcome, by, reason)
     assert (closing.at is not None) is bool(outcome)
+
+
+def test_the_page_of_a_refused_call_says_that_its_emptied_reason_was_emptied(
+    known, tool, decider
+):
+    call = refused_by_another_person(known, tool, decider)
+    page = client_of(decider)
+
+    before = page.get(url("decision", call)).content.decode()
+    empty_content(0, now=timezone.now() + timedelta(days=2))
+    after = page.get(url("decision", call)).content.decode()
+
+    assert "Too late" in before
+    assert "Too late" not in after
+    assert (
+        '<p class="reststroke-reason">Vidé : le contenu a été vidé, '
+        "il n’a pas été envoyé vide.</p>"
+    ) in after
 
 
 def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_version_2(

@@ -156,6 +156,14 @@ class Call(_StatusModel):
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
+    # Empty until the command ``empty_content`` empties the content of the call
+    # (#83): its arguments, message, justification and evidence, and the reason
+    # that a person wrote in each of its decisions (a rule keeps its code). The mark tells a reader that an empty field was emptied,
+    # not sent empty. The fingerprint does not cover it: a call is emptied only
+    # when final, so no decision or forward computes the fingerprint again.
+    content_emptied_at = models.DateTimeField(
+        _("content emptied at"), null=True, blank=True
+    )
 
     transitions = CALL_TRANSITIONS
 

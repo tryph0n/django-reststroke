@@ -57,7 +57,7 @@
     {% endif %}
     {% if closing.reason is not None %}
     <h3>{% translate "Reason sent back to the agent" %}</h3>
-    <p class="reststroke-reason">{{ closing.reason|linebreaksbr }}</p>
+    <p class="reststroke-reason">{% if not closing.reason and decision_view.content_emptied %}{% translate "Emptied: the content was emptied, it was not sent empty." %}{% else %}{{ closing.reason|linebreaksbr }}{% endif %}</p>
     {% endif %}
     {% endif %}
     {% if next_call %}

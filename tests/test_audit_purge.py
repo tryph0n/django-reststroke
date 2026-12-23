@@ -14,10 +14,11 @@ from audit_purge_rows import (
 from django.apps import apps
 from django.core.management import CommandError, call_command
 
-from reststroke import audit_purge as audit
-from reststroke.audit_purge import _CITING, _PLAIN_MODELS, InvalidRetention, purge_audit
+from reststroke import retention
+from reststroke.audit_purge import _CITING, _PLAIN_MODELS, purge_audit
 from reststroke.models import AuditEntry, RuleVersion, ToolMarkEntry, ToolReview
 from reststroke.models.base import _AppendOnlyModel
+from reststroke.retention import InvalidRetention
 
 
 @pytest.mark.parametrize(
@@ -91,7 +92,7 @@ def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(
     settings.RESTSTROKE_AUDIT_RETENTION_DAYS = 0
     for _ in range(5):
         plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
-    monkeypatch.setattr(audit, "BATCH_SIZE", 2)
+    monkeypatch.setattr(retention, "BATCH_SIZE", 2)
     stop_on_second_batch(monkeypatch, after_deletes=True)
     out = StringIO()
     with pytest.raises(RuntimeError):

@@ -40,6 +40,7 @@ from reststroke.pages.decision_messages import (
     personal_rule_message,
 )
 from reststroke.pages.decision_view import (
+    EMPTIED_TEXT,
     RefusalForm,
     approval_state,
     approvals_text,
@@ -151,9 +152,12 @@ class DecisionInline(ShownNamesInline):
         """Return the label of the stored code of a refusal by a rule.
 
         The text that a person typed shows as written: it is their own words.
+        A blank reason on an emptied call says so: the command emptied it.
         """
         if decision.reason == REFUSED_BY_RULE:
             return _coded_label(decision.reason)
+        if not decision.reason and decision.call.content_emptied_at:
+            return EMPTIED_TEXT
         return decision.reason
 
     def _cited_rule(self, request: HttpRequest) -> Any:
@@ -192,8 +196,8 @@ class DecisionInline(ShownNamesInline):
         ]
 
     def get_queryset(self, request: HttpRequest) -> models.QuerySet:
-        """Load the person who decided with each decision: one query for all."""
-        return super().get_queryset(request).select_related("decided_by")
+        """Load the person who decided and the call with each decision: one query."""
+        return super().get_queryset(request).select_related("decided_by", "call")
 
     def has_view_permission(
         self, request: HttpRequest, obj: models.Model | None = None
@@ -415,7 +419,14 @@ class CallAdmin(_ReadOnlyAdmin):
         (_("Arguments"), {"fields": ("shown_arguments",)}),
         (
             _("Time and integrity"),
-            {"fields": ("created_at", "deadline", "fingerprint")},
+            {
+                "fields": (
+                    "created_at",
+                    "deadline",
+                    "fingerprint",
+                    "content_emptied_at",
+                )
+            },
         ),
     )
     readonly_fields = (
@@ -478,21 +489,29 @@ class CallAdmin(_ReadOnlyAdmin):
     @admin.display(description=Call._meta.get_field("requester_message").verbose_name)
     def shown_requester_message(self, call: Call) -> str:
         """Return the message of the requester, hidden characters shown."""
+        if call.content_emptied_at:
+            return EMPTIED_TEXT
         return "\n".join(show_lines(call.requester_message))
 
     @admin.display(description=Call._meta.get_field("justification").verbose_name)
     def shown_justification(self, call: Call) -> str:
         """Return the justification, hidden characters shown."""
+        if call.content_emptied_at:
+            return EMPTIED_TEXT
         return "\n".join(show_lines(call.justification))
 
     @admin.display(description=Call._meta.get_field("evidence").verbose_name)
     def shown_evidence(self, call: Call) -> str:
         """Return the evidence, hidden characters shown."""
+        if call.content_emptied_at:
+            return EMPTIED_TEXT
         return "\n".join(show_lines(call.evidence))
 
     @admin.display(description=Call._meta.get_field("arguments").verbose_name)
     def shown_arguments(self, call: Call) -> SafeString | str:
         """Return the arguments as indented JSON, hidden characters shown."""
+        if call.content_emptied_at:
+            return EMPTIED_TEXT
         if call.arguments is None:
             return ""
         text = json.dumps(call.arguments, indent=2, ensure_ascii=False, sort_keys=True)
