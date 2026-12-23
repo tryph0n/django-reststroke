@@ -40,6 +40,7 @@ def test_a_root_only_setup_holds_for_the_gate_fastmcp_and_uvicorn(
         'resource_url = "http://127.0.0.1:8100/mcp"\n'
         'requester_claim = "preferred_username"\n'
         'client_ids = ["agent-program"]\n'
+        "allow_plain_http = true\n"
     )
 
     with running_gate(

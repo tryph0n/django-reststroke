@@ -2,3 +2,7 @@
 .env
 __pycache__/
 doc/_build/
+
+# Files of docker/idp-https made at each start or run (certificates, secrets, log, config)
+docker/idp-https/certs/
+docker/idp-https/gate.run.toml

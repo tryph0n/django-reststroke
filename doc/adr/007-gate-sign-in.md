@@ -13,7 +13,7 @@
 - The list of requesters of the agent still applies ("The list of the agent").
 - A waiting call is bound to the agent key and to the pair `iss` and `sub` ("The handle").
 - The gate passes the token to no tool server and to no route of reststroke ("No token passed on").
-- This version runs on one machine, on plain HTTP; the production setup is #380 ("Plain HTTP, for one machine").
+- The gate refuses a plain `http` URL unless `allow_plain_http = true`, which is for one machine; the production setup is a how-to page ("Plain HTTP, for one machine").
 - The scopes that the gate publishes are a setting, `["openid"]` by default ("The scopes").
 
 Words of this ADR:
@@ -91,9 +91,9 @@ Before this ADR, the agent names the requester of each call, and no token proves
 
 ### Plain HTTP, for one machine
 
-- This version runs on one machine, on plain HTTP. Each `http` URL among `issuer`, `jwks_url` and `resource_url` writes one WARNING at start, and does not stop it.
-- The production setup (HTTPS, a deployment guide, client registration, a post-quantum key exchange) is #380 (T6.60, The sign-in mode in production).
-- Reason: MCP requires HTTPS for the authorization server, and plain HTTP is safe only when no other machine can read the link. A dev version on one machine has no public address.
+- The gate refuses at start an `http` URL among `issuer`, `jwks_url` and `resource_url`, unless the table `[sign_in]` sets `allow_plain_http = true` (a TOML boolean, false when missing). With the key, each `http` URL writes one WARNING at start.
+- The production setup (HTTPS, the settings of the authorization server, client registration, the hybrid key exchange, the end of an access) is in [Set up the sign-in mode for production](../how-to/sign-in-production.md).
+- Reason: MCP requires HTTPS for the authorization server, and plain HTTP is safe only when no other machine can read the link. The answer of `jwks_url` decides which tokens pass, so whoever changes it on the link can sign a token that the gate accepts; an `http` `resource_url` sends the token of the user in clear. A setup on one machine has no public address, so it sets the key.
 - `resource_url` must end with `/mcp` (#438), because the gate gives it as `resource` and a client refuses metadata whose `resource` differs from the URL that it used (RFC 9728). A gate that a proxy serves at another path cannot use the mode. A setting for the path can be added later without breaking any config.
 
 ### The scopes
@@ -119,7 +119,7 @@ Before this ADR, the agent names the requester of each call, and no token proves
 
 - Code: `src/reststroke/gate/config.py` (`SignInConfig`, `_sign_in`), `src/reststroke/gate/sign_in.py` (`SignInVerifier`, `signed_in`, `sign_in_provider`), `src/reststroke/gate/agent_key.py` (`http_middleware`), `src/reststroke/gate/server.py` (`GateMiddleware`, `reststroke_answer`), `src/reststroke/gate/handle.py` (`owner_digest`), `src/reststroke/calls/arrivals.py` (`requester_proven`).
 - Tests: `tests/gate/test_gate_sign_in.py` (each refused token, the failed fetch of the keys, the metadata), `tests/gate/test_gate_sign_in_identity.py` (the requester from the token, the handle bound to the user), `tests/test_gate_config.py` (the table, `scopes`, `resource_url`), `tests/test_requester_proof.py` (the proof on the call and the screens).
-- Runs: `scripts/demo_sign_in.sh` and the CI job "Demo sign-in mode" (a token with a user that has an account, one with a user that has none, and no token).
+- Runs: `scripts/demo_sign_in.sh` and the CI job "Demo sign-in mode" (a token with a user that has an account, one with a user that has none, and no token); `docker/idp-https/check.sh` and the CI job "Sign-in mode over HTTPS" (the gate with `https` URLs behind a TLS proxy, against Keycloak in production mode: the listed client, another client, no token, the metadata, and the keys of a server that the gate does not trust).
 - Issues: #368, #369, #370, #371, #372, #373, #374, #378, #380, #438.
 - Sources:
   - MCP 2025-11-25, Authorization: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization

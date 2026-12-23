@@ -15,6 +15,7 @@ getting-started/install
 :caption: How-to guides
 
 how-to/gate-and-agent
+how-to/sign-in-production
 how-to/add-a-tool
 how-to/add-a-rule-type
 how-to/decide-calls-in-the-inbox
