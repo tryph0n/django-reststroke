@@ -689,11 +689,11 @@ provides-extras = ["gate"]
 
 [package.metadata.requires-dev]
 demo = [
-    { name = "django-allauth", extras = ["mfa"], specifier = ">=65.23.2,<66" },
+    { name = "django-allauth", extras = ["mfa"], specifier = ">=65.23.3,<66" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9,<4" },
 ]
 dev = [
-    { name = "django-allauth", extras = ["mfa"], specifier = ">=65.23.2,<66" },
+    { name = "django-allauth", extras = ["mfa"], specifier = ">=65.23.3,<66" },
     { name = "hypothesis", specifier = ">=6.177.1" },
     { name = "prek", specifier = ">=0.5.10" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9,<4" },
