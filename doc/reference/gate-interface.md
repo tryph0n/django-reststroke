@@ -19,7 +19,7 @@ This page gives the routes that a gate calls, the shape of each request and answ
 | `POST calls/<id>/outcome/` | `reststroke:outcome` | the outcome of a call that the gate forwarded | 200 |
 | `POST tools/` | `reststroke:tools` | the tools that a tool server serves, on each `tools/list` | 200, `{}` |
 | `POST tools/refused/` | `reststroke:tools_refused` | the notice that reststroke refused the tool report of a server | 200, `{}` |
-| `POST agents/check/` | `reststroke:agent_check` | whether an agent key is the key of an active agent | 200 |
+| `POST agents/check/` | `reststroke:agent_check` | whether an agent key is the key of an active agent whose key has not ended | 200 |
 
 ## The arrival
 
@@ -85,7 +85,7 @@ reststroke checks in this order: the key of the gate, the media type, the JSON (
 
 `POST agents/check/` with the body `{"agent_key": "<key>"}`. The answer is 200:
 
-- `{"answer": "yes"}` for the key of an active agent;
+- `{"answer": "yes"}` for the key of an active agent whose key has not ended;
 - `{"answer": "no", "reason": "agent_disabled"}` for the key of a disabled agent;
 - `{"answer": "no", "reason": "agent_key_ended"}` for the key of an active agent whose end date (`Agent.key_end_date`) is before the day of the check. The day is the day of the check in `TIME_ZONE`, and the end date itself still passes. A disabled agent whose key has ended gets `agent_disabled`.
 
@@ -110,7 +110,7 @@ reststroke checks in this order: the key of the gate, the media type, the JSON (
 | `unknown_call` | 404 | no call has this identifier |
 | `outcome_not_open` | 409 | the call takes no outcome: it is not `forwarded`, it already has an outcome, or the delay after its forward has passed |
 
-A gate reads these statuses: it gives the agent `no` with `not_allowed` for `unknown_requester` with 422 (also with 400, so that an update of the two versions keeps the answer) and reads `unknown_agent` with 403 as an unknown key; how it reads the answer to a tool report is in [The tool report](../adr/004-gate-interface.md#the-tool-report). Update the gate with reststroke: a gate of an earlier version gives the agent `no_answer` for an unknown name, and `no` with `not_allowed` for a name outside the list, so a holder of an agent key could tell the names that exist.
+A gate reads these statuses: it gives the agent `no` with `not_allowed` for `unknown_requester` with 422 (also with 400, so that an update of the two versions keeps the answer) and reads `unknown_agent` with 403 as an unknown key; how it reads the answer to a tool report is in [The tool report](../adr/004-gate-interface.md#the-tool-report). Update the gate with reststroke: a gate of an earlier version gives the agent `no_answer` for an unknown name, and a 503 `no_answer` for a key past its end date (it does not read `agent_key_ended`), and `no` with `not_allowed` for a name outside the list, so a holder of an agent key could tell the names that exist.
 
 ## The codes that the agent gets
 
@@ -132,7 +132,7 @@ The gate answers a `tools/call` of the agent, and a come back with the tool `res
 - `no` with a code of the gate: `{"answer": "no", "error": "<code>"}`, with one more key, `field`, for `missing_field`.
 - `pending`: `{"answer": "pending", "handle": "<handle>", "deadline": "<deadline>", "next": "<text>"}`. `deadline` is the deadline that the handle holds, in ISO 8601 UTC ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate)). `next` tells the agent to call `reststroke-answer` with the handle before the deadline.
 
-In key mode, the gate refuses an HTTP request of the agent whose header holds no key of an active agent before it reads the request: see [The refusals of the gate in key mode](#the-refusals-of-the-gate-in-key-mode).
+In key mode, the gate refuses an HTTP request of the agent whose header holds no key of an active agent whose key has not ended before it reads the request: see [The refusals of the gate in key mode](#the-refusals-of-the-gate-in-key-mode).
 
 ## The refusals of the gate in key mode
 

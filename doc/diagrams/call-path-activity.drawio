@@ -509,8 +509,8 @@
         <mxCell id="d2" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Key known?" vertex="1">
           <mxGeometry height="80" width="140" x="230" y="670" as="geometry" />
         </mxCell>
-        <mxCell id="d3" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent active?" vertex="1">
-          <mxGeometry height="80" width="140" x="230" y="790" as="geometry" />
+        <mxCell id="d3" parent="1" style="rhombus;fillColor=#fff3cd;strokeColor=#7a5c00;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent active and key not ended?" vertex="1">
+          <mxGeometry height="100" width="140" x="230" y="780" as="geometry" />
         </mxCell>
         <mxCell id="r503" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets 503. No call reaches a tool" vertex="1">
           <mxGeometry height="72" width="160" x="20" y="554" as="geometry" />
@@ -518,8 +518,8 @@
         <mxCell id="r401" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets 401. No call reaches a tool" vertex="1">
           <mxGeometry height="72" width="160" x="20" y="674" as="geometry" />
         </mxCell>
-        <mxCell id="r403" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets 403 (agent_disabled). No call reaches a tool" vertex="1">
-          <mxGeometry height="72" width="160" x="20" y="794" as="geometry" />
+        <mxCell id="r403" parent="1" style="rounded=1;arcSize=40;fillColor=#f8d7da;strokeColor=#8b1a1a;whiteSpace=wrap;html=1;fontSize=14;spacingLeft=4;spacingRight=4;fontColor=#000000;strokeWidth=1.5;" value="Agent gets 403 (agent_disabled or agent_key_ended). No call reaches a tool" vertex="1">
+          <mxGeometry height="90" width="160" x="20" y="785" as="geometry" />
         </mxCell>
         <mxCell id="kl1" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=13;fontStyle=2;fontColor=#000000;" value="no" vertex="1">
           <mxGeometry height="20" width="30" x="190" y="565" as="geometry" />
