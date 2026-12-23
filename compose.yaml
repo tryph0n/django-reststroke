@@ -47,6 +47,7 @@ x-demo-image: &demo-image
 x-django-env: &django-env
   DJANGO_DEBUG:
   DJANGO_SECRET_KEY:
+  DEMO_ALLAUTH_SIGN_IN:
   POSTGRES_HOST: db
   POSTGRES_DB:
   POSTGRES_USER:
