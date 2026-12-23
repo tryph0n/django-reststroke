@@ -4,7 +4,8 @@
 # a reverse proxy with TLS, https URLs and no allow_plain_http, the test
 # authority trusted through SSL_CERT_FILE. It starts everything, runs the
 # cases, and removes the containers and the generated files at the end, also
-# when a step fails. Exit 0 only when each case passed and none was skipped.
+# when a step fails; a failure first prints the log of the gate and the one of
+# the proxy. Exit 0 only when each case passed and none was skipped.
 #
 # Needs docker with compose, curl, jq, openssl and uv (the extra "gate").
 #   COMPOSE_PROJECT_NAME  Compose project (default reststroke-idp-https)
@@ -23,6 +24,7 @@ total_cases=6
 passed=0
 gate_pid=""
 log=certs/gate.log
+body=certs/answer.body
 
 cleanup() {
     local status=$?
@@ -31,6 +33,11 @@ cleanup() {
     if ((status != 0)) && [ -f "$log" ]; then
         echo "The log of the gate:" >&2
         cat "$log" >&2
+    fi
+    # The proxy logs each request with its status, and the cause of a 502.
+    if ((status != 0)) && [ -n "$(docker compose --profile gate ps -a -q proxy)" ]; then
+        echo "The log of the proxy:" >&2
+        docker compose --profile gate logs --no-color proxy >&2
     fi
     ./down.sh
     exit "$status"
@@ -64,7 +71,9 @@ connect() {
 }
 
 # Starts the gate with the config of the run (the two ports of this run), with
-# the trust of the test authority when $1 is "trust", and waits until it answers.
+# the trust of the test authority when $1 is "trust", and waits until it answers
+# 200 through the proxy. Any answer is not enough: until the gate listens, the
+# proxy answers 502, and curl ends with 0 on it.
 start_gate() {
     sed -e "s|^port = .*|port = ${GATE_PORT}|" \
         -e "s|localhost:8443|localhost:${IDP_HTTPS_PORT}|" gate.toml > gate.run.toml
@@ -76,27 +85,42 @@ start_gate() {
             python -m reststroke.gate gate.run.toml > "$log" 2>&1 &
     fi
     gate_pid=$!
-    local deadline=$((SECONDS + timeout))
+    local deadline=$((SECONDS + timeout)) status=""
     until grep -q "gate starting" "$log"; do
         kill -0 "$gate_pid" 2>/dev/null || fail "the gate stopped at start"
         ((SECONDS < deadline)) || fail "the gate did not start within ${timeout} s"
         sleep 1
     done
-    until connect -o /dev/null https://gate.example/.well-known/oauth-protected-resource/mcp; do
-        ((SECONDS < deadline)) || fail "the proxy did not answer within ${timeout} s"
+    until status="$(connect -o /dev/null -w '%{http_code}' \
+        https://gate.example/.well-known/oauth-protected-resource/mcp)" && [ "$status" = 200 ]; do
+        kill -0 "$gate_pid" 2>/dev/null || fail "the gate stopped at start"
+        ((SECONDS < deadline)) ||
+            fail "the gate did not answer 200 through the proxy within ${timeout} s (last status: ${status})"
         sleep 1
     done
 }
 
-# Prints the HTTP status of an MCP initialize, with the token $1 (none: no header).
+# Prints the HTTP status of an MCP initialize, with the token $1 (none: no
+# header), and keeps the body of the answer in $body.
 initialize() {
     local auth=()
     [ -z "$1" ] || auth=(-H "Authorization: Bearer $1")
-    connect -o /dev/null -w '%{http_code}' "${auth[@]}" \
+    rm -f "$body"
+    connect -o "$body" -w '%{http_code}' "${auth[@]}" \
         -H 'Content-Type: application/json' \
         -H 'Accept: application/json, text/event-stream' \
         -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}' \
         https://gate.example/mcp
+}
+
+# Fails with the message $3 unless an MCP initialize with the token $1 gets the
+# status $2. The message adds the status that came and the start of the body,
+# so that a 502 of the proxy and a refusal of the gate read apart.
+expect_initialize() {
+    local status
+    status="$(initialize "$1")" || true
+    [ "$status" = "$2" ] ||
+        fail "$3 (status: ${status:-none}; body: $(head -c 300 "$body" 2>/dev/null | tr -s '\r\n' ' '))"
 }
 
 IDP_HTTPS_PORT="$IDP_HTTPS_PORT" TIMEOUT="$timeout" ./up.sh
@@ -114,10 +138,10 @@ other_token="$(./token.sh other-agent)"
 
 start_gate trust
 
-[ "$(initialize "$agent_token")" = 200 ] || fail "initialize with the token of the listed client is not 200"
+expect_initialize "$agent_token" 200 "initialize with the token of the listed client is not 200"
 pass "initialize with the token of the listed client: 200"
 
-[ "$(initialize "$other_token")" = 401 ] || fail "the token of the other client is not 401"
+expect_initialize "$other_token" 401 "the token of the other client is not 401"
 pass "the token of the other client: 401"
 
 headers="$(connect -D - -o /dev/null -H 'Content-Type: application/json' \
@@ -141,7 +165,7 @@ pass "the log holds the start line in sign-in mode and no plain_http warning"
 
 stop_gate
 start_gate no-trust
-[ "$(initialize "$agent_token")" = 401 ] || fail "without the trust of the test authority, the token is not 401"
+expect_initialize "$agent_token" 401 "without the trust of the test authority, the token is not 401"
 grep -q "^WARNING .* keys_fetch_failed " "$log" || fail "no keys_fetch_failed warning in the log"
 pass "without the trust of the test authority: 401 and the warning keys_fetch_failed"
 
