@@ -31,6 +31,7 @@ class Event(StrEnum):
     REMINDER_PASS_FAILED = "reminder_pass_failed"
     TARGET_FUNCTION_FAILED = "target_function_failed"
     TARGET_VERSION_UNREADABLE = "target_version_unreadable"
+    SIGN_IN_CHECK_FAILED = "sign_in_check_failed"
     TOOL_REPORT_REFUSED = "tool_report_refused"
     GATE_STARTING = "gate_starting"
     KEY_MISSING = "key_missing"
@@ -92,6 +93,7 @@ EVENTS: dict[Event, tuple[str, ...]] = {
         "error_type",
         "code",
     ),
+    Event.SIGN_IN_CHECK_FAILED: ("error_type", "code"),
     Event.TOOL_REPORT_REFUSED: ("server", "code"),
     Event.GATE_STARTING: ("host", "port", "mode"),
     Event.KEY_MISSING: (),

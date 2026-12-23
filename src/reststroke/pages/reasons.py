@@ -60,6 +60,7 @@ from reststroke.rules.evaluation import (
     SEVERAL_APPROVALS,
     TOOL_TO_REVIEW,
 )
+from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
 from reststroke.utils.codes import AGENT_DISABLED, AGENT_KEY_ENDED, DEADLINE_PASSED
 from reststroke.utils.declaration import (
@@ -117,6 +118,9 @@ REASON_LABELS = {
     ),
     OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
     OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
+    SIGN_IN_WAY_NOT_ALLOWED: _(
+        "The person signed in a way that the host does not allow to decide"
+    ),
     ALREADY_DECIDED: _("The call was already decided"),
     ALREADY_APPROVED: _("The person already accepted the call"),
     APPROVAL_RECORDED: _("An acceptance before the last one: the call keeps waiting"),

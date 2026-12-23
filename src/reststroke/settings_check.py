@@ -42,7 +42,8 @@ def check_settings() -> None:
     Raises:
         ImproperlyConfigured: A number setting is not an int in its range, or
             ``RESTSTROKE_REFUSAL_SIGNAL`` is set to something else than
-            ``True`` or ``False``. An unset setting passes.
+            ``True`` or ``False``, or a setting of the sign-in ways that may
+            decide is not a path or a list of paths. An unset setting passes.
     """
     for name in SECONDS_SETTINGS:
         if hasattr(settings, name):
@@ -59,3 +60,27 @@ def check_settings() -> None:
         flag = getattr(settings, name)
         if flag is not True and flag is not False:
             raise ImproperlyConfigured(f"{name} must be True or False, not {flag!r}.")
+    _check_sign_in_ways()
+
+
+def _check_sign_in_ways() -> None:
+    """Check the two settings that name the sign-in ways that may decide."""
+    name = "RESTSTROKE_DECIDING_BACKENDS"
+    if hasattr(settings, name):
+        backends = getattr(settings, name)
+        if (
+            not isinstance(backends, list | tuple | set | frozenset)
+            or not backends
+            or not all(isinstance(path, str) and path for path in backends)
+        ):
+            raise ImproperlyConfigured(
+                f"{name} must be a list of dotted backend paths with at least one "
+                f"path, not {backends!r}. An empty list would let nobody decide."
+            )
+    name = "RESTSTROKE_DECIDING_CHECK"
+    if hasattr(settings, name):
+        path = getattr(settings, name)
+        if not isinstance(path, str) or not path:
+            raise ImproperlyConfigured(
+                f"{name} must be the dotted path of a function, not {path!r}."
+            )

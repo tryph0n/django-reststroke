@@ -99,3 +99,30 @@ def test_a_wsgi_application_does_not_build_with_a_bad_value(tmp_path, line, fail
     assert (result.returncode != 0) == fails
     if fails:
         assert "ImproperlyConfigured" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "value",
+    [[], (), "backend.Path", "", [""], [1], None, 5],
+    ids=repr,
+)
+def test_the_backends_that_may_decide_are_a_non_empty_list_of_paths(settings, value):
+    settings.RESTSTROKE_DECIDING_BACKENDS = value
+
+    with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_DECIDING_BACKENDS"):
+        check_settings()
+
+
+@pytest.mark.parametrize("value", ["", None, 5, ["a.b"]], ids=repr)
+def test_the_check_of_the_sign_in_way_is_a_dotted_path(settings, value):
+    settings.RESTSTROKE_DECIDING_CHECK = value
+
+    with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_DECIDING_CHECK"):
+        check_settings()
+
+
+def test_the_settings_of_the_sign_in_ways_pass_with_good_values(settings):
+    settings.RESTSTROKE_DECIDING_BACKENDS = ("a.B", "c.D")
+    settings.RESTSTROKE_DECIDING_CHECK = "host.way_may_decide"
+
+    check_settings()

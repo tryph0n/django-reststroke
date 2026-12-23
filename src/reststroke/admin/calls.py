@@ -636,6 +636,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 reason,
                 fingerprint=request.POST.get("fingerprint", ""),
                 personal_rule=personal,
+                request=request,
             )
         except Call.DoesNotExist as gone:
             # The audit purge removed the call after the page read it (#559).
