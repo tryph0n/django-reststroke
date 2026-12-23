@@ -22,6 +22,7 @@ how-to/decide-calls-in-the-inbox
 how-to/langgraph-agent
 how-to/host-advice
 how-to/personal-data
+how-to/scheduled-jobs
 how-to/operator-tasks
 ```
 

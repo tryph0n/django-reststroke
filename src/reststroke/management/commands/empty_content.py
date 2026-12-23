@@ -14,8 +14,7 @@ for the cut and for the calls that keep their content.
 
 from reststroke.content_emptying import empty_content
 from reststroke.management.retention import RetentionCommand
-
-SETTING = "RESTSTROKE_CONTENT_RETENTION_DAYS"
+from reststroke.scheduled_jobs import CONTENT_RETENTION_SETTING
 
 
 class Command(RetentionCommand):
@@ -27,10 +26,14 @@ class Command(RetentionCommand):
         "days before today, and write the number emptied. The retention is the "
         "setting RESTSTROKE_CONTENT_RETENTION_DAYS, which has no default."
     )
-    setting = SETTING
+    setting = CONTENT_RETENTION_SETTING
     counts_title = "Emptied content"
     nothing_done = "emptied"
 
     def run(self, retention: object, counts: dict[str, int]) -> None:
         """Empty; ``counts`` gets the number of calls and of decisions."""
         empty_content(retention, counts=counts)
+
+    def total(self, counts: dict[str, int]) -> int:
+        """Return the calls emptied, not the decisions."""
+        return counts["call"]

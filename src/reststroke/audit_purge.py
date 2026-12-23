@@ -12,7 +12,9 @@ audit or an arrival needs them: the pending calls, the forwarded calls that wait
 for their outcome, each call with an entry at the cut or later (with all its
 entries and decisions), the version in force of each rule, each version
 replaced after the cut, each version that a kept record cites (by rule and
-number), and the last review of each tool.
+number), and the last review of each tool. It also removes the runs of the scheduled jobs
+(``ScheduledJobRun``) that started before the cut, except the last successful
+run of each job.
 
 Limit: a read of a call in the milliseconds when a run removes it can give a
 server error, because the call is gone between two queries of the read (the
@@ -38,6 +40,7 @@ from reststroke.models import (
     RuleActivation,
     RuleRemoval,
     RuleVersion,
+    ScheduledJobRun,
     TeamManagerEntry,
     ToolApprovalsEntry,
     ToolMarkEntry,
@@ -103,6 +106,24 @@ def _old_reviews(cut: datetime) -> QuerySet:
     )
     return ToolReview.objects.filter(created_at__lt=cut).filter(
         Q(tool__isnull=True) | Exists(later)
+    )
+
+
+def _old_runs(cut: datetime) -> QuerySet:
+    """Return the runs that started before the cut, except the last successful run of each job.
+
+    The warning of a late job (#52) reads that run, so it stays: a retention of
+    0 days would else remove it each night.
+    """
+    last_success = (
+        ScheduledJobRun.objects.filter(
+            job=OuterRef("job"), result=ScheduledJobRun.RunResult.SUCCEEDED
+        )
+        .order_by("-started_at", "-pk")
+        .values("pk")[:1]
+    )
+    return ScheduledJobRun.objects.filter(started_at__lt=cut).exclude(
+        pk__in=Subquery(last_success)
     )
 
 
@@ -204,4 +225,5 @@ def purge_audit(
     _remove(_old_reviews(cut), counts)
     # The versions go last: the removal of the records above frees some.
     _remove(_old_versions(cut), counts)
+    _remove(_old_runs(cut), counts)
     return counts

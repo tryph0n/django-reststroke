@@ -7,9 +7,8 @@ It expires the pending calls past their deadline (each sends the signal
 delay. Then it sends one reminder (the signal ``call_deadline_near``) for each
 pending call near its deadline: when half of its waiting time has passed, or,
 when ``RESTSTROKE_REMINDER_SECONDS`` is set, when the time left is at most this
-value (0 sends none). A host runs it every minute from cron: see the
-page "Install in your project" of the documentation
-(doc/getting-started/install.md).
+value (0 sends none). A host runs it on a schedule: see the page "Run the
+scheduled jobs" of the documentation (doc/how-to/scheduled-jobs.md).
 """
 
 import logging
@@ -18,6 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from reststroke.calls.expiries import expire_calls, send_reminders
 from reststroke.calls.outcomes import give_unknown_outcomes
+from reststroke.scheduled_runs import recorded_run
 from reststroke.utils.log_fields import (
     Event,
     log_fields,
@@ -38,6 +38,11 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args: object, **options: object) -> None:
+        """Record the run and do the passes (see ``_passes()``)."""
+        with recorded_run(self):
+            self._passes()
+
+    def _passes(self) -> None:
         """Do the three passes, then write one summary line with numbers only.
 
         The reminder pass runs last and holds back no expiry and no outcome: an

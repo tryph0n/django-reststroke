@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:58+0000\n"
+"POT-Creation-Date: 2026-12-23 03:01+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -137,6 +137,9 @@ msgstr "version en vigueur"
 
 msgid "rule"
 msgstr "règle"
+
+msgid "running, or stopped before its end"
+msgstr "en cours, ou arrêté avant sa fin"
 
 #, python-format
 msgid "Change history: %s"
@@ -870,6 +873,36 @@ msgstr "Une règle personnelle n’a pas d’argument."
 msgid "A personal rule has no daily budget."
 msgstr "Une règle personnelle n’a pas de budget quotidien."
 
+msgid "succeeded"
+msgstr "réussi"
+
+msgid "failed"
+msgstr "échoué"
+
+msgid "job"
+msgstr "tâche"
+
+msgid "start"
+msgstr "début"
+
+msgid "end"
+msgstr "fin"
+
+msgid "result"
+msgstr "résultat"
+
+msgid "removed or emptied"
+msgstr "supprimés ou vidés"
+
+msgid "error"
+msgstr "erreur"
+
+msgid "scheduled job run"
+msgstr "passage d’une tâche planifiée"
+
+msgid "scheduled job runs"
+msgstr "passages des tâches planifiées"
+
 msgid "what to check"
 msgstr "à vérifier"
 
@@ -1492,6 +1525,19 @@ msgstr ""
 "qu’après l’activation par une seconde personne ; d’ici là, vos appels "
 "attendent une décision. Ne la cochez que si vous acceptez chaque appel "
 "suivant sans le lire."
+
+#, python-format
+msgid "The scheduled job %(command)s has had no successful run since %(time)s."
+msgstr ""
+"La tâche planifiée %(command)s n’a eu aucun passage réussi depuis le "
+"%(time)s."
+
+#, python-format
+msgid "The scheduled job %(command)s has had no successful run yet."
+msgstr "La tâche planifiée %(command)s n’a encore eu aucun passage réussi."
+
+msgid "See its runs"
+msgstr "Voir ses passages"
 
 #, python-format
 msgid ""

@@ -177,16 +177,11 @@ The cut is midnight (`TIME_ZONE`) that many days before the current day, so a ru
 - A call goes, with its audit entries and its decisions, when it is final (accepted and never sent, refused, expired, or forwarded with an outcome) and its last audit entry is from before the cut. A pending call, a forwarded call with no outcome and a call with an entry at the cut or later stay with all their entries and decisions.
 - The version in force of each rule, each version replaced after the cut and each version that a kept record cites stay, also when older than the cut. A version that only a removed call cited goes in the same run.
 - The last review of each tool stays.
+- A run of a scheduled job that started before the cut goes (the history of [Run the scheduled jobs](scheduled-jobs.md#the-history-of-the-runs)), except the last successful run of each job, because the late warning reads it.
 
-Output, one line, with the number removed for each model (a Django model name, in the order of the run): `Removed records: auditentry: <a>, decision: <b>, call: <c>, toolmarkentry: <n>, toolapprovalsentry: <n>, ruleactivation: <n>, ruleremoval: <n>, decisionrightentry: <n>, groupmembershipentry: <n>, personstatusentry: <n>, teammanagerentry: <n>, agentstateentry: <n>, toolreview: <n>, ruleversion: <n>`. A run removes the rows in batches of 500, one transaction for each batch. A run that fails writes the counts of the batches that committed only, and the next run goes on where it stopped. Two runs at the same time end with no error and remove each row once.
+Output, one line, with the number removed for each model (a Django model name, in the order of the run): `Removed records: auditentry: <a>, decision: <b>, call: <c>, toolmarkentry: <n>, toolapprovalsentry: <n>, ruleactivation: <n>, ruleremoval: <n>, decisionrightentry: <n>, groupmembershipentry: <n>, personstatusentry: <n>, teammanagerentry: <n>, agentstateentry: <n>, toolreview: <n>, ruleversion: <n>, scheduledjobrun: <n>`. A run removes the rows in batches of 500, one transaction for each batch. A run that fails writes the counts of the batches that committed only, and the next run goes on where it stopped. Two runs at the same time end with no error and remove each row once.
 
-On a host, cron runs the command, for example every day at 03:00. Add this line with `crontab -e`, with your paths:
-
-```
-0 3 * * * cd /path/to/django-reststroke && /path/to/uv run --locked --env-file .env python demo/manage.py purge_audit >> /path/to/purge_audit.log 2>&1
-```
-
-In another project, use its `manage.py` and its environment file, as for the line of `expire_calls` ([Install in your project](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute)).
+A host runs the command on a schedule: [Run the scheduled jobs](scheduled-jobs.md) gives its advised frequency and an example for cron.
 
 What the persons who decide see: the pages no longer show or count a removed call, for example among the earlier refusals of a session or in the decision counts of a team, so choose the setting with this in mind. A person who decides a call that a run removed gets the page "not found", as for a call that does not exist. An agent that sends again an accepted call that the run removed gets `unknown_call`.
 

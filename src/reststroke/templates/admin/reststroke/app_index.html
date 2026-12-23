@@ -1,0 +1,4 @@
+{% extends "admin/app_index.html" %}
+{% load reststroke_admin %}
+
+{% block messages %}{{ block.super }}{% late_job_warnings %}{% endblock %}

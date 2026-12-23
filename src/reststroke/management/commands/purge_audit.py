@@ -11,15 +11,15 @@ the setting. The command takes no argument. The command writes one line,
 (``auditentry``, ``decision``, ``call``, ``toolmarkentry``,
 ``toolapprovalsentry``, ``ruleactivation``, ``ruleremoval``,
 ``decisionrightentry``, ``groupmembershipentry``, ``personstatusentry``,
-``teammanagerentry``, ``agentstateentry``, ``toolreview``, ``ruleversion``). A
+``teammanagerentry``, ``agentstateentry``, ``toolreview``, ``ruleversion``,
+``scheduledjobrun``, the model of the history of the runs). A
 run that fails writes the counts of the batches that committed only. See
 ``reststroke.audit_purge`` for the cut and for the records that stay.
 """
 
 from reststroke.audit_purge import purge_audit
 from reststroke.management.retention import RetentionCommand
-
-SETTING = "RESTSTROKE_AUDIT_RETENTION_DAYS"
+from reststroke.scheduled_jobs import AUDIT_RETENTION_SETTING
 
 
 class Command(RetentionCommand):
@@ -31,7 +31,7 @@ class Command(RetentionCommand):
         "The retention is the setting RESTSTROKE_AUDIT_RETENTION_DAYS, which "
         "has no default."
     )
-    setting = SETTING
+    setting = AUDIT_RETENTION_SETTING
     counts_title = "Removed records"
     nothing_done = "removed"
 

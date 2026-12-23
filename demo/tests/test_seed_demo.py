@@ -81,6 +81,7 @@ MANAGER_PERMISSIONS = [
     "reststroke.view_auditentry",
     "reststroke.view_call",
     "reststroke.view_rule",
+    "reststroke.view_scheduledjobrun",
     "reststroke.view_tool",
 ]
 EXPECTED = {

@@ -93,7 +93,7 @@ In your Django project:
 4. Create the tables: `python manage.py migrate`.
 5. Make the key of the gate with `python manage.py new_gate_key gate.key`, and add the hash that it prints to the setting `RESTSTROKE_GATE_KEY_HASHES`.
 
-Then follow [Install in your project](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html) for the other steps, the cron line of `expire_calls` included, and [Run the gate and add an agent](https://django-reststroke.readthedocs.io/en/latest/how-to/gate-and-agent.html).
+Then follow [Install in your project](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html) for the other steps, the [cron line of `expire_calls`](https://django-reststroke.readthedocs.io/en/latest/how-to/scheduled-jobs.html) included, and [Run the gate and add an agent](https://django-reststroke.readthedocs.io/en/latest/how-to/gate-and-agent.html).
 
 ## Links
 

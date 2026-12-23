@@ -83,7 +83,8 @@ def test_the_command_writes_the_count_of_each_model(world, settings):
     assert line.startswith("Removed records: ")
     assert "toolmarkentry: 2" in line
     assert "ruleversion: 0" in line
-    assert len(line.split(", ")) == len(PLAIN) + 5
+    assert "scheduledjobrun: 0" in line
+    assert len(line.split(", ")) == len(PLAIN) + 6
 
 
 def test_a_run_that_fails_after_a_batch_writes_the_count_so_far(

@@ -1,0 +1,3 @@
+{% load i18n %}{% if jobs %}<ul class="messagelist">
+{% for job in jobs %}<li class="warning">{% if job.last_success %}{% blocktranslate with command=job.command time=job.last_success %}The scheduled job {{ command }} has had no successful run since {{ time }}.{% endblocktranslate %}{% else %}{% blocktranslate with command=job.command %}The scheduled job {{ command }} has had no successful run yet.{% endblocktranslate %}{% endif %} <a href="{{ history_url }}?job={{ job.command|urlencode }}">{% translate "See its runs" %}</a></li>
+{% endfor %}</ul>{% endif %}
