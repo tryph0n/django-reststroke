@@ -16,15 +16,13 @@ run that fails writes the counts of the batches that committed only. See
 ``reststroke.audit_purge`` for the cut and for the records that stay.
 """
 
-from django.conf import settings
-from django.core.management.base import BaseCommand, CommandError
-
-from reststroke.audit_purge import InvalidRetention, purge_audit
+from reststroke.audit_purge import purge_audit
+from reststroke.management.retention import RetentionCommand
 
 SETTING = "RESTSTROKE_AUDIT_RETENTION_DAYS"
 
 
-class Command(BaseCommand):
+class Command(RetentionCommand):
     """Remove the audit records older than the retention that the host sets."""
 
     help = (
@@ -33,24 +31,10 @@ class Command(BaseCommand):
         "The retention is the setting RESTSTROKE_AUDIT_RETENTION_DAYS, which "
         "has no default."
     )
+    setting = SETTING
+    counts_title = "Removed records"
+    nothing_done = "removed"
 
-    def handle(self, *args: object, **options: object) -> None:
-        """Purge, then write one line: the number removed for each model."""
-        if not hasattr(settings, SETTING):
-            raise CommandError(f"{SETTING} is required: nothing was removed.")
-        retention = getattr(settings, SETTING)
-        counts: dict[str, int] = {}
-        try:
-            purge_audit(retention, counts=counts)
-        except InvalidRetention as error:
-            raise CommandError(f"{SETTING}: {error} Nothing was removed.") from error
-        finally:
-            if counts:
-                self._write_counts(counts)
-
-    def _write_counts(self, counts: dict[str, int]) -> None:
-        """Write the one line of counts, also when a run stops after some batches."""
-        self.stdout.write(
-            "Removed records: "
-            + ", ".join(f"{name}: {count}" for name, count in counts.items())
-        )
+    def run(self, retention: object, counts: dict[str, int]) -> None:
+        """Purge; ``counts`` gets the number removed for each model."""
+        purge_audit(retention, counts=counts)
