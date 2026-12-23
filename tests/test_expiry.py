@@ -107,9 +107,11 @@ def test_the_cron_line_loads_the_app_and_keeps_the_output(known, settings, tmp_p
     project = tmp_path / "project"
     project.mkdir()
     (project / "manage.py").write_text(
+        "import os\n"
         "import sys\n"
         "from django.core.management import execute_from_command_line\n"
         f"sys.path.insert(0, {str(ROOT / 'tests')!r})\n"
+        "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'testproject.settings')\n"
         "execute_from_command_line(sys.argv)\n"
     )
     command = cron_line()
@@ -122,16 +124,15 @@ def test_the_cron_line_loads_the_app_and_keeps_the_output(known, settings, tmp_p
         assert placeholder in command
         command = command.replace(placeholder, value)
     # The environment that cron gives (crontab(5)): no variable of the app.
-    # The folder "project" stands for the project of a host, with its own
-    # manage.py; UV_PROJECT gives uv the environment of the tests, and
-    # UV_NO_SYNC and the uv variables of this run leave its packages as they
-    # are.
+    # The folder "project" stands for the project of a host, whose own
+    # manage.py sets the settings module; UV_PROJECT gives uv the environment of
+    # the tests, and UV_NO_SYNC and the uv variables of this run leave its
+    # packages as they are.
     environment = {
         "HOME": os.environ["HOME"],
         "LOGNAME": os.environ.get("LOGNAME", ""),
         "PATH": "/usr/bin:/bin",
         "SHELL": "/bin/sh",
-        "DJANGO_SETTINGS_MODULE": "testproject.settings",
         "UV_PROJECT": str(ROOT),
         **{name: value for name, value in os.environ.items() if name.startswith("UV")},
         "UV_NO_SYNC": "1",
