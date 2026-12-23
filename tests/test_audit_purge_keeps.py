@@ -16,6 +16,7 @@ from audit_purge_rows import (
 from race_threads import start_threads
 
 from reststroke import audit_purge as audit
+from reststroke import retention
 from reststroke.audit_purge import purge_audit
 from reststroke.models import (
     AuditEntry,
@@ -169,7 +170,7 @@ def test_a_run_does_not_wait_for_rows_that_another_run_holds(
     old = MIDNIGHT - timedelta(days=500)
     for _ in range(12):
         plain_row("toolmarkentry", old, world)
-    monkeypatch.setattr(audit, "BATCH_SIZE", 2)
+    monkeypatch.setattr(retention, "BATCH_SIZE", 2)
     holding = threading.Event()
     go_on = threading.Event()
     released = []
@@ -200,10 +201,10 @@ def test_a_run_stopped_between_two_batches_is_continued_by_the_next(world, monke
     old = MIDNIGHT - timedelta(days=500)
     for _ in range(5):
         plain_row("toolmarkentry", old, world)
-    monkeypatch.setattr(audit, "BATCH_SIZE", 2)
-    real = stop_on_second_batch(monkeypatch)
+    monkeypatch.setattr(retention, "BATCH_SIZE", 2)
+    stop_on_second_batch(monkeypatch)
     with pytest.raises(RuntimeError):
         purge_audit(0, now=NOW)
     assert len(pks(ToolMarkEntry)) == 3
-    monkeypatch.setattr(audit, "_allow_purge", real)
+    monkeypatch.undo()
     assert purge_audit(0, now=NOW)["toolmarkentry"] == 3

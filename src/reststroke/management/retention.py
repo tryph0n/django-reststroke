@@ -8,7 +8,7 @@ of the batches that committed. This class holds that shared part.
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from reststroke.audit_purge import InvalidRetention
+from reststroke.retention import InvalidRetention
 
 
 class RetentionCommand(BaseCommand):

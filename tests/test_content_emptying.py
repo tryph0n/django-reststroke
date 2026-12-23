@@ -1,7 +1,5 @@
 import threading
-from contextlib import contextmanager
 from io import StringIO
-from types import SimpleNamespace
 
 import pytest
 from audit_purge_rows import (
@@ -13,15 +11,16 @@ from audit_purge_rows import (
     entry,
     old_call,
     pks,
+    stop_on_second_batch,
 )
 from django.core.management import CommandError, call_command
 from django.db import transaction
 from race_threads import start_threads
 
-from reststroke import content_emptying as emptying
-from reststroke.audit_purge import InvalidRetention
+from reststroke import retention as shared
 from reststroke.content_emptying import empty_content
 from reststroke.models import AgentSession, AuditEntry, Call, Decision
+from reststroke.retention import InvalidRetention
 from reststroke.statuses import CallStatus
 
 
@@ -209,28 +208,13 @@ def test_the_command_empties_and_writes_the_counts(world, settings):
     assert Call.objects.get().content_emptied_at is not None
 
 
-def stop_on_second_batch(monkeypatch):
-    """Make the second batch of a run raise after its updates, so that it rolls back."""
-    opened = []
-
-    @contextmanager
-    def atomic():
-        opened.append(1)
-        with transaction.atomic():
-            yield
-            if len(opened) == 2:
-                raise RuntimeError("stopped")
-
-    monkeypatch.setattr(emptying, "transaction", SimpleNamespace(atomic=atomic))
-
-
 def test_a_run_that_stops_part_way_marks_no_call_that_keeps_its_content(
     world, monkeypatch
 ):
     for _ in range(3):
         filled(world, CallStatus.REFUSED)
-    monkeypatch.setattr(emptying, "BATCH_SIZE", 1)
-    stop_on_second_batch(monkeypatch)
+    monkeypatch.setattr(shared, "BATCH_SIZE", 1)
+    stop_on_second_batch(monkeypatch, after_deletes=True)
     counts = {}
     with pytest.raises(RuntimeError):
         empty_content(0, now=NOW, counts=counts)

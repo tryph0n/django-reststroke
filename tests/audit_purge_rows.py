@@ -9,6 +9,7 @@ from django.contrib.auth.models import Group
 from tools import person, search_tool
 
 from reststroke import audit_purge as audit
+from reststroke import retention
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -185,27 +186,30 @@ def old_call(world, status, outcome="", last=OLD):
 
 
 def stop_on_second_batch(monkeypatch, after_deletes=False):
-    """Make the second batch of a run raise; return the real ``_allow_purge``.
+    """Make the second batch of a run raise, whatever the run (purge or emptying).
 
-    The error comes before the deletes of the batch, or after them with
-    ``after_deletes``, so that the batch rolls back with its deletes done.
+    The error comes before the work of the batch, or after it with
+    ``after_deletes``, so that the batch rolls back with its work done. Call
+    ``monkeypatch.undo()`` to let the next run go on.
     """
-    real = audit._allow_purge
-    opened = []
+    real = retention.in_locked_batches
 
-    @contextmanager
-    def stand_in():
-        opened.append(1)
-        stop = len(opened) == 2
-        if stop and not after_deletes:
-            raise RuntimeError("stopped")
-        with real():
-            yield
-        if stop:
-            raise RuntimeError("stopped")
+    def staged(candidates, handle):
+        handled = []
 
-    monkeypatch.setattr(audit, "_allow_purge", stand_in)
-    return real
+        def counted(pks):
+            handled.append(1)
+            stop = len(handled) == 2
+            if stop and not after_deletes:
+                raise RuntimeError("stopped")
+            result = handle(pks)
+            if stop:
+                raise RuntimeError("stopped")
+            return result
+
+        return real(candidates, counted)
+
+    monkeypatch.setattr(retention, "in_locked_batches", staged)
 
 
 def hold_after_first_batch(monkeypatch):

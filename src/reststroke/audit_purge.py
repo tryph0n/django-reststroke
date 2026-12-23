@@ -20,12 +20,12 @@ GET answer of the gate interface, ``views.py``, and ``refusal_of()`` in
 ``calls/arrivals.py``); the next read answers as for an unknown call.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 
-from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.utils import timezone
 
+from reststroke import retention
 from reststroke.models import (
     AgentStateEntry,
     AuditEntry,
@@ -44,11 +44,9 @@ from reststroke.models import (
     ToolReview,
 )
 from reststroke.models.base import _allow_purge
+from reststroke.retention import cut_for, with_entries_all_before
 from reststroke.statuses import CallStatus
 from reststroke.tools.reviews import reviews_after
-from reststroke.utils.days import day_of, midnight_of
-
-BATCH_SIZE = 500
 
 # The models with no keep rule: each record before the cut goes.
 _PLAIN_MODELS = (
@@ -73,36 +71,6 @@ _CITING = (
     (Call, "level_rule", "level_rule_version"),
     (Call, "approvals_rule", "approvals_rule_version"),
 )
-
-
-class InvalidRetention(ValueError):
-    """Raised when the retention is not a whole number of days that a date holds."""
-
-
-def cut_for(retention_days: object, now: datetime) -> datetime:
-    """Return the cut: midnight, ``retention_days`` days before the day of ``now``.
-
-    Args:
-        retention_days: A whole number of days, 0 included. A boolean, a text,
-            a negative number or a number too large for a date is refused.
-        now: The current time.
-
-    Returns:
-        The aware time before which a record is old.
-
-    Raises:
-        InvalidRetention: When the retention is not valid.
-    """
-    if isinstance(retention_days, bool) or not isinstance(retention_days, int):
-        raise InvalidRetention("The retention must be a whole number of days.")
-    if retention_days < 0:
-        raise InvalidRetention("The retention cannot be negative.")
-    try:
-        cut = midnight_of(day_of(now) - timedelta(days=retention_days))
-        cut.astimezone(UTC)
-    except OverflowError as error:
-        raise InvalidRetention("The retention is too large for a date.") from error
-    return cut
 
 
 def _old_versions(cut: datetime) -> QuerySet:
@@ -147,54 +115,42 @@ def _old_calls(cut: datetime) -> QuerySet:
     read them. A call with no entry stays too, so the cut has no entry to
     compare with.
     """
-    entries = AuditEntry.objects.filter(call=OuterRef("pk"))
     ended_or_accepted = Q(
         status__in=(CallStatus.REFUSED, CallStatus.EXPIRED, CallStatus.ACCEPTED)
     )
     with_outcome = Q(status=CallStatus.FORWARDED) & ~Q(outcome="")
-    return Call.objects.filter(ended_or_accepted | with_outcome).filter(
-        Exists(entries), ~Exists(entries.filter(created_at__gte=cut))
+    return with_entries_all_before(
+        Call.objects.filter(ended_or_accepted | with_outcome), cut
     )
 
 
 def _remove_calls(cut: datetime, counts: dict[str, int]) -> None:
     """Delete the old calls with their entries and decisions, one transaction each batch.
 
-    A batch locks its calls and skips the calls that another transaction holds
-    (a decision, a send, the refusal of the open calls of an agent, another
-    run). It then reads the calls again under the lock, because a write that
-    committed in between can have added an entry after the cut: such a call
-    stays. A write that waits for the lock of a removed call finds no call.
-    The entries and the decisions go before the call, because they cite it.
-    A run that stops between two batches leaves no call without its entries.
+    The batches lock their calls and read them again under the lock (see
+    ``retention.in_locked_batches()``): a call that a decision, a send, the refusal of the
+    open calls of an agent or another run holds is skipped, and a call that got
+    an entry after the cut stays. A write that waits for the lock of a removed
+    call finds no call. The entries and the decisions go before the call,
+    because they cite it. A run that stops between two batches leaves no call
+    without its entries.
 
     ``counts`` gets the number removed, by model name, after each batch that
     committed: a batch that fails adds nothing.
     """
     for model in (AuditEntry, Decision, Call):
         counts[model._meta.model_name] = 0
-    old = _old_calls(cut)
-    left_out: set[int] = set()
-    while True:
-        with transaction.atomic():
-            locked = list(
-                old.exclude(pk__in=left_out)
-                .select_for_update(skip_locked=True)
-                .order_by("pk")
-                .values_list("pk", flat=True)[:BATCH_SIZE]
-            )
-            if not locked:
-                return
-            pks = list(old.filter(pk__in=locked).values_list("pk", flat=True))
-            left_out.update(set(locked) - set(pks))
-            with _allow_purge():
-                removed = {
-                    model._meta.model_name: model.objects.filter(call__in=pks).delete()[
-                        0
-                    ]
-                    for model in (AuditEntry, Decision)
-                }
-                removed["call"] = Call.objects.filter(pk__in=pks).delete()[0]
+
+    def delete(pks: list[int]) -> dict[str, int]:
+        with _allow_purge():
+            removed = {
+                model._meta.model_name: model.objects.filter(call__in=pks).delete()[0]
+                for model in (AuditEntry, Decision)
+            }
+            removed["call"] = Call.objects.filter(pk__in=pks).delete()[0]
+        return removed
+
+    for removed in retention.in_locked_batches(_old_calls(cut), delete):
         for name, count in removed.items():
             counts[name] += count
 
@@ -211,17 +167,12 @@ def _remove(queryset: QuerySet, counts: dict[str, int]) -> None:
     """
     name = queryset.model._meta.model_name
     counts[name] = 0
-    while True:
-        with transaction.atomic():
-            batch = list(
-                queryset.select_for_update(skip_locked=True)
-                .order_by("pk")
-                .values_list("pk", flat=True)[:BATCH_SIZE]
-            )
-            if not batch:
-                return
-            with _allow_purge():
-                removed = queryset.model.objects.filter(pk__in=batch).delete()[0]
+
+    def delete(pks: list[int]) -> int:
+        with _allow_purge():
+            return queryset.model.objects.filter(pk__in=pks).delete()[0]
+
+    for removed in retention.in_locked_batches(queryset, delete):
         counts[name] += removed
 
 

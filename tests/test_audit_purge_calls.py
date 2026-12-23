@@ -16,6 +16,7 @@ from django.db import transaction
 from race_threads import a_connection_waits_for_a_lock, start_threads
 
 from reststroke import audit_purge as audit
+from reststroke import retention
 from reststroke.audit_purge import purge_audit
 from reststroke.models import Agent, AuditEntry, Call, Decision
 from reststroke.statuses import CallStatus
@@ -66,8 +67,8 @@ def test_a_failed_batch_adds_nothing_to_the_counts_and_the_next_run_goes_on(
 ):
     for _ in range(3):
         old_call(world, CallStatus.REFUSED)
-    monkeypatch.setattr(audit, "BATCH_SIZE", 1)
-    real = stop_on_second_batch(monkeypatch, after_deletes=True)
+    monkeypatch.setattr(retention, "BATCH_SIZE", 1)
+    stop_on_second_batch(monkeypatch, after_deletes=True)
     counts = {}
     with pytest.raises(RuntimeError):
         purge_audit(0, now=NOW, counts=counts)
@@ -76,7 +77,7 @@ def test_a_failed_batch_adds_nothing_to_the_counts_and_the_next_run_goes_on(
     assert len(left) == 2
     assert {e.call_id for e in AuditEntry.objects.all()} == left
     assert {d.call_id for d in Decision.objects.all()} == left
-    monkeypatch.setattr(audit, "_allow_purge", real)
+    monkeypatch.undo()
     assert purge_audit(0, now=NOW)["call"] == 2
     assert pks(Call) == set()
 
@@ -86,7 +87,7 @@ def test_a_run_does_not_wait_for_calls_that_another_run_holds(
 ):
     for _ in range(12):
         old_call(world, CallStatus.REFUSED)
-    monkeypatch.setattr(audit, "BATCH_SIZE", 2)
+    monkeypatch.setattr(retention, "BATCH_SIZE", 2)
     holding, go_on = threading.Event(), threading.Event()
     released = []
     real = audit._allow_purge
