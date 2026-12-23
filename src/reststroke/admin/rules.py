@@ -11,7 +11,7 @@ from django.core.validators import MaxValueValidator
 from django.db.models import BigIntegerField, Case, QuerySet, When
 from django.db.models.fields.related import ForeignKey
 from django.db.models.functions import Cast
-from django.forms import ModelChoiceField
+from django.forms import ModelChoiceField, ModelForm
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
@@ -298,6 +298,21 @@ def _waiting_formfield(name: str) -> forms.Field:
     return field
 
 
+def _day_help_texts(*prefixes: str) -> dict[str, Any]:
+    """Return the help text of each field of a day under each prefix, with the zone.
+
+    A row that the admin shows read-only takes its help text from ``help_texts``
+    of the form, else from the model field of that name, and a name that is not
+    a model field gets none. So each read-only row of a day names the time zone
+    of the project through this dict, as the inputs of the waiting text do.
+    """
+    return {
+        f"{prefix}{name}": with_zone_name(RuleText._meta.get_field(name).help_text)
+        for prefix in prefixes
+        for name in _DAY_FIELDS
+    }
+
+
 # One declared field for each field of the text, named with the prefix.
 _RuleForm = type(
     "_RuleForm",
@@ -386,6 +401,16 @@ class RuleAdmin(ShownNamesAdmin):
             "waiting_author",
             "activation",
         ]
+
+    def get_form(
+        self, request: HttpRequest, obj: Rule | None = None, **kwargs: Any
+    ) -> type[ModelForm]:
+        """Name the time zone in the help text of each read-only row of a day."""
+        kwargs["help_texts"] = {
+            **_day_help_texts(_IN_FORCE_PREFIX, _WAITING_PREFIX),
+            **kwargs.get("help_texts", {}),
+        }
+        return super().get_form(request, obj, **kwargs)
 
     def get_readonly_fields(
         self, request: HttpRequest, obj: Rule | None = None
@@ -731,6 +756,16 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
     )
     list_filter = (_RuleFilter, "effect", "mode", ("kind", _KindFilter), "created_at")
     list_select_related = ("author", "kind")
+
+    def get_form(
+        self, request: HttpRequest, obj: RuleVersion | None = None, **kwargs: Any
+    ) -> type[ModelForm]:
+        """Name the time zone in the help text of each field of a day."""
+        kwargs["help_texts"] = {
+            **_day_help_texts(""),
+            **kwargs.get("help_texts", {}),
+        }
+        return super().get_form(request, obj, **kwargs)
 
     def get_ordering(self, request: HttpRequest) -> list[Any]:
         """Sort by the number of the rule, then the number of the version."""
