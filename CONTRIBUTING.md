@@ -7,7 +7,7 @@ A pull request that adds or removes a part, a route between parts or a key holde
 ## 1. Prerequisites
 
 - git, with `user.name` and `user.email` set (`git config user.email`), and bash.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.x, required: `uv --version` → `uv 0.13.<n>`. CI version: `.github/uv-version.txt` (standalone install: `uv self update <version>`).
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.14.x, required: `uv --version` → `uv 0.14.<n>`. CI version: `.github/uv-version.txt`. To move a machine to it: `uv self update <version>` after the standalone installer; after another install method (pip, Homebrew, a package manager), the upgrade command of that method, because [self-update is disabled there](https://docs.astral.sh/uv/getting-started/installation/#upgrading-uv).
 - [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx, [without sudo](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user): `docker version --format '{{.Server.Version}}'`. Before 28.0, the local network can reach the database (`compose.yaml`).
 - [gh](https://cli.github.com/) or an SSH key on GitHub.
 

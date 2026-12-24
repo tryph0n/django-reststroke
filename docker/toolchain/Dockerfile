@@ -16,7 +16,7 @@ FROM debian:trixie-20261104-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a6
 
 # The uv image of UV_VERSION (.github/uv-version.txt). The toolchain build
 # fails when the digest gives another version.
-COPY --from=ghcr.io/astral-sh/uv@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /uvx /bin/
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 
 FROM base AS demo
