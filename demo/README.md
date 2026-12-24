@@ -8,7 +8,8 @@ Each command below runs from the root of the repository.
 
 - git.
 - [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx. Before 28.0, the local network can reach the published ports of the demo (header of `compose.yaml`).
-- The ports 5432 and 8000 free on 127.0.0.1: the database and the web app of the demo publish them. Stop a `runserver` of the host first.
+- The ports 5432, 8000 and 6274 free on 127.0.0.1: the database, the web app and the Inspector page publish them. Stop a `runserver` of the host first.
+- A browser, for the Inspector page ("Call the gate with the Inspector").
 
 ## Start in Docker
 
@@ -28,7 +29,7 @@ Start the demo:
 docker compose up -d --wait
 ```
 
-Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`), the scripted agent (`agent`) and a second container for the LangGraph agent `assistant-relances` (`agent-relances`, which only waits for a command). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
+Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`), the scripted agent (`agent`), a second container for the LangGraph agent `assistant-relances` (`agent-relances`, which only waits for a command), and the MCP Inspector (`inspector`) with its relay (`inspector-relay`, which publishes the page on 127.0.0.1:6274). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
 
 The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet, so the gate refuses its HTTP request (an unknown agent key, [the refusals of the gate in key mode](https://django-reststroke.readthedocs.io/en/latest/reference/gate-interface.html#the-refusals-of-the-gate-in-key-mode)) and the call does not start. Its log holds the lines `HTTP Request: ...` of its HTTP client, which logs each request at the level INFO as the agent does, then the line `Refus de la porte : ...`, and no line of a step. The next step loads the data.
 
@@ -370,6 +371,36 @@ To start the agent again after a stop, run `docker compose exec web python manag
 
 The options are `--requester`, `--run-id`, `--poll-interval` (above 0 and at most 60 seconds, 2 by default) and `--wait-limit` (above 0 and at most one day, 600 seconds by default; with `--wait-limit 10`, a reminder with no decision logs `pending`). The gate address is `http://gate:8100/mcp` by default.
 
+## Call the gate with the Inspector
+
+The MCP Inspector is a page where you play an agent: list the tools of the gate, call one, see the call wait, then come back for the answer. `docker compose up -d --wait` starts it with the other services.
+
+Before you start:
+
+- The demo runs and the data are loaded (`seed_demo`, "Start in Docker").
+- Play these steps once on a demo database: the page sends the same origin reference (`inspector-1`) each time. To play them again, start from a new database (`docker compose down -v`, then "Start in Docker").
+
+Steps:
+
+1. Open `http://127.0.0.1:6274/`. Result: the Servers page with one server, `gate`, at `http://gate:8100/mcp`.
+2. Switch on the card of `gate` (its label is `Connect or disconnect "gate"`). Result: the card says "Connected".
+3. Open the "Tools" tab. Result: "Tools (7)", with "Issue Credit Note" (`billing_issue_credit_note`) and "Reststroke Answer" (`reststroke-answer`).
+4. Select "Issue Credit Note" and fill `invoice` with `F-2026-001`, `amount` with `120.00` and `reason` with `Retard de livraison de dix jours.`. Click "Execute Tool".
+5. Read the result. Result: a "Tool Error" that holds `"answer": "pending"` and a `handle`. This is not a fault: the gate answers a call that waits with a tool error. Copy the `handle`.
+6. Sign in as `bob@entreprise.example` (password `demo`) and accept the new `billing/issue_credit_note` of 120.00, as in "bob accepts the credit note". Do not accept the one of 30.00.
+7. Back in the Inspector, select "Reststroke Answer", paste the `handle` in `handle` and click "Execute Tool". Result: `Avoir n° 1 créé sur la facture F-2026-001 : 120.00 €.`, the result of the tool.
+
+Before step 6 the same call of `reststroke-answer` gives `"answer": "pending"` again.
+
+What to know:
+
+- The Inspector plays `assistant-support` for `alice@entreprise.example`. Its key and the four `_meta` keys are in `demo/inspector.mcp.json`; the key is in the repository and is not a secret.
+- The page shows no Prompts, Resources or Logs tab. The gate announces its tools only ([`server.py`](../src/reststroke/gate/server.py), `announced_capabilities`), the Inspector shows a tab only for what a server announces, and the gate refuses the other requests.
+- The Inspector also starts in the sign-in mode, but cannot call the gate there: the gate refuses its key ("Sign-in mode").
+- The Inspector stays local: its page hands its token to whoever opens it, and its backend starts programs on request. Its port is on 127.0.0.1 only, and its auth stays on.
+
+`scripts/demo_inspector.sh` plays steps 3 to 7 with the CLI of the same image ("Checks with no person").
+
 ## What the demo proves
 
 The demo shows seven points of reststroke: an agent outside Django calls tools behind a gate, and reststroke decides each call. The table gives, for each point, the scene of the walk-through where you see it and the test or the script that proves it. Most tests are in `demo/tests/test_demo_e2e.py`; the table gives the file of the others: `tests/gate/test_gate_forward.py`, `tests/test_forward.py` (two) and `demo/tests/test_gate_agent_restart.py`. The scenes of "Walk-through, part 2: the limits" show what the demo does not prove.
@@ -387,7 +418,8 @@ The demo shows seven points of reststroke: an agent outside Django calls tools b
 ## Checks with no person
 
 - `scripts/demo_check.sh` checks the isolation: each agent (`agent` and `agent-relances`) reaches only the gate and shares no network with the other, and neither an agent nor Django (web, scheduler) reaches a tool or reads the key of a tool or of the gate.
-- `scripts/demo_replay.sh` replays the demo without a person. It runs `seed_demo` again, so the budget of 20 calls a day of the "accept" rules of `list_customer_names` and `send_reminder` starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it runs `assistant-relances` with a wait limit of 1 second and checks its log: the list, two reminders `yes` and two `pending`. Then it stops `web`, replays, checks that the gate refuses the HTTP request (one log line, `Refus de la porte`, and no line of a step), and starts `web` again, also when a check fails, and waits until `web` is healthy (up to 120 seconds; set `WEB_WAIT_LIMIT` to change it), so you can run the script again at once. It also waits for `web` to be healthy before it starts. It exits 1 at the first difference, when the gate is not running (before or after the stop of `web`), or when `web` is not healthy in time. The CI runs it on each pull request, after `scripts/demo_check.sh`. Both scripts call `docker compose`, so on another stack set `COMPOSE_PROJECT_NAME` first.
+- `scripts/demo_inspector.sh` calls the gate with the CLI of the Inspector image, on the same server file as the page: it lists the tools, calls `billing_issue_credit_note` (the call waits, the CLI exits 5), has bob accept it, then reads the result with `reststroke-answer`. A failure prints one line that names the step.
+- `scripts/demo_replay.sh` replays the demo without a person. It runs `seed_demo` again, so the budget of 20 calls a day of the "accept" rules of `list_customer_names` and `send_reminder` starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it runs `assistant-relances` with a wait limit of 1 second and checks its log: the list, two reminders `yes` and two `pending`. Then it stops `web`, replays, checks that the gate refuses the HTTP request (one log line, `Refus de la porte`, and no line of a step), and starts `web` again, also when a check fails, and waits until `web` is healthy (up to 120 seconds; set `WEB_WAIT_LIMIT` to change it), so you can run the script again at once. It also waits for `web` to be healthy before it starts. It exits 1 at the first difference, when the gate is not running (before or after the stop of `web`), or when `web` is not healthy in time. The CI runs it on each pull request, after `scripts/demo_check.sh`, and then runs `scripts/demo_inspector.sh`. The three scripts call `docker compose`, so on another stack set `COMPOSE_PROJECT_NAME` first.
 
 ## Run on the development server of your machine
 
