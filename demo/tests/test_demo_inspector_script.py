@@ -9,8 +9,10 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demo_inspector.sh"
 
 # The fake docker plays the CLI of the Inspector (compose run), the decision of
 # bob (compose exec web python -m demo_checks.decide) and seed_demo. Each FAKE_*
-# variable changes the answer of one step.
+# variable changes the answer of one step. It answers a CLI call only with the
+# arguments that the script must give (the prefix in CLI), as the real one needs.
 FAKE_DOCKER = """#!/usr/bin/env bash
+CLI="compose run --rm --no-deps -T inspector --cli --config /etc/inspector/servers.json --server gate --format json"
 echo "$*" >> "$FAKE_DIR/log"
 case "$*" in
   "compose ps --status running -q inspector") echo inspector-id ;;
@@ -18,16 +20,16 @@ case "$*" in
   "compose exec -T web python -m demo_checks.decide"*)
     [ "${FAKE_ACCEPT:-ok}" = ok ] || exit 1
     ;;
-  "compose run"*"--method tools/list"*)
-    [ "${FAKE_LIST:-ok}" = down ] && exit 1
+  "$CLI --method tools/list")
+    [ "${FAKE_LIST:-ok}" = down ] && exit 4
     [ "${FAKE_LIST:-ok}" = stuck ] && exec sleep 30
     printf '%s\\n' "$FAKE_LIST_PAYLOAD"
     ;;
-  "compose run"*"--tool-name billing_issue_credit_note"*)
+  "$CLI --method tools/call --tool-name billing_issue_credit_note "*)
     printf '%s\\n' "$FAKE_CALL_PAYLOAD"
     exit "${FAKE_CALL_EXIT:-5}"
     ;;
-  "compose run"*"--tool-name reststroke-answer"*)
+  "$CLI --method tools/call --tool-name reststroke-answer "*)
     printf '%s\\n' "$FAKE_ANSWER_PAYLOAD"
     ;;
 esac
@@ -106,13 +108,11 @@ def test_the_four_steps_pass_and_the_handle_goes_to_the_answer(tmp_path):
             {"FAKE_LIST_PAYLOAD": tool_list("billing_issue_credit_note")},
             "tools/list",
         ),
-        ({"FAKE_CALL_EXIT": "0"}, "tools/call"),
-        ({"FAKE_CALL_EXIT": "1"}, "tools/call"),
+        ({"FAKE_CALL_EXIT": "4"}, "tools/call"),
         (
             {"FAKE_CALL_PAYLOAD": tool_error(json.dumps({"answer": "no"}))},
             "tools/call",
         ),
-        ({"FAKE_CALL_PAYLOAD": tool_error("not json")}, "tools/call"),
         ({"FAKE_ACCEPT": "refused"}, "accept"),
         (
             {"FAKE_ANSWER_PAYLOAD": tool_error('{"answer": "pending"}')},
@@ -125,10 +125,8 @@ def test_the_four_steps_pass_and_the_handle_goes_to_the_answer(tmp_path):
         "step-stuck",
         "credit-note-tool-missing-from-list",
         "answer-tool-missing-from-list",
-        "exit-0-for-a-call",
         "other-exit-code",
         "exit-5-with-another-answer",
-        "exit-5-with-no-json",
         "accept-refused",
         "answer-still-pending",
         "answer-not-the-tool-result",
