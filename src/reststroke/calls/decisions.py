@@ -11,7 +11,7 @@ from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import decision_fact, decision_refusal
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.rules.personal import make_personal_rule, offers_personal_rule
-from reststroke.sign_in_ways import sign_in_refusal
+from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED, sign_in_allowed
 from reststroke.signals import send_call_refused
 from reststroke.statuses import CallStatus
 from reststroke.utils.codes import DEADLINE_PASSED
@@ -201,9 +201,10 @@ def decide(
     ``decision_fact()``, name the user in ``person`` (#667).
 
     ``request`` is the request of the person, from the inbox or the admin. When
-    the host named the sign-in ways that may decide (``sign_in_refusal()``), a
-    session that signed in another way gets ``SIGN_IN_WAY_NOT_ALLOWED``, also a
-    superuser. With a setting set and no request, the decision is refused too:
+    the host named the sign-in ways that open the pages of reststroke
+    (``sign_in_allowed()``), a session that signed in another way gets
+    ``SIGN_IN_WAY_NOT_ALLOWED``, also a superuser. This check runs under the lock
+    of the call, because the answer can change between the page and the lock. With a setting set and no request, the decision is refused too:
     the check fails closed, so a caller that forgets the request is not let in.
     With no setting, no sign-in way is checked.
 
@@ -243,7 +244,9 @@ def decide(
         # Read once, after the lock: the right, the number of approvals, the fact
         # and the personal rule then judge the call by the same rules.
         rules = rules_in_force([locked.tool_id])[locked.tool_id]
-        refusal = decision_refusal(user, locked, rules) or sign_in_refusal(request)
+        refusal = decision_refusal(user, locked, rules) or (
+            None if sign_in_allowed(request) else SIGN_IN_WAY_NOT_ALLOWED
+        )
         if refusal is not None:
             code = refusal
         elif locked.status != CallStatus.PENDING:

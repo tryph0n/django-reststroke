@@ -43,8 +43,8 @@ def check_settings() -> None:
     Raises:
         ImproperlyConfigured: A number setting is not an int in its range, or
             ``RESTSTROKE_REFUSAL_SIGNAL`` is set to something else than
-            ``True`` or ``False``, or a setting of the sign-in ways that may
-            decide is not a path or a list of paths, names a backend that is not in
+            ``True`` or ``False``, or a setting of the sign-in ways that open the
+            pages is not a path or a list of paths, names a backend that is not in
             ``AUTHENTICATION_BACKENDS``, or names a check that cannot be
             imported, or a setting of the target functions is not a dict of texts
             that import. An unset setting passes.
@@ -69,8 +69,8 @@ def check_settings() -> None:
 
 
 def _check_sign_in_ways() -> None:
-    """Check the two settings that name the sign-in ways that may decide."""
-    name = "RESTSTROKE_DECIDING_BACKENDS"
+    """Check the two settings that name the sign-in ways that open the pages."""
+    name = "RESTSTROKE_PERSON_SIGN_IN_BACKENDS"
     if hasattr(settings, name):
         backends = getattr(settings, name)
         if (
@@ -80,7 +80,7 @@ def _check_sign_in_ways() -> None:
         ):
             raise ImproperlyConfigured(
                 f"{name} must be a list of dotted backend paths with at least one "
-                f"path, not {backends!r}. An empty list would let nobody decide."
+                f"path, not {backends!r}. An empty list would let nobody in."
             )
         unknown = [
             path for path in backends if path not in settings.AUTHENTICATION_BACKENDS
@@ -88,9 +88,9 @@ def _check_sign_in_ways() -> None:
         if unknown:
             raise ImproperlyConfigured(
                 f"{name} names {unknown!r}, which is not in AUTHENTICATION_BACKENDS: "
-                "no session could carry it, so nobody could decide."
+                "no session could carry it, so nobody could sign in."
             )
-    name = "RESTSTROKE_DECIDING_CHECK"
+    name = "RESTSTROKE_PERSON_SIGN_IN_CHECK"
     if hasattr(settings, name):
         _check_function_path(name, getattr(settings, name))
 

@@ -24,7 +24,7 @@ def accept(client, call):
 
 
 def test_the_admin_accepts_for_a_way_that_the_host_names(settings, call, decider):
-    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
 
     response = accept(signed_in_client(settings, decider, IDP), call)
 
@@ -37,7 +37,7 @@ def test_the_admin_accepts_for_a_way_that_the_host_names(settings, call, decider
 def test_the_admin_refuses_a_way_that_is_not_named_and_leaves_the_call_waiting(
     settings, call, decider
 ):
-    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
 
     response = accept(signed_in_client(settings, decider, LOCAL), call)
 
