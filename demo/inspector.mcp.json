@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "gate": {
+      "type": "http",
+      "url": "http://gate:8100/mcp",
+      "headers": {
+        "Authorization": "Bearer demo-agent-key-not-a-secret"
+      },
+      "metadata": {
+        "io.github.tryph0n.reststroke/agent_key": "demo-agent-key-not-a-secret",
+        "io.github.tryph0n.reststroke/requester": "alice@entreprise.example",
+        "io.github.tryph0n.reststroke/session_reference": "inspector-session",
+        "io.github.tryph0n.reststroke/origin_reference": "inspector-1"
+      }
+    }
+  }
+}
