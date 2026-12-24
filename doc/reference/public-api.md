@@ -27,7 +27,7 @@ The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTS
 - `reststroke.admin.OneListChangeAdmin`: see {py:class}`reststroke.admin.OneListChangeAdmin`.
 - `reststroke.agent_lists.one_change()`: see {py:func}`reststroke.agent_lists.one_change`.
 - `reststroke.models.Tool` and its fields `server`, `name`, `arguments` and `sends_data_out`, and its state "to review", `Tool.to_review`: see {py:class}`reststroke.models.Tool` and [Add a tool](../how-to/add-a-tool.md).
-- The migration `0001_schema` of the app `reststroke`, which a data migration of a host that adds a `Tool` names in its `dependencies`: see [Add a tool](../how-to/add-a-tool.md#1-add-the-tool-in-code).
+- The migration `0001_release_schema` of the app `reststroke`, which a data migration of a host that adds a `Tool` names in its `dependencies`: see [Add a tool](../how-to/add-a-tool.md#1-add-the-tool-in-code).
 - The shape of a declaration of arguments (`Tool.arguments`): see {doc}`its docstring </api/reststroke/utils/declaration/index>`.
 - `reststroke.admin.ToolAdmin`: see {py:class}`reststroke.admin.ToolAdmin`.
 - `reststroke.rights.can_decide()` and `reststroke.rights.can_write_rules()`, the checks of the right to decide calls of a tool, of some sensitivity level (not of a given call), and of the right to write its rules: see {py:func}`reststroke.rights.can_decide` and {py:func}`reststroke.rights.can_write_rules`.

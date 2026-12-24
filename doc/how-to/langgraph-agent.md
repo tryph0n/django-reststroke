@@ -104,7 +104,7 @@ The four tools of the example are in a small tool server, `examples/langgraph_ag
 
 
    class Migration(migrations.Migration):
-       dependencies = [("reststroke", "0001_schema")]
+       dependencies = [("reststroke", "0001_release_schema")]
        operations = [migrations.RunPython(add_tools, migrations.RunPython.noop)]
    ```
 
