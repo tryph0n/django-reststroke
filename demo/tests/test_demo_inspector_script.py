@@ -11,6 +11,8 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demo_inspector.sh"
 # bob (compose exec web python -m demo_checks.decide) and seed_demo. Each FAKE_*
 # variable changes the answer of one step. It answers a CLI call only with the
 # arguments that the script must give (the prefix in CLI), as the real one needs.
+# It records the origin reference of the call and refuses a decision that asks
+# for another one, as the real lookup would find no call.
 FAKE_DOCKER = """#!/usr/bin/env bash
 CLI="compose run --rm --no-deps -T inspector --cli --config /etc/inspector/servers.json --server gate --format json"
 echo "$*" >> "$FAKE_DIR/log"
@@ -19,6 +21,8 @@ case "$*" in
   "compose exec -T web python manage.py seed_demo"*) ;;
   "compose exec -T web python -m demo_checks.decide"*)
     [ "${FAKE_ACCEPT:-ok}" = ok ] || exit 1
+    asked=$(echo "$*" | sed -n 's/.*--origin-reference \\([^ ]*\\).*/\\1/p')
+    [ -n "$asked" ] && [ "$asked" = "$(cat "$FAKE_DIR/origin")" ] || exit 1
     ;;
   "$CLI --method tools/list")
     [ "${FAKE_LIST:-ok}" = down ] && exit 4
@@ -26,6 +30,7 @@ case "$*" in
     printf '%s\\n' "$FAKE_LIST_PAYLOAD"
     ;;
   "$CLI --method tools/call --tool-name billing_issue_credit_note "*)
+    echo "$*" | sed -n 's/.*origin_reference=\\([^ ]*\\).*/\\1/p' > "$FAKE_DIR/origin"
     printf '%s\\n' "$FAKE_CALL_PAYLOAD"
     exit "${FAKE_CALL_EXIT:-5}"
     ;;

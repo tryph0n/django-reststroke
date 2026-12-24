@@ -3,7 +3,7 @@
 The check of the Inspector (``scripts/demo_inspector.sh``) runs it in the web
 container, where the database and the sign-in of the demo users are::
 
-    python -m demo_checks.decide accept --origin-reference inspector-1 \\
+    python -m demo_checks.decide accept --origin-reference inspector-check-1700000000-42 \\
         --as bob@entreprise.example
 
 It signs in with the password of the demo users, opens the decision page of the
