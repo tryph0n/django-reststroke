@@ -8,7 +8,7 @@ This page lists what reststroke does not protect. Read it before you use reststr
 
 **One person decides alone.** A person who can accept a call can accept it with no second look. A tool can ask for several approvals, and so can an "ask" rule for the calls that it covers, for example above an amount: the call is forwarded only after that many different persons accepted it, and the forward checks it again, so a raise of the number between the last acceptance and the forward stops the call. Only a superuser can lower the number of a tool or activate a text that can lower the number of a rule, because a person who can change the tool or its rules and decide its calls could otherwise set 1 and decide alone. An "accept" rule never passes a call to such a tool, or a call that such a rule covers. The requester can be one of the persons who accept, within the rules on one's own call. A call that fewer persons, superusers included, may decide than its number cannot be accepted: it waits until a person refuses it or its deadline passes, which fails closed.
 
-**Sensitivity level.** The level of a call says who may decide it ([Rules and requester rights](how-it-works.md#rules-and-requester-rights)). It has these limits:
+**Sensitivity level.** The level of a call says who may decide it ([Sensitivity level: who may decide](how-it-works.md#sensitivity-level-who-may-decide)). It has these limits:
 
 - **No running total:** reststroke reads each call alone, so an amount split into several calls, each under the threshold of a rule, passes at the lower level.
 - **One argument for each rule:** a rule reads one top-level argument, so no rule reads an amount together with its currency.

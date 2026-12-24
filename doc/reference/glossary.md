@@ -18,7 +18,7 @@ append-only
 
 approvals needed
 number of approvals
-  How many different persons must accept a call before the forward, 1 by default. With fewer persons who may decide it, superusers included, nobody can accept it: it waits until a refusal or its deadline; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
+  How many different persons must accept a call before the forward, 1 by default; see [Several approvals](../explanation/how-it-works.md#several-approvals).
 
 arrival
   The request with which the gate gives reststroke a new call, answered at once or stored as waiting; see [The arrival](gate-interface.md#the-arrival).
@@ -147,7 +147,7 @@ scheduled job
 
 sensitivity level of the call
 sensitivity level
-  The highest level of the "ask" rules that cover a call, 0 if none, set at its arrival. A right to decide covers the calls up to its level; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
+  The highest level of the "ask" rules that cover a call, 0 if none, set at its arrival. A right to decide covers the calls up to its level; see [Sensitivity level](../explanation/how-it-works.md#sensitivity-level-who-may-decide).
 
 session
   The name that an agent gives a run of its work; the decision view lists the earlier calls of the session; see [The arrival](gate-interface.md#the-arrival).
