@@ -52,12 +52,14 @@ from reststroke.pages.decision_view import (
 )
 from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
+from reststroke.pages.sign_in_bound import refused_for_sign_in, sign_in_refused
 from reststroke.rights import (
     decision_refusal,
     may_view_calls,
 )
 from reststroke.rules.in_force import requirements_now, stored_source
 from reststroke.rules.personal import offers_personal_rule
+from reststroke.sign_in_ways import sign_in_allowed
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
@@ -340,6 +342,10 @@ class CallAdmin(_ReadOnlyAdmin):
     on the call, so a call whose tool is removed stays readable.
     """
 
+    sign_in_checked_in_view = frozenset(
+        {"reststroke_call_accept", "reststroke_call_refuse"}
+    )
+
     shown_fields = (
         "agent",
         "requester",
@@ -585,11 +591,16 @@ class CallAdmin(_ReadOnlyAdmin):
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     def _viewable_call(self, request: HttpRequest, object_id: str) -> Call:
-        """Return the call of the URL, or raise when it is gone or not to be viewed."""
+        """Return the call of the URL, or raise when it is gone or not to be viewed.
+
+        The right to view is the one of the person, with no regard to the sign-in
+        way: the decision pages ask the way themselves, after this, because a
+        refused attempt of a person who may view the call is audited.
+        """
         call = self.get_object(request, unquote(object_id))
         if call is None:
             raise Http404
-        if not self.has_view_permission(request, call):
+        if not admin.ModelAdmin.has_view_permission(self, request, call):
             raise PermissionDenied
         return call
 
@@ -620,6 +631,8 @@ class CallAdmin(_ReadOnlyAdmin):
         if outcome == Decision.Outcome.REFUSED:
             form = RefusalForm(request.POST)
             if not form.is_valid():
+                if not sign_in_allowed(request):
+                    return sign_in_refused(request)
                 self.message_user(request, form.errors["reason"][0], messages.ERROR)
                 return None
             reason = form.cleaned_data["reason"]
@@ -638,8 +651,15 @@ class CallAdmin(_ReadOnlyAdmin):
             )
         except Call.DoesNotExist as gone:
             # The audit purge removed the call after the page read it (#559).
+            if not sign_in_allowed(request):
+                return sign_in_refused(request)
             raise Http404 from gone
         except DecisionRefused as refused:
+            # The entry of the refused attempt is written. The person gets the 403
+            # page, not a redirect: the view returns it, so that a request inside
+            # a transaction keeps the entry.
+            if refused_for_sign_in(refused, request):
+                return sign_in_refused(request)
             if fingerprint_was_missing(
                 refused, call, request.POST.get("fingerprint", "")
             ):
@@ -680,14 +700,27 @@ class CallAdmin(_ReadOnlyAdmin):
         refuses, and the button that asks for the new content, give the page of
         the refusal back with the new content and the typed reason; none of them
         decides.
+
+        Both pages check the sign-in way themselves, because their POST must
+        reach ``decide()``, which audits the refused attempt of a person who
+        may view the call. Whatever the call, the page and the answer of a way
+        that is not allowed are the 403 of ``sign_in_refused()``: a call that is
+        missing, or that the person may not view, gets it with no entry.
         """
-        call = self._viewable_call(request, object_id)
+        try:
+            call = self._viewable_call(request, object_id)
+        except (Http404, PermissionDenied):
+            if not sign_in_allowed(request):
+                return sign_in_refused(request)
+            raise
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
         if request.method == "POST" and SHOW_NEW_CONTENT not in request.POST:
             done = self._post_decision(request, call, outcome)
             if done is not None:
                 return done
+        if not sign_in_allowed(request):
+            return sign_in_refused(request)
         if decision_refusal(request.user, call) is not None:
             raise PermissionDenied
         if call.status != CallStatus.PENDING:

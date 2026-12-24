@@ -4,9 +4,18 @@
 for the read of its authentication records: the sign-in way sits in the session.
 """
 
+import re
+
 from django.contrib.auth.backends import ModelBackend
 from django.db import connection
 from django.test import Client
+
+CSRF_FIELD = re.compile(r'name="csrfmiddlewaretoken" value="[^"]*"')
+
+
+def the_page(response):
+    """Return the text of a page without its CSRF token, which differs on each request."""
+    return CSRF_FIELD.sub("", response.content.decode())
 
 
 class IdentityProviderBackend(ModelBackend):
@@ -25,6 +34,16 @@ CHECK = "sign_in_checks.way_is_idp"
 RAISING_CHECK = "sign_in_checks.raises"
 LOUD_CHECK = "sign_in_checks.says_yes_loudly"
 BROKEN_DB_CHECK = "sign_in_checks.queries_a_missing_table"
+
+
+MISSING = 987654
+COUNTING_CHECK = "sign_in_checks.counts_its_calls"
+CALLS = []
+
+
+def counts_its_calls(request):
+    CALLS.append(request.path)
+    return request.session.get("way") == "idp"
 
 
 def way_is_idp(request):
@@ -55,3 +74,10 @@ def queries_a_missing_table(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1 FROM no_such_table_of_the_host")
     return True
+
+
+def true_at_the_first_call_only(request):
+    """Say yes once for a request, then no: the answer that changes under the lock."""
+    asked_before = getattr(request, "asked_before", False)
+    request.asked_before = True
+    return not asked_before

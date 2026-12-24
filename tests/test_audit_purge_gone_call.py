@@ -1,7 +1,10 @@
+from importlib import import_module
+
+import pytest
 from audit_purge_rows import NOW, old_call, pks
 from django.urls import reverse
-from inbox_helpers import url
-from tools import client_of, person, superuser
+from sign_in_checks import IDP, LOCAL, MISSING, signed_in_client, the_page
+from tools import superuser
 
 from reststroke.audit_purge import purge_audit
 from reststroke.models import AuditEntry, Call
@@ -19,34 +22,58 @@ def purge_before(monkeypatch, module, now=NOW):
     monkeypatch.setattr(module, "decide", purge_then_decide)
 
 
-def test_the_inbox_answers_not_found_to_a_decision_on_a_call_that_the_run_removed(
-    world, monkeypatch
-):
-    from reststroke.pages import inbox
+ROUTES = pytest.mark.parametrize(
+    ("route", "module"),
+    [
+        ("reststroke_inbox:accept", "reststroke.pages.inbox"),
+        ("admin:reststroke_call_accept", "reststroke.admin.calls"),
+    ],
+    ids=["inbox", "admin"],
+)
 
+
+def accept_a_call_that_the_run_removes(
+    settings, monkeypatch, world, route, module, way
+):
+    """Post the acceptance of an old call that the purge removes just before decide().
+
+    Returns:
+        The client of the superuser who posts, the response, the primary key of
+        the call, and the primary keys of the audit entries before the post.
+    """
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     gone = old_call(world, CallStatus.REFUSED)
-    decider = person("decider", world["tool"])
-    purge_before(monkeypatch, inbox)
+    client = signed_in_client(settings, superuser("root"), way)
+    purge_before(monkeypatch, import_module(module))
     entries = pks(AuditEntry)
-    response = client_of(decider).post(
-        url("accept", gone), {"fingerprint": gone.fingerprint}
+    response = client.post(
+        reverse(route, args=[gone.pk]), {"fingerprint": gone.fingerprint}
     )
+    return client, response, gone.pk, entries
+
+
+@ROUTES
+def test_a_decision_on_a_call_that_the_run_removed_gives_404(
+    world, settings, monkeypatch, route, module
+):
+    _, response, gone, entries = accept_a_call_that_the_run_removes(
+        settings, monkeypatch, world, route, module, IDP
+    )
+
     assert response.status_code == 404
-    assert not Call.objects.filter(pk=gone.pk).exists()
+    assert not Call.objects.filter(pk=gone).exists()
     assert pks(AuditEntry) <= entries
 
 
-def test_the_admin_answers_not_found_to_a_decision_on_a_call_that_the_run_removed(
-    world, monkeypatch
+@ROUTES
+def test_a_barred_decision_on_a_call_that_the_run_removed_gives_the_reference_403(
+    world, settings, monkeypatch, route, module
 ):
-    from reststroke.admin import calls
-
-    gone = old_call(world, CallStatus.REFUSED)
-    purge_before(monkeypatch, calls)
-    response = client_of(superuser("root")).post(
-        reverse("admin:reststroke_call_accept", args=[gone.pk]),
-        {"fingerprint": gone.fingerprint},
+    client, response, gone, entries = accept_a_call_that_the_run_removes(
+        settings, monkeypatch, world, route, module, LOCAL
     )
-    assert response.status_code == 404
-    assert pks(Call) == set()
-    assert pks(AuditEntry) == set()
+
+    assert response.status_code == 403
+    assert the_page(response) == the_page(client.get(reverse(route, args=[MISSING])))
+    assert not Call.objects.filter(pk=gone).exists()
+    assert pks(AuditEntry) <= entries

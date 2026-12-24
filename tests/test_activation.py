@@ -19,6 +19,7 @@ from requesters import make_known
 from rules import (
     MISSING,
     activate,
+    hidden_fields,
     propose,
     rule_form,
     rule_in_force,
@@ -586,11 +587,6 @@ def test_a_person_who_cannot_change_a_rule_reads_its_waiting_text(tool, writer):
 
 def page_messages(response):
     return [str(message) for message in get_messages(response.wsgi_request)]
-
-
-def hidden_fields(rule):
-    text = waiting_text(rule)
-    return {name: "" if value is None else value for name, value in text.items()}
 
 
 def test_a_new_rule_decides_after_a_second_person_activates_it(

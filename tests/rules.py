@@ -211,6 +211,12 @@ def waiting_text(rule):
     return {name: getattr(stored, name) for name in TEXT_FIELDS}
 
 
+def hidden_fields(rule):
+    """Return the POST data of the activation page of ``rule``: its waiting text."""
+    text = waiting_text(rule)
+    return {name: "" if value is None else value for name, value in text.items()}
+
+
 def waiting_author(rule):
     """Return the author of the waiting text of ``rule``, or None if none waits."""
     row = WaitingRuleText.objects.filter(rule=rule).select_related("author").first()

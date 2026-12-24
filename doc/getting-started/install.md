@@ -25,7 +25,7 @@ reststroke uses the user model of your project, so a host that signs its users i
 - **`groups` at the start.** `ready()` in `apps.py` imports `agent_lists.py` and `membership_entries.py`, which use `get_user_model().groups.through`. Django does not start with a user model that has no `groups`.
 - **`is_staff` and `has_perm()`.** The admin reads them (step 2, the text on `LOGIN_URL`). `may_view_calls()` in `rights.py` reads `is_active`, `is_staff` and `has_perm()`; the admin of the calls uses it, and so does the decision page, through `call_visibility()` in `pages/decision_view.py`. `admin/calls.py` also reads `has_perm("reststroke.view_auditentry")`, and `admin/notifications.py` reads `is_active` and `is_staff`. `may_stop_agent()` in `rights.py`, used by `pages/inbox.py`, reads `has_perm("reststroke.stop_agent")`. `PermissionsMixin` gives `has_perm()`, not `is_staff`.
 
-How the persons who decide sign in, through your identity provider or with a local password, and the setting that lets only some sign-in ways decide: [Choose the sign-in ways that may decide](../how-to/sign-in-ways-that-decide.md).
+How the persons who decide sign in, through your identity provider or with a local password, and the settings that let only some sign-in ways open the pages of reststroke: [Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md).
 
 ## 1. Install the package
 

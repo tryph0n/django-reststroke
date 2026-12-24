@@ -56,6 +56,11 @@ from reststroke.pages.decision_view import (
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
+from reststroke.pages.sign_in_bound import (
+    refused_for_sign_in,
+    sign_in_bound,
+    sign_in_refused,
+)
 from reststroke.pages.team_counts import (
     PeriodForm,
     count_decisions,
@@ -78,6 +83,7 @@ from reststroke.rules.personal import (
     personal_rules_of,
     remove_personal_rule,
 )
+from reststroke.sign_in_ways import sign_in_allowed
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
@@ -113,19 +119,29 @@ def decision_page(
     redirects to the page, which shows why, so that a request inside a
     transaction keeps the audit entry.
 
+    A session whose sign-in way is not allowed gets the 403 page of
+    ``sign_in_refused()`` instead of the 404 response, whether the call exists
+    or not. Only an acceptance or a refusal POST goes on to ``decide()``, which
+    audits the refused attempt of a call that exists.
+
     Args:
         request: The request of a logged-in person.
         call_id: The pk of the call.
         outcome: ``ACCEPTED`` or ``REFUSED`` on the decision URLs, else None.
 
     Returns:
-        The page, a redirect to it, or the 404 response.
+        The page, a redirect to it, the 404 response or the 403 page.
     """
     call = Call.objects.select_related("tool", "agent").filter(pk=call_id).first()
+    posting = request.method == "POST" and outcome is not None
+    if not posting and not sign_in_allowed(request):
+        return sign_in_refused(request)
     if call is None:
+        if posting and not sign_in_allowed(request):
+            return sign_in_refused(request)
         return _not_found(request)
     page_url = reverse("reststroke_inbox:decision", args=[call.pk])
-    if request.method == "POST" and outcome is not None:
+    if posting:
         return _decide(request, call, outcome, page_url)
     if decision_refusal(request.user, call) is not None:
         return _not_found(request)
@@ -138,6 +154,7 @@ def decision_page(
 
 @never_cache
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def decision_state(request: HttpRequest, call_id: int) -> HttpResponse:
     """Return the state of a call as JSON, for its open decision page.
@@ -157,6 +174,7 @@ def decision_state(request: HttpRequest, call_id: int) -> HttpResponse:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD", "POST"])
 def stop_agent_page(request: HttpRequest, call_id: int) -> HttpResponse:
     """Ask to confirm the stop of the agent of a call, and stop it on a POST.
@@ -202,17 +220,22 @@ def stop_agent_page(request: HttpRequest, call_id: int) -> HttpResponse:
     )
 
 
+# Each exit before decide() answers sign_in_refused() for a barred way.
 def _decide(
     request: HttpRequest, call: Call, outcome: str, page_url: str
 ) -> HttpResponse:
     reason = ""
     if outcome == REFUSED and SHOW_NEW_CONTENT in request.POST:
+        if not sign_in_allowed(request):
+            return sign_in_refused(request)
         if decision_refusal(request.user, call) is not None:
             return _not_found(request)
         return _show(request, call, refusal_form_again(request.POST))
     if outcome == REFUSED and decision_refusal(request.user, call) is None:
         form = RefusalForm(request.POST)
         if not form.is_valid():
+            if not sign_in_allowed(request):
+                return sign_in_refused(request)
             messages.error(request, form.errors["reason"][0])
             return _show(request, call, form)
         reason = form.cleaned_data["reason"]
@@ -230,8 +253,14 @@ def _decide(
         )
     except Call.DoesNotExist:
         # The audit purge removed the call after the page read it (#559).
+        if not sign_in_allowed(request):
+            return sign_in_refused(request)
         return _not_found(request)
     except DecisionRefused as refused:
+        # The entry of the refused attempt is written. The person gets the 403
+        # page, not a redirect to a page that shows the call.
+        if refused_for_sign_in(refused, request):
+            return sign_in_refused(request)
         if refused.reason_code in _RIGHT_CODES:
             return _not_found(request)
         if fingerprint_was_missing(refused, call, posted):
@@ -589,6 +618,7 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def call_list(request: HttpRequest) -> HttpResponse:
     """List the pending calls that the logged-in person may decide, by kind.
@@ -654,6 +684,7 @@ class DecidedCall:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def decided_list(request: HttpRequest) -> HttpResponse:
     """List the decisions that the logged-in person made, newest first.
@@ -730,6 +761,7 @@ class NamedCall:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def named_list(request: HttpRequest) -> HttpResponse:
     """List the calls that name the logged-in person as the requester.
@@ -797,6 +829,7 @@ class PersonalRuleRow:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def personal_rules(request: HttpRequest) -> HttpResponse:
     """List the personal rules of the logged-in person, with their state.
@@ -826,6 +859,7 @@ def personal_rules(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def team_counts(request: HttpRequest) -> HttpResponse:
     """Show how many calls each person of the teams of the reader accepted and refused.
@@ -884,6 +918,7 @@ class ChoosablePerson:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD", "POST"])
 def notification_choices(
     request: HttpRequest, person_id: int | None = None
@@ -956,6 +991,7 @@ def notification_choices(
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["POST"])
 def remove_rule_page(request: HttpRequest, rule_id: int) -> HttpResponse:
     """Remove a personal rule of the logged-in person, then show the list.

@@ -19,14 +19,11 @@ from tools import person, search_tool
 
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import AuditEntry, Decision
-from reststroke.pages.decision_messages import DECISION_MESSAGES
 from reststroke.rights import NO_RIGHT_TO_DECIDE
-from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED, sign_in_refusal
+from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED, sign_in_allowed
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
-
-NOT_ALLOWED_MESSAGE = str(DECISION_MESSAGES[SIGN_IN_WAY_NOT_ALLOWED])
 
 
 def request_of(backend=None, **session):
@@ -60,62 +57,72 @@ def post_acceptance(client, call):
 
 
 @pytest.mark.parametrize(
-    ("settings_given", "request_given", "refused"),
+    ("settings_given", "request_given", "allowed"),
     [
-        ({}, request_of(LOCAL), False),
-        ({"RESTSTROKE_DECIDING_BACKENDS": [IDP]}, None, True),
-        ({"RESTSTROKE_DECIDING_CHECK": CHECK}, None, True),
-        ({"RESTSTROKE_DECIDING_BACKENDS": [IDP]}, request_of(IDP), False),
-        ({"RESTSTROKE_DECIDING_BACKENDS": [IDP]}, request_of(LOCAL), True),
-        ({"RESTSTROKE_DECIDING_BACKENDS": [IDP]}, request_of(), True),
-        ({"RESTSTROKE_DECIDING_CHECK": CHECK}, request_of(SHARED, way="idp"), False),
-        ({"RESTSTROKE_DECIDING_CHECK": CHECK}, request_of(SHARED, way="local"), True),
-        ({"RESTSTROKE_DECIDING_CHECK": RAISING_CHECK}, request_of(IDP), True),
-        ({"RESTSTROKE_DECIDING_CHECK": LOUD_CHECK}, request_of(IDP), True),
+        ({}, request_of(LOCAL), True),
+        ({"RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP]}, None, False),
+        ({"RESTSTROKE_PERSON_SIGN_IN_CHECK": CHECK}, None, False),
+        ({"RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP]}, request_of(IDP), True),
+        ({"RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP]}, request_of(LOCAL), False),
+        ({"RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP]}, request_of(), False),
         (
-            {"RESTSTROKE_DECIDING_CHECK": "sign_in_checks.missing"},
-            request_of(IDP),
+            {"RESTSTROKE_PERSON_SIGN_IN_CHECK": CHECK},
+            request_of(SHARED, way="idp"),
             True,
         ),
         (
+            {"RESTSTROKE_PERSON_SIGN_IN_CHECK": CHECK},
+            request_of(SHARED, way="local"),
+            False,
+        ),
+        ({"RESTSTROKE_PERSON_SIGN_IN_CHECK": RAISING_CHECK}, request_of(IDP), False),
+        ({"RESTSTROKE_PERSON_SIGN_IN_CHECK": LOUD_CHECK}, request_of(IDP), False),
+        (
+            {"RESTSTROKE_PERSON_SIGN_IN_CHECK": "sign_in_checks.missing"},
+            request_of(IDP),
+            False,
+        ),
+        (
             {
-                "RESTSTROKE_DECIDING_BACKENDS": [SHARED],
-                "RESTSTROKE_DECIDING_CHECK": CHECK,
+                "RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [SHARED],
+                "RESTSTROKE_PERSON_SIGN_IN_CHECK": CHECK,
             },
             request_of(SHARED, way="local"),
+            False,
+        ),
+        (
+            {
+                "RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [SHARED],
+                "RESTSTROKE_PERSON_SIGN_IN_CHECK": CHECK,
+            },
+            request_of(SHARED, way="idp"),
             True,
         ),
         (
             {
-                "RESTSTROKE_DECIDING_BACKENDS": [SHARED],
-                "RESTSTROKE_DECIDING_CHECK": CHECK,
+                "RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP],
+                "RESTSTROKE_PERSON_SIGN_IN_CHECK": CHECK,
             },
             request_of(SHARED, way="idp"),
             False,
         ),
-        (
-            {"RESTSTROKE_DECIDING_BACKENDS": [IDP], "RESTSTROKE_DECIDING_CHECK": CHECK},
-            request_of(SHARED, way="idp"),
-            True,
-        ),
     ],
 )
-def test_the_sign_in_way_of_the_request_may_decide_or_not(
-    settings, settings_given, request_given, refused
+def test_the_sign_in_way_of_the_request_opens_the_pages_or_not(
+    settings, settings_given, request_given, allowed
 ):
     for name, value in settings_given.items():
         setattr(settings, name, value)
 
-    expected = SIGN_IN_WAY_NOT_ALLOWED if refused else None
-    assert sign_in_refusal(request_given) == expected
+    assert sign_in_allowed(request_given) is allowed
 
 
 def test_an_error_of_the_check_of_the_host_is_logged_with_its_type_only(
     settings, caplog
 ):
-    settings.RESTSTROKE_DECIDING_CHECK = RAISING_CHECK
+    settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = RAISING_CHECK
     with caplog.at_level(logging.WARNING):
-        assert sign_in_refusal(request_of(IDP)) == SIGN_IN_WAY_NOT_ALLOWED
+        assert sign_in_allowed(request_of(IDP)) is False
 
     assert "RuntimeError" in caplog.text
     assert "identity provider is down" not in caplog.text
@@ -125,7 +132,7 @@ def test_an_error_of_the_check_of_the_host_is_logged_with_its_type_only(
 def test_decide_refuses_a_way_that_is_not_named_and_writes_an_audit_entry(
     settings, call, decider, superuser
 ):
-    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     decider.is_superuser = superuser
     decider.save()
     entries_before = AuditEntry.objects.count()
@@ -153,7 +160,7 @@ def test_decide_refuses_a_way_that_is_not_named_and_writes_an_audit_entry(
 
 
 def test_decide_with_no_request_refuses_when_a_setting_is_on(settings, call, decider):
-    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
 
     with pytest.raises(DecisionRefused) as refused:
         decide(
@@ -169,7 +176,7 @@ def test_decide_with_no_request_refuses_when_a_setting_is_on(settings, call, dec
 def test_a_check_that_breaks_the_transaction_refuses_and_still_audits(
     settings, call, decider
 ):
-    settings.RESTSTROKE_DECIDING_CHECK = BROKEN_DB_CHECK
+    settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = BROKEN_DB_CHECK
     entries_before = AuditEntry.objects.count()
 
     with pytest.raises(DecisionRefused) as refused:
@@ -188,7 +195,7 @@ def test_a_check_that_breaks_the_transaction_refuses_and_still_audits(
 def test_a_person_who_has_no_right_gets_the_right_refusal_before_the_sign_in_way(
     settings, call
 ):
-    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     stranger = person("stranger")
 
     with pytest.raises(DecisionRefused) as refused:
@@ -204,7 +211,7 @@ def test_a_person_who_has_no_right_gets_the_right_refusal_before_the_sign_in_way
 
 
 def test_the_inbox_accepts_for_a_way_that_the_host_names(settings, call, decider):
-    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     client = signed_in_client(settings, decider, IDP)
     assert client.session[SESSION_KEY] == str(decider.pk)
 
@@ -214,21 +221,3 @@ def test_the_inbox_accepts_for_a_way_that_the_host_names(settings, call, decider
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
     assert Decision.objects.get().decided_by == decider
-
-
-def test_the_inbox_refuses_a_way_that_is_not_named_and_leaves_the_call_waiting(
-    settings, call, decider
-):
-    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
-    client = signed_in_client(settings, decider, LOCAL)
-
-    response = post_acceptance(client, call)
-
-    assert response.status_code == 302
-    call.refresh_from_db()
-    assert call.status == CallStatus.PENDING
-    assert not Decision.objects.exists()
-    entry = AuditEntry.objects.filter(call=call).last()
-    assert entry.reason_code == SIGN_IN_WAY_NOT_ALLOWED
-    messages = [str(m) for m in response.wsgi_request._messages]
-    assert messages == [NOT_ALLOWED_MESSAGE]

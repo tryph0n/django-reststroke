@@ -107,25 +107,29 @@ def test_a_wsgi_application_does_not_build_with_a_bad_value(tmp_path, line, fail
     [[], (), "backend.Path", "", [""], [1], None, 5],
     ids=repr,
 )
-def test_the_backends_that_may_decide_are_a_non_empty_list_of_paths(settings, value):
-    settings.RESTSTROKE_DECIDING_BACKENDS = value
+def test_the_backends_that_open_the_pages_are_a_non_empty_list_of_paths(
+    settings, value
+):
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = value
 
-    with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_DECIDING_BACKENDS"):
+    with pytest.raises(
+        ImproperlyConfigured, match="RESTSTROKE_PERSON_SIGN_IN_BACKENDS"
+    ):
         check_settings()
 
 
 @pytest.mark.parametrize("value", ["", None, 5, ["a.b"]], ids=repr)
 def test_the_check_of_the_sign_in_way_is_a_dotted_path(settings, value):
-    settings.RESTSTROKE_DECIDING_CHECK = value
+    settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = value
 
-    with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_DECIDING_CHECK"):
+    with pytest.raises(ImproperlyConfigured, match="RESTSTROKE_PERSON_SIGN_IN_CHECK"):
         check_settings()
 
 
 def test_a_backend_that_is_not_in_the_authentication_backends_stops_the_start(
     settings,
 ):
-    settings.RESTSTROKE_DECIDING_BACKENDS = [IDP]
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     settings.AUTHENTICATION_BACKENDS = [LOCAL]
 
     with pytest.raises(ImproperlyConfigured, match="AUTHENTICATION_BACKENDS"):
@@ -133,7 +137,7 @@ def test_a_backend_that_is_not_in_the_authentication_backends_stops_the_start(
 
 
 def test_a_check_of_the_sign_in_way_that_cannot_be_imported_stops_the_start(settings):
-    settings.RESTSTROKE_DECIDING_CHECK = "no.such.module.function"
+    settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = "no.such.module.function"
 
     with pytest.raises(ImproperlyConfigured, match="cannot be imported"):
         check_settings()
@@ -141,8 +145,8 @@ def test_a_check_of_the_sign_in_way_that_cannot_be_imported_stops_the_start(sett
 
 def test_the_settings_of_the_sign_in_ways_pass_with_good_values(settings):
     settings.AUTHENTICATION_BACKENDS = BACKENDS
-    settings.RESTSTROKE_DECIDING_BACKENDS = (IDP, SHARED)
-    settings.RESTSTROKE_DECIDING_CHECK = CHECK
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = (IDP, SHARED)
+    settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = CHECK
 
     check_settings()
 

@@ -28,6 +28,7 @@ from reststroke.pages.inbox import (
     inbox_tabs,
 )
 from reststroke.pages.reasons import reason_label
+from reststroke.pages.sign_in_bound import sign_in_bound
 from reststroke.rights import (
     can_decide,
     can_read_proposals,
@@ -115,6 +116,7 @@ class HistoryCall:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def tool_list(request: HttpRequest) -> HttpResponse:
     """List the tools that the logged-in person reads in the tab "History".
@@ -170,6 +172,7 @@ def tool_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
     """List the calls to a tool, newest first, with who decided each.
@@ -252,6 +255,7 @@ OBSERVATION_CODES = (OBSERVED_ACCEPT, OBSERVED_REFUSE, OBSERVED_ASK, OBSERVED_FA
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
     """List what the rules in observation on a tool would have given, newest first.
@@ -370,6 +374,7 @@ def _proposal_row(proposal: Proposal) -> ProposalRow:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
     """List the rules that the repeated decisions of persons on a tool propose.
@@ -433,6 +438,7 @@ def _write_message(outcome: ProposalWrite) -> str:
 
 
 @login_required
+@sign_in_bound
 @require_http_methods(["POST"])
 def write_proposed_rule(request: HttpRequest, tool_id: int) -> HttpResponse:
     """Write a rule text in observation mode from a proposal, then show the page.
