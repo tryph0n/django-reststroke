@@ -60,6 +60,8 @@ It refuses the open calls of an agent whose key ended, moves the calls past thei
 
 cron starts the command with almost no environment variables and keeps no output. `--env-file .env` loads the variables of the app, and `>> /path/to/expire_calls.log 2>&1` keeps the summary line and the errors.
 
+A call that another transaction holds, or whose requester has a save in progress that changes a unique field (a rename, for example), is left to the next run, a minute later. The pass never waits for such a row, so it cannot deadlock with the page of a user.
+
 ## `purge_audit`
 
 It removes the audit records older than the retention that you set: see [Remove the old audit records](operator-tasks.md#remove-the-old-audit-records). A host whose app connects with a [database role that cannot change the audit](host-advice.md#a-database-role-that-cannot-change-the-audit) runs it with the migration role. With cron, for example at 03:00:
