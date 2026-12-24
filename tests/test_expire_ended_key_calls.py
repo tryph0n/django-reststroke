@@ -205,7 +205,7 @@ def test_a_refused_call_stays_refused_when_the_end_date_moves_later(tool, clock)
     check_refused_for_good(call, person("late-decider", tool), "pending", ENDED, ENDED)
 
 
-def test_the_pass_takes_no_lock_on_the_agent_row(tool, clock):
+def test_the_pass_locks_the_calls_then_the_requester_rows_and_no_agent_row(tool, clock):
     arrived_call()
     end_the_key(YESTERDAY)
 
@@ -217,9 +217,10 @@ def test_the_pass_takes_no_lock_on_the_agent_row(tool, clock):
         for q in queries
         if re.search(r" FOR (NO KEY )?UPDATE| FOR (KEY )?SHARE", q["sql"])
     ]
-    assert len(locks) == 1
+    assert len(locks) == 2
     assert 'OF "reststroke_call"' in locks[0]
-    assert "reststroke_agent" not in locks[0]
+    assert locks[1].startswith("KEY SHARE SKIP LOCKED")
+    assert not any("reststroke_agent" in lock for lock in locks)
 
 
 @pytest.mark.django_db(transaction=True)

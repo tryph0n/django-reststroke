@@ -3,8 +3,16 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
-from django.db.models import DateTimeField, DurationField, ExpressionWrapper, F, Value
+from django.contrib.auth import get_user_model
+from django.db import connection, transaction
+from django.db.models import (
+    DateTimeField,
+    DurationField,
+    ExpressionWrapper,
+    F,
+    QuerySet,
+    Value,
+)
 from django.utils import timezone
 
 from reststroke.models import Call
@@ -27,17 +35,19 @@ def expire_calls() -> int:
 
     The calls are locked, and a call that another transaction holds, such as a
     decision, is skipped: the decision ends first, and if the call still
-    waits, the next pass expires it. So a call gets one outcome.
+    waits, the next pass expires it. A call is also left to the next pass when
+    the row of its requester is locked by a save of that person that changes a
+    unique field (a rename): see ``_move_unheld_calls()`` (#745). So a call
+    gets one outcome.
     """
     with transaction.atomic():
-        calls = list(
+        return _move_unheld_calls(
             Call.objects.select_for_update(skip_locked=True).filter(
                 status=CallStatus.PENDING, deadline__lte=timezone.now()
-            )
+            ),
+            DEADLINE_PASSED,
+            CallStatus.EXPIRED,
         )
-        for call in calls:
-            call.refuse(DEADLINE_PASSED, new_status=CallStatus.EXPIRED)
-    return len(calls)
 
 
 def refuse_ended_key_calls() -> int:
@@ -54,22 +64,65 @@ def refuse_ended_key_calls() -> int:
 
     Only the calls are locked (``of=("self",)``), and a call that another
     transaction holds, such as a decision or a forward, is skipped: that change
-    ends first, and if the call is still open the next pass refuses it. So a call
-    gets one outcome. The agent row is read in the same statement and never
+    ends first, and if the call is still open the next pass refuses it. A call is
+    also left to the next pass when the row of its requester is locked by a save
+    of that person that changes a unique field (#745, ``_move_unheld_calls()``).
+    So a call gets one outcome. The agent row is read in the same statement and never
     locked: ``Agent.save()`` locks the agent, then its calls, and a pass that
     held a call and waited for the agent could deadlock with it.
     """
     # The same test as ``has_ended()`` in ``utils/days.py``: the day is after the end date.
     today = day_of(timezone.now())
     with transaction.atomic():
-        calls = list(
+        return _move_unheld_calls(
             Call.objects.select_for_update(skip_locked=True, of=("self",)).filter(
                 status__in=OPEN_STATUSES, agent__key_end_date__lt=today
-            )
+            ),
+            AGENT_KEY_ENDED,
         )
-        for call in calls:
-            call.refuse(AGENT_KEY_ENDED)
-    return len(calls)
+
+
+def _lock_requester_rows(requester_ids: set) -> set:
+    """Lock the rows of these persons for key share, in pk order; return the ids got.
+
+    A row that a transaction holds in ``FOR UPDATE`` is skipped, not waited for.
+    Django has no ``FOR KEY SHARE``, so the statement is raw SQL on the user table.
+    """
+    meta = get_user_model()._meta
+    table = connection.ops.quote_name(meta.db_table)
+    pk = connection.ops.quote_name(meta.pk.column)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT {pk} FROM {table} WHERE {pk} = ANY(%s) ORDER BY {pk}"
+            " FOR KEY SHARE SKIP LOCKED",
+            [list(requester_ids)],
+        )
+        return {row[0] for row in cursor.fetchall()}
+
+
+def _move_unheld_calls(
+    locked_calls: QuerySet, code: str, new_status: str = CallStatus.REFUSED
+) -> int:
+    """Move the locked calls whose requester row is free to ``new_status``; return how many.
+
+    The audit entry of each call cites its requester, and PostgreSQL checks that
+    foreign key at the commit with ``FOR KEY SHARE`` on the row of the person. A
+    save of the user page that renames the person holds that row in ``FOR UPDATE``
+    and may wait for a call that this pass holds: the pass would then wait for the
+    row at its commit, and PostgreSQL would end one of the two (#745). So the pass
+    takes the key share of each requester row first, without waiting, and moves
+    only the calls whose row it got; it never waits for a person row while it
+    holds a call. A call left here keeps its status and the next pass moves it.
+    Must run inside ``transaction.atomic()``, with the queryset of the locked calls.
+    """
+    calls = list(locked_calls)
+    if not calls:
+        return 0
+    free = _lock_requester_rows({call.requester_id for call in calls})
+    moved = [call for call in calls if call.requester_id in free]
+    for call in moved:
+        call.refuse(code, new_status=new_status)
+    return len(moved)
 
 
 def reminder_seconds() -> int | None:
