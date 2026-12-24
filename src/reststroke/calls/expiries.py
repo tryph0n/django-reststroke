@@ -62,8 +62,8 @@ def refuse_ended_key_calls() -> int:
     needed: in key mode the gate sends none for an ended key. The refusal is for
     good: a later change of the end date does not open the call again.
 
-    Only the calls are locked (``of=("self",)``), and a call that another
-    transaction holds, such as a decision or a forward, is skipped: that change
+    The select locks only the calls (``of=("self",)``), not the agent row, and a
+    call that another transaction holds, such as a decision or a forward, is skipped: that change
     ends first, and if the call is still open the next pass refuses it. A call is
     also left to the next pass when the row of its requester is locked by a save
     of that person that changes a unique field (#745, ``_move_unheld_calls()``).

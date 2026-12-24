@@ -127,7 +127,7 @@ def test_a_rename_that_waits_for_the_call_leaves_the_call_to_the_page_and_the_pa
         return moved
 
     passing = start_threads(the_pass, names=["pass"])
-    passed.wait(timeout=2)
+    assert passed.wait(timeout=2)
     go_on.set()
     (moved,) = passing.join()
     page_workers.join()

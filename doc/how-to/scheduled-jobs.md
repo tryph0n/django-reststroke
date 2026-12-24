@@ -58,9 +58,9 @@ It refuses the open calls of an agent whose key ended, moves the calls past thei
 * * * * * cd /path/to/your/project && /path/to/uv run --locked --env-file .env python manage.py expire_calls >> /path/to/expire_calls.log 2>&1
 ```
 
-A call that another transaction holds, such as a decision, is left to the next run, and so is a call whose requester has a save in progress that changes a unique field of the person, such as a rename: the pass takes a lock on the person row without waiting, so it never deadlocks with the page of a user. The call keeps its status until the next run, a minute later, and a pending call past its deadline can still be refused but not accepted in the meantime.
-
 cron starts the command with almost no environment variables and keeps no output. `--env-file .env` loads the variables of the app, and `>> /path/to/expire_calls.log 2>&1` keeps the summary line and the errors.
+
+A call that another transaction holds, or whose requester has a save in progress that changes a unique field (a rename, for example), is left to the next run, a minute later. The pass never waits for such a row, so it cannot deadlock with the page of a user.
 
 ## `purge_audit`
 
