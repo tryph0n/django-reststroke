@@ -37,7 +37,7 @@ For a new type, put the same refusal in the check of the rule text when its set 
 ## 4. Update the docs and the French catalog
 
 - [Rules](../reference/rules.md) (`doc/reference/rules.md`): the row of the type in "The comparisons", with its fields and whether it can have the effect "accept", with the reason; the form of the value that it reads and what is a rule failure (for the example, "The reading of a number"); and its constraints in "What the rule admin refuses".
-- [Rules on one argument](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface) (`doc/explanation/security-model.md`): the limits of the type and the cases that an attacker can use against it (for the example, a JSON number with a point or an exponent is read as the nearest float).
+- [Rules on one argument](../explanation/security-model.md#rules-on-one-argument) (`doc/explanation/security-model.md`): the limits of the type and the cases that an attacker can use against it (for the example, a JSON number with a point or an exponent is read as the nearest float).
 - The sentence on what a rule covers in [How it works, Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
 - [Step 7 of "Add a tool"](add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person): the list of the comparisons and of the fields of the waiting text.
 - Each other page that lists the comparisons or the fields: search `doc/` for the name of the last comparison added.

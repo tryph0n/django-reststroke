@@ -94,7 +94,7 @@ A person may decide a call when one of their groups has a right to decide on its
 - The forward then refuses the call with `no_right_to_decide` when the right of that person does not cover the new level.
 :::
 
-The level has limits ([Security model](security-model.md#limits)).
+The level has limits ([Security model](security-model.md#sensitivity-level)).
 
 ### Several approvals
 
@@ -127,7 +127,7 @@ Before the send, reststroke compares the fingerprints and checks the rights agai
 
 Your agent holds no tool key: only the gate holds them, and no tool key reaches the agent or reststroke.
 
-While your Django project does not answer, no call passes the gate: the gate {term}`fails closed <fail closed>`. A timeout, a closed port or an error of reststroke is a refusal: the gate answers `no_answer`, and a call that waits keeps waiting. The [Security model](security-model.md) gives this limit.
+While your Django project does not answer, no call passes the gate: the gate {term}`fails closed <fail closed>`. A timeout, a closed port or an error of reststroke is a refusal: the gate answers `no_answer`, and a call that waits keeps waiting. The [Security model](security-model.md#django-down) gives this limit.
 
 ## Two-person activation, append-only audit
 

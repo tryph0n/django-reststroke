@@ -18,7 +18,7 @@ A rule reads one argument at the top level of the call, named in its field "argu
 
 Take a "refuse" rule on the argument `to`, with "ends with" and "does not match". With the texts `@company.example` and `@partner.example`, it refuses each call that sends a message to another domain.
 
-Only "between" can have the effect "accept": a bound on one side also covers the far values on the other side. "At most 10" covers `-1000`. The cases that an attacker can use against "ends with" are in [Rules on one argument](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).
+Only "between" can have the effect "accept": a bound on one side also covers the far values on the other side. "At most 10" covers `-1000`. The cases that an attacker can use against "ends with" are in [Rules on one argument](../explanation/security-model.md#rules-on-one-argument).
 
 ## The reading of a number
 

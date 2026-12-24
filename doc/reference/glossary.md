@@ -89,7 +89,7 @@ justification
   A text from the model that the agent may send to say why it makes a call, shown as not verified; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
 
 key mode
-  The mode of a gate with no `[sign_in]` table: the agent program proves itself with its agent key and names the requester. No token proves that this person asked; see [Limits](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).
+  The mode of a gate with no `[sign_in]` table: the agent program proves itself with its agent key and names the requester. No token proves that this person asked; see [The requester](../explanation/security-model.md#the-requester).
 
 kind of work
   A name that an administrator writes to sort the calls to decide; it gives no right. A call keeps the kind of its arrival, from the rule text that it cites, else from its tool; see [Kind of work](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
@@ -116,7 +116,7 @@ personal rule
   The rule that a person makes with the box "Do not ask me again for this tool". It accepts their later calls to that tool; see [Inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again).
 
 prompt injection
-  An instruction hidden in a document that makes the agent act, for example send your data out; see [Security model](../explanation/security-model.md).
+  An instruction hidden in a document that makes the agent act, for example send your data out; see [Security model](../explanation/security-model.md#prompt-injection).
 
 purge
   The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/operator-tasks.md#remove-the-old-audit-records).
@@ -167,7 +167,7 @@ stop an agent
   To disable an agent, on its admin page or from the page of one of its calls. Its open calls are refused for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).
 
 superuser
-  A user for whom `has_perm()` returns true when active: they may decide any call, except their own call above their rights; see [Security model](../explanation/security-model.md).
+  A user for whom `has_perm()` returns true when active: they may decide any call, except their own call above their rights; see [Security model](../explanation/security-model.md#superusers).
 
 target
   An argument that names a record: the agent gets `target_not_visible` when the requester may not see it; see [Visibility](../how-to/add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record).
