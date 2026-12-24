@@ -1,8 +1,11 @@
 """The client of the gate for the routes of ADR-004."""
 
 import asyncio
+import functools
 import json
 import logging
+import os
+import ssl
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import quote
@@ -201,14 +204,31 @@ def _read_answer(
     )
 
 
+@functools.cache
+def _trust(cert_file: str | None, cert_dir: str | None) -> ssl.SSLContext:
+    """Return the trust of the link to reststroke for these two variables (#726).
+
+    The arguments only key the cache: ``create_ssl_context`` reads the two
+    variables itself. It gives the trust that the other links of the gate have:
+    ``SSL_CERT_FILE``, else ``SSL_CERT_DIR``, else the system store, with each
+    version of httpx2 that the project allows. A file or a folder that cannot be
+    read raises, and a raise is not cached, so each call is refused.
+    """
+    return httpx2.create_ssl_context(trust_env=True)
+
+
 async def _send(
     config: GateConfig, method: str, path: str, **options: object
 ) -> httpx2.Response:
     """Send one request to reststroke, with the key of the gate (#189)."""
     url = config.reststroke_url.rstrip("/") + path
     identity = {"Authorization": f"Bearer {config.reststroke_key}"}
+    trust = _trust(os.environ.get("SSL_CERT_FILE"), os.environ.get("SSL_CERT_DIR"))
     async with asyncio.timeout(config.time_limit):
-        async with httpx2.AsyncClient(trust_env=False, headers=identity) as client:
+        # trust_env stays off: the proxies of the environment are not used.
+        async with httpx2.AsyncClient(
+            trust_env=False, verify=trust, headers=identity
+        ) as client:
             return await client.request(method, url, **options)
 
 
