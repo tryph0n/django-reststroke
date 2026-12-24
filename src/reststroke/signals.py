@@ -60,9 +60,10 @@ stored code, or a rule, with ``refused_by_rule``), a person (the fixed code
 ``refused_by_person``, never the text that the person wrote), the check before
 the forward (for example ``requester_right_lost``), the stop of an agent (one
 signal for each open call, with ``agent_disabled``, ``agent_key_changed`` or
-``requester_left_list``) and the command ``expire_calls`` (``deadline_passed``;
-two runs at the same time send one, because the expiry locks each call, and a
-call that a person refuses before the run gets none from it). The code is the
+``requester_left_list``) and the command ``expire_calls`` (``deadline_passed``,
+and ``agent_key_ended`` for each open call of an agent whose key ended; two runs
+at the same time send one, because the pass locks each call, and a call that a
+person refuses before the run gets none from it). The code is the
 stored one, not the code that the gate gets. A call refused at entry may have no
 tool: ``server`` and ``tool`` are then the names that the agent gave. A request
 refused before a call exists sends ``request_refused``, not this signal; a refused attempt to decide and a call that waits

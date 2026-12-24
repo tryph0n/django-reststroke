@@ -30,10 +30,11 @@ class Agent(models.Model):
     time zone of the project (#590). In sign-in mode, a call that arrives after
     it is refused at entry with ``agent_key_ended``, and the forward refuses an
     open call of the agent after it. In key mode, the gate refuses each request
-    of the key after it (#591) and stores nothing, so an open call is not
-    refused: it expires at its deadline, or stays accepted, until a person
-    disables the agent or makes a new key. No save happens when the day
-    passes, so ``save()`` refuses nothing for it. A new key keeps the day.
+    of the key after it (#591) and stores nothing. No save happens when the day
+    passes, so ``save()`` refuses nothing for it: the command ``expire_calls``
+    refuses each open call of the agent at its first run after the end day, with
+    ``agent_key_ended`` (#729), and the refusal stays when a person moves the
+    day later. A new key keeps the day.
 
     The ``purpose`` says what the agent is for, and the optional ``contact``
     group says whom to ask about it (#443). Both are for display: a change of
