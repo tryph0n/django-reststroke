@@ -88,12 +88,6 @@ REQUESTER_NOT_ALLOWED = "requester_not_allowed"
 UNKNOWN_TOOL = "unknown_tool"
 # The requester is an inactive user: an inactive user has no rights.
 INACTIVE_REQUESTER = "inactive_requester"
-# The requester has no right to make calls to the tool, so a person with the
-# right to decide must accept the call, even when an "accept" rule matches.
-ABOVE_RIGHTS = "above_rights"
-# An "accept" rule matched a call from an agent that has no right to the tool,
-# so the call waits for a person.
-AGENT_WITHOUT_RIGHT = "agent_without_right"
 # The requester made as many calls above their rights today as the host allows.
 DAILY_LIMIT_REACHED = "daily_limit_reached"
 DEFAULT_DAILY_LIMIT = 1000
@@ -555,7 +549,10 @@ def receive_call(
         zone, and the dates are those of the locked row. A rule in observation
         decides nothing and takes no budget; for each one that matches or
         fails, a later audit entry holds its pk, its version and the code of
-        the effect it would have given (#194).
+        the effect it would have given (#194); for an "accept" rule that a
+        fact of the tool or of the call would keep from passing the call, the
+        code is ``observed_accept_waits`` (#743). The right of the agent is
+        read here, with the rules, for both.
     12. Class the call, within the rights of the requester or above them. An
         "accept" rule never passes a call above them, which waits for a person
         (#179). A call that an "accept" rule would accept from an agent with no
@@ -680,7 +677,17 @@ def receive_call(
             # 11. Lock the budgets and evaluate the rules.
             rules, used_up = _lock_budgets(rules, now)
             today = day_of(now)
-            observed = observed_rules(rules, call_arguments, today)
+            agent_without_right = not agent_has_right(found_agent, found_tool)
+            observed = observed_rules(
+                rules,
+                call_arguments,
+                today,
+                sends_data_out=found_tool.sends_data_out,
+                to_review=found_tool.to_review,
+                approvals_needed=found_tool.approvals_needed,
+                above_rights=above_rights,
+                agent_without_right=agent_without_right,
+            )
             requirements = call_requirements(
                 rules,
                 call_arguments,
@@ -695,22 +702,14 @@ def receive_call(
                 sends_data_out=found_tool.sends_data_out,
                 to_review=found_tool.to_review,
                 approvals_needed=found_tool.approvals_needed,
+                above_rights=above_rights,
+                agent_without_right=agent_without_right,
             )
             # 12. Class the call.
             if not above_rights:
                 rights_class = Call.RightsClass.WITHIN
             else:
                 rights_class = Call.RightsClass.ABOVE
-                if outcome.status == CallStatus.ACCEPTED:
-                    outcome = RuleOutcome(
-                        CallStatus.PENDING, outcome.rule, ABOVE_RIGHTS
-                    )
-            if outcome.status == CallStatus.ACCEPTED and not agent_has_right(
-                found_agent, found_tool
-            ):
-                outcome = RuleOutcome(
-                    CallStatus.PENDING, outcome.rule, AGENT_WITHOUT_RIGHT
-                )
         else:
             outcome = RuleOutcome(CallStatus.REFUSED, None, refusal)
             observed = []

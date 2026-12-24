@@ -2,10 +2,10 @@ import pytest
 from admin_decisions_helpers import refuse_url, set_entries
 from django.utils.html import escape
 
-from reststroke.calls.arrivals import AGENT_WITHOUT_RIGHT
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.rights import NO_RIGHT_TO_DECIDE
 from reststroke.rules.evaluation import (
+    AGENT_WITHOUT_RIGHT,
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,

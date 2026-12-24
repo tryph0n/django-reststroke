@@ -24,6 +24,7 @@ from reststroke.models import (
     Decision,
     Rule,
     RuleVersion,
+    Tool,
 )
 from reststroke.statuses import CallStatus
 
@@ -114,6 +115,54 @@ def test_a_rule_in_observation_that_does_not_match_records_nothing(
 
     assert call.status == CallStatus.PENDING
     assert call.audit_entries.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("cause", "passes"),
+    [
+        pytest.param({"reviewed_fingerprint": ""}, False, id="tool to review"),
+        pytest.param({"sends_data_out": True}, False, id="sends data out"),
+        pytest.param({"approvals_needed": 2}, False, id="two approvals"),
+        pytest.param({"call_right": False}, False, id="above the rights"),
+        pytest.param({"agent_right": False}, False, id="agent without right"),
+        pytest.param({}, True, id="no cause"),
+    ],
+)
+@pytest.mark.parametrize("active_accept", [False, True])
+def test_an_observed_accept_says_the_call_would_wait_when_the_active_rule_would_not_pass_it(
+    gate, tool, cause, passes, active_accept
+):
+    """The same cause makes the active rule wait and the observed one say so."""
+    tool_fields = ("reviewed_fingerprint", "sends_data_out", "approvals_needed")
+    Tool.objects.filter(pk=tool.pk).update(
+        **{key: value for key, value in cause.items() if key in tool_fields}
+    )
+    make_known(
+        tool,
+        agent_right=cause.get("agent_right", True),
+        call_right=cause.get("call_right", True),
+    )
+    if active_accept:
+        rule_in_force(tool, ACCEPT)
+    observed = rule_in_force(tool, ACCEPT, mode=OBSERVATION)
+
+    call = arrive(gate)
+
+    code = "observed_accept" if passes else "observed_accept_waits"
+    answer = CallStatus.ACCEPTED if passes and active_accept else CallStatus.PENDING
+    assert call.status == answer
+    assert [r[:3] for r in observation_records(call)] == [(str(observed.pk), 1, code)]
+
+
+def test_an_active_accept_past_its_budget_above_the_rights_keeps_the_budget_code(
+    gate, tool
+):
+    make_known(tool, call_right=False)
+    rule_in_force(tool, ACCEPT, daily_budget=0)
+
+    call = arrive(gate)
+
+    assert call.audit_entries.first().reason_code == "daily_budget_used_up"
 
 
 def test_a_rule_in_observation_that_cannot_compare_records_it_and_changes_no_answer(

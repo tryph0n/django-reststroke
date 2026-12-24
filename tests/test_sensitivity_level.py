@@ -203,7 +203,18 @@ def test_a_rule_in_observation_records_what_a_missing_argument_would_give():
     rule = unsaved_rule(ASK, pk=1, argument="amount", level=2, mode="observation")
     level_0 = unsaved_rule(ASK, pk=2, argument="amount", mode="observation")
 
-    assert observed_rules([rule, level_0], {}, TODAY) == [(rule, "observed_ask")]
+    observed = observed_rules(
+        [rule, level_0],
+        {},
+        TODAY,
+        sends_data_out=False,
+        to_review=False,
+        approvals_needed=1,
+        above_rights=False,
+        agent_without_right=False,
+    )
+
+    assert observed == [(rule, "observed_ask")]
 
 
 @pytest.mark.django_db

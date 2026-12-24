@@ -83,6 +83,7 @@ NOT_A_REFUSAL = {
     "daily_budget_used_up",
     "fingerprint_mismatch",
     "observed_accept",
+    "observed_accept_waits",
     "observed_ask",
     "observed_failed",
     "observed_refuse",

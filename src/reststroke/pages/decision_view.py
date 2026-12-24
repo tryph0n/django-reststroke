@@ -11,12 +11,14 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.calls.arrivals import ABOVE_RIGHTS, AGENT_WITHOUT_RIGHT, refusals_of
+from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
 from reststroke.pages.reasons import EMPTIED_TEXT
 from reststroke.rights import call_visibility, covering_rights
 from reststroke.rules.evaluation import (
+    ABOVE_RIGHTS,
+    AGENT_WITHOUT_RIGHT,
     DAILY_BUDGET_USED_UP,
     RULE_EVALUATION_FAILED,
     SENDS_DATA_OUT,
