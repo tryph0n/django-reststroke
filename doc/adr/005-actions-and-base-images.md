@@ -26,6 +26,7 @@ The base images are not watched. They are:
 
 - `debian` and `ghcr.io/astral-sh/uv` in `docker/toolchain/Dockerfile`, in the stage `base`: its `FROM` line and its `COPY --from` line;
 - `postgres` in `.github/workflows/ci.yml` (the service `postgres` of the job `test`), in `.github/workflows/newest.yml` (the same service, tag `postgres:16`) and in `compose.yaml` (the service `db`);
+- the MCP Inspector image (`ghcr.io/modelcontextprotocol/inspector`, service `inspector`) and `alpine/socat` (`inspector-relay`) in `compose.yaml`;
 - the Keycloak image (`keycloak`) and `alpine/socat` (`gate-relay`) in `compose.signin.yaml`, the demo of the sign-in mode;
 - the Keycloak image (`keycloak`) and `nginx` (`proxy`) in `docker/idp-https/compose.yaml`, the check of the sign-in mode over HTTPS.
 
