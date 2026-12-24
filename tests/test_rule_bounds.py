@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.core.exceptions import ValidationError
 from rules import (
+    NO_FACTS,
     check_waiting_text,
     unsaved_rule,
 )
@@ -40,9 +41,7 @@ def answer(comparison, lower, upper, arguments):
         arguments,
         set(),
         date(2026, 7, 10),
-        sends_data_out=False,
-        to_review=False,
-        approvals_needed=1,
+        NO_FACTS,
     )
     if outcome.status == CallStatus.REFUSED:
         return "match"

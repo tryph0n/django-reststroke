@@ -4,7 +4,7 @@ import pytest
 from declarations import OPEN
 from inbox_calls import accepted_by
 from inbox_helpers import url
-from rules import rule_in_force, unsaved_rule
+from rules import NO_FACTS, rule_in_force, unsaved_rule
 from tools import arrive, client_of, person, ready, reviewed_tool
 
 from reststroke.calls.arrivals import refusal_of
@@ -199,9 +199,7 @@ def test_the_code_of_several_approvals_comes_before_the_daily_budget():
         {},
         {1},
         date(2026, 12, 21),
-        sends_data_out=False,
-        to_review=False,
-        approvals_needed=2,
+        NO_FACTS._replace(approvals_needed=2),
     )
 
     assert (outcome.status, outcome.reason_code) == (
@@ -213,8 +211,20 @@ def test_the_code_of_several_approvals_comes_before_the_daily_budget():
         {},
         {1},
         date(2026, 12, 21),
-        sends_data_out=False,
-        to_review=False,
-        approvals_needed=1,
+        NO_FACTS,
     )
     assert other.reason_code == DAILY_BUDGET_USED_UP
+
+
+def test_the_code_of_the_rights_comes_after_the_daily_budget():
+    rule = unsaved_rule(ACCEPT, pk=1, daily_budget=1)
+    above = NO_FACTS._replace(above_rights=True)
+
+    used_up = evaluate_rules([rule], {}, {1}, date(2026, 12, 21), above)
+    free = evaluate_rules([rule], {}, set(), date(2026, 12, 21), above)
+
+    assert (used_up.status, used_up.reason_code) == (
+        CallStatus.PENDING,
+        DAILY_BUDGET_USED_UP,
+    )
+    assert (free.status, free.reason_code) == (CallStatus.PENDING, "above_rights")

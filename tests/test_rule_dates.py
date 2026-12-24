@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from requesters import make_known
 from rules import (
+    NO_FACTS,
     activate,
     activate_after_the_first_read,
     hidden_inputs,
@@ -126,9 +127,7 @@ def test_a_rule_outside_its_dates_is_as_if_it_were_absent(
         {},
         frozenset(),
         today,
-        sends_data_out=False,
-        to_review=False,
-        approvals_needed=1,
+        NO_FACTS,
     )
 
     assert (outcome.rule is rule) == has_effect
@@ -145,9 +144,7 @@ def test_a_rule_that_fails_outside_its_dates_does_not_stop_an_accept_rule():
         {"query": 1},
         frozenset(),
         date(2026, 7, 13),
-        sends_data_out=False,
-        to_review=False,
-        approvals_needed=1,
+        NO_FACTS,
     )
 
     assert (outcome.status, outcome.rule) == (CallStatus.ACCEPTED, accepting)

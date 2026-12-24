@@ -216,15 +216,29 @@ def call_requirements(
     return found
 
 
-def accept_waits_because(
-    *,
-    to_review: bool,
-    sends_data_out: bool,
-    approvals_needed: int,
-    budget_used_up: bool = False,
-    above_rights: bool = False,
-    agent_without_right: bool = False,
-) -> str | None:
+class AcceptFacts(NamedTuple):
+    """The facts of the tool and of the call that keep a matching "accept" rule from passing.
+
+    The arrival builds them once and gives them to ``evaluate_rules()`` and to
+    ``observed_rules()``, with no default, so a fact added later cannot be left
+    out of one of them (#743).
+
+    Attributes:
+        to_review: The tool is to review.
+        sends_data_out: The tool is marked "sends data out".
+        approvals_needed: The number of approvals of the tool.
+        above_rights: The requester has no right to make calls to the tool.
+        agent_without_right: The agent has no right to the tool.
+    """
+
+    to_review: bool
+    sends_data_out: bool
+    approvals_needed: int
+    above_rights: bool
+    agent_without_right: bool
+
+
+def accept_waits_because(facts: AcceptFacts, *, budget_used_up: bool) -> str | None:
     """Return the code of the first fact that keeps a matching "accept" rule from passing.
 
     The only place that reads these facts (#743): ``evaluate_rules()`` calls it
@@ -235,42 +249,42 @@ def accept_waits_because(
     database access.
 
     Args:
-        to_review: The tool is to review.
-        sends_data_out: The tool is marked "sends data out".
-        approvals_needed: The number of approvals of the tool.
+        facts: The facts of the tool and of the call.
         budget_used_up: An "accept" rule that matches is past its daily budget.
             A rule in observation takes no budget, so it gives False.
-        above_rights: The requester has no right to make calls to the tool.
-        agent_without_right: The agent has no right to the tool.
 
     Returns:
         The reason code, or None when the rule would pass the call.
     """
-    if to_review:
+    if facts.to_review:
         return TOOL_TO_REVIEW
-    if sends_data_out:
+    if facts.sends_data_out:
         return SENDS_DATA_OUT
-    if approvals_needed > 1:
+    if facts.approvals_needed > 1:
         return SEVERAL_APPROVALS
     if budget_used_up:
         return DAILY_BUDGET_USED_UP
-    if above_rights:
+    if facts.above_rights:
         return ABOVE_RIGHTS
-    if agent_without_right:
+    if facts.agent_without_right:
         return AGENT_WITHOUT_RIGHT
     return None
+
+
+def has_accept_rule(rules: Sequence[Rule]) -> bool:
+    """Return whether one of the rules, active or in observation, has the effect "accept".
+
+    Only such a rule reads ``AcceptFacts.agent_without_right``, so the arrival
+    reads the right of the agent only then. No database access.
+    """
+    return any(rule.in_force.effect == Rule.Effect.ACCEPT for rule in rules)
 
 
 def observed_rules(
     rules: Sequence[Rule],
     arguments: dict[str, object],
     today: date,
-    *,
-    sends_data_out: bool,
-    to_review: bool,
-    approvals_needed: int,
-    above_rights: bool,
-    agent_without_right: bool,
+    facts: AcceptFacts,
 ) -> list[tuple[Rule, str]]:
     """Return the rules in observation that match or fail on the call, with the code.
 
@@ -290,11 +304,7 @@ def observed_rules(
             force.
         arguments: The arguments of the call.
         today: The day of the call in the default time zone.
-        sends_data_out: The tool is marked "sends data out".
-        to_review: The tool is to review.
-        approvals_needed: The number of approvals of the tool.
-        above_rights: The requester has no right to make calls to the tool.
-        agent_without_right: The agent has no right to the tool.
+        facts: The facts of the tool and of the call.
 
     Returns:
         The rules in observation that match or fail, in the order of ``rules``,
@@ -312,11 +322,7 @@ def observed_rules(
         if result == _Result.MATCH:
             code = OBSERVATION_CODES[rule.in_force.effect]
             if code == OBSERVED_ACCEPT and accept_waits_because(
-                to_review=to_review,
-                sends_data_out=sends_data_out,
-                approvals_needed=approvals_needed,
-                above_rights=above_rights,
-                agent_without_right=agent_without_right,
+                facts, budget_used_up=False
             ):
                 code = OBSERVED_ACCEPT_WAITS
             observed.append((rule, code))
@@ -330,12 +336,7 @@ def evaluate_rules(
     arguments: dict[str, object],
     used_up: Collection[int],
     today: date,
-    *,
-    sends_data_out: bool,
-    to_review: bool,
-    approvals_needed: int,
-    above_rights: bool = False,
-    agent_without_right: bool = False,
+    facts: AcceptFacts,
 ) -> RuleOutcome:
     """Return the outcome of the rules of a tool for the arguments of a call.
 
@@ -359,10 +360,9 @@ def evaluate_rules(
     for a call that no rule may accept (#599). It is the number of the tool: a
     rule that asks for several approvals is an "ask" rule, which wins over an
     "accept" rule by itself. A matching "accept" also waits, after the budget,
-    with the code ``above_rights`` when ``above_rights`` is true and with
-    ``agent_without_right`` when ``agent_without_right`` is true (#179, #442),
-    citing the first matching "accept" rule. The cited rule is the first of its effect in
-    ``rules``. An "ask" rule with a level above 0 or a number of approvals above
+    with the code ``above_rights`` or ``agent_without_right`` from ``facts``
+    (#179, #442), citing the first matching "accept" rule. The cited rule is
+    the first of its effect in ``rules``. An "ask" rule with a level above 0 or a number of approvals above
     1 matches a call that lacks its argument (``_result()``), so the call waits
     and no "accept" rule passes it (#668, #674). No database access.
     """
@@ -397,14 +397,7 @@ def evaluate_rules(
             ),
             None,
         )
-        waits = accept_waits_because(
-            to_review=to_review,
-            sends_data_out=sends_data_out,
-            approvals_needed=approvals_needed,
-            budget_used_up=used_up_rule is not None,
-            above_rights=above_rights,
-            agent_without_right=agent_without_right,
-        )
+        waits = accept_waits_because(facts, budget_used_up=used_up_rule is not None)
         if waits == DAILY_BUDGET_USED_UP:
             return RuleOutcome(CallStatus.PENDING, used_up_rule, waits)
         if waits is not None:

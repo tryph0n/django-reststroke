@@ -15,6 +15,7 @@ from tools import person, sign_in_filter, superuser
 from reststroke.calls import arrivals
 from reststroke.models import Rule, RuleVersion, WaitingRuleText
 from reststroke.rules.activations import activate_rule
+from reststroke.rules.evaluation import AcceptFacts
 
 TEXT_FIELDS = (
     "effect",
@@ -101,6 +102,15 @@ def waiting_rule(tool, author=None, effect=Rule.Effect.ACCEPT, **text):
         rule=rule, author=author, **rule_text(effect, **text)
     )
     return rule
+
+
+NO_FACTS = AcceptFacts(
+    to_review=False,
+    sends_data_out=False,
+    approvals_needed=1,
+    above_rights=False,
+    agent_without_right=False,
+)
 
 
 def unsaved_rule(effect=Rule.Effect.ACCEPT, pk=None, **text):

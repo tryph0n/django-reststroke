@@ -387,7 +387,7 @@ def test_a_person_with_only_the_rule_right_sees_the_observation_page_and_no_call
     )
 
 
-def test_the_observation_page_lists_the_five_codes_of_this_tool_only_with_the_status_now(
+def test_the_observation_page_lists_the_codes_of_this_tool_only_with_the_status_now(
     tool, known, decider, settings
 ):
     settings.LANGUAGE_CODE = "en"

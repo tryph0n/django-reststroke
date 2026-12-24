@@ -40,10 +40,12 @@ from reststroke.rights import (
 )
 from reststroke.rules.evaluation import (
     REFUSED_BY_RULE,
+    AcceptFacts,
     Requirements,
     RuleOutcome,
     call_requirements,
     evaluate_rules,
+    has_accept_rule,
     observed_rules,
 )
 from reststroke.rules.in_force import rules_in_force
@@ -539,7 +541,14 @@ def receive_call(
         rules, and it has no class (#124).
     11. Lock the budgets and evaluate the rules. The rules of the tool give the
         status (no rule waits for a person), and no "accept" rule passes a call
-        to a tool to review (#187). The "accept" rules that have a
+        to a tool to review (#187). An "accept" rule that matches also leaves
+        a call above the rights of its requester to a person, with the code
+        ``above_rights``, and a call from an agent with no right to the tool,
+        with ``agent_without_right``, after the daily budget (#179, #180,
+        #442); a "refuse" rule still refuses such a call and no rule leaves it
+        waiting. The two rights come from the same reads as the class of step
+        12; the right of the agent is read only when a rule of the tool has the
+        effect "accept". The "accept" rules that have a
         daily budget are locked first and their acceptances since midnight are
         counted, so two calls at the same moment cannot both pass the last call
         of a budget (#131). Each of these rules is read again under the lock,
@@ -551,15 +560,10 @@ def receive_call(
         fails, a later audit entry holds its pk, its version and the code of
         the effect it would have given (#194); for an "accept" rule that a
         fact of the tool or of the call would keep from passing the call, the
-        code is ``observed_accept_waits`` (#743). The right of the agent is
-        read here, with the rules, for both.
-    12. Class the call, within the rights of the requester or above them. An
-        "accept" rule never passes a call above them, which waits for a person
-        (#179). A call that an "accept" rule would accept from an agent with no
-        right to the tool waits for a person instead, and its audit entry cites
-        the rule and holds the code ``agent_without_right``; a call above the
-        rights keeps ``above_rights``. A "refuse" rule still refuses such a
-        call and no rule leaves it waiting (#180, #442).
+        code is ``observed_accept_waits`` (#743), read by the same function as
+        the active rules (``accept_waits_because()``).
+    12. Class the call, within the rights of the requester or above them (the
+        rights of step 10).
     13. Store the call, after the outcome is final, with the locks held. The
         session, the call, the decision of an accept or refuse rule and the
         audit entry are in the transaction. In the message, the justification
@@ -677,17 +681,15 @@ def receive_call(
             # 11. Lock the budgets and evaluate the rules.
             rules, used_up = _lock_budgets(rules, now)
             today = day_of(now)
-            agent_without_right = not agent_has_right(found_agent, found_tool)
-            observed = observed_rules(
-                rules,
-                call_arguments,
-                today,
-                sends_data_out=found_tool.sends_data_out,
+            accept_facts = AcceptFacts(
                 to_review=found_tool.to_review,
+                sends_data_out=found_tool.sends_data_out,
                 approvals_needed=found_tool.approvals_needed,
                 above_rights=above_rights,
-                agent_without_right=agent_without_right,
+                agent_without_right=has_accept_rule(rules)
+                and not agent_has_right(found_agent, found_tool),
             )
+            observed = observed_rules(rules, call_arguments, today, accept_facts)
             requirements = call_requirements(
                 rules,
                 call_arguments,
@@ -695,15 +697,7 @@ def receive_call(
                 tool_approvals=found_tool.approvals_needed,
             )
             outcome = evaluate_rules(
-                rules,
-                call_arguments,
-                used_up,
-                today,
-                sends_data_out=found_tool.sends_data_out,
-                to_review=found_tool.to_review,
-                approvals_needed=found_tool.approvals_needed,
-                above_rights=above_rights,
-                agent_without_right=agent_without_right,
+                rules, call_arguments, used_up, today, accept_facts
             )
             # 12. Class the call.
             if not above_rights:
