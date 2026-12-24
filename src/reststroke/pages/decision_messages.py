@@ -18,7 +18,6 @@ from reststroke.rights import (
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
-from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import CallStatus
 from reststroke.utils.codes import DEADLINE_PASSED
 
@@ -34,11 +33,6 @@ DECISION_MESSAGES = {
     OWN_CALL_ABOVE_RIGHTS: _(
         "This call arrived above the rights of its requester: "
         "another person must decide it."
-    ),
-    SIGN_IN_WAY_NOT_ALLOWED: _(
-        "You signed in a way that this installation does not allow to decide "
-        "calls. Sign in again with the way that your organisation gives for "
-        "decisions, then decide again."
     ),
     ALREADY_APPROVED: _(
         "You already accepted this call: it waits for the acceptance of other persons."

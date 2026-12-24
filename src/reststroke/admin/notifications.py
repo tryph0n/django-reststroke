@@ -12,6 +12,7 @@ from reststroke.pages.notification_choice import (
     event_boxes,
     initial_boxes,
 )
+from reststroke.pages.sign_in_bound import sign_in_allowed_for_page
 from reststroke.rights import persons_with_choices_for
 
 
@@ -85,13 +86,15 @@ class NotificationChoiceAdmin(LockedChangeAdmin):
 
     def has_module_permission(self, request: HttpRequest) -> bool:
         """Show the page on the index to each active staff person."""
-        return request.user.is_active and request.user.is_staff
+        return sign_in_allowed_for_page(request) and (
+            request.user.is_active and request.user.is_staff
+        )
 
     def has_view_permission(
         self, request: HttpRequest, obj: NotificationChoice | None = None
     ) -> bool:
         """Follow the rule of #506, not the model permissions."""
-        return self._may(request, obj)
+        return sign_in_allowed_for_page(request) and self._may(request, obj)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Follow the rule of #506, not the model permissions."""

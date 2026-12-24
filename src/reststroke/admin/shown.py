@@ -19,12 +19,16 @@ from django.contrib.admin.utils import quote, unquote
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.http import HttpRequest, HttpResponse
-from django.urls import NoReverseMatch, reverse
+from django.urls import NoReverseMatch, URLPattern, reverse
 from django.utils.html import escape, format_html
 from django.utils.safestring import SafeData, SafeString
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
+from reststroke.pages.sign_in_bound import (
+    admin_sign_in_bound,
+    sign_in_allowed_for_page,
+)
 from reststroke.utils.characters import show_hidden
 
 
@@ -293,7 +297,44 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
     of a save and a delete, and the text that the log of the admin stores for an
     object. Each listed name that is a list column, and each list filter on
     one, shows the visible form.
+
+    It also binds each page to the sign-in ways that the host names
+    (``sign_in_allowed()``): a signed-in session whose way is not allowed gets
+    the 403 of ``sign_in_refused()`` on each URL, before the view reads the
+    object, and sees no model of reststroke in the index, the menu, the page of
+    the app and the autocomplete. A subclass keeps the bound. A URL whose view
+    checks the way itself, because its POST must reach ``decide()``, is named in
+    ``sign_in_checked_in_view``.
     """
+
+    sign_in_checked_in_view: frozenset[str] = frozenset()
+
+    @property
+    def urls(self) -> list[URLPattern]:
+        """Return the URLs of the model admin, each one bound to the sign-in ways."""
+        return [
+            pattern
+            if pattern.name in self.sign_in_checked_in_view
+            else URLPattern(
+                pattern.pattern,
+                admin_sign_in_bound(pattern.callback),
+                pattern.default_args,
+                pattern.name,
+            )
+            for pattern in self.get_urls()
+        ]
+
+    def has_module_permission(self, request: HttpRequest) -> bool:
+        """Show the model in the index and the menu to an allowed sign-in way only."""
+        return sign_in_allowed_for_page(request) and super().has_module_permission(
+            request
+        )
+
+    def has_view_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        """Give the view permission, and the autocomplete, to an allowed way only."""
+        return sign_in_allowed_for_page(request) and super().has_view_permission(
+            request, obj
+        )
 
     def _all_read_only(self, request: HttpRequest, obj: Any) -> bool:
         """Say whether a person who may not change the object sees every field read-only."""
