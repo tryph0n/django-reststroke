@@ -303,9 +303,10 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
     (``sign_in_allowed()``): a session that the admin site lets in, from a way
     that is not allowed, gets the 403 of ``sign_in_refused()`` on each URL,
     before the view reads the object; a person whom the site does not let in
-    gets the admin login, as on the other admin pages. A barred session sees no model of reststroke in the index, the menu, the page of
-    the app and the autocomplete. A subclass keeps the bound. A URL whose view
-    checks the way itself, because its POST must reach ``decide()``, is named in
+    gets the admin login, as on the other admin pages. A barred session sees no
+    model of reststroke in the index, the menu, the page of the app and the
+    autocomplete. A subclass keeps the bound. A URL whose view checks the way
+    itself, because its POST must reach ``decide()``, is named in
     ``sign_in_checked_in_view``.
     """
 

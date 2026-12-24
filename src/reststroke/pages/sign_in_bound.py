@@ -5,10 +5,10 @@
 an acceptance or a refusal POST reaches ``decide()``. The admin binds its URLs
 with ``admin_sign_in_bound`` (see ``ShownNamesAdmin``), except the decision
 pages of a call, which check inline for the same reason. A person who is not
-signed in still goes to the sign-in, and so does, in the admin, a person whom
-the admin site does not let in. A signed-in session whose way
-``sign_in_allowed()`` refuses, and that the admin site lets in, gets
-``sign_in_refused()``, the same 403 on each page, with no data of reststroke.
+signed in still goes to the sign-in. A signed-in session whose
+way ``sign_in_allowed()`` refuses gets ``sign_in_refused()``, the same 403 on each
+page, with no data of reststroke; in the admin, only a session that the admin site
+lets in gets it, and a person whom the site does not let in goes to the admin login.
 """
 
 from collections.abc import Callable
