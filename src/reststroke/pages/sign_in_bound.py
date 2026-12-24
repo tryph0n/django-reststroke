@@ -1,4 +1,4 @@
-"""The sign-in bound of the pages: a way that the host does not name opens no page.
+"""The sign-in bound of the inbox and the admin: an unnamed sign-in way opens no page.
 
 ``sign_in_bound`` goes after ``login_required`` on each view of
 ``reststroke.inbox_urls``, except ``decision_page``, which checks inline so that

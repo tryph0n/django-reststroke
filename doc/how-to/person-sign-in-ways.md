@@ -33,7 +33,7 @@ With the function of step 3, a local password opens no page of reststroke, unles
 
 ## 3. Name the sign-in ways
 
-Name the ways that open the pages of reststroke: a session from any other way gets a 403 on each page. Django keeps in the session the backend that signed the person in[^backend]. The two settings are in [Settings](../reference/settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check).
+Name the ways that open the pages of reststroke: a session from any other way gets a 403 on each page, reading included. Django keeps in the session the backend that signed the person in[^backend]. The two settings are in [Settings](../reference/settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check).
 
 ### One backend for each way
 
@@ -186,7 +186,7 @@ class SignInAdminConfig(AdminConfig):
 
 In `INSTALLED_APPS`, replace `"django.contrib.admin"` with `"myproject.apps.SignInAdminConfig"`[^default-site]. A session of another way then gets the admin login on each admin page, also with `secure_admin_login` of step 5.
 
-With the recipe, a decision POST in the admin gets the admin login and writes no audit entry; in the inbox it is still audited. The admin shows that session no sign-out button, and its logout page does not sign it out: use the `logout` route of step 5.
+With the recipe, a decision POST in the admin gets the admin login and writes no audit entry. The admin shows that session no sign-out button, and its logout page does not sign it out: use the `logout` route of step 5.
 
 If your project already has its own admin site, for example `OTPAdminSite` of django-otp, subclass it in place of `admin.AdminSite`. That class holds the protection of your project, so reststroke does not take it over[^has-permission].
 
