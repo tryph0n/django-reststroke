@@ -13,13 +13,18 @@ from importlib import import_module
 from pathlib import Path
 
 import pytest
-from demo_users import superuser
+from demo_arrivals import arrival_answer, arrival_body
+from demo_gate_keys import gate_client
+from demo_users import make_known, search_tool, superuser
 from django.contrib import admin
 from django.contrib.admin.apps import AdminConfig
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils.module_loading import import_string
 from test_demo_allauth_sign_in import ALLAUTH_ON
+
+from reststroke.models import AuditEntry, Call
+from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -108,3 +113,21 @@ def test_a_superuser_of_an_allowed_way_opens_a_page_of_reststroke():
 
     assert response.status_code == 200
     assert "admin/change_list.html" in [t.name for t in response.templates]
+
+
+def test_a_decision_post_of_another_way_gets_the_admin_login_and_writes_no_entry():
+    tool = search_tool()
+    make_known(tool)
+    call = Call.objects.get(pk=arrival_answer(gate_client(), **arrival_body())["call"])
+    entries = AuditEntry.objects.count()
+
+    response = signed_in(OTHER).post(
+        reverse("admin:reststroke_call_accept", args=[call.pk]),
+        {"fingerprint": call.compute_fingerprint()},
+        follow=True,
+    )
+
+    assert_admin_login(response)
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert AuditEntry.objects.count() == entries

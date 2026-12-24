@@ -187,6 +187,8 @@ class SignInAdminConfig(AdminConfig):
 
 In `INSTALLED_APPS`, replace `"django.contrib.admin"` with `"myproject.apps.SignInAdminConfig"`[^default-site]. A session whose way the settings do not allow then gets the admin login on each page of the admin, also with `secure_admin_login` of step 5. An allowed session opens the admin as before.
 
+With the recipe, a decision POST in the admin gets the admin login and writes no audit entry; in the inbox it is still audited.
+
 The admin shows no sign-out button to that session, and its logout page does not sign it out. It signs out through the sign-out of your project, for example the `logout` route of step 5, which the 403 page of the inbox also offers.
 
 If your project already has its own admin site, for example `OTPAdminSite` of django-otp, subclass it in place of `admin.AdminSite`. reststroke does not take over that class, because it holds the protection of your project[^has-permission].
@@ -209,7 +211,7 @@ The 403 page is the same whatever the rights of the person and whether the objec
 
 In the admin, the models of reststroke leave the index, the side menu and the autocomplete of such a session. The page of the app, `/admin/reststroke/`, answers 404, as Django does for an app with no model to show.
 
-A POST that accepts or refuses a call still reaches the check of the decision. The call stays as it was, and an {term}`audit entry` keeps the attempt, with the person named. Its {term}`reason code` is `sign_in_way_not_allowed`, or the code of the right when the right fails first ([Reason codes](../reference/reason-codes.md)). A person who may not view the call gets the same 403 and no entry.
+A POST that accepts or refuses a call still reaches the check of the decision. The call stays as it was, and an {term}`audit entry` keeps the attempt, with the person named. Its {term}`reason code` is `sign_in_way_not_allowed`, or the code of the right when the right fails first ([Reason codes](../reference/reason-codes.md)). A person who may not view the call gets the same 403 and no entry, and with the recipe of step 6, a decision POST in the admin gets the admin login and no entry.
 
 Another refused page writes no audit entry and no log line of reststroke. Django already logs each 403 as a warning, with its path.
 
