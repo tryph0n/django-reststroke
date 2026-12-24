@@ -28,13 +28,13 @@ The comparisons with bounds read the argument as a number. Many tools take an am
 |---|---|
 | A JSON integer, as `12` | That number, exactly |
 | A JSON number with a point or an exponent, as `12.5` | Its nearest float, through its shortest decimal text: `0.1` and `"0.1"` both equal a bound of `0.1` |
-| A text of an optional `-`, ASCII digits with no leading zero, and an optional `.` with ASCII digits, as `"12.50"`, `"0.5"` or `"-3"` | That decimal number |
+| A text of an optional `-`, ASCII digits with no leading zero, and an optional `.` with ASCII digits, as `"12.50"`, `"0"`, `"-0.5"` or `"-3"` | That decimal number |
 | A text with a leading zero, as `"010"`, `"-01"` or `"00.5"` | A rule failure: a tool that reads `"010"` as octal (C `strtol` with base 0, YAML 1.1) gets 8, not 10 |
 | `true`, `false`, `null`, a list or an object | A rule failure |
 | A text with a space, a `+`, a `_`, an exponent, a digit that is not ASCII or a final line break | A rule failure |
 | The text `"NaN"` or `"Infinity"` | A rule failure |
 
-The JSON of an arrival cannot hold `NaN`, `Infinity` or a float out of range: reststroke refuses it ([The arrival](gate-interface.md#the-arrival)).
+The JSON of an {term}`arrival` cannot hold `NaN`, `Infinity` or a float out of range: reststroke refuses it ([The arrival](gate-interface.md#the-arrival)).
 
 ## The result of a rule on a call
 
@@ -43,7 +43,7 @@ A rule gives a match, no match, or a rule failure on each call. The table gives 
 | Case | Result |
 |---|---|
 | The rule has no argument name | A match |
-| The call lacks the argument, and the rule is "ask" with a sensitivity level above 0 or a number of approvals above 1 | A match, so a missing setting holds the call (it fails closed) |
+| The call lacks the argument, and the rule is "ask" with a {term}`sensitivity level` above 0 or a {term}`number of approvals` above 1 | A match, so a missing setting holds the call (it fails closed) |
 | The call lacks the argument, on any other rule | No match |
 | A comparison with bounds gets a value that is not a number | A rule failure |
 | "Is exactly the value" or "ends with" gets a value that is not a text | A rule failure |
@@ -62,7 +62,7 @@ The rule admin refuses a text that breaks one of these constraints, with a messa
 | Does not match | The box with a comparison other than "ends with" |
 | Argument name | None with "ends with" or with a comparison with bounds |
 | Lower bound, upper bound | A bound that the comparison does not use, a missing bound that it uses, and a lower bound above the upper bound |
-| Effect | "Accept" with "ends with", "at most" or "at least", and "accept" on a tool marked "sends data out" |
+| Effect | "Accept" with "ends with", "at most" or "at least", and "accept" on a tool marked {term}`"sends data out"` |
 | Sensitivity level | A level above 0 on a rule that is not "ask" |
 | Approvals needed | 0, and a number above 1 on a rule that is not "ask" |
 | Daily budget | A budget on a rule that is not "accept" |
@@ -72,14 +72,14 @@ The start date and the end date are days of the time zone of the project (`TIME_
 
 ## The personal rule
 
-A person makes a personal rule with the box "Do not ask me again for this tool", when they accept their own call. [Decide calls in the inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again) gives the steps, and the table gives what the rule holds.
+A person makes a personal rule with the box "Do not ask me again for this tool", when they accept their {term}`own call`. [Decide calls in the inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again) gives the steps, and the table gives what the rule holds.
 
 | Item | The personal rule |
 |---|---|
-| Person covered | Set once, when the rule is made. The rule decides the calls of that requester only; the calls of everyone else ignore it |
-| Text | The effect "accept", no argument, no daily budget and no level; the rule admin refuses a text that changes them |
+| Person covered | Set once, when the rule is made. The rule decides the calls of that {term}`requester` only; the calls of everyone else ignore it |
+| Text | The effect "accept", no argument, no {term}`daily budget` and no level; the rule admin refuses a text that changes them |
 | Author | The person. A second person activates it, as any rule text; until then, the calls of the person wait |
-| Calls that it leaves waiting | As any "accept" rule: a tool marked "sends data out", a tool to review, and a call that needs several approvals |
+| Calls that it leaves waiting | As any "accept" rule: a tool marked "sends data out" or a {term}`tool to review`, a call that needs several approvals, a call above the rights, and a call from an agent whose tool list lacks the tool |
 | When the box is offered | The person is the requester within their rights and may decide their own call. The tool does not send data out, and the call needs one approval |
 | A second request | It makes no second rule: it gives back the rule of that person and tool with that text, waiting or in force |
 

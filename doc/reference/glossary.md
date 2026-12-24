@@ -147,7 +147,7 @@ scheduled job
 
 sensitivity level of the call
 sensitivity level
-  The highest level of the "ask" rules that cover a call, 0 if none, set at its arrival. A right to decide covers the calls up to its level; see [Sensitivity level](../explanation/how-it-works.md#sensitivity-level-who-may-decide).
+  The highest level of the "ask" rules on a call, 0 if none, stored at the arrival; a rule in force can raise it. A right to decide covers the calls up to its level; see [Sensitivity level](../explanation/how-it-works.md#sensitivity-level-who-may-decide).
 
 session
   The name that an agent gives a run of its work; the decision view lists the earlier calls of the session; see [The arrival](gate-interface.md#the-arrival).
