@@ -10,7 +10,7 @@
 :link: getting-started/install
 :link-type: doc
 
-Add reststroke to a Django project and run the first call through the gate.
+Add reststroke to a Django project and open its inbox as a signed-in user.
 :::
 
 :::{grid-item-card} Gate an agent
