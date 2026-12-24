@@ -1,9 +1,11 @@
 """The bound of the inbox: a sign-in way that the host does not name opens no page.
 
 ``sign_in_bound`` goes after ``login_required`` on each view of
-``reststroke.inbox_urls``: a person who is not signed in still goes to the
-sign-in, and a signed-in session whose way ``sign_in_allowed()`` refuses gets
-``sign_in_refused()``, the same 403 on each page, with no data of reststroke.
+``reststroke.inbox_urls``, except ``decision_page``, which checks inline so that
+an acceptance or a refusal POST reaches ``decide()``. A person who is not signed
+in still goes to the sign-in, and a signed-in session whose way
+``sign_in_allowed()`` refuses gets ``sign_in_refused()``, the same 403 on each
+page, with no data of reststroke.
 """
 
 from collections.abc import Callable

@@ -216,6 +216,7 @@ def stop_agent_page(request: HttpRequest, call_id: int) -> HttpResponse:
     )
 
 
+# Each exit before decide() answers sign_in_refused() for a barred way.
 def _decide(
     request: HttpRequest, call: Call, outcome: str, page_url: str
 ) -> HttpResponse:

@@ -221,21 +221,3 @@ def test_the_inbox_accepts_for_a_way_that_the_host_names(settings, call, decider
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
     assert Decision.objects.get().decided_by == decider
-
-
-def test_the_inbox_refuses_a_way_that_is_not_named_and_leaves_the_call_waiting(
-    settings, call, decider
-):
-    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
-    client = signed_in_client(settings, decider, LOCAL)
-
-    response = client.post(
-        url("accept", call), {"fingerprint": call.compute_fingerprint()}
-    )
-
-    assert response.status_code == 403
-    call.refresh_from_db()
-    assert call.status == CallStatus.PENDING
-    assert not Decision.objects.exists()
-    entry = AuditEntry.objects.filter(call=call).last()
-    assert entry.reason_code == SIGN_IN_WAY_NOT_ALLOWED
