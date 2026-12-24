@@ -208,7 +208,16 @@ async def _send(
     url = config.reststroke_url.rstrip("/") + path
     identity = {"Authorization": f"Bearer {config.reststroke_key}"}
     async with asyncio.timeout(config.time_limit):
-        async with httpx2.AsyncClient(trust_env=False, headers=identity) as client:
+        # The trust reads SSL_CERT_FILE, else SSL_CERT_DIR, else the system store
+        # (#726), as the other links do. trust_env stays off: the proxies of the
+        # environment are not used. The context is built for each request: a file
+        # that changes or that cannot be read counts at once, and the truststore
+        # context of httpx2 2.10 to 2.15 does not pile up its work.
+        async with httpx2.AsyncClient(
+            trust_env=False,
+            verify=httpx2.create_ssl_context(trust_env=True),
+            headers=identity,
+        ) as client:
             return await client.request(method, url, **options)
 
 
@@ -482,6 +491,7 @@ async def check_agent_key(config: GateConfig, key: str) -> str:
             headers={"Content-Type": "application/json"},
         )
     # Any failure, a timeout or a closed port included, is no answer.
-    except Exception:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001
+        _refusal(None, type(error).__name__, is_error_type=True)
         return KEY_NO_ANSWER
     return _key_verdict(response)
