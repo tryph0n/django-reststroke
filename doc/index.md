@@ -1,5 +1,45 @@
 ```{include} ../README.md
 :relative-images:
+:end-before: <!-- home-cards -->
+```
+
+::::{grid} 1 2 2 2
+:gutter: 3
+
+:::{grid-item-card} Install
+:link: getting-started/install
+:link-type: doc
+
+Add reststroke to a Django project and open its inbox as a signed-in user.
+:::
+
+:::{grid-item-card} Gate an agent
+:link: how-to/gate-and-agent
+:link-type: doc
+
+Put the gate between your agent and its tool server, step by step.
+:::
+
+:::{grid-item-card} How it works
+:link: explanation/how-it-works
+:link-type: doc
+
+Read why a call waits for a person, and what the gate checks before it forwards.
+:::
+
+:::{grid-item-card} Reference
+Look up a setting, a public name, a reason code or a term:
+
+- {doc}`reference/settings`
+- {doc}`reference/public-api`
+- {doc}`reference/reason-codes`
+- {doc}`reference/glossary`
+:::
+::::
+
+```{include} ../README.md
+:relative-images:
+:start-after: <!-- home-cards -->
 ```
 
 ```{toctree}
@@ -11,15 +51,26 @@ getting-started/install
 
 ```{toctree}
 :hidden:
-:caption: How-to guides
+:caption: How-to: set up
 
 how-to/gate-and-agent
 how-to/sign-in-production
 how-to/person-sign-in-ways
 how-to/add-a-tool
-how-to/add-a-rule-type
-how-to/decide-calls-in-the-inbox
 how-to/langgraph-agent
+```
+
+```{toctree}
+:hidden:
+:caption: How-to: decide calls
+
+how-to/decide-calls-in-the-inbox
+```
+
+```{toctree}
+:hidden:
+:caption: How-to: run
+
 how-to/host-advice
 how-to/personal-data
 how-to/scheduled-jobs
@@ -60,6 +111,8 @@ adr/*
 :caption: Project
 
 project/how-it-is-built
+how-to/add-a-rule-type
 project/changelog
 project/security
+project/write-the-docs
 ```

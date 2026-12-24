@@ -119,6 +119,8 @@ docs = [
     "myst-parser>=4.0",
     "furo>=2025.9",
     "sphinx-autoapi>=3.6",
+    "sphinx-design>=0.8",
+    "sphinx-copybutton>=0.5.2",
 ]
 release = [
     "git-cliff>=2.14.2",

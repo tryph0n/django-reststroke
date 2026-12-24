@@ -1,0 +1,117 @@
+# Write the docs
+
+This page gives the rules for each page of this site, with the reason for each, and one layout for each kind of page. Read it before you write or change a page.
+
+The rules follow one fact: most readers scan. They look for the step or the value that they need, and they skip the rest.
+
+The build fails on a broken link inside the site or a missing glossary term. The [developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md) gives its command.
+
+## The rules
+
+Each rule gives its reason after it. Cite a rule by its number.
+
+### Start with the point
+
+1. Each page and each section starts with one or two sentences: what the reader gets, and when they need it. Most readers scan, and the first sentence is the one that they read most ([NN/g](https://www.nngroup.com/articles/how-users-read-on-the-web/)).
+2. A paragraph has one idea and at most 3 sentences (about 60 words), with the point first. A long block of text stops a reader who scans ([Microsoft](https://learn.microsoft.com/en-us/style-guide/scannable-content/)).
+3. A sentence has fewer than 26 words. A list of codes or cases goes in a list or a table, not in a sentence. Long sentences are hard to read.
+
+### Procedures and code
+
+4. A how-to page has these parts, in this order:
+    - the task as the title, then a lead;
+    - "Before you start" (1 to 3 bullets);
+    - numbered steps;
+    - "Check that it works";
+    - the limits;
+    - "See also".
+
+    A how-to is a sequence for one goal ([Diataxis](https://diataxis.fr/how-to-guides/)).
+5. A step has one action: a colon, the code, then the result. An optional step starts with "Optional:". The reader does the steps in order, and the result tells them that the step worked ([Google](https://developers.google.com/style/procedures)).
+6. A getting-started page opens with a quick start: the shortest path that works, in copyable commands, on one screen. The details follow under "In detail". Most readers want a working result before the details.
+7. The code comes first, then its explanation. Readers copy the code first.
+
+### Tables, boxes and folds
+
+8. A table holds 3 or more items that share their attributes (settings, signals, codes), with one sentence before it. A cell has about 25 words at most. The reader compares one column down the page.
+9. A dropdown holds edge cases, reasons and long lists of exceptions, and its title says what is inside. A step, a required setting or a security warning is never in a dropdown. Most readers skip these details, so a folded step or warning is missed.
+10. A `warning` is only for data loss, a security risk, or a call refused or blocked by mistake. A `note` is for a fact that changes a choice, and a section has at most 2 boxes. A page with many boxes hides the one that matters.
+11. Tabs are only for real alternatives, of which the reader uses one (for example cron or a systemd timer). The reader then sees only their path.
+
+### Links and facts
+
+12. Each fact is in one place. A how-to says what to do and links the reference, which holds every case. Two copies of a fact go out of date.
+13. The first use of a glossary term on a page links it with `` {term}`...` ``. Each setting links its anchor on the settings page, also in a table. The reader checks a word in one click, and a `{term}` that the glossary lacks fails the build.
+14. A heading names a task or a topic in 8 words or fewer, with more than one paragraph under it. A heading that other pages link keeps its text, or each link to it follows in the same change, `README.md` and `demo/README.md` included. MyST makes the anchors from the heading text (`myst_heading_anchors = 3`), and the build does not check an absolute link.
+15. A section of more than about 400 words is split or moves to its own page. So is a section of more than one screen with no list, table or code. A long section is a block that the reader skips.
+
+### Diagrams, names and labels
+
+16. Diagrams by kind of page:
+    - none, or one picture of the result, on a getting-started page;
+    - at most one small left-to-right flow on a how-to page, when the task crosses two or more machines or persons;
+    - one landscape overview at the top of an explanation page;
+    - none on a reference page (tables instead);
+    - one pipeline diagram at the top of a project page;
+    - in a decision record, only for a decision about a flow.
+
+    All stay draw.io. A tall diagram fills more than one screen.
+17. The text names the product "reststroke", on every page and in the README, and no other name. The reader meets one name, the name of the package.
+18. The text of a page cites no issue number. A number tells the reader nothing, and the changelog holds the history.
+19. A Python role uses the short form (`` {py:class}`~reststroke.models.CallRight` ``), with at most one role for each fact. The full dotted path makes long lines, and the link stays.
+20. The text gives the English label of a button or a field. When the French label helps, it goes in one table at the end of the page. A label in brackets doubles the length of each sentence.
+
+## The forms, as the reader sees them
+
+Each form below is one that the rules allow. Copy its source from this page.
+
+A note, for a fact that changes a choice:
+
+:::{note}
+A call that the gate refuses at the entrance leaves no record in the inbox.
+:::
+
+A warning, for data loss, a security risk or a call blocked by mistake:
+
+:::{warning}
+`purge_audit` removes audit records for good. Run it with the retention that your host needs.
+:::
+
+A dropdown, for an edge case. The text stays in the page, folded:
+
+:::{dropdown} Why a dropdown stays out of a step
+A reader who scans skips a folded block. A step or a warning in it is missed.
+:::
+
+Tabs, for two ways to do one thing, of which the reader uses one:
+
+::::{tab-set}
+:::{tab-item} cron
+Add one line to the crontab of the host user.
+:::
+:::{tab-item} systemd timer
+Add a service unit and a timer unit.
+:::
+::::
+
+A card, for an entry point to another page:
+
+:::{card} Settings
+:link: ../reference/settings
+:link-type: doc
+
+Each `RESTSTROKE_*` setting, with its default and its limits.
+:::
+
+A glossary link: the first use of {term}`deadline` on a page links it. A setting links its anchor: [`RESTSTROKE_DEADLINE_SECONDS`](../reference/settings.md#reststroke_deadline_seconds).
+
+## The layouts
+
+Each kind of page has one layout, with its parts in this order.
+
+- Getting started: A lead, "Quick start" (copyable commands on one screen), "In detail", "Next".
+- How-to: The parts of rule 4, in that order.
+- Explanation: A lead, the overview diagram, one section for each question, "See also".
+- Reference: A lead, then tables, one entry for each item with its own anchor. No steps.
+- Decision record: The sections that the records use now: Context, Decision, Reasons, Consequences, Evidence. A long record has a Summary at the top.
+- Project page: A lead, the pipeline diagram, then the sections.
