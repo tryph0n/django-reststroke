@@ -45,7 +45,7 @@ The gate checks the Host header of each request, and answers HTTP 421 to a host 
 
 At start, the gate refuses a key file that is not valid UTF-8 or whose key holds a character outside visible ASCII (`!` to `~`), with an error that does not show the key. The same rule holds for the key file of each tool.
 
-When the gate and the app are not on the same machine, use an `https://` address in `reststroke_url`: anyone who reads the key acts as the gate. Behind Apache mod_wsgi, set `WSGIPassAuthorization On`, else the key does not reach Django.
+When the gate and the app are not on the same machine, use an `https://` address in `reststroke_url`: anyone who reads the key acts as the gate. The link to reststroke trusts the authorities of `SSL_CERT_FILE`, else those of `SSL_CERT_DIR`, else the system store of the machine, as the links of the gate to the tool servers do. `SSL_CERT_FILE` replaces the system store, it does not add to it: when reststroke uses a certificate of a private authority, the file holds that authority and, for a tool server that uses a public one, the public authorities too. A file or a folder that cannot be read refuses each call, with the error type in the log. The gate reads these variables at its first call and again when their value changes, not when the content of the file changes. The proxies of the environment (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are not used on this link. Behind Apache mod_wsgi, set `WSGIPassAuthorization On`, else the key does not reach Django.
 
 ## 4. Start the gate
 
