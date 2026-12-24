@@ -56,7 +56,11 @@ from reststroke.pages.decision_view import (
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
-from reststroke.pages.sign_in_bound import sign_in_bound, sign_in_refused
+from reststroke.pages.sign_in_bound import (
+    refused_for_sign_in,
+    sign_in_bound,
+    sign_in_refused,
+)
 from reststroke.pages.team_counts import (
     PeriodForm,
     count_decisions,
@@ -79,7 +83,7 @@ from reststroke.rules.personal import (
     personal_rules_of,
     remove_personal_rule,
 )
-from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED, sign_in_allowed
+from reststroke.sign_in_ways import sign_in_allowed
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
@@ -255,9 +259,7 @@ def _decide(
     except DecisionRefused as refused:
         # The entry of the refused attempt is written. The person gets the 403
         # page, not a redirect to a page that shows the call.
-        if refused.reason_code == SIGN_IN_WAY_NOT_ALLOWED or not sign_in_allowed(
-            request
-        ):
+        if refused_for_sign_in(refused, request):
             return sign_in_refused(request)
         if refused.reason_code in _RIGHT_CODES:
             return _not_found(request)

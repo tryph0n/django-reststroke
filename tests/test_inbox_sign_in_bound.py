@@ -15,6 +15,7 @@ from sign_in_checks import (
     LOCAL,
     RAISING_CHECK,
     signed_in_client,
+    the_page,
 )
 from tools import person, search_tool, superuser
 
@@ -37,7 +38,6 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 MISSING = 987654
-CSRF_FIELD = re.compile(r'name="csrfmiddlewaretoken" value="[^"]*"')
 
 
 @pytest.fixture
@@ -68,10 +68,6 @@ def barred(settings, decider):
     """A client of a decider who signed in locally, when only the IDP may open pages."""
     settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     return signed_in_client(settings, decider, LOCAL)
-
-
-def the_page(response):
-    return CSRF_FIELD.sub("", response.content.decode())
 
 
 def routes():

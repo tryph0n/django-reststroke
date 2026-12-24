@@ -4,9 +4,18 @@
 for the read of its authentication records: the sign-in way sits in the session.
 """
 
+import re
+
 from django.contrib.auth.backends import ModelBackend
 from django.db import connection
 from django.test import Client
+
+CSRF_FIELD = re.compile(r'name="csrfmiddlewaretoken" value="[^"]*"')
+
+
+def the_page(response):
+    """Return the text of a page without its CSRF token, which differs on each request."""
+    return CSRF_FIELD.sub("", response.content.decode())
 
 
 class IdentityProviderBackend(ModelBackend):
