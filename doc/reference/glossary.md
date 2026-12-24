@@ -14,17 +14,17 @@ agent key
   The key of one agent, sent with each call. reststroke shows it once and keeps its hash; see [The agent key](../how-to/gate-and-agent.md#6-make-the-key-of-the-agent).
 
 append-only
-  Said of a record that nobody changes and only the purge deletes, such as an audit entry; see [The audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+  Said of a record that reststroke never changes and deletes only in the purge, such as an audit entry; see [The audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
 
 approvals needed
 number of approvals
-  How many different persons must accept a call before the forward, 1 by default. With fewer persons who may decide it, superusers included, it waits until its deadline; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
+  How many different persons must accept a call before the forward, 1 by default. With fewer persons who may decide it, superusers included, nobody can accept it: it waits until a refusal or its deadline; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
 
 arrival
   The request with which the gate gives reststroke a new call, answered at once or stored as waiting; see [The arrival](gate-interface.md#the-arrival).
 
 at most once
-  An accepted call goes to its tool once, never again, even when the tool server does not answer; see [The exact call](../explanation/how-it-works.md#the-exact-call-at-most-once).
+  The gate sends an accepted call to its tool once or not at all. It never sends it again, even when the tool server does not answer; see [The exact call](../explanation/how-it-works.md#the-exact-call-at-most-once).
 
 audit entry
 audit
@@ -89,16 +89,16 @@ justification
   A text from the model that the agent may send to say why it makes a call, shown as not verified; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
 
 key mode
-  The mode of a gate with no `[sign_in]` table: the agent program names the requester with its agent key. No token proves that this person asked; see [Limits](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).
+  The mode of a gate with no `[sign_in]` table: the agent program proves itself with its agent key and names the requester. No token proves that this person asked; see [Limits](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).
 
 kind of work
   A name that an administrator writes to sort the calls to decide; it gives no right. A call keeps the kind of its arrival, from the rule text that it cites, else from its tool; see [Kind of work](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
 
 MCP
-  The Model Context Protocol, with which an AI program calls tools. The gate speaks it to the agent and to each tool server; see the [MCP specification](https://modelcontextprotocol.io/specification/2025-11-25) and [Gate guide](../how-to/gate-and-agent.md).
+  The Model Context Protocol, with which an AI program calls tools. The gate speaks it to the agent and to each tool server; see the [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) and [Gate guide](../how-to/gate-and-agent.md).
 
 origin reference
-  The reference, of 1 to 255 characters, with which the agent program finds the request again; see [The arrival](gate-interface.md#the-arrival).
+  The reference, of 1 to 255 characters, that finds the request again in the AI tool that sent the call; the audit keeps it; see [The arrival](gate-interface.md#the-arrival).
 
 outcome
   What a forwarded call did, as the gate reports it: `succeeded`, `failed`, or "unknown" with no report in time; see [The outcome](../adr/004-gate-interface.md#the-outcome).
@@ -156,6 +156,7 @@ sign-in mode
   The mode of a gate with a `[sign_in]` table: the gate takes the requester from the token of the end user; see [Sign-in](../how-to/gate-and-agent.md#12-connect-an-authorization-server).
 
 stable identifier
+stable id
   A random UUID of a call, never changed, with which a tool can drop a call that it already ran; see [Host advice](../how-to/host-advice.md#the-tool-drops-a-call-that-it-already-ran).
 
 status of a call
@@ -163,10 +164,10 @@ status
   Where a call stands: `pending` while it waits, `accepted`, or one of the final `forwarded`, `refused` and `expired`; see [ADR-003](../adr/003-crossroads-storage.md#decision).
 
 stop an agent
-  To disable an agent from the page of one of its calls; its open calls are refused for good; see [Stop an agent](../how-to/decide-calls-in-the-inbox.md#6-stop-an-agent).
+  To disable an agent, on its admin page or from the page of one of its calls. Its open calls are refused for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).
 
 superuser
-  A user for whom `has_perm()` always returns true, so a superuser can decide any call, even their own; see [Security model](../explanation/security-model.md).
+  A user for whom `has_perm()` returns true when active, so an active superuser can decide any call, even their own; see [Security model](../explanation/security-model.md).
 
 target
   An argument that names a record: the agent gets `target_not_visible` when the requester may not see it; see [Visibility](../how-to/add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record).
