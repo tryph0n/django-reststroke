@@ -62,4 +62,5 @@ adr/*
 project/how-it-is-built
 project/changelog
 project/security
+project/write-the-docs
 ```
