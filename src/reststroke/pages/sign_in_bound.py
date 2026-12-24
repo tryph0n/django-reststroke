@@ -1,14 +1,15 @@
-"""The bound of the inbox: a sign-in way that the host does not name opens no page.
+"""The sign-in bound of the pages: a way that the host does not name opens no page.
 
 ``sign_in_bound`` goes after ``login_required`` on each view of
 ``reststroke.inbox_urls``, except ``decision_page``, which checks inline so that
 an acceptance or a refusal POST reaches ``decide()``. The admin binds its URLs
 with ``admin_sign_in_bound`` (see ``ShownNamesAdmin``), except the decision
 pages of a call, which check inline for the same reason. A person who is not
-signed in still goes to the sign-in. A signed-in session whose
-way ``sign_in_allowed()`` refuses gets ``sign_in_refused()``, the same 403 on each
-page, with no data of reststroke; in the admin, only a session that the admin site
-lets in gets it, and a person whom the site does not let in goes to the admin login.
+signed in still goes to the sign-in. A signed-in session whose way
+``sign_in_allowed()`` refuses gets ``sign_in_refused()``, the same 403 on each
+page, with no data of reststroke. In the admin, only a session that the admin
+site lets in gets it; a person whom the site does not let in goes to the
+admin login.
 """
 
 from collections.abc import Callable
@@ -58,8 +59,10 @@ def sign_in_allowed_for_page(request: HttpRequest) -> bool:
 
     The index of the admin asks each model admin, and each page asks for its
     URL and for its permissions: the function of the host runs once for the
-    request, not once for each question. A decision does not use it: it asks
-    again under the lock of the call.
+    request, not once for each question of reststroke. An admin site that calls
+    ``sign_in_allowed()`` in ``has_permission()``, as in the recipe of the docs,
+    asks again with no cache. A decision does not use it: it asks again under
+    the lock of the call.
     """
     if not hasattr(request, "_reststroke_sign_in_allowed"):
         request._reststroke_sign_in_allowed = sign_in_allowed(request)
