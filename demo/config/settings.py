@@ -17,10 +17,10 @@ from config.utils.env import env_bool, env_list
 DEBUG = env_bool("DJANGO_DEBUG")
 
 # On: every sign-in goes through django-allauth (the sign-in page and the admin
-# login), as the docs ask of a host that names the sign-in ways that may
-# decide. Off: the sign-in views of Django, as before. The apps of django-allauth
+# login), as the docs ask of a host that names the sign-in ways that open
+# the pages of reststroke. Off: the sign-in views of Django, as before. The apps of django-allauth
 # are loaded in both cases; only the URLs, LOGIN_URL (and LOGOUT_REDIRECT_URL with
-# it) and RESTSTROKE_DECIDING_CHECK change.
+# it) and RESTSTROKE_PERSON_SIGN_IN_CHECK change.
 DEMO_ALLAUTH_SIGN_IN = env_bool("DEMO_ALLAUTH_SIGN_IN")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
@@ -141,11 +141,11 @@ MFA_SUPPORTED_TYPES = ["totp"]
 MFA_TOTP_ISSUER = "reststroke demo"
 
 # With the sign-in through django-allauth, only the sign-ins that
-# accounts.sign_in.may_decide allows may decide a call: a local password with a
-# second factor. With the setting off, no setting names the sign-in ways: every
-# sign-in decides, as before.
+# accounts.sign_in.may_sign_in allows open the pages of reststroke: a local
+# password with a second factor. With the setting off, no setting names the
+# sign-in ways: every sign-in opens them, as before.
 if DEMO_ALLAUTH_SIGN_IN:
-    RESTSTROKE_DECIDING_CHECK = "accounts.sign_in.may_decide"
+    RESTSTROKE_PERSON_SIGN_IN_CHECK = "accounts.sign_in.may_sign_in"
 
 # The hash of the key of each gate that may call reststroke: the demo gate
 # reads its key from docker/demo/gate.key, which is not a secret. Make the key

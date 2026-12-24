@@ -116,7 +116,7 @@ def write_history() -> int:
     # sign-in ways set, a decision with no request is refused. The rule is off
     # for this call only: override_settings puts the setting back when the
     # call ends, also on an error.
-    with override_settings(RESTSTROKE_DECIDING_CHECK=None):
+    with override_settings(RESTSTROKE_PERSON_SIGN_IN_CHECK=None):
         return _write_first_agent_history() + _write_second_agent_call()
 
 

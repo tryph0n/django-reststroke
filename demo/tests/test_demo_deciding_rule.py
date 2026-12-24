@@ -9,7 +9,7 @@ proves the real settings.
 from io import StringIO
 
 import pytest
-from accounts.sign_in import may_decide
+from accounts.sign_in import may_sign_in
 from billing.demo_data import BILLING_MANAGERS, PASSWORD
 from demo_arrivals import arrival_answer, arrival_body
 from demo_gate_keys import gate_client
@@ -28,13 +28,13 @@ from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
 
-CHECK = "accounts.sign_in.may_decide"
+CHECK = "accounts.sign_in.may_sign_in"
 EMAIL = "decider@entreprise.example"
 
 
 @pytest.fixture
 def rule_on(sign_in_on):  # noqa: F811
-    with override_settings(RESTSTROKE_DECIDING_CHECK=CHECK):
+    with override_settings(RESTSTROKE_PERSON_SIGN_IN_CHECK=CHECK):
         yield
 
 
@@ -126,7 +126,7 @@ def test_the_function_allows_a_provider_without_password_or_a_password_with_a_fa
 ):
     user = person(EMAIL, password=PASSWORD if usable_password else None)
 
-    assert may_decide(session_of(user, *methods)) is allowed
+    assert may_sign_in(session_of(user, *methods)) is allowed
 
 
 @pytest.mark.usefixtures("rule_on")
@@ -188,7 +188,7 @@ def test_the_seed_loads_the_same_data_and_history_with_the_rule_on():
         without = snapshot()
         transaction.set_rollback(True)
     with transaction.atomic():
-        seed(RESTSTROKE_DECIDING_CHECK=CHECK)
+        seed(RESTSTROKE_PERSON_SIGN_IN_CHECK=CHECK)
         with_rule = snapshot()
         transaction.set_rollback(True)
 
@@ -215,4 +215,4 @@ def test_after_the_seed_a_password_alone_still_cannot_decide():
 def test_the_setting_names_the_function_only_when_the_sign_in_is_on():
     expected = CHECK if settings.DEMO_ALLAUTH_SIGN_IN else None
 
-    assert getattr(settings, "RESTSTROKE_DECIDING_CHECK", None) == expected
+    assert getattr(settings, "RESTSTROKE_PERSON_SIGN_IN_CHECK", None) == expected
