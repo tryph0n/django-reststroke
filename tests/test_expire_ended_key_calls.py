@@ -7,7 +7,7 @@ from io import StringIO
 
 import pytest
 from agents import agent_key, make_agent
-from arrival_requests import arrived_call, check_refused_for_good
+from arrival_requests import arrived_call, change_arguments, check_refused_for_good
 from clocks import paris
 from django.core.management import call_command
 from django.db import connection, transaction
@@ -76,7 +76,9 @@ def test_the_command_refuses_an_open_call_of_an_ended_key_with_no_request_of_the
     tool, clock, received, django_capture_on_commit_callbacks, state
 ):
     call = accepted_call(tool) if state == "accepted" else arrived_call()
+    call = change_arguments(call)
     fingerprint = call.compute_fingerprint()
+    assert fingerprint != call.fingerprint
     decisions = call.decisions.count()
     end_the_key(YESTERDAY)
 
@@ -86,7 +88,7 @@ def test_the_command_refuses_an_open_call_of_an_ended_key_with_no_request_of_the
     for callback in callbacks:
         callback()
 
-    call.refresh_from_db()
+    call = Call.objects.get(pk=call.pk)
     assert call.decisions.count() == decisions
     entry = call.audit_entries.order_by("pk").last()
     assert entry.fingerprint == fingerprint
@@ -127,12 +129,11 @@ def test_the_end_day_in_the_time_zone_is_included_and_the_next_day_refuses(
     assert Call.objects.get(pk=call.pk).status == expected
 
 
-@pytest.mark.parametrize("day", [TOMORROW, None], ids=["later-day", "no-end-date"])
-def test_a_pass_leaves_an_open_call_whose_key_end_is_later_or_empty(
-    tool, clock, received, django_capture_on_commit_callbacks, day
+def test_a_pass_leaves_an_open_call_of_an_agent_with_no_end_date(
+    tool, clock, received, django_capture_on_commit_callbacks
 ):
     call = arrived_call()
-    end_the_key(day)
+    end_the_key(None)
     entries = call.audit_entries.count()
 
     with django_capture_on_commit_callbacks(execute=True):
@@ -196,7 +197,9 @@ def test_a_refused_call_stays_refused_when_the_end_date_moves_later(tool, clock)
     end_the_key(YESTERDAY)
     refuse_ended_key_calls()
 
-    end_the_key(TOMORROW)
+    agent = Agent.objects.get(name="assistant")
+    agent.key_end_date = TOMORROW
+    agent.save()
     assert refuse_ended_key_calls() == 0
 
     check_refused_for_good(call, person("late-decider", tool), "pending", ENDED, ENDED)

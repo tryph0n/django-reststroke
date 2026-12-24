@@ -7,7 +7,7 @@ from agents import agent_key
 from django.urls import reverse
 from gate_keys import gate_client
 
-from reststroke.calls.decisions import DecisionRefused, decide
+from reststroke.calls.decisions import ALREADY_DECIDED, DecisionRefused, decide
 from reststroke.models import Call, Decision
 from reststroke.statuses import CallStatus
 
@@ -100,8 +100,9 @@ def check_refused_for_good(call, decider, old_state, answer_reason, audit_code):
     expected = {"call": str(call.pk), "answer": "no", "reason": answer_reason}
     assert get_answer(call.pk).json() == expected
     assert post_forward(call.pk).json() == expected
-    with pytest.raises(DecisionRefused):
+    with pytest.raises(DecisionRefused) as refused:
         decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
+    assert refused.value.reason_code == ALREADY_DECIDED
     assert post_forward(call.pk).json() == expected
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
