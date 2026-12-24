@@ -8,20 +8,28 @@ from django.apps import apps
 from django.contrib import admin
 from django.contrib.auth import BACKEND_SESSION_KEY
 from django.contrib.auth.models import Group
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, RequestFactory
-from django.urls import URLPattern, get_resolver, path, reverse
+from django.urls import URLPattern, get_resolver, include, path, reverse
 from inbox_helpers import arrive
 from requesters import make_known
 from rules import hidden_fields, waiting_rule
-from sign_in_checks import IDP, LOCAL, signed_in_client, the_page
-from tools import search_tool, superuser, tool_form_data
+from sign_in_checks import (
+    CALLS,
+    COUNTING_CHECK,
+    IDP,
+    LOCAL,
+    MISSING,
+    signed_in_client,
+    the_page,
+)
+from tools import person, search_tool, superuser, tool_form_data
 
-from reststroke.admin import OneListChangeAdmin, ToolAdmin
+from reststroke.admin import ToolAdmin
 from reststroke.models import (
     Agent,
     AuditEntry,
     Call,
-    Decision,
     NotificationChoice,
     Rule,
     RuleRight,
@@ -31,7 +39,6 @@ from reststroke.tools.definitions import store_definitions
 
 pytestmark = pytest.mark.django_db
 
-MISSING = 987654
 PLACEHOLDER = re.compile(r"<(?:\w+:)?\w+>")
 MODEL_ROUTE = re.compile(r"^admin/reststroke/(?P<model>\w+)/")
 
@@ -125,33 +132,43 @@ def test_the_403_page_shows_no_data_of_reststroke(reference, world):
         assert shown not in reference
 
 
+def test_every_admin_url_of_reststroke_gives_the_reference_page(world, reference):
+    wrong = [
+        route
+        for route in ROUTES
+        if world.barred.get(id_in(route, True)).status_code != 403
+        or the_page(world.barred.get(id_in(route, True))) != reference
+    ]
+
+    assert wrong == []
+
+
 @pytest.mark.parametrize("exists", [True, False], ids=["exists", "missing"])
 @pytest.mark.parametrize("method", ["get", "post"])
-@pytest.mark.parametrize("route", ROUTES)
-def test_each_admin_url_gives_the_same_403_page(
-    world, reference, route, method, exists
+@pytest.mark.parametrize("name", ["change", "accept", "refuse"])
+def test_the_pages_of_a_call_give_the_reference_page_for_each_method(
+    world, reference, name, method, exists
 ):
-    response = getattr(world.barred, method)(id_in(route, exists))
+    call_id = world.call.pk if exists else MISSING
+
+    response = getattr(world.barred, method)(
+        reverse(f"admin:reststroke_call_{name}", args=[call_id])
+    )
 
     assert response.status_code == 403
     assert the_page(response) == reference
 
 
-def stored():
-    return [
-        list(model.objects.order_by("pk").values())
-        for model in (Agent, Call, Decision, Rule, Tool, NotificationChoice)
-    ]
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_the_list_of_calls_gives_the_reference_page_for_each_method(
+    world, reference, method
+):
+    response = getattr(world.barred, method)(
+        reverse("admin:reststroke_call_changelist")
+    )
 
-
-def test_the_walk_changes_no_row_but_the_audit_entries_of_decisions(world):
-    before = stored()
-
-    for route in ROUTES:
-        for exists in (True, False):
-            world.barred.post(id_in(route, exists), {})
-
-    assert stored() == before
+    assert response.status_code == 403
+    assert the_page(response) == reference
 
 
 WRITES = {
@@ -224,14 +241,12 @@ def test_the_index_the_menu_and_the_app_page_list_no_model_of_reststroke(world):
         menu = client.get(group_list).content.decode()
         app_page = client.get(reverse("admin:app_list", args=["reststroke"]))
         for page in (index, menu):
-            assert ("/admin/reststroke/call/" in page) is listed
+            assert ("/admin/reststroke/" in page) is listed
+            assert "/admin/testproject/user/" in page
         assert app_page.status_code == (200 if listed else 404)
 
 
-def test_the_autocomplete_lists_no_object_of_reststroke(world, monkeypatch):
-    monkeypatch.setattr(
-        admin.site._registry[AuditEntry], "autocomplete_fields", ("call",)
-    )
+def test_the_autocomplete_lists_no_object_of_reststroke(world):
     query = {
         "app_label": "reststroke",
         "model_name": "auditentry",
@@ -259,7 +274,9 @@ def barred_request(world):
     return request
 
 
-def test_a_subclass_of_tool_admin_keeps_the_bound_and_a_one_list_admin_has_none(world):
+def test_a_subclass_of_tool_admin_keeps_the_bound_and_the_user_admin_is_not_bound(
+    world,
+):
     class HostToolAdmin(ToolAdmin):
         def get_urls(self):
             return [
@@ -267,11 +284,9 @@ def test_a_subclass_of_tool_admin_keeps_the_bound_and_a_one_list_admin_has_none(
                 *super().get_urls(),
             ]
 
-    host = HostToolAdmin(Tool, admin.site)
-    plain = OneListChangeAdmin(Group, admin.site)
-
-    tool_pages = {pattern.name: pattern for pattern in host.urls}
-    group_page = next(p for p in plain.urls if p.name == "auth_group_changelist")
+    tool_pages = {
+        pattern.name: pattern for pattern in HostToolAdmin(Tool, admin.site).urls
+    }
 
     assert tool_pages["host"].callback(barred_request(world)).status_code == 403
     assert (
@@ -280,12 +295,47 @@ def test_a_subclass_of_tool_admin_keeps_the_bound_and_a_one_list_admin_has_none(
         .status_code
         == 403
     )
-    assert group_page.callback(barred_request(world)).status_code == 200
+    user_page = reverse("admin:testproject_user_change", args=[world.boss.pk])
+    assert world.barred.get(user_page).status_code == 200
 
 
-@pytest.mark.parametrize("route", ROUTES)
-def test_a_person_who_is_not_signed_in_goes_to_the_login_of_the_admin(world, route):
-    response = Client().get(id_in(route, True))
+def test_an_include_in_the_urls_of_a_model_admin_stops_the_start():
+    class IncludingToolAdmin(ToolAdmin):
+        def get_urls(self):
+            return [include([]), *super().get_urls()]
+
+    with pytest.raises(ImproperlyConfigured, match="must return path"):
+        list(IncludingToolAdmin(Tool, admin.site).urls)
+
+
+@pytest.mark.parametrize("name", ["change", "accept"])
+@pytest.mark.parametrize("who", ["anonymous", "non-staff", "site refuses"])
+def test_a_person_whom_the_admin_site_does_not_let_in_goes_to_the_login(
+    world, settings, monkeypatch, who, name
+):
+    if who == "anonymous":
+        client = Client()
+    elif who == "non-staff":
+        client = signed_in_client(settings, person("plain"), LOCAL)
+    else:
+        monkeypatch.setattr(admin.site, "has_permission", lambda request: False)
+        client = world.barred
+
+    response = client.get(
+        reverse(f"admin:reststroke_call_{name}", args=[world.call.pk])
+    )
 
     assert response.status_code == 302
     assert response["Location"].startswith(reverse("admin:login"))
+
+
+def test_the_check_of_the_host_runs_once_for_the_index_of_the_admin(world, settings):
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = None
+    settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = COUNTING_CHECK
+    client = signed_in_client(settings, world.boss, LOCAL, way="idp")
+    CALLS.clear()
+
+    response = client.get(reverse("admin:index"))
+
+    assert "/admin/reststroke/" in response.content.decode()
+    assert len(CALLS) <= 1

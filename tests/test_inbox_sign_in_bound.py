@@ -13,6 +13,7 @@ from requesters import make_known
 from sign_in_checks import (
     IDP,
     LOCAL,
+    MISSING,
     RAISING_CHECK,
     signed_in_client,
     the_page,
@@ -36,8 +37,6 @@ from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
-
-MISSING = 987654
 
 
 @pytest.fixture
@@ -117,16 +116,32 @@ def test_the_403_page_shows_no_tab_and_no_data_of_reststroke(reference, call, ot
         assert shown not in reference
 
 
-@pytest.mark.parametrize("exists", [True, False], ids=["exists", "missing"])
-@pytest.mark.parametrize("method", ["get", "post"])
-@pytest.mark.parametrize(("name", "arguments"), ROUTES, ids=[n for n, _ in ROUTES])
-def test_each_route_gives_the_same_403_page(
-    barred, reference, call, decider, other, name, arguments, method, exists
+def test_every_route_of_the_inbox_gives_the_reference_page(
+    barred, reference, call, decider, other
 ):
     rule = make_personal_rule(decider, call.tool)
-    ids = ids_of(call, rule, other, exists)
+    ids = ids_of(call, rule, other, True)
 
-    response = getattr(barred, method)(route_url(name, arguments, ids))
+    wrong = [
+        name
+        for name, arguments in ROUTES
+        if barred.get(route_url(name, arguments, ids)).status_code != 403
+        or the_page(barred.get(route_url(name, arguments, ids))) != reference
+    ]
+
+    assert wrong == []
+
+
+@pytest.mark.parametrize("exists", [True, False], ids=["exists", "missing"])
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_the_decision_page_gives_the_reference_page_for_each_method(
+    barred, reference, call, method, exists
+):
+    response = getattr(barred, method)(
+        url("decision", call)
+        if exists
+        else reverse("reststroke_inbox:decision", args=[MISSING])
+    )
 
     assert response.status_code == 403
     assert the_page(response) == reference

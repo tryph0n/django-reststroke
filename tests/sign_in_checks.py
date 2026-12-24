@@ -36,6 +36,16 @@ LOUD_CHECK = "sign_in_checks.says_yes_loudly"
 BROKEN_DB_CHECK = "sign_in_checks.queries_a_missing_table"
 
 
+MISSING = 987654
+COUNTING_CHECK = "sign_in_checks.counts_its_calls"
+CALLS = []
+
+
+def counts_its_calls(request):
+    CALLS.append(request.path)
+    return request.session.get("way") == "idp"
+
+
 def way_is_idp(request):
     return request.session.get("way") == "idp"
 

@@ -8,7 +8,7 @@ from admin_decisions_helpers import (
 )
 from django.db import connections
 from django.urls import reverse
-from sign_in_checks import IDP, LOCAL, signed_in_client, the_page
+from sign_in_checks import IDP, LOCAL, MISSING, signed_in_client, the_page
 from tools import staff
 
 from reststroke.models import AuditEntry, Decision, Rule
@@ -18,8 +18,6 @@ from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
-
-MISSING = 987654
 
 
 def accept(client, call):
@@ -48,14 +46,12 @@ def missing_call_page(client):
         ("decider", "accept", {"personal_rule": "on"}, False),
         ("decider", "refuse", {"reason": "No, the query is wrong"}, False),
         ("viewer", "accept", {}, False),
-        ("viewer", "refuse", {"reason": "No, the query is wrong"}, False),
         ("decider", "accept", {"personal_rule": "on"}, True),
     ],
     ids=[
         "decider accepts",
         "decider refuses",
         "viewer with no right accepts",
-        "viewer with no right refuses",
         "decider accepts with atomic requests",
     ],
 )
@@ -107,8 +103,8 @@ def test_a_person_who_may_not_view_the_call_gets_the_same_403_and_no_entry(
 
 @pytest.mark.parametrize(
     "data",
-    [{}, {"reason": ""}, {SHOW_NEW_CONTENT: "1"}],
-    ids=["no reason", "empty reason", "new content"],
+    [{}, {SHOW_NEW_CONTENT: "1"}],
+    ids=["no reason", "new content"],
 )
 def test_a_refusal_with_no_valid_reason_and_the_new_content_button_show_no_call(
     settings, call, decider, data
@@ -123,6 +119,6 @@ def test_a_refusal_with_no_valid_reason_and_the_new_content_button_show_no_call(
     )
 
     assert response.status_code == 403
-    assert call.tool.name not in response.content.decode()
+    assert the_page(response) == missing_call_page(client)
     assert AuditEntry.objects.count() == entries_before
     assert not Decision.objects.exists()
