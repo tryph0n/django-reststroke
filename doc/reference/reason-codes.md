@@ -59,7 +59,7 @@ A session whose sign-in way the settings do not allow gets a 403 on each page of
 
 ## The agent and the requester
 
-`src/reststroke/calls/arrivals.py` for the first five rows, `src/reststroke/utils/codes.py` for `agent_disabled` (the gate also imports it) and `agent_key_ended`, `src/reststroke/statuses.py` for `agent_key_changed` and `requester_left_list`.
+`src/reststroke/calls/arrivals.py` for `inactive_requester`, `requester_not_allowed` and `daily_limit_reached`, `src/reststroke/rules/evaluation.py` for `above_rights` and `agent_without_right`, `src/reststroke/utils/codes.py` for `agent_disabled` (the gate also imports it) and `agent_key_ended`, `src/reststroke/statuses.py` for `agent_key_changed` and `requester_left_list`.
 
 | Code | Label | Constant |
 |---|---|---|

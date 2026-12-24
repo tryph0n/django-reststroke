@@ -67,7 +67,7 @@ rule
   A text that you write, or a personal rule that a person makes for their own calls to one tool. It accepts or refuses a call at once, and the strictest rule wins when several apply; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
 
 rule in observation
-  A rule that does not decide a call: the audit entry says what the rule alone would have done, except that an "accept" rule that the tool or the call would keep from passing the call gets `observed_accept_waits` (the codes that start with `observed_`), and the call is decided as if the rule were not there; see [Reason codes](reason-codes.md#a-rule-decides-or-observes-a-call).
+  A rule that does not decide a call: the audit entry says what the rule alone would have done (the codes that start with `observed_`; an "accept" rule that the tool or the call would keep from passing the call gets `observed_accept_waits`), and the call is decided as if the rule were not there; see [Reason codes](reason-codes.md#a-rule-decides-or-observes-a-call).
 
 "sends data out"
   The mark of a tool whose call can send your data out; a new tool has it by default. No rule can accept a call to such a tool: only a person can let it pass; see [Exfiltration mitigation](../explanation/how-it-works.md#exfiltration-mitigation).
