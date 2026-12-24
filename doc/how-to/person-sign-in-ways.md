@@ -1,18 +1,18 @@
 # Choose the sign-in ways that open reststroke
 
-reststroke writes no sign-in: a Django library of your project signs the persons in, and reststroke checks their rights. This page gives the libraries, the local emergency accounts to keep, and the two settings that name the sign-in ways that open the pages of reststroke.
+A Django library of your project signs the persons in; this page names the sign-in ways that open the pages of reststroke.
 
 ```{important}
-With neither setting, any Django sign-in opens every page of reststroke, as the rights allow. A person who steals the local password of a {term}`person who decides` can then decide in their place, and so can an emergency {term}`superuser`.
+With neither setting, any Django sign-in opens the pages of reststroke, as the rights allow. A stolen local password of a {term}`person who decides` or of an emergency {term}`superuser` can then decide.
 ```
 
 ## 1. Sign in through your identity provider
 
-Each host has its own stack, and these libraries test their own flow against a provider, so reststroke ships none:
+reststroke ships no sign-in: use one of these libraries, which test their flow against the providers.
 
 | Library | For | Note |
 | --- | --- | --- |
-| [mozilla-django-oidc](https://mozilla-django-oidc.readthedocs.io/en/stable/installation.html) | OpenID Connect | Add its `SessionRefresh` middleware, so that it asks the provider again ([Limits](#limits)). |
+| [mozilla-django-oidc](https://mozilla-django-oidc.readthedocs.io/en/stable/installation.html) | OpenID Connect | Add its `SessionRefresh` middleware ([Limits](#limits)). |
 | [django-allauth](https://docs.allauth.org/en/latest/) | many providers | One backend for every way: see [step 3](#django-allauth-one-backend-for-every-way). |
 | [djangosaml2](https://djangosaml2.readthedocs.io/) | SAML | |
 | [social-auth-app-django](https://python-social-auth.readthedocs.io/en/latest/configuration/django.html) | many providers | |
@@ -22,18 +22,18 @@ Set `LOGIN_URL` to the sign-in of the library ([Install, step 3](../getting-star
 
 ## 2. Keep local emergency accounts
 
-Keep a few local accounts that sign in with a password and do not depend on your identity provider. Your technical team can then still administer when the provider is down. Microsoft gives this practice for its own provider[^entra]:
+Keep a few local accounts with a password, so that your technical team can still administer when the provider is down. Microsoft gives this practice[^entra]:
 
 - Keep at least two.
 - Give each one a second factor from its creation, for example `allauth.mfa` of django-allauth[^mfa-admin].
-- Alert on each of their sign-ins. A receiver of the Django signal `user_logged_in` can send the alert[^logged-in].
+- Alert on each of their sign-ins, for example from a receiver of the Django signal `user_logged_in`[^logged-in].
 - Use them only when the normal accounts cannot be used.
 
-With a function that lets only the provider in (step 3), a local password opens no page of reststroke. During an outage of the provider, stop an agent in code, as [Disable an agent](gate-and-agent.md#8-disable-an-agent) says. A host whose persons must decide during an outage uses the optional branch of that function: a local password with a second factor.
+With the function of step 3, a local password opens no page of reststroke, unless you keep its optional branch: a password with a second factor. During an outage of the provider, stop an agent in code ([Disable an agent](gate-and-agent.md#8-disable-an-agent)).
 
 ## 3. Name the sign-in ways
 
-Name the ways that open the pages of reststroke: a session from any other way gets a 403 on each page, reading included ([What a refusal does](#what-a-refusal-does)). Django keeps in the session the backend that signed the person in[^backend]. The two settings are in [Settings](../reference/settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check).
+Name the ways that open the pages of reststroke: a session from any other way gets a 403 on each page. Django keeps in the session the backend that signed the person in[^backend]. The two settings are in [Settings](../reference/settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check).
 
 ### One backend for each way
 
@@ -49,7 +49,7 @@ A session that signed in with `ModelBackend` is then refused, and so is a sessio
 
 ### django-allauth: one backend for every way
 
-django-allauth signs in every way, local password and provider alike, with one backend: `allauth.account.auth_backends.AuthenticationBackend`. A list of backends cannot tell these ways apart, but the records of the session can[^records]. Write a function of your project that reads them, and name it:
+django-allauth signs in every way with one backend, `allauth.account.auth_backends.AuthenticationBackend`, so a list of backends cannot tell the ways apart. The records of the session can[^records]: write a function that reads them, and name it:
 
 ```python
 # myproject/signin.py
@@ -77,24 +77,24 @@ RESTSTROKE_PERSON_SIGN_IN_CHECK = "myproject.signin.may_sign_in"
 The function follows these rules:
 
 - It takes the request and returns `True` when the sign-in opens the pages. Any other result refuses, and so does an error, with the log line [`sign_in_check_failed`](../reference/public-api.md#log-record-fields).
-- It runs at each request of each page of reststroke, including the state that an open decision page fetches on its own. A decision asks it again in a savepoint, under the lock of the call. So keep it fast, and do not wait on the network in it.
+- It runs at each request of each page of reststroke, the state that a decision page fetches included. A decision asks it again in a savepoint, under the lock of the call. Keep it fast, with no wait on the network.
 - With the recipe of step 6, it runs several times for each page of the admin.
 - When both settings are set, a page needs both to allow it.
 
-The optional branch needs `allauth.mfa` in `INSTALLED_APPS`: without it, no record has the method `mfa`, and only the provider opens the pages. A browser that django-allauth trusts (`MFA_TRUST_ENABLED`) skips the second factor. Its sign-in then writes no `mfa` record and is refused[^trust].
+The optional branch needs `allauth.mfa` in `INSTALLED_APPS`, which writes the `mfa` records. A browser that django-allauth trusts (`MFA_TRUST_ENABLED`) skips the second factor, so its sign-in has no `mfa` record and is refused[^trust].
 
 ## 4. django-allauth: close the other ways in
 
-A sign-in with the local password alone gives a session that can change the account in the pages of django-allauth. With it, a person who steals that password can:
+A session signed in with the local password alone can change the account in the pages of django-allauth. A person who steals that password can:
 
 - link their own account at the provider;
-- add a second factor of `allauth.mfa` to an account that has none: django-allauth asks for the password again, which they have.
+- add a second factor to an account that has none, since django-allauth asks only for the password again.
 
-The provider branch refuses an account that keeps a usable local password, so the link opens nothing. The optional branch still lets the password and the new second factor in. To close these ways:
+The provider branch refuses an account with a usable local password, so the link opens nothing; the optional branch lets the new second factor in. To close these ways:
 
-1. Give each account that keeps a usable local password a second factor of `allauth.mfa` from its creation. The sign-in of django-allauth then never ends with the password alone[^all-ways].
-2. Give an unusable password to each account that signs in only through the provider. django-allauth does it for an account that it makes at a provider sign-up[^unusable]. For an account made another way, call `set_unusable_password()`, then save the user[^set-unusable].
-3. Send an alert on each new link and each new second factor, from a receiver of these signals of django-allauth:
+1. Give each account that keeps a usable local password a second factor of `allauth.mfa` from its creation, so that no sign-in ends with the password alone[^all-ways].
+2. Give an unusable password to each account that signs in only through the provider: django-allauth does it at a provider sign-up[^unusable]. For another account, call `set_unusable_password()` and save the user[^set-unusable].
+3. Alert on each new link and each new second factor, from a receiver of these signals:
 
    | Signal | Sent when |
    | --- | --- |
@@ -108,20 +108,19 @@ With the optional branch, keep `MFA_TRUST_ENABLED` off. The session of a trusted
 
 ## 5. django-allauth: route every sign-in through it
 
-A Django login view that does not go through django-allauth can let a person skip the second factor. So send every sign-in, the admin login included, to django-allauth.
+A Django login view that does not go through django-allauth can let a person skip the second factor. Of the admin login, the django-allauth docs say: *"Two-factor authentication is not enforced."*[^admin] So send every sign-in to django-allauth.
 
 ```{warning}
-django-allauth writes a record at each step of a sign-in, before the sign-in ends[^records-early]. A Django login view that does not go through django-allauth can end a sign-in that django-allauth left halfway, and the records stay.
+django-allauth writes a record at each step of a sign-in, before it ends[^records-early]. Another login view can end a sign-in that django-allauth left halfway, and the records stay.
 ```
 
 For example:
 
-1. A person whose account has a second factor of `allauth.mfa` completes the step of the provider.
-2. The person leaves the step of the second factor.
-3. The person posts their local password to the plain admin login, or to a `LoginView`.
-4. The session is now theirs. It still holds the record of the provider, and the second factor was never given.
+1. A person whose account has a second factor completes the step of the provider, then leaves the step of the second factor.
+2. The person posts their local password to the plain admin login, or to a `LoginView`.
+3. The session is now theirs, with the record of the provider and no second factor.
 
-The function of step 3 refuses that session, but only through its test of `has_usable_password()`. Such a view also ends a sign-in with the local password alone, against step 4. That session can make new recovery codes with the password, and the password with one of these codes then passes the optional branch. The django-allauth docs also say of the admin login: *"Two-factor authentication is not enforced."*[^admin]
+The function of step 3 refuses that session, but only through its test of `has_usable_password()`. Such a view also ends a sign-in with the local password alone. That session can make new recovery codes, and the password with one of them passes the optional branch.
 
 To close these paths:
 
@@ -132,7 +131,7 @@ To close these paths:
    LOGOUT_REDIRECT_URL = "account_login"
    ```
 
-2. Keep no `LoginView` route, such as the `login` route of [Install, step 3](../getting-started/install.md#3-include-the-urls). Its `logout` route gives way to the sign-out of django-allauth, in the next step.
+2. Keep no `LoginView` route, such as the `login` route of [Install, step 3](../getting-started/install.md#3-include-the-urls). The next step replaces its `logout` route.
 3. In `urls.py`, wrap the login of each `AdminSite` before `admin.site.urls`, and name the sign-out of django-allauth `logout`:
 
    ```python
@@ -152,15 +151,15 @@ To close these paths:
    ]
    ```
 
-   The admin then sends a person who is not signed in to `LOGIN_URL`, and takes no password: `admin.site.urls` reads `admin.site.login` when it builds the URLs of the admin[^sites]. The inbox shows its "Sign out" button only for a URL named `logout`.
+   The admin then sends a person who is not signed in to `LOGIN_URL`, and takes no password[^sites]. The inbox and its 403 page show their "Sign out" button only for a URL named `logout`.
 
 ```{important}
-Keep `require_GET`. Without it, a staff member who is already signed in can post the password of another account to the admin login and become that account. The settings refuse the pages of that session, but the switch itself stays open.
+Keep `require_GET`: without it, a signed-in staff member can post the password of another account to the admin login and become that account.
 ```
 
 ## 6. Optional: bind the whole admin
 
-reststroke binds only its own pages. The other pages of your admin stay open to a session whose way the settings do not allow, for example your page of the users. The list "My actions" of the admin index also shows the names of the objects that the person changed, reststroke objects included. The delete page of an object of your project can list, by name, the reststroke objects that go with it.
+reststroke binds only its own pages: the other pages of your admin stay open to a session of another way. The list "My actions" of the admin index and the delete page of an object of your project can show names of reststroke objects.
 
 To bind the whole admin, let the admin site of your project call `sign_in_allowed()`:
 
@@ -185,21 +184,19 @@ class SignInAdminConfig(AdminConfig):
     default_site = "myproject.admin.SignInAdminSite"
 ```
 
-In `INSTALLED_APPS`, replace `"django.contrib.admin"` with `"myproject.apps.SignInAdminConfig"`[^default-site]. A session whose way the settings do not allow then gets the admin login on each page of the admin, also with `secure_admin_login` of step 5. An allowed session opens the admin as before.
+In `INSTALLED_APPS`, replace `"django.contrib.admin"` with `"myproject.apps.SignInAdminConfig"`[^default-site]. A session of another way then gets the admin login on each admin page, also with `secure_admin_login` of step 5.
 
-With the recipe, a decision POST in the admin gets the admin login and writes no audit entry; in the inbox it is still audited.
+With the recipe, a decision POST in the admin gets the admin login and writes no audit entry; in the inbox it is still audited. The admin shows that session no sign-out button, and its logout page does not sign it out: use the `logout` route of step 5.
 
-The admin shows no sign-out button to that session, and its logout page does not sign it out. It signs out through the sign-out of your project, for example the `logout` route of step 5, which the 403 page of the inbox also offers.
-
-If your project already has its own admin site, for example `OTPAdminSite` of django-otp, subclass it in place of `admin.AdminSite`. reststroke does not take over that class, because it holds the protection of your project[^has-permission].
+If your project already has its own admin site, for example `OTPAdminSite` of django-otp, subclass it in place of `admin.AdminSite`. That class holds the protection of your project, so reststroke does not take it over[^has-permission].
 
 ```{note}
-With this recipe, a local emergency account opens no page of the admin, unless the settings allow its way: for example through the optional branch of step 3.
+With this recipe, a local emergency account opens the admin only if the settings allow its way.
 ```
 
 ## What a refusal does
 
-The settings bind each page of the inbox and of the admin of reststroke, reading included, for a superuser too. Each kind of session gets this:
+Each kind of session gets this, a superuser too:
 
 | Session | Page of the inbox | Page of the admin of reststroke |
 | --- | --- | --- |
@@ -207,27 +204,22 @@ The settings bind each page of the inbox and of the admin of reststroke, reading
 | Signed in a way that the settings allow | The page, as the rights allow | The page, as the rights allow |
 | Signed in another way | A 403 page | A 403 page; the admin login for a person whom the admin site does not let in |
 
-The 403 page is the same whatever the rights of the person and whether the object of the URL exists, so it does not tell that a call exists. It keeps the "Sign out" button when a URL is named `logout` (step 5). It sends no redirect to the sign-in: django-allauth sends a signed-in person from its sign-in page back to the refused page, so the redirect would loop.
+The 403 page is the same for each person and each URL, so it does not tell that a call exists. It sends no redirect to the sign-in. django-allauth would send a signed-in person back to the refused page, in a loop.
 
-In the admin, the models of reststroke leave the index, the side menu and the autocomplete of such a session. The page of the app, `/admin/reststroke/`, answers 404, as Django does for an app with no model to show.
+In the admin, the models of reststroke leave the index, the side menu and the autocomplete of a session of another way. The page of the app, `/admin/reststroke/`, answers 404, as Django does for an app with no model to show.
 
-A POST that accepts or refuses a call still reaches the check of the decision. The call stays as it was, and an {term}`audit entry` keeps the attempt, with the person named. Its {term}`reason code` is `sign_in_way_not_allowed`, or the code of the right when the right fails first ([Reason codes](../reference/reason-codes.md)). A person who may not view the call gets the same 403 and no entry, and with the recipe of step 6, a decision POST in the admin gets the admin login and no entry.
-
-Another refused page writes no audit entry and no log line of reststroke. Django already logs each 403 as a warning, with its path.
-
-The settings do not bind the routes of the gate. An agent key and the identity of the gate never decide a call, because no route of the gate calls `decide()`.
+A refused decision POST leaves an {term}`audit entry` if the person may view the call, but not in the admin with the recipe of step 6. Another refused page writes none ([Reason codes](../reference/reason-codes.md)), and Django logs each 403 as a warning, with its path.
 
 ## Check that it works
 
-In a test of your project, set the backend of the session with `client.force_login(user, backend="...")`[^force-login], with no provider and no network. A page of the inbox then answers 403 for a backend that the settings do not name. With a setting set, a decision made in code with no request is refused too: the check fails closed.
+In a test of your project, set the backend of the session with `client.force_login(user, backend="...")`[^force-login], with no provider and no network. A page of the inbox then answers 403 for a backend that the settings do not name.
 
 ## Limits
 
-- **A login proxy.** If you put a login proxy in front of Django, Django must not trust a header that a client can send. Django says, on `RemoteUserMiddleware`: *"must not be deployed in configurations where a client can supply the header"*[^remote-user]. Make the proxy remove that header from each request that comes from outside.
-- **A person disabled at the provider.** A person whom you disable in your identity provider keeps an open Django session until it ends. This holds unless the sign-in library asks the provider again (for example `SessionRefresh` of mozilla-django-oidc), or the provider ends the session itself. reststroke refuses an inactive user at each request, so deactivate the user in Django too, or shorten the session.
-- **A back-channel logout.** With django-allauth and OpenID Connect, the provider can end the Django sessions of a person by a back-channel logout to `/accounts/oidc/{id}/logout/backchannel/`. *"Back-channel logout requires `allauth.usersessions` to be installed"*[^backchannel].
-- **A page shown before the refusal.** A page that the browser shows from before a refusal keeps what it shows until it reloads, because the server cannot take back a page that it sent. Its next request gets the 403.
-- **The sign-in itself.** The login factors, who may sign in and the settings of the provider are yours to manage; reststroke does not see them.
+- **A login proxy.** Make the proxy remove the user header from each request that comes from outside. Django says of `RemoteUserMiddleware`: *"must not be deployed in configurations where a client can supply the header"*[^remote-user].
+- **A person disabled at the provider.** That person keeps an open Django session until it ends, unless the sign-in library asks the provider again (`SessionRefresh` of mozilla-django-oidc). As reststroke refuses an inactive user at each request, deactivate the user in Django too, or shorten the session.
+- **A back-channel logout.** With django-allauth and OpenID Connect, the provider can end the Django sessions of a person, through `allauth.usersessions`[^backchannel].
+- **A page shown before the refusal.** It keeps its content until it reloads; its next request gets the 403.
 
 [^entra]: [Microsoft Entra, manage emergency access admin accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access): *"Create two or more emergency access accounts."*; *"Monitor all sign-in and audit log activity for emergency access accounts with alerts to detect unnecessary or unauthorized use."*; *"Use emergency access accounts only for emergency or 'break glass' scenarios where normal administrative accounts can't be used."*
 [^mfa-admin]: *"Require MFA for administrative or other high privileged users."*: [OWASP, Multifactor Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#quick-recommendations).
@@ -243,9 +235,9 @@ In a test of your project, set the backend of the session with `client.force_log
 [^mfa-reset]: *"Emitted when an authenticator is reset (e.g. recovery codes regenerated)."*: [django-allauth 65.23.3, `mfa/signals.py`](https://github.com/pennersr/django-allauth/blob/65.23.3/allauth/mfa/signals.py#L31).
 [^records-early]: *"having entries here does not imply that a user is fully signed in"*: [django-allauth 65.23.3, `record_authentication()`](https://github.com/pennersr/django-allauth/blob/65.23.3/allauth/account/internal/flows/login.py#L45-L50).
 [^admin]: [django-allauth, admin](https://docs.allauth.org/en/latest/common/admin.html).
-[^sites]: [Django 6.1.4, `contrib/admin/sites.py`](https://github.com/django/django/blob/6.1.4/django/contrib/admin/sites.py#L277). On `require_GET`: [Django, `require_GET`](https://docs.djangoproject.com/en/6.1/topics/http/decorators/#django.views.decorators.http.require_GET).
+[^sites]: `admin.site.urls` reads `admin.site.login` when it builds the URLs of the admin: [Django 6.1.4, `contrib/admin/sites.py`](https://github.com/django/django/blob/6.1.4/django/contrib/admin/sites.py#L277). On `require_GET`: [Django, `require_GET`](https://docs.djangoproject.com/en/6.1/topics/http/decorators/#django.views.decorators.http.require_GET).
 [^default-site]: [Django 6.1, overriding the default admin site](https://docs.djangoproject.com/en/6.1/ref/contrib/admin/#overriding-the-default-admin-site).
 [^has-permission]: Django protects the whole admin through this method: *"Returns True if the user for the given HttpRequest has permission to view at least one page in the admin site."* ([Django 6.1, `AdminSite.has_permission()`](https://docs.djangoproject.com/en/6.1/ref/contrib/admin/#django.contrib.admin.AdminSite.has_permission)). django-otp has its own: [django-otp 1.8.1, `OTPAdminSite.has_permission()`](https://github.com/django-otp/django-otp/blob/v1.8.1/src/django_otp/admin.py#L105-L110).
 [^force-login]: [Django, `Client.force_login()`](https://docs.djangoproject.com/en/6.1/topics/testing/tools/#django.test.Client.force_login).
 [^remote-user]: [Django, authentication using `REMOTE_USER`](https://docs.djangoproject.com/en/6.1/howto/auth-remote-user/).
-[^backchannel]: [django-allauth, OpenID Connect](https://docs.allauth.org/en/latest/socialaccount/providers/openid_connect.html#back-channel-logout).
+[^backchannel]: *"Back-channel logout requires `allauth.usersessions` to be installed"*: [django-allauth, OpenID Connect](https://docs.allauth.org/en/latest/socialaccount/providers/openid_connect.html#back-channel-logout).
