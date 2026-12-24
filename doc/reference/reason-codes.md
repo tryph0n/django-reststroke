@@ -39,6 +39,8 @@ The four `observed_` codes are the effect that a rule in observation alone would
 | `sign_in_way_not_allowed` | The person signed in a way that the host does not allow to decide | `SIGN_IN_WAY_NOT_ALLOWED` |
 | `deadline_passed` | The deadline of the call has passed | `DEADLINE_PASSED` |
 
+A session whose sign-in way the settings do not allow gets a 403 on each page of reststroke, reading included. Only its decision on a call writes an entry, with `sign_in_way_not_allowed` or the code of the right that fails first ([Settings](settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check)).
+
 ## The arguments of the call
 
 `src/reststroke/utils/declaration.py`, except the last row (`src/reststroke/calls/arrivals.py`).
