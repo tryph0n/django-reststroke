@@ -22,7 +22,7 @@ def purge_before(monkeypatch, module, now=NOW):
     monkeypatch.setattr(module, "decide", purge_then_decide)
 
 
-@pytest.mark.parametrize(
+ROUTES = pytest.mark.parametrize(
     ("route", "module"),
     [
         ("reststroke_inbox:accept", "reststroke.pages.inbox"),
@@ -30,27 +30,50 @@ def purge_before(monkeypatch, module, now=NOW):
     ],
     ids=["inbox", "admin"],
 )
-@pytest.mark.parametrize(
-    ("way", "status"),
-    [(IDP, 404), (LOCAL, 403)],
-    ids=["allowed-way", "barred-way"],
-)
-def test_a_decision_on_a_call_that_the_run_removed_gives_404_or_the_reference_403(
-    world, settings, monkeypatch, route, module, way, status
+
+
+def accept_a_call_that_the_run_removes(
+    settings, monkeypatch, world, route, module, way
 ):
+    """Post the acceptance of an old call that the purge removes just before decide().
+
+    Returns:
+        The client of the superuser who posts, the response, the primary key of
+        the call, and the primary keys of the audit entries before the post.
+    """
     settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     gone = old_call(world, CallStatus.REFUSED)
     client = signed_in_client(settings, superuser("root"), way)
-    reference = the_page(client.get(reverse(route, args=[MISSING])))
     purge_before(monkeypatch, import_module(module))
     entries = pks(AuditEntry)
-
     response = client.post(
         reverse(route, args=[gone.pk]), {"fingerprint": gone.fingerprint}
     )
+    return client, response, gone.pk, entries
 
-    assert response.status_code == status
-    if status == 403:
-        assert the_page(response) == reference
-    assert not Call.objects.filter(pk=gone.pk).exists()
+
+@ROUTES
+def test_a_decision_on_a_call_that_the_run_removed_gives_404(
+    world, settings, monkeypatch, route, module
+):
+    _, response, gone, entries = accept_a_call_that_the_run_removes(
+        settings, monkeypatch, world, route, module, IDP
+    )
+
+    assert response.status_code == 404
+    assert not Call.objects.filter(pk=gone).exists()
+    assert pks(AuditEntry) <= entries
+
+
+@ROUTES
+def test_a_barred_decision_on_a_call_that_the_run_removed_gives_the_reference_403(
+    world, settings, monkeypatch, route, module
+):
+    client, response, gone, entries = accept_a_call_that_the_run_removes(
+        settings, monkeypatch, world, route, module, LOCAL
+    )
+
+    assert response.status_code == 403
+    assert the_page(response) == the_page(client.get(reverse(route, args=[MISSING])))
+    assert not Call.objects.filter(pk=gone).exists()
     assert pks(AuditEntry) <= entries
