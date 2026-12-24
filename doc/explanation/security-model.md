@@ -1,92 +1,452 @@
 # Security model
 
-This page lists what reststroke does not protect. Read it before you use reststroke in a host project. Each limit has its own paragraph. Where another page describes a point, the limit links to it.
+This page lists what reststroke does not protect: read it before you use reststroke in a {term}`host` project. Each limit gives the risk, what reststroke does and what the host does, in one of these groups:
 
-## Limits
+| Group | What it covers |
+|---|---|
+| [The persons who decide](#the-persons-who-decide) | Acceptance, levels, sign-in |
+| [What the agent and the model send](#what-the-agent-and-the-model-send) | Texts, requester, session, data |
+| [Tools, keys and rights](#tools-keys-and-rights) | Tools and keys |
+| [Rules](#rules) | What a rule cannot test |
+| [After a person accepts](#after-a-person-accepts) | From the acceptance to the run |
+| [Running reststroke and the gate](#running-reststroke-and-the-gate) | Outages, jobs, retention, network |
+| [Sign-in mode](#sign-in-mode) | Tokens and signing keys |
+| [Regulatory position](#regulatory-position) | The AI Act |
 
-**Rubber-stamp approval.** A person can accept everything without reading. reststroke only gives the person what is necessary to decide: the exact arguments, the reason of the wait, the message of the requester, the justification and the evidence, what the agent is for (written by an administrator), its contact group, its tool list, the sensitivity level of the call with the rule that gave it, the number of approvals that it needs with its source (when it is above 1), the groups that may decide it (only those whose right covers its level), an alert when the tool is not in the tool list of the agent, the earlier calls of the session, the earlier refusals of the same tool, whether the tool is marked "sends data out", and whether the call is above the rights of the requester, and its kind of work, and what to check for the tool and for the kind of work (written by an administrator). The list of the calls to decide groups the calls by kind and shows only the calls that the person may decide, so a kind whose waiting calls the person may not decide shows no group. After a refusal, the agent can call again. The decision view then shows the earlier refusals of the same tool, with their reasons. For a call above the rights of the requester, the limit becomes the rights of the person who accepts it. A trapped agent can thus aim at a call that the requester could not make. The person sees this overflow, and a daily limit brakes the number of these calls ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)).
+(limits)=
 
-**One person decides alone.** A person who can accept a call can accept it with no second look. A tool can ask for several approvals, and so can an "ask" rule for the calls that it covers, for example above an amount: the call is forwarded only after that many different persons accepted it, and the forward checks it again, so a raise of the number between the last acceptance and the forward stops the call. Only a superuser can lower the number of a tool or activate a text that can lower the number of a rule, because a person who can change the tool or its rules and decide its calls could otherwise set 1 and decide alone. An "accept" rule never passes a call to such a tool, or a call that such a rule covers. The requester can be one of the persons who accept, within the rules on one's own call. A call that fewer persons, superusers included, may decide than its number cannot be accepted: it waits until a person refuses it or its deadline passes, which fails closed.
+## The persons who decide
 
-**Sensitivity level.** The level of a call says who may decide it ([Sensitivity level: who may decide](how-it-works.md#sensitivity-level-who-may-decide)). It has these limits:
+### Rubber-stamp approval
 
-- **No running total:** reststroke reads each call alone, so an amount split into several calls, each under the threshold of a rule, passes at the lower level.
-- **One argument for each rule:** a rule reads one top-level argument, so no rule reads an amount together with its currency.
-- **Sign and unit:** the host chooses them in its rules. For example, a rule "at least 1000" does not match -5000, nor 10 when the tool counts in thousands.
-- **Earlier calls:** the tool history and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the status, who decided and the reason of a call above their level. The tool history also shows its requester, and so does the section on the earlier calls when that requester is not the one of the open call. The person does not see its arguments, because its decision page answers "not found". The page of the proposed rules of a tool groups the arguments of the calls that persons decided, so a missing proposal could tell that a hidden call differs: it shows its proposals only to a superuser, or to a person with the right to write the rules of the tool whose right to decide it covers the highest level among those calls. Another person with both rights reads one sentence and no proposal.
-- **Rules read by a person who may not open the call:** two more ways tell a person something of a call above their level. The page "Rules in observation" of a tool lists each call that a rule in observation matched, with its number, the rule and the level, and the History names the rule that decided a call also above the level of the reader, so the reader learns that a call that they may not open matched the argument test of that rule. For an "accept" rule, the entry `observed_accept_waits` also tells that the tool or the call keeps the rule from passing the call: a reader who knows that the tool was reviewed, not marked and needed one approval can tell that the requester or the agent of the call lacked a right. A person who may decide the calls to a tool and write its rules reads its "ask" rules with their values and levels in the rule list of the admin, so an "ask" rule on one argument that gives a level above theirs can tell them the value of that argument in a hidden call. Both stay, because that reader already holds a trusted role on the tool, and closing them would hide rows of the History or rule numbers, which the persons use each day.
-- **Admin:** the level does not restrict the admin pages of the calls. They show every call with its arguments to active staff with the permission to view or change calls.
-- **Own calls:** a requester may decide their own call at each level that their right covers, unless the call is above their rights or the tool reserves own calls. No rule reserves own calls above a value. A host that wants another person there reserves the own calls of the tool ({py:class}`reststroke.models.OwnCallRight`, for every level) or asks for more than one approval, on the tool or on an "ask" rule.
-- **Call that a rule accepted:** it is forwarded even when a rule that gives it a level is activated between its arrival and its forward, because no person accepted it, so there is no right to compare. A number of approvals above 1 on that rule stops the call: the forward refuses it with `several_approvals`.
-- **Acceptance before a raise:** on a call that needs several approvals, an acceptance given before a rule raises the level still counts, so the call can be accepted. The forward checks each person again and refuses the call with `no_right_to_decide` when the right of one of them does not cover the new level; the agent must then make a new call.
-- **No new message:** a raise of the level of a call that waits sends no new signal `call_waiting` ([host advice](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits)).
+**Risk.** A {term}`person who decides <person who decides>` can accept every call without reading it. On a call {term}`above the rights` of the requester, the rights of that person become the limit, and a trapped agent can aim there.
 
-**Leak through the read tools.** Filtering what the agent can read stays the work of the host app and its tools. The read tools of the agent return only what the requester can see. The acceptance of another person, for a call above the rights of the requester, does not widen these reads ([host advice](../how-to/host-advice.md#the-reads-stay-within-the-rights-of-the-requester)).
+**reststroke.** The {term}`decision view` shows [what the person needs to decide](../how-to/decide-calls-in-the-inbox.md#2-read-the-call) and marks a call above the rights. [`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit) bounds these calls for each requester and day.
 
-**Tools called with no person.** reststroke checks only the calls that go through the gate. A tool that is not behind the gate must have no side effect and send nothing out of the host. If not, an agent that reads private data and a booby-trapped text can make the data leave with no human. A tool marked "sends data out" never gets an "accept" rule ([host advice](../how-to/host-advice.md#tools-that-send-data-out-and-the-system-prompt)). The system prompt contains no secret and no access rule, because it can leak. See [Willison, The lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/) and [OWASP LLM07](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/).
+**Host.** It writes [a text "What to check"](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work) for each tool and {term}`kind of work`, and sets that limit.
 
-**Approval does not replace authorization.** Django checks the rights, never the agent. [OWASP LLM06](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) says: "Implement authorization in downstream systems rather than relying on an LLM to decide if an action is allowed or not."
+### One person decides alone
 
-**Prompt injection.** reststroke does not detect it. It guarantees that a call to a tool marked "sends data out" never passes by a rule alone: a "refuse" rule refuses it, or it goes to a person. A call that goes to a person shows the exact arguments, the message of the requester and the data that reststroke checked. The justification and the evidence come from the agent and can be false. These data do not make sure that a person spots an injection. See [OWASP LLM01](https://genai.owasp.org/llmrisk/llm01-prompt-injection/).
+**Risk.** A person who may accept a call can accept it with no second look.
 
-**Text supplied by the model.** On all pages (inbox, admin), this text is shown escaped, with no remote content and no link. A text argument that contains control, format or bidirectional characters is refused, unless the tool allows them. U+0000 and surrogate code points are always refused ([ADR-003](../adr/003-crossroads-storage.md#decision)). In each text of the call that the decision view shows (the message of the requester, the justification, the evidence, the exact arguments, the names of the server and of the tool, the kind of work, the session and origin references, and the purpose, the contact group, the tool list and the deciding groups of the agent, and the texts "what to check" of the tool and of the kind of work; on the inbox pages and the decide page, also the agent name and the user names), these characters are shown in a visible form. The line feed is the exception: it shows as a line break, with no mark. The pages of reststroke in the admin show the names that a tool server, the gate, an agent program, the team or the host write (the names of servers, tools, kinds of work, agents, groups and users, and the session and origin references) in the same visible form, except in a text input, which keeps the raw text so that a person can remove the character. The header of the admin shows the name of the signed-in person as it is, and the list "Recent actions" of the admin index shows each object as the log of the admin stored it: Django draws both for the whole host, only the signed-in person reads them (their own name, their own last actions), and a change would replace a template that the host owns. reststroke does not clean the data that the read tools of the host return. The guide says to remove the Unicode "tag" characters, which are invisible on the screen but read by the model ([host advice](../how-to/host-advice.md#a-read-tool-removes-the-unicode-tag-characters); [Embrace The Red](https://embracethered.com/blog/posts/2024/hiding-and-finding-text-with-unicode-tags/)). A host that overrides a template must keep these rules. [OWASP LLM05](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/) says: "Implement context-aware output encoding based on where the LLM output will be used."
+**reststroke.** A tool, or an "ask" rule, can ask for [several approvals](how-it-works.md#several-approvals), and only a {term}`superuser` lowers that number.
 
-**Data that leave reststroke.** The gate sends the arguments of an accepted call to the tool. The results of the tools go back to the agent and to its AI provider. The justification and the evidence can quote data that the requester can read but the person who decides cannot. Conversely, the person who decides can see more than the requester, and their refusal reason can reach the requester and the AI provider, through the agent. reststroke sends nothing to its maintainers. [Personal data](../how-to/personal-data.md) details these flows.
+**Host.** It [asks for several approvals](../how-to/add-a-tool.md#ask-for-several-approvals) where one person must not decide alone.
 
-**Tool keys.** A tool that has a route around the gate, or a key outside the secret store of the host, is not protected. Only the gate reads the tool keys, from this secret store. Django never sees a key, so a broken-into Django gives no key and no route to the tools.
+:::{dropdown} Why only a superuser lowers the number
+Without this, a person who edits the tool or its rules and decides its calls could set 1.
+:::
 
-**Window on the rights.** reststroke checks the rights again just before the gate forwards a call. A datum on which these rights rest, or a rule that raises the sensitivity level or the number of approvals of the call, can still change during this short interval. See [CWE-367](https://cwe.mitre.org/data/definitions/367.html).
+### Sensitivity level
 
-**Technical team.** reststroke assumes a sensible and responsible technical team. It protects against the errors of the users and of the agent, not against a developer who bypasses it on purpose. So the audit is protected in the ORM and the admin, not against raw SQL. A host on PostgreSQL can also make the database refuse a change with a [role that cannot change the audit](../how-to/host-advice.md#a-database-role-that-cannot-change-the-audit).
+**Risk.** The {term}`sensitivity level` of a call says [who may decide it](how-it-works.md#sensitivity-level-who-may-decide). In the cases below, a call passes at a lower level, or a person learns of a call above their level.
 
-**Scheduled command.** Without its [cron line](../how-to/scheduled-jobs.md), a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: a person can no longer accept the call, and the gate answers `call_expired` to the agent that comes back. An accepted call whose agent comes back after the deadline is not forwarded, and it keeps the status "accepted": no status "expired" and no signal `call_refused` follow, because an accepted call does not expire, so the person who decides still sees "accepted" for a call that never ran. The open calls of an agent whose key ended stay open too, and the persons can still decide them, until the command refuses them with `agent_key_ended`. The guide makes the cron line a mandatory step of the installation ([install, step 6](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute)).
+**reststroke.** What happens in each case:
 
-**Django down.** While Django is down, no tool behind the gate is available, because nothing passes without an answer of reststroke. In key mode, the gate asks reststroke to check the agent key on each HTTP request, so it refuses every request with `no_answer`, the come back too, until Django answers ([The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)). In sign-in mode the gate does not ask reststroke at the HTTP request, so no request is refused for that; a new call gets `no_answer`. A call that already waits keeps waiting: the agent keeps its handle, the gate holds nothing for the call, and the agent gets the handle's answer once Django answers again (in key mode, once a request passes the key check again), `pending`, or `call_expired` past the deadline of the call.
+| Case | What happens |
+|---|---|
+| No running total | Each call is read alone: an amount split under a threshold passes at the lower level. |
+| One argument for each rule | A rule reads one top-level argument, so none reads an amount with its currency. |
+| Sign and unit | "At least 1000" matches neither -5000 nor 10 in a tool that counts in thousands. |
+| Earlier calls | The tool history and the decision view show a call above the level of the reader, without its arguments. |
+| Rules | "Rules in observation", the History and the admin rule list can tell a reader of a call above their level. |
+| Admin | The admin pages of the calls ignore the level: active staff who may view or change calls see each call and its arguments. |
+| {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
+| Call that a rule accepted | It is forwarded even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
+| Acceptance before a raise | With several approvals, an acceptance given before a raise still counts, until the forward [checks the new level](how-it-works.md#sensitivity-level-who-may-decide). |
+| No new message | A raise of the level of a waiting call sends [no new signal](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits) `call_waiting`. |
 
-**Access to the admin.** The admin shows all the calls, with no filter by object. It is reserved to the technical team. The people who decide use the inbox. One action of the admin is open to them, as a right of its own: a person with the permission `reststroke.stop_agent` stops, from the page of a call that they may decide, the agent of that call, and so refuses all its open calls, also the calls that they cannot see. They cannot restart it, and the audit records who stopped it. The [Django docs](https://docs.djangoproject.com/en/6.1/ref/contrib/admin/) say: "Object-level view permissions don't prevent information about an object from appearing elsewhere in the admin, including in the admin changelist".
+**Host.** It chooses the sign and the unit of each bound. No rule reserves own calls above a value: the host reserves all own calls of the tool ({py:class}`~reststroke.models.OwnCallRight`), or asks for more approvals.
 
-**Users cited by the audit.** reststroke prevents their deletion: the foreign keys of the audit to the user model use `PROTECT` ([ADR-003](../adr/003-crossroads-storage.md#decision), item "The audit cites by reference"). A person who leaves is deactivated, or anonymized in place. The audit cites the user by reference, without a copy of the name or the email. The [Django docs](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_active) say: "We recommend that you set this flag to False instead of deleting accounts."
+:::{dropdown} What a person learns of a call above their level
+- The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the status, who decided and the reason.
+- The history also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
+- The page of the proposed rules groups the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. It shows proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence.
+- The page "Rules in observation" of a tool lists each call that a rule in observation matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
+- For an "accept" rule, the entry `observed_accept_waits` also tells that the tool or the call keeps the rule from passing the call. A reader who knows that the tool was reviewed, not marked and needed one approval learns that the requester or the agent lacked a right.
+- A person who may decide the calls to a tool and write its rules sees its "ask" rules in the admin, values and levels included. An "ask" rule on one argument with a level above theirs can then tell the value of that argument in a hidden call.
+- These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the History or rule numbers, which the persons use each day.
+:::
 
-**Retention.** The audit keeps only the proof. The content (the arguments, the justification, the evidence, the message of the requester and the reason of the refusal) lives on the call and on its decision. reststroke sets no duration and deletes nothing by itself. The host chooses how long it keeps this content in the setting `RESTSTROKE_CONTENT_RETENTION_DAYS`, and runs the command `empty_content` on a schedule: it empties these fields for a call in a final state whose last audit entry is older, and that is not kept for another reason: a call keeps its content while its deadline is ahead, or while its session has a pending call to the same server and tool ([Empty the content fields](../how-to/personal-data.md#empty-the-content-fields)). The audit records themselves go only with the command `purge_audit`, which the host runs with the retention that it chooses ([Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records)); no record is removed before it. The guide lists the fields ([personal data](../how-to/personal-data.md#empty-the-content-fields)). No status, constraint or audit entry depends on them, so the audit stays complete. After the emptying, the app keeps the origin reference, who requested the call, who accepted it, and when. See [GDPR, article 5(1)(e)](https://gdpr-info.eu/art-5-gdpr/) and [article 25(2)](https://gdpr-info.eu/art-25-gdpr/).
+### The sign-in of the persons who decide
 
-**Login.** reststroke writes no sign-in: a Django library of the host signs the people who decide in, and the host chooses how. By default every Django sign-in opens the pages of reststroke, because reststroke checks the rights, not the way the person signed in. So with a local password, a person who steals the password of a person who decides can decide in their place, and a superuser with a local password too. The host closes this with the settings `RESTSTROKE_PERSON_SIGN_IN_BACKENDS` and `RESTSTROKE_PERSON_SIGN_IN_CHECK`, which name the sign-in ways that open the pages, and with a second factor from its creation on each account that keeps a local password. A session from another way gets a 403 on each page of reststroke, reading included, and its decision is refused and audited ([Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md)). The other pages of the admin of the host stay open to that session, unless the host binds the whole admin with the recipe of that page. A person disabled at the identity provider keeps an open Django session until it ends, unless the sign-in library asks the provider again or the provider ends the session.
+**Risk.** By default each Django sign-in opens the pages of reststroke, which check the rights, not the sign-in way. So whoever steals the local password of a person who decides, or of a superuser, decides in their place ([other limits](../how-to/person-sign-in-ways.md#limits)).
 
-**Superusers.** For an active superuser, `has_perm()` always returns true. So a superuser can decide any call, even their own. The [Django docs](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.has_perm) say: "For an active superuser, this method will always return True."
+**reststroke.** A Django library of the host signs the persons in, and [`RESTSTROKE_PERSON_SIGN_IN_BACKENDS` and `RESTSTROKE_PERSON_SIGN_IN_CHECK`](../reference/settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check) name the ways that open its pages. Another way gets [a 403](../how-to/person-sign-in-ways.md#what-a-refusal-does) on each, reading included.
 
-**Regulatory position.** reststroke is a component and makes no claim about a legal text. The host that builds an agent with it is the provider or the deployer in the sense of the AI Act. A chat that talks to people falls under [article 50](https://artificialintelligenceact.eu/article/50/)(1). A use listed in Annex III adds [article 14](https://artificialintelligenceact.eu/article/14/) and [article 26](https://artificialintelligenceact.eu/article/26/) from 2 December 2027 ([regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj)).
+**Host.** It sets these settings, and gives a second factor from its creation to each account with a local password. The rest of its admin stays open to other ways unless it [binds the whole admin](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin).
 
-## Limits of the gate and of the interface
+### Superusers
 
-The gate and its interface with reststroke have these limits. Details: [ADR-004](../adr/004-gate-interface.md).
+**Risk.** For an active superuser, [`has_perm()` always returns true](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.has_perm). So a superuser decides any call at any level, their own included, but not an own call that arrived above their rights.
 
-- **MCP revisions:** the gate accepts from an agent only MCP 2025-11-25 and MCP 2026-07-28, the revisions that the tests run, and speaks to each tool server the one revision that the host names in the table of that server (`mcp_revision`), MCP 2025-11-25 with no key, whatever the revision of the agent. The gate never changes it by itself, because a change can put tools to review, and it refuses a tool server that agrees on another revision, an older one included: its tools are missing and no call reaches it.
-- **Requests that reach a tool server:** the gate sends a tool server only the tool list (`tools/list`) and the calls that reststroke accepted (`tools/call`). It refuses each other request of the agent with the MCP error `Method not found`, before it reaches a tool server, so an agent cannot use the resources or the prompts of a tool server through the gate. The gate offers a tool server no sampling, elicitation or roots, so a tool server cannot ask the model of the agent for a text.
-- **Rules on one argument:** a rule compares one named argument, with one of the comparisons of [Rules](../reference/rules.md#the-comparisons). A rule cannot test a pattern, a date or two arguments together; a call that no rule covers waits for a person. The comparison "ends with" ignores the case of the ASCII letters only, as DNS does, and it reads the whole text of the argument, not the address that a tool reads. Since it cannot accept, it never lets a call pass: a call that it misses goes on to the other rules, as with no such rule, and on a tool marked "sends data out" it waits for a person. For a rule "refuse" that matches the texts that do not end with `@company.example` and `@partner.example`, the cases that an attacker can use are these:
-  - A list of addresses, `x@outside.example, y@company.example`, ends with an allowed text, so the rule does not refuse it and, on a tool marked "sends data out", the call waits for a person.
-  - A text with no `@`, as `company.example`, also matches `x@evilcompany.example`: write each text with its `@`.
-  - The domain `COMPANY.EXAMPLE` is the domain `company.example`, so the rule does not refuse `x@COMPANY.EXAMPLE` and, on a tool marked "sends data out", the call waits for a person; `x@OUTSIDE.EXAMPLE` is refused.
-  - A display name, `Name <x@outside.example>`, ends with `>`, so the rule refuses it, and it also refuses `Name <y@company.example>`, an address of the company.
+**reststroke.** It refuses a superuser signed in a way that the host does not allow. The audit keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
 
-  The comparisons with bounds read the argument as a number, as [The reading of a number](../reference/rules.md#the-reading-of-a-number) gives. A JSON number with a point or an exponent is read as the nearest float, so `0.1000000000000000000001` equals a bound of `0.1` (a JSON integer is read exactly): when a host needs exact bounds, the tool takes the amount as a text. The rule does not test a date, because a tool declaration has no date type.
-- **The right of an agent to a tool:** an agent with no right to a tool is not refused for that reason, because a person may still accept the call. A "refuse" rule refuses its call as for any agent. An "accept" rule does not pass it: the call waits for a person, and its audit entry cites the rule and holds the code `agent_without_right`.
-- **At most once:** when a tool server does not answer a forwarded call, or answers with a result that is not final (on a 2026-07-28 link, an `input_required` result, or a result of another type or of none), the gate does not send the call again and reports no outcome, because the call may have run or not; the call gets the outcome `unknown` after the delay `RESTSTROKE_OUTCOME_SECONDS`. A handle works once: the forward route gives `yes` to one request only, so a come back after the gate forwarded the call gets `no` with an empty reason. The gate keeps no waiting call: the handle that the agent holds carries, sealed, the call id, the owner digest, the content digest and the deadline, so a restart or a deploy of the gate loses no waiting call when the gate reads the same handle secret ([ADR-004, Reasons](../adr/004-gate-interface.md#reasons), "No store of the waiting calls").
-- **No TLS in the gate:** the gate serves plain HTTP; a reverse proxy in front gives TLS ([the gate and the agent](../how-to/gate-and-agent.md)). Across machines, the protection of a link is the one of the TLS proxy or the VPN in front of it. With the hybrid key exchange `X25519MLKEM768` set in the proxy ([step 4, "Agents on other machines"](../how-to/gate-and-agent.md#agents-on-other-machines)), a recorder reads nothing while X25519 or ML-KEM holds. If both fall, or if a side lacks the group and the link uses X25519 alone, a future quantum computer or new cryptanalysis may break the key exchange, and traffic recorded today could then be read. The agent also sends the tool arguments and results to its model provider, on a link that reststroke does not control.
-- **Static keys:** the gate and each agent prove who they are with a static bearer key; in key mode, the agent also sends its key on each HTTP request to the gate, which asks reststroke before it reads the request. In sign-in mode, the gate checks instead the token of the end user on each HTTP request, and the agent key goes only in the `_meta` of each call ([ADR-007](../adr/007-gate-sign-in.md)). Outside that mode, reststroke uses no OAuth 2.0; in both modes it uses no mutual TLS.
-- **No tracing:** the gate makes no OpenTelemetry span and passes no trace context to a tool server.
-- **The refusal codes about a person:** for eight refusals that tell a fact about a person, the agent gets the stored code only when its list names that person (the requester, or for `no_right_to_decide` each person who accepted the call), and `not_allowed` when it does not, because, in key mode, whoever holds an agent key can name a requester and must not learn the account state or the rights of a person whom the agent does not serve. The list is read at each answer, so a key whose list no longer names a person learns nothing more about them. An administrator sees the stored code.
-- **Tool definitions:** a tool definition is untrusted: no part of it, its annotations (`readOnlyHint`, `destructiveHint`) included, lets a call pass; a changed definition only makes the tool to review. When a tool server changes a tool, reststroke sees the change only at the next `tools/list`. The gate removes the `_meta` of the agent from each call that it sends to a tool server, and sets there only the requester that reststroke recorded, besides the keys that the link itself sets (on a 2026-07-28 link: `protocolVersion`, `clientInfo`, `clientCapabilities` and `logLevel`), and, on the arrival path for a tool that the tool server gives a version, `fastmcp` with the highest version of the last list that the proxy of FastMCP 4.2.11 took of that tool server, which the proxy sets itself. At the come back the gate sends no version, so a FastMCP tool server runs its highest. Neither path sends the version that reststroke stored, so a version that the tool server adds after the last report can run before reststroke stores it and a person reviews it.
-- **The gate key:** whoever reads the key file of a gate acts as that gate toward reststroke. reststroke keeps only the SHA-256 hash of each gate key (`RESTSTROKE_GATE_KEY_HASHES`), so the settings of Django hold no gate key; the key file on the machine of the gate must stay secret. Whoever holds a gate key also reads, by its call id, the server, the tool, the arguments and the requester of each accepted call that is not forwarded yet, and no audit entry records the read, because the gate needs this content to run a call that it no longer keeps ([ADR-004, Reasons](../adr/004-gate-interface.md#reasons)). The steps of [A leaked gate key](../how-to/operator-tasks.md#a-leaked-gate-key) end it.
-- **The handle secret:** whoever holds the handle secret of a gate and an agent key can make handles for the calls whose content it knows, and take their results once a person accepted them. Without the secret, nobody makes or changes a handle, and reststroke never gets it, so a broken-into reststroke cannot make a handle; the secret is kept with the tool keys, and a new secret drops every handle ([ADR-004, Reasons](../adr/004-gate-interface.md#reasons), "The seal of the handle").
-- **A renamed requester:** a person whose user name changes between the arrival of a call and its run gets `call_changed`, and the call does not run, because the handle covers the requester and the gate cannot tell a rename from a change of the call. The digest covers the requester so that a broken-into reststroke cannot change the requester that the tools trust ([ADR-004, Reasons](../adr/004-gate-interface.md#reasons), "The digest covers the requester").
-- **A changed call stays accepted:** when the server, the tool, the arguments or the requester that reststroke gives at the come back differ from the ones in the handle, the agent gets `call_changed`, the tool gets nothing, and the call stays `accepted` and never expires, because only a `pending` call expires; the WARNING line of the gate names it. The gate checks before it asks the forward, so that reststroke never records `forwarded` for a call that does not run ([ADR-004, Reasons](../adr/004-gate-interface.md#reasons), "The check of the content before the forward").
-- **A restore of the database:** the restored database forgets that a call ran after the backup point, and the gate keeps no trace of a used handle, so at each restore each gate gets a new handle secret before it starts again ([A restore of the database](../how-to/operator-tasks.md#a-restore-of-the-database)). The cost: the agents get `unknown_handle` for the calls that waited, and must send them again.
-- **The MCP sessions:** the gate keeps the MCP session of each agent in the memory of its process, so several instances of a gate need a routing that keeps a session on its instance, and a restart ends the sessions. After a request that failed during a restart, the agent program opens a new connection, and its handles still work ([the gate and the agent](../how-to/gate-and-agent.md#agents-on-other-machines)).
-- **The requester:** in agent key mode, the agent names the requester of each call. reststroke checks that the list of the agent names this requester and that the requester has the rights, but no token of the end user proves that this person asked for the call: whoever holds an agent key can make calls for any requester of its list. This limit stays in that mode. In sign-in mode, the gate takes the requester from the token of the end user, and the list of the agent still applies. The token proves that the person signed in at the authorization server and that the agent program holds a token for the gate, not that the person asked for this call: the agent program chooses the calls and their arguments, and whoever reads a token acts as the user until it expires. The decision pages show whether the requester was "named by the agent" or "proven by a sign-in".
-- **Plain HTTP on one machine (sign-in mode):** The gate refuses at start an `http` URL for the authorization server, the keys or the gate, unless `allow_plain_http = true` is set in `[sign_in]`; with the key, it writes one WARNING for each `http` URL at start. MCP requires HTTPS. The setup for production is in [Set up the sign-in mode for production](../how-to/sign-in-production.md).
-- **No revocation check (sign-in mode):** the gate does not ask the authorization server whether a token was revoked, so a token stays valid until its `exp`. reststroke cuts a person at once on its side: it refuses the calls of a person who is deactivated or no longer on the list of the agent, whatever their token, at the arrival and again before a waiting call runs. The steps are in [When a person or an agent program must lose access at once](../how-to/sign-in-production.md#when-a-person-or-an-agent-program-must-lose-access-at-once).
-- **The authorization server down (sign-in mode):** a request whose token needs a signing key that the gate has not cached gets 401, until the server answers again and the gate fetches the keys again, at most one fetch every 30 s, a failed fetch included: the first request after a start, a `kid` that the gate has not seen, or a cache older than one hour. For the same reason, a token signed with a key that the server added less than 30 s ago can get 401.
-- **A removed signing key (sign-in mode):** the gate keeps the signing keys for one hour after its last good fetch, so a key that the authorization server removes still passes tokens for up to one hour, unless a good fetch replaces the keys earlier. A restart of the gate drops the keys.
-- **The session:** the agent names the session reference of each call, and reststroke only groups the calls of one agent by it. The decision view lists the earlier calls of the session, but a call that the agent sent under another session reference is missing from the list, so an empty or short list does not prove that the agent read nothing before. The list also holds only the calls that reststroke stored, and a person sees the detail of an earlier call only when they have a right to it.
+**Host.** It gives that status only to persons who may decide every call.
+
+### Access to the admin
+
+**Risk.** The admin shows all the calls, with no filter by object. The [Django docs](https://docs.djangoproject.com/en/6.1/ref/contrib/admin/) say: "Object-level view permissions don't prevent information about an object from appearing elsewhere in the admin, including in the admin changelist".
+
+**reststroke.** The persons who decide use the {term}`inbox`. There, a person with `reststroke.stop_agent` can {term}`stop the agent <stop an agent>` of a call that they may decide, which [refuses all its open calls](../how-to/gate-and-agent.md#8-disable-an-agent).
+
+**Host.** It [reserves the admin to the technical team](../how-to/host-advice.md#the-admin-is-for-the-technical-team).
+
+## What the agent and the model send
+
+### Prompt injection
+
+**Risk.** A {term}`prompt injection` in a document can make the agent call a tool, for example to send data out ([OWASP LLM01](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)). reststroke does not detect it.
+
+**reststroke.** A call to a tool marked {term}`"sends data out"` never passes by a rule alone: a "refuse" rule refuses it, or a person decides. That person reads a {term}`justification` and {term}`evidence` from the agent, which can be false, and can miss an injection.
+
+**Host.** It [marks each tool](../how-to/add-a-tool.md#4-know-the-mark-sends-data-out) that can send data out.
+
+### Text supplied by the model
+
+**Risk.** A text from the model can hold markup, or hidden characters that change what a person reads.
+
+**reststroke.** Each page shows this text escaped, with no remote content and no link. A text argument with control, format or bidirectional characters is refused unless the tool allows them. U+0000 and surrogate code points always are ([ADR-003](../adr/003-crossroads-storage.md#decision)).
+
+**Host.** It [removes the Unicode "tag" characters](../how-to/host-advice.md#a-read-tool-removes-the-unicode-tag-characters) in what its read tools return, which reststroke does not clean. A template that it overrides keeps these rules.
+
+:::{dropdown} The texts that show a hidden character in a visible form
+| Where | The texts |
+|---|---|
+| The decision view, the call | The message of the requester, the justification, the evidence, the arguments, the names of the server, the tool and the kind of work |
+| The decision view, the rest | The session and origin references; the purpose, contact group, tool list and deciding groups of the agent; the texts "What to check" |
+| The inbox pages and the decide page | Also the agent name and the user names |
+| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, and the session and origin references |
+
+A line feed shows as a line break. A text input of the admin keeps the raw text, so that a person can remove the character.
+
+The header of the admin shows the name of the signed-in person as it is. Its list "Recent actions" shows each object as the log of the admin stored it. Django draws both for the whole host, only the signed-in person reads them, and a change would replace a template that the host owns.
+
+[OWASP LLM05](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/) says: "Implement context-aware output encoding based on where the LLM output will be used."
+:::
+
+### The requester
+
+**Risk.** In {term}`key mode`, the agent names the {term}`requester`, so whoever holds an {term}`agent key` can call for any requester of its list. In {term}`sign-in mode`, the {term}`token` proves a sign-in, not that the person asked for this call: the agent program chooses it. Whoever reads a token acts as the user until it expires.
+
+**reststroke.** It checks that the list of the agent names the requester, who must have the rights. In sign-in mode, the requester comes from the token, and the list still applies.
+
+**Host.** It uses [sign-in mode](../how-to/gate-and-agent.md#12-connect-an-authorization-server) when an agent key alone must not name the requester.
+
+### The session
+
+**Risk.** The agent names the {term}`session` reference of each call, so a call sent under another reference is missing from the earlier calls of the session. An empty or short list does not prove that the agent read nothing before.
+
+**reststroke.** It only groups the stored calls of one agent by that reference. It shows an earlier call in detail only to a person with a right to it.
+
+**Host.** Its agent program gives [one session reference to the whole run](../how-to/langgraph-agent.md#3-send-the-_meta-with-the-fastmcp-client).
+
+### Data that leave reststroke
+
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the evidence can quote data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the requester and the AI provider.
+
+**reststroke.** It sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) details these flows.
+
+**Host.** It chooses [its AI provider](../how-to/host-advice.md#the-ai-provider) by its own rules.
+
+## Tools, keys and rights
+
+### Leak through the read tools
+
+**Risk.** A read tool of the agent can return data that the requester may not see.
+
+**reststroke.** It [gives each tool the requester](../how-to/host-advice.md#the-tool-finds-the-requester-in-the-meta-key) of the call, and leaves the filter of the reads to the host.
+
+**Host.** Its read tools [return only what the requester can see](../how-to/host-advice.md#the-reads-stay-within-the-rights-of-the-requester), also when another person accepts a call above the rights of the requester.
+
+### Tools called with no person
+
+**Risk.** reststroke checks only the calls through the gate. With a tool outside it, a booby-trapped text can make an agent send private data out with no human ([the lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)).
+
+**reststroke.** No "accept" rule applies to a tool marked "sends data out".
+
+**Host.** A tool outside the gate [has no side effect and sends nothing out](../how-to/host-advice.md#tools-that-send-data-out-and-the-system-prompt) of the host. The system prompt holds no secret and no access rule ([OWASP LLM07](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/)).
+
+### Approval does not replace authorization
+
+**Risk.** An approval of a person could stand in for the check of the rights.
+
+**reststroke.** Django checks the rights, never the agent, as [OWASP LLM06](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) advises.
+
+**Host.** Its tools also [check what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-that-the-requester-cannot-see).
+
+### Requests that reach a tool server
+
+**Risk.** An agent could use the resources or the prompts of a tool server. A tool server could ask the model of the agent for a text.
+
+**reststroke.** The gate [sends a tool server only](../adr/004-gate-interface.md#the-forward) the tool list and the accepted calls, and refuses each other request. It offers no sampling, elicitation or roots.
+
+**Host.** Nothing.
+
+### Tool definitions
+
+**Risk.** A tool definition is untrusted, and a tool server can change a tool at any time. A version added after the last tool list can run before reststroke stores it and a person reviews it.
+
+**reststroke.** No part of a definition, its annotations included, lets a call pass. A change, seen at the next `tools/list`, [makes it](../adr/004-gate-interface.md#the-tool-report) a {term}`tool to review`.
+
+**Host.** A person who may write rules on the tool [reviews each change](../how-to/operator-tasks.md#a-tool-that-changes).
+
+:::{dropdown} What a tool server gets in the `_meta`
+The gate [empties the `_meta`](../adr/004-gate-interface.md#the-forward) of the agent, and sets there the requester and the {term}`stable identifier` of the call.
+:::
+
+### Tool keys
+
+**Risk.** A tool with a route around the gate, or a key outside the secret store of the host, is not protected.
+
+**reststroke.** Only the gate reads the {term}`tool keys <tool key>`, from this store. Django never sees a key, so a broken-into Django gives no key and no route to the tools.
+
+**Host.** It keeps each tool key in its store, and gives each gate [only the keys that its agents need](../how-to/host-advice.md#one-gate-for-each-trust-level). It [ends a key that leaked](../how-to/operator-tasks.md#a-leaked-tool-key).
+
+### Static keys
+
+**Risk.** The gate and each agent prove who they are with a static bearer key, with no mutual TLS in either mode.
+
+**reststroke.** It checks the agent key of each call. In sign-in mode, the gate also checks the token of the user, and the agent key goes [only in the `_meta`](../adr/007-gate-sign-in.md#where-the-token-and-the-key-go) of each call.
+
+**Host.** It keeps each key secret, and [ends a key that leaked](../how-to/operator-tasks.md#a-leaked-agent-key).
+
+:::{dropdown} Where each key goes
+In key mode, the agent sends its key on each HTTP request, and the gate asks reststroke before it reads the request. Outside sign-in mode, reststroke uses no OAuth 2.0.
+:::
+
+### The gate key
+
+**Risk.** Whoever reads the key file of a gate acts as that gate toward reststroke. By {term}`call id`, they read the server, the tool, the arguments and the requester of each accepted call not yet forwarded. No audit entry records the read.
+
+**reststroke.** It keeps only the SHA-256 hash of each {term}`gate key` ([`RESTSTROKE_GATE_KEY_HASHES`](../reference/settings.md#reststroke_gate_key_hashes)), so the Django settings hold no gate key.
+
+**Host.** It keeps the key file secret on the machine of the gate, and [ends a key that leaked](../how-to/operator-tasks.md#a-leaked-gate-key).
+
+:::{dropdown} Why a gate key reads the content of a call
+The gate needs the content [to run a call that it no longer keeps](../adr/004-gate-interface.md#the-later-answer-the-gate-polls).
+:::
+
+### The handle secret
+
+**Risk.** Whoever holds the {term}`handle secret` of a gate and an agent key can make handles for the calls whose content they know. They take the results once a person accepted the calls.
+
+**reststroke.** Without the secret, nobody makes or changes a {term}`handle`. reststroke never gets it, so a broken-into reststroke cannot make one, and a new secret [drops every handle](../adr/004-gate-interface.md#the-handle-of-the-gate).
+
+**Host.** It keeps the secret with the tool keys, and [puts a new one on each gate](../how-to/operator-tasks.md#a-leaked-handle-secret) after a leak.
+
+### The refusal codes about a person
+
+**Risk.** In key mode, whoever holds an agent key can name any requester. They must not learn the account state or the rights of a person whom the agent does not serve.
+
+**reststroke.** The agent gets [a code that tells a fact about a person](../reference/gate-interface.md#the-codes-that-the-agent-gets) only when its list names that person, else `not_allowed`. An administrator sees the stored code.
+
+**Host.** Nothing.
+
+## Rules
+
+### Rules on one argument
+
+**Risk.** A rule compares one named argument, with one of the [comparisons](../reference/rules.md#the-comparisons). It cannot test a pattern, a date or two arguments together, and an attacker can shape a text for "ends with". For a "refuse" rule on the texts that do not end with `@company.example` and `@partner.example`:
+
+| Case | What happens |
+|---|---|
+| A list of addresses, `x@outside.example, y@company.example` | It ends with an allowed text, so the rule does not refuse it. |
+| A text of the rule with no `@`, as `company.example` | `x@evilcompany.example` also ends with it, so the rule does not refuse that address. |
+| The domain in capitals, `x@COMPANY.EXAMPLE` | It is the domain `company.example`, so the rule does not refuse it. `x@OUTSIDE.EXAMPLE` is refused. |
+| A display name, `Name <x@outside.example>` | It ends with `>`, so the rule refuses it, and also `Name <y@company.example>`, an address of the company. |
+
+**reststroke.** A missed call goes on to the other rules, and "ends with" cannot accept. On a tool marked "sends data out", it then waits for a person. The comparison reads the whole text, not the address that a tool reads.
+
+**Host.** It writes each text of "ends with" with its `@`, and marks a tool that sends messages as "sends data out". For exact bounds, its tool takes the amount as a text.
+
+:::{dropdown} Numbers and dates
+The bounds read the argument as a number ([The reading of a number](../reference/rules.md#the-reading-of-a-number)). A JSON number with a point or an exponent becomes the nearest float, so `0.1000000000000000000001` equals a bound of `0.1`. A rule tests no date, because a tool declaration has no date type.
+:::
+
+### The right of an agent to a tool
+
+**Risk.** An agent with no right to a tool is not refused for that reason, because a person may still accept the call.
+
+**reststroke.** A "refuse" rule refuses its call as for any agent. An "accept" rule does not pass it: the call waits for a person, and its audit entry cites the rule with the code `agent_without_right`.
+
+**Host.** It puts in the {term}`tool list <tool list of an agent>` of each agent only the tools that it needs.
+
+## After a person accepts
+
+### Window on the rights
+
+**Risk.** A datum on which the rights rest can change between the last check and the run ([CWE-367](https://cwe.mitre.org/data/definitions/367.html)). So can a rule that raises the sensitivity level or the number of approvals of the call.
+
+**reststroke.** It checks the rights again just before the gate forwards a call, so the window is short.
+
+**Host.** Nothing: no setting shortens the window.
+
+### At most once
+
+**Risk.** When a tool server does not answer a forwarded call, or gives [a result that is not final](../adr/004-gate-interface.md#the-outcome), the call may have run or not.
+
+**reststroke.** The gate does not send the call again, and the call gets the {term}`outcome "unknown"` after [`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds). A handle works once.
+
+**Host.** Its tool [keeps the stable identifiers that it ran](../how-to/host-advice.md#the-tool-drops-a-call-that-it-already-ran), to tell whether a call with the outcome "unknown" ran.
+
+:::{dropdown} A come back after the forward, and a restart
+A come back after the forward gets `no` with an empty reason.
+
+The gate keeps no waiting call: [the handle](../adr/004-gate-interface.md#the-handle-of-the-gate) that the agent holds carries, sealed, the call id, two digests and the deadline. So [a restart or a deploy of the gate](../how-to/operator-tasks.md#a-restart-of-the-gate) loses no waiting call, when the gate reads the same handle secret.
+:::
+
+### A renamed requester
+
+**Risk.** A person whose user name changes between the arrival of a call and its run gets `call_changed`, and the call does not run.
+
+**reststroke.** The [handle covers the requester](../adr/004-gate-interface.md#the-handle-of-the-gate), and the gate cannot tell a rename from a change of the call.
+
+**Host.** It renames a user when no call of theirs waits, or the agent makes the call again.
+
+:::{dropdown} Why the handle covers the requester
+A broken-into reststroke then cannot change the requester that the tools trust.
+:::
+
+### A changed call stays accepted
+
+**Risk.** At the come back, the server, the tool, the arguments or the requester can differ from those of the handle. The call then does not run but stays `accepted`.
+
+**reststroke.** The agent gets `call_changed`, the tool gets nothing, and a WARNING line of the gate names the call.
+
+**Host.** A person sees such a call as accepted, so the host [reads the WARNING lines](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host) `call_changed`.
+
+:::{dropdown} Why the call keeps its status
+The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) before it asks the forward, so reststroke never records `forwarded` for a call that does not run. The call never expires, because only a `pending` call expires.
+:::
+
+(limits-of-the-gate-and-of-the-interface)=
+
+## Running reststroke and the gate
+
+### Django down
+
+**Risk.** While Django is down, the gate {term}`fails closed <fail closed>`: no tool behind it is available. The persons who decide cannot use the inbox or the admin.
+
+**reststroke.** A new call gets `no_answer`, and a call that waits keeps waiting. Once Django answers again, the agent gets its answer [with the same handle](../how-to/operator-tasks.md#django-is-down).
+
+**Host.** It starts Django again, with nothing to do on the gate.
+
+### Scheduled command
+
+**Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute), and a waiting call gets no reminder. The open calls of an ended agent key also stay open to a decision.
+
+**reststroke.** The deadline still holds, so the gate answers `call_expired`. An accepted call whose agent comes back after the deadline is not forwarded and keeps "accepted", with no signal `call_refused`. So a person sees "accepted" for a call that never ran.
+
+**Host.** It runs [`expire_calls`](../how-to/scheduled-jobs.md#expire_calls) every minute, a mandatory step of the installation.
+
+### Retention
+
+**Risk.** The content of a call can hold personal data: its arguments, justification, evidence, message of the requester and refusal reason. reststroke sets no duration and deletes nothing by itself.
+
+**reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete. The call keeps its origin reference, who requested it, who accepted it, and when.
+
+**Host.** It sets the retention, runs `empty_content` on a schedule, and removes the old audit records with [`purge_audit`](../how-to/scheduled-jobs.md#purge_audit). See [GDPR, article 5(1)(e)](https://gdpr-info.eu/art-5-gdpr/) and [article 25(2)](https://gdpr-info.eu/art-25-gdpr/).
+
+### The technical team
+
+**Risk.** A developer can bypass reststroke on purpose: the audit is protected in the ORM and the admin, not against raw SQL.
+
+**reststroke.** It assumes a sensible and responsible technical team, and protects against the errors of the users and of the agent.
+
+**Host.** On PostgreSQL, it can make the database refuse a change with a [role that cannot change the audit](../how-to/host-advice.md#a-database-role-that-cannot-change-the-audit).
+
+### Users cited by the audit
+
+**Risk.** The deletion of a user whom the audit cites would remove a part of the proof.
+
+**reststroke.** The foreign keys of the audit to the user model use `PROTECT`, so the deletion fails ([ADR-003](../adr/003-crossroads-storage.md#decision), "The audit cites by reference"). The audit keeps no copy of the name or the email.
+
+**Host.** It deactivates a person who leaves, as the [Django docs](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_active) recommend, or [anonymizes them in place](../how-to/personal-data.md#erase-a-user).
+
+### No TLS in the gate
+
+**Risk.** The gate serves plain HTTP, so across machines a link is as safe as the TLS proxy or the VPN in front of it. Traffic recorded today could be read once its key exchange falls. The agent also sends the tool arguments and results to its model provider, on a link that reststroke does not control.
+
+**reststroke.** The gate gives no TLS: a reverse proxy in front of it does.
+
+**Host.** It sets the hybrid key exchange `X25519MLKEM768` in that proxy and [checks the group](../how-to/gate-and-agent.md#agents-on-other-machines).
+
+### MCP revisions
+
+**Risk.** A tool server that agrees on another {term}`MCP` revision loses its tools at the gate, and a change of revision can put tools to review.
+
+**reststroke.** The gate speaks to each tool server the one revision that the host names, and [refuses a server](../adr/004-gate-interface.md#the-forward) that agrees on another. From an agent, it accepts only the revisions that the tests run.
+
+**Host.** It [sets `mcp_revision`](../how-to/gate-and-agent.md#3-write-the-config-file-of-the-gate) for each tool server, and changes it when the tool server changes.
+
+### No tracing
+
+**Risk.** The gate makes no OpenTelemetry span and passes no trace context to a tool server, so a trace of the agent stops at the gate.
+
+**reststroke.** It [turns off the telemetry of FastMCP](../adr/004-gate-interface.md#the-forward) in the gate, which would pass the trace context of the agent on.
+
+**Host.** It follows a call through the [logs of the gate](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host).
+
+### A restore of the database
+
+**Risk.** The restored database forgets that a call ran after the backup point. The gate keeps no trace of a used handle, so a call could run twice.
+
+**reststroke.** A new handle secret drops every handle. The agents then get `unknown_handle` for the calls that waited, and must send them again.
+
+**Host.** At each restore, it [gives each gate a new handle secret](../how-to/operator-tasks.md#a-restore-of-the-database) before the gate starts again. Its tool also drops a call that it already ran.
+
+### The MCP sessions
+
+**Risk.** The gate keeps the MCP session of each agent in the memory of its process, so a restart ends the sessions.
+
+**reststroke.** The handles survive the restart: the agent program opens a new connection, and its [handles still work](../how-to/operator-tasks.md#a-restart-of-the-gate).
+
+**Host.** With several instances of a gate, its [routing keeps each session](../how-to/gate-and-agent.md#agents-on-other-machines) on its instance.
+
+## Sign-in mode
+
+### Plain HTTP on one machine
+
+**Risk.** An `http` URL for the {term}`authorization server`, its keys or the gate leaves the tokens readable on the network. MCP requires HTTPS.
+
+**reststroke.** The gate [refuses such a URL at start](../adr/007-gate-sign-in.md#plain-http-for-one-machine), unless `[sign_in]` sets `allow_plain_http = true`, which writes one WARNING for each `http` URL.
+
+**Host.** It sets `allow_plain_http` only on one machine, and elsewhere [sets up the sign-in mode for production](../how-to/sign-in-production.md).
+
+### No revocation check
+
+**Risk.** The gate does not ask the authorization server whether a token was revoked, so a token stays valid until its `exp`.
+
+**reststroke.** It refuses the calls of a person who is deactivated or off the list of the agent, whatever their token. It checks at the arrival and again before a waiting call runs.
+
+**Host.** It gives the access tokens a [short life](../how-to/sign-in-production.md#a-short-access-token-life), and [cuts an access at once](../how-to/sign-in-production.md#when-a-person-or-an-agent-program-must-lose-access-at-once) when it must.
+
+### The authorization server down
+
+**Risk.** A token signed with a key that the gate has not cached gets 401 until the server answers again. A token signed with a key that the server added less than 30 s ago can also get 401.
+
+**reststroke.** The gate fetches the keys again at most once every 30 s, a failed fetch included.
+
+**Host.** It publishes a new signing key at least 30 s before it signs tokens with it.
+
+:::{dropdown} When the gate fetches the keys
+The gate fetches the keys at the first request after a start, for an unknown `kid`, or for a cache older than one hour.
+:::
+
+### A removed signing key
+
+**Risk.** The gate keeps the signing keys for one hour after its last good fetch. A key that the authorization server removes thus still passes tokens for up to one hour.
+
+**reststroke.** A good fetch replaces the keys earlier, and a restart of the gate drops them.
+
+**Host.** After it removes a key that leaked, it restarts each gate.
+
+## Regulatory position
+
+reststroke is a component and makes no claim about a legal text. The host that builds an agent with it is the provider or the deployer in the sense of the AI Act.
+
+A chat that talks to people falls under [article 50](https://artificialintelligenceact.eu/article/50/)(1). A use listed in Annex III adds [article 14](https://artificialintelligenceact.eu/article/14/) and [article 26](https://artificialintelligenceact.eu/article/26/) from 2 December 2027 ([regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj)).
 
 ## Sources
 
