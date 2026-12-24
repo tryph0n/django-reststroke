@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from reststroke.models import Call
 from reststroke.settings_check import check_seconds
-from reststroke.signals import send_call_deadline_near, send_call_refused
+from reststroke.signals import send_call_deadline_near
 from reststroke.statuses import OPEN_STATUSES, CallStatus
 from reststroke.utils.codes import AGENT_KEY_ENDED, DEADLINE_PASSED
 from reststroke.utils.days import day_of
@@ -36,12 +36,7 @@ def expire_calls() -> int:
             )
         )
         for call in calls:
-            call.move_to(
-                CallStatus.EXPIRED,
-                fingerprint=call.compute_fingerprint(),
-                reason_code=DEADLINE_PASSED,
-            )
-            send_call_refused(call, DEADLINE_PASSED)
+            call.refuse(DEADLINE_PASSED, new_status=CallStatus.EXPIRED)
     return len(calls)
 
 
@@ -64,6 +59,7 @@ def refuse_ended_key_calls() -> int:
     locked: ``Agent.save()`` locks the agent, then its calls, and a pass that
     held a call and waited for the agent could deadlock with it.
     """
+    # The same test as ``has_ended()`` in ``utils/days.py``: the day is after the end date.
     today = day_of(timezone.now())
     with transaction.atomic():
         calls = list(
@@ -72,12 +68,7 @@ def refuse_ended_key_calls() -> int:
             )
         )
         for call in calls:
-            call.move_to(
-                CallStatus.REFUSED,
-                fingerprint=call.compute_fingerprint(),
-                reason_code=AGENT_KEY_ENDED,
-            )
-            send_call_refused(call, AGENT_KEY_ENDED)
+            call.refuse(AGENT_KEY_ENDED)
     return len(calls)
 
 
