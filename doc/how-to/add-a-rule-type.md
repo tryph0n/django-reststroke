@@ -36,8 +36,9 @@ For a new type, put the same refusal in the check of the rule text when its set 
 
 ## 4. Update the docs and the French catalog
 
-- [Rules on one argument](../explanation/security-model.md) (`doc/explanation/security-model.md`): the form of the value that the type reads, what is a rule failure, the limits (for the example, a JSON number with a point or an exponent is read as the nearest float), and whether the type can have the effect "accept", with the reason.
-- The paragraph on the rules in [How it works](../explanation/how-it-works.md): the list of what a rule covers.
+- [Rules](../reference/rules.md) (`doc/reference/rules.md`): the row of the type in "The comparisons", with its fields and whether it can have the effect "accept", with the reason; the form of the value that it reads and what is a rule failure (for the example, "The reading of a number"); and its constraints in "What the rule admin refuses".
+- [Rules on one argument](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface) (`doc/explanation/security-model.md`): the limits of the type and the cases that an attacker can use against it (for the example, a JSON number with a point or an exponent is read as the nearest float).
+- The sentence on what a rule covers in [How it works, Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
 - [Step 7 of "Add a tool"](add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person): the list of the comparisons and of the fields of the waiting text.
 - Each other page that lists the comparisons or the fields: search `doc/` for the name of the last comparison added.
 - The French catalog in `src/reststroke/locale/fr/LC_MESSAGES/`: each new marked text (the comparison, the `verbose_name` and the `help_text` of each field, each error of the check) needs its French text. Follow the header of `scripts/translations.sh`: run `scripts/toolchain.sh scripts/translations.sh update`, write each new `msgstr` in `django.po`, remove its `fuzzy` flag, run `update` again, and run `scripts/toolchain.sh scripts/translations.sh check` before the commit. `django.mo` is in git: commit it with `django.po`.
