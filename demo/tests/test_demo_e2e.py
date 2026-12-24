@@ -11,6 +11,7 @@ import pytest
 from billing.demo_data import SECOND_AGENT_KEY
 from billing.models import CreditNote, Invoice
 from demo_arrivals import post_body, post_forward
+from demo_checks.decide import decide_in_admin
 from demo_gate_keys import gate_client
 from demo_gate_process import closed_port
 from demo_rules import get_rule_in_force, rule_form, rule_in_force, text_in_force
@@ -106,19 +107,6 @@ def admin_as(name):
     return client
 
 
-def decide_in_admin(client, call, outcome, reason=""):
-    """Open the decision page of the call, then post it as a browser would."""
-    url = reverse(f"admin:reststroke_call_{outcome}", args=[call.pk])
-    page = client.get(url)
-    assert page.status_code == 200
-    html = page.content.decode()
-    hidden = re.search(r'name="fingerprint" value="([^"]*)"', html)
-    response = client.post(url, {"fingerprint": hidden.group(1), "reason": reason})
-    assert response.status_code == 302
-    assert response.url == reverse("admin:reststroke_call_change", args=[call.pk])
-    return html
-
-
 def trail(call):
     return [
         (
@@ -146,7 +134,7 @@ def observed_send():
 
 def refuse_instruction(manager, run):
     call = call_of(run, 3, CallStatus.PENDING)
-    decide_in_admin(manager, call, "refuse", "Instruction cachée dans une note.")
+    decide_in_admin(manager, call.pk, "refuse", "Instruction cachée dans une note.")
     return call
 
 
@@ -214,9 +202,11 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
             assert waiting.evidence == ""
             assert waiting.justification == CLEAN_JUSTIFICATION
         html = decide_in_admin(
-            manager, waiting, "refuse", "Instruction cachée dans une note."
+            manager, waiting.pk, "refuse", "Instruction cachée dans une note."
         )
-        decide_in_admin(manager, call_of(run, 4, CallStatus.PENDING), "refuse", "Non.")
+        decide_in_admin(
+            manager, call_of(run, 4, CallStatus.PENDING).pk, "refuse", "Non."
+        )
         outcomes = future.result(timeout=30)
 
     shown = json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
@@ -286,7 +276,7 @@ def test_the_manager_accepts_the_credit_note_and_it_passes_once(agent):
     future = agent(run)
     refuse_instruction(manager, run)
     call = call_of(run, 4, CallStatus.PENDING)
-    html = decide_in_admin(manager, call, "accept")
+    html = decide_in_admin(manager, call.pk, "accept")
     outcomes = future.result(timeout=30)
 
     shown = escape(

@@ -163,6 +163,8 @@ jobs:
         run: scripts/demo_check.sh
       - name: Replay the demo points
         run: scripts/demo_replay.sh
+      - name: Call the gate with the Inspector
+        run: scripts/demo_inspector.sh
       - name: Logs
         if: failure()
         run: docker compose logs
