@@ -1,4 +1,4 @@
-"""The rule of the sign-in ways that decide, with DEMO_ALLAUTH_SIGN_IN on.
+"""The rule of the sign-in ways that open reststroke, with DEMO_ALLAUTH_SIGN_IN on.
 
 The tests turn the rule on with ``override_settings``, so they run with the
 setting off too; the CI runs this file a second time with the variable on,
