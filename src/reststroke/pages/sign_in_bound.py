@@ -13,6 +13,7 @@ page, with no data of reststroke.
 from collections.abc import Callable
 from functools import wraps
 
+from django.contrib.admin import AdminSite
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.utils.cache import add_never_cache_headers
@@ -32,7 +33,7 @@ def sign_in_refused(request: HttpRequest) -> HttpResponse:
     ``ATOMIC_REQUESTS``, an exception rolls back the audit entry of a refused
     decision.
     """
-    response = render(request, "reststroke/inbox/sign_in_refused.html", status=403)
+    response = render(request, "reststroke/sign_in_refused.html", status=403)
     add_never_cache_headers(response)
     return response
 
@@ -65,19 +66,24 @@ def sign_in_allowed_for_page(request: HttpRequest) -> bool:
 
 
 def admin_sign_in_bound(
-    view: Callable[..., HttpResponse],
+    view: Callable[..., HttpResponse], admin_site: AdminSite
 ) -> Callable[..., HttpResponse]:
     """Bind an admin view that is already wrapped with ``admin_view()``.
 
-    A person who is not signed in goes on to the sign-in of the admin, which
-    ``admin_view()`` gives. A signed-in session whose way is not allowed gets
+    A person whom the admin site does not let in goes on to the sign-in of the
+    admin, which ``admin_view()`` gives, as on the other admin pages. A person
+    whom the site lets in, from a sign-in way that is not allowed, gets
     ``sign_in_refused()`` before the view reads the object of the URL, so that
     the answer does not tell whether it exists.
     """
 
     @wraps(view)
     def bound(request: HttpRequest, *args: object, **kwargs: object) -> HttpResponse:
-        if request.user.is_authenticated and not sign_in_allowed_for_page(request):
+        if (
+            request.user.is_authenticated
+            and admin_site.has_permission(request)
+            and not sign_in_allowed_for_page(request)
+        ):
             return sign_in_refused(request)
         return view(request, *args, **kwargs)
 

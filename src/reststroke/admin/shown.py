@@ -17,6 +17,7 @@ from typing import Any
 from django.contrib import admin
 from django.contrib.admin.utils import quote, unquote
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
 from django.db import models
 from django.http import HttpRequest, HttpResponse
 from django.urls import NoReverseMatch, URLPattern, reverse
@@ -311,18 +312,32 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
 
     @property
     def urls(self) -> list[URLPattern]:
-        """Return the URLs of the model admin, each one bound to the sign-in ways."""
-        return [
-            pattern
-            if pattern.name in self.sign_in_checked_in_view
-            else URLPattern(
-                pattern.pattern,
-                admin_sign_in_bound(pattern.callback),
-                pattern.default_args,
-                pattern.name,
+        """Return the URLs of the model admin, each one bound to the sign-in ways.
+
+        Raises:
+            ImproperlyConfigured: ``get_urls()`` holds an entry that is not a
+                ``path()``: the views of an ``include()`` would stay outside
+                the bound.
+        """
+        bound = []
+        for pattern in self.get_urls():
+            if not isinstance(pattern, URLPattern):
+                raise ImproperlyConfigured(
+                    "get_urls() of a reststroke model admin must return path() "
+                    "entries: an include() would leave its views outside the "
+                    "sign-in bound."
+                )
+            bound.append(
+                pattern
+                if pattern.name in self.sign_in_checked_in_view
+                else URLPattern(
+                    pattern.pattern,
+                    admin_sign_in_bound(pattern.callback, self.admin_site),
+                    pattern.default_args,
+                    pattern.name,
+                )
             )
-            for pattern in self.get_urls()
-        ]
+        return bound
 
     def has_module_permission(self, request: HttpRequest) -> bool:
         """Show the model in the index and the menu to an allowed sign-in way only."""
