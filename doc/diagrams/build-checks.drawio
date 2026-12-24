@@ -1,0 +1,115 @@
+<mxfile host="Electron">
+  <diagram id="bC4pRw8Lm2QxZ6tNv3Hs" name="Page-1">
+    <mxGraphModel grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="0" pageScale="1" pageWidth="1120" pageHeight="760" background="#ffffff" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="s1" parent="1" style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=14;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;spacingLeft=10;spacingRight=6;" value="1. Commit" vertex="1">
+          <mxGeometry height="60" width="275" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" parent="1" style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=14;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;spacingLeft=10;spacingRight=6;" value="2. Pull request" vertex="1">
+          <mxGeometry height="60" width="215" x="301" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" parent="1" style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=14;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;spacingLeft=10;spacingRight=6;" value="3. Push to main" vertex="1">
+          <mxGeometry height="60" width="150" x="542" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" parent="1" style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=14;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;spacingLeft=10;spacingRight=6;" value="4. Before a release" vertex="1">
+          <mxGeometry height="60" width="180" x="718" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" parent="1" style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=14;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;spacingLeft=10;spacingRight=6;" value="5. Release" vertex="1">
+          <mxGeometry height="60" width="180" x="924" as="geometry" />
+        </mxCell>
+        <mxCell id="p1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f6eefa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="A person commits" vertex="1">
+          <mxGeometry height="90" width="275" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="f1" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8a8a8a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;" value="Local hooks (prek)" vertex="1">
+          <mxGeometry height="418" width="275" y="182" as="geometry" />
+        </mxCell>
+        <mxCell id="h1" parent="1" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;" value="&lt;b&gt;Before the commit&lt;/b&gt;&lt;br&gt;ruff-check&lt;br&gt;ruff-format&lt;br&gt;uv-lock&lt;br&gt;django-migrations&lt;br&gt;django-check-test-settings&lt;br&gt;django-check-deploy&lt;br&gt;package&lt;br&gt;translations&lt;br&gt;diagrams&lt;br&gt;zizmor&lt;br&gt;actionlint" vertex="1">
+          <mxGeometry height="300" width="259" x="8" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="&lt;b&gt;On the message&lt;/b&gt;&lt;br&gt;commit-message" vertex="1">
+          <mxGeometry height="62" width="259" x="8" y="530" as="geometry" />
+        </mxCell>
+        <mxCell id="p2" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f6eefa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="A person opens or updates the pull request" vertex="1">
+          <mxGeometry height="90" width="215" x="301" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="f2" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8a8a8a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;" value="PR" vertex="1">
+          <mxGeometry height="108" width="215" x="301" y="182" as="geometry" />
+        </mxCell>
+        <mxCell id="w1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Title and description" vertex="1">
+          <mxGeometry height="62" width="199" x="309" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="f3" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8a8a8a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;" value="CI" vertex="1">
+          <mxGeometry height="400" width="215" x="301" y="302" as="geometry" />
+        </mxCell>
+        <mxCell id="j1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Lint and build" vertex="1">
+          <mxGeometry height="40" width="199" x="309" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="j2" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Test (Python, Django)" vertex="1">
+          <mxGeometry height="62" width="199" x="309" y="388" as="geometry" />
+        </mxCell>
+        <mxCell id="j3" parent="1" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;" value="&lt;b&gt;Demo jobs&lt;/b&gt;&lt;br&gt;Demo isolation and replay, then the MCP Inspector&lt;br&gt;Demo sign-in mode&lt;br&gt;Demo real mode" vertex="1">
+          <mxGeometry height="166" width="199" x="309" y="458" as="geometry" />
+        </mxCell>
+        <mxCell id="j4" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Sign-in mode over HTTPS" vertex="1">
+          <mxGeometry height="62" width="199" x="309" y="632" as="geometry" />
+        </mxCell>
+        <mxCell id="p3" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f6eefa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="A person merges the pull request" vertex="1">
+          <mxGeometry height="90" width="150" x="542" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="f4" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8a8a8a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;" value="CI" vertex="1">
+          <mxGeometry height="132" width="150" x="542" y="182" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Each job again, on main" vertex="1">
+          <mxGeometry height="86" width="134" x="550" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p4" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f6eefa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="A person starts Newest versions" vertex="1">
+          <mxGeometry height="90" width="180" x="718" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="f5" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8a8a8a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;" value="Newest versions" vertex="1">
+          <mxGeometry height="132" width="180" x="718" y="182" as="geometry" />
+        </mxCell>
+        <mxCell id="n1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Test the newest versions (Python)" vertex="1">
+          <mxGeometry height="86" width="164" x="726" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p5" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f6eefa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="A person runs zizmor with its online audits" vertex="1">
+          <mxGeometry height="90" width="180" x="718" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="p6" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f6eefa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="A person publishes a GitHub Release" vertex="1">
+          <mxGeometry height="90" width="180" x="924" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="f6" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8a8a8a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;" value="Release" vertex="1">
+          <mxGeometry height="156" width="180" x="924" y="182" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Check and build" vertex="1">
+          <mxGeometry height="40" width="164" x="932" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Publish on PyPI" vertex="1">
+          <mxGeometry height="40" width="164" x="932" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="r1" target="r2" style="endArrow=block;endFill=1;html=1;strokeColor=#1a1a1a;strokeWidth=1.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sw1" parent="1" style="rounded=1;arcSize=20;html=1;fillColor=#f6eefa;strokeColor=#1a1a1a;strokeWidth=1.5;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="542" y="555" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontColor=#000000;" value="A person does it" vertex="1">
+          <mxGeometry height="30" width="300" x="574" y="552" as="geometry" />
+        </mxCell>
+        <mxCell id="sw2" parent="1" style="rounded=1;arcSize=20;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="542" y="595" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontColor=#000000;" value="Runs by itself" vertex="1">
+          <mxGeometry height="30" width="300" x="574" y="592" as="geometry" />
+        </mxCell>
+        <mxCell id="sw3" parent="1" style="rounded=1;arcSize=10;html=1;fillColor=#ffffff;strokeColor=#8a8a8a;strokeWidth=1.5;" value="" vertex="1">
+          <mxGeometry height="24" width="24" x="542" y="635" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontColor=#000000;" value="A workflow, or the local hooks" vertex="1">
+          <mxGeometry height="30" width="400" x="574" y="632" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
