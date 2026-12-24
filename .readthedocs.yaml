@@ -7,7 +7,7 @@ build:
   jobs:
     post_create_environment:
       # The uv version of .github/uv-version.txt; pyproject.toml
-      # (required-version) accepts only uv 0.13.x, and the default install of
+      # (required-version) accepts only uv 0.14.x, and the default install of
       # Read the Docs takes the latest uv.
       - python -m pip install -r .github/uv-version.txt
     install:
