@@ -5,10 +5,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from scripted_agent.script import AGENT_KEY, META_PREFIX, REQUESTER
+
+from reststroke.gate.server import REQUIRED_FIELDS
 
 ROOT = Path(__file__).resolve().parents[2]
 KEY_VALUE = "demo-billing-key-not-a-secret"
-NEW_SERVICES = ("tools", "gate", "agent", "agent-relances")
+NEW_SERVICES = ("tools", "gate", "agent", "agent-relances", "inspector")
 
 pytestmark = pytest.mark.skipif(
     shutil.which("docker") is None, reason="docker is not installed"
@@ -58,6 +61,19 @@ def real():
 
 def networks(config, service):
     return set(config["services"][service].get("networks") or {"default"})
+
+
+def outside(config):
+    """The networks that are not internal, but the default one."""
+    return {
+        name
+        for name, network in config["networks"].items()
+        if not network.get("internal") and name != "default"
+    }
+
+
+def members(config, network):
+    return {name for name in config["services"] if network in networks(config, name)}
 
 
 def sharing(config, service):
@@ -139,18 +155,9 @@ def test_the_real_mode_gives_each_agent_a_route_to_the_proxy_alone(real):
 
 
 def test_in_the_real_mode_only_the_proxy_is_on_the_network_that_leaves_docker(real):
-    outside = {
-        name
-        for name, network in real["networks"].items()
-        if not network.get("internal")
-    }
-    holders = {
-        name for name in real["services"] if networks(real, name) & {"egress-out"}
-    }
-
-    assert "egress-out" in outside
-    assert holders == {"egress-proxy"}
-    assert outside - {"default", "egress-out"} == set()
+    assert outside(real) == {"egress-out", "host-inspector"}
+    assert members(real, "egress-out") == {"egress-proxy"}
+    assert members(real, "host-inspector") == {"inspector-relay"}
 
 
 def test_the_proxy_holds_no_secret_and_publishes_no_port(real):
@@ -162,10 +169,8 @@ def test_the_proxy_holds_no_secret_and_publishes_no_port(real):
 
 def test_the_plain_demo_has_no_proxy_and_no_route_out(config):
     assert "egress-proxy" not in config["services"]
-    assert all(
-        network.get("internal") or name == "default"
-        for name, network in config["networks"].items()
-    )
+    assert outside(config) == {"host-inspector"}
+    assert members(config, "host-inspector") == {"inspector-relay"}
 
 
 def test_only_the_two_langgraph_agents_mount_the_key_of_the_provider(real):
@@ -213,3 +218,37 @@ def test_the_sign_in_setting_is_off_in_the_example_environment():
     off = config_of("compose.yaml", env=env)
 
     assert off["services"]["web"]["environment"]["DEMO_ALLAUTH_SIGN_IN"] == "false"
+
+
+def test_the_inspector_reaches_only_the_gate_and_its_relay(config):
+    assert sharing(config, "inspector") == {"gate", "inspector-relay"}
+    for name in networks(config, "inspector"):
+        assert config["networks"][name].get("internal"), name
+
+
+def test_the_relay_of_the_inspector_is_alone_with_it_and_holds_no_secret(config):
+    relay = config["services"]["inspector-relay"]
+
+    assert sharing(config, "inspector-relay") == {"inspector"}
+    assert not relay.get("secrets")
+    assert not relay.get("volumes")
+    assert [(p["host_ip"], p["target"]) for p in relay["ports"]] == [
+        ("127.0.0.1", 6274)
+    ]
+
+
+def test_no_compose_file_turns_off_the_token_of_the_inspector():
+    for file in ROOT.glob("compose*.yaml"):
+        assert "DANGEROUSLY_OMIT_AUTH" not in file.read_text(), file.name
+
+
+def test_the_server_file_of_the_inspector_offers_the_gate_alone_with_the_agent_key():
+    servers = json.loads((ROOT / "demo/inspector.mcp.json").read_text())["mcpServers"]
+
+    assert list(servers) == ["gate"]
+    gate = servers["gate"]
+    assert gate["url"] == "http://gate:8100/mcp"
+    assert gate["headers"] == {"Authorization": f"Bearer {AGENT_KEY}"}
+    assert set(gate["metadata"]) == {META_PREFIX + name for name in REQUIRED_FIELDS}
+    assert gate["metadata"][META_PREFIX + "agent_key"] == AGENT_KEY
+    assert gate["metadata"][META_PREFIX + "requester"] == REQUESTER

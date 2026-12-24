@@ -1,6 +1,7 @@
 # The demo on this machine: PostgreSQL, the web app, the
 # scheduler that expires the calls past their deadline, the demo tools, the
-# gate and the scripted agent.
+# gate, the scripted agent, the second agent (agent-relances) and the MCP
+# Inspector with its relay.
 #   cp .env.example .env
 #   docker compose up -d --wait
 # The command returns when the database is ready, the migrations are applied
@@ -15,7 +16,7 @@
 # https://docs.docker.com/engine/network/port-publishing/
 # https://docs.docker.com/engine/network/packet-filtering-firewalls/
 #
-# Five routes, each on its own internal network (no route out of Docker):
+# Six routes, each on its own internal network (no route out of Docker):
 # - agent-gate: the agent reaches only the gate;
 # - relances-gate: the second agent (assistant-relances) reaches only the gate,
 #   and shares no network with the first;
@@ -24,11 +25,23 @@
 #   seals its handles with its own secret (handle_secret);
 # - gate-tools: the gate reaches the tools with their key (the secret
 #   billing_key), which only the gate and the tools mount;
-# - tools-db: the tools reach the database with their own account.
+# - tools-db: the tools reach the database with their own account;
+# - gate-inspector: the MCP Inspector (a page where a person plays an agent)
+#   reaches only the gate.
 # So the agent cannot call a tool directly, and neither the agent nor the web
 # app and the scheduler (Django) can read the key or reach a tool.
 # The tools and the gate publish no port: a published port is a route that
 # skips the gate.
+# The Inspector publishes no port either: Docker publishes no port of a
+# container that is on internal networks only, so a relay (socat) joins the
+# internal network relay-inspector, shared with the Inspector alone, and the
+# network host-inspector, which is not internal and publishes
+# 127.0.0.1:6274. The relay copies bytes, holds no key and parses nothing.
+# The Inspector plays assistant-support with the key and the _meta values of
+# demo/inspector.mcp.json (not a secret: the key is in the repository). Its page
+# gives the token of its backend to whoever opens it, and its backend starts
+# programs on request, so its port stays on 127.0.0.1 and nothing sets
+# the option that turns its token off.
 # The key files are committed: the demo data are fictitious, and the point is
 # which container can read each file, not the value.
 #
@@ -166,6 +179,7 @@ services:
       - relances-gate
       - gate-web
       - gate-tools
+      - gate-inspector
     depends_on:
       web:
         condition: service_healthy
@@ -206,6 +220,37 @@ services:
       gate:
         condition: service_healthy
 
+  # The MCP Inspector, always on: the page where a person lists the tools of the
+  # gate, calls one and sees the call wait. Open http://127.0.0.1:6274/. The
+  # server file is read-only for it: the page lists the gate and nothing else.
+  # Version and digest, as db: a tag can move.
+  inspector:
+    image: ghcr.io/modelcontextprotocol/inspector:2.20.0@sha256:3f0059ccf9504abe8341e39576812e3886cd40b581509fbf9b907a6f3e3616ac
+    command: ["--web", "--config", "/etc/inspector/servers.json"]
+    volumes:
+      - ./demo/inspector.mcp.json:/etc/inspector/servers.json:ro
+    networks:
+      - gate-inspector
+      - relay-inspector
+    # The image has its own healthcheck on /healthz.
+    depends_on:
+      gate:
+        condition: service_healthy
+
+  # alpine/socat is a community image, not an official one: it is pinned by
+  # digest, as the other images.
+  inspector-relay:
+    image: alpine/socat@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+    command: ["-d", "TCP-LISTEN:6274,fork,reuseaddr", "TCP:inspector:6274"]
+    networks:
+      - host-inspector
+      - relay-inspector
+    ports:
+      - 127.0.0.1:6274:6274
+    depends_on:
+      inspector:
+        condition: service_healthy
+
 networks:
   agent-gate:
     internal: true
@@ -217,6 +262,11 @@ networks:
     internal: true
   tools-db:
     internal: true
+  gate-inspector:
+    internal: true
+  relay-inspector:
+    internal: true
+  host-inspector: {}
 
 secrets:
   billing_key:
