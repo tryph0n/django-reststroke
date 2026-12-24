@@ -103,7 +103,7 @@ The sources of the design:
 
 - The [Model Context Protocol specification](https://modelcontextprotocol.io/specification/2026-07-28), revision 2026-07-28: the protocol that the gate speaks. The gate accepts this revision and 2025-11-25.
 - The OWASP Top 10 for LLM applications: [LLM01 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) and [LLM06 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/), the two risks that the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html#sources) cites first.
-- The [EU AI Act, article 14](https://artificialintelligenceact.eu/article/14/) (human oversight): reststroke is a component and makes no claim about it, as the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html#limits) says.
+- The [EU AI Act, article 14](https://artificialintelligenceact.eu/article/14/) (human oversight): reststroke is a component and makes no claim about it, as the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html#regulatory-position) says.
 - [The lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/) (Simon Willison, 2025): the three abilities of an agent (private data, text that it cannot trust, a way to send data out) that, together, let a prompt injection send private data out.
 
 ## About the name
