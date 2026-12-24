@@ -387,7 +387,7 @@ def test_a_person_with_only_the_rule_right_sees_the_observation_page_and_no_call
     )
 
 
-def test_the_observation_page_lists_the_four_codes_of_this_tool_only_with_the_status_now(
+def test_the_observation_page_lists_the_codes_of_this_tool_only_with_the_status_now(
     tool, known, decider, settings
 ):
     settings.LANGUAGE_CODE = "en"
@@ -395,6 +395,7 @@ def test_the_observation_page_lists_the_four_codes_of_this_tool_only_with_the_st
     first, second, third = arrive(), arrive(), arrive()
     older = observe(first, "observed_accept", rule="3", version=2)
     newer = observe(second, "observed_failed", rule="9", version=None)
+    waits = observe(arrive(), "observed_accept_waits", rule="4", version=1)
     observe(third, "tool_to_review")
     observe(arrive(), "observed_ask")
     Call.objects.filter(pk=Call.objects.latest("pk").pk).update(tool=other)
@@ -406,6 +407,12 @@ def test_the_observation_page_lists_the_four_codes_of_this_tool_only_with_the_st
         (row.entry.pk, row.rule, row.given, row.entry.call.status)
         for row in page.context["rows"]
     ] == [
+        (
+            waits.pk,
+            "rule 4, version 1",
+            'An "accept" rule in observation matched, but the call would have waited for a person',
+            CallStatus.PENDING,
+        ),
         (
             newer.pk,
             "rule 9",

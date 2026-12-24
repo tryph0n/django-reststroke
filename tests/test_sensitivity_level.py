@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 from django.urls import reverse
 from rules import (
+    NO_FACTS,
     hidden_inputs,
     propose_and_activate,
     rule_form,
@@ -188,9 +189,7 @@ def test_a_missing_argument_makes_the_call_wait_and_a_refuse_rule_still_refuses(
             {},
             set(),
             TODAY,
-            sends_data_out=False,
-            to_review=False,
-            approvals_needed=1,
+            NO_FACTS,
         )
 
     assert outcome([ask, accept]) == (CallStatus.PENDING, ask, "")
@@ -203,7 +202,9 @@ def test_a_rule_in_observation_records_what_a_missing_argument_would_give():
     rule = unsaved_rule(ASK, pk=1, argument="amount", level=2, mode="observation")
     level_0 = unsaved_rule(ASK, pk=2, argument="amount", mode="observation")
 
-    assert observed_rules([rule, level_0], {}, TODAY) == [(rule, "observed_ask")]
+    observed = observed_rules([rule, level_0], {}, TODAY, NO_FACTS)
+
+    assert observed == [(rule, "observed_ask")]
 
 
 @pytest.mark.django_db

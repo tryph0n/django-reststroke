@@ -24,6 +24,7 @@ from reststroke.models import (
     Decision,
     Rule,
     RuleVersion,
+    Tool,
 )
 from reststroke.statuses import CallStatus
 
@@ -114,6 +115,29 @@ def test_a_rule_in_observation_that_does_not_match_records_nothing(
 
     assert call.status == CallStatus.PENDING
     assert call.audit_entries.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("tool_fields", "agent_right", "call_right"),
+    [
+        pytest.param({"reviewed_fingerprint": ""}, True, True, id="tool to review"),
+        pytest.param({}, False, True, id="agent without right"),
+    ],
+)
+def test_an_observed_accept_says_the_call_would_wait_when_a_fact_would_keep_the_active_rule_from_passing_it(
+    gate, tool, tool_fields, agent_right, call_right
+):
+    """No active rule matches: the observation reads the facts by itself."""
+    Tool.objects.filter(pk=tool.pk).update(**tool_fields)
+    make_known(tool, agent_right=agent_right, call_right=call_right)
+    observed = rule_in_force(tool, ACCEPT, mode=OBSERVATION)
+
+    call = arrive(gate)
+
+    assert call.status == CallStatus.PENDING
+    assert observation_records(call) == [
+        (str(observed.pk), 1, "observed_accept_waits", "pending", "pending")
+    ]
 
 
 def test_a_rule_in_observation_that_cannot_compare_records_it_and_changes_no_answer(

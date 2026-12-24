@@ -41,6 +41,7 @@ from reststroke.rights import (
 )
 from reststroke.rules.evaluation import (
     OBSERVED_ACCEPT,
+    OBSERVED_ACCEPT_WAITS,
     OBSERVED_ASK,
     OBSERVED_FAILED,
     OBSERVED_REFUSE,
@@ -251,7 +252,13 @@ def _ask_versions(
     }
 
 
-OBSERVATION_CODES = (OBSERVED_ACCEPT, OBSERVED_REFUSE, OBSERVED_ASK, OBSERVED_FAILED)
+OBSERVATION_CODES = (
+    OBSERVED_ACCEPT,
+    OBSERVED_ACCEPT_WAITS,
+    OBSERVED_REFUSE,
+    OBSERVED_ASK,
+    OBSERVED_FAILED,
+)
 
 
 @login_required
@@ -264,7 +271,7 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
     rules, and shows no link to a call and no requester, because the right to
     write rules does not open a call in detail. Any other reader, and a tool that
     does not exist, get the same not-found response. The entries are selected by
-    their four observation codes and are not joined to ``Rule``: an entry cites
+    their five observation codes and are not joined to ``Rule``: an entry cites
     its rule as text, and the rule may be deleted. The calls are loaded with the
     entries, so the number of queries does not grow with the number of rows.
 

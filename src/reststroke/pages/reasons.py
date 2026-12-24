@@ -13,8 +13,6 @@ text in the catalog.
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import (
-    ABOVE_RIGHTS,
-    AGENT_WITHOUT_RIGHT,
     ARGUMENTS_TOO_DEEP,
     DAILY_LIMIT_REACHED,
     INACTIVE_REQUESTER,
@@ -50,8 +48,11 @@ from reststroke.rights import (
     TOOL_REMOVED,
 )
 from reststroke.rules.evaluation import (
+    ABOVE_RIGHTS,
+    AGENT_WITHOUT_RIGHT,
     DAILY_BUDGET_USED_UP,
     OBSERVED_ACCEPT,
+    OBSERVED_ACCEPT_WAITS,
     OBSERVED_ASK,
     OBSERVED_FAILED,
     OBSERVED_REFUSE,
@@ -86,6 +87,9 @@ REASON_LABELS = {
     DAILY_BUDGET_USED_UP: _("The daily budget of a rule is used up"),
     OBSERVED_ACCEPT: _("A rule in observation would have accepted the call"),
     OBSERVED_REFUSE: _("A rule in observation would have refused the call"),
+    OBSERVED_ACCEPT_WAITS: _(
+        'An "accept" rule in observation matched, but the call would have waited for a person'
+    ),
     OBSERVED_ASK: _("A rule in observation would have asked a person"),
     OBSERVED_FAILED: _("A rule in observation could not compare its argument"),
     MISSING_ARGUMENT: _("A required argument is missing"),

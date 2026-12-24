@@ -19,11 +19,12 @@ The labels are the English texts of `REASON_LABELS` in `src/reststroke/pages/rea
 | `several_approvals` | The call needs the approval of several persons | `SEVERAL_APPROVALS` |
 | `daily_budget_used_up` | The daily budget of a rule is used up | `DAILY_BUDGET_USED_UP` |
 | `observed_accept` | A rule in observation would have accepted the call | `OBSERVED_ACCEPT` |
+| `observed_accept_waits` | An "accept" rule in observation matched, but the call would have waited for a person | `OBSERVED_ACCEPT_WAITS` |
 | `observed_refuse` | A rule in observation would have refused the call | `OBSERVED_REFUSE` |
 | `observed_ask` | A rule in observation would have asked a person | `OBSERVED_ASK` |
 | `observed_failed` | A rule in observation could not compare its argument | `OBSERVED_FAILED` |
 
-The four `observed_` codes are the effect that a rule in observation alone would have given. The call is decided as if the rule were not there.
+The five `observed_` codes are the effect that a rule in observation alone would have given. The call is decided as if the rule were not there. `observed_accept_waits` replaces `observed_accept` when the same "accept" rule, active, would leave the call to a person because the tool is to review, is marked "sends data out" or needs more than one approval, or because the requester is above their rights or the agent has no right to the tool; the entry names no cause, and `accept_waits_because()` reads them for the active rules and for the rules in observation. It does not count the daily budget.
 
 ## A person decides a call
 
@@ -58,7 +59,7 @@ A session whose sign-in way the settings do not allow gets a 403 on each page of
 
 ## The agent and the requester
 
-`src/reststroke/calls/arrivals.py` for the first five rows, `src/reststroke/utils/codes.py` for `agent_disabled` (the gate also imports it) and `agent_key_ended`, `src/reststroke/statuses.py` for `agent_key_changed` and `requester_left_list`.
+`src/reststroke/calls/arrivals.py` for `inactive_requester`, `requester_not_allowed` and `daily_limit_reached`, `src/reststroke/rules/evaluation.py` for `above_rights` and `agent_without_right`, `src/reststroke/utils/codes.py` for `agent_disabled` (the gate also imports it) and `agent_key_ended`, `src/reststroke/statuses.py` for `agent_key_changed` and `requester_left_list`.
 
 | Code | Label | Constant |
 |---|---|---|
