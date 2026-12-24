@@ -19,14 +19,11 @@ from tools import person, search_tool
 
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import AuditEntry, Decision
-from reststroke.pages.decision_messages import DECISION_MESSAGES
 from reststroke.rights import NO_RIGHT_TO_DECIDE
 from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED, sign_in_allowed
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
-
-NOT_ALLOWED_MESSAGE = str(DECISION_MESSAGES[SIGN_IN_WAY_NOT_ALLOWED])
 
 
 def request_of(backend=None, **session):
@@ -232,13 +229,13 @@ def test_the_inbox_refuses_a_way_that_is_not_named_and_leaves_the_call_waiting(
     settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     client = signed_in_client(settings, decider, LOCAL)
 
-    response = post_acceptance(client, call)
+    response = client.post(
+        url("accept", call), {"fingerprint": call.compute_fingerprint()}
+    )
 
-    assert response.status_code == 302
+    assert response.status_code == 403
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     assert not Decision.objects.exists()
     entry = AuditEntry.objects.filter(call=call).last()
     assert entry.reason_code == SIGN_IN_WAY_NOT_ALLOWED
-    messages = [str(m) for m in response.wsgi_request._messages]
-    assert messages == [NOT_ALLOWED_MESSAGE]

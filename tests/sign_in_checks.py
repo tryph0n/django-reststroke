@@ -55,3 +55,12 @@ def queries_a_missing_table(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1 FROM no_such_table_of_the_host")
     return True
+
+
+FIRST_ANSWERS = []
+
+
+def true_at_the_first_call_only(request):
+    """Say yes once, then no: the answer that changes between the page and the lock."""
+    FIRST_ANSWERS.append(request.path)
+    return len(FIRST_ANSWERS) == 1

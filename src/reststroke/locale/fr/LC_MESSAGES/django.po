@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 05:56+0000\n"
+"POT-Creation-Date: 2026-12-24 12:40+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1074,9 +1074,6 @@ msgstr ""
 "Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres "
 "personnes."
 
-msgid "Emptied: the content was emptied, it was not sent empty."
-msgstr "Vidé : le contenu a été vidé, il n’a pas été envoyé vide."
-
 msgid "No rule decides this call, so a person decides."
 msgstr "Aucune règle ne décide cet appel : une personne décide."
 
@@ -1254,6 +1251,9 @@ msgstr "La date limite d’un appel en attente est proche"
 
 msgid "Every event, also a later one"
 msgstr "Chaque événement, aussi un événement futur"
+
+msgid "Emptied: the content was emptied, it was not sent empty."
+msgstr "Vidé : le contenu a été vidé, il n’a pas été envoyé vide."
 
 msgid "Refused by a rule"
 msgstr "Refusé par une règle"
@@ -2104,6 +2104,17 @@ msgstr "Supprimer la règle"
 
 msgid "You have no personal rule."
 msgstr "Vous n’avez aucune règle personnelle."
+
+msgid "This sign-in way does not open these pages"
+msgstr "Ce mode de connexion n’ouvre pas ces pages"
+
+msgid ""
+"You signed in in a way that this site does not allow for the pages of "
+"reststroke. Sign out, then sign in again in an allowed way."
+msgstr ""
+"Vous vous êtes connecté d’une manière que ce site n’autorise pas pour les "
+"pages de reststroke. Déconnectez-vous, puis reconnectez-vous d’une manière "
+"autorisée."
 
 msgid ""
 "The agent stops at once: its next calls are refused at entry. All its open "
