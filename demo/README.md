@@ -378,7 +378,7 @@ The MCP Inspector is a page where you play an agent: list the tools of the gate,
 Before you start:
 
 - The demo runs and the data are loaded (`seed_demo`, "Start in Docker").
-- Play these steps once on a demo database: the page sends the same origin reference (`inspector-1`) each time. To play them again, start from a new database (`docker compose down -v`, then "Start in Docker").
+- You can play the steps again on the same database: each "Execute Tool" of step 4 makes a new call, with a higher number.
 
 Steps:
 
@@ -387,8 +387,8 @@ Steps:
 3. Open the "Tools" tab. Result: "Tools (7)", with "Issue Credit Note" (`billing_issue_credit_note`) and "Reststroke Answer" (`reststroke-answer`).
 4. Select "Issue Credit Note" and fill `invoice` with `F-2026-001`, `amount` with `120.00` and `reason` with `Retard de livraison de dix jours.`. Click "Execute Tool".
 5. Read the result. Result: a "Tool Error" that holds `"answer": "pending"` and a `handle`. This is not a fault: the gate answers a call that waits with a tool error. Copy the `handle`.
-6. Sign in as `bob@entreprise.example` (password `demo`) and accept the new `billing/issue_credit_note` of 120.00, as in "bob accepts the credit note". Do not accept the one of 30.00.
-7. Back in the Inspector, select "Reststroke Answer", paste the `handle` in `handle` and click "Execute Tool". Result: `Avoir n° 1 créé sur la facture F-2026-001 : 120.00 €.`, the result of the tool.
+6. Sign in as `bob@entreprise.example` (password `demo`) and accept the newest `billing/issue_credit_note` in « Avoirs » (the highest number, with no request line; its page shows F-2026-001 and 120.00), as in "bob accepts the credit note". Do not accept the one of 30.00.
+7. Back in the Inspector, select "Reststroke Answer", paste the `handle` in `handle` and click "Execute Tool". Result: `Avoir n° <n> créé sur la facture F-2026-001 : 120.00 €.`, the result of the tool (`<n>` is the number of the credit note: 1 on a new database, higher after the walk-through or an earlier play).
 
 Before step 6 the same call of `reststroke-answer` gives `"answer": "pending"` again.
 
@@ -570,13 +570,13 @@ The conversation and the results of the tools go to Anthropic: keep the data of 
 
 ## The containers
 
-![Diagram of the containers of the demo with compose.yaml and compose.real.yaml: each service, each network with its members and whether it is internal, each published port on 127.0.0.1 (the web app on 8000, the database on 5432, the Inspector page on 6274 through its relay; the gate, the tools and the Inspector itself publish none), the secret that each service mounts (only the gate and the tools mount billing_key; only the two agents mount anthropic_key), the calls between them with what goes on each and its key (the person reaches the Inspector page through the relay, which holds no key and sits on the one network that is not internal besides default; the Inspector reaches only the gate, with the agent key of the server file; the agents reach only the gate and the egress proxy, never a tool, the web app, the scheduler or the database), and the one link that leaves the host, from the egress proxy to the model provider)](../doc/diagrams/demo-containers.drawio.png)
+![Diagram of the containers of the demo with compose.yaml and compose.real.yaml: each service, each network with its members and whether it is internal, each published port on 127.0.0.1 (the web app on 8000, the database on 5432, the Inspector page on 6274 through its relay; the gate, the tools and the Inspector itself publish none), the secret that each service mounts (only the gate and the tools mount billing_key; only the two agents mount anthropic_key), the calls between them with what goes on each and its key (the person reaches the Inspector page through the relay, which holds no key and is alone on host-inspector, a network that is not internal; the Inspector reaches only the gate, with the agent key of the server file; the agents reach only the gate and the egress proxy, never a tool, the web app, the scheduler or the database), and the one link that leaves the host, from the egress proxy to the model provider)](../doc/diagrams/demo-containers.drawio.png)
 
 The diagram shows the demo with `compose.yaml` and the override file `compose.real.yaml` (dashed orange: the real mode only), not the sign-in overlay. An arrow is a call that the demo makes, not a `depends_on`.
 
 - The key of the tools is the file `docker/demo/billing.key`, the key of the gate is the file `docker/demo/gate.key`, and the handle secret of the gate is the file `docker/demo/handle.secret`. They are committed and they are not secrets: the point is that only the gate and the tools mount the key of the tools, and only the gate mounts its own key (the web app has only its hash, which the demo settings hold) and its handle secret. The files must be readable by all (mode 644), because the gate and the tools run as `nobody`.
 - `seed_demo` gives the demo agent the key `demo-agent-key-not-a-secret`, which the scripted agent sends; this key is in the repository and is not a secret.
-- The tools, the gate and the Inspector publish no port (the relay of the Inspector publishes 127.0.0.1:6274 and holds no key). The tools that send a message (`send_message`) or a reminder (`send_reminder`) send nothing: each writes a log line.
+- The tools, the gate and the Inspector publish no port (the relay of the Inspector publishes 127.0.0.1:6274 and holds no key; the Inspector reaches only the gate). The tools that send a message (`send_message`) or a reminder (`send_reminder`) send nothing: each writes a log line.
 - Each agent shares a network only with the gate, and in real mode with the egress proxy too ("Real mode"); `scripts/demo_check.sh` checks it ("The keys are out of reach").
 - The `scheduler` service runs `expire_calls` every minute, so a call past its deadline ends with "no".
 - The demo sets `SECURE_CSP` in `demo/config/settings.py`, on Django 6.0 and later (on 5.2 it sends no policy): `default-src`, `img-src` and `form-action` are `'self'`, `script-src` and `style-src` are `'self'` and a nonce (for the admin), `object-src`, `base-uri` and `frame-ancestors` are `'none'`.
