@@ -19,7 +19,7 @@ This page lists what reststroke does not protect: read it before you use reststr
 
 ### Rubber-stamp approval
 
-**Risk.** A {term}`person who decides <person who decides>` can accept every call without reading it. On a call {term}`above the rights` of the requester, the rights of that person become the limit, and a trapped agent can aim there.
+**Risk.** A {term}`person who decides <person who decides>` can accept every call without reading it. On a call {term}`above the rights` of the requester, the rights of that person become the limit, and a trapped {term}`agent` can aim there.
 
 **reststroke.** The {term}`decision view` shows [what the person needs to decide](../how-to/decide-calls-in-the-inbox.md#2-read-the-call) and marks a call above the rights. [`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit) bounds these calls for each requester and day.
 
@@ -29,7 +29,7 @@ This page lists what reststroke does not protect: read it before you use reststr
 
 **Risk.** A person who may accept a call can accept it with no second look.
 
-**reststroke.** A tool, or an "ask" rule, can ask for [several approvals](how-it-works.md#several-approvals), and only a {term}`superuser` lowers that number.
+**reststroke.** A tool, or an "ask" {term}`rule`, can ask for [several approvals](how-it-works.md#several-approvals), and only a {term}`superuser` lowers that number.
 
 **Host.** It [asks for several approvals](../how-to/add-a-tool.md#ask-for-several-approvals) where one person must not decide alone.
 
@@ -39,7 +39,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 ### Sensitivity level
 
-**Risk.** The {term}`sensitivity level` of a call says [who may decide it](how-it-works.md#sensitivity-level-who-may-decide). In the cases below, a call passes at a lower level, or a person learns of a call above their level.
+**Risk.** The {term}`sensitivity level` of a call says [who may decide it](how-it-works.md#sensitivity-level-who-may-decide). In the cases below, a call passes at a lower level, or a person learns of a call above their level. The cases below are its limits.
 
 **reststroke.** What happens in each case:
 
@@ -48,21 +48,21 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | No running total | Each call is read alone: an amount split under a threshold passes at the lower level. |
 | One argument for each rule | A rule reads one top-level argument, so none reads an amount with its currency. |
 | Sign and unit | "At least 1000" matches neither -5000 nor 10 in a tool that counts in thousands. |
-| Earlier calls | The tool history and the decision view show a call above the level of the reader, without its arguments. |
-| Rules | "Rules in observation", the History and the admin rule list can tell a reader of a call above their level. |
+| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, status, requester, decider and reason, not its arguments. |
+| Rules | "Rules in observation" and the History tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
 | Admin | The admin pages of the calls ignore the level: active staff who may view or change calls see each call and its arguments. |
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
-| Call that a rule accepted | It is forwarded even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
+| Call that a rule accepted | It is {term}`forwarded <forward>` even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
 | Acceptance before a raise | With several approvals, an acceptance given before a raise still counts, until the forward [checks the new level](how-it-works.md#sensitivity-level-who-may-decide). |
 | No new message | A raise of the level of a waiting call sends [no new signal](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits) `call_waiting`. |
 
 **Host.** It chooses the sign and the unit of each bound. No rule reserves own calls above a value: the host reserves all own calls of the tool ({py:class}`~reststroke.models.OwnCallRight`), or asks for more approvals.
 
 :::{dropdown} What a person learns of a call above their level
-- The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the status, who decided and the reason.
+- The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
 - The history also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
 - The page of the proposed rules groups the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. It shows proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence.
-- The page "Rules in observation" of a tool lists each call that a rule in observation matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
+- The page "Rules in observation" of a tool lists each call that a {term}`rule in observation` matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
 - For an "accept" rule, the entry `observed_accept_waits` also tells that the tool or the call keeps the rule from passing the call. A reader who knows that the tool was reviewed, not marked and needed one approval learns that the requester or the agent lacked a right.
 - A person who may decide the calls to a tool and write its rules sees its "ask" rules in the admin, values and levels included. An "ask" rule on one argument with a level above theirs can then tell the value of that argument in a hidden call.
 - These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the History or rule numbers, which the persons use each day.
@@ -80,7 +80,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 **Risk.** For an active superuser, [`has_perm()` always returns true](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.has_perm). So a superuser decides any call at any level, their own included, but not an own call that arrived above their rights.
 
-**reststroke.** It refuses a superuser signed in a way that the host does not allow. The audit keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
+**reststroke.** It refuses a superuser signed in a way that the host does not allow. The {term}`audit` keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
 
 **Host.** It gives that status only to persons who may decide every call.
 
@@ -106,7 +106,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 **Risk.** A text from the model can hold markup, or hidden characters that change what a person reads.
 
-**reststroke.** Each page shows this text escaped, with no remote content and no link. A text argument with control, format or bidirectional characters is refused unless the tool allows them. U+0000 and surrogate code points always are ([ADR-003](../adr/003-crossroads-storage.md#decision)).
+**reststroke.** Each page shows this text escaped, with no remote content and no link. A text argument with control, format or bidirectional characters is refused unless the tool allows them. U+0000 and surrogate code points always are ([ADR-003](../adr/003-crossroads-storage.md#decision)). The pages of reststroke show an allowed hidden character in a visible form.
 
 **Host.** It [removes the Unicode "tag" characters](../how-to/host-advice.md#a-read-tool-removes-the-unicode-tag-characters) in what its read tools return, which reststroke does not clean. A template that it overrides keeps these rules.
 
@@ -127,7 +127,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### The requester
 
-**Risk.** In {term}`key mode`, the agent names the {term}`requester`, so whoever holds an {term}`agent key` can call for any requester of its list. In {term}`sign-in mode`, the {term}`token` proves a sign-in, not that the person asked for this call: the agent program chooses it. Whoever reads a token acts as the user until it expires.
+**Risk.** In {term}`key mode`, the agent names the {term}`requester`, so whoever holds an {term}`agent key` can call for any requester of its list. In {term}`sign-in mode`, the {term}`token` proves a sign-in, not that the person asked for this call: the {term}`agent program` chooses it. Whoever reads a token acts as the user until it expires.
 
 **reststroke.** It checks that the list of the agent names the requester, who must have the rights. In sign-in mode, the requester comes from the token, and the list still applies.
 
@@ -161,7 +161,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Tools called with no person
 
-**Risk.** reststroke checks only the calls through the gate. With a tool outside it, a booby-trapped text can make an agent send private data out with no human ([the lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)).
+**Risk.** reststroke checks only the calls through the {term}`gate`. With a tool outside it, a booby-trapped text can make an agent send private data out with no human ([the lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)).
 
 **reststroke.** No "accept" rule applies to a tool marked "sends data out".
 
@@ -177,7 +177,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Requests that reach a tool server
 
-**Risk.** An agent could use the resources or the prompts of a tool server. A tool server could ask the model of the agent for a text.
+**Risk.** An agent could use the resources or the prompts of a {term}`tool server`. A tool server could ask the model of the agent for a text.
 
 **reststroke.** The gate [sends a tool server only](../adr/004-gate-interface.md#the-forward) the tool list and the accepted calls, and refuses each other request. It offers no sampling, elicitation or roots.
 
@@ -217,7 +217,7 @@ In key mode, the agent sends its key on each HTTP request, and the gate asks res
 
 ### The gate key
 
-**Risk.** Whoever reads the key file of a gate acts as that gate toward reststroke. By {term}`call id`, they read the server, the tool, the arguments and the requester of each accepted call not yet forwarded. No audit entry records the read.
+**Risk.** Whoever reads the key file of a gate acts as that gate toward reststroke. By {term}`call id`, they read the server, the tool, the arguments and the requester of each accepted call not yet forwarded. No {term}`audit entry` records the read.
 
 **reststroke.** It keeps only the SHA-256 hash of each {term}`gate key` ([`RESTSTROKE_GATE_KEY_HASHES`](../reference/settings.md#reststroke_gate_key_hashes)), so the Django settings hold no gate key.
 
@@ -276,11 +276,11 @@ The bounds read the argument as a number ([The reading of a number](../reference
 
 ### Window on the rights
 
-**Risk.** A datum on which the rights rest can change between the last check and the run ([CWE-367](https://cwe.mitre.org/data/definitions/367.html)). So can a rule that raises the sensitivity level or the number of approvals of the call.
+**Risk.** A datum on which the rights rest can change between the last check and the run ([CWE-367](https://cwe.mitre.org/data/definitions/367.html)). So can a rule that raises the sensitivity level or the {term}`number of approvals` of the call.
 
 **reststroke.** It checks the rights again just before the gate forwards a call, so the window is short.
 
-**Host.** Nothing: no setting shortens the window.
+**Host.** Its tool checks [what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-that-the-requester-cannot-see) when it runs the call. No setting shortens the window.
 
 ### At most once
 
@@ -291,18 +291,18 @@ The bounds read the argument as a number ([The reading of a number](../reference
 **Host.** Its tool [keeps the stable identifiers that it ran](../how-to/host-advice.md#the-tool-drops-a-call-that-it-already-ran), to tell whether a call with the outcome "unknown" ran.
 
 :::{dropdown} A come back after the forward, and a restart
-A come back after the forward gets `no` with an empty reason.
+A {term}`come back` after the forward gets `no` with an empty reason.
 
-The gate keeps no waiting call: [the handle](../adr/004-gate-interface.md#the-handle-of-the-gate) that the agent holds carries, sealed, the call id, two digests and the deadline. So [a restart or a deploy of the gate](../how-to/operator-tasks.md#a-restart-of-the-gate) loses no waiting call, when the gate reads the same handle secret.
+The gate keeps no waiting call: [the handle](../adr/004-gate-interface.md#the-handle-of-the-gate) that the agent holds carries, sealed, the call id, two digests and the {term}`deadline`. So [a restart or a deploy of the gate](../how-to/operator-tasks.md#a-restart-of-the-gate) loses no waiting call, when the gate reads the same handle secret.
 :::
 
 ### A renamed requester
 
-**Risk.** A person whose user name changes between the arrival of a call and its run gets `call_changed`, and the call does not run.
+**Risk.** A person whose user name changes between the {term}`arrival` of a call and its run gets `call_changed`, and the call does not run. A rename between the check of the gate and the forward leaves the call `forwarded`, though it never ran ([The forward](../adr/004-gate-interface.md#the-forward)).
 
 **reststroke.** The [handle covers the requester](../adr/004-gate-interface.md#the-handle-of-the-gate), and the gate cannot tell a rename from a change of the call.
 
-**Host.** It renames a user when no call of theirs waits, or the agent makes the call again.
+**Host.** It renames a user when no call of theirs is open (pending, or accepted and not yet run), or the agent makes the call again.
 
 :::{dropdown} Why the handle covers the requester
 A broken-into reststroke then cannot change the requester that the tools trust.
@@ -317,7 +317,7 @@ A broken-into reststroke then cannot change the requester that the tools trust.
 **Host.** A person sees such a call as accepted, so the host [reads the WARNING lines](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host) `call_changed`.
 
 :::{dropdown} Why the call keeps its status
-The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) before it asks the forward, so reststroke never records `forwarded` for a call that does not run. The call never expires, because only a `pending` call expires.
+The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) before it asks the forward, so reststroke records nothing for a call that this check stops. The call never expires, because only a `pending` call expires.
 :::
 
 (limits-of-the-gate-and-of-the-interface)=
@@ -344,9 +344,9 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **Risk.** The content of a call can hold personal data: its arguments, justification, evidence, message of the requester and refusal reason. reststroke sets no duration and deletes nothing by itself.
 
-**reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete. The call keeps its origin reference, who requested it, who accepted it, and when.
+**reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete. The call keeps its {term}`origin reference`, who requested it, who accepted it, and when.
 
-**Host.** It sets the retention, runs `empty_content` on a schedule, and removes the old audit records with [`purge_audit`](../how-to/scheduled-jobs.md#purge_audit). See [GDPR, article 5(1)(e)](https://gdpr-info.eu/art-5-gdpr/) and [article 25(2)](https://gdpr-info.eu/art-25-gdpr/).
+**Host.** It sets the {term}`retention`, runs `empty_content` on a schedule, and removes the old audit records with [`purge_audit`](../how-to/scheduled-jobs.md#purge_audit). See [GDPR, article 5(1)(e)](https://gdpr-info.eu/art-5-gdpr/) and [article 25(2)](https://gdpr-info.eu/art-25-gdpr/).
 
 ### The technical team
 
@@ -394,7 +394,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** A new handle secret drops every handle. The agents then get `unknown_handle` for the calls that waited, and must send them again.
 
-**Host.** At each restore, it [gives each gate a new handle secret](../how-to/operator-tasks.md#a-restore-of-the-database) before the gate starts again. Its tool also drops a call that it already ran.
+**Host.** At each restore, it [gives each gate a new handle secret](../how-to/operator-tasks.md#a-restore-of-the-database) before the gate starts again.
 
 ### The MCP sessions
 
