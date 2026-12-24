@@ -102,7 +102,7 @@ def https_stub(tmp_path):
 
 @pytest.fixture(autouse=True)
 def clean_trust(monkeypatch):
-    """Start each test with no variable of trust and and no proxy."""
+    """Start each test with no variable of trust and no proxy."""
     for name in (
         "SSL_CERT_FILE",
         "SSL_CERT_DIR",
