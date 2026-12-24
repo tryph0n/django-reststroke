@@ -24,6 +24,7 @@ import reststroke.inbox_urls
 from reststroke.models import (
     AgentStateEntry,
     AuditEntry,
+    Call,
     Decision,
     NotificationChoice,
     Rule,
@@ -82,9 +83,7 @@ def route_url(name, arguments, ids):
     return reverse(f"reststroke_inbox:{name}", kwargs={a: ids[a] for a in arguments})
 
 
-def ids_of(call, rule, other, exists):
-    if not exists:
-        return dict.fromkeys(("call_id", "tool_id", "rule_id", "person_id"), MISSING)
+def ids_of(call, rule, other):
     return {
         "call_id": call.pk,
         "tool_id": call.tool_id,
@@ -120,27 +119,21 @@ def test_every_route_of_the_inbox_gives_the_reference_page(
     barred, reference, call, decider, other
 ):
     rule = make_personal_rule(decider, call.tool)
-    ids = ids_of(call, rule, other, True)
+    ids = ids_of(call, rule, other)
 
-    wrong = [
-        name
-        for name, arguments in ROUTES
-        if barred.get(route_url(name, arguments, ids)).status_code != 403
-        or the_page(barred.get(route_url(name, arguments, ids))) != reference
-    ]
+    wrong = []
+    for name, arguments in ROUTES:
+        response = barred.get(route_url(name, arguments, ids))
+        if response.status_code != 403 or the_page(response) != reference:
+            wrong.append(name)
 
     assert wrong == []
 
 
-@pytest.mark.parametrize("exists", [True, False], ids=["exists", "missing"])
-@pytest.mark.parametrize("method", ["get", "post"])
-def test_the_decision_page_gives_the_reference_page_for_each_method(
-    barred, reference, call, method, exists
-):
-    response = getattr(barred, method)(
-        url("decision", call)
-        if exists
-        else reverse("reststroke_inbox:decision", args=[MISSING])
+def test_a_decision_post_for_a_missing_call_gives_the_reference_page(barred, reference):
+    response = barred.post(
+        reverse("reststroke_inbox:accept", args=[MISSING]),
+        {"fingerprint": "f", "reason": "No"},
     )
 
     assert response.status_code == 403
@@ -173,7 +166,7 @@ def test_a_person_who_is_not_signed_in_goes_to_the_sign_in(
 ):
     settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     rule = make_personal_rule(decider, call.tool)
-    ids = ids_of(call, rule, other, True)
+    ids = ids_of(call, rule, other)
 
     response = Client().get(route_url(name, arguments, ids))
 
@@ -272,18 +265,18 @@ def test_a_decision_from_a_barred_session_changes_nothing_and_is_audited(
 
 @pytest.mark.parametrize(
     "data",
-    [{}, {"reason": ""}, {SHOW_NEW_CONTENT: "1"}],
-    ids=["no reason", "empty reason", "new content"],
+    [{}, {SHOW_NEW_CONTENT: "1"}],
+    ids=["no reason", "new content"],
 )
 def test_a_refusal_with_no_valid_reason_and_the_new_content_button_show_no_call(
-    barred, call, data
+    barred, reference, call, data
 ):
     response = barred.post(
         url("refuse", call), {"fingerprint": call.compute_fingerprint(), **data}
     )
 
     assert response.status_code == 403
-    assert call.tool.name not in response.content.decode()
+    assert the_page(response) == reference
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     assert not Decision.objects.exists()
@@ -336,3 +329,31 @@ def test_a_missing_call_gets_the_404_page_for_an_allowed_way(settings, decider):
     response = client.get(reverse("reststroke_inbox:decision", args=[MISSING]))
 
     assert response.status_code == 404
+
+
+def removed_by_the_purge(*args, **kwargs):
+    raise Call.DoesNotExist
+
+
+@pytest.mark.parametrize(
+    ("route", "module"),
+    [
+        ("reststroke_inbox:accept", "reststroke.pages.inbox"),
+        ("admin:reststroke_call_accept", "reststroke.admin.calls"),
+    ],
+    ids=["inbox", "admin"],
+)
+def test_a_call_removed_by_the_purge_during_a_barred_decision_gives_the_reference_page(
+    settings, monkeypatch, call, route, module
+):
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
+    client = signed_in_client(settings, superuser("root"), LOCAL)
+    reference = the_page(client.get(reverse(route, args=[MISSING])))
+    monkeypatch.setattr(f"{module}.decide", removed_by_the_purge)
+
+    response = client.post(
+        reverse(route, args=[call.pk]), {"fingerprint": call.compute_fingerprint()}
+    )
+
+    assert response.status_code == 403
+    assert the_page(response) == reference

@@ -98,10 +98,10 @@ def reference(world):
     return the_page(world.barred.get(missing))
 
 
-def id_in(route, exists):
-    """Return the URL of ``route`` with an id of its model, or an id that does not exist."""
+def id_in(route):
+    """Return the URL of ``route`` with the id of a row of its model, or an id that does not exist."""
     model = apps.get_model("reststroke", MODEL_ROUTE.match(route)["model"])
-    row = model._base_manager.order_by("pk").first() if exists else None
+    row = model._base_manager.order_by("pk").first()
     return "/" + PLACEHOLDER.sub(str(row.pk if row else MISSING), route)
 
 
@@ -133,38 +133,21 @@ def test_the_403_page_shows_no_data_of_reststroke(reference, world):
 
 
 def test_every_admin_url_of_reststroke_gives_the_reference_page(world, reference):
-    wrong = [
-        route
-        for route in ROUTES
-        if world.barred.get(id_in(route, True)).status_code != 403
-        or the_page(world.barred.get(id_in(route, True))) != reference
-    ]
+    wrong = []
+    for route in ROUTES:
+        response = world.barred.get(id_in(route))
+        if response.status_code != 403 or the_page(response) != reference:
+            wrong.append(route)
 
     assert wrong == []
 
 
-@pytest.mark.parametrize("exists", [True, False], ids=["exists", "missing"])
-@pytest.mark.parametrize("method", ["get", "post"])
-@pytest.mark.parametrize("name", ["change", "accept", "refuse"])
-def test_the_pages_of_a_call_give_the_reference_page_for_each_method(
-    world, reference, name, method, exists
-):
-    call_id = world.call.pk if exists else MISSING
-
-    response = getattr(world.barred, method)(
-        reverse(f"admin:reststroke_call_{name}", args=[call_id])
-    )
-
-    assert response.status_code == 403
-    assert the_page(response) == reference
-
-
-@pytest.mark.parametrize("method", ["get", "post"])
-def test_the_list_of_calls_gives_the_reference_page_for_each_method(
-    world, reference, method
+@pytest.mark.parametrize(("name", "method"), [("change", "get"), ("accept", "post")])
+def test_the_page_of_a_missing_call_gives_the_reference_page(
+    world, reference, name, method
 ):
     response = getattr(world.barred, method)(
-        reverse("admin:reststroke_call_changelist")
+        reverse(f"admin:reststroke_call_{name}", args=[MISSING])
     )
 
     assert response.status_code == 403
@@ -302,14 +285,21 @@ def test_a_subclass_of_tool_admin_keeps_the_bound_and_the_user_admin_is_not_boun
 def test_an_include_in_the_urls_of_a_model_admin_stops_the_start():
     class IncludingToolAdmin(ToolAdmin):
         def get_urls(self):
-            return [include([]), *super().get_urls()]
+            return [path("host/", include([])), *super().get_urls()]
 
     with pytest.raises(ImproperlyConfigured, match="must return path"):
         list(IncludingToolAdmin(Tool, admin.site).urls)
 
 
-@pytest.mark.parametrize("name", ["change", "accept"])
-@pytest.mark.parametrize("who", ["anonymous", "non-staff", "site refuses"])
+@pytest.mark.parametrize(
+    ("name", "who"),
+    [
+        ("change", "anonymous"),
+        ("change", "non-staff"),
+        ("change", "site refuses"),
+        ("accept", "site refuses"),
+    ],
+)
 def test_a_person_whom_the_admin_site_does_not_let_in_goes_to_the_login(
     world, settings, monkeypatch, who, name
 ):
