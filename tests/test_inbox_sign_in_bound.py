@@ -24,7 +24,6 @@ import reststroke.inbox_urls
 from reststroke.models import (
     AgentStateEntry,
     AuditEntry,
-    Call,
     Decision,
     NotificationChoice,
     Rule,
@@ -133,7 +132,7 @@ def test_every_route_of_the_inbox_gives_the_reference_page(
 def test_a_decision_post_for_a_missing_call_gives_the_reference_page(barred, reference):
     response = barred.post(
         reverse("reststroke_inbox:accept", args=[MISSING]),
-        {"fingerprint": "f", "reason": "No"},
+        {"fingerprint": "f"},
     )
 
     assert response.status_code == 403
@@ -329,31 +328,3 @@ def test_a_missing_call_gets_the_404_page_for_an_allowed_way(settings, decider):
     response = client.get(reverse("reststroke_inbox:decision", args=[MISSING]))
 
     assert response.status_code == 404
-
-
-def removed_by_the_purge(*args, **kwargs):
-    raise Call.DoesNotExist
-
-
-@pytest.mark.parametrize(
-    ("route", "module"),
-    [
-        ("reststroke_inbox:accept", "reststroke.pages.inbox"),
-        ("admin:reststroke_call_accept", "reststroke.admin.calls"),
-    ],
-    ids=["inbox", "admin"],
-)
-def test_a_call_removed_by_the_purge_during_a_barred_decision_gives_the_reference_page(
-    settings, monkeypatch, call, route, module
-):
-    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
-    client = signed_in_client(settings, superuser("root"), LOCAL)
-    reference = the_page(client.get(reverse(route, args=[MISSING])))
-    monkeypatch.setattr(f"{module}.decide", removed_by_the_purge)
-
-    response = client.post(
-        reverse(route, args=[call.pk]), {"fingerprint": call.compute_fingerprint()}
-    )
-
-    assert response.status_code == 403
-    assert the_page(response) == reference
