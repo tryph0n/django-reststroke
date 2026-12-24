@@ -167,7 +167,7 @@ stop an agent
   To disable an agent, on its admin page or from the page of one of its calls. Its open calls are refused for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).
 
 superuser
-  A user for whom `has_perm()` returns true when active, so an active superuser can decide any call, even their own; see [Security model](../explanation/security-model.md).
+  A user for whom `has_perm()` returns true when active: they may decide any call, except their own call above their rights; see [Security model](../explanation/security-model.md).
 
 target
   An argument that names a record: the agent gets `target_not_visible` when the requester may not see it; see [Visibility](../how-to/add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record).
