@@ -19,7 +19,8 @@ from requesters import make_known
 from rules import rule_in_force
 from tools import person, search_tool
 
-from reststroke.calls import expiries, outcomes
+from reststroke import signals
+from reststroke.calls import outcomes
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.models import Call, Decision, Rule
@@ -144,7 +145,7 @@ def test_two_runs_at_the_same_time_send_one_signal(known, received, monkeypatch)
     inside = threading.Event()
     go_on = threading.Event()
     released = []
-    original = expiries.send_call_refused
+    original = signals.send_call_refused
 
     def hold_the_lock(held, code):
         original(held, code)
@@ -152,7 +153,7 @@ def test_two_runs_at_the_same_time_send_one_signal(known, received, monkeypatch)
             inside.set()
             released.append(go_on.wait(timeout=5))
 
-    monkeypatch.setattr(expiries, "send_call_refused", hold_the_lock)
+    monkeypatch.setattr(signals, "send_call_refused", hold_the_lock)
 
     workers = start_threads(expire_calls)
     assert inside.wait(timeout=5)

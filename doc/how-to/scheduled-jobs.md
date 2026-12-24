@@ -52,7 +52,7 @@ Limits:
 
 ## `expire_calls`
 
-It moves the calls past their deadline to "expired", gives the late outcomes "unknown" and sends the reminders: see [Install in your project, step 6](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute). Without it, a waiting call gets no reminder and a call past its deadline keeps the status "pending" in the database. With cron, add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
+It refuses the open calls of an agent whose key ended, moves the calls past their deadline to "expired", gives the late outcomes "unknown" and sends the reminders: see [Install in your project, step 6](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute). Without it, a waiting call gets no reminder and a call past its deadline keeps the status "pending" in the database. With cron, add this line with `crontab -e`, with your paths (`command -v uv` gives the path of uv):
 
 ```
 * * * * * cd /path/to/your/project && /path/to/uv run --locked --env-file .env python manage.py expire_calls >> /path/to/expire_calls.log 2>&1

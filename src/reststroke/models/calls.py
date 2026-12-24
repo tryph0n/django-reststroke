@@ -232,6 +232,21 @@ class Call(_StatusModel):
         self.status = new_status
         self.save(update_fields=["status", *also])
 
+    def refuse(self, code: str, *, new_status: str = CallStatus.REFUSED) -> None:
+        """Move the call to ``new_status`` with ``code``, and send ``call_refused``.
+
+        The status is "refused", or "expired" for the expiry. No actor and no
+        decision: no rule and no person decides it. The fingerprint is computed
+        again, as the caller holds the row lock, and the signal goes after the
+        commit (``send_call_refused()``).
+        """
+        from reststroke.signals import send_call_refused
+
+        self.move_to(
+            new_status, fingerprint=self.compute_fingerprint(), reason_code=code
+        )
+        send_call_refused(self, code)
+
     def deadline_passed(self) -> bool:
         """Return whether the call has a deadline and it is now or in the past."""
         return self.deadline is not None and self.deadline <= timezone.now()

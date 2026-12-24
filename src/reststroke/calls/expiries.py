@@ -1,4 +1,4 @@
-"""The expiry of the calls that nobody decided, and the reminder before it."""
+"""The expiry of the calls that nobody decided, the refusal of the open calls of an ended key, and the reminder."""
 
 from datetime import timedelta
 
@@ -9,9 +9,10 @@ from django.utils import timezone
 
 from reststroke.models import Call
 from reststroke.settings_check import check_seconds
-from reststroke.signals import send_call_deadline_near, send_call_refused
-from reststroke.statuses import CallStatus
-from reststroke.utils.codes import DEADLINE_PASSED
+from reststroke.signals import send_call_deadline_near
+from reststroke.statuses import OPEN_STATUSES, CallStatus
+from reststroke.utils.codes import AGENT_KEY_ENDED, DEADLINE_PASSED
+from reststroke.utils.days import day_of
 
 
 def expire_calls() -> int:
@@ -21,7 +22,8 @@ def expire_calls() -> int:
     ``deadline_passed`` and the fingerprint computed again; the gate then gets
     "no" with this code (#183). No decision is written: no rule and no person
     decides an expired call. Only a pending call expires: an accepted call
-    that the agent does not send keeps its status.
+    that the agent does not send keeps its status (``refuse_ended_key_calls()``
+    refuses it when the key of its agent ended).
 
     The calls are locked, and a call that another transaction holds, such as a
     decision, is skipped: the decision ends first, and if the call still
@@ -34,12 +36,39 @@ def expire_calls() -> int:
             )
         )
         for call in calls:
-            call.move_to(
-                CallStatus.EXPIRED,
-                fingerprint=call.compute_fingerprint(),
-                reason_code=DEADLINE_PASSED,
+            call.refuse(DEADLINE_PASSED, new_status=CallStatus.EXPIRED)
+    return len(calls)
+
+
+def refuse_ended_key_calls() -> int:
+    """Refuse each open call of an agent whose key ended; return how many (#729).
+
+    A key ended when the current day in ``TIME_ZONE`` is after its ``key_end_date``;
+    the end date itself is still a day of the key, and an agent with no end date is
+    not concerned. Each ``pending`` or ``accepted`` call of such an agent moves to
+    "refused" with the code ``agent_key_ended``: one audit entry with no actor and
+    the fingerprint computed again, no decision, and one ``call_refused`` signal
+    after the commit, as the disable of the agent does. No request of the gate is
+    needed: in key mode the gate sends none for an ended key. The refusal is for
+    good: a later change of the end date does not open the call again.
+
+    Only the calls are locked (``of=("self",)``), and a call that another
+    transaction holds, such as a decision or a forward, is skipped: that change
+    ends first, and if the call is still open the next pass refuses it. So a call
+    gets one outcome. The agent row is read in the same statement and never
+    locked: ``Agent.save()`` locks the agent, then its calls, and a pass that
+    held a call and waited for the agent could deadlock with it.
+    """
+    # The same test as ``has_ended()`` in ``utils/days.py``: the day is after the end date.
+    today = day_of(timezone.now())
+    with transaction.atomic():
+        calls = list(
+            Call.objects.select_for_update(skip_locked=True, of=("self",)).filter(
+                status__in=OPEN_STATUSES, agent__key_end_date__lt=today
             )
-            send_call_refused(call, DEADLINE_PASSED)
+        )
+        for call in calls:
+            call.refuse(AGENT_KEY_ENDED)
     return len(calls)
 
 
