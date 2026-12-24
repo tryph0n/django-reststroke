@@ -546,9 +546,9 @@ def receive_call(
         ``above_rights``, and a call from an agent with no right to the tool,
         with ``agent_without_right``, after the daily budget (#179, #180,
         #442); a "refuse" rule still refuses such a call and no rule leaves it
-        waiting. The two rights come from the same reads as the class of step
-        12; the right of the agent is read only when a rule of the tool has the
-        effect "accept". The "accept" rules that have a
+        waiting. The right of the requester comes from the reads of step 10,
+        as the class of step 12 does; the right of the agent is read here, only
+        when a rule of the tool has the effect "accept". The "accept" rules that have a
         daily budget are locked first and their acceptances since midnight are
         counted, so two calls at the same moment cannot both pass the last call
         of a budget (#131). Each of these rules is read again under the lock,

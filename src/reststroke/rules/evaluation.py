@@ -228,7 +228,9 @@ class AcceptFacts(NamedTuple):
         sends_data_out: The tool is marked "sends data out".
         approvals_needed: The number of approvals of the tool.
         above_rights: The requester has no right to make calls to the tool.
-        agent_without_right: The agent has no right to the tool.
+        agent_without_right: The agent has no right to the tool. False when no
+            rule of the tool has the effect "accept": the arrival reads the
+            right only then (``has_accept_rule()``).
     """
 
     to_review: bool

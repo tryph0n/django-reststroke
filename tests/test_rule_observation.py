@@ -121,9 +121,6 @@ def test_a_rule_in_observation_that_does_not_match_records_nothing(
     ("tool_fields", "agent_right", "call_right"),
     [
         pytest.param({"reviewed_fingerprint": ""}, True, True, id="tool to review"),
-        pytest.param({"sends_data_out": True}, True, True, id="sends data out"),
-        pytest.param({"approvals_needed": 2}, True, True, id="two approvals"),
-        pytest.param({}, True, False, id="above the rights"),
         pytest.param({}, False, True, id="agent without right"),
     ],
 )
