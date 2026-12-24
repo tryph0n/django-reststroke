@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.models.base import _AppendOnlyModel
-from reststroke.statuses import AGENT_KEY_CHANGED, OPEN_STATUSES, CallStatus
+from reststroke.statuses import AGENT_KEY_CHANGED, OPEN_STATUSES
 from reststroke.utils.codes import AGENT_DISABLED
 from reststroke.utils.keys import key_hash, make_key
 
@@ -30,10 +30,11 @@ class Agent(models.Model):
     time zone of the project (#590). In sign-in mode, a call that arrives after
     it is refused at entry with ``agent_key_ended``, and the forward refuses an
     open call of the agent after it. In key mode, the gate refuses each request
-    of the key after it (#591) and stores nothing, so an open call is not
-    refused: it expires at its deadline, or stays accepted, until a person
-    disables the agent or makes a new key. No save happens when the day
-    passes, so ``save()`` refuses nothing for it. A new key keeps the day.
+    of the key after it (#591) and stores nothing. No save happens when the day
+    passes, so ``save()`` refuses nothing for it: the command ``expire_calls``
+    refuses each open call of the agent at its first run after the end day, with
+    ``agent_key_ended`` (#729), and the refusal stays when a person moves the
+    day later. A new key keeps the day.
 
     The ``purpose`` says what the agent is for, and the optional ``contact``
     group says whom to ask about it (#443). Both are for display: a change of
@@ -163,7 +164,6 @@ class Agent(models.Model):
         may have been in other hands.
         """
         from reststroke.models.calls import Call
-        from reststroke.signals import send_call_refused
 
         open_calls = Call.objects.select_for_update().filter(
             agent=self, status__in=OPEN_STATUSES
@@ -171,12 +171,7 @@ class Agent(models.Model):
         if requester_ids is not None:
             open_calls = open_calls.filter(requester__in=requester_ids)
         for call in open_calls:
-            call.move_to(
-                CallStatus.REFUSED,
-                fingerprint=call.compute_fingerprint(),
-                reason_code=code,
-            )
-            send_call_refused(call, code)
+            call.refuse(code)
 
     def may_act_for(self, requester: Any) -> bool:
         """Return whether the list of the agent names the requester.

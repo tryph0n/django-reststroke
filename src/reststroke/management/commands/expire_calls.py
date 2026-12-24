@@ -1,7 +1,9 @@
 """The scheduled command that ends the calls whose time is over (#183, #185).
 
-It expires the pending calls past their deadline (each sends the signal
-``call_refused`` with the code ``deadline_passed``, unless
+It first refuses each pending or accepted call of an agent whose key ended before
+the current day (code ``agent_key_ended``, #729; this pass has no count in the
+summary line). It expires the pending calls past their deadline (each sends the
+signal ``call_refused`` with the code ``deadline_passed``, unless
 ``RESTSTROKE_REFUSAL_SIGNAL`` is ``False``), and gives the outcome
 "unknown" to the forwarded calls that got no report from the gate within the
 delay. Then it sends one reminder (the signal ``call_deadline_near``) for each
@@ -15,7 +17,11 @@ import logging
 
 from django.core.management.base import BaseCommand, CommandError
 
-from reststroke.calls.expiries import expire_calls, send_reminders
+from reststroke.calls.expiries import (
+    expire_calls,
+    refuse_ended_key_calls,
+    send_reminders,
+)
 from reststroke.calls.outcomes import give_unknown_outcomes
 from reststroke.scheduled_runs import recorded_run
 from reststroke.utils.log_fields import (
@@ -27,10 +33,10 @@ logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
-    """Expire the calls past their deadline, close the late outcomes, remind."""
+    """Refuse the calls of an ended key, expire the calls past their deadline, close the late outcomes, remind."""
 
     help = (
-        "Move the pending calls past their deadline to the status expired (each "
+        "Refuse the open calls of an agent whose key ended (code agent_key_ended), move the pending calls past their deadline to the status expired (each "
         "sends the signal call_refused, unless RESTSTROKE_REFUSAL_SIGNAL is False), give "
         'the outcome "unknown" to the forwarded calls with no report within the '
         "delay, then send the reminder for each pending call near its deadline (at half "
@@ -43,7 +49,7 @@ class Command(BaseCommand):
             self._passes()
 
     def _passes(self) -> None:
-        """Do the three passes, then write one summary line with numbers only.
+        """Do the passes, then write one summary line with numbers only.
 
         The reminder pass runs last and holds back no expiry and no outcome: an
         error in it is logged and ends the command with an error after the
@@ -51,6 +57,7 @@ class Command(BaseCommand):
         at start, so it reaches this pass only when code changes the setting
         after the start, for example a test with ``override_settings``.
         """
+        refuse_ended_key_calls()
         expired = expire_calls()
         unknown = give_unknown_outcomes()
         failure = None
