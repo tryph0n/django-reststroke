@@ -204,8 +204,9 @@ def decide(
     the host named the sign-in ways that open the pages of reststroke
     (``sign_in_allowed()``), a session that signed in another way gets
     ``SIGN_IN_WAY_NOT_ALLOWED``, also a superuser. This check runs under the lock
-    of the call, because the answer can change between the page and the lock. With a setting set and no request, the decision is refused too:
-    the check fails closed, so a caller that forgets the request is not let in.
+    of the call, because the answer can change between the page and the lock.
+    With a setting set and no request, the decision is refused too: the check
+    fails closed, so a caller that forgets the request is not let in.
     With no setting, no sign-in way is checked.
 
     ``fingerprint`` is the fingerprint of what the person saw. It must equal

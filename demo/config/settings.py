@@ -17,10 +17,10 @@ from config.utils.env import env_bool, env_list
 DEBUG = env_bool("DJANGO_DEBUG")
 
 # On: every sign-in goes through django-allauth (the sign-in page and the admin
-# login), as the docs ask of a host that names the sign-in ways that open
-# the pages of reststroke. Off: the sign-in views of Django, as before. The apps of django-allauth
-# are loaded in both cases; only the URLs, LOGIN_URL (and LOGOUT_REDIRECT_URL with
-# it) and RESTSTROKE_PERSON_SIGN_IN_CHECK change.
+# login), as the docs ask of a host that names the sign-in ways that open the
+# pages of reststroke. Off: the sign-in views of Django, as before. The apps of
+# django-allauth are loaded in both cases; only the URLs, LOGIN_URL (and
+# LOGOUT_REDIRECT_URL with it) and RESTSTROKE_PERSON_SIGN_IN_CHECK change.
 DEMO_ALLAUTH_SIGN_IN = env_bool("DEMO_ALLAUTH_SIGN_IN")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")

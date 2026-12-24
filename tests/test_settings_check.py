@@ -107,7 +107,9 @@ def test_a_wsgi_application_does_not_build_with_a_bad_value(tmp_path, line, fail
     [[], (), "backend.Path", "", [""], [1], None, 5],
     ids=repr,
 )
-def test_the_backends_that_may_decide_are_a_non_empty_list_of_paths(settings, value):
+def test_the_backends_that_open_the_pages_are_a_non_empty_list_of_paths(
+    settings, value
+):
     settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = value
 
     with pytest.raises(

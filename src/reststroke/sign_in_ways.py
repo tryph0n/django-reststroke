@@ -6,7 +6,7 @@ sign-in opens every page. With a setting, a session that signed in another way
 is refused on every page, reading included, and its decisions are refused. The
 check fails closed: a session that shows no allowed way, or an error of the
 function of the host, refuses the page. ``sign_in_allowed()`` is the one place
-that reads the two settings.
+that applies the two settings.
 """
 
 import logging

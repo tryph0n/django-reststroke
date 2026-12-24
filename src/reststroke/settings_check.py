@@ -80,7 +80,7 @@ def _check_sign_in_ways() -> None:
         ):
             raise ImproperlyConfigured(
                 f"{name} must be a list of dotted backend paths with at least one "
-                f"path, not {backends!r}. An empty list would let nobody in."
+                f"path, not {backends!r}. An empty list would open no page of reststroke."
             )
         unknown = [
             path for path in backends if path not in settings.AUTHENTICATION_BACKENDS
@@ -88,7 +88,7 @@ def _check_sign_in_ways() -> None:
         if unknown:
             raise ImproperlyConfigured(
                 f"{name} names {unknown!r}, which is not in AUTHENTICATION_BACKENDS: "
-                "no session could carry it, so nobody could sign in."
+                "no session could carry it, so no page of reststroke would open."
             )
     name = "RESTSTROKE_PERSON_SIGN_IN_CHECK"
     if hasattr(settings, name):
