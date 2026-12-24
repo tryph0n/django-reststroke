@@ -157,6 +157,7 @@ def test_the_real_mode_gives_each_agent_a_route_to_the_proxy_alone(real):
 def test_in_the_real_mode_only_the_proxy_is_on_the_network_that_leaves_docker(real):
     assert outside(real) == {"egress-out", "host-inspector"}
     assert members(real, "egress-out") == {"egress-proxy"}
+    assert members(real, "host-inspector") == {"inspector-relay"}
 
 
 def test_the_proxy_holds_no_secret_and_publishes_no_port(real):
@@ -169,6 +170,7 @@ def test_the_proxy_holds_no_secret_and_publishes_no_port(real):
 def test_the_plain_demo_has_no_proxy_and_no_route_out(config):
     assert "egress-proxy" not in config["services"]
     assert outside(config) == {"host-inspector"}
+    assert members(config, "host-inspector") == {"inspector-relay"}
 
 
 def test_only_the_two_langgraph_agents_mount_the_key_of_the_provider(real):
@@ -228,8 +230,8 @@ def test_the_relay_of_the_inspector_is_alone_with_it_and_holds_no_secret(config)
     relay = config["services"]["inspector-relay"]
 
     assert sharing(config, "inspector-relay") == {"inspector"}
-    assert members(config, "host-inspector") == {"inspector-relay"}
     assert not relay.get("secrets")
+    assert not relay.get("volumes")
     assert [(p["host_ip"], p["target"]) for p in relay["ports"]] == [
         ("127.0.0.1", 6274)
     ]

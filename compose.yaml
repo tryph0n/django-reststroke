@@ -1,6 +1,7 @@
 # The demo on this machine: PostgreSQL, the web app, the
 # scheduler that expires the calls past their deadline, the demo tools, the
-# gate and the scripted agent.
+# gate, the scripted agent, the second agent (agent-relances) and the MCP
+# Inspector with its relay.
 #   cp .env.example .env
 #   docker compose up -d --wait
 # The command returns when the database is ready, the migrations are applied
