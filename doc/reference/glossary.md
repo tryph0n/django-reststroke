@@ -1,101 +1,203 @@
 # Glossary
 
-The words that the README and the pages of this site use, in alphabetical order. Each entry gives the meaning in short and links the page that gives the details.
+The words of this site and of the README, in alphabetical order, each with a short meaning and a link to its details.
 
 ```{glossary}
 above the rights
-  The state of a call whose requester has no right to make calls to its tool. It is stored and goes on, another person than the requester decides it, and a daily limit applies. The list of the inbox marks it "Above the rights of the requester"; see [Give the rights](../how-to/add-a-tool.md#6-give-the-rights).
+  A call whose requester has no right to call its tool, marked "Above the rights of the requester" in the inbox. Another person decides it; see [The rights](../how-to/add-a-tool.md#6-give-the-rights).
 
 agent
-  The AI program of the host. It runs outside Django and acts for a requester; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
+agent program
+  The AI program of the host, outside Django, that sends tool calls to the gate for a requester. It holds its agent key and, in sign-in mode, a token; see [How it works](../explanation/how-it-works.md#human-in-the-loop-approval).
+
+agent key
+  The key of one agent, sent with each call. reststroke shows it once and keeps its hash; see [The agent key](../how-to/gate-and-agent.md#6-make-the-key-of-the-agent).
+
+append-only
+  Said of a record that nobody changes and only the purge deletes, such as an audit entry; see [The audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
 
 approvals needed
-  The number of different persons who must accept a call before it is forwarded: a whole number from 1. A call gets the highest among the number of its tool and the numbers of the "ask" rules that match it, fail on it or miss their argument, and no change lowers it below the number of its arrival. When fewer persons than this number, superusers included, may decide the call, nobody can accept it and it waits until its deadline; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+number of approvals
+  How many different persons must accept a call before the forward, 1 by default. With fewer persons who may decide it, superusers included, it waits until its deadline; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
 
 arrival
-  The request with which the gate gives a new call to reststroke, before any person sees it. reststroke checks the call and answers at once, or stores it as waiting; see [The arrival](gate-interface.md#the-arrival).
+  The request with which the gate gives reststroke a new call, answered at once or stored as waiting; see [The arrival](gate-interface.md#the-arrival).
+
+at most once
+  An accepted call goes to its tool once, never again, even when the tool server does not answer; see [The exact call](../explanation/how-it-works.md#the-exact-call-at-most-once).
 
 audit entry
-  The record that each status change of a call gets. The models and the admin of reststroke refuse to change it, and refuse to delete it except the command `purge_audit` ([Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records)); see [Two-person activation, append-only audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+audit
+  The append-only record that each status change of a call gets; see [The audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+
+authorization server
+  The server where the end user signs in and that signs the tokens, Keycloak in the demo; see [Sign-in setup](../how-to/sign-in-production.md#what-the-authorization-server-must-give-the-gate).
+
+call id
+  The identifier of a call in reststroke, which the gate puts in the URLs of its later requests; see [The answer](gate-interface.md#the-answer).
+
+come back
+  The request of the agent program for the answer to a waiting call: the tool `reststroke-answer` with the handle; see [What comes back](../how-to/gate-and-agent.md#10-read-what-the-agent-gets-back).
+
+content emptying
+  The command `empty_content`, which empties the arguments and texts of the finished calls older than the retention; see [Empty the content](../how-to/personal-data.md#empty-the-content-fields).
+
+daily budget
+  How many calls an "accept" rule may accept a day; the later calls of the day wait for a person; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
 
 deadline
-  The time before which a person who decides must accept or refuse a call that waits. Past the deadline, the call gets no; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
+  The time before which a person must decide a waiting call; past it, the call gets no; see [How it works](../explanation/how-it-works.md#human-in-the-loop-approval).
 
 decision view
-  The page of one call, in the inbox and in the admin, where a person compares the request of the requester with the call of the agent and decides; see [Decide calls in the inbox](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
+decision page
+  The page of a call, in the inbox and admin, where a person compares the request with the call and decides; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
+
+effect of a rule
+  What a rule does to its calls: "accept", "refuse" or "ask", which leaves them to a person; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
+
+evidence
+  A text from the model that the agent may send to support a call, shown as not verified; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
+
+fail closed
+  Said of a check that holds or refuses the call on an error or a missing value, never passes it; see [Fail closed](../explanation/how-it-works.md#tool-keys-in-the-gate-fail-closed).
 
 fingerprint
-  A SHA-256 digest of the call. Before the gate sends an accepted call, reststroke compares the fingerprints; see [The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once).
+  A SHA-256 digest of the call, which reststroke compares before the gate sends an accepted call; see [The exact call](../explanation/how-it-works.md#the-exact-call-at-most-once).
 
 forward
-  The request that the gate sends to reststroke when it holds an accepted call and is about to run it; see [The forward](../adr/004-gate-interface.md#the-forward).
+  The request of the gate to reststroke when it holds an accepted call and is about to run it; see [The forward](gate-interface.md#the-forward).
 
 gate
-  A separate process that holds the keys of your tools. The agent sends each tool call to it, and it asks your Django project if the call may pass; see [How it works](../explanation/how-it-works.md).
+  A separate process that holds the keys of your tools and asks your Django project if each tool call may pass; see [How it works](../explanation/how-it-works.md).
+
+gate key
+  The key that the gate sends to reststroke in each request, which reststroke keeps as a hash; see [The gate key](../how-to/gate-and-agent.md#1-make-the-key-of-the-gate).
 
 handle
-  The sealed value that the gate gives the agent for a call that waits. It carries what the come back checks, so the gate keeps nothing for the call, and a restart of the gate keeps it. The agent gives it back to come back for the answer, and it lives until the deadline of the call; see [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate).
+  The sealed value that the agent gets for a waiting call. It holds what the come back checks, so the gate keeps nothing and the handle outlives a restart; see [What the agent gets](gate-interface.md#what-the-agent-gets).
+
+handle secret
+  The secret, shared by all the gates of a host, that seals the handles; a new secret makes the old ones unknown; see [Leaked secret](../how-to/operator-tasks.md#a-leaked-handle-secret).
+
+host
+  The organization that installs reststroke in its Django project and runs the gate, the agents and the tool servers; see [Host advice](../how-to/host-advice.md).
 
 inbox
-  The pages where a person who decides accepts or refuses a call that waits; see [Decide calls in the inbox](../how-to/decide-calls-in-the-inbox.md).
+  The pages where a person who decides accepts or refuses a call that waits; see [The inbox](../how-to/decide-calls-in-the-inbox.md).
+
+justification
+  A text from the model that the agent may send to say why it makes a call, shown as not verified; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
+
+key mode
+  The mode of a gate with no `[sign_in]` table: the agent program names the requester with its agent key. No token proves that this person asked; see [Limits](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).
 
 kind of work
-  A name from one list that an administrator writes, such as "Fetch data" or "Pay", given to each tool so that the calls to decide show by kind. It gives no right and changes no answer of the gate; a tool with none has "no kind". A rule text can give the calls that cite it another kind; a call keeps the kind that it had at its arrival. A kind and a tool each have a text "what to check", written by an administrator, that the decision view shows to the person who decides. See [Add a tool, step 4](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
+  A name that an administrator writes to sort the calls to decide; it gives no right. A call keeps the kind of its arrival, from the rule text that it cites, else from its tool; see [Kind of work](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
 
 MCP
-  The Model Context Protocol. The gate speaks it to an agent and to each tool server; see [Limits of the gate and of the interface](../explanation/security-model.md#limits-of-the-gate-and-of-the-interface).
+  The Model Context Protocol, with which an AI program calls tools. The gate speaks it to the agent and to each tool server; see the [MCP specification](https://modelcontextprotocol.io/specification/2025-11-25) and [Gate guide](../how-to/gate-and-agent.md).
+
+origin reference
+  The reference, of 1 to 255 characters, with which the agent program finds the request again; see [The arrival](gate-interface.md#the-arrival).
+
+outcome
+  What a forwarded call did, as the gate reports it: `succeeded`, `failed`, or "unknown" with no report in time; see [The outcome](../adr/004-gate-interface.md#the-outcome).
 
 outcome "unknown"
-  The outcome that a call gets, after a delay, when the gate reports none, for example because the tool server gives no final result to the forwarded call: the call may have run or not. The gate does not send the call again; see [The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once).
+  The outcome of a forwarded call with no report from the gate in time. The call may have run or not, and is not sent again; see [The exact call](../explanation/how-it-works.md#the-exact-call-at-most-once).
+
+own call
+  A call that its requester decides. It is allowed unless it is above the rights, or the tool lets only some groups decide their own calls; see [The rights](../how-to/add-a-tool.md#6-give-the-rights).
 
 person who decides
-  A user with a right to decide on the tool of a call that covers its sensitivity level, or a superuser, who accepts or refuses the call while it waits; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
+  A user whose right to decide on the tool covers the sensitivity level of the call, or a superuser; see [How it works](../explanation/how-it-works.md#human-in-the-loop-approval).
 
 personal rule
-  The rule that a person makes with the box "Do not ask me again for this tool" when they accept their own call. It accepts only their later calls to that tool, and acts after a second person activates it; see [Decide calls in the inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again).
+  The rule that a person makes with the box "Do not ask me again for this tool". It accepts their later calls to that tool; see [Inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again).
 
 prompt injection
-  An instruction hidden in a document that makes the agent act, for example send your data out. reststroke has no detection of prompt injection; see [Security model](../explanation/security-model.md).
+  An instruction hidden in a document that makes the agent act, for example send your data out; see [Security model](../explanation/security-model.md).
+
+purge
+  The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/operator-tasks.md#remove-the-old-audit-records).
 
 reason code
-  The short, stable word that an audit entry stores to say why a call got its status, such as `refused_by_rule`. Each one has a label that the admin and the inbox show; see [Reason codes](reason-codes.md).
+  The short, stable word in an audit entry that says why a call got its status, such as `refused_by_rule`; see [Reason codes](reason-codes.md).
 
 requester
-  The user of your Django project in whose name the agent makes a call; see [Human-in-the-loop approval](../explanation/how-it-works.md#human-in-the-loop-approval).
+  The user of your Django project in whose name the agent makes a call; see [How it works](../explanation/how-it-works.md#human-in-the-loop-approval).
+
+retention
+  How long the audit keeps its records, and a finished call its content, in whole days that the host sets; see [Scheduled jobs](../how-to/scheduled-jobs.md).
+
+right to decide
+  A group's right to decide the calls to one tool, up to its sensitivity level, 0 by default; see [The rights](../how-to/add-a-tool.md#6-give-the-rights).
 
 rule
-  A text that you write, or a personal rule that a person makes for their own calls to one tool. It accepts or refuses a call at once, and the strictest rule wins when several apply; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+  A text that you write, or a personal rule, that accepts, refuses or leaves to a person the calls to one tool; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
 
 rule in observation
-  A rule that does not decide a call: the audit entry says what the rule alone would have done (the codes that start with `observed_`; an "accept" rule that the tool or the call would keep from passing the call gets `observed_accept_waits`), and the call is decided as if the rule were not there; see [Reason codes](reason-codes.md#a-rule-decides-or-observes-a-call).
+  A rule that decides no call. The audit entry of the call says, with an `observed_` code, what the rule alone would have done; see [Reason codes](reason-codes.md#a-rule-decides-or-observes-a-call).
+
+scheduled job
+  A command that the host runs on a schedule: `expire_calls`, `purge_audit` or `empty_content`; see [Scheduled jobs](../how-to/scheduled-jobs.md).
 
 "sends data out"
-  The mark of a tool whose call can send your data out; a new tool has it by default. No rule can accept a call to such a tool: only a person can let it pass; see [Exfiltration mitigation](../explanation/how-it-works.md#exfiltration-mitigation).
+  The mark of a tool whose call can send your data out, on by default. No rule, only a person, lets such a call pass; see [Exfiltration](../explanation/how-it-works.md#exfiltration-mitigation).
 
 sensitivity level of the call
-  A whole number from 0 that a call gets at its arrival, the highest level of the "ask" rules that match it, fail on it or miss their argument; 0 when none does. It says who may decide the call: a right to decide covers the calls up to its own level. A rule activated while the call waits can raise the level that this check uses, and no rule lowers it below the level of the arrival. Only an "ask" rule has a level, 0 by default, and a rule that lowers it needs a superuser to activate it; see [Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights).
+sensitivity level
+  The highest level of the "ask" rules that cover a call, 0 if none, set at its arrival. A right to decide covers the calls up to its level; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
 
 session
-  The name that an agent gives to a run of its work, sent as `session_reference` with each call. The decision view lists the earlier calls of the same session; see [The arrival](gate-interface.md#the-arrival).
+  The name that an agent gives a run of its work; the decision view lists the earlier calls of the session; see [The arrival](gate-interface.md#the-arrival).
+
+sign-in mode
+  The mode of a gate with a `[sign_in]` table: the gate takes the requester from the token of the end user; see [Sign-in](../how-to/gate-and-agent.md#12-connect-an-authorization-server).
+
+stable identifier
+  A random UUID of a call, never changed, with which a tool can drop a call that it already ran; see [Host advice](../how-to/host-advice.md#the-tool-drops-a-call-that-it-already-ran).
+
+status of a call
+status
+  Where a call stands: `pending` while it waits, `accepted`, or one of the final `forwarded`, `refused` and `expired`; see [ADR-003](../adr/003-crossroads-storage.md#decision).
+
+stop an agent
+  To disable an agent from the page of one of its calls; its open calls are refused for good; see [Stop an agent](../how-to/decide-calls-in-the-inbox.md#6-stop-an-agent).
 
 superuser
   A user for whom `has_perm()` always returns true, so a superuser can decide any call, even their own; see [Security model](../explanation/security-model.md).
 
 target
-  An argument that a tool declares as the name of a record. reststroke checks that the requester may see the record, and the agent gets `target_not_visible` when not; see [Set the visibility when an argument names a record](../how-to/add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record).
+  An argument that names a record: the agent gets `target_not_visible` when the requester may not see it; see [Visibility](../how-to/add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record).
+
+text in force
+  The version of a rule that decides its calls, new at each activation of a waiting text; see [Rule activation](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person).
+
+token
+  The access token of the end user, a JWT that the authorization server signs; see [ADR-007](../adr/007-gate-sign-in.md#where-the-token-and-the-key-go).
 
 tool call
   The request that an agent sends to the gate to use a tool; see [How it works](../explanation/how-it-works.md).
 
 tool key
-  The key of a tool. Only the gate holds it: no tool key reaches the agent or reststroke; see [Tool keys in the gate, fail closed](../explanation/how-it-works.md#tool-keys-in-the-gate-fail-closed).
+  The key of a tool, which only the gate holds: no tool key reaches the agent or reststroke; see [Tool keys](../explanation/how-it-works.md#tool-keys-in-the-gate-fail-closed).
+
+tool list of an agent
+  The tools that an agent may call; an "accept" rule passes no call to a tool outside it; see [The rights](../how-to/add-a-tool.md#6-give-the-rights).
 
 tool report
-  The request with which the gate gives reststroke the definition of each tool of a tool server, on each `tools/list`. A new or changed definition puts the tool "to review"; see [The tool report](gate-interface.md#the-tool-report).
+  The request with which the gate gives reststroke the tool definitions of a tool server at each `tools/list`. A new or changed one puts the tool "to review"; see [The tool report](gate-interface.md#the-tool-report).
 
 tool server
-  The server that holds the tools, behind the gate. The gate sends it the tool key in each request; see [Run the gate and add an agent, step 3](../how-to/gate-and-agent.md#3-write-the-config-file-of-the-gate).
+  The server behind the gate that holds the tools and gets the tool key in each request; see [Gate config](../how-to/gate-and-agent.md#3-write-the-config-file-of-the-gate).
+
+tool to review
+  A tool whose definition is new or changed since its last review; no "accept" rule applies to it; see [Review the tool](../how-to/add-a-tool.md#5-review-the-tool).
 
 two-person activation
-  A second person activates each new rule text, and a superuser may activate their own text; only a superuser activates a text that can lower a sensitivity level or a number of approvals; see [Two-person activation, append-only audit](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+  A second person activates each new rule text before it acts; see [Two-person activation](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+
+waiting text
+  A new text of a rule, which decides no call until a second person activates it; see [Rule activation](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person).
 ```
