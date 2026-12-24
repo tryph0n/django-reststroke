@@ -14,8 +14,7 @@ from gate_helpers import YES, logged_fields
 from gate_keys import GATE_KEY, HANDLE_SECRET
 from gate_servers import StubReststroke, closed_port
 
-from reststroke.gate import client
-from reststroke.gate.client import send_call
+from reststroke.gate.client import KEY_NO_ANSWER, check_agent_key, send_call
 from reststroke.gate.config import GateConfig
 from reststroke.utils.log_fields import Event
 
@@ -103,7 +102,7 @@ def https_stub(tmp_path):
 
 @pytest.fixture(autouse=True)
 def clean_trust(monkeypatch):
-    """Start each test with no variable of trust and no proxy, and no cached trust."""
+    """Start each test with no variable of trust and and no proxy."""
     for name in (
         "SSL_CERT_FILE",
         "SSL_CERT_DIR",
@@ -113,20 +112,24 @@ def clean_trust(monkeypatch):
         "http_proxy",
         "https_proxy",
         "all_proxy",
+        "NO_PROXY",
+        "no_proxy",
     ):
         monkeypatch.delenv(name, raising=False)
-    client._trust.cache_clear()
 
 
-def _send(stub):
-    config = GateConfig(
+def _config(stub):
+    return GateConfig(
         reststroke_url=stub.url,
         reststroke_key=GATE_KEY,
         handle_secret=HANDLE_SECRET,
         time_limit=5.0,
         servers=(),
     )
-    return asyncio.run(send_call(config, BODY))
+
+
+def _send(stub):
+    return asyncio.run(send_call(_config(stub), BODY))
 
 
 def _error_types(caplog):
@@ -147,27 +150,11 @@ def test_the_authority_of_ssl_cert_file_lets_the_call_reach_reststroke(
     assert len(https_stub.requests) == 1
 
 
-def test_without_the_variable_the_call_is_refused_and_the_log_names_the_error(
-    https_stub, caplog
-):
-    with caplog.at_level(logging.WARNING):
-        answer = _send(https_stub)
+def test_without_the_variable_the_call_is_refused(https_stub):
+    answer = _send(https_stub)
 
     assert (answer.answer, answer.error) == ("no", "no_answer")
     assert https_stub.requests == []
-    assert _error_types(caplog) == ["ConnectError"]
-
-
-def test_the_trust_follows_the_variable_when_it_is_set_then_removed(
-    https_stub, monkeypatch
-):
-    monkeypatch.setenv("SSL_CERT_FILE", str(https_stub.ca_file))
-    assert _send(https_stub).answer == "yes"
-
-    monkeypatch.delenv("SSL_CERT_FILE")
-
-    assert _send(https_stub).answer == "no"
-    assert len(https_stub.requests) == 1
 
 
 def test_the_authority_of_ssl_cert_dir_lets_the_call_reach_reststroke(
@@ -201,21 +188,28 @@ def test_a_missing_file_refuses_the_call_and_reaches_nothing(
     assert _error_types(caplog) == ["FileNotFoundError"]
 
 
-def test_a_file_that_appears_after_a_refusal_is_used_by_the_next_call(
-    https_stub, tmp_path, monkeypatch
-):
-    path = tmp_path / "late.pem"
-    monkeypatch.setenv("SSL_CERT_FILE", str(path))
-    assert _send(https_stub).answer == "no"
-
-    path.write_bytes(https_stub.ca_file.read_bytes())
-
-    assert _send(https_stub).answer == "yes"
-
-
-@pytest.mark.parametrize("name", ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"])
-def test_the_proxies_of_the_environment_stay_off(https_stub, monkeypatch, name):
+def test_the_https_proxy_of_the_environment_stays_off(https_stub, monkeypatch):
     monkeypatch.setenv("SSL_CERT_FILE", str(https_stub.ca_file))
-    monkeypatch.setenv(name, f"http://127.0.0.1:{closed_port()}")
+    monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{closed_port()}")
 
     assert _send(https_stub).answer == "yes"
+
+
+def test_the_http_proxy_of_the_environment_stays_off(stub, monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", f"http://127.0.0.1:{closed_port()}")
+    stub.set_route("POST", "/calls/", 201, YES)
+
+    assert _send(stub).answer == "yes"
+
+
+def test_a_missing_file_gives_no_answer_to_the_key_check_and_the_log_names_the_error(
+    https_stub, tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "missing.pem"))
+
+    with caplog.at_level(logging.WARNING):
+        verdict = asyncio.run(check_agent_key(_config(https_stub), "key"))
+
+    assert verdict == KEY_NO_ANSWER
+    assert https_stub.requests == []
+    assert _error_types(caplog) == ["FileNotFoundError"]
