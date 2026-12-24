@@ -410,7 +410,7 @@ The demo data are the ones that "The demo data" (under "Start in Docker") lists,
 uv run --locked --env-file .env python demo/manage.py runserver
 ```
 
-Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: http://127.0.0.1:8000/admin/. Sign-in page: http://127.0.0.1:8000/accounts/login/. Sign in as any of `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` or `dave@entreprise.example` (password `demo`) and you reach the inbox. `bob@entreprise.example` and `dave@entreprise.example` also have access to the admin: they decide the calls, read the calls with their audit entries, and write the rules of the demo tools. A rule written by one waits until the other activates it (`bob@entreprise.example` wrote the rule that waits). `alice@entreprise.example` and `carol@entreprise.example` have no access to the admin, and the admin login is for the staff users only. To log in as a superuser, first run `uv run --locked --env-file .env python demo/manage.py createsuperuser`: it asks for the email address (the sign-in value, stored in lower case; the user name is gone) and a password. The sign-in page and the admin login take the address in any case. With `DEMO_ALLAUTH_SIGN_IN=true`, give that account its second factor with the step of the section "Sign in with a second factor" below, or its password alone cannot decide.
+Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: http://127.0.0.1:8000/admin/. Sign-in page: http://127.0.0.1:8000/accounts/login/. Sign in as any of `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` or `dave@entreprise.example` (password `demo`) and you reach the inbox. `bob@entreprise.example` and `dave@entreprise.example` also have access to the admin: they decide the calls, read the calls with their audit entries, and write the rules of the demo tools. A rule written by one waits until the other activates it (`bob@entreprise.example` wrote the rule that waits). `alice@entreprise.example` and `carol@entreprise.example` have no access to the admin, and the admin login is for the staff users only. To log in as a superuser, first run `uv run --locked --env-file .env python demo/manage.py createsuperuser`: it asks for the email address (the sign-in value, stored in lower case; the user name is gone) and a password. The sign-in page and the admin login take the address in any case. With `DEMO_ALLAUTH_SIGN_IN=true`, give that account its second factor with the step of the section "Sign in with a second factor" below, or its password alone opens no page of reststroke.
 
 ## Sign-in mode
 
@@ -483,15 +483,16 @@ The command prints a key and the `otpauth://` address to add to the app. It stop
 
 ### What changes with the setting on
 
-With `DEMO_ALLAUTH_SIGN_IN=true`, the demo also sets `RESTSTROKE_PERSON_SIGN_IN_CHECK` to `accounts.sign_in.may_sign_in`: the variant for django-allauth of the how-to "Choose the sign-in ways that may decide" in the reststroke docs. Only a sign-in with a password and a code of the second factor may decide a call, in the inbox and in the admin, a superuser included.
+With `DEMO_ALLAUTH_SIGN_IN=true`, the demo also sets `RESTSTROKE_PERSON_SIGN_IN_CHECK` to `accounts.sign_in.may_sign_in`: the function for django-allauth of the how-to "Choose the sign-in ways that open reststroke" in the reststroke docs, with its optional branch. Only a sign-in with a password and a code of the second factor opens the pages of reststroke, in the inbox and in the admin, a superuser included.
 
-- An account that has no factor, for example an account of `createsuperuser` before its step, still signs in with its password. It keeps the access that it has, the admin included, but a decision is refused: the call stays as it was, the page says that this sign-in way may not decide, and the audit entry has the code `sign_in_way_not_allowed`. Give the account its factor (above), sign in again with the code, and it decides.
+- An account that has no factor, for example an account of `createsuperuser` before its step, still signs in with its password. It keeps the pages of the admin of the demo, but it opens no page of reststroke: each one answers 403 (Forbidden), and the models of reststroke leave the index of the admin. A decision that it posts is refused: the call stays as it was, and the audit entry has the code `sign_in_way_not_allowed`. Give the account its factor (above), sign in again with the code, and it opens the pages and decides.
 - A person who is not staff gets no admin page: the admin sends them to the admin login, which answers 403 (Forbidden) with no form. With the setting off, the admin login shows its form and says that the account may not open the page.
+- The demo does not apply the recipe of the how-to that binds the whole admin: the recipe is a choice of the host, and the demo shows what reststroke binds by itself.
 - `seed_demo` loads the same data and history as with the setting off. It turns the rule off only while it writes the history, because that history decides with no request; the rule is back as soon as the history is written, also on an error.
 - The demo has no provider sign-in, so the provider branch of the function is proved by a test of its records, not by a sign-in.
 - The demo shows the practice, not its protection: the password `demo` and the keys are public.
 
-With the setting off (the default), no setting names the sign-in ways and every sign-in decides, as before.
+With the setting off (the default), no setting names the sign-in ways and every sign-in opens the pages of reststroke, as before.
 
 ## Real mode
 

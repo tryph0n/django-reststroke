@@ -1,9 +1,9 @@
 """The sign-in ways that open the pages of reststroke, with DEMO_ALLAUTH_SIGN_IN on.
 
-``RESTSTROKE_PERSON_SIGN_IN_CHECK`` names ``may_sign_in``: the variant of
-``doc/how-to/sign-in-ways-that-decide.md`` for django-allauth, where a provider
-sign-in of an account with no usable password, or a local password with a second
-factor of ``allauth.mfa``, opens the pages.
+``RESTSTROKE_PERSON_SIGN_IN_CHECK`` names ``may_sign_in``: the function of
+``doc/how-to/person-sign-in-ways.md`` for django-allauth, with its optional
+branch, where a provider sign-in of an account with no usable password, or a
+local password with a second factor of ``allauth.mfa``, opens the pages.
 """
 
 from allauth.account.authentication import get_authentication_records
