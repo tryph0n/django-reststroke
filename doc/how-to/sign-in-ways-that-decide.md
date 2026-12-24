@@ -1,6 +1,6 @@
 # Choose the sign-in ways that may decide
 
-reststroke writes no sign-in. A Django library of your project signs the people who decide in, for example through your identity provider, and reststroke checks only the right to decide. This page gives the libraries, the local emergency accounts that a host keeps, and the two settings that name the sign-in ways that may decide. The settings are in [Settings](../reference/settings.md#reststroke_deciding_backends-and-reststroke_deciding_check).
+reststroke writes no sign-in. A Django library of your project signs the people who decide in, for example through your identity provider, and reststroke checks only the right to decide. This page gives the libraries, the local emergency accounts that a host keeps, and the two settings that name the sign-in ways that may decide. The settings are in [Settings](../reference/settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check).
 
 ## Sign in through an identity provider
 
@@ -36,7 +36,9 @@ Django keeps in the session the backend that signed the person in: *"When a user
 When each sign-in way has its own backend, list the backends that may decide:
 
 ```python
-RESTSTROKE_DECIDING_BACKENDS = ["mozilla_django_oidc.auth.OIDCAuthenticationBackend"]
+RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [
+    "mozilla_django_oidc.auth.OIDCAuthenticationBackend"
+]
 ```
 
 A session that signed in with `ModelBackend` is then refused, and so is a session with no backend.
@@ -61,7 +63,7 @@ def may_decide(request):
 ```
 
 ```python
-RESTSTROKE_DECIDING_CHECK = "myproject.signin.may_decide"
+RESTSTROKE_PERSON_SIGN_IN_CHECK = "myproject.signin.may_decide"
 ```
 
 The function takes the request and returns `True` when the sign-in may decide. Anything else, an error included, refuses the decision. The function runs in a savepoint, under the lock of the call: keep it short, and do not wait on the network in it. When both settings are set, a decision needs both to allow it.

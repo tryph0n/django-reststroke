@@ -2,7 +2,7 @@
 
 reststroke reads these settings from the settings of the Django project. Each one has a default, except `RESTSTROKE_AUDIT_RETENTION_DAYS` and `RESTSTROKE_CONTENT_RETENTION_DAYS`.
 
-The app checks the number settings, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_DECIDING_BACKENDS`, `RESTSTROKE_DECIDING_CHECK`, `RESTSTROKE_TARGET_VISIBILITY` and `RESTSTROKE_TARGET_VERSION` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value of `RESTSTROKE_REMINDER_SECONDS` changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. The other settings are checked at the start only. A host that edits its settings file never reaches this, because the start check stops the project first.
+The app checks the number settings, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_PERSON_SIGN_IN_BACKENDS`, `RESTSTROKE_PERSON_SIGN_IN_CHECK`, `RESTSTROKE_TARGET_VISIBILITY` and `RESTSTROKE_TARGET_VERSION` once, when the Django project starts, WSGI and ASGI included (`ReststrokeConfig.ready()`). A bad value raises `ImproperlyConfigured`, with a message that names the setting and its range, and the project does not start. A value of `RESTSTROKE_REMINDER_SECONDS` changed at run time, for example with `override_settings`, is checked again by the reminder pass of `manage.py expire_calls` at each run, and a bad value ends that pass with `ImproperlyConfigured`. The other settings are checked at the start only. A host that edits its settings file never reaches this, because the start check stops the project first.
 
 | Setting | Unit | Default | Read by |
 | --- | --- | --- | --- |
@@ -15,8 +15,8 @@ The app checks the number settings, `RESTSTROKE_REFUSAL_SIGNAL`, `RESTSTROKE_DEC
 | `RESTSTROKE_TARGET_VISIBILITY` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_TARGET_VERSION` | a dict: `"<server>/<name>"` to a dotted path | `{}` | `reststroke.rights` |
 | `RESTSTROKE_DECISION_COUNTS` | `True` or `False` | `False` (off) | `reststroke.pages.team_counts` |
-| `RESTSTROKE_DECIDING_BACKENDS` | a list of dotted backend paths, not empty | unset: every sign-in may decide | `reststroke.sign_in_ways` |
-| `RESTSTROKE_DECIDING_CHECK` | the dotted path of `function(request)` | unset: every sign-in may decide | `reststroke.sign_in_ways` |
+| `RESTSTROKE_PERSON_SIGN_IN_BACKENDS` | a list of dotted backend paths, not empty | unset: every sign-in may decide | `reststroke.sign_in_ways` |
+| `RESTSTROKE_PERSON_SIGN_IN_CHECK` | the dotted path of `function(request)` | unset: every sign-in may decide | `reststroke.sign_in_ways` |
 | `RESTSTROKE_AUDIT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `purge_audit` removes nothing while it is unset | `reststroke.management.commands.purge_audit` |
 | `RESTSTROKE_CONTENT_RETENTION_DAYS` | a whole number of days, 0 or more | none: `empty_content` empties nothing while it is unset | `reststroke.management.commands.empty_content` |
 
@@ -91,12 +91,12 @@ While it is on, the page and its tab show only to a person for whom the rule of 
 
 In France, the staff must be told before you turn this on: *"Aucune information concernant personnellement un salarié ne peut être collectée par un dispositif qui n'a pas été porté préalablement à sa connaissance."* (Code du travail, L1222-4). See [Personal data](../how-to/personal-data.md).
 
-## `RESTSTROKE_DECIDING_BACKENDS` and `RESTSTROKE_DECIDING_CHECK`
+## `RESTSTROKE_PERSON_SIGN_IN_BACKENDS` and `RESTSTROKE_PERSON_SIGN_IN_CHECK`
 
 The sign-in ways that may decide a call, in the inbox and in the admin. With neither setting, every Django sign-in decides, as the rights allow. With one or both, a decision from a session that signed in another way is refused: the call stays as it was, the person gets a message, and the audit entry has the code `sign_in_way_not_allowed` with the person named. The rule binds a superuser too. When both are set, a decision needs both to allow it. The settings are read at each decision. [Choose the sign-in ways that may decide](../how-to/sign-in-ways-that-decide.md) gives the steps and examples.
 
-- `RESTSTROKE_DECIDING_BACKENDS`: a list (or tuple or set) of dotted backend paths, for example `["mozilla_django_oidc.auth.OIDCAuthenticationBackend"]`. The decision is allowed when the backend that Django stored in the session (`request.session["_auth_user_backend"]`, [Django, selecting the authentication backend](https://docs.djangoproject.com/en/6.1/topics/auth/default/#selecting-the-authentication-backend)) is in the list. An empty list, a value that is not a list of texts, or a path that is not in `AUTHENTICATION_BACKENDS` stops the start: no session could carry such a backend, so nobody could decide.
-- `RESTSTROKE_DECIDING_CHECK`: the dotted path of `function(request)`, which returns `True` when the sign-in of the request may decide. It is for the hosts whose sign-in ways share one backend, such as django-allauth. Any other result than `True` refuses the decision, and so does an error of the function: the decision fails closed, and a log line gives the type of the error, with no message. A path that does not import stops the start.
+- `RESTSTROKE_PERSON_SIGN_IN_BACKENDS`: a list (or tuple or set) of dotted backend paths, for example `["mozilla_django_oidc.auth.OIDCAuthenticationBackend"]`. The decision is allowed when the backend that Django stored in the session (`request.session["_auth_user_backend"]`, [Django, selecting the authentication backend](https://docs.djangoproject.com/en/6.1/topics/auth/default/#selecting-the-authentication-backend)) is in the list. An empty list, a value that is not a list of texts, or a path that is not in `AUTHENTICATION_BACKENDS` stops the start: no session could carry such a backend, so nobody could decide.
+- `RESTSTROKE_PERSON_SIGN_IN_CHECK`: the dotted path of `function(request)`, which returns `True` when the sign-in of the request may decide. It is for the hosts whose sign-in ways share one backend, such as django-allauth. Any other result than `True` refuses the decision, and so does an error of the function: the decision fails closed, and a log line gives the type of the error, with no message. A path that does not import stops the start.
 
 With a setting set, a decision that no request goes with is refused with `sign_in_way_not_allowed`: the check fails closed. The admin and the inbox always pass their request. An agent key and the identity of the gate never decide a call, because no route of the gate calls `decide()`.
 
