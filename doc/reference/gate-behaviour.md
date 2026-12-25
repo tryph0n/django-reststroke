@@ -2,7 +2,7 @@
 
 This page gives what the {term}`gate` and reststroke do at each step of a {term}`tool call`, in the order of the code. Each check gives its code, and the {term}`audit entry` or the log line that it writes.
 
-The routes, and the shape of each request and answer, are in [Gate interface](gate-interface.md). The decisions and their reasons are in [ADR-004: Interface between a gate and reststroke](../adr/004-gate-interface.md).
+The routes, and the shape of each request and answer, are in [Gate interface](gate-interface.md). The decisions and their reasons are in [ADR-004: The gate asks reststroke before each call](../adr/004-gate-interface.md).
 
 ## The steps of a call
 
