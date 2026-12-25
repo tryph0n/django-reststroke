@@ -47,14 +47,6 @@ class CheckFailed(Exception):
     """A step of the page does not give what the page says."""
 
 
-def base_version(version: str) -> str:
-    """Return the release part of a version: ``0.1.0a4`` gives ``0.1.0``."""
-    match = re.match(r"\d+(\.\d+)*", version)
-    if match is None:
-        raise CheckFailed(f"cannot read the version {version!r}")
-    return match.group()
-
-
 def check_the_pin(requirements: Path, pyproject: Path) -> str:
     """Fail when the pin of the folder is not the version of the release.
 
@@ -64,22 +56,32 @@ def check_the_pin(requirements: Path, pyproject: Path) -> str:
     pins = re.findall(
         r"^django-reststroke\[gate\]==(\S+)$", requirements.read_text(), re.MULTILINE
     )
-    if pins != [base_version(version)]:
+    if pins != [version]:
         raise CheckFailed(
             f"requirements.txt pins {pins}, but pyproject.toml has version "
-            f"{version}: set the pin to {base_version(version)}"
+            f"{version}: set the pin to {version}"
         )
     return version
 
 
-def run(command: list[str], cwd: Path, env: dict[str, str], log: Path) -> str:
-    """Run a command to its end, and return its output."""
+def run(
+    command: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    log: Path,
+    must_succeed: bool = True,
+) -> str:
+    """Run a command to its end, and return its output.
+
+    With ``must_succeed`` false, a failure is only written to the log: the
+    cleanup must not hide the error that came first.
+    """
     done = subprocess.run(
         command, cwd=cwd, env=env, capture_output=True, text=True, check=False
     )
     with log.open("a") as handle:
         handle.write(f"$ {' '.join(command)}\n{done.stdout}{done.stderr}\n")
-    if done.returncode:
+    if done.returncode and must_succeed:
         raise CheckFailed(
             f"{' '.join(command)} failed ({done.returncode}):\n{done.stderr}"
         )
@@ -218,6 +220,11 @@ def accept_the_call(person: Person, agent: subprocess.Popen, notes: Path) -> Non
 def check(work: Path, logs: Path) -> None:
     """Do the quick start of the page on a copy of the folder."""
     check_the_pin(FOLDER / "requirements.txt", ROOT / "pyproject.toml")
+    taken = [port for port in (8000, 9001, GATE_PORT) if listens(port)]
+    if taken:
+        raise CheckFailed(
+            f"ports {taken} are taken on 127.0.0.1: stop what listens there"
+        )
     host = work / "minimal_host"
     shutil.copytree(FOLDER, host, ignore=shutil.ignore_patterns("__pycache__"))
     password = secrets.token_urlsafe(24)
@@ -236,7 +243,13 @@ def check(work: Path, logs: Path) -> None:
     try:
         start_the_host(host, work, python, environment, logs, log, password)
     finally:
-        run(["docker", "compose", "down", "-v"], host, environment, log)
+        run(
+            ["docker", "compose", "down", "-v"],
+            host,
+            environment,
+            log,
+            must_succeed=False,
+        )
 
 
 def start_the_host(
@@ -342,18 +355,11 @@ def start_the_host(
         sign_in(person, password)
         (host / "agent.key").write_text(make_the_agent(person))
 
-        agent = subprocess.Popen(
-            [python, "agent.py", "--requester", USERNAME],
-            cwd=host,
-            env=environment,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
+        agent = start("agent", [python, "agent.py", "--requester", USERNAME])
         processes.append(agent)
         accept_the_call(person, agent, host / "notes.txt")
-        answer, _ = agent.communicate(timeout=WAIT_SECONDS)
-        (logs / "agent.log").write_text(answer)
+        agent.wait(timeout=WAIT_SECONDS)
+        answer = (logs / "agent.log").read_text()
         expected = f"Line added to notes.txt: {LINE}"
         if answer.strip() != expected:
             raise CheckFailed(f"the final answer is {answer!r}, not {expected!r}")
@@ -376,10 +382,12 @@ def main() -> int:
     logs.mkdir()
     try:
         check(work, logs)
-    except (CheckFailed, subprocess.TimeoutExpired) as error:
-        print(f"FAIL: {error}", file=sys.stderr)
+    except Exception as error:
+        print(f"FAIL: {error!r}", file=sys.stderr)
         for log in sorted(logs.glob("*.log")):
             print(f"--- {log.name}\n{log.read_text()}", file=sys.stderr)
+        if not isinstance(error, (CheckFailed, subprocess.TimeoutExpired)):
+            raise
         return 1
     finally:
         shutil.rmtree(work, ignore_errors=True)
