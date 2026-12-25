@@ -16,7 +16,7 @@ def sign_out_url_of_page(context: template.Context) -> str | None:
 
     See ``sign_out_url()``. A page rendered with no request gets None.
     """
-    return sign_out_url(context.get("request"))
+    return sign_out_url(getattr(context, "request", None))
 
 
 @register.filter

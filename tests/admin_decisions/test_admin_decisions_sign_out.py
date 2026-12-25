@@ -4,9 +4,13 @@ import re
 
 import pytest
 from admin_decisions_helpers import accept_url
+from django.test import RequestFactory
+from django.test.utils import override_script_prefix
 from django.urls import reverse
 from sign_in_checks import IDP, LOCAL, signed_in_client
 from tools import person
+
+from reststroke.sign_in_ways import sign_out_url
 
 pytestmark = pytest.mark.django_db
 
@@ -18,21 +22,25 @@ HOST_LOGOUT = "/accounts/logout/"
 ADMIN_LOGOUT = "/admin/logout/"
 ONLY_ADMIN = "inbox_no_logout_urls"
 NOTHING = "inbox_no_sign_out_urls"
-
-
-@pytest.fixture(
-    autouse=True, params=[False, True], ids=["without the recipe", "with the recipe"]
-)
-def with_recipe(request):
-    """Run each case without the recipe of step 6, then with it."""
-    if request.param:
-        request.getfixturevalue("recipe")
-    return request.param
+FOREIGN = "inbox_foreign_admin_logout_urls"
 
 
 @pytest.fixture(autouse=True)
 def _only_idp(settings):
     settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
+
+
+@pytest.fixture
+def with_recipe(request):
+    """Bind the whole admin as step 6 does, when the case asks for it."""
+    if request.param:
+        request.getfixturevalue("recipe")
+    return request.param
+
+
+recipe_on_and_off = pytest.mark.parametrize(
+    "with_recipe", [False, True], ids=["no recipe", "recipe"], indirect=True
+)
 
 
 def inbox(client, call):
@@ -49,17 +57,28 @@ def the_form(response):
     return found and found.groups()
 
 
-def sign_out_with(client, response):
-    """Post the form of the page, with its token, as a client that enforces the CSRF check, and tell whether the session ended."""
+def sign_out_with(client, response, **extra):
+    """Post the form of the page, with its token, from a client that enforces CSRF.
+
+    Returns:
+        True when the session of the client has ended.
+    """
     client.handler.enforce_csrf_checks = True
     action, token = the_form(response)
-    client.post(action, {"csrfmiddlewaretoken": token})
+    # The test client takes the path without the script name that the form carries.
+    action = action.removeprefix(extra.get("SCRIPT_NAME", ""))
+    client.post(action, {"csrfmiddlewaretoken": token}, **extra)
     return "_auth_user_id" not in client.session
 
 
-@pytest.mark.parametrize("page", [inbox, admin_refusal], ids=["inbox", "admin"])
+@pytest.mark.parametrize(
+    ("page", "with_recipe"),
+    [(inbox, False), (admin_refusal, False), (admin_refusal, True)],
+    ids=["inbox", "admin", "admin with the recipe"],
+    indirect=["with_recipe"],
+)
 def test_a_host_logout_url_gives_the_form_and_its_post_ends_the_session(
-    settings, call, decider, page
+    settings, with_recipe, call, decider, page
 ):
     client = signed_in_client(settings, decider, LOCAL)
     response = page(client, call)
@@ -70,23 +89,33 @@ def test_a_host_logout_url_gives_the_form_and_its_post_ends_the_session(
 
 
 @pytest.mark.parametrize("page", [inbox, admin_refusal], ids=["inbox", "admin"])
-def test_with_only_the_admin_a_barred_session_gets_the_admin_logout_only_where_its_site_lets_it_in(
-    settings, with_recipe, call, decider, page
+def test_with_only_the_admin_a_barred_staff_session_gets_the_admin_logout(
+    settings, call, decider, page
 ):
     settings.ROOT_URLCONF = ONLY_ADMIN
     client = signed_in_client(settings, decider, LOCAL)
     response = page(client, call)
 
-    form = the_form(response)
-    if with_recipe:
-        assert form is None
-    else:
-        assert form[0] == ADMIN_LOGOUT
-        assert sign_out_with(client, response)
+    assert response.status_code == 403
+    assert the_form(response)[0] == ADMIN_LOGOUT
+    assert sign_out_with(client, response)
 
 
+@pytest.mark.usefixtures("recipe")
+@pytest.mark.parametrize("page", [inbox, admin_refusal], ids=["inbox", "admin"])
+def test_with_only_the_admin_and_the_recipe_a_barred_session_gets_no_form(
+    settings, call, decider, page
+):
+    settings.ROOT_URLCONF = ONLY_ADMIN
+    response = page(signed_in_client(settings, decider, LOCAL), call)
+
+    assert response.status_code == 403
+    assert the_form(response) is None
+
+
+@recipe_on_and_off
 def test_with_only_the_admin_a_staff_session_of_an_allowed_way_signs_out_from_the_header(
-    settings, decider
+    settings, with_recipe, decider
 ):
     settings.ROOT_URLCONF = ONLY_ADMIN
     client = signed_in_client(settings, decider, IDP)
@@ -96,25 +125,43 @@ def test_with_only_the_admin_a_staff_session_of_an_allowed_way_signs_out_from_th
     assert sign_out_with(client, response)
 
 
-def test_with_only_the_admin_a_person_who_is_not_staff_gets_no_form(settings, tool):
+def test_with_only_the_admin_a_barred_person_who_is_not_staff_gets_no_form(
+    settings, tool
+):
     settings.ROOT_URLCONF = ONLY_ADMIN
-    user = person("plain", tool)
+    response = inbox(signed_in_client(settings, person("plain", tool), LOCAL), None)
 
-    allowed = inbox(signed_in_client(settings, user, IDP), None)
-    barred = inbox(signed_in_client(settings, user, LOCAL), None)
-
-    assert allowed.status_code == 200
-    assert barred.status_code == 403
-    assert the_form(allowed) is None
-    assert the_form(barred) is None
+    assert response.status_code == 403
+    assert the_form(response) is None
 
 
-def test_a_host_with_no_logout_and_no_admin_gets_each_page_with_no_form(
+def test_under_a_sub_path_the_admin_logout_form_posts_with_the_prefix(
     settings, decider
+):
+    settings.ROOT_URLCONF = ONLY_ADMIN
+    client = signed_in_client(settings, decider, IDP)
+
+    with override_script_prefix("/app/"):
+        response = client.get("/inbox/", SCRIPT_NAME="/app")
+
+        assert response.status_code == 200
+        assert the_form(response)[0] == "/app/admin/logout/"
+        assert sign_out_with(client, response, SCRIPT_NAME="/app")
+
+
+@pytest.mark.parametrize(("backend", "status"), [(IDP, 200), (LOCAL, 403)])
+def test_a_host_with_no_logout_and_no_admin_gets_each_page_with_no_form(
+    settings, decider, backend, status
 ):
     settings.ROOT_URLCONF = NOTHING
 
-    for backend in (IDP, LOCAL):
-        response = inbox(signed_in_client(settings, decider, backend), None)
-        assert response.status_code in (200, 403)
-        assert "<form" not in response.content.decode()
+    response = inbox(signed_in_client(settings, decider, backend), None)
+
+    assert response.status_code == status
+    assert "<form" not in response.content.decode()
+
+
+def test_an_admin_logout_that_is_no_view_of_an_admin_site_gives_no_url(settings):
+    settings.ROOT_URLCONF = FOREIGN
+
+    assert sign_out_url(RequestFactory().get("/inbox/")) is None

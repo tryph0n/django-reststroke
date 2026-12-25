@@ -19,7 +19,7 @@ from django.contrib import auth
 from django.contrib.admin import AdminSite
 from django.db import transaction
 from django.http import HttpRequest
-from django.urls import NoReverseMatch, resolve, reverse
+from django.urls import NoReverseMatch, Resolver404, get_script_prefix, resolve, reverse
 from django.utils.module_loading import import_string
 
 from reststroke.utils.log_fields import Event, log_fields
@@ -110,7 +110,9 @@ def sign_out_url(request: HttpRequest | None) -> str | None:
     signs out any session. Else the logout of the admin site, only when that
     site lets the session in, asked as for the logout URL: ``admin_view()`` of
     Django sends a session that its ``has_permission()`` refuses from that
-    logout to the admin index, still signed in. With no request, no URL: the
+    logout to the admin index, still signed in. The copy of the request keeps
+    its method, ``GET`` or ``POST``, so a ``has_permission()`` that reads it
+    can answer otherwise on the real logout POST. With no request, no URL: the
     form of the header could carry no CSRF token.
 
     Args:
@@ -126,12 +128,17 @@ def sign_out_url(request: HttpRequest | None) -> str | None:
         url = reverse("admin:logout")
     except NoReverseMatch:
         return None
-    match = resolve(url)
+    path_info = "/" + url.removeprefix(get_script_prefix())
+    try:
+        match = resolve(path_info)
+    except Resolver404:
+        return None
     site = getattr(match.func, "admin_site", None)
     if site is None:
         return None
     as_logout = copy(request)
-    as_logout.path = as_logout.path_info = url
+    as_logout.path = url
+    as_logout.path_info = path_info
     as_logout.resolver_match = match
     return url if site.has_permission(as_logout) else None
 

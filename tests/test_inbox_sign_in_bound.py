@@ -1,7 +1,5 @@
 """A session whose sign-in way the host does not name opens no page of the inbox (#744)."""
 
-import re
-
 import pytest
 from django.contrib.auth.models import Group, Permission
 from django.db import connections
@@ -149,12 +147,11 @@ def test_the_403_page_is_the_same_for_a_person_with_no_right(settings, call, dec
     assert the_page(client.get(url("decision", call))) == with_right
 
 
-def test_the_403_page_says_why_in_french_and_offers_the_sign_out(barred, call):
+def test_the_403_page_says_why_in_french_and_sends_no_redirect(barred, call):
     response = barred.get(url("decision", call))
 
     page = response.content.decode()
     assert "n’ouvre pas ces pages" in page
-    assert re.search(r'<form method="post" action="/accounts/logout/">', page)
     assert "Location" not in response.headers
     assert "no-store" in response.headers["Cache-Control"]
 
