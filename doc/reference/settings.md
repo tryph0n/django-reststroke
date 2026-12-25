@@ -107,7 +107,7 @@ Whether reststroke sends the signals `call_refused` and `request_refused`. The f
 - The signals are on when the setting is unset or `True`.
 - Any other value, such as `"False"`, `0` or `None`, stops the start. So a text read from an environment variable cannot keep the signals on by mistake.
 - With `False`, no signal goes, and a receiver of your project, such as one that sends an email, gets nothing. The call is still refused or expires, and the request still gets its error.
-- The values of each signal, and the places that send it, are in [Python names](public-api.md#python-names).
+- [Signals](public-api.md#signals) gives the values of each signal and opens its docstring, which names the places that send it.
 - [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md) gives the receivers.
 
 ### `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`
@@ -234,7 +234,7 @@ The common rule of the two sign-in settings:
 - [Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md) gives the steps, the examples and a recipe that binds the whole admin of the host.
 
 :::{dropdown} The answer for code that decides with no request
-`reststroke.sign_in_ways.sign_in_allowed(request)` gives the answer of both settings for a request ([Python names](public-api.md#python-names)). With a setting set, it answers `False` with no request. So a decision that no request goes with is refused with `sign_in_way_not_allowed`: the check {term}`fails closed <fail closed>`.
+`reststroke.sign_in_ways.sign_in_allowed(request)` gives the answer of both settings for a request ([Rights checks](public-api.md#rights-checks)). With a setting set, it answers `False` with no request. So a decision that no request goes with is refused with `sign_in_way_not_allowed`: the check {term}`fails closed <fail closed>`.
 
 The admin and the inbox always pass their request. An {term}`agent key` and the identity of the gate never decide a call, because no route of the gate calls `decide()`.
 :::
@@ -260,7 +260,7 @@ The function of your project that tells whether the sign-in of a request opens t
 | the dotted path of `function(request)` | unset: every sign-in opens the pages | at the start | `reststroke.sign_in_ways` |
 
 - The function returns `True` when the sign-in of the request opens the pages. It is for the hosts whose sign-in ways share one backend, such as django-allauth.
-- Any other result than `True` refuses the page, and so does an error of the function. The check fails closed, and the log line [`sign_in_check_failed`](public-api.md#log-record-fields) gives the type of the error, with no message.
+- Any other result than `True` refuses the page, and so does an error of the function. The check fails closed, and the log line [`sign_in_check_failed`](public-api.md#the-codes-of-the-events) gives the type of the error, with no message.
 - A value that is not a text, or a path that does not import, stops the start.
 
 ### `RESTSTROKE_DECISION_COUNTS`
