@@ -18,11 +18,11 @@ from reststroke.calls.decisions import decide
 from reststroke.models import Call, Decision
 from reststroke.statuses import CallStatus
 
-# `agents` is the helper of the tests in this process, so the group is told by `openai`.
 needs_pydantic_ai = pytest.mark.skipif(
     importlib.util.find_spec("pydantic_ai") is None,
     reason="run with `uv run --locked --group example`",
 )
+# `agents` is the helper of the tests in this process, so the group is told by `openai`.
 needs_the_group = pytest.mark.skipif(
     importlib.util.find_spec("openai") is None,
     reason="run with `uv run --locked --group example`",
@@ -54,9 +54,9 @@ def accept_the_waiting_call(decider, outcome=Decision.Outcome.ACCEPTED):
     return call
 
 
-def assert_stored(call, session, origin):
+def assert_stored(call, session, origin, status=CallStatus.FORWARDED):
     call.refresh_from_db()
-    assert call.status == CallStatus.FORWARDED
+    assert call.status == status
     assert call.requester.get_username() == "requester"
     assert (call.session.reference, call.origin_reference) == (session, origin)
 
@@ -125,15 +125,13 @@ def test_the_openai_agents_recipe_sends_its_meta_and_gets_the_result_after_the_a
 @needs_pydantic_ai
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize(
-    ("outcome", "wait", "answer", "status"),
+    ("outcome", "answer", "status"),
     [
-        # More than the 50 requests of the default limit, if the model polled.
         pytest.param(
-            Decision.Outcome.ACCEPTED, 8, RESULT, CallStatus.FORWARDED, id="accepted"
+            Decision.Outcome.ACCEPTED, RESULT, CallStatus.FORWARDED, id="accepted"
         ),
         pytest.param(
             Decision.Outcome.REFUSED,
-            0.3,
             '"answer": "no"',
             CallStatus.REFUSED,
             id="refused",
@@ -141,7 +139,7 @@ def test_the_openai_agents_recipe_sends_its_meta_and_gets_the_result_after_the_a
     ],
 )
 def test_the_pydantic_ai_recipe_waits_in_code_and_the_model_makes_two_requests(
-    gate, outcome, wait, answer, status
+    gate, outcome, answer, status
 ):
     from pydantic_ai_run import run
 
@@ -150,13 +148,12 @@ def test_the_pydantic_ai_recipe_waits_in_code_and_the_model_makes_two_requests(
         future = pool.submit(
             lambda: asyncio.run(run(gate, agent_key("assistant"), "requester"))
         )
-        time.sleep(wait)
+        # The hook polls a few times while the call waits; a model that
+        # polled would make one request for each come-back.
+        time.sleep(0.3)
         call = accept_the_waiting_call(decider, outcome)
         result = future.result(timeout=60)
 
     assert answer in result.output
     assert result.usage.requests == 2
-    call.refresh_from_db()
-    assert call.status == status
-    if outcome == Decision.Outcome.ACCEPTED:
-        assert_stored(call, "pydantic-run1", "pydantic-message1")
+    assert_stored(call, "pydantic-run1", "pydantic-message1", status)
