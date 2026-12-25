@@ -13,6 +13,13 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - minimal-host-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: on its first start, the image initializes the database with
+      # a temporary server that listens only on its socket.
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username minimal_host"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
 
 volumes:
   minimal-host-data:
