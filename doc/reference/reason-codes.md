@@ -75,7 +75,7 @@ These codes come from the decision of a person on a call. The expiry of a call t
 
 A person who refuses a call writes a text as the reason of the decision, and the audit entry keeps an empty code. `refused_by_person` names such a refusal in the signal `call_refused` and in the {term}`notification choices <notification choice>`.
 
-A {term}`session` whose sign-in way the settings do not allow gets a 403 on each page of reststroke, reading included. Only its decision on a call writes an entry, with `sign_in_way_not_allowed` or the code of the right that fails first ([Settings](settings.md#the-sign-in-and-the-inbox)).
+A {term}`session` whose {term}`sign-in way` the settings do not allow gets a 403 on each page of reststroke, reading included. Only its decision on a call writes an entry, with `sign_in_way_not_allowed` or the code of the right that fails first ([Settings](settings.md#the-sign-in-and-the-inbox)).
 
 ## The arguments of the call
 
