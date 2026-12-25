@@ -29,7 +29,7 @@ ALREADY_APPROVED = "already_approved"
 APPROVAL_RECORDED = "approval_recorded"
 
 # The code that the signal ``call_refused`` gives for a refusal by a person. The
-# decision keeps the text of the person, which no signal gives (#501).
+# decision keeps the text of the person, which no signal gives.
 REFUSED_BY_PERSON = "refused_by_person"
 
 _STATUS_OF_OUTCOME = {
@@ -186,19 +186,19 @@ def decide(
     time only one counts. The right is checked before the sign-in way, the
     sign-in way before the status, the status before the fingerprint, the
     fingerprint before the deadline: a call whose
-    deadline has passed can still be refused, but not accepted (#183), even
+    deadline has passed can still be refused, but not accepted, even
     before the expiry moves it to "expired". The right must cover the
     sensitivity level of the call, read after the lock, so a level rule
-    activated while the decision waited for the lock counts (#671). The
+    activated while the decision waited for the lock counts. The
     requester of the call decides it like any other person, unless the call
-    arrived above their rights (#124) or the tool reserves the decision of one's
-    own call to a right that they lack (#179); ``decision_refusal()`` gives the
+    arrived above their rights or the tool reserves the decision of one's
+    own call to a right that they lack; ``decision_refusal()`` gives the
     code. The status change, the decision and its audit entry are in one
-    transaction (#18). A decision that only the superuser status allowed gets a
-    second entry in it, with the code of ``decision_fact()`` (#44). A refused
+    transaction. A decision that only the superuser status allowed gets a
+    second entry in it, with the code of ``decision_fact()``. A refused
     attempt whose code comes from ``decision_refusal()`` or is
     ``SIGN_IN_WAY_NOT_ALLOWED``, and the entry of
-    ``decision_fact()``, name the user in ``person`` (#667).
+    ``decision_fact()``, name the user in ``person``.
 
     ``request`` is the request of the person, from the inbox or the admin. When
     the host named the sign-in ways that open the pages of reststroke
@@ -216,7 +216,7 @@ def decide(
     in its decision; every audit entry carries the computed fingerprint.
 
     A call that needs several approvals (``requirements_now()``: the number of
-    its arrival, of its tool now or of a rule in force now, #674) stays waiting
+    its arrival, of its tool now or of a rule in force now) stays waiting
     after an acceptance before the last one: the acceptance writes its decision
     and an audit entry with ``APPROVAL_RECORDED``, and the call keeps its status.
     The acceptance that makes the number of approvers reach the number needed
@@ -228,7 +228,7 @@ def decide(
     ``DecisionRefused``. A caller that runs inside its own transaction catches
     ``DecisionRefused``, else its rollback removes the entry.
 
-    ``personal_rule`` asks for the personal rule of #493 for the user and the
+    ``personal_rule`` asks for a personal rule, a rule on the calls of one person, for the user and the
     tool of the call. An acceptance makes it in the same transaction, after
     the audit entries, so a refused decision and a failed audit write make no
     rule. It is made only when ``offers_personal_rule()`` is true for the
