@@ -26,7 +26,7 @@ The rows must stay readable and provable after the tool, the rule or the user ch
 
 The host or an administrator writes `Agent`, `Tool` and `KindOfWork`. A tool is one row for each server and name pair. No route of the gate writes the declaration of the arguments, the mark {term}`"sends data out"`, the {term}`kind <kind of work>` or the texts "what to check".
 
-The arrival writes the other rows, such as one {term}`session` for each agent and reference.
+The arrival writes the call and its {term}`session`, one for each agent and reference.
 
 Why:
 
@@ -102,7 +102,7 @@ Why:
 | `RuleActivation` | The activation of a {term}`waiting text` | #133 |
 | `RuleRemoval` | The removal of a rule | #558 |
 
-Each record holds its time and its actor, and is {term}`append-only`. It cites a user by a `PROTECT` key. It copies the name of a tool, an agent or a group, so it stays readable after a delete.
+Each record holds its time and its actor, and is {term}`append-only`. It cites a user by a `PROTECT` key. A record that cites a tool, an agent or a group copies its name, so it stays readable after a delete.
 
 The path of the admin or the {term}`inbox`, the `save()` of a model or a receiver of a Django signal writes each record. A write that skips them writes none, such as `QuerySet.update()`, `bulk_create()`, raw SQL or a data migration.
 
@@ -138,12 +138,13 @@ An argument with U+0000 or a surrogate code point refuses the call, whatever the
 
 Why:
 
+- A fixed kind keeps a call in its group while a person reads it.
 - The fingerprint does not cover the fixed values: a new input would change the fingerprint of each stored call.
 - PostgreSQL cannot store these characters, and the marks show the reader where each one was.
 
 ### The fingerprint uses a canonical form
 
-`Call.fingerprint` is the SHA-256 of what a person reads: the server, the tool, the arguments, the requester, the three texts and the deadline. The form has sorted keys, decimals as strings and dates in ISO 8601 UTC (`reststroke.utils.fingerprint`). Each acceptance and each audit entry keeps a fingerprint.
+`Call.fingerprint` is the SHA-256 of what a person reads: the server, the tool, the arguments, the requester, the three texts and the deadline. The form has sorted keys, decimals as strings and dates in ISO 8601 UTC (`reststroke.utils.fingerprint`). An acceptance keeps the fingerprint that it accepted, and each audit entry after the arrival keeps the fingerprint of its step.
 
 Why:
 
@@ -157,7 +158,7 @@ Just before 0.1.0, one initial migration replaced all the migrations of reststro
 
 Why:
 
-- The pre-releases promised no stable schema, and only the demo used them. So 0.1.0 starts from one migration, and a database made before it is made again.
+- The pre-releases promised no stable schema, and no host besides the demo is known. A database made before 0.1.0 is made again.
 - Django records each applied migration by name, so the file has a new name: a reused one would count as applied.
 
 ## Options not chosen
@@ -170,15 +171,15 @@ Why:
 
 ## Consequences
 
-- A call cannot be deleted while a decision or an entry cites it, except by the {term}`purge`. A user that a row cites cannot be deleted: see [Erase a user](../how-to/personal-data.md#erase-a-user).
+- A call cannot be deleted while a decision or an entry cites it, except by the {term}`purge`. A user that a call, a decision, an audit entry or a record cites cannot be deleted: see [Erase a user](../how-to/personal-data.md#erase-a-user).
 - A code that changes a status uses `save()` on a locked row, or a conditional update.
 - The mark "sends data out" is read before the arrival transaction, like the rules. So a call that a rule accepted before the mark was set is still forwarded once.
 
 ### Personal data
 
-The table [Where the data is](../how-to/personal-data.md#where-the-data-is) gives each personal field, its readers and how to erase it. The audit holds no name and no email of a user, and the content can be emptied.
+The table [Where the data is](../how-to/personal-data.md#where-the-data-is) gives each personal field, its readers and how to erase it. The audit holds no name and no email of a user.
 
-A call stores no result of a tool and no error trace, only an outcome code (`Call.outcome`).
+A call stores no result of a tool and no error trace, only an outcome code (`Call.outcome`). The agent gets only the reason of a refusal.
 
 ## Evidence
 

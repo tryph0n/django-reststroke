@@ -222,7 +222,7 @@ Why:
 
 Limit: for a requester whom the list names, `not_allowed` comes only from `no_right_to_decide`. It tells that a person who accepted the call is outside the list and that one of them can no longer decide it, not who.
 
-[ADR-003](003-reststroke-storage.md) stays true: the agent gets only the reason of the refusal.
+[Personal data](003-reststroke-storage.md#personal-data) in ADR-003 stays true: the agent gets only the reason of the refusal.
 
 The code of each case: [The codes that the agent gets](../reference/gate-interface.md#the-codes-that-the-agent-gets).
 
