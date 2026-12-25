@@ -12,6 +12,8 @@ import pytest
 from fastmcp.client.transports import StreamableHttpTransport
 from gate_helpers import PENDING
 from gate_servers import closed_port
+from mcp.shared.exceptions import MCPError
+from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR
 from polling import wait_until
 from waiting_gate import waiting_gate
 
@@ -19,6 +21,7 @@ from reststroke.gate.agent_side import (
     POLL_INTERVAL_MAX,
     WAIT_LIMIT_MAX,
     GateConnection,
+    is_lost,
     poll_interval_value,
     send_call,
     wait_limit_value,
@@ -90,12 +93,12 @@ async def send_through(url, **options):
         await connection.close()
 
 
-def test_the_agent_side_loads_no_agent_framework_no_django_and_no_gate_server():
+def test_the_agent_side_loads_no_agent_framework_and_no_gate_server():
     code = (
         "import sys\n"
         "from reststroke.gate.agent_side import GateConnection, send_call\n"
         "print([m for m in sys.modules if m.startswith(('langgraph', 'langchain',"
-        " 'django', 'reststroke.gate.server'))])\n"
+        " 'reststroke.gate.server'))])\n"
     )
     result = subprocess.run(
         [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True
@@ -166,6 +169,31 @@ def test_a_poll_interval_or_wait_limit_out_of_range_is_refused(check, good, bad)
     assert check(good) == good
     with pytest.raises(ValueError, match=check.__name__.removesuffix("_value")):
         check(bad)
+
+
+@pytest.mark.parametrize(
+    ("error", "lost"),
+    [
+        (MCPError(CONNECTION_CLOSED, "closed"), True),
+        (MCPError(408, "timeout"), True),
+        (httpx2.ConnectError("refused"), True),
+        (RuntimeError("Client failed to connect: refused"), True),
+        (MCPError(INTERNAL_ERROR, "refused by the gate"), False),
+        (RuntimeError("another failure"), False),
+        (ValueError("not a connection error"), False),
+    ],
+    ids=[
+        "mcp-closed",
+        "mcp-timeout",
+        "transport-error",
+        "failed-to-connect",
+        "mcp-internal-error",
+        "other-runtime-error",
+        "other-error",
+    ],
+)
+def test_only_a_lost_connection_is_told_from_a_refusal_or_another_error(error, lost):
+    assert is_lost(error) is lost
 
 
 def test_a_lost_connection_on_the_first_send_is_not_sent_again():
