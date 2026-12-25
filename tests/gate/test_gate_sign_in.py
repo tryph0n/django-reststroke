@@ -19,6 +19,7 @@ from test_gate_host_check import MODERN, TOOL_LIST, reached_nothing
 from reststroke.gate import sign_in
 from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.config import SignInConfig
+from reststroke.gate.revisions import BODY_LIMIT
 from reststroke.gate.server import build_gate, host_check_options
 
 ISSUER = "http://idp.example/realms/a"
@@ -228,6 +229,30 @@ def test_a_refused_token_gets_401_and_reaches_nothing(
         credential = value.partition(" ")[2]
         assert credential not in caplog.text
         assert credential.rpartition(".")[2] not in caplog.text
+
+
+def test_a_request_with_no_token_and_another_revision_gets_400_before_the_token_check(
+    idp, stub, docs, web
+):
+    config = sign_in_config(idp, stub, docs, web)
+
+    answer = send(config, TOOL_LIST, {}, headers={"MCP-Protocol-Version": "2025-01-01"})
+
+    assert answer.status_code == 400
+    assert answer.json()["error"]["code"] == -32022
+    assert reached_nothing(stub, docs, web)
+
+
+def test_a_request_with_no_token_and_a_body_over_the_limit_gets_401(
+    idp, stub, docs, web
+):
+    config = sign_in_config(idp, stub, docs, web)
+    message = {**TOOL_LIST, "padding": "x" * (BODY_LIMIT + 1)}
+
+    answer = send(config, message, {})
+
+    assert answer.status_code == 401
+    assert reached_nothing(stub, docs, web)
 
 
 def test_the_metadata_that_a_401_names_describes_the_gate(idp, stub, docs, web):
