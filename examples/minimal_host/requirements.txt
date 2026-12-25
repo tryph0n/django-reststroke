@@ -1,0 +1,2 @@
+django-reststroke[gate]==0.1.0a4
+psycopg[binary]>=3.3.9,<4

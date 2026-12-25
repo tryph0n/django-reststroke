@@ -1,5 +1,7 @@
 # Install in your project
 
+No Django project yet? [Start without a Django project](start-without-django.md) gives a ready folder.
+
 This page adds reststroke to a Django project, from the install to a signed-in {term}`inbox`. You need Python 3.12 or later, Django 5.2 or 6.1 and a PostgreSQL database ([Requirements](#requirements)).
 
 ## Quick start
@@ -193,7 +195,7 @@ The admin login would not do: it lets in only users with `is_staff` ([Django, `i
 
 `LOGIN_URL = "login"` is a URL name. With no route of that name, a person who is not signed in gets a server error (`NoReverseMatch`) on `/inbox/`.
 
-The view also needs the template `registration/login.html` of step 4: the line `"DIRS"` lets Django find it in the folder `templates` of your project. The inbox shows the button "Sign out" only when a URL is named `logout` (`templates/reststroke/base.html`).
+The view also needs the template `registration/login.html` of step 4: the line `"DIRS"` lets Django find it in the folder `templates` of your project. The inbox shows the button "Sign out" for a URL named `logout`. With none, it shows it for the logout of the admin, only to a session that the admin lets in: a person who is not staff does not get it, nor, with the recipe that binds the whole admin, a person of another sign-in way ([Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin)).
 
 The persons who decide sign in through your identity provider or with a local password. To let only some sign-in ways open the pages of reststroke, see [Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md).
 

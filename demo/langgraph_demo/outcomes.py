@@ -1,14 +1,14 @@
 """Read the outcome of a call in the final answer of the gate, for the log.
 
 Nothing here imports LangGraph or LangChain, also through another module: it
-reads the answer that the gate gave (``GateAnswer`` of ``langgraph_agent
-.gate_calls``, which needs only FastMCP), so a program of another framework
-reads the outcome the same way.
+reads the answer that the gate gave (``GateAnswer`` of
+``reststroke.gate.agent_side``, which needs only FastMCP), so a program of
+another framework reads the outcome the same way.
 """
 
 import json
 
-from langgraph_agent.gate_calls import GateAnswer
+from reststroke.gate.agent_side import GateAnswer
 
 AGENT_DISABLED = "agent_disabled"
 

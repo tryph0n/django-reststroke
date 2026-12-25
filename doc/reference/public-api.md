@@ -22,6 +22,58 @@ Each setting on the [Settings](settings.md) page is public.
 - `reststroke.urls`: the routes of the gate interface, with `app_name = "reststroke"`. See [Gate interface](gate-interface.md).
 - `reststroke.inbox_urls`: the pages of the {term}`inbox`, with `app_name = "reststroke_inbox"`. See {doc}`its docstring </api/reststroke/inbox_urls/index>`.
 
+## Templates and style sheet
+
+A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheet `reststroke/reststroke.css` and its custom properties. Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheet (colours, sizes, layout) are not public.
+
+The id of an element (such as the one of the main element) and the `data-reststroke-*` attributes are not on this list: they tie the skip link, the help texts of the forms, the reload button and the script `reststroke/refresh.js` to their elements.
+
+### Blocks of `reststroke/base.html`
+
+The pages of the inbox extend `reststroke/base.html`. A host overrides one of these blocks in a template of its own, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) tells.
+
+- `title`: the text of the `<title>` element.
+- `extra_head`: the elements that a host adds to `<head>`, such as its own style sheet.
+- `header`: the whole header.
+- `nav`: the tabs, inside the header.
+- `account`: the name of the person and the "Sign out" button, inside the header.
+- `messages`: the list of the Django messages.
+- `content`: the content of the page.
+
+### Scope
+
+Each rule of the sheet has one of two scopes, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) gives them.
+
+- `reststroke-inbox`: the class of the `<body>` of the inbox pages. The custom properties are set on it.
+- `reststroke-admin`: the class that the admin pages of reststroke that use its markup add to the `<body>`: the pages of a call, its history and its decision, and the pages of the tool review.
+
+### Classes
+
+Each class that the sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
+
+- Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumbs`, `reststroke-breadcrumb`.
+- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-alert`, `reststroke-notice`, `reststroke-message`, `reststroke-field-error`, `reststroke-refresh`.
+- Buttons and tags: `reststroke-button`, `reststroke-button-quiet`, `reststroke-tag`.
+- Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-earlier-calls`, `reststroke-earlier-refusals`.
+- The decision page: `reststroke-decision`, `reststroke-decision-layout`, `reststroke-decision-main`, `reststroke-sections`, `reststroke-panel`, `reststroke-facts`, `reststroke-agent-info`, `reststroke-agent-text`, `reststroke-request`, `reststroke-request-label`, `reststroke-arguments`, `reststroke-compare`, `reststroke-compare-side`, `reststroke-reason`, `reststroke-outcome`, `reststroke-wrap`.
+- A class built from a value (one pattern each):
+  - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
+  - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).
+  - `reststroke-stamp-<outcome>`: the outcome of a decision, `accepted` or `refused`. It goes with `reststroke-stamp`.
+- The class `reststroke-status` goes with each `reststroke-status-<status>`.
+
+### Custom properties
+
+Set on `reststroke-inbox`.
+
+- Text and surfaces: `--reststroke-ink`, `--reststroke-muted`, `--reststroke-label`, `--reststroke-page`, `--reststroke-paper`, `--reststroke-field`.
+- Lines: `--reststroke-rule`, `--reststroke-dotted`, `--reststroke-field-rule`.
+- Links and focus: `--reststroke-link`, `--reststroke-link-hover`, `--reststroke-focus`, `--reststroke-hover`, `--reststroke-selection`.
+- Colours of a state: `--reststroke-red-border`, `--reststroke-red-text`, `--reststroke-red-bg`, `--reststroke-green-border`, `--reststroke-green-text`, `--reststroke-green-bg`, `--reststroke-ocre-border`, `--reststroke-ocre-text`, `--reststroke-ocre-bg`.
+- Hatching: `--reststroke-hatch-dark`, `--reststroke-hatch-light`.
+- Fonts: `--reststroke-sans`, `--reststroke-serif`, `--reststroke-mono`.
+- Widths: `--reststroke-page-width`, `--reststroke-text-width`, `--reststroke-narrow-width`.
+
 ## Python names
 
 The names below are public, in seven groups. Each linked name opens its docstring, which gives its arguments and its cases.
@@ -61,8 +113,9 @@ These functions tell who may do what. A host calls them, for example to choose w
 | {py:func}`~reststroke.rights.deciders_of` | `reststroke.rights` | The persons who may decide a call, as of now. |
 | {py:func}`~reststroke.rights.target_refusal` | `reststroke.rights` | The code of the first record of a call that a user cannot see, or `None` ([Settings](settings.md#reststroke_target_visibility)). |
 | {py:func}`~reststroke.sign_in_ways.sign_in_allowed` | `reststroke.sign_in_ways` | Whether the sign-in of a request opens the pages of reststroke, by the two sign-in settings ([Settings](settings.md#the-sign-in-and-the-inbox)). |
+| {py:func}`~reststroke.sign_in_ways.sign_in_allowed_in_admin` | `reststroke.sign_in_ways` | Whether an admin site that binds the whole admin lets the sign-in of a request in: True on the accept and refuse URLs of a call of that site, whose views check the way themselves, else `sign_in_allowed()`. |
 
-The recipe of [Bind the whole admin](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin) calls `sign_in_allowed()`.
+The recipe of [Bind the whole admin](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin) calls `sign_in_allowed_in_admin()`.
 
 ### Reviews and activations
 
@@ -134,13 +187,14 @@ Each line is at the level WARNING, unless the table gives another level.
 | `reststroke.management.commands.expire_calls` | A failed reminder pass, at the level ERROR, with the traceback. |
 | `reststroke.gate.__main__` | The start of the gate, at the level INFO. |
 | `reststroke.gate.agent_key` | A request refused by the check of its agent key. |
+| `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection during a wait (`gate_not_answering`), at the level INFO, and a connection that raised on its exit (`connection_close_failed`), at the level DEBUG. |
 | `reststroke.gate.client` | An answer of reststroke that the gate cannot use or that refuses the requester, and an {term}`outcome` or a notice not stored. |
 | `reststroke.gate.config` | A URL of `[sign_in]` that uses plain http. |
 | `reststroke.gate.server` | A call with no handle or not run, a {term}`tool server` that fails or is closed, and an unreadable request (ERROR, with the traceback). |
 | `reststroke.gate.sign_in` | A refused token, and signing keys that could not be fetched. |
 
 - A host sets the loggers outside `reststroke.gate` in its Django project ([Set the logs of the app](../how-to/send-the-logs.md#1-set-the-logs-of-the-app)).
-- The `reststroke.gate` loggers belong to the gate, which runs as its own process and never imports Django. With no setup, its start command calls `logging.basicConfig(level=logging.INFO)`. These loggers then write at the level INFO and above to standard error, in the [default format of Python logging](https://docs.python.org/3/library/logging.html#logging.basicConfig).
+- The `reststroke.gate` loggers, except `reststroke.gate.agent_side`, belong to the gate, which runs as its own process and never imports Django. With no setup, its start command calls `logging.basicConfig(level=logging.INFO)`. These loggers then write at the level INFO and above to standard error, in the [default format of Python logging](https://docs.python.org/3/library/logging.html#logging.basicConfig).
 - A host gives the gate its own setup in the table `[logging]` of the config file, a dictionary of `logging.config.dictConfig`. It holds for the loggers of FastMCP and uvicorn too ([Set the logs of the gate](../how-to/send-the-logs.md#2-set-the-logs-of-the-gate)).
 
 ### The line of each transition
@@ -249,12 +303,29 @@ Each code of a kind of event, with its line and its attributes. The attributes a
 | `token_exp_not_finite` | The token has an `exp` that is not finite. | none |
 | `token_checks_failed` | The token did not pass the library checks. | `error_type` (of the last failed fetch of the keys) |
 | `token_refused` | The token has no exp, no sub, no requester claim or a client ID that is not allowed. | `reason` |
+| `gate_not_answering` | In the agent program: the gate did not answer a come back, so the program asks again with the same handle (`reststroke.gate.agent_side`). | `error_type` |
+| `connection_close_failed` | In the agent program: a closed connection to the gate raised on its exit (`reststroke.gate.agent_side`). | `error_type` |
 
 ## The interface of a gate
 
 The routes of the gate interface, their URL names, paths, bodies and answers are in [Gate interface](gate-interface.md#routes).
 
 ## The agent side of the gate
+
+The helper of an agent program is in `reststroke.gate.agent_side`. It needs the extra `gate` (FastMCP and httpx2), imports no Django, no agent framework and not the gate server, and logs as `reststroke.gate.agent_side` ([Logger names](#logger-names)). That logger runs in the agent program, not in the gate. [Connect a LangGraph agent to the gate](../how-to/langgraph-agent.md#6-wait-for-a-person-and-send-the-call-once) uses it, and [Connect an agent framework to the gate](../how-to/agent-frameworks.md) shows it with three other stacks.
+
+| Name | Use |
+| --- | --- |
+| {py:func}`~reststroke.gate.agent_side.send_call` | Sends one call with its `_meta` and returns its final answer, waiting for a person when the call waits. |
+| {py:func}`~reststroke.gate.agent_side.wait_for_decision` | Comes back to a call that waits, with its handle, until the answer is final, the deadline passes or the wait limit passes. |
+| {py:func}`~reststroke.gate.agent_side.pending_body` | Returns the body of a result that says a person has not decided yet (the handle and the deadline), or `None` for any other result, a tool error with a text that is not JSON included. |
+| {py:func}`~reststroke.gate.agent_side.pending_text_body` | The same for the text of a tool error, for a framework that gives the error as an exception: the body, or `None` for any other text. |
+| {py:class}`~reststroke.gate.agent_side.GateAnswer` | The final answer: `text`, `is_error` and `waited`. |
+| {py:class}`~reststroke.gate.agent_side.GateConnection` | A FastMCP client on one transport, opened again after a lost connection. |
+| {py:func}`~reststroke.gate.agent_side.is_lost` | Tells a lost connection from a refusal of the gate. |
+| {py:func}`~reststroke.gate.agent_side.poll_interval_value` and {py:func}`~reststroke.gate.agent_side.wait_limit_value` | Check a poll interval (above 0, at most 60 seconds) and a wait limit (above 0, at most one day), and raise `ValueError` outside. |
+| {py:data}`~reststroke.gate.agent_side.POLL_INTERVAL_MAX` and {py:data}`~reststroke.gate.agent_side.WAIT_LIMIT_MAX` | The two upper limits, in seconds. |
+| {py:data}`~reststroke.gate.names.META_PREFIX` and {py:data}`~reststroke.gate.names.ANSWER_TOOL` | The prefix of the `_meta` keys and the name of the come-back tool. Also importable from `reststroke.gate.server`. |
 
 - The `_meta` keys carry the prefix `io.github.tryph0n.reststroke/`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.
 - The come-back tool is `reststroke-answer`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.

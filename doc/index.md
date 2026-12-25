@@ -47,6 +47,7 @@ Look up a setting, a public name, a reason code or a term:
 :caption: Getting started
 
 getting-started/install
+getting-started/start-without-django
 ```
 
 ```{toctree}
@@ -60,6 +61,7 @@ how-to/person-sign-in-ways
 how-to/add-a-tool
 how-to/write-and-activate-rules
 how-to/langgraph-agent
+how-to/agent-frameworks
 ```
 
 ```{toctree}

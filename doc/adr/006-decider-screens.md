@@ -27,6 +27,7 @@ The screens of the {term}`person who decides` show text that a model wrote, and 
 Why:
 
 - With one sheet and no inline style, a strict policy passes the inbox pages with no exception.
+- A host restyles the pages by these blocks and names, so they are public. The list of each block, class and custom property is on [Public API](../reference/public-api.md#templates-and-style-sheet).
 
 ### reststroke sets no security header
 

@@ -4,7 +4,8 @@ import logging
 import secrets
 from pathlib import Path
 
-from langgraph_agent.agent import poll_interval_value, run_agent, wait_limit_value
+from langgraph_agent.agent import run_agent
+from reststroke.gate.agent_side import poll_interval_value, wait_limit_value
 
 logger = logging.getLogger(__name__)
 

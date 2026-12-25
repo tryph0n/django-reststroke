@@ -30,6 +30,7 @@ from reststroke.pages.sign_in_bound import (
     admin_sign_in_bound,
     sign_in_allowed_for_page,
 )
+from reststroke.sign_in_ways import mark_checks_sign_in
 from reststroke.utils.characters import show_hidden
 
 
@@ -307,7 +308,10 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
     model of reststroke in the index, the menu, the page of the app and the
     autocomplete. A subclass keeps the bound. A URL whose view checks the way
     itself, because its POST must reach ``decide()``, is named in
-    ``sign_in_checked_in_view``.
+    ``sign_in_checked_in_view``. With the recipe of step 6,
+    ``sign_in_allowed_in_admin()`` lets a session of another way through the
+    admin site to these URLs, so each view named there must check the way on
+    every path.
     """
 
     sign_in_checked_in_view: frozenset[str] = frozenset()
@@ -329,6 +333,8 @@ class ShownNamesAdmin(ShownNames, admin.ModelAdmin):
                     "entries: an include() would leave its views outside the "
                     "sign-in bound."
                 )
+            if pattern.name in self.sign_in_checked_in_view:
+                mark_checks_sign_in(pattern.callback)
             bound.append(
                 pattern
                 if pattern.name in self.sign_in_checked_in_view
