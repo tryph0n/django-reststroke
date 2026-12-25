@@ -151,7 +151,7 @@ To close these paths:
    ]
    ```
 
-   The admin then sends a person who is not signed in to `LOGIN_URL`, and takes no password[^sites]. The inbox and its 403 page show their "Sign out" button only for a URL named `logout`.
+   The admin then sends a person who is not signed in to `LOGIN_URL`, and takes no password[^sites]. The inbox and its 403 page show their "Sign out" button for a URL named `logout`; with none, for the logout of the admin, only to a session that the admin site lets in.
 
 ```{important}
 Keep `require_GET`: without it, a signed-in staff member can post the password of another account to the admin login and become that account.
@@ -161,18 +161,20 @@ Keep `require_GET`: without it, a signed-in staff member can post the password o
 
 reststroke binds only its own pages: the other pages of your admin stay open to a session of another way. The list "My actions" of the admin index and the delete page of an object of your project can show names of reststroke objects.
 
-To bind the whole admin, let the admin site of your project call `sign_in_allowed()`:
+To bind the whole admin, let the admin site of your project call `sign_in_allowed_in_admin()`. It answers like `sign_in_allowed()`, except for the two decision URLs of a call, accept and refuse: their views check the sign-in way themselves, so that a refused decision POST reaches the audit:
 
 ```python
 # myproject/admin.py
 from django.contrib import admin
 
-from reststroke.sign_in_ways import sign_in_allowed
+from reststroke.sign_in_ways import sign_in_allowed_in_admin
 
 
 class SignInAdminSite(admin.AdminSite):
     def has_permission(self, request):
-        return super().has_permission(request) and sign_in_allowed(request)
+        return super().has_permission(request) and sign_in_allowed_in_admin(
+            request, self
+        )
 ```
 
 ```python
@@ -184,9 +186,9 @@ class SignInAdminConfig(AdminConfig):
     default_site = "myproject.admin.SignInAdminSite"
 ```
 
-In `INSTALLED_APPS`, replace `"django.contrib.admin"` with `"myproject.apps.SignInAdminConfig"`[^default-site]. A session of another way then gets the admin login on each admin page, also with `secure_admin_login` of step 5.
+In `INSTALLED_APPS`, replace `"django.contrib.admin"` with `"myproject.apps.SignInAdminConfig"`[^default-site]. A session of another way then gets the admin login on each admin page except the accept and refuse pages of a call (below), also with `secure_admin_login` of step 5.
 
-With the recipe, a decision POST in the admin gets the admin login and writes no audit entry. The admin shows that session no sign-out button, and its logout page does not sign it out: use the `logout` route of step 5.
+With the recipe, a decision POST in the admin from a session of another way gets the 403 page and the audit entry that it gets without the recipe, in the same cases. A GET of the accept page or the refuse page gets the 403 page and writes no entry. Each other refused admin page gets the admin login, a redirect that Django does not log, and writes no entry. The admin logout does not sign out that session, as the admin site refuses it, so no page shows that session its button "Sign out" unless a URL is named `logout`: name your sign-out `logout`, as step 5 does.
 
 If your project already has its own admin site, for example `OTPAdminSite` of django-otp, subclass it in place of `admin.AdminSite`. That class holds the protection of your project, so reststroke does not take it over[^has-permission].
 
@@ -202,13 +204,15 @@ Each kind of session gets this, a superuser too:
 | --- | --- | --- |
 | Not signed in | The sign-in of `LOGIN_URL` | The admin login |
 | Signed in a way that the settings allow | The page, as the rights allow | The page, as the rights allow |
-| Signed in another way | A 403 page | A 403 page; the admin login for a person whom the admin site does not let in |
+| Signed in another way | A 403 page | A 403 page; the admin login for a person whom the admin site does not let in. With the recipe of step 6, the 403 page for the decision pages of a call only, and the admin login on each other page |
 
 The 403 page is the same for each person and each URL, so it does not tell that a call exists. It sends no redirect to the sign-in. django-allauth would send a signed-in person back to the refused page, in a loop.
 
+The page asks the person to sign out and to sign in again in an allowed way, so its header shows the button "Sign out" when its POST ends the session: for a URL named `logout`, else for the logout of the admin site when that site lets the session in. A host with neither gets no button; with the recipe of step 6 and no URL named `logout`, a person of another way gets none.
+
 In the admin, the models of reststroke leave the index, the side menu and the autocomplete of a session of another way. The page of the app, `/admin/reststroke/`, answers 404, as Django does for an app with no model to show.
 
-A refused decision POST leaves an {term}`audit entry` if the person may view the call, but not in the admin with the recipe of step 6. Another refused page writes none ([Reason codes](../reference/reason-codes.md)), and Django logs each 403 as a warning, with its path.
+A refused decision POST leaves an {term}`audit entry` if the person may view the call, also in the admin with the recipe of step 6, where a GET of the accept or the refuse page gets the 403 page and the other refused admin pages get the admin login, which Django does not log. Another refused page writes none ([Reason codes](../reference/reason-codes.md)), and Django logs each 403 as a warning, with its path.
 
 ## Check that it works
 

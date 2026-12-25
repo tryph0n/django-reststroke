@@ -81,3 +81,18 @@ def true_at_the_first_call_only(request):
     asked_before = getattr(request, "asked_before", False)
     request.asked_before = True
     return not asked_before
+
+
+LOCKED_ROWS = []
+
+
+def note_locks(execute, sql, params, many, context):
+    """Database wrapper that records each query that locks rows."""
+    if "FOR UPDATE" in sql:
+        LOCKED_ROWS.append(sql)
+    return execute(sql, params, many, context)
+
+
+def true_until_a_row_is_locked(request):
+    """Say yes until a query locks rows: yes at the site and the page, no under the lock."""
+    return not LOCKED_ROWS

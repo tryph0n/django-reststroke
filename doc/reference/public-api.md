@@ -61,8 +61,9 @@ These functions tell who may do what. A host calls them, for example to choose w
 | {py:func}`~reststroke.rights.deciders_of` | `reststroke.rights` | The persons who may decide a call, as of now. |
 | {py:func}`~reststroke.rights.target_refusal` | `reststroke.rights` | The code of the first record of a call that a user cannot see, or `None` ([Settings](settings.md#reststroke_target_visibility)). |
 | {py:func}`~reststroke.sign_in_ways.sign_in_allowed` | `reststroke.sign_in_ways` | Whether the sign-in of a request opens the pages of reststroke, by the two sign-in settings ([Settings](settings.md#the-sign-in-and-the-inbox)). |
+| {py:func}`~reststroke.sign_in_ways.sign_in_allowed_in_admin` | `reststroke.sign_in_ways` | Whether an admin site that binds the whole admin lets the sign-in of a request in: True on the accept and refuse URLs of a call of that site, whose views check the way themselves, else `sign_in_allowed()`. |
 
-The recipe of [Bind the whole admin](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin) calls `sign_in_allowed()`.
+The recipe of [Bind the whole admin](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin) calls `sign_in_allowed_in_admin()`.
 
 ### Reviews and activations
 

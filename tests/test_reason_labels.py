@@ -68,6 +68,7 @@ def stored_codes():
         for module in modules
         for name, value in vars(module).items()
         if name.isupper()
+        and not name.startswith("_")
         and isinstance(value, str)
         and name not in ANSWERS_TO_THE_GATE_ONLY
     }

@@ -1,6 +1,7 @@
 import pytest
 from admin_decisions_helpers import arrive
 from requesters import make_known
+from sign_in_recipe import apply_recipe
 from tools import allow_decisions, search_tool, staff
 
 
@@ -29,3 +30,10 @@ def viewer():
 @pytest.fixture
 def call(known):
     return arrive()
+
+
+@pytest.fixture
+def recipe(tmp_path, monkeypatch):
+    """Bind the whole admin as step 6 of the sign-in ways page does."""
+    with apply_recipe(tmp_path, monkeypatch):
+        yield
