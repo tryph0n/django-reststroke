@@ -94,11 +94,11 @@ How long before its deadline a call that waits for a person gets its reminder, t
 
 ## Refusals and limits
 
-One setting turns the refusal signals off, and one limits the calls above the rights of each requester.
+One setting turns the refusal signals off, and one limits the calls {term}`above the rights` of each requester.
 
 ### `RESTSTROKE_REFUSAL_SIGNAL`
 
-Whether reststroke sends the signals `call_refused`, when a call ends with "no", and `request_refused`, when the arrival refuses a request before a call exists.
+Whether reststroke sends the signals `call_refused` and `request_refused`. The first comes when a call ends with "no", the second when the arrival refuses a request of a known gate before a call exists.
 
 | Value | Default | Checked | Read by |
 | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ Whether reststroke sends the signals `call_refused`, when a call ends with "no",
 
 ### `RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`
 
-The number of calls {term}`above the rights` that one requester can make in one day.
+The number of calls above the rights that one requester can make in one day.
 
 | Value | Default | Checked | Read by |
 | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ Two settings give, for each tool whose call names a record, the functions of you
 
 Both settings are dicts: each key is a tool, as `"<server>/<name>"`, and each value is the dotted path of a function. A key that names no tool is allowed.
 
-A value that is not a dict, or a path that is not a text or does not import, stops the start. The message names the setting and the tool.
+A value that is not a dict, or a path that is not a text or does not import, stops the start. The message names the setting, and the tool for a bad path.
 
 ### `RESTSTROKE_TARGET_VISIBILITY`
 
@@ -297,7 +297,7 @@ How long the audit keeps its records: the {term}`purge` (`manage.py purge_audit`
 
 | Value | Default | Checked | Read by |
 | --- | --- | --- | --- |
-| a whole number of days, 0 or more | none: `purge_audit` removes nothing while it is unset | when `purge_audit` runs | `reststroke.management.commands.purge_audit` |
+| a whole number of days, 0 or more | none: `purge_audit` removes nothing while it is unset | when `purge_audit` runs | `reststroke.management.retention` |
 
 - [Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records) gives the steps and what a run removes.
 
@@ -311,7 +311,7 @@ How long a finished call keeps its content: the {term}`content emptying` (`manag
 
 | Value | Default | Checked | Read by |
 | --- | --- | --- | --- |
-| a whole number of days, 0 or more | none: `empty_content` empties nothing while it is unset | when `empty_content` runs | `reststroke.management.commands.empty_content` |
+| a whole number of days, 0 or more | none: `empty_content` empties nothing while it is unset | when `empty_content` runs | `reststroke.management.retention` |
 
 - A call keeps its content while its deadline is ahead. A refused call also keeps it while its {term}`session` has a pending call to the same server and tool.
 - [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields) lists the calls that a run empties and the fields that it empties.
