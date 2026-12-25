@@ -23,10 +23,11 @@ def test_supported_installation_has_no_message():
     assert check_installation() == []
 
 
-def test_other_database_warns_with_what_to_do(vendor):
+def test_other_database_is_an_error_with_what_to_do(vendor):
     vendor("sqlite")
     (message,) = check_installation()
-    assert message.id == "reststroke.W001"
+    assert message.id == "reststroke.E001"
+    assert message.is_serious()
     assert "sqlite" in message.msg
     assert "PostgreSQL" in message.hint
 
@@ -35,13 +36,14 @@ def test_use_tz_false_warns_with_what_to_do(settings):
     settings.USE_TZ = False
     (message,) = check_installation()
     assert message.id == "reststroke.W002"
+    assert not message.is_serious()
     assert "USE_TZ = True" in message.hint
 
 
-def test_both_problems_give_both_warnings(vendor, settings):
+def test_both_problems_give_both_messages(vendor, settings):
     vendor("sqlite")
     settings.USE_TZ = False
-    assert ids(check_installation()) == ["reststroke.W001", "reststroke.W002"]
+    assert ids(check_installation()) == ["reststroke.E001", "reststroke.W002"]
 
 
 def test_manage_check_runs_the_check(settings):

@@ -5,7 +5,7 @@ import a file of ``tests/``, because they leave this repository with the demo.
 """
 
 from demo_gate_keys import gate_client
-from demo_users import agent_key
+from demo_users import agent_key, make_known, search_tool
 from django.urls import reverse
 
 from reststroke.models import Call
@@ -42,6 +42,15 @@ def arrival_answer(client=None, **changes):
     response = post_arrival(client, **changes)
     assert response.status_code == 201
     return response.json()
+
+
+def make_waiting_call(tool=None, **changes):
+    """Make the gate know ``tool`` (default: the search tool), post an arrival with
+    the fields ``changes`` and return the stored call, which waits for a person.
+    """
+    make_known(tool or search_tool())
+    answer = arrival_answer(gate_client(), **arrival_body(**changes))
+    return Call.objects.get(pk=answer["call"])
 
 
 def post_forward(call_id, client=None):

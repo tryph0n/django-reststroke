@@ -1,15 +1,15 @@
 """System checks that report an installation reststroke does not support.
 
 ``ReststrokeConfig.ready()`` registers them, so ``manage.py check`` and the
-commands that run the checks (``runserver``, ``migrate``) show them. They are
-warnings, not errors: a project can still start, and a test project may run on
-another database on purpose.
+commands that run the checks (``runserver``, ``migrate``) show them. A default
+database that is not PostgreSQL is an error, which stops those commands;
+``USE_TZ = False`` is a warning.
 """
 
 from typing import Any
 
 from django.conf import settings
-from django.core.checks import CheckMessage, Warning
+from django.core.checks import CheckMessage, Error, Warning
 from django.db import connections
 
 
@@ -21,21 +21,19 @@ def check_installation(**kwargs: Any) -> list[CheckMessage]:
             ``databases``); not used.
 
     Returns:
-        The warnings, empty for a supported installation.
+        The error or warnings, empty for a supported installation.
     """
     messages: list[CheckMessage] = []
     vendor = connections["default"].vendor
     if vendor != "postgresql":
         messages.append(
-            Warning(
+            Error(
                 f"The default database is {vendor}, not PostgreSQL.",
                 hint=(
-                    "reststroke supports only PostgreSQL: on other databases "
-                    "select_for_update() may have no effect, so the locks that "
-                    "keep a call from being decided twice do not hold. Set "
-                    "DATABASES['default'] to a PostgreSQL database."
+                    "reststroke needs PostgreSQL. Set DATABASES['default'] to a "
+                    "PostgreSQL database."
                 ),
-                id="reststroke.W001",
+                id="reststroke.E001",
             )
         )
     if not settings.USE_TZ:

@@ -127,7 +127,8 @@ def remove_personal_rule(rule_id: int, person: AbstractUser) -> bool:
     of ADR-004 (call, then tool) whatever the caller holds. The versions and the
     activation records stay: they cite the rule by its pk as text, so an audit
     entry that cites it still reads. The later calls of the person to the tool
-    find no rule and wait for a person.
+    go by the other rules of the tool (a rule for every requester still
+    decides them), and wait for a person when no rule decides them.
 
     Args:
         rule_id: The pk of the rule.

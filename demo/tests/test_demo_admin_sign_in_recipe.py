@@ -13,9 +13,8 @@ from importlib import import_module
 from pathlib import Path
 
 import pytest
-from demo_arrivals import arrival_answer, arrival_body
-from demo_gate_keys import gate_client
-from demo_users import make_known, search_tool, superuser
+from demo_arrivals import make_waiting_call
+from demo_users import superuser
 from django.contrib import admin
 from django.contrib.admin.apps import AdminConfig
 from django.test import Client, override_settings
@@ -23,7 +22,7 @@ from django.urls import reverse
 from django.utils.module_loading import import_string
 from test_demo_allauth_sign_in import ALLAUTH_ON
 
-from reststroke.models import AuditEntry, Call
+from reststroke.models import AuditEntry
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -116,9 +115,7 @@ def test_a_superuser_of_an_allowed_way_opens_a_page_of_reststroke():
 
 
 def test_a_decision_post_of_another_way_gets_the_admin_login_and_writes_no_entry():
-    tool = search_tool()
-    make_known(tool)
-    call = Call.objects.get(pk=arrival_answer(gate_client(), **arrival_body())["call"])
+    call = make_waiting_call()
     entries = AuditEntry.objects.count()
 
     response = signed_in(OTHER).post(

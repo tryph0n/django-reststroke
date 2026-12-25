@@ -35,7 +35,10 @@ not take is a fault, because a misspelt key would otherwise do nothing.
 
 A declaration can still be stored with a fault, for example by a data
 migration. ``check_arguments()`` then refuses a call with ``unknown_type``,
-unless an earlier check refuses it first, for these faults only:
+unless an earlier check refuses it first, for these faults only. A call that
+leaves out a required argument (the default) gets ``missing_argument`` even
+when its entry is a mapping with one of the other faults, so that entry
+refuses each call:
 
 - a declaration or an entry that is not a mapping, whatever the call sends;
 - for an argument that the call sends, a type that is not one of the types

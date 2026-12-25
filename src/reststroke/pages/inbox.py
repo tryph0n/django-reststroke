@@ -1011,6 +1011,9 @@ def remove_rule_page(request: HttpRequest, rule_id: int) -> HttpResponse:
         return _not_found(request)
     messages.success(
         request,
-        gettext("The rule is removed. Your next calls to this tool wait for a person."),
+        gettext(
+            "The rule is removed. Your next calls to this tool go by its "
+            "other rules, and wait for a person when no rule decides them."
+        ),
     )
     return HttpResponseRedirect(reverse("reststroke_inbox:rules"))

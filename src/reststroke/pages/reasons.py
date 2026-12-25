@@ -126,7 +126,7 @@ REASON_LABELS = {
     OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
     OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
     SIGN_IN_WAY_NOT_ALLOWED: _(
-        "The person signed in a way that the host does not allow to decide"
+        "The person signed in a way that the host does not allow"
     ),
     ALREADY_DECIDED: _("The call was already decided"),
     ALREADY_APPROVED: _("The person already accepted the call"),

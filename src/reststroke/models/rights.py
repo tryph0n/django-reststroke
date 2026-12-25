@@ -16,9 +16,8 @@ class DecisionRight(models.Model):
     """The right of the members of a group to decide the calls to a tool.
 
     One row per tool and group. The tool row gives the server, because a tool
-    is one server and one name. More metadata of a right come later as new
-    fields on this row. ``RuleRight`` (the right to write rules) has the same
-    form, and so do ``CallRight`` and the right of an agent to a tool (T2.1).
+    is one server and one name. ``RuleRight`` (the right to write rules) and
+    ``CallRight`` have the same form.
     ``level`` is the highest sensitivity level of the calls that the group may
     decide (#669); a right of level 0 covers the calls of level 0 only.
     """

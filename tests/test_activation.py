@@ -608,6 +608,27 @@ def test_a_new_rule_decides_after_a_second_person_activates_it(
     assert RuleActivation.objects.get().actor == second_writer
 
 
+@pytest.mark.parametrize(
+    ("mode", "state"),
+    [
+        (Rule.Mode.OBSERVATION, "En observation"),
+        (Rule.Mode.ACTIVE, "Active"),
+    ],
+)
+def test_the_message_of_an_activation_gives_the_state_of_the_rule(
+    tool, writer, second_writer, mode, state
+):
+    rule = waiting_rule(tool, writer, mode=mode)
+
+    response = login(second_writer).post(
+        admin_url("activate", rule.pk), hidden_fields(rule)
+    )
+
+    assert page_messages(response) == [
+        f"Le texte est activé. État de la règle : {state}."
+    ]
+
+
 def test_the_activation_page_refuses_a_person_without_the_right(tool, writer):
     rule = waiting_rule(tool, writer)
     elsewhere = staff(

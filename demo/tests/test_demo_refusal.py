@@ -2,16 +2,14 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from demo_arrivals import arrival_answer, arrival_body, change_field
-from demo_gate_keys import gate_client
-from demo_users import make_known, person, search_tool
+from demo_arrivals import change_field, make_waiting_call
+from demo_users import person
 from django.conf import settings
 from django.core import mail
 from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 
-from reststroke.models import Call
 from reststroke.signals import send_call_refused
 
 pytestmark = pytest.mark.django_db
@@ -22,17 +20,12 @@ SECRET = "argument-secret-7f3a"
 @pytest.fixture
 def late_call():
     """Return a waiting call whose deadline has passed, with texts of the agent."""
-    make_known(search_tool())
-    answer = arrival_answer(
-        gate_client(),
-        **arrival_body(
-            arguments={"query": SECRET},
-            requester_message=SECRET,
-            justification=SECRET,
-            evidence=SECRET,
-        ),
+    call = make_waiting_call(
+        arguments={"query": SECRET},
+        requester_message=SECRET,
+        justification=SECRET,
+        evidence=SECRET,
     )
-    call = Call.objects.get(pk=answer["call"])
     change_field(call, deadline=timezone.now() - timedelta(minutes=1))
     return call
 

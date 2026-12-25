@@ -3,8 +3,10 @@
 # and agent-relances) reaches only the gate and shares no network with the
 # other agent, no agent reads the key of the tools, the key of the gate or the
 # handle secret of the gate, the gate reads all three, and Django (web and
-# scheduler) reaches no tool and reads none of them. Which containers mount the
-# key of the tools is set in compose.yaml and is not checked here.
+# scheduler) reaches no tool and reads none of them. The MCP Inspector reaches
+# the gate and none of the others, and its relay reaches only the Inspector.
+# Which containers mount the key of the tools is set in compose.yaml and is not
+# checked here.
 # With the sign-in override (COMPOSE_FILE=compose.yaml:compose.signin.yaml), it
 # also checks that the gate reaches Keycloak, and that the agent, web and
 # scheduler reach neither Keycloak nor the relay that publishes the gate on the
@@ -15,6 +17,10 @@
 # (by name or by address), and that no agent shares a network with the network
 # of the proxy that leaves Docker, and that only the two agents read the key of
 # the model provider (the secret anthropic_key).
+# The Inspector and its relay run no Python: it checks the Inspector with its
+# node and its relay with its nc, with the same targets as the agents (a name
+# that does not resolve counts as not reached, so the tools and Keycloak are
+# also given by address). A check that cannot run fails the script.
 # Start the demo first: docker compose up -d --wait
 # Usage: scripts/demo_check.sh
 set -euo pipefail
@@ -120,8 +126,9 @@ run() {
   docker compose exec -T "$service" $check "$@" || status=1
 }
 
-agent_checks=(--reach gate:8100 --no-reach tools:9001 "${by_ip[@]}"
-  --no-reach web:8000 --no-reach db:5432 "${idp_no_reach[@]}" "${by_idp_ip[@]}"
+others_no_reach=(--no-reach tools:9001 "${by_ip[@]}"
+  --no-reach web:8000 --no-reach db:5432 "${idp_no_reach[@]}" "${by_idp_ip[@]}")
+agent_checks=(--reach gate:8100 "${others_no_reach[@]}"
   --no-file "$key" --no-file "$gate_key" --no-file "$handle_secret"
   "${proxy_no_reach[@]}")
 run agent "${agent_checks[@]}" "${proxy_reach[@]}" "${agent_model_key[@]}"
@@ -170,6 +177,61 @@ if [ ${#proxy_reach[@]} -gt 0 ]; then
     echo "ok no agent is on $outside"
   fi
 fi
+# From inside the Inspector, with its node: a connection that fails or times
+# out is "not reached"; an error of the script, or no node, exits 1.
+inspector_check='const net = require("net");
+const args = process.argv.slice(1);
+const reaches = (address) => new Promise((resolve) => {
+  const cut = address.lastIndexOf(":");
+  const socket = net.connect({
+    host: address.slice(0, cut), port: Number(address.slice(cut + 1)), timeout: 2000,
+  });
+  socket.once("connect", () => { socket.destroy(); resolve(true); });
+  socket.once("timeout", () => { socket.destroy(); resolve(false); });
+  socket.once("error", () => resolve(false));
+});
+(async () => {
+  let failed = false;
+  for (let i = 0; i < args.length; i += 2) {
+    const wanted = args[i] === "--reach";
+    if (!wanted && args[i] !== "--no-reach") throw new Error("unknown option " + args[i]);
+    const passed = (await reaches(args[i + 1])) === wanted;
+    console.log((passed ? "ok " : "FAIL ") + (wanted ? "reaches " : "does not reach ") + args[i + 1]);
+    if (!passed) failed = true;
+  }
+  process.exit(failed ? 1 : 0);
+})();'
+echo "== inspector"
+docker compose exec -T inspector node -e "$inspector_check" -- \
+  --reach gate:8100 "${others_no_reach[@]}" || status=1
+
+# From inside the relay of the Inspector, with its nc (BusyBox): status 0 is
+# "reached", 1 is "not reached", and any other status (no nc, no container) is
+# a check that cannot run.
+nc_check() {
+  local wanted="$1" address="$2" code=0 label="reaches"
+  if [ "$wanted" = no-reach ]; then label="does not reach"; fi
+  docker compose exec -T inspector-relay nc -z -w 2 "${address%:*}" "${address##*:}" \
+    >/dev/null 2>&1 || code=$?
+  if [ "$code" -gt 1 ]; then
+    echo "FAIL cannot check $address (status $code)"
+    status=1
+  elif { [ "$wanted" = reach ] && [ "$code" -eq 0 ]; } ||
+    { [ "$wanted" = no-reach ] && [ "$code" -eq 1 ]; }; then
+    echo "ok $label $address"
+  else
+    echo "FAIL $label $address"
+    status=1
+  fi
+}
+echo "== inspector-relay"
+nc_check reach inspector:6274
+nc_check no-reach gate:8100
+set -- "${others_no_reach[@]}"
+while [ $# -gt 0 ]; do
+  nc_check no-reach "$2"
+  shift 2
+done
 run web --reach db:5432 --no-reach tools:9001 "${by_ip[@]}" \
   "${idp_no_reach[@]}" "${by_idp_ip[@]}" --no-file "$key" --no-file "$gate_key" \
   --no-file "$handle_secret" --no-file "$model_key"

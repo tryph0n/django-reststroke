@@ -111,4 +111,4 @@ Limits:
 
 - The home page of the admin shows no warning, because a library that ships `admin/index.html` takes this page from the host.
 - A needed job with no successful run yet shows the warning until its first one, also when its scheduler is right. This happens after a new install, an upgrade that adds the job, or when you set its setting. A daily job can show it for up to a day.
-- A run against another database writes its row there, so this database still shows the job late, which is true.
+- A run against another database alias writes its row there, so this database still shows the job late, which is true.

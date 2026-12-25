@@ -59,6 +59,11 @@ def real():
     return config_of("compose.yaml", "compose.real.yaml", env=env)
 
 
+@pytest.fixture(scope="module")
+def signin():
+    return config_of("compose.yaml", "compose.signin.yaml")
+
+
 def networks(config, service):
     return set(config["services"][service].get("networks") or {"default"})
 
@@ -117,6 +122,27 @@ def test_the_reminder_agent_makes_no_call_at_start(config):
     command = config["services"]["agent-relances"]["command"]
 
     assert "langgraph_demo" not in command
+
+
+def test_in_the_sign_in_mode_keycloak_and_the_relay_of_the_gate_share_a_network_only_with_the_gate(
+    signin,
+):
+    assert sharing(signin, "keycloak") == {"gate"}
+    assert sharing(signin, "gate-relay") == {"gate"}
+
+
+@pytest.mark.parametrize("name", ["agent", "agent-relances"])
+def test_in_the_sign_in_mode_each_agent_shares_a_network_only_with_the_gate(
+    signin, name
+):
+    assert sharing(signin, name) == {"gate"}
+
+
+def test_in_the_sign_in_mode_each_network_that_is_not_internal_has_one_service(signin):
+    assert outside(signin) == {"idp", "host-relay", "host-inspector"}
+    assert members(signin, "idp") == {"keycloak"}
+    assert members(signin, "host-relay") == {"gate-relay"}
+    assert members(signin, "host-inspector") == {"inspector-relay"}
 
 
 def test_the_tools_publish_no_port_and_each_port_is_local(config):

@@ -33,6 +33,36 @@ def test_the_docs_page_gives_each_job_with_its_frequency_and_margin():
         assert (job.setting in need) if job.setting else (need == "always")
 
 
+CRON_LINE = re.compile(
+    r"^((?:\S+ ){5})cd /path/to/your/project && /path/to/uv run --locked "
+    r"--env-file \.env python manage\.py ([a-z_]+) >> /path/to/([a-z_]+)\.log 2>&1$"
+)
+
+
+def cron_fields(frequency):
+    if frequency == timedelta(minutes=1):
+        return r"\* \* \* \* \* "
+    assert frequency == timedelta(days=1)
+    return r"\d+ \d+ \* \* \* "
+
+
+def test_the_cron_block_gives_one_line_for_each_job_at_its_frequency():
+    lines = [
+        line
+        for line in PAGE.read_text().splitlines()
+        if re.match(r"^\S+ \S+ \S+ \S+ \S+ cd ", line)
+    ]
+    matches = [CRON_LINE.match(line) for line in lines]
+
+    assert all(matches), lines
+    assert all(m[2] == m[3] for m in matches)
+    by_command = {m[2]: m[1] for m in matches}
+    assert len(by_command) == len(matches)
+    assert set(by_command) == {job.command for job in SCHEDULED_JOBS}
+    for job in SCHEDULED_JOBS:
+        assert re.fullmatch(cron_fields(job.frequency), by_command[job.command])
+
+
 def test_each_job_names_a_command_of_reststroke():
     commands = get_commands()
 

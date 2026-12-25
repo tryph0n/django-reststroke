@@ -110,7 +110,7 @@ def _refuse(agents: dict[Any, set[Any] | None]) -> None:
                 if not agent.may_act_for(requester)
             ]
             if outside:
-                agent._refuse_open_calls(REQUESTER_LEFT_LIST, outside)
+                agent.refuse_open_calls(REQUESTER_LEFT_LIST, outside)
 
 
 def _listing(group_ids: Iterable[Any]) -> list[Any]:

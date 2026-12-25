@@ -9,6 +9,7 @@ from demo_gate_process import closed_port
 from demo_tools.server import build_server
 from django.core.management import call_command
 from django.db import connection
+from psycopg.conninfo import make_conninfo
 
 from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.config import GateConfig, ToolServer
@@ -60,9 +61,12 @@ def tools_account(monkeypatch):
     monkeypatch.setenv("DEMO_TOOLS_DB_PASSWORD", password)
     call_command("demo_tools_account", role=role)
     settings = connection.settings_dict
-    conninfo = (
-        f"host={settings['HOST'] or 'localhost'} port={settings['PORT'] or 5432} "
-        f"dbname={settings['NAME']} user={role} password={password}"
+    conninfo = make_conninfo(
+        host=settings["HOST"] or "localhost",
+        port=settings["PORT"] or None,
+        dbname=settings["NAME"],
+        user=role,
+        password=password,
     )
     try:
         yield role, conninfo
