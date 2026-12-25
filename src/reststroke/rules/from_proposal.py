@@ -34,9 +34,10 @@ def write_rule_from_proposal(
     lock stays while the proposals are computed, because the check that no rule
     holds the same text and the write must not be separated: two presses at the
     same time then write one rule. The rule and its waiting text are written
-    together, in one transaction, and the text starts in "observation" mode, so
-    that it changes the answer to no call until a second person activates it, or
-    its author when a superuser, as for every rule text.
+    together, in one transaction, and the text starts in "observation" mode. A
+    second person (or its author, when a superuser) activates it as for every
+    rule text, and the activation keeps the mode, so the rule still decides no
+    call. A new text in mode "active", activated in turn, makes the rule decide.
 
     Args:
         person: The person who presses the button, and the author of the text.
