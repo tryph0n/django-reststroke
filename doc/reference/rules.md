@@ -65,7 +65,7 @@ The rule admin refuses a text that breaks one of these constraints, with a messa
 | Effect | "Accept" with "ends with", "at most" or "at least", and "accept" on a tool marked {term}`"sends data out"` |
 | Sensitivity level | A level above 0 on a rule that is not "ask" |
 | Approvals needed | 0, and a number above 1 on a rule that is not "ask" |
-| Daily budget | A budget on a rule that is not "accept" |
+| {term}`Daily budget <daily budget>` | A budget on a rule that is not "accept" |
 | End date | An end date before the start date |
 
 The start date and the end date are days of the time zone of the project (`TIME_ZONE`), both included.
@@ -79,7 +79,7 @@ A person makes a personal rule with the box "Do not ask me again for this tool",
 | Person covered | Set once, when the rule is made. The rule decides the calls of that {term}`requester` only; the calls of everyone else ignore it |
 | Text | The effect "accept", no argument, no {term}`daily budget` and no level; the rule admin refuses a text that changes them |
 | Author | The person. A second person activates it, as any rule text; until then, the calls of the person wait |
-| Calls that it leaves waiting | As any "accept" rule: a tool marked "sends data out" or a {term}`tool to review`, a call that needs several approvals, a call above the rights, and a call from an agent whose tool list lacks the tool |
+| Calls that it leaves waiting | The same calls as any "accept" rule ([Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights)) |
 | When the box is offered | The person is the requester within their rights and may decide their own call. The tool does not send data out, and the call needs one approval |
 | A second request | It makes no second rule: it gives back the rule of that person and tool with that text, waiting or in force |
 

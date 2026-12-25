@@ -4,7 +4,7 @@ The words of this site and of the README, in alphabetical order, each with a sho
 
 ```{glossary}
 above the rights
-  A call whose requester has no right to call its tool, marked "Above the rights of the requester" in the inbox. Another person decides it; see [The rights](../how-to/add-a-tool.md#6-give-the-rights).
+  A call whose requester has no right to call its tool, marked "Above the rights of the requester" in the inbox. Only another person may decide it; see [The rights](../how-to/add-a-tool.md#6-give-the-rights).
 
 agent
 agent program
@@ -197,7 +197,7 @@ tool to review
   A tool whose definition is new or changed since its last review; no "accept" rule applies to it; see [Review the tool](../how-to/add-a-tool.md#5-review-the-tool).
 
 two-person activation
-  A second person activates each new rule text before it acts; see [Two-person activation](../explanation/how-it-works.md#two-person-activation-append-only-audit).
+  A second person activates each new rule text before it acts, or a superuser activates their own text; see [Two-person activation](../explanation/how-it-works.md#two-person-activation-append-only-audit).
 
 waiting text
   A new text of a rule, which decides no call until a second person activates it; see [Rule activation](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person).

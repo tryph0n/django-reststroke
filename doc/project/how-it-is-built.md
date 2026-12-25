@@ -86,7 +86,7 @@ The workflow "PR" ([`.github/workflows/pr.yml`](https://github.com/tryph0n/djang
 
 ## Before a release
 
-A person starts the workflow "Newest versions" ([`.github/workflows/newest.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/newest.yml)) on the branch of the release pull request. It installs the newest versions that the bounds of `pyproject.toml` allow, as a host does, not those of `uv.lock`: `uv sync --upgrade --all-extras --group example`. The release waits until both of its jobs pass ([section 9 of the developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#9-publish-a-version), step 2).
+A person starts the workflow "Newest versions" ([`.github/workflows/newest.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/newest.yml)) on the branch of the release pull request. It installs the newest versions that the bounds of `pyproject.toml` allow, as a host does, not those of `uv.lock`: `uv sync --upgrade --all-extras --group example`. The release waits until both of its cells (Python 3.12 and 3.15) pass ([section 9 of the developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#9-publish-a-version), step 2).
 
 It runs on Python 3.12 and 3.15, with PostgreSQL 16, and lists the installed versions in the run summary. Then it runs the checks and the tests of a Test cell, but not the second run of the rule tests.
 

@@ -19,7 +19,7 @@ This page lists what reststroke does not protect: read it before you use reststr
 
 ### Rubber-stamp approval
 
-**Risk.** A {term}`person who decides <person who decides>` can accept every call without reading it. On a call {term}`above the rights` of the requester, the rights of that person become the limit, and a trapped {term}`agent` can aim there.
+**Risk.** A {term}`person who decides <person who decides>` can accept every call without reading it. On a call {term}`above the rights` of the {term}`requester`, the rights of that person become the limit, and a trapped {term}`agent` can aim there.
 
 **reststroke.** The {term}`decision view` shows [what the person needs to decide](../how-to/decide-calls-in-the-inbox.md#2-read-the-call) and marks a call above the rights. [`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit) bounds these calls for each requester and day.
 
@@ -466,3 +466,9 @@ A chat that talks to people falls under [article 50](https://artificialintellige
 - [AI Act, article 26](https://artificialintelligenceact.eu/article/26/)
 - [AI Act, article 50](https://artificialintelligenceact.eu/article/50/)
 - [Regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj)
+
+## See also
+
+- [How it works](how-it-works.md): the checks of a call, and who may decide it.
+- [Rules](../reference/rules.md): what a rule compares, and how it reads a number.
+- [Gate interface](../reference/gate-interface.md): the answers and the codes that the agent gets.
