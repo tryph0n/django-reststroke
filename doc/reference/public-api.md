@@ -231,7 +231,7 @@ Each code of a kind of event, with its line and its attributes. The attributes a
 | `key_refused` | reststroke refused the agent key. | none |
 | `key_agent_disabled` | The agent of the key is disabled. | none |
 | `key_ended` | The key of the agent is past its end date. | none |
-| `key_no_answer` | reststroke gave no answer to the check of the agent key. When the exchange failed, a `no_usable_answer` line just before it gives its `error_type`. | none |
+| `key_no_answer` | reststroke gave no answer to the check of the agent key. The `no_usable_answer` line just before it gives the `http_status` and the `code` of an answer that is not usable, or the `error_type` of an exchange that failed. | none |
 | `no_usable_answer` | reststroke gave no usable answer. | `call_id`, `http_status`, `code` (of an answer) or `error_type` (the exchange failed) |
 | `unknown_requester` | reststroke refused the call: unknown requester. | `call_id` |
 | `tool_report_notice_failed` | reststroke did not take the notice of a refused tool report. | `server`, `http_status`, `error_type` |

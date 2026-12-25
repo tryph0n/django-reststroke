@@ -26,13 +26,15 @@ def tool_names(answer):
     return {tool["name"] for tool in answer.json()["result"]["tools"]}
 
 
-def test_the_scheme_of_the_header_is_read_in_any_case(stub, docs, web):
+def test_the_scheme_of_the_header_is_read_in_any_case(stub, docs, web, caplog):
     config = make_config(stub.url, docs, web)
 
-    answer = list_tools(config, {"Authorization": f"bearer {KEY}"})
+    with caplog.at_level(logging.WARNING):
+        answer = list_tools(config, {"Authorization": f"bearer {KEY}"})
 
     assert answer.status_code == 200
     assert "docs_search" in tool_names(answer)
+    assert logged_fields(caplog, "no_usable_answer") == []
     (check,) = stub.requests
     assert (check["method"], check["path"]) == ("POST", "/reststroke/agents/check/")
     assert check["body"] == {"agent_key": KEY}
@@ -82,6 +84,7 @@ def test_an_unknown_key_gets_401(stub, docs, web, caplog):
     assert answer.json() == {"error": "unauthorized"}
     assert "refused the agent key" in caplog.text
     assert logged_fields(caplog, "key_refused") == [{"reststroke_event": "key_refused"}]
+    assert logged_fields(caplog, "no_usable_answer") == []
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
     assert not stub.reports
@@ -111,24 +114,50 @@ def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
     ]
     assert logged in caplog.text
     assert logged_fields(caplog, event) == [{"reststroke_event": event}]
+    assert logged_fields(caplog, "no_usable_answer") == []
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
     assert not stub.reports
 
 
 @pytest.mark.parametrize(
-    ("status", "body", "delay"),
+    ("status", "body", "delay", "usable"),
     [
-        (200, {"answer": "yes"}, 1.0),
-        (500, {}, 0),
-        (401, {"error": "unknown_gate"}, 0),
-        (400, {"error": "invalid_json"}, 0),
-        (400, {"error": "unknown_agent"}, 0),
-        (422, {"error": "invalid_field"}, 0),
-        (200, {"answer": "pending"}, 0),
-        (200, {"answer": "no", "reason": "other"}, 0),
-        (200, ["yes"], 0),
-        (200, b"not json", 0),
+        (200, {"answer": "yes"}, 1.0, None),
+        (500, {}, 0, {"http_status": 500}),
+        (
+            401,
+            {"error": "unknown_gate"},
+            0,
+            {"http_status": 401, "code": "unknown_gate"},
+        ),
+        (
+            400,
+            {"error": "invalid_json"},
+            0,
+            {"http_status": 400, "code": "invalid_json"},
+        ),
+        (
+            400,
+            {"error": "unknown_agent"},
+            0,
+            {"http_status": 400, "code": "unknown_agent"},
+        ),
+        (
+            422,
+            {"error": "invalid_field"},
+            0,
+            {"http_status": 422, "code": "invalid_field"},
+        ),
+        (200, {"answer": "pending"}, 0, {"http_status": 200, "code": "bad_answer"}),
+        (
+            200,
+            {"answer": "no", "reason": "other"},
+            0,
+            {"http_status": 200, "code": "bad_answer"},
+        ),
+        (200, ["yes"], 0, {"http_status": 200, "code": "not_an_object"}),
+        (200, b"not json", 0, {"http_status": 200, "code": "invalid_json"}),
     ],
     ids=[
         "after the time limit",
@@ -144,7 +173,7 @@ def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
     ],
 )
 def test_no_usable_answer_from_reststroke_gets_503_and_reaches_no_session(
-    stub, docs, web, caplog, status, body, delay
+    stub, docs, web, caplog, status, body, delay, usable
 ):
     stub.set_route(*CHECK, status, body, delay=delay)
     config = make_config(stub.url, docs, web, time_limit=0.3)
@@ -159,6 +188,15 @@ def test_no_usable_answer_from_reststroke_gets_503_and_reaches_no_session(
     assert logged_fields(caplog, "key_no_answer") == [
         {"reststroke_event": "key_no_answer"}
     ]
+    (line,) = logged_fields(caplog, "no_usable_answer")
+    line.pop("reststroke_event")
+    if usable is None:
+        assert "reststroke_http_status" not in line
+        assert line.keys() == {"reststroke_error_type"}
+    else:
+        assert line == {f"reststroke_{name}": value for name, value in usable.items()}
+    events = [getattr(r, "reststroke_event", None) for r in caplog.records]
+    assert events.index("no_usable_answer") < events.index("key_no_answer")
     assert KEY not in caplog.text
     assert not docs.methods + web.methods
     assert not stub.reports

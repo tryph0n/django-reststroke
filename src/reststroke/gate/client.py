@@ -449,15 +449,19 @@ KEY_NO_ANSWER = "no_answer"
 def _key_verdict(response: httpx2.Response) -> str:
     """Return the verdict of the answer of reststroke to a key check (#356).
 
-    Only the documented answers count; any other answer is ``KEY_NO_ANSWER``.
+    Only the documented answers count; any other answer is ``KEY_NO_ANSWER``,
+    and a ``no_usable_answer`` line gives its status and its code first.
     """
+    status = response.status_code
     try:
         body = response.json()
     except (ValueError, RecursionError):
+        _refusal(status, "invalid_json")
         return KEY_NO_ANSWER
     if not isinstance(body, dict):
+        _refusal(status, "not_an_object")
         return KEY_NO_ANSWER
-    if response.status_code == 200:
+    if status == 200:
         if body.get("answer") == "yes":
             return KEY_ACTIVE
         if body.get("answer") == "no":
@@ -465,8 +469,12 @@ def _key_verdict(response: httpx2.Response) -> str:
                 return KEY_DISABLED
             if body.get("reason") == AGENT_KEY_ENDED:
                 return KEY_ENDED
-    if response.status_code == 403 and body.get("error") == UNKNOWN_AGENT:
+        _refusal(status, "bad_answer")
+        return KEY_NO_ANSWER
+    code = body.get("error")
+    if status == 403 and code == UNKNOWN_AGENT:
         return KEY_UNKNOWN
+    _refusal(status, code if isinstance(code, str) else "")
     return KEY_NO_ANSWER
 
 
