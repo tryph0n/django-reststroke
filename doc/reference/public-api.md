@@ -24,7 +24,7 @@ Each setting on the [Settings](settings.md) page is public.
 
 ## Python names
 
-The names below are public, in seven groups. Each name opens its docstring, which gives its arguments and its cases.
+The names below are public, in seven groups. Each linked name opens its docstring, which gives its arguments and its cases.
 
 ### The admin and the agent lists
 

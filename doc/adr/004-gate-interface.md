@@ -456,7 +456,7 @@ The steps: [The arrival in reststroke](../reference/gate-behaviour.md#the-arriva
 - A call that names a record that its requester cannot see is refused at entry ([`RESTSTROKE_TARGET_VISIBILITY`](../reference/settings.md#reststroke_target_visibility)).
 - A call to a tool outside the {term}`tool list <tool list of an agent>` of its agent waits, with `agent_without_right`. The forward does not check this again: to stop an agent at once, disable it.
 - A waiting call gets the deadline of [`RESTSTROKE_DEADLINE_SECONDS`](../reference/settings.md#reststroke_deadline_seconds), and `expire_calls` expires it after that. The expiry never changes an accepted call.
-- A waiting call gets one reminder ([`RESTSTROKE_REMINDER_SECONDS`](../reference/settings.md#reststroke_reminder_seconds)), whose mark is not in the fingerprint, so a later acceptance keeps the fingerprint that the person saw.
+- A waiting call gets at most one reminder ([`RESTSTROKE_REMINDER_SECONDS`](../reference/settings.md#reststroke_reminder_seconds)), whose mark is not in the fingerprint, so a later acceptance keeps the fingerprint that the person saw.
 - reststroke stays the authority on the deadline: a gate clock that is behind accepts a handle longer, and one that is ahead refuses it sooner.
 - A call that a person accepts, and whose agent comes back after its deadline, never runs and stays accepted ([Security model](../explanation/security-model.md#scheduled-command)).
 - A new agent cannot call until its program has its key, and a new key stops the old one at once.
