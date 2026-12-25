@@ -95,7 +95,7 @@ The steps: [The checks of each HTTP request](../reference/gate-behaviour.md#the-
 
 ### When an agent key or a list changes
 
-A disable, a new key, the end of a key and a requester who leaves the list refuse the {term}`open calls <open call>` of the agent for good. A change that writes several entries of the list refuses once, at its end.
+A disable, a new key, an ended key and a requester who leaves the list refuse the {term}`open calls <open call>` of the agent for good. A change that writes several entries of the list refuses once, at its end.
 
 Why:
 
@@ -104,7 +104,7 @@ Why:
 - One refusal at the end: a form writes the fields one after the other, and `set()` removes before it adds. A refusal at each removal would refuse a requester whom the save only moves.
 - `requester_left_list` gives `not_allowed` while the list does not name the requester, so a key learns no state of an account.
 - A call {term}`above the rights` locks the requester before the agent. The page of a user saves the user row, then removes a group, which locks the agents.
-- The passes of `expire_calls` lock no agent row and never wait for a person row while they hold a call. A call whose requester row a rename holds waits for the next pass. This {term}`fails closed <fail closed>`: a pending call past its deadline can still be refused, not accepted.
+- The passes of `expire_calls` lock no agent row and never wait for a person row while they hold a call. A call whose requester row a rename or another change of a unique field holds waits for the next pass. This {term}`fails closed <fail closed>`: a pending call past its deadline can still be refused, not accepted.
 
 The steps, the locks and the limits: [The changes of an agent and its list](../reference/gate-behaviour.md#the-changes-of-an-agent-and-its-list).
 

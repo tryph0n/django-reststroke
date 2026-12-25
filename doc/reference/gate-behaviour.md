@@ -159,7 +159,7 @@ On the later answer "yes", the gate checks the content that reststroke gives aga
 
 | Order | Check | When it fails, the agent gets | Log line |
 | --- | --- | --- | --- |
-| 1 | reststroke gives a usable content: a server, a tool and a requester that are not empty, and arguments that are an object. | "pending" with the same handle | `WARNING` with `code=bad_content` |
+| 1 | reststroke gives a usable content: a server, a tool and a requester that are texts and not empty, and arguments that are an object. | "pending" with the same handle | `WARNING` with `code=bad_content` |
 | 2 | Its digest is the content digest of the handle. | `call_changed` | `WARNING` with `code=call_changed` |
 | 3 | The config of the gate still names the tool server of the call. | `no_answer` | `WARNING` with `code=unknown_server` |
 | 4 | The deadline has not passed during these checks. | `call_expired` | None |
