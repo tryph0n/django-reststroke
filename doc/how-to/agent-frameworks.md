@@ -1,13 +1,13 @@
 # Connect an agent framework to the gate
 
-An agent program sends each call through the {term}`gate` with the fields of [step 9 of "Run the gate and add an agent"](gate-and-agent.md#9-set-up-the-agent-program) in the `_meta` of the call, and comes back with `reststroke-answer` while a person has not decided. This page gives one short recipe for each of two stacks. Each recipe is a file of `examples/agent_stacks/` that a test runs against a real gate and a live reststroke (`tests/test_agent_stacks.py`): the stored call holds the requester and the references of the `_meta`, and after an acceptance the agent gets the result of the tool.
+An agent program sends each call through the {term}`gate` with the fields of [step 9 of "Run the gate and add an agent"](gate-and-agent.md#9-set-up-the-agent-program) in the `_meta` of the call, and comes back with `reststroke-answer` while a person has not decided. This page gives one short recipe for each of three stacks. Each recipe is a file of `examples/agent_stacks/` that a test runs against a real gate and a live reststroke (`tests/test_agent_stacks.py`): the stored call holds the requester and the references of the `_meta`, and after an acceptance the agent gets the result of the tool.
 
 The model runs at its provider. The agent program and the gate run in their own processes, outside Django, which holds the calls and the decisions.
 
 ## Before you start
 
 - Steps 1 to 7 of [Run the gate and add an agent](gate-and-agent.md): the gate, an agent with its {term}`agent key`, and its {term}`requesters <requester>`.
-- `django-reststroke[gate]` in the environment of the agent program, and the framework of the recipe (`fastmcp` comes with the extra `gate`; the SDK is the package `openai-agents`, 0.30 or later).
+- `django-reststroke[gate]` in the environment of the agent program, and the framework of the recipe (`fastmcp` comes with the extra `gate`; the SDK is the package `openai-agents`, 0.30 or later; Pydantic AI is `pydantic-ai-slim`, 2.68 or later).
 
 ## The FastMCP client
 
@@ -30,6 +30,17 @@ The model runs at its provider. The agent program and the gate run in their own 
 The SDK waits 5 seconds for an answer by default. An answer of the gate waits for reststroke and, on `yes`, for the tool. Set a `tool_time_limit` for each tool server in the gate ([The time limits](../reference/gate-config.md#the-time-limits)), and give `client_session_timeout_seconds` more than four times the `time_limit` of the gate plus its `tool_time_limit` and the 5 seconds that FastMCP waits to close a session (`read_timeout` in the recipe). The SDK lists the tools at each turn, so the gate already has the called tool, and the answer makes one operation toward the tool server: the call. A client that calls with no list before it can make more, each with its own limit and its own close ([`tool_time_limit`](../reference/gate-config.md#tool_time_limit)). With the default, a slower answer ends as a timeout for the agent.
 
 In the SDK, the model does the come-back: when the answer says `pending`, it calls `reststroke-answer` with the handle. The recipe runs with a scripted model, `examples/agent_stacks/openai_agents_run.py`, that does it each 0.1 second. Each come-back is one turn of the model and counts in the `max_turns` of `Runner.run`, 10 by default: a run whose call waits longer ends with `MaxTurnsExceeded`. The recipe run sets `max_turns=300`.
+
+## Pydantic AI
+
+An `MCPToolset` takes the agent key as bearer token (`auth`), and its `process_tool_call` hook ([Tool call customization](https://pydantic.dev/docs/ai/mcp/client/#tool-call-customization)) calls `call_tool(name, tool_args, metadata=...)`: `metadata` is the `_meta` of the request. The hook gives the `reststroke-answer` tool the agent key alone. The imports and the `RunInfo` of the run dependencies are in `examples/agent_stacks/pydantic_ai_recipe.py`.
+
+```{literalinclude} ../../examples/agent_stacks/pydantic_ai_recipe.py
+:language: python
+:pyobject: build_gate_toolset
+```
+
+The gate gives `no` and `pending` as tool errors. With the default `tool_error_behavior='retry'` of `MCPToolset`, the model gets each of them as an error to correct, and each one counts in the retries of the tool: a call that waits for a few polls ends the run with `UnexpectedModelBehavior` ("exceeded max retries count"). The recipe sets `'failed'`: the model gets the answer as a failed result, reads `pending` and its handle, and calls `reststroke-answer`. The recipe runs with a scripted model, `examples/agent_stacks/pydantic_ai_run.py`, that comes back each 0.1 second.
 
 ## A stack whose client sends no `_meta`
 
