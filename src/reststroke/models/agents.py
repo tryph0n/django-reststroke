@@ -149,9 +149,9 @@ class Agent(models.Model):
             if not self.is_active and (fields is None or "is_active" in fields):
                 code = AGENT_DISABLED
             if code is not None:
-                self._refuse_open_calls(code)
+                self.refuse_open_calls(code)
 
-    def _refuse_open_calls(
+    def refuse_open_calls(
         self, code: str, requester_ids: Iterable[Any] | None = None
     ) -> None:
         """Refuse each pending or accepted call of the agent, with one audit entry each.
