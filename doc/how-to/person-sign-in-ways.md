@@ -186,7 +186,7 @@ class SignInAdminConfig(AdminConfig):
     default_site = "myproject.admin.SignInAdminSite"
 ```
 
-In `INSTALLED_APPS`, replace `"django.contrib.admin"` with `"myproject.apps.SignInAdminConfig"`[^default-site]. A session of another way then gets the admin login on each admin page, also with `secure_admin_login` of step 5.
+In `INSTALLED_APPS`, replace `"django.contrib.admin"` with `"myproject.apps.SignInAdminConfig"`[^default-site]. A session of another way then gets the admin login on each admin page except the accept and refuse pages of a call (below), also with `secure_admin_login` of step 5.
 
 With the recipe, a decision POST in the admin from a session of another way gets the 403 page and the audit entry that it gets without the recipe, in the same cases. A GET of the accept page or the refuse page gets the 403 page and writes no entry. Each other refused admin page gets the admin login, a redirect that Django does not log, and writes no entry. The admin shows that session no sign-out button, and its logout page does not sign it out: use the `logout` route of step 5.
 
