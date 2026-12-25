@@ -5,7 +5,7 @@ This page gives the routes that a gate calls, the shape of each request and answ
 ## Transport
 
 - HTTP with JSON bodies, `Content-Type: application/json` both ways. Each `POST` route answers `unsupported_media_type` to another media type, before it reads the body.
-- The package gives `reststroke.urls`, with `app_name = "reststroke"`. The host includes it at a prefix that it chooses (`reststroke/` in [Install in your project](../getting-started/install.md#3-include-the-urls)). The paths below are relative to this prefix, and `<id>` is the `call` of the answer of the arrival.
+- The package gives `reststroke.urls`, with `app_name = "reststroke"`. The host includes it at a prefix that it chooses (`reststroke/` in [Install in your project](../getting-started/install.md#include-the-urls)). The paths below are relative to this prefix, and `<id>` is the `call` of the answer of the arrival.
 - Each request carries the key of the gate: `Authorization: Bearer <key>`. A request without the key of a known gate gets `unknown_gate`, with the header `WWW-Authenticate: Bearer realm="reststroke"` ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)).
 - Django gives the other errors to a known gate, with no JSON body: 405 for a method that the route does not take, 400 for a body above `DATA_UPLOAD_MAX_MEMORY_SIZE`, and 500 for a failure.
 

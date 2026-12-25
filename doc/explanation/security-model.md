@@ -334,7 +334,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 ### Scheduled command
 
-**Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute), and a waiting call gets no reminder. The open calls of an ended agent key also stay open to a decision.
+**Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#expire-calls-and-send-reminders-every-minute), and a waiting call gets no reminder. The open calls of an ended agent key also stay open to a decision.
 
 **reststroke.** The deadline still holds, so the gate answers `call_expired`. An accepted call whose agent comes back after the deadline is not forwarded and keeps "accepted", with no signal `call_refused`. So a person sees "accepted" for a call that never ran.
 

@@ -26,7 +26,7 @@ The hash of the key of each gate that may call reststroke: the SHA-256 hash of t
 
 ## `RESTSTROKE_DEADLINE_SECONDS`
 
-How long a call that waits for a person waits: its deadline is its arrival time plus this number of seconds. The value is an integer from 0 to ten years (315360000 seconds), because the deadline is a date; a boolean, a float, a text, a negative number or a larger one stops the start. After the deadline the call can only be refused, and `expire_calls` moves it to "expired" ([Install in your project](../getting-started/install.md), step 6).
+How long a call that waits for a person waits: its deadline is its arrival time plus this number of seconds. The value is an integer from 0 to ten years (315360000 seconds), because the deadline is a date; a boolean, a float, a text, a negative number or a larger one stops the start. After the deadline the call can only be refused, and `expire_calls` moves it to "expired" ([Install in your project](../getting-started/install.md#expire-calls-and-send-reminders-every-minute)).
 
 ## `RESTSTROKE_OUTCOME_SECONDS`
 
