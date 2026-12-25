@@ -110,7 +110,7 @@ origin reference
   The reference, of 1 to 255 characters, that finds the request again in the AI tool that sent the call; the audit keeps it; see [The arrival](gate-interface.md#the-arrival).
 
 outcome
-  What a forwarded call did, as the gate reports it: `succeeded`, `failed`, or "unknown" with no report in time; see [The outcome](../adr/004-gate-interface.md#the-outcome).
+  What a forwarded call did, as the gate reports it: `succeeded`, `failed`, or "unknown" with no report in time; see [The outcome](gate-behaviour.md#the-outcome).
 
 outcome "unknown"
   The outcome of a forwarded call with no report from the gate in time. The call may have run or not, and is not sent again; see [The exact call](../explanation/how-it-works.md#the-exact-call-at-most-once).
@@ -134,7 +134,7 @@ purge
   The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/personal-data.md#remove-the-old-audit-records).
 
 reason code
-  The short, stable word in an audit entry that says why a call got its status, such as `refused_by_rule`; see [Reason codes](reason-codes.md).
+  The short, stable word in an audit entry that says why a call got its status, such as `deadline_passed`; see [Reason codes](reason-codes.md).
 
 requester
   The user of your Django project in whose name the agent makes a call; see [How it works](../explanation/how-it-works.md#human-in-the-loop-approval).
@@ -203,7 +203,7 @@ tool list of an agent
   The tools that an agent may call; an "accept" rule passes no call to a tool outside it; see [The rights](../how-to/add-a-tool.md#6-give-the-rights).
 
 tool report
-  The request with which the gate gives reststroke the tool definitions of a tool server at each `tools/list`. A new or changed one puts the tool "to review"; see [The tool report](gate-interface.md#the-tool-report).
+  The request with which the gate gives reststroke the tool definitions of a tool server at each `tools/list`. A new or changed one puts the tool "to review"; see [The tool report](gate-behaviour.md#the-tool-report).
 
 tool server
   The server behind the gate that holds the tools and gets the tool key in each request; see [Gate config](../how-to/gate-and-agent.md#3-write-the-config-file-of-the-gate).
