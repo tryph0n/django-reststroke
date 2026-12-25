@@ -65,7 +65,8 @@ class RuleText(models.Model):
     that it covers can be decided only by a person whose right reaches that
     level. Level 0, the default, asks nothing more. Only an "ask" rule has a
     level above 0, because only "ask" leaves the call to a person; so no
-    personal rule has one. An "ask" rule may also have a number of approvals, a whole number of at least 1: the calls that it covers need the
+    personal rule has one. An "ask" rule may also have a number of approvals,
+    a whole number of at least 1: the calls that it covers need the
     acceptance of that number of distinct persons. 1, the default, asks nothing
     more, and only an "ask" rule has a higher number, for the same reason.
     The foreign key names the model by its class, not by a string: Django
