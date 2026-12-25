@@ -101,7 +101,7 @@ Why:
 - One refusal at the end: a form writes the fields one after the other, and `set()` removes before it adds. A refusal at each removal would refuse a requester whom the save only moves.
 - `requester_left_list` gives `not_allowed` while the list does not name the requester, so a key learns no state of an account.
 - A call {term}`above the rights` locks the requester before the agent. The page of a user saves the user row, then removes a group, which locks the agents.
-- The passes of `expire_calls` skip a locked requester row and lock no agent row. So they never wait for a person row while they hold a call.
+- The passes of `expire_calls` skip a call whose requester row is locked, and lock no agent row. So they never wait for a person row while they hold a call.
 - A skipped call waits for the next pass. This {term}`fails closed <fail closed>`: a pending call past its deadline can still be refused, not accepted.
 
 The steps, the locks and the limits: [The changes of an agent and its list](../reference/gate-behaviour.md#the-changes-of-an-agent-and-its-list).
@@ -230,7 +230,7 @@ Why:
 - At the arrival, no person has decided yet, so the gate refuses. At the come back, the call may be accepted, and the forward still gives "yes" to one request only.
 - A known code for each reason, so that the gate can log it.
 - 422 for the content codes (section 15.5.21), and 403 for `unknown_agent` (section 15.5.4), because the gate key in the header is valid.
-- The signal `request_refused` is its own, so a receiver of refused calls never gets a request that stored nothing.
+- The signal `request_refused` is its own, so a receiver of refused calls never gets a request that stored nothing. Both signals go after the commit, so they take no lock.
 
 The codes: [Errors](../reference/gate-interface.md#errors). The signals: [Signals](../reference/public-api.md#signals).
 
@@ -321,7 +321,7 @@ Why:
 
 - Only the gate sees the answer of the tool, and its `isError`.
 - A forward with no result reports nothing, because the gate cannot tell whether the call ran.
-- A result that is not final reports nothing, because a client library may send the call again after `input_required`. On a 2025-11-25 link, MCP has no result type, so an answer with another `resultType` counts as final.
+- A result that is not final gives `forward_failed` and no report, because a client library may send the call again after `input_required`. On a 2025-11-25 link, MCP has no result type, so an answer with another `resultType` counts as final: the tool server got the call once.
 - The gate follows no redirect of a tool server, because the library would send the body of the call again.
 - No check of the output schema: the agent cannot check the result at the come back, so a check would make one result differ by path.
 - A report outside its limits gets 409 (RFC 9110, section 15.5.10), with the same code in each case. So the route tells no fact of a call.
