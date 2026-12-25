@@ -384,7 +384,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **Risk.** The gate makes no OpenTelemetry span and passes no trace context to a tool server, so a trace of the agent stops at the gate.
 
-**reststroke.** It [turns off the telemetry of FastMCP](../adr/004-gate-interface.md#the-forward) in the gate, which would pass the trace context of the agent on.
+**reststroke.** It [turns off the telemetry of FastMCP](../reference/gate-behaviour.md#the-settings-of-fastmcp) in the gate, which would pass the trace context of the agent on.
 
 **Host.** It follows a call through the [logs of the gate](../how-to/send-the-logs.md#2-set-the-logs-of-the-gate).
 

@@ -68,7 +68,7 @@ On "pending", the gate seals a handle for the call ([The handle](#the-handle)). 
 
 A deadline that is absent, not a text, not ISO 8601 or with no UTC offset gives `no_answer` and the log code `bad_deadline`. A deadline that has passed gives `call_expired`.
 
-A call that no handle can hold gives `no_answer` and a `WARNING` line with `code=bad_call`: a call id must have 1 to 32 bytes and no U+0000. In these three cases, the gate makes no handle.
+A call that no handle can hold gives `no_answer` and a `WARNING` line with `code=bad_call`. A handle holds a call id of 1 to 32 bytes with no U+0000, and a deadline on or before 9999-12-31 in UTC. In these three cases, the gate makes no handle.
 
 :::{dropdown} Where in the code
 - The order of the HTTP checks: `host_check_options()` in `reststroke.gate.server`, then `http_middleware()` in `reststroke.gate.agent_key`. In sign-in mode, the token check of `sign_in_provider()` in `reststroke.gate.sign_in` runs after the revision.
@@ -133,7 +133,7 @@ A failure is no answer, an error, a late answer, or an answer that the gate cann
 
 ### The handle
 
-The gate seals the handle with AES-256-GCM-SIV under the {term}`handle secret`, with a random nonce of 12 bytes. A handle is 178 characters of base64url, whatever the call, and two handles of the same values differ.
+The gate seals the handle with AES-256-GCM-SIV under the {term}`handle secret`, with a random nonce of 12 bytes. A handle is 178 characters of base64url, whatever the call, and two handles of the same values differ. Without the secret, a handle shows none of its values.
 
 A handle with a changed character, or sealed with another secret, does not open. The gate does not start when the installed OpenSSL has no AES-GCM-SIV: `gate not started: the installed OpenSSL has no AES-GCM-SIV`.
 
@@ -159,7 +159,7 @@ On the later answer "yes", the gate checks the content that reststroke gives aga
 
 | Order | Check | When it fails, the agent gets | Log line |
 | --- | --- | --- | --- |
-| 1 | reststroke gives a usable content: server, tool, arguments and requester. | "pending" with the same handle | `WARNING` with `code=bad_content` |
+| 1 | reststroke gives a usable content: a server, a tool and a requester that are not empty, and arguments that are an object. | "pending" with the same handle | `WARNING` with `code=bad_content` |
 | 2 | Its digest is the content digest of the handle. | `call_changed` | `WARNING` with `code=call_changed` |
 | 3 | The config of the gate still names the tool server of the call. | `no_answer` | `WARNING` with `code=unknown_server` |
 | 4 | The deadline has not passed during these checks. | `call_expired` | None |
@@ -169,6 +169,10 @@ On the later answer "yes", the gate checks the content that reststroke gives aga
 | 8 | The tool server gives a result. | `forward_failed` | `WARNING` with the type of the fault |
 
 Past the deadline, "pending" becomes `call_expired`. A call that fails steps 1 to 4 stays accepted in reststroke.
+
+The content digest covers the server, the tool, the arguments and the requester in the canonical form of the fingerprint ([ADR-003](../adr/003-crossroads-storage.md#decision)). So arguments that PostgreSQL gives back in another form match at step 2.
+
+The tool server gets the arguments in their stored form, the form that the person saw. It equals what the agent sent under the canonical form, not byte for byte.
 
 After step 5, reststroke holds the call as forwarded, so a failure of steps 6 to 8 gives it the outcome "unknown" later. The forward gives "yes" to one request only, so the call reaches its tool {term}`at most once`.
 
@@ -233,6 +237,8 @@ The gate sends a forwarded call to its tool server at the arrival, through the p
 | `io.modelcontextprotocol/protocolVersion`, `clientInfo`, `clientCapabilities` and `logLevel` | On a 2026-07-28 link only: the keys of the link. `clientCapabilities` is `{}`, and `logLevel` is `debug`. |
 | `fastmcp` | At the arrival only: the highest version of the tool in the last list of the proxy. |
 
+On the come back, the gate sends no `fastmcp` key, so a FastMCP tool server runs the highest version of the tool.
+
 No value of the agent passes: no other key of its `_meta`, no trace context and no HTTP header. The link declares no sampling, elicitation or roots, so a tool server cannot ask the agent.
 
 The link follows no redirect, and it sends the call once, with no input response. The progress of the tool reaches the agent on both paths, and its log messages and change notices stop at the gate.
@@ -252,7 +258,7 @@ When the tool server answers, the gate reports the {term}`outcome` to reststroke
 
 The gate does not check a result against the output schema of the tool. A report that fails writes a `WARNING` line at the gate, and the agent still gets the result.
 
-reststroke stores the report only for a forwarded call with no outcome, before [`RESTSTROKE_OUTCOME_SECONDS`](settings.md#reststroke_outcome_seconds) after its forward. It writes one audit entry, from forwarded to forwarded, with `outcome_succeeded` or `outcome_failed` and the fingerprint of the forward.
+reststroke stores the report only for a forwarded call with no outcome, before [`RESTSTROKE_OUTCOME_SECONDS`](settings.md#reststroke_outcome_seconds) after its forward. It writes one audit entry, from forwarded to forwarded, with `outcome_succeeded` or `outcome_failed` and the fingerprint of the forward. An error while writing it cancels the outcome.
 
 A report outside these limits gets the error `outcome_not_open` ([Errors](gate-interface.md#errors)) and changes nothing. The {term}`scheduled job` [`expire_calls`](../how-to/scheduled-jobs.md#expire_calls) gives the outcome "unknown" to each forwarded call with no outcome after that delay ([The outcome of a forwarded call](reason-codes.md#the-outcome-of-a-forwarded-call)).
 
@@ -264,6 +270,8 @@ The result reaches the agent as the tool server sent it, the same on both paths.
 - the structured content, also a value that is not an object. Toward an agent of 2025-11-25, it goes under `result` when it or the output schema of the tool is not an object;
 - the error flag;
 - the `_meta`, without the keys of the link and the `serverInfo` of the tool server. The gate adds its own `serverInfo`.
+
+A tool error with no content reaches the agent with no content.
 
 ## The tool report
 
@@ -306,6 +314,8 @@ If the tool server is still closed, the agent gets `no_answer`, and reststroke g
 The FastMCP `Client` of an agent lists the tools after the result of a call, to read the output schemas, not before it. So a call by name can reach the gate with no list before it.
 
 A call to an open tool server sends no tool report. The come back does not read whether the tool server is open.
+
+When reststroke does not learn of a refused report, only the log of the gate names the tool server. Another gate on the same tool server learns of the change at its own next list.
 
 ## The changes of an agent and its list
 
@@ -368,7 +378,7 @@ A call for a requester outside the list takes no lock of its own on the row of t
 
 Each read of the list, `Agent.may_act_for()` and `Agent.list_names()`, is one statement. So under READ COMMITTED it sees one state of a list that one save changes.
 
-The two passes of `expire_calls` lock the calls (`FOR UPDATE OF` the call table, `SKIP LOCKED`). They then take `FOR KEY SHARE SKIP LOCKED` on the rows of the requesters, in pk order, and move only the calls whose row they got. They lock no agent row, and a call that they leave goes to the next pass.
+The two passes of `expire_calls` lock the calls (`FOR UPDATE`, `SKIP LOCKED`). They then take `FOR KEY SHARE SKIP LOCKED` on the rows of the requesters, in pk order, and move only the calls whose row they got. They lock no agent row, and a call that they leave goes to the next pass.
 
 ### Changes that skip the refusal
 
