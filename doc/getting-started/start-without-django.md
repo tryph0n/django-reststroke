@@ -2,7 +2,7 @@
 
 You run agents and tool servers but have no Django project. This page gives you a ready folder, `examples/minimal_host/`: with it you send one call, accept it in the {term}`inbox` and see its tool run, on one machine.
 
-Four processes run, each in its own terminal. The model runs at its provider and the {term}`agent program` and the {term}`gate` run outside Django. Django holds the calls and the decisions.
+Four processes run on your machine, each in its own terminal: Django, which holds the calls and the decisions, and outside Django the {term}`tool server`, the {term}`gate` and the {term}`agent program`. The agent program of the folder uses no model; with your own agent, the model runs at its provider.
 
 ## Quick start
 
@@ -45,7 +45,7 @@ You need Python 3.12 or later, Git, and Docker for PostgreSQL. Run the commands 
    (umask 077; python -c 'import secrets; print(secrets.token_urlsafe(32))' > tool.key)
    ```
 
-6. Start Django, the {term}`tool server` and the gate, each in its own terminal in the same folder with `.venv` active. Set `DJANGO_SECRET_KEY` again in the first one:
+6. Start Django, the {term}`tool server` and the gate, each in its own terminal in the same folder with `.venv` active. In the first one, run the `export` line of step 3 again:
 
    ```sh
    python manage.py runserver
