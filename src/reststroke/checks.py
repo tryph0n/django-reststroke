@@ -30,10 +30,10 @@ def check_installation(**kwargs: Any) -> list[CheckMessage]:
             Warning(
                 f"The default database is {vendor}, not PostgreSQL.",
                 hint=(
-                    "reststroke supports only PostgreSQL: on other databases "
-                    "select_for_update() may have no effect, so the locks that "
-                    "keep a call from being decided twice do not hold. Set "
-                    "DATABASES['default'] to a PostgreSQL database."
+                    "reststroke supports only PostgreSQL: some of its statements "
+                    "run only there. On other databases they fail (on SQLite, "
+                    "the arrival of each call). Set DATABASES['default'] to a "
+                    "PostgreSQL database."
                 ),
                 id="reststroke.W001",
             )
