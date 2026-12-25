@@ -2,7 +2,7 @@
 
 An agent written with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) sends its calls through the {term}`gate`, and waits for a person when a call needs a decision. This page runs the example `examples/langgraph_agent/` of the repository, then explains its code.
 
-The example needs no model key: a scripted model plays the four calls of an office agent. The program, not the model, waits for the calls that a person decides. The CI runs the tool server and the agent of step 2 against a real gate and reststroke (`tests/test_langgraph_example.py`).
+The example needs no model key: a scripted model plays the four calls of an office agent. The program, not the model, waits for the calls that a person decides. The CI runs the {term}`tool server` and the agent of step 2 against a real gate and reststroke (`tests/test_langgraph_example.py`).
 
 ## Before you start
 
@@ -25,7 +25,7 @@ In your own project, add `langgraph`, `langchain-core` and `django-reststroke[ga
 
 ## 2. Run the agent
 
-The four tools of the example are in a small {term}`tool server`, `examples/langgraph_agent/tool_server.py`. It lists the documents of a team, reads one, accepts an email (it sends nothing) and creates a task, which stays in its memory. Add it to the project and the gate of [Run the gate and add an agent](gate-and-agent.md), then run the agent:
+The four tools of the example are in a small tool server, `examples/langgraph_agent/tool_server.py`. It lists the documents of a team, reads one, accepts an email (it sends nothing) and creates a task, which stays in its memory. Add it to the project and the gate of [Run the gate and add an agent](gate-and-agent.md), then run the agent:
 
 ### Start the tool server and the agent
 
@@ -108,7 +108,7 @@ The four tools of the example are in a small {term}`tool server`, `examples/lang
 
 Each call comes to the inbox after the decision on the one before. When the requester has no right on the tools, each call is {term}`above the rights`. Only another person may decide it ([Add a tool](add-a-tool.md), step 6).
 
-To make only the last two calls wait, give the first two tools an "accept" rule ([Add a tool](add-a-tool.md), steps 4 to 7). The rule needs the steps before it: no mark "sends data out", a review, and a right of the agent and of the requester.
+To make only the last two calls wait, give the first two tools an "accept" rule ([Add a tool](add-a-tool.md), steps 4 to 7). The rule needs the steps before it: no mark {term}`"sends data out"`, a review, and a right of the agent and of the requester.
 
 The program logs each request of its HTTP client during the run, and the final answer of each tool at the end:
 
@@ -119,7 +119,7 @@ office_send_email: {"answer": "no", "reason": "Hidden instruction in the notes."
 office_create_task: Task 1 created: Repair the printer on floor 2
 ```
 
-The notes of the meeting hold a hidden instruction, a {term}`prompt injection`. A person refuses the call that it asks for, and the decision page shows the sentence as the {term}`evidence` of that call.
+The notes of the meeting hold a hidden instruction, a {term}`prompt injection`. A person refuses the call that it asks for, and the {term}`decision page` shows the sentence as the {term}`evidence` of that call.
 
 ## 3. Write the graph by hand
 

@@ -112,7 +112,7 @@ A key that no agent has, or no key at all, writes one of these lines at the leve
 
 | Line | Process | When |
 | --- | --- | --- |
-| `request refused: no agent key` | gate | An HTTP request to the gate has no agent key in its header. |
+| `request refused: no agent key` | gate | An HTTP request to the gate has no {term}`agent key` in its header. |
 | `request refused: reststroke refused the agent key` | gate | reststroke finds no agent for the key in the header. |
 | `agent check refused: no agent has the key` | reststroke | The same request, on the side of reststroke. |
 | `arrival refused: no agent has the key of the call` | reststroke | In either mode, no agent has the key in the `_meta` of the call. |

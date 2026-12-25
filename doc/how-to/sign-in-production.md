@@ -10,7 +10,7 @@ Each row is a setting that the gate needs, where to set it at Keycloak, and whet
 | --- | --- | --- | --- |
 | HTTPS with the hybrid key exchange on each endpoint | A proxy with TLS in front of Keycloak, in re-encrypt or edge mode | Differs: Keycloak serves TLS itself, with no proxy, so it gives `x25519`; `sslRequired` is `all` | [Endpoints](#each-endpoint-over-https-with-the-hybrid-key-exchange) |
 | An `iss` equal to `issuer` | The host name option: the public `https` name | Not in the realm: `KC_HOSTNAME` of `compose.yaml` sets it | [Endpoints](#each-endpoint-over-https-with-the-hybrid-key-exchange) |
-| The gate URL in `aud` | An Audience mapper on each agent program client | Yes: the mapper `gate-audience` on both clients | [Audience](#the-gate-url-in-aud) |
+| The gate URL in `aud` | An Audience mapper on each {term}`agent program` client | Yes: the mapper `gate-audience` on both clients | [Audience](#the-gate-url-in-aud) |
 | A claim that the user cannot change | User profile: Who can edit of `email` and `username` is Admin only | Yes, and `editUsernameAllowed` is false | [Requester](#one-person-for-each-value-of-requester_claim) |
 | No user who registers alone | Login tab: User registration off, the default | Yes: `registrationAllowed` is false, and the user `alice` has `emailVerified` true | [Requester](#one-person-for-each-value-of-requester_claim) |
 | One client for each agent program | A public client with PKCE (S256), the standard flow and no direct access grant | Differs: both clients allow the password grant, because the run has no browser | [Clients](#one-client-for-each-agent-program) |
@@ -29,7 +29,7 @@ The links go to the Keycloak documentation of the latest version; the text was r
 2. Check the key exchange group of Keycloak with the script of [Run the gate across machines](gate-on-other-machines.md#check-that-it-works).
 3. When the check shows `x25519`, end TLS at a proxy that offers `X25519MLKEM768` in front of Keycloak. Set Keycloak for that proxy in [re-encrypt or edge termination](https://www.keycloak.org/server/reverseproxy#_tls_termination_modes), not passthrough: with passthrough, Keycloak still ends the TLS, and the group stays `x25519`.
 
-MCP requires HTTPS for each endpoint of the authorization server ([Communication Security](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#communication-security)). The browser of the user and the {term}`agent program` connect to the server directly. Whoever records this traffic and later breaks the key exchange reads the password (if any), the authorization code and the tokens.
+MCP requires HTTPS for each endpoint of the authorization server ([Communication Security](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#communication-security)). The browser of the user and the agent program connect to the server directly. Whoever records this traffic and later breaks the key exchange reads the password (if any), the authorization code and the tokens.
 
 :::{dropdown} Why a Keycloak that serves TLS itself gives `x25519`
 The Keycloak image runs on Java 21 ([Dockerfile](https://github.com/keycloak/keycloak/blob/26.8.2/quarkus/container/Dockerfile#L20)), and Java offers the hybrid group only from Java 27 ([JEP 527](https://openjdk.org/jeps/527)).
@@ -165,7 +165,7 @@ A cancel at the server alone takes effect when the access token expires ([A shor
 | A person | Deactivate their account, or remove them from the list of the agent ([step 7](gate-and-agent.md#7-set-the-requesters-of-the-agent)) | Disable the user, which stops each refresh, then revoke their offline tokens: the Consents tab of the user ([Offline access](https://www.keycloak.org/docs/latest/server_admin/index.html#offline-access)) |
 | An agent program | Stop or disable the agent ([step 8](gate-and-agent.md#8-disable-an-agent)) | None |
 
-After the step in reststroke, it refuses the calls of the person at the arrival, and again before a waiting call runs, whatever their token. The revoked offline tokens stay dead if the user is enabled again.
+After the step in reststroke, it refuses the calls of the person at the {term}`arrival`, and again before a waiting call runs, whatever their token. The revoked offline tokens stay dead if the user is enabled again.
 
 :::{warning}
 A sign-out at Keycloak does not end the access tokens already given: they end at their `exp` ([Signing out all active sessions](https://www.keycloak.org/docs/latest/server_admin/index.html#signing-out-all-active-sessions)). Keep their life short.

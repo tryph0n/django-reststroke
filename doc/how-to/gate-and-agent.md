@@ -1,6 +1,6 @@
 # Run the gate and add an agent
 
-The {term}`gate` is the process that holds the tool keys: it asks reststroke about each call before it forwards the call to a {term}`tool server`. This page connects a gate to reststroke on one machine, then adds an {term}`agent` whose calls pass through it.
+The {term}`gate` is the process that holds the {term}`tool keys <tool key>`: it asks reststroke about each call before it forwards the call to a {term}`tool server`. This page connects a gate to reststroke on one machine, then adds an {term}`agent` whose calls pass through it.
 
 The page makes four keys. Each one lives in one place:
 
@@ -8,7 +8,7 @@ The page makes four keys. Each one lives in one place:
 | --- | --- | --- |
 | {term}`gate key` | `python manage.py new_gate_key` (step 1) | A file that only the gate reads; reststroke keeps its hash |
 | {term}`handle secret` | `python -m reststroke.gate.new_handle_secret` (step 3) | A file that only the gate reads; reststroke never gets it |
-| {term}`tool key` | The tool server checks it; its host sets it | A file that the `key_file` of `[servers.<name>]` names (step 3) |
+| tool key | The tool server checks it; its host sets it | A file that the `key_file` of `[servers.<name>]` names (step 3) |
 | {term}`agent key` | "Make a new key" on the page of the agent in the admin (step 6) | The config of the {term}`agent program`; reststroke keeps its hash |
 
 :::{note}
@@ -73,7 +73,7 @@ On the machine of the gate, in the folder that holds `gate.key` and `docs.key`:
 
    The gate reads the file at start (step 4). `reststroke_url` is the address of the prefix of `reststroke.urls` ([Include the URLs](../getting-started/install.md#include-the-urls)). A relative path is relative to the folder of the file.
 
-   The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server ({py:func}`reststroke.gate.server.tool_transport`). The server must refuse a request without it.
+   The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server ({py:func}`~reststroke.gate.server.tool_transport`). The server must refuse a request without it.
 
 :::{warning}
 Keep the key files and the handle secret out of the settings of Django. Put them in files that only the gate reads, such as the secret store of the host. A broken-into Django then gives no tool key, no route to the tools and no way to make a handle.
@@ -105,7 +105,7 @@ Then update the gate too: an older gate reads the errors of reststroke in the ol
 
 In the admin, under "Agents", add the agent with its name and its purpose, then save. The page of the agent then shows "No key yet." and the link "Make a new key": the agent cannot call before step 6.
 
-The purpose says what the agent is for. The person who decides a call reads it, so the form of a new agent requires it. The optional contact group is the team to ask about the agent; it gives no right.
+The purpose says what the agent is for. The {term}`person who decides` a call reads it, so the form of a new agent requires it. The optional contact group is the team to ask about the agent; it gives no right.
 
 ## 6. Make the key of the agent
 
@@ -191,7 +191,7 @@ The gate passes them to reststroke. Each key is a field under the prefix `io.git
 
 A required field that is missing, empty or not a text gives `no` with `missing_field` and the field, and nothing is stored. In sign-in mode, the requester is the value of the claim `requester_claim` of the token. [The arrival](../reference/gate-interface.md#the-arrival) gives the rule of each field; {py:data}`~reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`~reststroke.gate.server.OPTIONAL_FIELDS` list them.
 
-The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The decision view labels it "Message of the requester, sent by the agent" and tags it "Not verified". reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
+The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The {term}`decision view` labels it "Message of the requester, sent by the agent" and tags it "Not verified". reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
 
 The connection:
 
@@ -218,7 +218,7 @@ The stored codes and their labels are in [Reason codes](../reference/reason-code
 | Another agent key, or in sign-in mode the token of another user (another `iss` and `sub`) | `unknown_handle`, and nothing changes. A refreshed token of the same user gets the call |
 | The call was refused | `no` with the reason |
 | The gate already forwarded the call | `no` with an empty reason |
-| The server, the tool, the arguments or the requester changed after the arrival, a rename of the requester included | `call_changed`, and the call does not run ([ADR-004, Reasons](../adr/004-gate-interface.md#reasons)) |
+| The server, the tool, the arguments or the requester changed after the {term}`arrival`, a rename of the requester included | `call_changed`, and the call does not run ([ADR-004, Reasons](../adr/004-gate-interface.md#reasons)) |
 | The gate has a new handle secret | `unknown_handle`: the agent program sends the call again |
 
 :::{warning}
@@ -288,7 +288,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer no-such-key" 
 
 It prints `401`: the gate reached reststroke with its key, and reststroke knows no agent with this key. `503` means that the gate got no usable answer, for example because reststroke is down or the hash of `gate.key` is not in `RESTSTROKE_GATE_KEY_HASHES`. The agent program can send the request again later.
 
-When the tool list of a server fails, its tools are missing, and a call to one of them gives the agent `Unknown tool`. The gate logs one line for each failed list, which names the server, its revision and the value of [`mcp_revision`](../reference/gate-config.md#mcp_revision) to try.
+When the tool list of a server fails, its tools are missing. A call to one of them gives the agent `Unknown tool`, or `forward_failed` when an earlier list passed. The gate logs one line for each failed list, which names the server, its revision and the value of [`mcp_revision`](../reference/gate-config.md#mcp_revision) to try.
 
 A server that is down, that refuses the tool key or that redirects gives the same line. Next to it, FastMCP logs its error at WARNING, which can hold the text of the tool server or the address of a redirect.
 
@@ -296,7 +296,7 @@ A server that is down, that refuses the tool key or that redirects gives the sam
 
 - In key mode, no token proves that the requester asked: whoever holds an agent key can call for each requester of its list ([The requester](../explanation/security-model.md#the-requester)).
 - reststroke cannot check who wrote `requester_message`, `justification` or `evidence`: they are what the agent program sends.
-- A log message of a tool server does not reach the agent. At the level DEBUG, the library under the gate logs each message of a tool server and the arguments of the calls ([Send the logs](send-the-logs.md)).
+- A log message of a tool server does not reach the agent. At the level DEBUG, the library under the gate logs each message of a tool server and the arguments of the calls ([Send the logs](send-the-logs.md)). At WARNING, it logs a short extract of a log message of the tool server that breaks the MCP format.
 
 ## Next steps
 

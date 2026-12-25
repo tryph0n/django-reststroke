@@ -96,9 +96,9 @@ The error names the file and never shows the secret. The gate has one secret: wh
 
 `time_limit` and `tool_time_limit` are numbers of seconds: a finite number above 0, with no ceiling. `nan`, `inf`, 0, a negative number, a boolean, a text and an integer too large for a float stop the gate at start.
 
-At the end of `time_limit`, a request about a call (the arrival, the later answer, the forward) ends as a refusal with `no_answer`. In key mode, the key check ends as HTTP 503 with `no_answer`, as any other failure of these requests.
+At the end of `time_limit`, a request about a call (the {term}`arrival`, the later answer, the {term}`forward`) ends as a refusal with `no_answer`. In key mode, the key check ends as HTTP 503 with `no_answer`, as any other failure of these requests.
 
-A report of the tools that runs out leaves the tools of that server out of the list. A report of an outcome that runs out is only logged.
+A report of the tools that runs out leaves the tools of that server out of the list. A report of an {term}`outcome` that runs out is only logged.
 
 ### `allowed_hosts`
 
@@ -145,7 +145,7 @@ The one MCP revision that the gate speaks to that tool server, whatever the revi
 
 With no key it is `"2025-11-25"`, also for a server that speaks both. Write `"2026-07-28"` for a server that speaks only that revision.
 
-On a 2026-07-28 link, the gate puts the value of each argument that a tool marks with `x-mcp-header` in its HTTP header. It reads the value from the stored call, on both paths. At the come back it lists the tools first; a list that fails gives the agent `forward_failed`, and the tool server gets no call.
+On a 2026-07-28 link, the gate puts the value of each argument that a tool marks with `x-mcp-header` in its HTTP header. It reads the value from the stored call, on both paths. At the {term}`come back` it lists the tools first; a list that fails gives the agent `forward_failed`, and the tool server gets no call.
 
 The gate never changes the revision by itself, and does not try the other one after an error. A server can describe a tool differently in each revision, and the tool then becomes a {term}`tool to review`, so a person decides when. Another value stops the gate at start, with `server 'docs': 'mcp_revision' must be one of "2025-11-25" or "2026-07-28"`.
 
@@ -161,11 +161,11 @@ These 300 s bound each wait for data, not the call. A tool server that sends an 
 
 Set a `tool_time_limit` for a server that must not hold a call.
 
-At the end of the limit during a {term}`forward`, the list before the call included, the agent gets `forward_failed`. The gate reports no {term}`outcome` and does not send the call again, because the call may have run.
+At the end of the limit during a forward, the list before the call included, the agent gets `forward_failed`. The gate reports no outcome and does not send the call again, because the call may have run.
 
 :::{dropdown} The operations that the limit bounds, and the edge cases
 - A list includes the one that the gate runs to find a called tool.
-- At the {term}`come back` on a 2026-07-28 link, one operation is the connect, the list of all the tool pages, then the call. The call needs that list for an argument marked with `x-mcp-header`.
+- At the come back on a 2026-07-28 link, one operation is the connect, the list of all the tool pages, then the call. The call needs that list for an argument marked with `x-mcp-header`.
 - At the end of the limit during the list before the call, the call has not run. The gate does not send it either, and the tool server stays closed, as for any failed list.
 - When the tool server does not answer the close of the session either, FastMCP waits up to 5 s more (`client_disconnect_timeout`).
 - One call of an agent can make several operations, each with its own limit and its own close. FastMCP lists the tools again before it answers `Unknown tool`, and the call follows a list.
@@ -195,7 +195,7 @@ Choose a `requester_claim` that the user cannot change: see [One person for each
 
 ### The sign-in URLs
 
-`issuer`, `jwks_url` and `resource_url` are absolute `http` or `https` URLs with a host and no fragment, as RFC 8707 asks. A port, if any, must be valid.
+`issuer`, `jwks_url` and `resource_url` are absolute `http` or `https` URLs with a host and no fragment. This is as RFC 8707 asks for a resource URI (no fragment). A port, if any, must be valid.
 
 MCP requires HTTPS for the authorization server, and whoever changes the answer of `jwks_url` on the link can sign a token that the gate accepts. So an `http` URL stops the gate at start, with a message that names the key and `allow_plain_http`.
 

@@ -137,6 +137,6 @@ The command prints `401`, because the request has no agent key.
 ## See also
 
 - [The config file of the gate](../reference/gate-config.md): `allowed_hosts`, `reststroke_url` and the `url` of each tool server.
-- [Set up the sign-in mode for production](sign-in-production.md): the authorization server, its TLS and the trust of its authority.
+- [Set up the sign-in mode for production](sign-in-production.md): the {term}`authorization server`, its TLS and the trust of its authority.
 - [Security model, "No TLS in the gate"](../explanation/security-model.md#no-tls-in-the-gate) and ["The MCP sessions"](../explanation/security-model.md#the-mcp-sessions).
 - [A restart of the gate](operator-tasks.md#a-restart-of-the-gate): what the agents see after a restart.
