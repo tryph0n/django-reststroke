@@ -157,6 +157,7 @@ def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
             {"http_status": 200, "code": "bad_answer"},
         ),
         (200, ["yes"], 0, {"http_status": 200, "code": "not_an_object"}),
+        (500, ["error"], 0, {"http_status": 500}),
         (200, b"not json", 0, {"http_status": 200, "code": "invalid_json"}),
     ],
     ids=[
@@ -169,6 +170,7 @@ def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
         "other answer",
         "other reason",
         "not an object",
+        "not an object with an error status",
         "not json",
     ],
 )

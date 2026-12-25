@@ -459,7 +459,7 @@ def _key_verdict(response: httpx2.Response) -> str:
         _refusal(status, "invalid_json")
         return KEY_NO_ANSWER
     if not isinstance(body, dict):
-        _refusal(status, "not_an_object")
+        _refusal(status, "not_an_object" if status == 200 else "")
         return KEY_NO_ANSWER
     if status == 200:
         if body.get("answer") == "yes":
