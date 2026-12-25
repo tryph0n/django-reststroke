@@ -56,7 +56,7 @@ The content fields are `Call.arguments`, `Call.requester_message`, `Call.justifi
 The command `empty_content` empties them for the finished calls that are old enough.
 
 1. Set how long the content stays, in whole days, in the setting [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days). It has no default, and the settings page gives the values that a run refuses.
-2. Run the command on a schedule. It takes no argument, and [Run the scheduled jobs](scheduled-jobs.md#empty_content) gives its advised frequency.
+2. Run the command on a schedule. It takes no argument, and [Which jobs to run](scheduled-jobs.md#which-jobs-to-run) gives its advised frequency.
 
    ```sh
    python manage.py empty_content
@@ -104,7 +104,7 @@ An emptied call also counts as a call that lacks its arguments (`requirements_no
 The audit keeps each record until the host removes it: reststroke never removes one by itself. The command `purge_audit` removes the records older than a retention that you choose.
 
 1. Set the retention of the audit, in whole days, in the setting [`RESTSTROKE_AUDIT_RETENTION_DAYS`](../reference/settings.md#reststroke_audit_retention_days). It has no default, and the settings page gives the values that a run refuses.
-2. Run the command on a schedule. It takes no argument, and [Run the scheduled jobs](scheduled-jobs.md#purge_audit) gives its advised frequency and an example for cron.
+2. Run the command on a schedule. It takes no argument. [Which jobs to run](scheduled-jobs.md#which-jobs-to-run) gives its advised frequency, and [Quick start with cron](scheduled-jobs.md#quick-start-with-cron) its cron line.
 
    ```sh
    python manage.py purge_audit

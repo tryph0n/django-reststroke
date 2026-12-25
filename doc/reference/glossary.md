@@ -101,7 +101,7 @@ MCP
   The Model Context Protocol, with which an AI program calls tools. The gate speaks it to the agent and to each tool server; see the [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) and [Gate guide](../how-to/gate-and-agent.md).
 
 notification choice
-  The events for which a person wants a message from the receivers of the host: "every event", or a list that can be empty; see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
+  The events for which a person wants a message from the receivers of the host. It is "every event", or a list that can be empty; see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
 
 open call
   A call that waits, or that a person accepted and the gate did not forward yet. A new agent key, a disabled agent or a requester who leaves the list refuses it for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).
@@ -128,7 +128,7 @@ prompt injection
   An instruction hidden in a document that makes the agent act, for example send your data out; see [Security model](../explanation/security-model.md#prompt-injection).
 
 proposed rule
-  A rule that the repeated decisions of persons on a tool could support, shown in the inbox and stored nowhere; see [Write a rule from a proposal](../how-to/write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal).
+  A rule that the repeated decisions of persons on a tool could support. The inbox shows it and stores it nowhere; see [Write a rule from a proposal](../how-to/write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal).
 
 purge
   The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/personal-data.md#remove-the-old-audit-records).
@@ -185,7 +185,7 @@ target
   An argument that names a record: the agent gets `target_not_visible` when the requester may not see it; see [Visibility](../how-to/add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record).
 
 team manager
-  A person named for a team in the admin, in "Team managers": they set the notification choice of each member of the team, and see its decision counts while [`RESTSTROKE_DECISION_COUNTS`](settings.md#reststroke_decision_counts) is on; see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
+  A person named for a team in the admin, in "Team managers". They set the notification choice of each member, and see the decision counts of the team while [`RESTSTROKE_DECISION_COUNTS`](settings.md#reststroke_decision_counts) is on; see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
 
 text in force
   The version of a rule that decides its calls, new at each activation of a waiting text; see [Rule activation](../how-to/write-and-activate-rules.md#3-activate-the-waiting-text).
