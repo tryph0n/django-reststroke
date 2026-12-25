@@ -61,19 +61,19 @@ The arrival, the later answer and the forward answer with one JSON object, `{"ca
 
 ## The forward
 
-`POST calls/<id>/forward/` with `Content-Type: application/json`; reststroke does not read the body. The answer is 200 with [the answer](#the-answer). Its `yes` has two more keys, `requester`: the user name that reststroke recorded for the call, and `stable_id`: the stable identifier of the call (`Call.stable_id`, a UUID version 4 as text, random, unique and never changed); only the request that forwards the call gets this `yes`. After the media type, an unknown identifier gets `unknown_call`. The checks before the forward, and the answer of each case, are in [The forward](../adr/004-gate-interface.md#the-forward).
+`POST calls/<id>/forward/` with `Content-Type: application/json`; reststroke does not read the body. The answer is 200 with [the answer](#the-answer). Its `yes` has two more keys, `requester`: the user name that reststroke recorded for the call, and `stable_id`: the stable identifier of the call (`Call.stable_id`, a UUID version 4 as text, random, unique and never changed); only the request that forwards the call gets this `yes`. After the media type, an unknown identifier gets `unknown_call`. The checks before the forward, and the answer of each case, are in [The forward](gate-behaviour.md#the-forward).
 
 ## The outcome
 
 `POST calls/<id>/outcome/` with the body `{"outcome": "succeeded"}` or `{"outcome": "failed"}`. The answer is 200 with `{"call": "<id>", "outcome": "<outcome>"}`.
 
-reststroke checks in this order: the key of the gate, the media type, the JSON (`invalid_json`), the outcome (`invalid_field` with `"field": "outcome"` for a value other than `succeeded` or `failed`), the call (`unknown_call`), then whether the call takes an outcome (`outcome_not_open`). When the gate reports, and the delay after the forward: [The outcome](../adr/004-gate-interface.md#the-outcome).
+reststroke checks in this order: the key of the gate, the media type, the JSON (`invalid_json`), the outcome (`invalid_field` with `"field": "outcome"` for a value other than `succeeded` or `failed`), the call (`unknown_call`), then whether the call takes an outcome (`outcome_not_open`). When the gate reports, and the delay after the forward: [The outcome](gate-behaviour.md#the-outcome).
 
 ## The tool report
 
 `POST tools/` with the body `{"server": "<name>", "tools": [<tool>, ...]}`. `server` is the name of the tool server in the config of the gate. Each tool is its MCP definition (`name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `_meta` and the other keys), with no namespace in the name. The answer is 200 with `{}`.
 
-reststroke checks in this order: the key of the gate, the media type, the JSON (`invalid_json`), `server` (`invalid_field` with `"field": "server"`: absent, not a string, or empty), `tools` (`invalid_field` with `"field": "tools"`: not a list, an item that is not an object, a name that is absent, not a string, empty or given twice, or a nesting deeper than `MAX_DEPTH`, 100 levels from the list), then the characters (`invalid_character` for U+0000 or a surrogate code point in the server, a name, a key or a text of a definition). What reststroke stores, and what a refused report forgets: [The tool report](../adr/004-gate-interface.md#the-tool-report).
+reststroke checks in this order: the key of the gate, the media type, the JSON (`invalid_json`), `server` (`invalid_field` with `"field": "server"`: absent, not a string, or empty), `tools` (`invalid_field` with `"field": "tools"`: not a list, an item that is not an object, a name that is absent, not a string, empty or given twice, or a nesting deeper than `MAX_DEPTH`, 100 levels from the list), then the characters (`invalid_character` for U+0000 or a surrogate code point in the server, a name, a key or a text of a definition). What reststroke stores, and what a refused report forgets: [What reststroke stores and forgets](gate-behaviour.md#what-reststroke-stores-and-forgets).
 
 ## The notice of a refused tool report
 
@@ -94,7 +94,7 @@ reststroke checks in this order: the key of the gate, the media type, the JSON (
 ## Errors
 
 - The body is `{"error": "<code>"}`. With `invalid_field`, it has one more key, `"field": "<key of the request>"`. The error does not repeat the values of the request.
-- An error stores no call, no session and no audit entry. A refused tool report can forget the definitions of its server ([The tool report](../adr/004-gate-interface.md#the-tool-report)).
+- An error stores no call, no session and no audit entry. A refused tool report can forget the definitions of its server ([What reststroke stores and forgets](gate-behaviour.md#what-reststroke-stores-and-forgets)).
 - A code has the same status on each route that gives it.
 
 | Code | HTTP status | When |
@@ -110,7 +110,7 @@ reststroke checks in this order: the key of the gate, the media type, the JSON (
 | `unknown_call` | 404 | no call has this identifier |
 | `outcome_not_open` | 409 | the call takes no outcome: it is not `forwarded`, it already has an outcome, or the delay after its forward has passed |
 
-A gate reads these statuses: it gives the agent `no` with `not_allowed` for `unknown_requester` with 422 (also with 400, so that an update of the two versions keeps the answer) and reads `unknown_agent` with 403 as an unknown key; how it reads the answer to a tool report is in [The tool report](../adr/004-gate-interface.md#the-tool-report). Update the gate with reststroke: a gate of an earlier version gives the agent `no_answer` for an unknown name, and a 503 `no_answer` for a key past its end date (it does not read `agent_key_ended`), and `no` with `not_allowed` for a name outside the list, so a holder of an agent key could tell the names that exist.
+A gate reads these statuses: it gives the agent `no` with `not_allowed` for `unknown_requester` with 422 (also with 400, so that an update of the two versions keeps the answer) and reads `unknown_agent` with 403 as an unknown key; how it reads the answer to a tool report is in [The tool report](gate-behaviour.md#the-tool-report). Update the gate with reststroke: a gate of an earlier version gives the agent `no_answer` for an unknown name, and a 503 `no_answer` for a key past its end date (it does not read `agent_key_ended`), and `no` with `not_allowed` for a name outside the list, so a holder of an agent key could tell the names that exist.
 
 ## The codes that the agent gets
 
@@ -119,7 +119,7 @@ The `reason` of a refused call is the reason of its refused decision: the text t
 - **The codes about a person.** Eight stored codes tell a fact about a person: `requester_not_allowed`, `requester_left_list`, `inactive_requester`, `requester_right_lost`, `no_right_to_decide`, `daily_limit_reached`, `own_call_reserved` and `own_call_above_rights`. The agent gets the stored code only when its list names the person whom the code is about, as a person or through a group: the requester, or for `no_right_to_decide` each person who accepted the call, so that code needs all of them on the list. Else it gets `not_allowed`. The list is read at each answer, so `requester_not_allowed` and `requester_left_list` give `not_allowed` unless the list names the requester again. `not_allowed` is never stored. The gate gives the same `not_allowed` for the error `unknown_requester` ([Errors](#errors)).
 - **The target codes.** `target_not_visible`, `target_not_found` and `target_not_declared` give `target_not_visible`. So does `declaration_changed` when the tool declares a `target` argument. The declaration that the tool has at the time of the answer decides, so a later answer can give another code than an earlier one.
 - **The precise codes.** The other codes reach the agent as they are: `missing_argument`, `unexpected_argument`, `wrong_type`, `unknown_type`, `text_too_long`, `character_not_allowed`, `unstorable_character`, `arguments_too_deep`, `agent_disabled`, `agent_key_changed`, `agent_key_ended`, `tool_removed`, `tool_to_review`, `several_approvals`, `target_changed`, `declaration_changed` (for a tool with no `target` argument) and `deadline_passed`.
-- **The codes of the gate.** The gate gives its own codes under the key `error` of a `no`, not under `reason`, and reststroke stores none of them: `missing_field` (with `field`), `no_answer`, `unknown_handle`, `call_expired`, `call_changed` and `forward_failed`. When each one comes: [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate), [The forward](../adr/004-gate-interface.md#the-forward) and [The outcome](../adr/004-gate-interface.md#the-outcome).
+- **The codes of the gate.** The gate gives its own codes under the key `error` of a `no`, not under `reason`, and reststroke stores none of them: `missing_field` (with `field`), `no_answer`, `unknown_handle`, `call_expired`, `call_changed` and `forward_failed`. When each one comes: [The come back](gate-behaviour.md#the-come-back), [The forward](gate-behaviour.md#the-forward) and [The outcome](gate-behaviour.md#the-outcome).
 
 The label of each stored code is in [Reason codes](reason-codes.md). The reasons of these rules are in ADR-004, [The codes that the agent gets](../adr/004-gate-interface.md#the-codes-that-the-agent-gets).
 
@@ -130,7 +130,7 @@ The gate answers a `tools/call` of the agent, and a come back with the tool `res
 - `yes`: the result of the tool.
 - `no` with a reason: `{"answer": "no", "reason": "<reason>"}`, with the reason of [The codes that the agent gets](#the-codes-that-the-agent-gets). The reason is empty for a call that the gate already forwarded.
 - `no` with a code of the gate: `{"answer": "no", "error": "<code>"}`, with one more key, `field`, for `missing_field`.
-- `pending`: `{"answer": "pending", "handle": "<handle>", "deadline": "<deadline>", "next": "<text>"}`. `deadline` is the deadline that the handle holds, in ISO 8601 UTC ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate)). `next` tells the agent to call `reststroke-answer` with the handle before the deadline.
+- `pending`: `{"answer": "pending", "handle": "<handle>", "deadline": "<deadline>", "next": "<text>"}`. `deadline` is the deadline that the handle holds, in ISO 8601 UTC ([The handle](gate-behaviour.md#the-handle)). `next` tells the agent to call `reststroke-answer` with the handle before the deadline.
 
 In key mode, the gate refuses an HTTP request of the agent whose header holds no key of an active agent whose key has not ended before it reads the request: see [The refusals of the gate in key mode](#the-refusals-of-the-gate-in-key-mode).
 

@@ -38,6 +38,10 @@ Each HTTP request of the agent first meets these checks, in this order:
 5. The body limit of the MCP library ([The revisions and the body limit](#the-revisions-and-the-body-limit)).
 6. The entrance: the closed list of methods ([The methods and the capabilities](#the-methods-and-the-capabilities)).
 
+In key mode, a request with no key gets its refusal with no request to reststroke. Each refusal of step 2 writes one `WARNING` line that names the reason and never the key. The reasons are no key, a refused key, a disabled agent, an ended key, and no answer from reststroke.
+
+The check of step 2 has no cache, so a disable or a new key acts at once. Each HTTP request with a key costs one request to reststroke, and a tool call costs two: this check and the arrival.
+
 ### The checks of a call
 
 The gate checks a `tools/call` in this order. The fields of `_meta` are in [Set up the agent program](../how-to/gate-and-agent.md#9-set-up-the-agent-program).
@@ -60,7 +64,11 @@ From step 5, reststroke has stored the call and its audit entries. After step 6,
 
 An answer of reststroke that the gate cannot use gives `no_answer` and a `WARNING` line. The error `unknown_requester`, with HTTP 400 or 422, gives "no" with the reason `not_allowed`.
 
-On "pending", the gate seals a handle for the call ([The come back](#the-come-back)). A {term}`deadline` that has passed gives `call_expired`. A call that no handle can hold gives `no_answer` and a `WARNING` line with `code=bad_call`.
+On "pending", the gate seals a handle for the call ([The handle](#the-handle)). It takes the {term}`deadline` only from the key `deadline` of that answer, at the arrival or at the forward of a call that waits again.
+
+A deadline that is absent, not a text, not ISO 8601 or with no UTC offset gives `no_answer` and the log code `bad_deadline`. A deadline that has passed gives `call_expired`.
+
+A call that no handle can hold gives `no_answer` and a `WARNING` line with `code=bad_call`: a call id must have 1 to 32 bytes and no U+0000. In these three cases, the gate makes no handle.
 
 :::{dropdown} Where in the code
 - The order of the HTTP checks: `host_check_options()` in `reststroke.gate.server`, then `http_middleware()` in `reststroke.gate.agent_key`. In sign-in mode, the token check of `sign_in_provider()` in `reststroke.gate.sign_in` runs after the revision.
@@ -121,6 +129,30 @@ The owner check comes before the deadline check, so the holder of the handle of 
 
 A failure of reststroke at step 5 leaves the call as it was: the agent gets "pending", and the handle works again. Once the deadline has passed, the agent gets `call_expired` instead of "pending".
 
+A failure is no answer, an error, a late answer, or an answer that the gate cannot use, at the later answer or at the forward. A "pending" answer with no usable deadline gives "pending" with the same handle and its deadline. On "no", the reason is empty for a call that the gate already forwarded.
+
+### The handle
+
+The gate seals the handle with AES-256-GCM-SIV under the {term}`handle secret`, with a random nonce of 12 bytes. A handle is 178 characters of base64url, whatever the call, and two handles of the same values differ.
+
+A handle with a changed character, or sealed with another secret, does not open. The gate does not start when the installed OpenSSL has no AES-GCM-SIV: `gate not started: the installed OpenSSL has no AES-GCM-SIV`.
+
+A restart of the gate keeps the handles. An instance of the gate opens the handles of another instance that reads the same secret, and a new secret makes each old handle unknown.
+
+A handle works once. The forward gives "yes" to one request only, so a come back after the forward gets "no" with an empty reason. Of two come backs at the same time with one handle, one runs the call.
+
+A cancel of a come back (`notifications/cancelled`) leaves the handle as it was. The next come back gets the answer that reststroke gives then. Once reststroke has recorded the forward, that answer is "no" with an empty reason, also when the cancel came while the tool ran.
+
+In key mode, when reststroke does not answer the check of the agent key, the gate refuses the HTTP request itself with 503 `no_answer`. A "yes" of the forward with no requester gives `no_answer`, and the next come back gets "no" with an empty reason.
+
+The description of the tool `reststroke-answer` tells the agent that a handle:
+
+- lives until the deadline that the "pending" result gives, then gets `call_expired`;
+- survives a restart of the gate;
+- works once: after the forward, a come back gets "no" with an empty reason, which does not say that the call ran;
+- stays after a failure of reststroke, or a cancel before the forward, so the agent asks again with it;
+- gives `call_changed`, with no run, for a call changed after a person accepted it.
+
 ## The check of the content
 
 On the later answer "yes", the gate checks the content that reststroke gives against the handle, then asks the forward. The checks run in this order. Steps 1 to 4 write no audit entry, and step 5 is the forward, which writes the entries of [The forward](#the-forward).
@@ -172,11 +204,20 @@ When all the checks hold, the call becomes forwarded, with one audit entry, then
 
 When a check fails, the call becomes refused, with no decision. Its audit entry holds the code, and for a code of row 7 the person who lost the {term}`right to decide`. The signal `call_refused` goes out.
 
+Each check reads the database at this moment, with no cache. Some rows need more words:
+
+- Row 7: the right of each person must cover the {term}`sensitivity level <sensitivity level of the call>` of the call now, the larger of the stored level and the level of the rules in force. A call that a rule accepted has no person to check.
+- Rows 8 and 9: the call is refused and does not wait again. A call that waits again gets a deadline that the fingerprint covers, so a person could refuse it but not accept it.
+- Row 9: the number is the largest of the stored number, the number of the tool now, and the number of the rules in force for the stored arguments.
+- Row 11: an error of the function of the host, a value that is not a text, or a target with no stored version counts as a change. The function runs in a savepoint, so no error goes up.
+
+The audit entries of row 7 name their person in `AuditEntry.person`, and so do the entries `superuser_only_decision` of the forward. Their actor stays empty, because reststroke acts at the forward.
+
 ### The mismatch: the call waits again
 
 When the fingerprints differ, or the call has no acceptance, the call waits again. It becomes pending, and its audit entry holds the code `fingerprint_mismatch` and the fingerprint that the forward computed.
 
-A call that a rule accepted has no deadline, so it gets one from its arrival time, as at the arrival. The signal `call_waiting` goes out, and the gate gives the agent "pending".
+A call that a rule accepted has no deadline, so it gets one from its arrival time, as at the arrival. A call that a person accepted keeps its deadline, and a deadline already past lets the next pass of `expire_calls` expire the call. The signal `call_waiting` goes out, and the gate gives the agent "pending".
 
 The stored fingerprint stays the one of the arrival. So a person can refuse the call, but an acceptance is refused with `fingerprint_mismatch` ([A person decides a call](reason-codes.md#a-person-decides-a-call)).
 
@@ -242,25 +283,103 @@ When the report is not stored, the list that the agent gets leaves out the tools
 
 ### What reststroke stores and forgets
 
-{py:func}`~reststroke.tools.definitions.store_definitions` locks the rows of the named tools, in pk order. It saves a definition only when its canonical form changed, and the tool then becomes a tool to review.
+{py:func}`~reststroke.tools.definitions.store_definitions` locks the rows of the named tools, in pk order. It saves a definition, with no `name`, only when its canonical form changed, and the tool then becomes a tool to review.
 
 A served tool that reststroke does not know is left out, because only the {term}`host` adds a tool. A known tool that the report does not name keeps its definition.
 
 A report that reststroke refuses after it reads the server forgets the tools of that server. The codes are `invalid_field` on `tools` and `invalid_character`. A refusal before reststroke reads the server forgets nothing, and the notice then covers it.
 
-{py:func}`~reststroke.tools.definitions.forget_definitions` locks each tool of the server, in pk order. It empties the definition and the reviewed fingerprint of each one, and writes one `WARNING` line with the server and the code.
+{py:func}`~reststroke.tools.definitions.forget_definitions` locks each tool of the server, in pk order, as a stored report does. It empties the definition and the reviewed fingerprint of each one, and writes one `WARNING` line with the server and the code.
+
+The line gives the server with `%r`, so a control character shows as an escape. Both fields are guarded (`Tool._GUARDED_FIELDS`), so an admin page that read the tool before does not write them back. A review that commits before the forget is erased by it.
 
 The forget is sticky: a later stored report does not make a tool reviewed, even when it brings back the reviewed definition. A review of a tool with no definition is refused with `definition_unknown`.
 
-The notice runs the same forget, and a second notice forgets and logs again. A server name with U+0000 or a surrogate forgets nothing. A notice that fails writes a `WARNING` line at the gate, and the next list sends the report and the notice again.
+The gate sends the notice also when reststroke already forgot in the same request. The notice runs the same forget, and a second notice forgets and logs again. A server name with U+0000 or a surrogate forgets nothing. A notice that fails writes a `WARNING` line at the gate, and the next list sends the report and the notice again.
 
 ### Open and closed tool servers
 
 Each tool server is closed when the gate starts. A call to a closed tool server makes the gate list it first, after it reads the fields of the agent.
 
-If the tool server is still closed, the agent gets `no_answer`, and reststroke gets no arrival. A `WARNING` line says that the tool server is closed.
+If the tool server is still closed, the agent gets `no_answer`, and reststroke gets no arrival. A `WARNING` line says that the tool server is closed. A fault of that list is only logged, and a cancel by the agent goes up.
+
+The FastMCP `Client` of an agent lists the tools after the result of a call, to read the output schemas, not before it. So a call by name can reach the gate with no list before it.
 
 A call to an open tool server sends no tool report. The come back does not read whether the tool server is open.
+
+## The changes of an agent and its list
+
+A disable of an agent, a new key, the end of a key and a requester who leaves the list each refuse the {term}`open calls <open call>` of the agent. This section gives when, with which code, and under which locks.
+
+### A disable or a new key
+
+`Agent.save()` refuses each pending or accepted call of the agent in its transaction, when it saves the agent as disabled or with a new key hash. The code is `agent_disabled`, or `agent_key_changed` for an active agent with a new key.
+
+Each refused call gets one audit entry: no actor, the old status to refused, the code and the fingerprint computed then. It gets no decision, and the signal `call_refused` goes out after the commit.
+
+The refusal is for good. After an enable or a new key, the call stays refused, and a later acceptance gets `already_decided`. A forwarded call does not change.
+
+`Agent.save()` locks the agent row and compares the key hash with the stored one. So a save that keeps the key of an active agent, such as a new name, leaves the calls alone.
+
+The save writes the agent row, then reads the open calls under a row lock. So a decision or a forward at the same time waits and finds the call refused.
+
+`QuerySet.update()` skips `Agent.save()`, so a host that disables agents in bulk calls `save()` on each. The page of the agent saves through `save_agent()`, which writes an `AgentStateEntry` with the person in the same transaction. A failed record cancels the stop.
+
+The stop from the {term}`inbox` (`stop_agent()`) writes only the flag, so a key made after the agent was read stays.
+
+### The end of a key
+
+`Agent.key_end_date` is a day or empty, in `TIME_ZONE`; the end day itself still works. A new key keeps it, so that the key does not outlive the date.
+
+No save happens when the day passes. The arrival, the forward and, in {term}`key mode`, the check of each HTTP request refuse the key from the next day.
+
+The first pass of [`expire_calls`](../how-to/scheduled-jobs.md#expire_calls), `refuse_ended_key_calls()`, refuses each open call of an agent whose end day has passed, with `agent_key_ended`. Each refusal gets the audit entry and the signal of a disable.
+
+The refusal comes at the first pass after midnight, not at midnight. A waiting call past its deadline and its end day gets the code of the first pass that reaches it: `agent_key_ended` or `deadline_passed`.
+
+The refusal is for good: a later end day, or none, does not reopen the call. The summary line of the command does not count these refusals.
+
+The forward reads the agent row with no lock. A forward that reads the date just before a person moves it earlier passes, and so does an open call whose past date a person moves later before the pass. A disable or a new key stops the open calls at once.
+
+### A requester who leaves the list
+
+The list of an agent is two many-to-many fields, and a person can also leave a group of the list. `reststroke.agent_lists` listens to these changes, which call no `Agent.save()`:
+
+- `m2m_changed`, with `post_remove` and `post_clear`, on `Agent.requesters`, `Agent.requester_groups` and `User.groups`;
+- the delete of a `Group`.
+
+Each change refuses, in its transaction, each open call whose requester the list no longer names, read after the change with `Agent.may_act_for()`. Each refused call gets one audit entry with no actor, the code `requester_left_list`, and no decision.
+
+A requester who stays in the list, as a person or through another group, keeps their calls. The later answer and the forward give `not_allowed`, or `requester_left_list` once the list names the requester again. The refusal is for good.
+
+A change that writes several entries runs in {py:func}`~reststroke.agent_lists.one_change`: the page of the agent, a page of the users that inherits {py:class}`~reststroke.admin.OneListChangeAdmin`, and `seed_demo`. Its search runs once, at the end, with the list after the whole change.
+
+So a requester whom the change moves from one entry to another keeps their calls. Outside this block, each removal refuses at once: code that moves a requester with `set()` or with two writes refuses their calls.
+
+### The locks of a change
+
+A change of the list locks, in pk order, each agent whose list it may shrink, also with no open call. It then reads the open calls in a later statement. It finds the agents from the `Agent` field, or from the `pk_set`, the `pre_clear` or the `pre_delete` of a group.
+
+The locks come in one order: the row of the requester, then the agent row, then the calls. A call above the rights locks the requester row before the agent row. `reststroke.membership_entries` locks the rows of the persons, in pk order, at `pre_add`, `pre_remove` and `pre_clear`.
+
+The arrival reads the agent under a shared lock (`FOR SHARE`), so the arrivals of one agent do not wait for each other. It reads the flag, the key hash, the end date and the list again under that lock, so an arrival and a change at the same time end refused in both orders.
+
+A call for a requester outside the list takes no lock of its own on the row of the person. The forward reads the agent row and the list with no lock, so it keeps this order.
+
+Each read of the list, `Agent.may_act_for()` and `Agent.list_names()`, is one statement. So under READ COMMITTED it sees one state of a list that one save changes.
+
+The two passes of `expire_calls` lock the calls (`FOR UPDATE OF` the call table, `SKIP LOCKED`). They then take `FOR KEY SHARE SKIP LOCKED` on the rows of the requesters, in pk order, and move only the calls whose row they got. They lock no agent row, and a call that they leave goes to the next pass.
+
+### Changes that skip the refusal
+
+Two cases leave an open call for a requester outside the list:
+
+- an administrator adds a group to the list while another removes a person from that group, and a call arrives in the same few milliseconds;
+- a write that skips the signals: a direct write to the `through` rows, a data migration, or raw SQL.
+
+The forward refuses such a call while the list does not name the requester, and that refusal is not for good. Until the forward, the later answer gives "pending" or "yes", and a person can still accept the call.
+
+A change of the account of the requester, such as an inactive account or a lost right, is not a change of the list: the forward checks it ([The forward](#the-forward)).
 
 ## What the gate serves over MCP
 

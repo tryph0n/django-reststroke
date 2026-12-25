@@ -168,7 +168,7 @@ The persons who decide cannot use the inbox or the admin while Django is down.
 
 When Django does not answer, the gate cannot ask reststroke.
 
-Decision record: [ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate), and the item "Error and refusal" of ["Reasons"](../adr/004-gate-interface.md#reasons).
+Decision record: ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate) and ["The errors"](../adr/004-gate-interface.md#the-errors).
 
 ## A restart of the gate
 
@@ -236,7 +236,7 @@ What the agent and the persons who decide see, the same as after a restore (belo
 
 Whoever holds the handle secret and an agent key can make handles for the calls whose content it knows, and take their results. All the gates of the host share one secret, because a handle given by one gate must work at the others.
 
-Decision record: [ADR-004, "Reasons"](../adr/004-gate-interface.md#reasons), the item "The seal of the handle".
+Decision record: [ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate).
 
 ## A restore of the database
 
@@ -292,4 +292,4 @@ A failover to a standby server that lost committed transactions counts as a rest
 
 So does a restart after a crash with `synchronous_commit` set to `off`. [PostgreSQL 16, write ahead log settings](https://www.postgresql.org/docs/16/runtime-config-wal.html) says: "an operating system or database crash might result in some recent allegedly-committed transactions being lost".
 
-Decision record: [ADR-004, "Reasons"](../adr/004-gate-interface.md#reasons), the item "A new handle secret at each restore of the database".
+Decision record: [ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate).
