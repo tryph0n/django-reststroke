@@ -57,6 +57,8 @@ class Event(StrEnum):
     TOKEN_EXP_NOT_FINITE = "token_exp_not_finite"
     TOKEN_CHECKS_FAILED = "token_checks_failed"
     TOKEN_REFUSED = "token_refused"
+    GATE_NOT_ANSWERING = "gate_not_answering"
+    CONNECTION_CLOSE_FAILED = "connection_close_failed"
 
 
 # The kinds of event, each with the attribute names that its lines give
@@ -119,6 +121,8 @@ EVENTS: dict[Event, tuple[str, ...]] = {
     Event.TOKEN_EXP_NOT_FINITE: (),
     Event.TOKEN_CHECKS_FAILED: ("error_type",),
     Event.TOKEN_REFUSED: ("reason",),
+    Event.GATE_NOT_ANSWERING: ("error_type",),
+    Event.CONNECTION_CLOSE_FAILED: ("error_type",),
 }
 
 

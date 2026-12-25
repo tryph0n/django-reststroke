@@ -24,6 +24,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED, Tool
 
 from reststroke.gate.names import ANSWER_TOOL, META_PREFIX
+from reststroke.utils.log_fields import Event, log_fields
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +92,14 @@ class GateConnection:
         if stack is not None:
             try:
                 await stack.aclose()
-            except Exception:
-                logger.debug("The closed connection raised on its exit", exc_info=True)
+            except Exception as error:
+                logger.debug(
+                    "The closed connection raised on its exit",
+                    exc_info=True,
+                    extra=log_fields(
+                        Event.CONNECTION_CLOSE_FAILED, error_type=type(error).__name__
+                    ),
+                )
 
 
 @dataclass(frozen=True)
@@ -200,7 +207,12 @@ async def wait_for_decision(
         except Exception as error:
             if not is_lost(error):
                 raise
-            logger.info("The gate does not answer: asking again with the same handle")
+            logger.info(
+                "The gate does not answer: asking again with the same handle",
+                extra=log_fields(
+                    Event.GATE_NOT_ANSWERING, error_type=type(error).__name__
+                ),
+            )
             continue
         if _pending_body(result) is None:
             return GateAnswer(_text_of(result), result.is_error, waited=True)

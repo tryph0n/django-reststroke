@@ -189,7 +189,7 @@ Each line is at the level WARNING, unless the table gives another level.
 | `reststroke.gate.agent_key` | A request refused by the check of its agent key. |
 | `reststroke.gate.client` | An answer of reststroke that the gate cannot use or that refuses the requester, and an {term}`outcome` or a notice not stored. |
 | `reststroke.gate.config` | A URL of `[sign_in]` that uses plain http. |
-| `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection during a wait, at the level INFO ("The gate does not answer: asking again with the same handle"), and a connection that raised on its exit, at the level DEBUG. |
+| `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection during a wait (`gate_not_answering`), at the level INFO, and a connection that raised on its exit (`connection_close_failed`), at the level DEBUG. |
 | `reststroke.gate.server` | A call with no handle or not run, a {term}`tool server` that fails or is closed, and an unreadable request (ERROR, with the traceback). |
 | `reststroke.gate.sign_in` | A refused token, and signing keys that could not be fetched. |
 
@@ -303,6 +303,8 @@ Each code of a kind of event, with its line and its attributes. The attributes a
 | `token_exp_not_finite` | The token has an `exp` that is not finite. | none |
 | `token_checks_failed` | The token did not pass the library checks. | `error_type` (of the last failed fetch of the keys) |
 | `token_refused` | The token has no exp, no sub, no requester claim or a client ID that is not allowed. | `reason` |
+| `gate_not_answering` | In the agent program: the gate did not answer a come back, so the program asks again with the same handle (`reststroke.gate.agent_side`). | `error_type` |
+| `connection_close_failed` | In the agent program: a closed connection to the gate raised on its exit (`reststroke.gate.agent_side`). | `error_type` |
 
 ## The interface of a gate
 
