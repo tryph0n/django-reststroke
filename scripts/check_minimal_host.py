@@ -242,7 +242,7 @@ def check(work: Path, logs: Path) -> None:
     log = logs / "steps.log"
     try:
         start_the_host(host, work, python, environment, logs, log, password)
-    finally:
+    except BaseException:
         run(
             ["docker", "compose", "down", "-v"],
             host,
@@ -250,6 +250,8 @@ def check(work: Path, logs: Path) -> None:
             log,
             must_succeed=False,
         )
+        raise
+    run(["docker", "compose", "down", "-v"], host, environment, log)
 
 
 def start_the_host(
@@ -383,10 +385,11 @@ def main() -> int:
     try:
         check(work, logs)
     except Exception as error:
-        print(f"FAIL: {error!r}", file=sys.stderr)
+        own = isinstance(error, (CheckFailed, subprocess.TimeoutExpired))
+        print(f"FAIL: {error if own else repr(error)}", file=sys.stderr)
         for log in sorted(logs.glob("*.log")):
             print(f"--- {log.name}\n{log.read_text()}", file=sys.stderr)
-        if not isinstance(error, (CheckFailed, subprocess.TimeoutExpired)):
+        if not own:
             raise
         return 1
     finally:
