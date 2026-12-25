@@ -2,6 +2,7 @@ import asyncio
 import importlib.util
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -115,3 +116,25 @@ def test_the_openai_agents_recipe_sends_its_meta_and_gets_the_result_after_the_a
     assert process.returncode == 0
     assert out.strip() == RESULT
     assert_stored(call, "openai-run1", "openai-message1")
+
+
+@needs_the_group
+@pytest.mark.django_db(transaction=True)
+def test_the_pydantic_ai_recipe_sends_its_meta_and_gets_the_result_after_the_acceptance(
+    gate,
+):
+    from pydantic_ai_run import run
+
+    decider, _ = real_setup()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(
+            lambda: asyncio.run(run(gate, agent_key("assistant"), "requester"))
+        )
+        # The model comes back many times before the acceptance: an answer
+        # `pending` must stay a result and not count as a tool error to retry.
+        time.sleep(1.5)
+        call = accept_the_waiting_call(decider)
+        answer = future.result(timeout=60)
+
+    assert answer == RESULT
+    assert_stored(call, "pydantic-run1", "pydantic-message1")

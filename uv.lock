@@ -664,6 +664,7 @@ example = [
     { name = "langchain-core" },
     { name = "langgraph" },
     { name = "openai-agents" },
+    { name = "pydantic-ai-slim" },
 ]
 hooks = [
     { name = "actionlint-py" },
@@ -718,6 +719,7 @@ example = [
     { name = "langchain-core", specifier = ">=1.8,<2" },
     { name = "langgraph", specifier = ">=1.3,<2" },
     { name = "openai-agents", specifier = ">=0.30,<1" },
+    { name = "pydantic-ai-slim", specifier = ">=2.68,<3" },
 ]
 hooks = [
     { name = "actionlint-py", specifier = ">=1.7.12.25" },

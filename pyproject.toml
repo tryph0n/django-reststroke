@@ -65,13 +65,15 @@ demo = [
     "psycopg[binary]>=3.3.9,<4",
 ]
 # The spikes of the ADRs (doc/adr/*-spike.py) import Pydantic AI. A group, not
-# an extra and not in dev: the package does not publish it, and the tests run
-# with no pydantic_ai installed. Run a spike with `uv run --group spikes`.
+# an extra and not in dev: the package does not publish it. The recipe of
+# Pydantic AI (examples/agent_stacks/) installs it through the group example,
+# so the tests of the recipes run with it. Run a spike with
+# `uv run --group spikes`.
 spikes = [
     "pydantic-ai-slim>=2.68,<3",
 ]
 # The runnable LangGraph agent example (examples/langgraph_agent/) and the
-# recipes of the FastMCP client and the OpenAI Agents SDK
+# recipes of the FastMCP client, the OpenAI Agents SDK and Pydantic AI
 # (examples/agent_stacks/). The CI jobs install this group and run their tests
 # (tests/test_langgraph_*.py, tests/test_agent_stacks.py). A group, not an
 # extra and not in dev: the package does not publish it, and the core imports
@@ -86,6 +88,7 @@ example = [
     "langchain-core>=1.8,<2",
     "langchain-anthropic>=1.4,<2",
     "openai-agents>=0.30,<1",
+    "pydantic-ai-slim>=2.68,<3",
 ]
 dev = [
     { include-group = "demo" },
