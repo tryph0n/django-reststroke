@@ -47,6 +47,7 @@ Look up a setting, a public name, a reason code or a term:
 :caption: Getting started
 
 getting-started/install
+getting-started/start-without-django
 ```
 
 ```{toctree}
