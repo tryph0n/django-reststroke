@@ -29,7 +29,11 @@ from reststroke.models import (
     Rule,
     Tool,
 )
-from reststroke.pages.decision_view import EARLIER_CALLS_SHOWN, build_decision_view
+from reststroke.pages.decision_view import (
+    EARLIER_CALLS_SHOWN,
+    build_decision_view,
+    time_text,
+)
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -184,12 +188,13 @@ def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
     # The groups that may decide are listed on the page by design: rename the
     # group of the refuser so that its name does not stand for the person.
     Group.objects.filter(name="refuser-4c1d-group").update(name="deciders")
+    hidden_at = timezone.now().replace(year=2001, month=2, day=3)
     Call.objects.filter(pk=secret.pk).update(
         tool=other_tool,
         tool_name="send-4c1d",
         server_name="mail-4c1d",
         requester=person("requester-4c1d"),
-        created_at=timezone.now().replace(year=2001, month=2, day=3),
+        created_at=hidden_at,
     )
 
     page = client_of(reader).get(url("decision", arrive())).content.decode()
@@ -202,7 +207,7 @@ def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
         "refuser-4c1d",
         "reason-4c1d",
         "Refusé",
-        "2001",
+        time_text(hidden_at),
     ):
         assert leaked not in page
 
