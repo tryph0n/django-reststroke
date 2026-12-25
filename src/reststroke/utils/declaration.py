@@ -42,8 +42,8 @@ unless an earlier check refuses it first, for these faults only:
   above, or a ``target`` that is not a boolean or is true on a type other than
   ``string``;
 - for a value of the right type that the call sends to a ``string``,
-  ``object``, ``array`` or ``any`` argument, a ``max_length`` that is not an
-  integer of 0 or more, or an ``allow_*`` flag that is not a boolean.
+  ``object``, ``array`` or ``any`` argument, a ``max_length`` that is
+  neither null nor an integer of 0 or more, or an ``allow_*`` flag that is not a boolean.
 
 The check ignores each other fault that ``declaration_errors()`` finds, such as
 a misspelt key or a ``max_length`` on an ``integer``, and it reads a
@@ -236,8 +236,8 @@ def check_arguments(
     """Return the code of the first mismatch, or None when the call matches.
 
     The checks run in this order: a character that cannot be stored anywhere in
-    the arguments, an undeclared argument, then each declared argument in the
-    order of the declaration. For each one: an entry that is not a mapping, a
+    the arguments, a declaration that is not a mapping, an undeclared argument,
+    then each declared argument in the order of the declaration. For each one: an entry that is not a mapping, a
     missing required argument (an optional one that the call leaves out ends
     here), its ``target`` and its type, the type of its value, then, for a text
     type (``string``, ``object``, ``array``, ``any``), its text keys and the
