@@ -73,6 +73,8 @@ On the machine of the gate, in the folder that holds `gate.key` and `docs.key`:
 
    The gate reads the file at start (step 4). `reststroke_url` is the address of the prefix of `reststroke.urls` ([Include the URLs](../getting-started/install.md#include-the-urls)). A relative path is relative to the folder of the file.
 
+   The gate sends the tool key as `Authorization: Bearer <key>` in each request to that server ({py:func}`reststroke.gate.server.tool_transport`). The server must refuse a request without it.
+
 :::{warning}
 Keep the key files and the handle secret out of the settings of Django. Put them in files that only the gate reads, such as the secret store of the host. A broken-into Django then gives no tool key, no route to the tools and no way to make a handle.
 
@@ -115,7 +117,7 @@ In key mode, the gate refuses a request whose header holds no key of an active a
 
 With a valid key in the header, a call with no key in the `_meta` gets `missing_field`. A call with an unknown key there gets `no_answer`. Neither call is stored.
 
-A new key stops the old one at once. Each {term}`open call` of the agent is refused for good with `agent_key_changed`. The agent program sends them again with the new key.
+A new key stops the old one at once. Each {term}`open call` of the agent is refused for good with `agent_key_changed`. The agent program can send them again with the new key, as new calls.
 
 Optional: set the "Key end date" on the same page, the last day on which the key works, in the time zone of the project. A new key keeps it. After that day:
 
@@ -144,7 +146,7 @@ A person with the change permission on agents sees each user name and group name
 
 ## 8. Disable an agent
 
-On the page of the agent, clear "Active", then save. The agent then makes no new call, and each of its open calls is refused for good:
+On the page of the agent, clear "Active", then save. Each new call of the agent is then refused, and each of its open calls is refused for good:
 
 | Place | Key mode | Sign-in mode |
 | --- | --- | --- |
@@ -236,7 +238,7 @@ It sends no `_meta` value of the agent, so a tool server trusts these keys as it
 
 Before the call, the gate checks that the requester of the forward is the one that it checked. Another one gives the agent `call_changed`, and the tool gets nothing.
 
-A read tool returns only what the requester can see: see [The reads stay within the rights of the requester](host-advice.md#the-reads-stay-within-the-rights-of-the-requester).
+Make each read tool return only what the requester can see: see [The reads stay within the rights of the requester](host-advice.md#the-reads-stay-within-the-rights-of-the-requester).
 
 ## 12. Connect an authorization server
 
@@ -284,7 +286,7 @@ In key mode, send the gate a request with a key that no agent has:
 curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer no-such-key" http://127.0.0.1:8100/mcp
 ```
 
-It prints `401`: the gate reached reststroke with its key, and reststroke knows no agent with this key. `503` means that the gate got no usable answer: reststroke is down, or the hash of `gate.key` is not in `RESTSTROKE_GATE_KEY_HASHES`.
+It prints `401`: the gate reached reststroke with its key, and reststroke knows no agent with this key. `503` means that the gate got no usable answer, for example because reststroke is down or the hash of `gate.key` is not in `RESTSTROKE_GATE_KEY_HASHES`. The agent program can send the request again later.
 
 When the tool list of a server fails, its tools are missing, and a call to one of them gives the agent `Unknown tool`. The gate logs one line for each failed list, which names the server, its revision and the value of [`mcp_revision`](../reference/gate-config.md#mcp_revision) to try.
 
