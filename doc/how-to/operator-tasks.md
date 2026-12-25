@@ -78,7 +78,7 @@ Decision record: [ADR-004, "The identity of the gate"](../adr/004-gate-interface
 
 1. Find the tool in the list of tools: the column "to review" shows it.
 2. On the admin page of the tool, follow the link "Review the tool". Read the part "Changes since the last review".
-3. Review the tool, as a person who may write rules on it ([step 5 of "Add a tool"](add-a-tool.md#5-review-the-tool)).
+3. Review the tool, as a person who may change it ([step 5 of "Add a tool"](add-a-tool.md#5-review-the-tool)).
 
 A tool changes when its tool server serves a new definition, or when the host changes the declaration of its arguments. The declaration is `Tool.arguments`, on the admin page of the tool or in code. Both make the tool a {term}`tool to review`.
 
@@ -105,7 +105,9 @@ Until the delete, reststroke keeps the `Tool`, and the gate still forwards the a
 
 After the delete, the rules and the rights of the tool go with it. The forward refuses each accepted call of that tool with `tool_removed`: the agent gets `tool_removed`, and the audit entry keeps the code.
 
-In the admin, these calls show as refused, with the label "The tool of the call was removed". In the inbox, the list "Calls to decide" does not show them, because it lists only pending calls. The pages "Decided" and "Calls in my name" still list them, for a person who accepted one and for its requester. The tab "Decided" shows only while the person may decide the calls of a tool.
+In the admin, these calls show as refused, with the label "The tool of the call was removed".
+
+In the inbox, the list "Calls to decide" does not show them, because it lists only pending calls. The pages "Decided" and "Calls in my name" still list them, for a person who accepted one and for its requester. The tab "Decided" shows only while the person may decide the calls of a tool.
 
 A delete in code writes a record with no person who acted for each rule (`RuleRemoval`) and for each right to decide (`DecisionRightEntry`). A delete in a data migration writes neither of them, because a data migration uses historical models, which have no receivers.
 
