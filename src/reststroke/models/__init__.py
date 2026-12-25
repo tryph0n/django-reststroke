@@ -2,7 +2,7 @@
 
 The content fields of a call and of its decision (``Call.arguments``,
 ``requester_message``, ``justification``, ``evidence``, ``Decision.reason``)
-accept their empty value, so that the removal of personal data (#83) can empty
+accept their empty value, so that the removal of personal data can empty
 them. No status, constraint or audit entry depends on them.
 
 PostgreSQL refuses U+0000 in text and jsonb, and UTF-8 cannot encode a lone

@@ -30,7 +30,7 @@ class Call(_StatusModel):
 
     ``tool_name`` and ``server_name`` are copies taken when the call arrives:
     a call whose tool is removed stays readable, and its fingerprint keeps the
-    same input (#25). ``tool`` is also empty for a call to an unknown tool whose
+    same input. ``tool`` is also empty for a call to an unknown tool whose
     requester is outside the list of the agent: the names keep what the call
     named (``reststroke.calls.arrivals.receive_call()``, step 3).
     """
@@ -60,7 +60,7 @@ class Call(_StatusModel):
         related_name="reststroke_calls",
         verbose_name=_("requester"),
     )
-    # Written once at arrival (#373), never changed. The fingerprint does not
+    # Written once at arrival, never changed. The fingerprint does not
     # cover it: it never changes after arrival, and a new input would change the
     # fingerprint of each call stored before.
     requester_proof = models.CharField(
@@ -69,7 +69,7 @@ class Call(_StatusModel):
         choices=RequesterProof,
         default=RequesterProof.NAMED,
     )
-    # Set once when the call is stored (#601), never changed. Random and unique,
+    # Set once when the call is stored, never changed. Random and unique,
     # so it does not come from the row number: a restore of the database gives
     # the row numbers again. The fingerprint does not cover it, for the reason
     # given for ``requester_proof``. The forward gives it to the gate, which
@@ -85,7 +85,7 @@ class Call(_StatusModel):
         related_name="calls",
         verbose_name=_("tool"),
     )
-    # Set once at arrival (#448), never changed: the kind of the version that the
+    # Set once at arrival, never changed: the kind of the version that the
     # decision cites, else the kind of the tool, else none. The fingerprint does
     # not cover it, for the reason given for ``requester_proof``. ``PROTECT``
     # keeps a kind that a call has.
@@ -110,19 +110,19 @@ class Call(_StatusModel):
         verbose_name=_("session"),
     )
     origin_reference = models.CharField(_("origin reference"), max_length=255)
-    # Set once at arrival (#179). Empty for a call refused before it is classed.
+    # Set once at arrival. Empty for a call refused before it is classed.
     rights_class = models.CharField(
         _("class of the call"), max_length=16, choices=RightsClass, blank=True
     )
     status = models.CharField(
         _("status"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
     )
-    # Empty until a forwarded call gets its outcome, once (#185): "succeeded" or
+    # Empty until a forwarded call gets its outcome, once: "succeeded" or
     # "failed" (a tool error) as the gate reports it, or "unknown" when no
     # report comes within the delay (``reststroke.calls.outcomes``).
     outcome = models.CharField(_("outcome"), max_length=16, choices=Outcome, blank=True)
-    # Set at arrival for a call that waits for a person (#183), or by the forward
-    # for a call that a rule accepted and that waits again after a change (#211).
+    # Set at arrival for a call that waits for a person, or by the forward
+    # for a call that a rule accepted and that waits again after a change.
     # Empty when the call waits for no decision: refused at entry, or answered
     # at once by a rule.
     deadline = models.DateTimeField(_("deadline"), null=True, blank=True)
@@ -132,13 +132,13 @@ class Call(_StatusModel):
     # that the person saw.
     reminded_at = models.DateTimeField(_("reminded at"), null=True, blank=True)
     # Set once at arrival, never changed (``call_requirements()``): the number of
-    # distinct persons who must accept the call (#358), and the sensitivity level
-    # of the call (#668), each with the rule and version that gave it. The number
-    # is the one of the tool (#599) or the higher one of a rule (#674); an empty
+    # distinct persons who must accept the call, and the sensitivity level
+    # of the call, each with the rule and version that gave it. The number
+    # is the one of the tool or the higher one of a rule; an empty
     # rule means the tool. The rule of the level is empty with level 0. The rules
     # do not count for a call refused before they run. A check of the persons who
     # decide the call reads ``requirements_now()``, which is never below these
-    # values (#671). A rule is cited by its pk as text, as an audit entry does.
+    # values. A rule is cited by its pk as text, as an audit entry does.
     # The fingerprint does not cover these fields, for the reason given for
     # ``requester_proof``.
     approvals_needed = models.PositiveSmallIntegerField(
@@ -155,18 +155,18 @@ class Call(_StatusModel):
     level_rule_version = models.PositiveIntegerField(
         _("version of the rule of the level"), null=True, blank=True
     )
-    # Set once at arrival (#602), never changed: the version of each target of the
+    # Set once at arrival, never changed: the version of each target of the
     # call, by name of the target argument, for a tool that
     # ``RESTSTROKE_TARGET_VERSION`` names, else empty. It holds no value of a
-    # target, because the content of a call can be emptied (#83). The forward
+    # target, because the content of a call can be emptied. The forward
     # compares it with the versions that the host gives then. The fingerprint does
     # not cover it, for the reason given for ``requester_proof``.
     target_versions = models.JSONField(_("target versions"), default=dict, blank=True)
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
-    # Empty until the command ``empty_content`` empties the content of the call
-    # (#83): its arguments, message, justification and evidence, and the reason
+    # Empty until the command ``empty_content`` empties the content of the call:
+    # its arguments, message, justification and evidence, and the reason
     # that a person wrote in each of its decisions (a rule keeps its code). The mark tells a reader that an empty field was emptied,
     # not sent empty. The fingerprint does not cover it: a call is emptied only
     # when final, so no decision or forward computes the fingerprint again.
@@ -216,7 +216,7 @@ class Call(_StatusModel):
         """Set the status, save the call and write the audit entry of the change.
 
         The entry holds the old and the new status, the reason code, the actor,
-        the person whom the reason code is about (#667) and ``fingerprint``,
+        the person whom the reason code is about and ``fingerprint``,
         which the caller computed under its row lock. The save writes ``also``
         with the status, for a caller that changes other fields in the same
         step. The caller keeps its transaction and its lock, so the entry and
@@ -258,7 +258,7 @@ class Decision(models.Model):
     """A decision on a call, by a rule or by a person.
 
     A call can have several decisions: after a change, an accepted call goes
-    back to waiting and gets a new decision (#32). The fingerprint of an
+    back to waiting and gets a new decision. The fingerprint of an
     acceptance is the one of the call as accepted; a refusal leaves it empty.
     """
 
@@ -308,10 +308,10 @@ class Decision(models.Model):
 class AuditEntry(_AppendOnlyModel):
     """An entry of the audit: the proof of a status change of a call, or of a refused decision.
 
-    It is also the record of what a rule in observation would have given (#194),
-    and of the outcome of a forwarded call (#44): the status stays "forwarded" and
+    It is also the record of what a rule in observation would have given,
+    and of the outcome of a forwarded call: the status stays "forwarded" and
     the reason code names the outcome. It also keeps a fact about the rights of
-    a step that the rights of a later day cannot give again (#44): its status
+    a step that the rights of a later day cannot give again: its status
     stays the one of the step, and its reason code says that only the superuser
     status allowed a check of the step (the right to make or to decide the
     call, or the sight of its targets), or that the requester had the right to
@@ -320,7 +320,7 @@ class AuditEntry(_AppendOnlyModel):
     ``person`` names the person whom the check of the right to decide is about:
     the entries with ``NO_RIGHT_TO_DECIDE``, ``OWN_CALL_ABOVE_RIGHTS``,
     ``OWN_CALL_RESERVED`` and ``SUPERUSER_ONLY_DECISION``, at the decision and at
-    the forward, and ``SIGN_IN_WAY_NOT_ALLOWED``, at the decision only (#667). It
+    the forward, and ``SIGN_IN_WAY_NOT_ALLOWED``, at the decision only. It
     is empty on the other entries. At the forward ``actor`` stays empty, because
     reststroke acts there; with several approvals, ``person`` says which person
     the entry is about.
@@ -330,14 +330,14 @@ class AuditEntry(_AppendOnlyModel):
     content. PROTECT keeps the entries when a call or a user is deleted.
 
     ``requester``, ``origin_reference`` and ``rights_class`` are copies of the
-    values of the call, taken when the entry is added (#44): they stay true if
+    values of the call, taken when the entry is added: they stay true if
     the call changes, and they let the entries answer who requested, which
     request in the AI tool, and whether the call was within the rights of the
     requester, without reading the call.
 
     An entry whose status changes (the arrival, the decision, the forward, the
     expiry, the stop of an agent) also writes one log line on the logger
-    ``reststroke.transitions`` (#45), only when the transaction that holds the
+    ``reststroke.transitions``, only when the transaction that holds the
     entry is stored: a step that is cancelled writes no line. The line holds
     identifiers and codes only.
     """
@@ -374,7 +374,7 @@ class AuditEntry(_AppendOnlyModel):
         related_name="reststroke_audit_entries",
         verbose_name=_("actor"),
     )
-    # The person whom the check of the right to decide is about (#667), as
+    # The person whom the check of the right to decide is about, as
     # ``person`` of the other records, and for a refused sign-in way at the
     # decision. Empty on every other entry. ``actor`` stays
     # empty at the forward: reststroke acts there.
@@ -387,7 +387,7 @@ class AuditEntry(_AppendOnlyModel):
         verbose_name=_("person"),
     )
     rule = models.CharField(_("rule"), max_length=255, blank=True)
-    # The version of the rule that decided or observed the call (#194), None when no version is known.
+    # The version of the rule that decided or observed the call, None when no version is known.
     rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     # Empty for a new call.
     old_status = models.CharField(_("old status"), max_length=32, blank=True)
