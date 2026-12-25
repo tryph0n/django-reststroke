@@ -23,7 +23,7 @@ The hash of the gate key is in the setting `RESTSTROKE_GATE_KEY_HASHES`. Anyone 
 1. Make a new key and add its hash to the setting ([steps 1 and 2 of the gate guide](gate-and-agent.md#1-make-the-key-of-the-gate)). Keep the old hash for now.
 2. Deploy the setting with both hashes, and restart Django, so that it knows the new key before the gate uses it.
 3. Put the new key in the file `reststroke_key_file` of the config of the gate.
-4. [Restart the gate](#a-restart-of-the-gate). The gate reads its key files at start (see {py:mod}`reststroke.gate.config`), so it keeps the old key until then. If Django does not know the new key yet, the gate gets `unknown_gate` ([Errors](../reference/gate-interface.md#errors)) when it reports the tools, and refuses each call with `no_answer`.
+4. [Restart the gate](#a-restart-of-the-gate). The gate reads its key files at start (see [The key files](../reference/gate-config.md#the-key-files)), so it keeps the old key until then. If Django does not know the new key yet, the gate gets `unknown_gate` ([Errors](../reference/gate-interface.md#errors)) when it reports the tools, and refuses each call with `no_answer`.
 5. Remove the old hash from the setting and deploy it. A client with the old key then gets `unknown_gate` on each route ([Errors](../reference/gate-interface.md#errors)).
 
 What the agent and the persons who decide see: the same as for a [restart of the gate](#a-restart-of-the-gate). The reason for the restart is that the gate keeps the old key until then.

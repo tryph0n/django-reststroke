@@ -92,6 +92,7 @@ explanation/security-model
 reference/settings
 reference/public-api
 reference/gate-interface
+reference/gate-config
 reference/reason-codes
 reference/rules
 reference/glossary

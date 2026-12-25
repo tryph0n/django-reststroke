@@ -32,7 +32,7 @@ To replace a key without a stop, follow [A leaked gate key](operator-tasks.md#a-
 
 ## 3. Write the config file of the gate
 
-The gate reads a TOML file. Its format and its defaults are in the reference of {py:mod}`reststroke.gate.config`. Set:
+The gate reads a TOML file. Its format and its defaults are in [The config file of the gate](../reference/gate-config.md). Set:
 
 - `reststroke_url`: the address of the prefix of `reststroke.urls` ([Install in your project](../getting-started/install.md), step 3), for example `http://127.0.0.1:8000/reststroke/`.
 - `reststroke_key_file`: the key file of step 1.
@@ -41,7 +41,7 @@ The gate reads a TOML file. Its format and its defaults are in the reference of 
 
 Keep the tool keys and the handle secret in the secret store of your host, in files that only the gate reads, and not in the settings of Django. Then a broken-into Django gives no key, no route to the tools and no way to make a handle.
 
-Four more keys are optional: `time_limit` (the limit of each request of the gate to reststroke), `host`, `port` and `allowed_hosts`. Their defaults are the values of the example in the docstring of {py:mod}`reststroke.gate.config`. The table `[logging]` is optional too: it gives the gate the logging setup of the host (step 13).
+Four more keys are optional: `time_limit` (the limit of each request of the gate to reststroke), `host`, `port` and `allowed_hosts`. Their defaults are in [The config file of the gate](../reference/gate-config.md#the-top-level). The table `[logging]` is optional too: it gives the gate the logging setup of the host (step 13).
 
 The gate checks the Host header of each request, and answers HTTP 421 to a host that is not allowed, so that a web page in a browser cannot reach it by DNS rebinding. It always allows 127.0.0.1, `localhost`, `::1` and the local address of the connection. Set `allowed_hosts` when the gate listens on an address other than 127.0.0.1 or runs behind a proxy: list each host name that the agents or the proxy put in the Host header, without the port and, for an IPv6 address, without brackets (`fd00::1`), for example `allowed_hosts = ["gate"]` for agents that call `http://gate:8100/mcp`. An agent sends no Origin header; the gate answers HTTP 403 to a request whose Origin header is not allowed.
 
@@ -177,7 +177,7 @@ The gate sends a tool server the call, the requester that reststroke recorded, i
 
 Skip this step to keep the agent key mode. In sign-in mode, the end user signs in at an authorization server, the agent program sends the token of the user in the header `Authorization: Bearer <token>` of each HTTP request, and the gate takes the requester from the token. The mode covers the whole gate: with it on, the header holds the token, not the agent key. The decisions and their reasons are in [ADR-007](../adr/007-gate-sign-in.md); what the mode proves, and what it does not, is in the [Security model](../explanation/security-model.md). The gate refuses an `http` URL in `issuer`, `jwks_url` or `resource_url` at start, because MCP requires HTTPS for the authorization server and whoever changes the answer of `jwks_url` on the link can sign a token that the gate accepts; for a setup on one machine, set `allow_plain_http = true` in `[sign_in]` (see below). The setup for production (the authorization server, the proxy, the trust of a private authority, the end of an access) is in [Set up the sign-in mode for production](sign-in-production.md).
 
-Add the table `[sign_in]` to the config file of step 3. Each key is required, except `scopes`; a missing key or a bad value stops the gate at start. A name that the gate does not know also stops it, in the file and inside `[sign_in]`: a misspelt `[signin]` gives `gate not started: config: unknown table or key 'signin'`, not a silent start in key mode. The start line says `in key mode` or `in sign-in mode`. The rule of each key is in the reference of {py:mod}`reststroke.gate.config`.
+Add the table `[sign_in]` to the config file of step 3. Each key is required, except `scopes`; a missing key or a bad value stops the gate at start. A name that the gate does not know also stops it, in the file and inside `[sign_in]`: a misspelt `[signin]` gives `gate not started: config: unknown table or key 'signin'`, not a silent start in key mode. The start line says `in key mode` or `in sign-in mode`. The rule of each key is in [The config file of the gate](../reference/gate-config.md#the-sign-in-mode).
 
 ```toml
 [sign_in]

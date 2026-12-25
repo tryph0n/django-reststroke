@@ -140,4 +140,4 @@ The routes of the gate interface, their URL names, paths, bodies and answers are
 - The `_meta` keys carry the prefix `io.github.tryph0n.reststroke/`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.
 - The come-back tool is `reststroke-answer`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.
 - The codes and the texts of the results that the agent gets: see [The codes that the agent gets](gate-interface.md#the-codes-that-the-agent-gets).
-- The config format of the gate: see {doc}`the docstring of the config module </api/reststroke/gate/config/index>`.
+- The config format of the gate: see [The config file of the gate](gate-config.md).
