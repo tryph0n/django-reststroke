@@ -1,41 +1,78 @@
-# ADR-005: Known flaws in pinned actions and in base images
+# ADR-005: The pinned actions are audited at each release, not the base images
 
-- **Status:** accepted
-- **Date:** 2026-12-01
-- **Issue:** #287 (T3.5, repository files for the opening)
+| Field | Value |
+| --- | --- |
+| Status | Accepted |
+| Date | 2026-12-01 |
+| Issue | #287 (T3.5, repository files for the opening) |
+| The facts are on | [How it is built and checked](../project/how-it-is-built.md#before-a-release) and [section 9 of the developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#9-publish-a-version) |
+
+In short:
+
+- Before each release, a person runs the online audits of zizmor on the actions pinned by SHA ([The online audits of zizmor](#a-person-runs-the-online-audits-of-zizmor-before-each-release)).
+- No tool watches the base images of the containers, because none of them reaches a {term}`host` ([The base images](#no-tool-watches-the-base-images)).
 
 ## Context
 
-T0.4 (#8), T0.5 (#9) and T0.11 (#111) accepted a gap while the repository is private: no tool reports a known flaw in an action pinned by SHA or in a base image of a container. T0.4 says that the gap is accepted *"until M3"* and that it is *"decided again when the repository opens"* (T3.1). This ADR is that decision. It replaces the three earlier ones on this point.
+Dependabot alerts report no known flaw in a GitHub Action pinned by SHA. No tool of the repository watches the base images of its containers. The decisions made while the repository was private accepted this gap until it opened.
 
-Dependabot alerts do not watch the actions pinned by SHA. Source, GitHub: *"For GitHub Actions, alerts are only generated for actions that use semantic versioning, not SHA versioning."* ([Dependabot alerts, limitations](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts#limitations)). The zizmor audit `known-vulnerable-actions` does watch them ([zizmor audits](https://docs.zizmor.sh/audits/#known-vulnerable-actions)), but it runs only with a GitHub token: *"With no token, zizmor runs offline."* (`.pre-commit-config.yaml`, lines 12 to 15).
+Dependabot says: *"For GitHub Actions, alerts are only generated for actions that use semantic versioning, not SHA versioning."* The zizmor audit `known-vulnerable-actions` does watch these actions, but only with a GitHub token. The header of `.pre-commit-config.yaml` says: *"With no token, zizmor runs offline."*
 
 ## Decision
 
-### Actions pinned by SHA
+### A person runs the online audits of zizmor before each release
 
-- Before each release, a person runs zizmor with its online audits, with a GitHub token (command in `CONTRIBUTING.md`, section 9). The release waits until zizmor reports no known flaw in an action.
-- Reasons:
-  - Dependabot alerts do not watch these actions, and `known-vulnerable-actions` does (see Context).
-  - T0.4 (#8) says that *"a person decides when and what to update, and no PR or job starts without them"*. So the check is a run by a person, not a CI job or a Dependabot PR.
-  - The release workflow holds the right to publish (T3.2.1, release workflow). A flaw in an action matters most at a release.
+Before each release, a person runs zizmor with its online audits and a GitHub token: step 3 of [section 9 of the developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#9-publish-a-version). The release waits until zizmor reports no known flaw in an action.
 
-### Base images
+Why:
 
-The base images are not watched. They are:
+- Dependabot alerts do not watch these actions, and `known-vulnerable-actions` does.
+- A person decides when and what to update, and no pull request or job starts without them. So the check is a run by a person.
+- The release workflow holds the right to publish, so a flaw in an action matters most at a release.
 
-- `debian` and `ghcr.io/astral-sh/uv` in `docker/toolchain/Dockerfile`, in the stage `base`: its `FROM` line and its `COPY --from` line;
-- `postgres` in `.github/workflows/ci.yml` (the service `postgres` of the job `test`), in `.github/workflows/newest.yml` (the same service, tag `postgres:16`) and in `compose.yaml` (the service `db`);
-- the MCP Inspector image (`ghcr.io/modelcontextprotocol/inspector`, service `inspector`) and `alpine/socat` (`inspector-relay`) in `compose.yaml`;
-- the Keycloak image (`keycloak`) and `alpine/socat` (`gate-relay`) in `compose.signin.yaml`, the demo of the sign-in mode;
-- the Keycloak image (`keycloak`) and `nginx` (`proxy`) in `docker/idp-https/compose.yaml`, the check of the sign-in mode over HTTPS.
+### No tool watches the base images
 
-Reasons: no image of the repository reaches a host.
+The base images below are not watched. Each row is one image in one file.
 
-- The package ships no image.
+| Image | File | Where in the file |
+| --- | --- | --- |
+| `debian` | `docker/toolchain/Dockerfile` | The stage `base`, its `FROM` line |
+| `ghcr.io/astral-sh/uv` | `docker/toolchain/Dockerfile` | The stage `base`, its `COPY --from` line |
+| `postgres` | `.github/workflows/ci.yml` | The service `postgres` of the job `test` |
+| `postgres` | `.github/workflows/newest.yml` | The service `postgres` of the job `test`, tag `postgres:16` |
+| `postgres` | `compose.yaml` | The service `db` |
+| The MCP Inspector image, `ghcr.io/modelcontextprotocol/inspector` | `compose.yaml` | The service `inspector` |
+| `alpine/socat` | `compose.yaml` | The service `inspector-relay` |
+| The Keycloak image | `compose.signin.yaml`, the demo of the sign-in mode | The service `keycloak` |
+| `alpine/socat` | `compose.signin.yaml` | The service `gate-relay` |
+| The Keycloak image | `docker/idp-https/compose.yaml`, the check of the sign-in mode over HTTPS | The service `keycloak` |
+| `nginx` | `docker/idp-https/compose.yaml` | The service `proxy` |
+
+Why:
+
+- No image of the repository reaches a host: the package ships no image.
 - The CI jobs that use these images have no secret and only read rights.
 - The demo runs on the machine of the developer.
 
-### When this is decided again
+## Options not chosen
 
-The decision on the base images is made again when the project publishes an image.
+| Option | Why not |
+| --- | --- |
+| Dependabot alerts for the actions | They do not watch an action pinned by SHA. |
+| A CI job or a Dependabot pull request that runs the audit | No pull request or job starts without a person. |
+| A tool that watches the base images | No image of the repository reaches a host. |
+
+## Consequences
+
+- A release needs a person with a GitHub token, for the online audits of zizmor.
+- The decision on the base images is made again when the project publishes an image.
+
+## Evidence
+
+:::{dropdown} The code and the sources
+- Code: the stage `base` of `docker/toolchain/Dockerfile`; the service `postgres` of `.github/workflows/ci.yml` and of `.github/workflows/newest.yml`, each with `zizmor: ignore[unpinned-images]`; `compose.yaml`, `compose.signin.yaml` and `docker/idp-https/compose.yaml`; the job `publish` of `.github/workflows/release.yml` (the environment `pypi` and `id-token: write`); the header of `.pre-commit-config.yaml` (the token of zizmor).
+- The command: step 3 of section 9 of `CONTRIBUTING.md`.
+- Sources:
+  - GitHub, Dependabot alerts, limitations: https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts#limitations
+  - zizmor audits, `known-vulnerable-actions`: https://docs.zizmor.sh/audits/#known-vulnerable-actions
+:::
