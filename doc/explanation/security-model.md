@@ -139,7 +139,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 **reststroke.** It only groups the stored calls of one agent by that reference. It shows an earlier call in detail only to a person with a right to it.
 
-**Host.** Its agent program gives [one session reference to the whole run](../how-to/langgraph-agent.md#3-send-the-_meta-with-the-fastmcp-client).
+**Host.** Its agent program gives [one session reference to the whole run](../how-to/langgraph-agent.md#4-send-the-_meta-with-the-fastmcp-client).
 
 ### Data that leave reststroke
 

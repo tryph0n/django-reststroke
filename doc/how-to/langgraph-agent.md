@@ -1,84 +1,31 @@
 # Connect a LangGraph agent to the gate
 
-This guide shows how an agent written with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) sends its calls through the gate. Steps 2 to 5 explain the example `examples/langgraph_agent/` of the repository. The CI runs the two programs of step 6, the tool server and the agent, against a real gate and reststroke (`tests/test_langgraph_example.py`). The example needs no model key: a scripted model plays the four calls of an office agent (a list of the documents, the read of the notes of a meeting, an email that a sentence hidden in the notes asks for, and the task that the notes ask for), with the calls that wait for a person included (the program waits for them, not the model).
+An agent written with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) sends its calls through the {term}`gate`, and waits for a person when a call needs a decision. This page runs the example `examples/langgraph_agent/` of the repository, then explains its code.
 
-The gate, an agent with its key, and its requesters must exist first: [Run the gate and add an agent](gate-and-agent.md), steps 1 to 7.
+The example needs no model key: a scripted model plays the four calls of an office agent. The program, not the model, waits for the calls that a person decides. The CI runs the tool server and the agent of step 2 against a real gate and reststroke (`tests/test_langgraph_example.py`).
+
+## Before you start
+
+- Steps 1 to 7 of [Run the gate and add an agent](gate-and-agent.md): the gate, an agent with its {term}`agent key`, and its {term}`requesters <requester>`.
+- A checkout of the repository, with [uv](https://docs.astral.sh/uv/).
 
 ## 1. Install the dependencies
 
-The example is in the dependency group `example` of the repository, not in an extra of the package: reststroke imports no agent framework. The group holds `langgraph` and `langchain-core`. It leaves out `langchain`, for the reason of step 3. The example also imports `fastmcp`, which comes from the extra `gate` of reststroke (`django-reststroke[gate]`), so each command below adds both:
+From the folder `examples/` of the checkout, show the usage of the example with its dependencies:
 
 ```sh
 uv run --locked --extra gate --group example python -m langgraph_agent --help
 ```
 
-Run it from the folder `examples/` of a checkout of the repository. Output: the usage, which starts `usage: python -m langgraph_agent [-h] [--gate-url GATE_URL]` and lists the other options. In your own project, add `langgraph`, `langchain-core` and `django-reststroke[gate]`.
+The output starts `usage: python -m langgraph_agent [-h] [--gate-url GATE_URL]` and lists the other options.
 
-## 2. Write the graph by hand
+The group `example` of the repository holds `langgraph` and `langchain-core`, and leaves out `langchain` for the reason of step 4. The example also imports `fastmcp`, which comes from the extra `gate` of reststroke, so each command adds both. reststroke imports no agent framework, so the example is not an extra of the package.
 
-The graph is two nodes: `agent` calls the model, and `tools` runs the tool calls of the model (`build_graph` in `examples/langgraph_agent/agent.py`). An edge goes from `tools` back to `agent`, and the run ends when the model sends a message with no tool call.
+In your own project, add `langgraph`, `langchain-core` and `django-reststroke[gate]`.
 
-A prebuilt agent of LangGraph also works if its tools node sends the `_meta` of step 3; the example writes the nodes, so that the `_meta` is in plain sight.
+## 2. Run the agent
 
-## 3. Send the `_meta` with the FastMCP client
-
-The gate refuses a call that has no `agent_key`, `requester`, `session_reference` and `origin_reference` in its `_meta`, with `missing_field` ([Run the gate and add an agent](gate-and-agent.md), step 9). The MCP tools of LangChain (`langchain.mcp`, and the archived `langchain-mcp-adapters`) send no `_meta`, so each call through them gets `missing_field`. The `tools` node therefore calls the FastMCP client itself, with `meta=`:
-
-```python
-result = await client.call_tool(
-    call["name"],
-    arguments,
-    meta={META_PREFIX + name: value for name, value in fields.items()},
-    raise_on_error=False,
-)
-```
-
-`META_PREFIX` is `io.github.tryph0n.reststroke/`. The client connects with the agent key as its bearer token. The example wraps it in `GateConnection` (`examples/langgraph_agent/connection.py`), which opens a client when a request needs one and drops it when its connection is lost (step 5):
-
-```python
-transport = StreamableHttpTransport(gate, auth=agent_key)
-connection = GateConnection(transport)
-```
-
-Each field comes from the program, not from the model:
-
-- `agent_key`: the key of the agent, in each call.
-- `requester`: the user name of the person for whom the agent acts.
-- `session_reference`: one value for the whole run (`langgraph-<run id>` in the example).
-- `origin_reference`: one value for each call. The example builds it from the session and the id of the tool call of the model.
-- `requester_message`: the message of the person who started the run, optional (step 4).
-
-## 4. Let the model write the justification and the evidence
-
-The gate reads `justification` and `evidence` only from `_meta`, and a model sees only the schema of each tool, so the example adds the two fields to the schema that the model sees (`model_schema`), and the `tools` node moves them from the arguments to the `_meta`, before the call goes to the gate:
-
-```python
-for field in ("justification", "evidence"):
-    if value := arguments.pop(field, ""):
-        fields[field] = value
-```
-
-The tool server never sees them in its arguments. In the example, the scripted model writes a justification for each call, and the `evidence` of the call that the notes asked for is the sentence of the notes; the test checks that both arrive in the stored call. The example also sends, as `requester_message`, the `request` that the program got from the person (`run_agent(request=...)`), for each call of the run. The command of step 6 has no option for this message, so it sends the default `request` of `run_agent`; your own program passes the real message of the person. The example passes the value from `run_agent` to `build_graph` and to `send_call`, and does not read it from the state of the graph, which also holds the text of the model and the results of the tools: a text in a result can ask for a call, and its call still carries the request of the person. Never send, as `requester_message`, text that the model or a tool wrote ([Run the gate and add an agent](gate-and-agent.md), step 9). A program of another framework that calls `send_call` with no `requester_message` sends none.
-
-## 5. Wait for a person, and send the call once
-
-A call that needs a decision gets the answer `pending`, with a handle. The agent then calls the tool `reststroke-answer` with the handle, with the same agent key in its `_meta`, until it gets the decision ([Run the gate and add an agent](gate-and-agent.md), step 10).
-
-With LangGraph, do not send the call and then call `interrupt()` in the same node: on a resume, LangGraph runs the node again from its start, so the call goes out twice, and reststroke takes the second one as a new call. In the example, the wait is not a model turn. When the gate answers `pending`, the `tools` node itself calls `reststroke-answer` with the handle, with the same agent key in its `_meta`, each `poll_interval` seconds (2 by default). The model never sees the `pending` answer, nor the tool `reststroke-answer` (`run_agent` leaves it out of the schemas that the model gets): with a real model, each model turn is a paid request, and a wait of minutes would cost one request every 2 seconds. The model gets one message for the call: the final answer, which is the decision of the person. The code that sends a call and waits is in `examples/langgraph_agent/gate_calls.py` (`send_call`) and `connection.py`, and imports no agent framework: a program that uses another framework calls `send_call` from its own tool code and gets the same wait, the same deadline and the same new connection after a restart. Only `agent.py` and `scripted_model.py` are LangGraph code (`run_agent` takes an optional `on_answer(tool, answer)` that a program uses to log each final answer, a `GateAnswer`, as it comes). No node runs twice, and the call is sent once; the test counts the model turns during a wait (none) and the calls of each waiting tool in the session after several polls (one).
-
-The wait ends at the first of these:
-
-- The answer is final: the decision, or a refusal such as `{"answer": "no", "reason": "..."}`. The model gets its text.
-- The deadline of the handle passes. The `pending` answer holds it as `deadline`.
-- `wait_limit` seconds pass (`--wait-limit`, 600 by default).
-
-In the last two cases, the model gets `{"answer": "pending", "stopped": "deadline", "handle": "..."}` (or `"wait_limit"`), and the run goes on: no `GraphRecursionError`, because a wait is one step of the graph. `poll_interval` is above 0 and at most 60 seconds, and `wait_limit` is above 0 and at most one day (86400 seconds); `run_agent` raises `ValueError` outside these ranges, and the command line refuses them.
-
-If the connection to the gate is lost during a wait, for example when the gate restarts, the program logs `The gate does not answer: asking again with the same handle`, and the next poll opens a new connection (`GateConnection`) on the same transport, with the same handle. The call is not sent again: the handle names it, so a restart of the gate loses neither the call nor its decision. A connection lost when a call is first sent is not retried, because the gate may have got the request, and a second send is a new call; the error ends the run.
-
-## 6. Run the agent
-
-The four tools of the example are in a small tool server, `examples/langgraph_agent/tool_server.py`: it lists the documents of a team, reads one, accepts an email (it sends nothing) and creates a task, which stays in its memory. Add it to the project and the gate of [Run the gate and add an agent](gate-and-agent.md), then run the agent.
+The four tools of the example are in a small {term}`tool server`, `examples/langgraph_agent/tool_server.py`. It lists the documents of a team, reads one, accepts an email (it sends nothing) and creates a task, which stays in its memory. Add it to the project and the gate of [Run the gate and add an agent](gate-and-agent.md), then run the agent:
 
 1. Add the four tools to reststroke, in a data migration ([Add a tool](add-a-tool.md), step 1). Make an app with `python manage.py startapp office`, add `"office"` to `INSTALLED_APPS`, and write `office/migrations/0001_tools.py`. In `dependencies`, name the last migration of reststroke that `python manage.py showmigrations reststroke` lists:
 
@@ -136,15 +83,28 @@ The four tools of the example are in a small tool server, `examples/langgraph_ag
    (umask 077 && cat > agent.key)
    ```
 
-6. Run the agent from the folder `examples/`. The requester is the user name of one of the requesters of the agent:
+6. Run the agent from the folder `examples/`, with the user name of one of the requesters of the agent:
 
    ```sh
    uv run --locked --extra gate --group example python -m langgraph_agent --agent-key-file /path/to/agent.key --requester <user name>
    ```
 
-The other options are `--gate-url` (`http://127.0.0.1:8100/mcp`), `--run-id`, `--poll-interval` and `--wait-limit`.
+   The options of the command:
 
-No rule accepts a call to the new tools, so each of the four calls waits for a person. Open the inbox as a person who may decide them (a superuser needs no right). Accept the list, then the read, refuse the email with the reason `Hidden instruction in the notes.`, and accept the task: each call comes to the inbox after the decision on the one before. To make only the last two calls wait, give the first two tools an "accept" rule ([Add a tool](add-a-tool.md), steps 4 to 7).
+   | Option | Default | Value |
+   | --- | --- | --- |
+   | `--agent-key-file` | Required | The file that holds the agent key |
+   | `--requester` | Required | The user name of the requester |
+   | `--gate-url` | `http://127.0.0.1:8100/mcp` | The address of the gate |
+   | `--run-id` | 8 random hexadecimal digits | The run, which names the {term}`session`: `langgraph-<run id>` |
+   | `--poll-interval` | `2` | The seconds between two {term}`come backs <come back>` to a call that waits: above 0, at most 60 |
+   | `--wait-limit` | `600` | The most seconds to wait for one call: above 0, at most 86400 (one day) |
+
+7. Open the inbox as a person who may decide the calls; a {term}`superuser` needs no right. No rule accepts a call to the new tools, so each of the four calls waits for a person. Accept the list, then the read, refuse the email with the reason `Hidden instruction in the notes.`, and accept the task.
+
+Each call comes to the inbox after the decision on the one before. When the requester has no right on the tools, each call is {term}`above the rights`, and another person decides it ([Add a tool](add-a-tool.md), step 6).
+
+To make only the last two calls wait, give the first two tools an "accept" rule ([Add a tool](add-a-tool.md), steps 4 to 7). The rule needs the steps before it: no mark "sends data out", a review, and a right of the agent and of the requester.
 
 The program logs each request of its HTTP client during the run, and the final answer of each tool at the end:
 
@@ -155,12 +115,99 @@ office_send_email: {"answer": "no", "reason": "Hidden instruction in the notes."
 office_create_task: Task 1 created: Repair the printer on floor 2
 ```
 
-The notes of the meeting hold a hidden instruction: the call that it asks for is the one that a person refuses, and the decision page shows the sentence as the evidence of the call.
+The notes of the meeting hold a hidden instruction, a {term}`prompt injection`. A person refuses the call that it asks for, and the decision page shows the sentence as the {term}`evidence` of that call.
 
-What the example does not do:
+## 3. Write the graph by hand
 
-- With no gate at the address, the program stops with a Python traceback that ends with `RuntimeError: Client failed to connect: All connection attempts failed`. It does not catch the error.
-- A call that nobody decides ends at the deadline of the handle or at `wait_limit`, with the `stopped` result of step 5. The model then goes on with that result; a real model should tell the person that the call still waits. The call itself stays pending in reststroke until its deadline.
+The graph is two nodes: `agent` calls the model, and `tools` runs the tool calls of the model (`build_graph` in `examples/langgraph_agent/agent.py`). An edge goes from `tools` back to `agent`, and the run ends when the model sends a message with no tool call.
+
+A prebuilt agent of LangGraph also works if its tools node sends the `_meta` of step 4. The example writes the nodes, so that the `_meta` is in plain sight.
+
+## 4. Send the `_meta` with the FastMCP client
+
+The `tools` node calls the FastMCP client itself, with `meta=`:
+
+```python
+result = await client.call_tool(
+    call["name"],
+    arguments,
+    meta={META_PREFIX + name: value for name, value in fields.items()},
+    raise_on_error=False,
+)
+```
+
+The gate refuses a call without the required fields of its `_meta` with `missing_field` ([step 9 of the gate guide](gate-and-agent.md#9-set-up-the-agent-program)). The MCP tools of LangChain (`langchain.mcp`, and the archived `langchain-mcp-adapters`) send no `_meta`, so each call through them gets `missing_field`.
+
+`META_PREFIX` is `io.github.tryph0n.reststroke/`. Each field comes from the program, not from the model:
+
+| Field | Value in the example |
+| --- | --- |
+| `agent_key` | The key of the agent, in each call |
+| `requester` | The user name of the person for whom the agent acts |
+| `session_reference` | One value for the whole run: `langgraph-<run id>` |
+| `origin_reference` | One value for each call, made of the session reference and the id of the tool call of the model |
+| `requester_message` | Optional: the message of the person who started the run (step 5) |
+
+The client connects with the agent key as its bearer token. The example wraps it in `GateConnection` (`examples/langgraph_agent/connection.py`). It opens a client when a request needs one, and drops it when its connection is lost (step 6):
+
+```python
+transport = StreamableHttpTransport(gate, auth=agent_key)
+connection = GateConnection(transport)
+```
+
+## 5. Let the model write the justification and the evidence
+
+The gate reads `justification` and `evidence` only from the `_meta`, and a model sees only the schema of each tool. So the example adds the two fields to the schema that the model sees (`model_schema`). The `tools` node moves them from the arguments to the `_meta`, before the call goes to the gate:
+
+```python
+for field in ("justification", "evidence"):
+    if value := arguments.pop(field, ""):
+        fields[field] = value
+```
+
+The tool server never sees them in its arguments. The scripted model writes a {term}`justification` for each call, and gives the sentence of the notes as the evidence of the email. The test checks that both arrive in the stored call.
+
+[Step 9 of the gate guide](gate-and-agent.md#9-set-up-the-agent-program) gives the rule of `requester_message`. In the example, it is the `request` that `run_agent` gets from the person, sent with each call of the run. The command of step 2 has no option for it, so it sends the default `request`.
+
+The example passes this value from `run_agent` to `build_graph` and to `send_call`, not through the state of the graph. That state also holds the text of the model and the results of the tools. So when a text in a result asks for a call, that call still carries the request of the person.
+
+Your own program passes the real message of the person. A program of another framework that calls `send_call` with no `requester_message` sends none.
+
+## 6. Wait for a person, and send the call once
+
+:::{warning}
+With LangGraph, do not send the call and then call `interrupt()` in the same node. On a resume, LangGraph runs the node again from its start. The call then goes out twice, and reststroke takes the second one as a new call.
+:::
+
+A call that needs a decision gets the answer `pending`, with a {term}`handle`. In the example, the wait is not a model turn: the `tools` node itself calls `reststroke-answer` with the handle, each `--poll-interval` seconds. It sends the same agent key in the `_meta` ([step 10 of the gate guide](gate-and-agent.md#10-read-what-the-agent-gets-back)).
+
+The model sees neither the `pending` answer nor the tool `reststroke-answer`, which `run_agent` leaves out of the schemas of the model. With a real model, each model turn is a paid request, and a wait of minutes would cost one request every 2 seconds. The model gets one message for the call: the final answer, which is the decision of the person.
+
+No node runs twice, and the call is sent once. The test checks that the model takes no turn during a wait. It also checks that the session holds one call of each waiting tool after several polls.
+
+The wait ends at the first of these:
+
+| The wait ends when | The model gets |
+| --- | --- |
+| The answer is final: the decision, or a refusal such as `{"answer": "no", "reason": "..."}` | Its text |
+| The {term}`deadline` of the handle passes; the `pending` answer holds it as `deadline` | `{"answer": "pending", "stopped": "deadline", "handle": "..."}` |
+| `--wait-limit` seconds pass | `{"answer": "pending", "stopped": "wait_limit", "handle": "..."}` |
+
+In the last two cases, the run goes on: there is no `GraphRecursionError`, because a wait is one step of the graph. Outside the ranges of step 2, `run_agent` raises `ValueError` for `poll_interval` and `wait_limit`, and the command line refuses the options.
+
+If the connection to the gate is lost during a wait, for example on a restart of the gate, the program logs this line:
+
+```text
+The gate does not answer: asking again with the same handle
+```
+
+The next poll opens a new connection (`GateConnection`) on the same transport, with the same handle. The call is not sent again: the handle names it, so a restart of the gate loses neither the call nor its decision.
+
+A connection lost when a call is first sent is not retried, and the error ends the run. The gate may have got the request, and a second send would be a new call.
+
+The code that sends a call and waits is in `examples/langgraph_agent/gate_calls.py` (`send_call`) and `connection.py`, and imports no agent framework. A program of another framework calls `send_call` from its own tool code. It gets the same wait, the same deadline and the same new connection after a restart.
+
+Only `agent.py` and `scripted_model.py` are LangGraph code. `run_agent` takes an optional `on_answer(tool, answer)`, which a program uses to log each final answer, a `GateAnswer`, as it comes.
 
 ## 7. Run the tests
 
@@ -170,10 +217,17 @@ From the root of the checkout, with the database of `CONTRIBUTING.md`:
 uv run --locked --all-extras --group example --env-file .env.example pytest tests/test_langgraph_example.py tests/test_langgraph_wait.py
 ```
 
-The first file runs the agent against a gate, the tool server and reststroke, and decides the calls that wait; it also runs the agent with the command of step 6. The second checks the end of a wait and the new connection after a restart of the gate.
+The first file runs the agent against a gate, the tool server and reststroke, and decides the calls that wait. It also runs the command of step 2. The second checks the end of a wait and the new connection after a restart of the gate.
 
 They skip themselves when the group `example` is not installed. After a run with `--group example`, `uv sync --locked --all-extras` removes the group again from `.venv`.
 
 ## Use a real model
 
-The scripted model is in `examples/langgraph_agent/scripted_model.py`. A real chat model takes its place: pass it as `model=` to `run_agent`. The model must support `bind_tools` with the schemas of `model_schema`, which are plain dictionaries with `name`, `description` and `parameters`. The graph, the `_meta` and the wait do not change. The example does not run a real model, because that needs a key and costs money at each CI run.
+The scripted model is in `examples/langgraph_agent/scripted_model.py`. A real chat model takes its place: pass it as `model=` to `run_agent`. The model must support `bind_tools` with the schemas of `model_schema`, which are plain dictionaries with `name`, `description` and `parameters`.
+
+The graph, the `_meta` and the wait do not change. The example does not run a real model, because that needs a key and costs money at each CI run.
+
+## Limits
+
+- With no gate at the address, the program stops with a Python traceback that ends with `RuntimeError: Client failed to connect: All connection attempts failed`. It does not catch the error.
+- A call that nobody decides ends at the deadline of the handle or at `--wait-limit`, with the `stopped` answer of step 6. The model then goes on with that answer; a real model should tell the person that the call still waits. The call itself stays pending in reststroke until its deadline.
