@@ -113,8 +113,8 @@ reststroke needs these versions, and two settings of your project.
 - Python 3.12 or later.
 - Django 5.2 (long-term support) or 6.1 (`django>=5.2,!=6.0.*,<6.3` in `pyproject.toml`). Django 6.0 is excluded: its support ends in April 2027 and no CI cell tests it. Django 5.2 runs on Python 3.12 to 3.14, the newest Python that it supports. With Django 6.1, the CI tests Python 3.12 and 3.15.
 - PostgreSQL as the default database. reststroke runs two raw SQL statements that only PostgreSQL accepts in full:
-  - The {term}`arrival` reads the agent with `SELECT ... FOR SHARE`. SQLite rejects `FOR SHARE`, so each call fails there. MySQL 8 accepts it ([MySQL, Locking Reads](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)).
-  - `expire_calls` locks the requesters with `= ANY(%s) ... FOR KEY SHARE SKIP LOCKED`, which runs only on PostgreSQL. So `expire_calls` fails on any other database when it finds a call to end. That is a pending call past its deadline, or an open call of an ended agent key.
+  - The {term}`arrival` reads the agent with `SELECT ... FOR SHARE`. SQLite rejects `FOR SHARE`, so each call fails there; MySQL 8 accepts it ([MySQL, Locking Reads](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)). A call above the rights still fails on MySQL: reststroke locks its requester with `select_for_update(no_key=True)`, which Django supports only on PostgreSQL.
+  - `expire_calls` locks the {term}`requesters <requester>` with `= ANY(%s) ... FOR KEY SHARE SKIP LOCKED`, which runs only on PostgreSQL. So `expire_calls` fails on any other database when it finds a call to end. That is a pending call past its {term}`deadline`, or an open call of an ended {term}`agent key`.
 - `USE_TZ = True`, the default of Django ([Django, `USE_TZ`](https://docs.djangoproject.com/en/6.1/ref/settings/#use-tz)). With `USE_TZ = False`, a call can fail at its arrival (see the dropdown below).
 
 `manage.py check` warns about both settings, each with what to do: `reststroke.W001` for a default database that is not PostgreSQL, `reststroke.W002` for `USE_TZ = False`. They are warnings: the project still starts. The CI tests run on PostgreSQL, with `USE_TZ = True`.
@@ -123,8 +123,8 @@ reststroke needs these versions, and two settings of your project.
 With `USE_TZ = False`, Django gives naive datetimes. These functions then raise `ValueError`:
 
 - `start_of_day()` in `utils/days.py`, the start of the day for the daily limits, which the arrival reads (`calls/arrivals.py`);
-- `compute_fingerprint()` in `utils/fingerprint.py`, which refuses a naive datetime in the fingerprint of a call;
-- `time_text()` in `pages/decision_view.py`, the time that the inbox and the decision page show.
+- `compute_fingerprint()` in `utils/fingerprint.py`, which refuses a naive datetime in the {term}`fingerprint` of a call;
+- `time_text()` in `pages/decision_view.py`, the time that the inbox and the {term}`decision page` show.
 
 The gate turns the error into the refusal `no_answer` for the agent. Its log has `reststroke gave no usable answer: status=500 error=...` (`_refusal()` in `gate/client.py`). The agent gets no HTTP 500 and no hint of the cause.
 :::
@@ -136,17 +136,17 @@ reststroke uses the user model of your project. A custom user model works if it 
 | Need | Used for | Code |
 | --- | --- | --- |
 | The model by its setting: `settings.AUTH_USER_MODEL` and `get_user_model()`, as Django asks of a reusable app ([Django](https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#reusable-apps-and-auth-user-model)) | Each foreign key to a user | the package `models` |
-| `get_by_natural_key()` on the default manager, by the `USERNAME_FIELD`; `BaseUserManager` gives it ([Django](https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#django.contrib.auth.models.BaseUserManager.get_by_natural_key)) | To find the {term}`requester`, in sign-in mode by the claim `requester_claim`. Its `get_username()` must equal the name sent, else the call gets `unknown_requester` | `calls/arrivals.py` |
+| `get_by_natural_key()` on the default manager, by the `USERNAME_FIELD`; `BaseUserManager` gives it ([Django](https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#django.contrib.auth.models.BaseUserManager.get_by_natural_key)) | To find the requester, in {term}`sign-in mode` by the claim `requester_claim`. Its `get_username()` must equal the name sent, else the call gets `unknown_requester` | `calls/arrivals.py` |
 | A manager named `objects` | `persons_with_visible_counts()` and `persons_with_choices_for()`; the rest of the code uses `_default_manager` | `rights.py` |
-| `get_username()` | To show a person on the decision page, in the later answer, the forward and the inbox | `pages/decision_view.py`, `views.py`, `pages/inbox.py` and its templates |
-| `is_superuser` and `groups`; `PermissionsMixin` gives both | The rights of a person: decide, make a call, decide an own call, write rules, see the counts of a team | the functions of `rights.py` |
-| `is_superuser` | An author activates their own rule. Only a superuser activates a text that can lower a sensitivity level or a number of approvals | `rules/activations.py` |
+| `get_username()` | To show a person on the decision page, in the later answer, the {term}`forward` and the inbox | `pages/decision_view.py`, `views.py`, `pages/inbox.py` and its templates |
+| `is_superuser` and `groups`; `PermissionsMixin` gives both | The rights of a person: decide, make a call, decide an {term}`own call`, write rules, see the counts of a team | the functions of `rights.py` |
+| `is_superuser` | An author activates their own rule. Only a superuser activates a text that can lower a {term}`sensitivity level` or a {term}`number of approvals` | `rules/activations.py` |
 | `groups` | The list of an agent by its groups | `Agent.may_act_for()` and `Agent.list_names()` in `models/agents.py` |
 | `is_active` | Each right; an inactive requester is refused at the arrival and at the forward | `rights.py`, `calls/arrivals.py`, `calls/forwards.py` |
 | `is_active` and `is_superuser` as fields of the database. With no field, `AbstractBaseUser` gives `is_active` True, but these queries raise `FieldError` | `deciders_of()` filters on `is_active`; each save of a person reads both with `values()` | `rights.py`, `person_status_entries.py` |
 | `groups` at the start; Django does not start with a user model that has no `groups` | `ready()` imports two modules that use `get_user_model().groups.through` | `apps.py`, `agent_lists.py`, `membership_entries.py` |
 | `is_staff` and `has_perm()`; `PermissionsMixin` gives `has_perm()`, not `is_staff` | The admin ([The sign-in page](#the-sign-in-page)). `may_view_calls()` reads them and `is_active`, for the admin of the calls and the decision page (`call_visibility()`) | `rights.py`, `pages/decision_view.py` |
-| `has_perm()` | The audit in the admin of the calls (`reststroke.view_auditentry`); `may_stop_agent()`, which the inbox uses (`reststroke.stop_agent`) | `admin/calls.py`, `rights.py` |
+| `has_perm()` | The {term}`audit` in the admin of the calls (`reststroke.view_auditentry`); `may_stop_agent()`, which the inbox uses (`reststroke.stop_agent`) | `admin/calls.py`, `rights.py` |
 | `is_active` and `is_staff` | The admin of the notifications | `admin/notifications.py` |
 
 
@@ -193,7 +193,9 @@ The admin login would not do: it lets in only users with `is_staff` ([Django, `i
 - Give `LOGIN_URL` the login view of your project ([Django, `LoginView`](https://docs.djangoproject.com/en/6.1/topics/auth/default/#django.contrib.auth.views.LoginView)). The persons who decide then need no admin right.
 - Or set `is_staff` on each person who decides. It gives no permission on any admin page, but the admin is for the technical team ([Advice to the host](../how-to/host-advice.md#the-admin-is-for-the-technical-team)), so prefer the login view.
 
-`LOGIN_URL = "login"` is a URL name. With no route of that name, a person who is not signed in gets a server error (`NoReverseMatch`) on `/inbox/`. The view also needs the template `registration/login.html` of step 4: the line `"DIRS"` lets Django find it in the folder `templates` of your project. The inbox shows the button "Sign out" only when a URL is named `logout` (`templates/reststroke/base.html`).
+`LOGIN_URL = "login"` is a URL name. With no route of that name, a person who is not signed in gets a server error (`NoReverseMatch`) on `/inbox/`.
+
+The view also needs the template `registration/login.html` of step 4: the line `"DIRS"` lets Django find it in the folder `templates` of your project. The inbox shows the button "Sign out" only when a URL is named `logout` (`templates/reststroke/base.html`).
 
 The persons who decide sign in through your identity provider or with a local password. To let only some sign-in ways open the pages of reststroke, see [Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md).
 
@@ -205,16 +207,16 @@ In production, run `collectstatic`, also after each upgrade of reststroke. The t
 
 ### Expire calls and send reminders every minute
 
-A call that waits for a person has a {term}`deadline`, and after it the call can only be refused. The command `expire_calls` does the four passes of the table, in this order.
+A call that waits for a person has a deadline, and after it the call can only be refused. The command `expire_calls` does the four passes of the table, in this order.
 
 | Pass | The calls | What it does |
 | --- | --- | --- |
 | Ended key | Each pending or accepted call of an agent whose key ended (the day after its end date) | Refuses it with the code `agent_key_ended`, which the answer to the gate then gives with `no`. The output line does not count it |
 | Expiry | Each pending call past its deadline, 24 hours after its arrival by default ([`RESTSTROKE_DEADLINE_SECONDS`](../reference/settings.md#reststroke_deadline_seconds)) | Moves it to "expired"; the gate then gets `no` with the reason `deadline_passed` |
-| Late outcome | Each forwarded call whose outcome the gate did not report within one hour ([`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds)) | Gives it the {term}`outcome "unknown"` |
+| Late outcome | Each forwarded call whose {term}`outcome` the gate did not report within one hour ([`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds)) | Gives it the {term}`outcome "unknown"` |
 | Reminder | Each waiting call when half of its waiting time has passed ([`RESTSTROKE_REMINDER_SECONDS`](../reference/settings.md#reststroke_reminder_seconds) changes the time left; 0 sends none) | Sends the signal `call_deadline_near`, once |
 
-Each refusal sends the signal `call_refused` with its code, as each other refusal does ([`RESTSTROKE_REFUSAL_SIGNAL`](../reference/settings.md#reststroke_refusal_signal) `= False` turns it off). The reminder and the signal `call_refused` reach the persons only when a receiver of your project sends a message: see [Advice to the host](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+Each refusal sends the signal `call_refused` with its code ([`RESTSTROKE_REFUSAL_SIGNAL`](../reference/settings.md#reststroke_refusal_signal) `= False` turns it off). The reminder and the signal `call_refused` reach the persons only when a receiver of your project sends a message: see [Advice to the host](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
 
 ```sh
 python manage.py expire_calls
@@ -224,14 +226,16 @@ Output: `Expired calls: <n>, unknown outcomes: <m>, reminders: <r>`. If the remi
 
 A host runs the command on a schedule: [Run the scheduled jobs](../how-to/scheduled-jobs.md) gives its advised frequency and an example for cron. reststroke recommends no scheduler. The admin warns when `expire_calls` is late, for a person who may view the history of the runs ([the late warning](../how-to/scheduled-jobs.md#the-history-and-the-late-warning-in-the-admin)).
 
-Without a schedule, a waiting call gets no reminder, and a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown". The deadline still holds: `decide()` refuses a late acceptance. The gate answers `call_expired` to an agent that comes back with the {term}`handle` ([ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)).
+Without a schedule, a waiting call gets no reminder, and a pending call past its deadline keeps the status "pending" in the database. A forwarded call whose outcome the gate never reports never gets the outcome "unknown".
+
+The deadline still holds: `decide()` refuses a late acceptance. The gate answers `call_expired` to an agent that comes back with the {term}`handle` ([ADR-004, "The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate)).
 
 ### Operation
 
 Each fact below has its page.
 
-- The scheduled jobs, their frequency and the output line to keep: [Run the scheduled jobs](../how-to/scheduled-jobs.md).
-- The command `empty_content` empties the content of the finished calls older than the retention, and keeps the calls and the audit. reststroke never runs it by itself: see [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields).
+- The {term}`scheduled jobs <scheduled job>`, their frequency and the output line to keep: [Run the scheduled jobs](../how-to/scheduled-jobs.md).
+- The command `empty_content` empties the content of the finished calls older than the {term}`retention`, and keeps the calls and the audit. reststroke never runs it by itself: see [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields).
 - The command `purge_audit` removes the audit records older than the retention. reststroke never runs it by itself, and no record goes without it: see [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records).
 - The loggers of the app and of the gate, their setup, and the lines of a refused agent key: [Send the logs](../how-to/send-the-logs.md).
 
