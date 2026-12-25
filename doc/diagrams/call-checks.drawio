@@ -7,10 +7,10 @@
         <mxCell id="row1" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=22;fontStyle=1;fontColor=#000000;" value="At once" vertex="1">
           <mxGeometry height="30" width="400" as="geometry" />
         </mxCell>
-        <mxCell id="k1" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#fdf3e3;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;" value="&lt;b&gt;1. Gate entrance&lt;/b&gt;&lt;br&gt;The agent key, or the token of the user" vertex="1">
+        <mxCell id="k1" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#fdf3e3;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;" value="&lt;b&gt;1. Gate entrance&lt;/b&gt;&lt;br&gt;The Host and Origin headers, then the agent key or the token of the user" vertex="1">
           <mxGeometry height="200" width="255" y="40" as="geometry" />
         </mxCell>
-        <mxCell id="a1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8b1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="401, 403, or 503 no_answer" vertex="1">
+        <mxCell id="a1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8b1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="401, 403, 421, or 503 no_answer" vertex="1">
           <mxGeometry height="90" width="255" y="255" as="geometry" />
         </mxCell>
         <mxCell id="k2" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#fdf3e3;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;" value="&lt;b&gt;2. Gate filter&lt;/b&gt;&lt;br&gt;Only tools/list and tools/call reach a tool server" vertex="1">
