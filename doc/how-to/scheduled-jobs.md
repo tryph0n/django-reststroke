@@ -32,14 +32,14 @@ A setting counts as set when your settings have it, whatever its value. A run wi
 
 The margin is how long after its advised frequency a job still counts as on time. The admin warns that a job is late when its last successful run started longer ago than its frequency plus its margin. The margin follows the job:
 
-- `expire_calls` counts its delays in hours (the deadline of a call, the delay of an outcome, the reminder), so ten minutes of margin is enough.
+- `expire_calls` counts its delays in hours (the {term}`deadline` of a call, the delay of an outcome, the reminder), so ten minutes of margin is enough.
 - `purge_audit` and `empty_content` cut at midnight, by whole days. A run that misses a day does the work of that day at the next run: one day of margin.
 
 ## `expire_calls`
 
 Each run does four things (see [Install in your project](../getting-started/install.md#expire-calls-and-send-reminders-every-minute)):
 
-- it refuses the open calls of an agent whose key ended;
+- it refuses the {term}`open calls <open call>` of an agent whose key ended;
 - it moves the calls past their deadline to "expired";
 - it gives the late outcomes "unknown";
 - it sends the reminders.
@@ -88,7 +88,7 @@ Limits:
 - A run stopped with no Python exception (SIGKILL, SIGTERM, a crash) keeps a row with no end. The command installs no signal handler: one would replace the handler of a scheduler app that runs the command in its own process.
 - A run inside a transaction of its caller loses its row when that transaction rolls back.
 - Two runs of one job at the same time add two rows.
-- With a retention of 0 days, a run that started before midnight and still works when the purge passes loses its row. Its end write then fails, so a successful run ends with an error. With the advised purge time this needs a run of hours.
+- With a retention of 0 days, a run that started before midnight and still works when the {term}`purge` passes loses its row. Its end write then fails, so a successful run ends with an error. With the advised purge time this needs a run of hours.
 - With no audit retention, nothing removes the history: it grows by about 1,440 rows a day.
 
 ### The history and the late warning in the admin

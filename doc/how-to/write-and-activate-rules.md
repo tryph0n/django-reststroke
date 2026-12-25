@@ -156,14 +156,14 @@ The person of a personal rule removes it on the tab "My rules" of the inbox, wai
 
 After the removal, the later calls go by the other rules of the tool, and wait for a person when no rule decides them.
 
-Each removal writes a {py:class}`~reststroke.models.RuleRemoval`: the rule, its version in force, the server and tool names, the person covered and the person who removed it. The admin, the tab "My rules", a delete in code outside a data migration and the delete of the tool in such code each write one. The last two name no person who removed the rule.
+Each removal writes a {py:class}`~reststroke.models.RuleRemoval`: the rule, its version in force, the server and tool names, the person covered and the person who removed it. The admin, the tab "My rules", a delete in code outside a data migration and the tool's delete in such code each write one. The last two name no person who removed the rule.
 
 The versions and the activation records of the rule stay, because an audit entry may cite them. The command `purge_audit` removes the old ones ([Remove the old audit records](personal-data.md#remove-the-old-audit-records)).
 
 ## Limits
 
 - A delete in SQL sends no signal of Django, so it writes no `RuleRemoval`.
-- A delete in a data migration writes no `RuleRemoval` either, also when it deletes the tool: a data migration uses historical models, which have no receivers ([A tool that leaves a tool server](operator-tasks.md#a-tool-that-leaves-a-tool-server)).
+- A delete in a data migration writes no `RuleRemoval` either, also when it deletes the tool. A data migration uses historical models, which have no receivers ([A tool that leaves a tool server](operator-tasks.md#a-tool-that-leaves-a-tool-server)).
 
 ## See also
 

@@ -6,7 +6,7 @@ reststroke refuses to change or delete an audit record in the ORM and in the adm
 
 ## Before you start
 
-- PostgreSQL, and a superuser or a role with `CREATEROLE`.
+- PostgreSQL, and a {term}`superuser` or a role with `CREATEROLE`.
 - The migration role: the role that owns the tables of the project and runs `migrate`.
 - The schema of your tables, `public` below. If other applications use the same schema, grant on the tables of this project only, or use a dedicated schema. The grant of step 2 covers every table of the schema.
 
@@ -89,7 +89,7 @@ Connected as the app role, run a delete that matches no row:
 DELETE FROM reststroke_auditentry WHERE false;
 ```
 
-PostgreSQL answers `ERROR:  permission denied for table reststroke_auditentry`. With a wrong grant, the delete still removes no row, because no row matches. Then make a call wait, decide it in the inbox, and check that the call is forwarded.
+PostgreSQL answers `ERROR:  permission denied for table reststroke_auditentry`. With a wrong grant, the delete still removes no row, because no row matches. Then make a call wait, decide it in the {term}`inbox`, and check that the call is forwarded.
 
 ## Limits
 

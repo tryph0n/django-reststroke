@@ -124,7 +124,7 @@ That script shows a change of an open call ([ADR-008](../adr/008-decision-page-r
 The nonce is for the admin: from Django 6.1, the admin puts it on its own scripts and styles. An example is the inline style of a change list that has no action bar.
 
 - Without the context processor, the nonce is in the header but not in the pages, and Django warns with the check `security.W027`.
-- Start with `SECURE_CSP_REPORT_ONLY`. It blocks nothing, and the browser shows in its console what the policy would block. Open each page of your project and read the console, then move the policy to `SECURE_CSP`. A policy that blocks a page of your project must be found before it blocks a person.
+- Start with `SECURE_CSP_REPORT_ONLY`. It blocks nothing, and the browser shows in its console what the policy would block. Open each page of your project and read the console, then move the policy to `SECURE_CSP`, because a policy that blocks a page of your project must be found before it blocks a person.
 - A policy that has a nonce in `style-src` blocks each `style=` attribute. A page of your project, or a template that you override, that has one needs a rule in a style sheet instead.
 
 ### The refresh of the open decision pages

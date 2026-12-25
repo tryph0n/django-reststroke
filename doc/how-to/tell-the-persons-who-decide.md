@@ -1,6 +1,6 @@
 # Tell the persons who decide
 
-Without a message, a waiting call is seen only in the inbox or the admin, and gets "no" at its {term}`deadline` if nobody decides it. This page connects your receiver to the signals, so that the {term}`persons who decide <person who decides>` get your message: an email, a chat line or a ticket.
+Without a message, a waiting call is seen only in the {term}`inbox` or the admin, and gets "no" at its {term}`deadline` if nobody decides it. This page connects your receiver to the signals, so that the {term}`persons who decide <person who decides>` get your message: an email, a chat line or a ticket.
 
 ## Before you start
 
@@ -46,7 +46,7 @@ class YourAppConfig(AppConfig):
         from yourapp import notifications
 ```
 
-Each call that starts to wait now sends an email to the persons who may decide it, want the event and have an address. reststroke sends no message itself: your receiver does. {py:func}`~reststroke.rights.deciders_of` gives the persons who may decide the call now.
+Each call that starts to wait now sends an email to the persons that {py:func}`~reststroke.rights.deciders_of` gives, if they want the event and have an address. These are the active members of the groups whose right covers the call now; a {term}`superuser` outside these groups gets no email. reststroke sends no message itself: your receiver does.
 
 Put no argument and no text of the agent in a message, also when the receiver reads the call itself. They stay in the database ([Other paths of content](host-advice.md#other-paths-of-content)).
 
@@ -63,7 +63,7 @@ Connect a receiver to each signal that your need asks for. The entry of each sig
 
 A receiver of {py:data}`~reststroke.signals.call_deadline_near` is written like the one of step 1, with that signal and its event.
 
-A receiver of {py:data}`~reststroke.signals.call_refused` can tell the persons who decide that nobody decided in time. {py:func}`~reststroke.rights.deciders_of` also gives them for a call that no longer waits. It need not tell the requester, because the agent already gets the answer.
+A receiver of {py:data}`~reststroke.signals.call_refused` can tell the persons who decide that nobody decided in time. {py:func}`~reststroke.rights.deciders_of` also gives them for a call that no longer waits. It need not tell the {term}`requester`, because the agent already gets the answer.
 
 ## 3. Keep the persons who want the event
 
@@ -108,7 +108,7 @@ In a `TestCase`, nothing commits, so the callbacks of `transaction.on_commit()` 
 
 ## Check that it works
 
-1. Make an agent call a tool whose call waits for a person ([Run the gate and add an agent](gate-and-agent.md)). Each person who may decide it and wants the event gets your message. With the console email backend, it shows in the output of the server.
+1. Make an agent call a tool whose call waits for a person ([Run the gate and add an agent](gate-and-agent.md)). Each member of a group that may decide it, who wants the event, gets your message. A superuser outside these groups gets none. With the console email backend, it shows in the output of the server.
 2. After the time of the reminder, run `python manage.py expire_calls`. Its output line counts the reminders that it sent, and the same persons get the reminder.
 
 ## Limits

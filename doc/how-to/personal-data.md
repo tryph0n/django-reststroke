@@ -41,7 +41,7 @@ The facts come from the table [Personal data](../adr/003-crossroads-storage.md#p
 1. Anonymize the user row: the name, the email and the other personal fields of your user model. Deactivating the user erases nothing.
 2. Write down the ground on which you keep the records that cite the user: [GDPR, article 17(3)](https://gdpr-info.eu/art-17-gdpr/) or [article 21(1)](https://gdpr-info.eu/art-21-gdpr/). You keep them only on such a ground.
 3. Set how long you keep these records, and schedule the command `purge_audit`. It removes the records older than that duration ([Remove the old audit records](#remove-the-old-audit-records)).
-4. Optional: after a purge, delete a user whom no record cites any more.
+4. Optional: after a {term}`purge`, delete a user whom no record cites any more.
 
 An anonymized row is still personal data as long as you can link it to the person ([GDPR, recital 26](https://gdpr-info.eu/recitals/no-26/)). Hence steps 2 and 3.
 
@@ -97,7 +97,7 @@ A pending or accepted call keeps its content, because:
 - A decision computes the {term}`fingerprint` again from the content (`reststroke.calls.decisions.decide()`), so an emptied pending call can no longer be accepted.
 - The forward computes it again too (`forward_call()` in `reststroke.calls.forwards`), so an emptied accepted call goes back to pending and can no longer be accepted.
 
-An emptied call also counts as a call that lacks its arguments (`requirements_now()` reads `call.arguments or {}`). So an "ask" rule on an argument covers it, when the rule has a {term}`sensitivity level` or a number of approvals above 1. A person whose right is below that level can no longer open its page, and the page shows that number of approvals.
+An emptied call also counts as a call that lacks its arguments (`requirements_now()` reads `call.arguments or {}`). So an "ask" rule on an argument covers it, when the rule has a {term}`sensitivity level` or a {term}`number of approvals` above 1. A person whose right is below that level can no longer open its page, and the page shows that number of approvals.
 
 ## Remove the old audit records
 
@@ -147,7 +147,7 @@ A run removes the rows in batches of 500, one transaction for each batch. A run 
 What the persons who decide see:
 
 - The pages no longer show or count a removed call. Examples are the earlier refusals of a session and the decision counts of a team. Choose the setting with this in mind.
-- A person who decides a call that a run removed gets the page "not found", as for a call that does not exist.
+- A {term}`person who decides` a call that a run removed gets the page "not found", as for a call that does not exist.
 
 An agent that sends again an accepted call that the run removed gets `unknown_call`.
 
