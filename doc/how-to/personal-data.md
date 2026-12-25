@@ -40,7 +40,7 @@ Most readers in the column "Who reads it" fall in three groups: the persons who 
 
 The agent gets only the refusal reason. The tool server of a call gets its arguments, `Call.requester` and the stable identifier `Call.stable_id`, and no other field of the table. A read tool uses the requester to return what this requester can see.
 
-Only the later answer of an accepted call gives the gate the arguments and the requester, because the gate keeps no copy of a waiting call. The gate sends the arguments to the tool only when they match the {term}`handle` of the call ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate) in ADR-004).
+The later answer of an accepted call gives the gate the arguments and the requester, because the gate keeps no copy of a waiting call. No other answer gives the arguments. The gate sends the arguments to the tool only when they match the {term}`handle` of the call ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate) in ADR-004).
 
 The `_meta` values of the agent do not reach the tool, so the requester message, the justification, the evidence and the references stay out of it. `Tool` holds no personal data.
 
