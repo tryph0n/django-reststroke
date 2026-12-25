@@ -19,6 +19,10 @@ from reststroke.models import Call, Decision
 from reststroke.statuses import CallStatus
 
 # `agents` is the helper of the tests in this process, so the group is told by `openai`.
+needs_pydantic_ai = pytest.mark.skipif(
+    importlib.util.find_spec("pydantic_ai") is None,
+    reason="run with `uv run --locked --group example`",
+)
 needs_the_group = pytest.mark.skipif(
     importlib.util.find_spec("openai") is None,
     reason="run with `uv run --locked --group example`",
@@ -39,12 +43,12 @@ def gate(live_server, tmp_path):
         yield url
 
 
-def accept_the_waiting_call(decider):
+def accept_the_waiting_call(decider, outcome=Decision.Outcome.ACCEPTED):
     call = wait_until(Call.objects.filter(status=CallStatus.PENDING).first)
     decide(
         call,
         decider,
-        Decision.Outcome.ACCEPTED,
+        outcome,
         fingerprint=call.compute_fingerprint(),
     )
     return call
@@ -118,10 +122,26 @@ def test_the_openai_agents_recipe_sends_its_meta_and_gets_the_result_after_the_a
     assert_stored(call, "openai-run1", "openai-message1")
 
 
-@needs_the_group
+@needs_pydantic_ai
 @pytest.mark.django_db(transaction=True)
-def test_the_pydantic_ai_recipe_sends_its_meta_and_gets_the_result_after_the_acceptance(
-    gate,
+@pytest.mark.parametrize(
+    ("outcome", "wait", "answer", "status"),
+    [
+        # More than the 50 requests of the default limit, if the model polled.
+        pytest.param(
+            Decision.Outcome.ACCEPTED, 8, RESULT, CallStatus.FORWARDED, id="accepted"
+        ),
+        pytest.param(
+            Decision.Outcome.REFUSED,
+            0.3,
+            '"answer": "no"',
+            CallStatus.REFUSED,
+            id="refused",
+        ),
+    ],
+)
+def test_the_pydantic_ai_recipe_waits_in_code_and_the_model_makes_two_requests(
+    gate, outcome, wait, answer, status
 ):
     from pydantic_ai_run import run
 
@@ -130,11 +150,13 @@ def test_the_pydantic_ai_recipe_sends_its_meta_and_gets_the_result_after_the_acc
         future = pool.submit(
             lambda: asyncio.run(run(gate, agent_key("assistant"), "requester"))
         )
-        # The model comes back many times before the acceptance: an answer
-        # `pending` must stay a result and not count as a tool error to retry.
-        time.sleep(1.5)
-        call = accept_the_waiting_call(decider)
-        answer = future.result(timeout=60)
+        time.sleep(wait)
+        call = accept_the_waiting_call(decider, outcome)
+        result = future.result(timeout=60)
 
-    assert answer == RESULT
-    assert_stored(call, "pydantic-run1", "pydantic-message1")
+    assert answer in result.output
+    assert result.usage.requests == 2
+    call.refresh_from_db()
+    assert call.status == status
+    if outcome == Decision.Outcome.ACCEPTED:
+        assert_stored(call, "pydantic-run1", "pydantic-message1")

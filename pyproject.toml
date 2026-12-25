@@ -65,9 +65,9 @@ demo = [
     "psycopg[binary]>=3.3.9,<4",
 ]
 # The spikes of the ADRs (doc/adr/*-spike.py) import Pydantic AI. A group, not
-# an extra and not in dev: the package does not publish it. The recipe of
-# Pydantic AI (examples/agent_stacks/) installs it through the group example,
-# so the tests of the recipes run with it. Run a spike with
+# an extra and not in dev: the package does not publish it. The group example
+# holds it too, for the recipe of Pydantic AI (examples/agent_stacks/), so the
+# tests of the recipes run with it. Run a spike with
 # `uv run --group spikes`.
 spikes = [
     "pydantic-ai-slim>=2.68,<3",
