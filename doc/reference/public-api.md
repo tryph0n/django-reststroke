@@ -22,6 +22,58 @@ Each setting on the [Settings](settings.md) page is public.
 - `reststroke.urls`: the routes of the gate interface, with `app_name = "reststroke"`. See [Gate interface](gate-interface.md).
 - `reststroke.inbox_urls`: the pages of the {term}`inbox`, with `app_name = "reststroke_inbox"`. See {doc}`its docstring </api/reststroke/inbox_urls/index>`.
 
+## Templates and style sheet
+
+A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheet `reststroke/reststroke.css` and its custom properties. Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheet (colours, sizes, layout) are not public.
+
+The id of an element (such as the one of the main element) and the `data-reststroke-*` attributes are not on this list: they tie the skip link, the help texts of the forms, the reload button and the script `reststroke/refresh.js` to their elements.
+
+### Blocks of `reststroke/base.html`
+
+The pages of the inbox extend `reststroke/base.html`. A host overrides one of these blocks in a template of its own, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) tells.
+
+- `title`: the text of the `<title>` element.
+- `extra_head`: the elements that a host adds to `<head>`, such as its own style sheet.
+- `header`: the whole header.
+- `nav`: the tabs, inside the header.
+- `account`: the name of the person and the "Sign out" button, inside the header.
+- `messages`: the list of the Django messages.
+- `content`: the content of the page.
+
+### Scope
+
+Each rule of the sheet has one of two scopes, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) gives them.
+
+- `reststroke-inbox`: the class of the `<body>` of the inbox pages. The custom properties are set on it.
+- `reststroke-admin`: the class that the admin pages of reststroke that use its markup add to the `<body>`: the pages of a call, its history and its decision, and the pages of the tool review.
+
+### Classes
+
+Each class that the sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
+
+- Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumbs`, `reststroke-breadcrumb`.
+- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-alert`, `reststroke-notice`, `reststroke-message`, `reststroke-field-error`, `reststroke-refresh`.
+- Buttons and tags: `reststroke-button`, `reststroke-button-quiet`, `reststroke-tag`.
+- Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-earlier-calls`, `reststroke-earlier-refusals`.
+- The decision page: `reststroke-decision`, `reststroke-decision-layout`, `reststroke-decision-main`, `reststroke-sections`, `reststroke-panel`, `reststroke-facts`, `reststroke-agent-info`, `reststroke-agent-text`, `reststroke-request`, `reststroke-request-label`, `reststroke-arguments`, `reststroke-compare`, `reststroke-compare-side`, `reststroke-reason`, `reststroke-outcome`, `reststroke-wrap`.
+- A class built from a value (one pattern each):
+  - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
+  - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).
+  - `reststroke-stamp-<outcome>`: the outcome of a decision, `accepted` or `refused`. It goes with `reststroke-stamp`.
+- The class `reststroke-status` goes with each `reststroke-status-<status>`.
+
+### Custom properties
+
+Set on `reststroke-inbox`.
+
+- Text and surfaces: `--reststroke-ink`, `--reststroke-muted`, `--reststroke-label`, `--reststroke-page`, `--reststroke-paper`, `--reststroke-field`.
+- Lines: `--reststroke-rule`, `--reststroke-dotted`, `--reststroke-field-rule`.
+- Links and focus: `--reststroke-link`, `--reststroke-link-hover`, `--reststroke-focus`, `--reststroke-hover`, `--reststroke-selection`.
+- Colours of a state: `--reststroke-red-border`, `--reststroke-red-text`, `--reststroke-red-bg`, `--reststroke-green-border`, `--reststroke-green-text`, `--reststroke-green-bg`, `--reststroke-ocre-border`, `--reststroke-ocre-text`, `--reststroke-ocre-bg`.
+- Hatching: `--reststroke-hatch-dark`, `--reststroke-hatch-light`.
+- Fonts: `--reststroke-sans`, `--reststroke-serif`, `--reststroke-mono`.
+- Widths: `--reststroke-page-width`, `--reststroke-text-width`, `--reststroke-narrow-width`.
+
 ## Python names
 
 The names below are public, in seven groups. Each linked name opens its docstring, which gives its arguments and its cases.
