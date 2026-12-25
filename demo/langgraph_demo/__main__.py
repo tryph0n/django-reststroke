@@ -7,12 +7,6 @@ import secrets
 import sys
 
 from langgraph_agent.agent import run_agent
-from langgraph_agent.connection import is_lost
-from langgraph_agent.gate_calls import (
-    GateAnswer,
-    poll_interval_value,
-    wait_limit_value,
-)
 from mcp.shared.exceptions import MCPError
 
 from langgraph_demo.models import explain_error, model_for
@@ -25,6 +19,12 @@ from langgraph_demo.outcomes import (
 )
 from langgraph_demo.profiles import PROFILES
 from langgraph_demo.providers import ModelUnavailable
+from reststroke.gate.agent_side import (
+    GateAnswer,
+    is_lost,
+    poll_interval_value,
+    wait_limit_value,
+)
 
 logger = logging.getLogger(__name__)
 

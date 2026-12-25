@@ -15,15 +15,15 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
 
-from langgraph_agent.connection import GateConnection
-from langgraph_agent.gate_calls import (
-    ANSWER_TOOL,
+from langgraph_agent.scripted_model import ScriptedChatModel
+from reststroke.gate.agent_side import (
     GateAnswer,
+    GateConnection,
     poll_interval_value,
     send_call,
     wait_limit_value,
 )
-from langgraph_agent.scripted_model import ScriptedChatModel
+from reststroke.gate.names import ANSWER_TOOL
 
 JUSTIFICATION = {
     "type": "string",

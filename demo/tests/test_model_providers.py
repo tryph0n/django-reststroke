@@ -203,8 +203,8 @@ def test_the_agents_import_no_provider_module_not_even_through_another_module():
     code = (
         "import sys\n"
         f"sys.path[:0] = [{str(ROOT / 'demo')!r}, {str(ROOT / 'examples')!r}]\n"
-        "import langgraph_agent.agent, langgraph_agent.gate_calls, "
-        "langgraph_agent.connection, langgraph_agent.scripted_model\n"
+        "import langgraph_agent.agent, reststroke.gate.agent_side, "
+        "langgraph_agent.scripted_model\n"
         "import langgraph_demo.models, langgraph_demo.__main__\n"
         "bad = [m for m in sys.modules if m.split('.')[0] in "
         "('anthropic', 'langchain_anthropic', 'openai', 'langchain_openai')"

@@ -7,13 +7,12 @@ makes.
 
 import pytest
 from demo_tools import server as tool_server
-from langgraph_agent import gate_calls
 from scripted_agent import script
 
 from reststroke.gate import server as gate
 
 
-@pytest.mark.parametrize("program", [script, gate_calls], ids=["script", "gate_calls"])
+@pytest.mark.parametrize("program", [script], ids=["script"])
 def test_an_agent_program_uses_the_names_of_the_gate(program):
     assert program.ANSWER_TOOL == gate.ANSWER_TOOL
     assert program.META_PREFIX == gate.META_PREFIX

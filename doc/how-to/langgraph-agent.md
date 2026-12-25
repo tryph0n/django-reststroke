@@ -129,14 +129,19 @@ A prebuilt agent of LangGraph also works if its tools node sends the `_meta` of 
 
 ## 4. Send the `_meta` with the FastMCP client
 
-The `tools` node calls the FastMCP client itself, with `meta=`:
+The `tools` node calls `send_call` of the package, which sends the call through the FastMCP client with `meta=`. Your own program calls it the same way, with no LangGraph ([The agent side of the gate](../reference/public-api.md#the-agent-side-of-the-gate)):
 
 ```python
-result = await client.call_tool(
+from reststroke.gate.agent_side import GateConnection, send_call
+
+answer = await send_call(
+    connection,
     call["name"],
     arguments,
-    meta={META_PREFIX + name: value for name, value in fields.items()},
-    raise_on_error=False,
+    agent_key=agent_key,
+    requester=requester,
+    session_reference=session_reference,
+    origin_reference=origin_reference,
 )
 ```
 
@@ -152,7 +157,7 @@ The gate refuses a call without the required fields of its `_meta` with `missing
 | `origin_reference` | One value for each call, made of the session reference and the id of the tool call of the model |
 | `requester_message` | Optional: the message of the person who started the run (step 5) |
 
-The client connects with the agent key as its bearer token. The example wraps it in `GateConnection` (`examples/langgraph_agent/connection.py`). It opens a client when a request needs one, and drops it when its connection is lost (step 6):
+The client connects with the agent key as its bearer token. The package wraps it in `GateConnection` (`reststroke.gate.agent_side`). It opens a client when a request needs one, and drops it when its connection is lost (step 6):
 
 ```python
 transport = StreamableHttpTransport(gate, auth=agent_key)
@@ -213,7 +218,7 @@ The next poll opens a new connection (`GateConnection`) on the same transport, w
 
 A connection lost when a call is first sent is not retried, and the error ends the run. The gate may have got the request, and a second send would be a new call.
 
-The code that sends a call and waits is in `examples/langgraph_agent/gate_calls.py` (`send_call`) and `connection.py`, and imports no agent framework. A program of another framework calls `send_call` from its own tool code. It gets the same wait, the same deadline and the same new connection after a restart.
+The code that sends a call and waits is in the package, in `reststroke.gate.agent_side` (`send_call` and `GateConnection`), with the extra `gate`, and imports no agent framework ([The agent side of the gate](../reference/public-api.md#the-agent-side-of-the-gate)). A program of another framework calls `send_call` from its own tool code. It gets the same wait, the same deadline and the same new connection after a restart.
 
 Only `agent.py` and `scripted_model.py` are LangGraph code. `run_agent` takes an optional `on_answer(tool, answer)`, which a program uses to log each final answer, a `GateAnswer`, as it comes.
 
