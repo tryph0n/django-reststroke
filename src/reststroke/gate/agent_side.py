@@ -141,22 +141,30 @@ def wait_limit_value(text: str | float) -> float:
     return _bounded("wait_limit", float(text), WAIT_LIMIT_MAX)
 
 
-def pending_body(result: CallToolResult) -> dict | None:
-    """Return the body of a result that says a person has not decided yet.
+def pending_text_body(text: str) -> dict | None:
+    """Return the body of an error text that says a person has not decided yet.
 
-    A result of another kind gives None: a result that is not an error, an error
-    whose text is not a JSON object (the error text of a tool), or an object
-    whose ``answer`` is not ``pending``.
+    The text of a tool error is the text of a result in error. A text of
+    another kind gives None: a text that is not JSON (the error text of a
+    tool), JSON that is not an object, or an object whose ``answer`` is not
+    ``pending``.
     """
-    if not result.is_error:
-        return None
     try:
-        body = json.loads(_text_of(result))
+        body = json.loads(text)
     except ValueError:
         return None
     if isinstance(body, dict) and body.get("answer") == "pending":
         return body
     return None
+
+
+def pending_body(result: CallToolResult) -> dict | None:
+    """Return the body of a result that says a person has not decided yet.
+
+    A result that is not an error gives None, and so does an error whose text
+    is not a pending body (see ``pending_text_body``).
+    """
+    return pending_text_body(_text_of(result)) if result.is_error else None
 
 
 def _seconds_to(deadline: object) -> float | None:
