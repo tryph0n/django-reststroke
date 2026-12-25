@@ -318,6 +318,7 @@ The helper of an agent program is in `reststroke.gate.agent_side`. It needs the 
 | --- | --- |
 | {py:func}`~reststroke.gate.agent_side.send_call` | Sends one call with its `_meta` and returns its final answer, waiting for a person when the call waits. |
 | {py:func}`~reststroke.gate.agent_side.wait_for_decision` | Comes back to a call that waits, with its handle, until the answer is final, the deadline passes or the wait limit passes. |
+| {py:func}`~reststroke.gate.agent_side.pending_body` | Returns the body of a result that says a person has not decided yet (the handle and the deadline), or `None` for any other result, a tool error with a text that is not JSON included. |
 | {py:class}`~reststroke.gate.agent_side.GateAnswer` | The final answer: `text`, `is_error` and `waited`. |
 | {py:class}`~reststroke.gate.agent_side.GateConnection` | A FastMCP client on one transport, opened again after a lost connection. |
 | {py:func}`~reststroke.gate.agent_side.is_lost` | Tells a lost connection from a refusal of the gate. |

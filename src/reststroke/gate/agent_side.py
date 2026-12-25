@@ -141,8 +141,13 @@ def wait_limit_value(text: str | float) -> float:
     return _bounded("wait_limit", float(text), WAIT_LIMIT_MAX)
 
 
-def _pending_body(result: CallToolResult) -> dict | None:
-    """Return the body of a result that says a person has not decided yet."""
+def pending_body(result: CallToolResult) -> dict | None:
+    """Return the body of a result that says a person has not decided yet.
+
+    A result of another kind gives None: a result that is not an error, an error
+    whose text is not a JSON object (the error text of a tool), or an object
+    whose ``answer`` is not ``pending``.
+    """
     if not result.is_error:
         return None
     try:
@@ -214,7 +219,7 @@ async def wait_for_decision(
                 ),
             )
             continue
-        if _pending_body(result) is None:
+        if pending_body(result) is None:
             return GateAnswer(_text_of(result), result.is_error, waited=True)
 
 
@@ -272,7 +277,7 @@ async def send_call(
     result = await connection.call_tool(
         tool, arguments, {META_PREFIX + name: value for name, value in fields.items()}
     )
-    if pending := _pending_body(result):
+    if pending := pending_body(result):
         return await wait_for_decision(
             connection,
             pending,

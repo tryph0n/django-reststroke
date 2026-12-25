@@ -22,6 +22,7 @@ from reststroke.gate.agent_side import (
     WAIT_LIMIT_MAX,
     GateConnection,
     is_lost,
+    pending_body,
     poll_interval_value,
     send_call,
     wait_limit_value,
@@ -69,6 +70,24 @@ def waiting(tmp_path):
 def log(caplog):
     with caplog.at_level(logging.INFO, logger="reststroke.gate.agent_side"):
         yield caplog
+
+
+@pytest.mark.parametrize(
+    ("result", "expected"),
+    [
+        pytest.param(answer(PENDING, is_error=False), None, id="not-an-error"),
+        pytest.param(
+            SimpleNamespace(is_error=True, content=[SimpleNamespace(text="boom")]),
+            None,
+            id="error-text-not-json",
+        ),
+        pytest.param(answer(["pending"]), None, id="json-not-an-object"),
+        pytest.param(answer(DECLINED), None, id="another-answer"),
+        pytest.param(answer(PENDING), PENDING, id="pending"),
+    ],
+)
+def test_only_an_error_that_says_pending_gives_a_pending_body(result, expected):
+    assert pending_body(result) == expected
 
 
 def gets(stub):
