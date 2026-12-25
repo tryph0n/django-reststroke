@@ -173,7 +173,7 @@ stable id
 
 status of a call
 status
-  Where a call stands: `pending` while it waits, `accepted`, or one of the final `forwarded`, `refused` and `expired`; see [ADR-003](../adr/003-reststroke-storage.md#decision).
+  Where a call stands: `pending` while it waits, `accepted`, or one of the final `forwarded`, `refused` and `expired`; see [Five statuses, checked in one place](../adr/003-reststroke-storage.md#five-statuses-checked-in-one-place).
 
 stop an agent
   To disable an agent, on its admin page or from the page of one of its calls. Its open calls are refused for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).

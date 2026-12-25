@@ -106,7 +106,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 **Risk.** A text from the model can hold markup, or hidden characters that change what a person reads.
 
-**reststroke.** Each page shows this text escaped, with no remote content and no link. A text argument with control, format or bidirectional characters is refused unless the tool allows them. U+0000 and surrogate code points always are ([ADR-003](../adr/003-reststroke-storage.md#decision)). The pages of reststroke show an allowed hidden character in a visible form.
+**reststroke.** Each page shows this text escaped, with no remote content and no link. A text argument with control, format or bidirectional characters is refused unless the tool allows them. U+0000 and surrogate code points always are ([The values of a call are fixed at its arrival](../adr/003-reststroke-storage.md#the-values-of-a-call-are-fixed-at-its-arrival) in ADR-003). The pages of reststroke show an allowed hidden character in a visible form.
 
 **Host.** It [removes the Unicode "tag" characters](../how-to/host-advice.md#a-read-tool-removes-the-unicode-tag-characters) in what its read tools return, which reststroke does not clean. A template that it overrides keeps these rules.
 
@@ -360,7 +360,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **Risk.** The deletion of a user whom the audit cites would remove a part of the proof.
 
-**reststroke.** The foreign keys of the audit to the user model use `PROTECT`, so the deletion fails ([ADR-003](../adr/003-reststroke-storage.md#decision), "The audit cites by reference"). The audit keeps no copy of the name or the email.
+**reststroke.** The foreign keys of the audit to the user model use `PROTECT`, so the deletion fails ([The audit cites by reference](../adr/003-reststroke-storage.md#the-audit-cites-by-reference) in ADR-003). The audit keeps no copy of the name or the email.
 
 **Host.** It deactivates a person who leaves, as the [Django docs](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.is_active) recommend, or [anonymizes them in place](../how-to/personal-data.md#erase-a-user).
 

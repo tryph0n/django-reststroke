@@ -170,7 +170,7 @@ On the later answer "yes", the gate checks the content that reststroke gives aga
 
 Past the deadline, "pending" becomes `call_expired`. A call that fails steps 1 to 4 stays accepted in reststroke.
 
-The content digest covers the server, the tool, the arguments and the requester in the canonical form of the fingerprint ([ADR-003](../adr/003-reststroke-storage.md#decision)). So arguments that PostgreSQL gives back in another form match at step 2.
+The content digest covers the server, the tool, the arguments and the requester in the canonical form of the fingerprint ([The fingerprint uses a canonical form](../adr/003-reststroke-storage.md#the-fingerprint-uses-a-canonical-form) in ADR-003). So arguments that PostgreSQL gives back in another form match at step 2.
 
 The tool server gets the arguments in their stored form, the form that the person saw. It equals what the agent sent under the canonical form, not byte for byte.
 

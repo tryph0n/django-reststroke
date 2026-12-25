@@ -467,7 +467,7 @@ The steps: [The arrival in reststroke](../reference/gate-behaviour.md#the-arriva
 
 ### Personal data
 
-The interface carries the fields of the table "Personal data" of ADR-003, and nothing new. The later answer of an accepted call gives the arguments and the user name of the requester back to the gate, which sent them.
+The interface carries the fields of the table [Where the data is](../how-to/personal-data.md#where-the-data-is), and nothing new. The later answer of an accepted call gives the arguments and the user name of the requester back to the gate, which sent them.
 
 The gate keeps none of them between "pending" and the come back: the sealed handle holds only the call id, the deadline and two digests. The errors do not repeat the values.
 
