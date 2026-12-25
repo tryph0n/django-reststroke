@@ -219,7 +219,7 @@ The script prints `ok` lines for each container: the agents reach only the gate 
 1. As bob, open « Règles » in the admin (<http://127.0.0.1:8000/admin/reststroke/rule/>). The column « État » of the rule on `billing/read_invoice_note` that refuses the invoice F-2026-004 says « Attend l’activation » ("Waits for activation"): `bob@entreprise.example` wrote it.
 2. Open it and click « Activer le texte en attente ». The page says « Vous avez écrit ce texte : une seconde personne doit l’activer. » and has no button: an author cannot activate their own rule.
 3. Click « Déconnexion » in the admin, then sign in as `dave@entreprise.example` (password `demo`) at the sign-in page.
-4. Open the same page (`/admin/reststroke/rule/5/activate/` on an empty database). It says « Ce texte a été écrit par bob@entreprise.example. Il ne décide aucun appel tant que vous ne l’avez pas activé. » Click « Activer »: the message is « La règle est active. » and the list now shows the rule as « Active », « Refuser ».
+4. Open the same page (`/admin/reststroke/rule/5/activate/` on an empty database). It says « Ce texte a été écrit par bob@entreprise.example. Il ne décide aucun appel tant que vous ne l’avez pas activé. » Click « Activer »: the message is « Le texte est activé. État de la règle : Active. » and the list now shows the rule as « Active », « Refuser ».
 
 ### No "accept" rule for a send
 

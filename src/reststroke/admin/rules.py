@@ -494,8 +494,16 @@ class RuleAdmin(ShownNamesAdmin):
             except Rule.DoesNotExist:
                 raise Http404 from None
             else:
+                state = Rule.objects.select_related("in_force").get(pk=rule.pk).state
                 self.message_user(
-                    request, str(_("The rule is active.")), messages.SUCCESS
+                    request,
+                    str(
+                        format_lazy(
+                            _("The text is activated. State of the rule: {state}."),
+                            state=state,
+                        )
+                    ),
+                    messages.SUCCESS,
                 )
             return HttpResponseRedirect(change_url)
         waiting = getattr(rule, "waiting", None)

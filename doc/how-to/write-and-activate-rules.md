@@ -94,7 +94,7 @@ The second person activates the text:
 3. Read the notices, then the table "In force" and "Waiting".
 4. Press "Activate".
 
-The page says "The rule is active.", also for a text in observation. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
+The page says "The text is activated." and gives the state of the rule after the activation ("Active", "In observation", "Not yet in force" or "Ended"): the activation keeps the mode and the dates of the text. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
 
 These rules hold at the activation:
 
@@ -212,7 +212,7 @@ The admin and the inbox show these labels in French when the language of the per
 | In force | En vigueur |
 | Waiting | En attente |
 | Activate | Activer |
-| The rule is active. | La règle est active. |
+| The text is activated. State of the rule: {state}. | Le texte est activé. État de la règle : {state}. |
 | activated by a superuser alone | activée par un superutilisateur seul |
 | The waiting text changed. Read it again before you activate it. | Le texte en attente a changé. Relisez-le avant de l’activer. |
 | state | état |
