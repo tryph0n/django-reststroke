@@ -195,7 +195,7 @@ Choose a `requester_claim` that the user cannot change: see [One person for each
 
 ### The sign-in URLs
 
-`issuer`, `jwks_url` and `resource_url` are absolute `http` or `https` URLs with a host and no fragment. This is as RFC 8707 asks for a resource URI (no fragment). A port, if any, must be valid.
+`issuer`, `jwks_url` and `resource_url` are absolute `http` or `https` URLs with a host and no fragment. RFC 8707 asks this of a resource URI. A port, if any, must be valid.
 
 MCP requires HTTPS for the authorization server, and whoever changes the answer of `jwks_url` on the link can sign a token that the gate accepts. So an `http` URL stops the gate at start, with a message that names the key and `allow_plain_http`.
 
