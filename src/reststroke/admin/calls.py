@@ -52,14 +52,17 @@ from reststroke.pages.decision_view import (
 )
 from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
-from reststroke.pages.sign_in_bound import refused_for_sign_in, sign_in_refused
+from reststroke.pages.sign_in_bound import (
+    refused_for_sign_in,
+    sign_in_allowed_for_page,
+    sign_in_refused,
+)
 from reststroke.rights import (
     decision_refusal,
     may_view_calls,
 )
 from reststroke.rules.in_force import requirements_now, stored_source
 from reststroke.rules.personal import offers_personal_rule
-from reststroke.sign_in_ways import sign_in_allowed
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
@@ -631,7 +634,7 @@ class CallAdmin(_ReadOnlyAdmin):
         if outcome == Decision.Outcome.REFUSED:
             form = RefusalForm(request.POST)
             if not form.is_valid():
-                if not sign_in_allowed(request):
+                if not sign_in_allowed_for_page(request):
                     return sign_in_refused(request)
                 self.message_user(request, form.errors["reason"][0], messages.ERROR)
                 return None
@@ -651,7 +654,7 @@ class CallAdmin(_ReadOnlyAdmin):
             )
         except Call.DoesNotExist as gone:
             # The audit purge removed the call after the page read it (#559).
-            if not sign_in_allowed(request):
+            if not sign_in_allowed_for_page(request):
                 return sign_in_refused(request)
             raise Http404 from gone
         except DecisionRefused as refused:
@@ -710,7 +713,7 @@ class CallAdmin(_ReadOnlyAdmin):
         try:
             call = self._viewable_call(request, object_id)
         except (Http404, PermissionDenied):
-            if not sign_in_allowed(request):
+            if not sign_in_allowed_for_page(request):
                 return sign_in_refused(request)
             raise
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
@@ -719,7 +722,7 @@ class CallAdmin(_ReadOnlyAdmin):
             done = self._post_decision(request, call, outcome)
             if done is not None:
                 return done
-        if not sign_in_allowed(request):
+        if not sign_in_allowed_for_page(request):
             return sign_in_refused(request)
         if decision_refusal(request.user, call) is not None:
             raise PermissionDenied

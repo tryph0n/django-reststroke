@@ -291,6 +291,20 @@ def test_an_include_in_the_urls_of_a_model_admin_stops_the_start():
         list(IncludingToolAdmin(Tool, admin.site).urls)
 
 
+def _site_refuses(world, settings, monkeypatch):
+    monkeypatch.setattr(admin.site, "has_permission", lambda request: False)
+    return world.barred
+
+
+CLIENTS = {
+    "anonymous": lambda world, settings, monkeypatch: Client(),
+    "non-staff": lambda world, settings, monkeypatch: signed_in_client(
+        settings, person("plain"), LOCAL
+    ),
+    "site refuses": _site_refuses,
+}
+
+
 @pytest.mark.parametrize(
     ("name", "who"),
     [
@@ -303,13 +317,7 @@ def test_an_include_in_the_urls_of_a_model_admin_stops_the_start():
 def test_a_person_whom_the_admin_site_does_not_let_in_goes_to_the_login(
     world, settings, monkeypatch, who, name
 ):
-    if who == "anonymous":
-        client = Client()
-    elif who == "non-staff":
-        client = signed_in_client(settings, person("plain"), LOCAL)
-    else:
-        monkeypatch.setattr(admin.site, "has_permission", lambda request: False)
-        client = world.barred
+    client = CLIENTS[who](world, settings, monkeypatch)
 
     response = client.get(
         reverse(f"admin:reststroke_call_{name}", args=[world.call.pk])
@@ -329,3 +337,17 @@ def test_the_check_of_the_host_runs_once_for_the_index_of_the_admin(world, setti
 
     assert "/admin/reststroke/" in response.content.decode()
     assert len(CALLS) <= 1
+
+
+def test_the_check_of_the_host_runs_once_for_the_accept_page_of_a_waiting_call(
+    world, settings
+):
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = None
+    settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = COUNTING_CHECK
+    client = signed_in_client(settings, world.boss, LOCAL, way="idp")
+    CALLS.clear()
+
+    response = client.get(reverse("admin:reststroke_call_accept", args=[world.call.pk]))
+
+    assert response.status_code == 200
+    assert len(CALLS) == 1
