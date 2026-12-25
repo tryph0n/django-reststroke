@@ -126,10 +126,17 @@ def test_a_refused_review_writes_nothing(case, code, tool, writer):
 
 
 @pytest.mark.parametrize("method", ["get", "post"])
+@pytest.mark.parametrize("who", ["no_right", "right_without_change_tool"])
 def test_a_person_without_the_right_is_refused_the_review_page_and_the_post(
-    client, tool, method
+    client, tool, method, who
 ):
-    client.force_login(staff("nobody"))
+    people = {
+        "no_right": lambda: staff("nobody"),
+        "right_without_change_tool": lambda: staff(
+            "viewer", codenames=("view_tool",), right_on=tool
+        ),
+    }
+    client.force_login(people[who]())
     response = getattr(client, method)(
         _url(tool), data={"fingerprint": tool.definition_fingerprint()}
     )
