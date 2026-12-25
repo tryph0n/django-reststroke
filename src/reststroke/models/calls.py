@@ -394,6 +394,8 @@ class AuditEntry(_AppendOnlyModel):
     new_status = models.CharField(_("new status"), max_length=32)
     # A code, never a free text.
     reason_code = models.CharField(_("reason code"), max_length=64, blank=True)
+    # The fingerprint of the step. At the arrival only the entry of an accepted
+    # call and the entries of its facts keep one.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
 
     class Meta:
