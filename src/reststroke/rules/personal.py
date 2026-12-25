@@ -1,4 +1,4 @@
-"""The personal rule: an "accept" rule that covers one person's calls to a tool (#493)."""
+"""The personal rule: an "accept" rule that covers one person's calls to a tool."""
 
 from collections.abc import Sequence
 
@@ -23,7 +23,7 @@ def offers_personal_rule(
     (``decision_refusal()`` gives None), and the tool must not be marked "sends
     data out", which no "accept" rule may cover. The call must need one approval
     (``requirements_now()``): a rule is not a person, so an "accept" rule passes
-    no call for which the tool (#599) or an "ask" rule (#674) asks for several.
+    no call for which the tool or an "ask" rule asks for several.
     The database is read at each call: no cache.
 
     Args:
@@ -49,7 +49,7 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
     The rule has a waiting text with the effect "accept", no argument and no
     budget, written by ``person``, and it covers the calls of ``person`` only.
     It decides nothing until a second person activates it, as any "accept"
-    rule (#133). A rule of ``person`` on ``tool`` with that text, waiting or in
+    rule. A rule of ``person`` on ``tool`` with that text, waiting or in
     force, is returned as it is: a second call makes no second rule. The tool
     row is locked (``FOR NO KEY UPDATE``: it serializes the two calls and
     does not block the key share that the insert of a call takes), so two calls
@@ -85,12 +85,12 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
 
 
 def may_remove_personal_rule(person: AbstractUser, rule: Rule) -> bool:
-    """Return whether ``person`` may remove ``rule``, a personal rule (#495).
+    """Return whether ``person`` may remove ``rule``, a personal rule.
 
     Its own person may, a person with the right to write the rules of its tool
     may (the managers of a tool keep control of its rules), and a superuser may.
     Nobody else. A rule with no person is no personal rule: the answer is no.
-    As for any rule (#512), only a superuser removes a rule in force whose
+    As for any rule, only a superuser removes a rule in force whose
     effect is "refuse" or "ask": a person who may write its text can have made
     it so. The database is read at each call: no cache.
 

@@ -169,7 +169,7 @@ REFUSED_EVENT_PREFIX = "refused:"
 DEFAULT_EVENTS = frozenset(
     {EVENT_CALL_WAITING, EVENT_DEADLINE_NEAR, REFUSED_EVENT_PREFIX + DEADLINE_PASSED}
 )
-"""The events of a person who stored no choice (#505).
+"""The events of a person who stored no choice.
 
 A call that starts to wait, the reminder and the refusal at the deadline: the
 messages that the demo sent before the choice existed.

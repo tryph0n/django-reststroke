@@ -569,7 +569,7 @@ class CallAdmin(_ReadOnlyAdmin):
 
         A person who cannot decide the call gets no link. A call
         that cannot be accepted, because it changed or its deadline has
-        passed (#183), or because the person already accepted it and it waits
+        passed, or because the person already accepted it and it waits
         for others, gets only the refusal link.
 
         A call that waits and needs more than one approval also gets the count,
@@ -653,7 +653,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 request=request,
             )
         except Call.DoesNotExist as gone:
-            # The audit purge removed the call after the page read it (#559).
+            # The audit purge removed the call after the page read it.
             if not sign_in_allowed_for_page(request):
                 return sign_in_refused(request)
             raise Http404 from gone

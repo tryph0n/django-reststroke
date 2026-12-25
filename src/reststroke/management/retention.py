@@ -1,6 +1,6 @@
 """The base of the commands that a host runs on a schedule with a retention setting.
 
-``purge_audit`` (#559) and ``empty_content`` (#83) read a number of days from a
+``purge_audit`` and ``empty_content`` read a number of days from a
 setting that has no default, run a function that takes it, and write the counts
 of the batches that committed. This class holds that shared part.
 """

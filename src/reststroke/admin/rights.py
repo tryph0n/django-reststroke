@@ -26,7 +26,7 @@ from reststroke.utils.days import day_of
 
 
 class _RecordedRightAdmin(LockedChangeAdmin):
-    """Write a record for each grant and removal of a right to decide (#470).
+    """Write a record for each grant and removal of a right to decide.
 
     The page of a right saves through ``save_model()``, which writes the records
     of an addition and of a change. A removal, on the delete page, in the action
@@ -96,7 +96,7 @@ class DecisionRightAdmin(_RecordedRightAdmin):
 
     @admin.display(description=_("Levels of the rules in force"))
     def levels_in_force(self, right: DecisionRight) -> str:
-        """Say which levels the rules in force on the tool of the right give (#673).
+        """Say which levels the rules in force on the tool of the right give.
 
         So that the person who raises a right sees which calls it opens. A
         notice only: the check of a decision reads the rules of the moment. A rule

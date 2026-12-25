@@ -53,7 +53,7 @@ class LockedChangeAdmin(ShownNamesAdmin):
     The default ``save_model()`` of Django runs an ``UPDATE`` and, when that
     finds no row, an ``INSERT``: a delete that commits between the read of the
     page and its save would be undone, and the page would show its success
-    message (#551). On a change, ``save_model()`` first locks the row and raises
+    message. On a change, ``save_model()`` first locks the row and raises
     the ``DoesNotExist`` of the model when no row is left. ``changeform_view()``
     runs the page in one transaction, so the error leaves nothing of the save;
     it is caught outside that transaction, and the page gives the answer of
@@ -91,11 +91,11 @@ class OneListChangeAdmin(admin.ModelAdmin):
 
     The form writes each field with ``set()``, which removes before it adds,
     and the fields one after the other, so a requester who moves from one
-    entry of a list to another would lose their open calls at the removal
-    (#267). ``one_change()`` checks the lists once, after the last field. The
+    entry of a list to another would lose their open calls at the removal.
+    ``one_change()`` checks the lists once, after the last field. The
     page of the agents uses it, and so can the page of the users of a host,
     which changes the groups of a person: the records of the persons added to or
-    removed from a group (#472), and of the superuser and active flags (#473),
+    removed from a group, and of the superuser and active flags,
     then hold the person who saved the page. The flags are saved by
     ``save_model()``, before the groups, so both methods name the person.
     """
@@ -152,7 +152,7 @@ _VIEWED_THROUGH = {WaitingRuleText: (Rule, "waiting__")}
 
 
 class _NamesHoldersAdmin(ShownNamesAdmin):
-    """Names what holds an object that rows protect, on its delete page (#458).
+    """Names what holds an object that rows protect, on its delete page.
 
     The delete view of Django lists each protected row whose admin refuses the
     delete as a missing permission: the admins of calls, sessions, tools and rule

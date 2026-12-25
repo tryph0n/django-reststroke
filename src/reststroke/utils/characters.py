@@ -3,7 +3,7 @@
 ``kind_of()`` gives the kind of a character that a text argument can refuse:
 control, format or bidi. ``is_hidden()`` tells whether a reader cannot see a
 character as itself, and ``show_hidden()`` shows each such character as a
-visible escape, so the review page of a tool shows its whole definition (#188).
+visible escape, so the review page of a tool shows its whole definition.
 
 The format ranges of ``kind_of()`` are fixed: they are the Unicode ``Cf``
 characters and the ``Default_Ignorable_Code_Point`` code points of Unicode 18.0,

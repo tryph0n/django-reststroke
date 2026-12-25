@@ -49,7 +49,7 @@ from reststroke.utils.text import has_unstorable
 
 logger = logging.getLogger(__name__)
 
-# The request does not carry the key of a known gate (#189).
+# The request does not carry the key of a known gate.
 UNKNOWN_GATE = "unknown_gate"
 # The body is not a JSON object, or it holds a number that JSON does not allow.
 INVALID_JSON = "invalid_json"
@@ -60,12 +60,11 @@ UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
 # No call has this identifier.
 UNKNOWN_CALL = "unknown_call"
 # The call takes no report: it is not forwarded, it has an outcome, or the
-# delay after its forward has passed. One code for the three (#185).
+# delay after its forward has passed. One code for the three.
 OUTCOME_NOT_OPEN = "outcome_not_open"
 
 # The answer of each status of a call (ADR-004). A forwarded call is not sent
-# again, so it answers "no". An expired call will not pass, so it answers "no"
-# (#183).
+# again, so it answers "no". An expired call will not pass, so it answers "no".
 ANSWER_OF_STATUS = {
     CallStatus.PENDING: "pending",
     CallStatus.ACCEPTED: "yes",
@@ -151,16 +150,16 @@ def _answer_body(call: Call) -> dict[str, str]:
 
     With "no", it holds the reason of the person or the rule that refused, and
     no other fact of the decision (ADR-003). A call refused at entry or before
-    the gate forwards it (#184) has no refused decision: its reason is the code
+    the gate forwards it has no refused decision: its reason is the code
     of the audit entry that made it refused, with the target codes shown as one
     (``public_reason()``). A code about a named person stays as it is while the
     list of the agent names that person, and is ``not_allowed`` when it does
-    not; the list is read at each answer (``refusal_of()``, #510). An expired
+    not; the list is read at each answer (``refusal_of()``). An expired
     call has no decision either: its reason is the code of the audit entry of
-    its expiry (#183). The reason of a forwarded call is empty.
+    its expiry. The reason of a forwarded call is empty.
 
     With "pending", it holds the deadline of the call, in ISO 8601 UTC, so that
-    the gate drops its handle at the deadline (#186).
+    the gate drops its handle at the deadline.
     """
     body = {"call": str(call.pk), "answer": ANSWER_OF_STATUS[call.status]}
     if call.status == CallStatus.PENDING:
@@ -181,7 +180,7 @@ def _answer_body(call: Call) -> dict[str, str]:
 # that the gate reads gets one status on each route that gives it. 422: the
 # syntax is right and reststroke cannot process what the request holds. 403,
 # not 401, for an unknown agent key: 401 stays the answer to a wrong key of the
-# gate, so a gate tells its own key from the key of an agent (#504).
+# gate, so a gate tells its own key from the key of an agent.
 STATUS_OF_ERROR = {
     UNKNOWN_GATE: 401,
     UNSUPPORTED_MEDIA_TYPE: 415,
@@ -201,7 +200,7 @@ def _error(code: str, **extra: str) -> JsonResponse:
 
 
 def _refused_request(code: str, **extra: str) -> JsonResponse:
-    """Answer an error of the arrival, and send ``request_refused`` for it (#502).
+    """Answer an error of the arrival, and send ``request_refused`` for it.
 
     The signal gives the code and, for ``invalid_field``, the name of the key,
     as the answer does.
@@ -237,7 +236,7 @@ def gate_only(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
 
     The check runs before the view, so before its method, media type, JSON and
     lookups: such a request changes nothing and the answer is the same for any
-    route, method and body (#189). ``reststroke.urls`` applies it to each route.
+    route, method and body. ``reststroke.urls`` applies it to each route.
     The route is exempt from the CSRF check: the key, not a cookie, identifies
     the gate, and a browser does not send it by itself (ADR-004).
     """
@@ -259,7 +258,7 @@ def arrival(request: HttpRequest) -> JsonResponse:
     """Store the call of a gate and answer at once (ADR-004).
 
     The body holds the agent key, so an error report shows no local variable
-    of this view or of the functions that it calls (#190).
+    of this view or of the functions that it calls.
     """
     if request.content_type != "application/json":
         return _refused_request(UNSUPPORTED_MEDIA_TYPE)
@@ -292,11 +291,11 @@ def agent_check(request: HttpRequest) -> JsonResponse:
 
     A disabled agent gets ``agent_disabled``, and an active agent whose key is
     past its end date (the day of the check, in ``TIME_ZONE``) gets
-    ``agent_key_ended`` (#591).
+    ``agent_key_ended``.
 
-    The gate asks it on each HTTP request of an agent (#355). The body holds
-    the agent key, so an error report shows no local variable of this view
-    (#190). It stores no call, no session and no audit entry, and an active
+    The gate asks it on each HTTP request of an agent. The body holds
+    the agent key, so an error report shows no local variable of this view.
+    It stores no call, no session and no audit entry, and an active
     key writes no log line. A refused key writes one WARNING line that never
     holds the key. The flag and the end date are read with no lock: a check at
     the moment of the disable, or of the move of the end date to an earlier
@@ -345,7 +344,7 @@ def answer(request: HttpRequest, call_id: str) -> JsonResponse:
     The answer of an accepted call also gives the content stored at the arrival
     (``server``, ``tool``, ``arguments``) and the user name of the requester, so
     that a gate that keeps no waiting call checks them before it asks for the
-    forward (#529). The forward and the other statuses give none of them.
+    forward. The forward and the other statuses give none of them.
     """
     try:
         call = Call.objects.select_related("requester").get(pk=call_id)
@@ -451,13 +450,13 @@ def _refused_report(server: str, code: str, **extra: str) -> JsonResponse:
 @never_cache
 @require_POST
 def tools(request: HttpRequest) -> JsonResponse:
-    """Store the tools that a tool server serves, as the gate reports them (#187).
+    """Store the tools that a tool server serves, as the gate reports them.
 
     The gate reports them on each ``tools/list``. A new definition makes its
     tool to review, and a served tool that reststroke does not know is left out
     (``store_definitions()``). A report refused once its server is read, on
     ``tools`` or on a character, forgets the definitions of the tools of that
-    server (``forget_definitions()``, #291); its answer does not change. The
+    server (``forget_definitions()``); its answer does not change. The
     answer is empty, so the route tells nothing of the tools that reststroke
     knows.
     """
@@ -477,7 +476,7 @@ def tools(request: HttpRequest) -> JsonResponse:
 @never_cache
 @require_POST
 def tools_refused(request: HttpRequest) -> JsonResponse:
-    """Forget the tools of a server whose report reststroke refused (#291).
+    """Forget the tools of a server whose report reststroke refused.
 
     The gate sends this notice after a refused report, because a refusal before
     reststroke reads the server (the media type, the JSON, a body over the

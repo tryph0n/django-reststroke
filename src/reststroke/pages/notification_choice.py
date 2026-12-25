@@ -1,4 +1,4 @@
-"""The form of the notification choice of a person, for the admin and the inbox (#505)."""
+"""The form of the notification choice of a person, for the admin and the inbox."""
 
 from django import forms
 from django.contrib.auth.models import AbstractUser

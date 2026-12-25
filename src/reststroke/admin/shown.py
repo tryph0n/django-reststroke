@@ -1,4 +1,4 @@
-"""The base of the admins: no page writes a hidden character as it is (#302).
+"""The base of the admins: no page writes a hidden character as it is.
 
 A tool server, the gate, the program of an agent, the team and the host write
 names that can hold a control, format or bidirectional character, which changes

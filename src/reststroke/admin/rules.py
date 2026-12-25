@@ -167,7 +167,7 @@ _WAITING_FIELDS = tuple(
 
 
 def _decider_notices(tool: Tool, waiting: WaitingRuleText) -> dict[str, Any]:
-    """Return the notices of the activation page on who decides the calls (#673, #675).
+    """Return the notices of the activation page on who decides the calls.
 
     They apply to an "ask" text, active, that is not ended: it covers calls
     today or later. Only one shows. ``only_a_superuser_decides``: no right on
@@ -591,7 +591,7 @@ class RuleAdmin(ShownNamesAdmin):
 
         Only a superuser deletes an active "refuse" or "ask" rule, because its
         deletion can let an "accept" rule apply to calls that it stopped. A
-        personal rule (#495) goes to ``may_remove_personal_rule()``: its person,
+        personal rule goes to ``may_remove_personal_rule()``: its person,
         a person with the right on its tool, or a superuser.
         """
         if not super().has_delete_permission(request, obj):

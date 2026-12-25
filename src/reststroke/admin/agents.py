@@ -36,14 +36,14 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
     The page of a new key shows the key once: reststroke keeps only its hash,
     so no page shows it again. The standard model permissions control who does
     this; making a key needs the change permission. The lists of persons and
-    groups are the requesters for whom the agent may act (#152): an agent with
+    groups are the requesters for whom the agent may act: an agent with
     no list makes no call. The purpose and the contact group say what the agent
-    is for and whom to ask (#443): the add form requires the purpose, but the
+    is for and whom to ask: the add form requires the purpose, but the
     change form does not, so that a disable never waits for a text. A save that
     changes the active flag writes a record of the stop or the restart, with
-    the person who acted (#471). A save that finds that a delete removed the
-    agent stores nothing and gives the answer of Django for a missing object
-    (#550): ``save_agent()`` raises ``Agent.DoesNotExist`` and
+    the person who acted. A save that finds that a delete removed the
+    agent stores nothing and gives the answer of Django for a missing object:
+    ``save_agent()`` raises ``Agent.DoesNotExist`` and
     ``LockedChangeAdmin`` catches it.
     """
 

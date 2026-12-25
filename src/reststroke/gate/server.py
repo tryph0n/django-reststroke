@@ -22,26 +22,26 @@ passes no log message of a tool server and sends it no ``logging/setLevel``.
 The agent sees the tools as ``<server>_<tool>``. Each call carries its agent
 fields in the ``_meta`` of ``tools/call``, under the keys ``META_PREFIX`` plus
 the field name; the field ``agent_key`` is the key of the agent, which tells
-reststroke which agent calls (#190). The gate asks reststroke for the answer.
+reststroke which agent calls. The gate asks reststroke for the answer.
 On "yes" it asks reststroke to forward the call, and it sends the call to the
 tool only on a "yes" to that request. That "yes" carries the requester that
 reststroke recorded and the stable identifier of the call, and the gate gives
 them to the tool in the ``_meta`` keys ``REQUESTER_KEY`` and ``STABLE_ID_KEY``:
-a tool that keeps the identifiers that it ran drops a repeat (#601). A "yes"
+a tool that keeps the identifiers that it ran drops a repeat. A "yes"
 with no requester or no identifier gives the agent ``no_answer`` and the tool
 nothing. No other ``_meta`` value of the agent reaches the tool.
 When the tool answers, the gate reports the outcome to
-reststroke: "failed" for a tool error, else "succeeded" (#185). On "pending"
+reststroke: "failed" for a tool error, else "succeeded". On "pending"
 the agent gets a handle and the deadline of the handle, and it comes back with
 the tool ``reststroke-answer``, with its key in the same ``_meta`` key. The gate
 keeps nothing for the waiting call: the handle is sealed with the secret of the
 gate (``reststroke.gate.handle``) and holds the call id, the owner, a digest of
 the content of the call and the deadline. The gate gives the call only to the
-agent whose key sent it (#191). A handle lives until that deadline (#186). At
+agent whose key sent it. A handle lives until that deadline. At
 the come back, the gate runs only the server, the tool and the arguments whose
-digest equals the digest of the handle (#530).
+digest equals the digest of the handle.
 
-In sign-in mode (#374), the token of the request names the person: the arrival
+In sign-in mode, the token of the request names the person: the arrival
 gets ``requester`` from the claim ``requester_claim`` of the token and
 ``requester_proven: true``, whatever the ``_meta`` says, and a handle is bound
 to the pair ``iss`` and ``sub`` of the token as well as to the key. A call or a
@@ -49,13 +49,13 @@ come back with no checked token is refused before any arrival and any handle.
 
 On each ``tools/list``, the gate reports the tools that each tool server serves
 to reststroke, which stores their definitions: a changed definition makes its
-tool to review (#187). When reststroke does not store them, the list leaves the
+tool to review. When reststroke does not store them, the list leaves the
 tools of that server out, so an agent never sees a definition that reststroke
 did not get. After a report that reststroke refuses (400, 413, 415 or 422), the gate
 sends a notice, so that reststroke forgets the definitions of the tools of that
-server (#291).
+server.
 
-Each tool server is open or closed (#291). It is closed at start and while a
+Each tool server is open or closed. It is closed at start and while a
 list and its report run, and it opens only when reststroke stores the report.
 A call to a closed tool server first lists it; if it stays closed, the call is
 refused with ``no_answer`` before its arrival. The FastMCP ``Client`` lists the
@@ -164,7 +164,7 @@ METHOD_NOT_FOUND = -32601  # The JSON-RPC 2.0 error code.
 VERSION_META_KEY = "fastmcp"
 
 FORWARD_FAILED = "forward_failed"
-# The deadline of the call has passed: the handle no longer works (#186).
+# The deadline of the call has passed: the handle no longer works.
 CALL_EXPIRED = "call_expired"
 UNKNOWN_HANDLE = "unknown_handle"
 # What reststroke gives for an accepted call is not what the handle covers.
@@ -610,12 +610,12 @@ class GateMiddleware(Middleware):
         context: MiddlewareContext,
         call_next: CallNext,
     ) -> Sequence[Tool]:
-        """Report the served tools to reststroke, then give them to the list (#187).
+        """Report the served tools to reststroke, then give them to the list.
 
         The names have no namespace here: this middleware runs on the proxy of
         one tool server. When the report fails, this raises, and FastMCP leaves
         the tools of this server out of the list of the gate. After a refused
-        report, it first sends the notice (#291). The tool server is closed
+        report, it first sends the notice. The tool server is closed
         from the start of the list and opens only when the report is stored,
         so any other end, a cancel included, leaves it closed. A list that the
         tool server fails writes one line (``_log_list_failure``); the failure
@@ -943,7 +943,7 @@ def build_gate(config: GateConfig) -> FastMCP:
             tool_client(server),
             name=server.name,
             # A list error of the tool server raises, so the gate sends no
-            # report and the tool server stays closed (#291); the default turns
+            # report and the tool server stays closed; the default turns
             # it into an empty list, which reststroke stores.
             provider_error_strategy="raise",
             # The agent gets each definition as the tool server serves it, the

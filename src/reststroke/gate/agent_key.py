@@ -1,4 +1,4 @@
-"""The check of the agent key on each HTTP request to the gate (#356).
+"""The check of the agent key on each HTTP request to the gate.
 
 In key mode (no ``[sign_in]`` table in the config), the program of the agent
 sends its key in ``Authorization: Bearer <key>`` on each HTTP request.
@@ -125,7 +125,7 @@ def http_middleware(config: GateConfig) -> list[tuple[type, tuple, dict]]:
 
     The key check comes first, so that a request with no valid key is read no
     further. In sign-in mode it does not run: the same header holds the token of
-    the user, which the auth provider of the gate checks (#370), and the check
+    the user, which the auth provider of the gate checks, and the check
     would refuse each token as an unknown agent key. The Starlette app of
     FastMCP reads each middleware as (class, args, kwargs), so the gate needs no
     import of Starlette.

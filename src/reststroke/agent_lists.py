@@ -1,4 +1,4 @@
-"""The open calls of a requester who leaves the list of an agent (#267).
+"""The open calls of a requester who leaves the list of an agent.
 
 The list of an agent is two many-to-many fields, and a person can leave a group
 of the list. None of these changes calls ``Agent.save()``, so a signal on each
@@ -91,7 +91,7 @@ def _refuse(agents: dict[Any, set[Any] | None]) -> None:
     read in a later statement. The arrival reads the agent under a shared lock
     and then reads the list again, so a call that arrives while the list changes
     either is stored before this lock is free, and is refused here, or waits for
-    this lock and is refused by its own read (#267).
+    this lock and is refused by its own read.
     """
     with transaction.atomic():
         locked = Agent.objects.select_for_update().filter(pk__in=list(agents))

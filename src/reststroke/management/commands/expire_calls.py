@@ -1,7 +1,7 @@
-"""The scheduled command that ends the calls whose time is over (#183, #185).
+"""The scheduled command that ends the calls whose time is over.
 
 It first refuses each pending or accepted call of an agent whose key ended before
-the current day (code ``agent_key_ended``, #729; this pass has no count in the
+the current day (code ``agent_key_ended``; this pass has no count in the
 summary line). It expires the pending calls past their deadline (each sends the
 signal ``call_refused`` with the code ``deadline_passed``, unless
 ``RESTSTROKE_REFUSAL_SIGNAL`` is ``False``), and gives the outcome

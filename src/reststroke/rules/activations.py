@@ -1,4 +1,4 @@
-"""The activation of the waiting text of a rule by a second person (#133)."""
+"""The activation of the waiting text of a rule by a second person."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -58,11 +58,11 @@ def activate_rule(
     waiting text becomes the next version of the rule, kept in a
     ``RuleVersion``, ``Rule.in_force`` points to it, and the waiting row is
     deleted. The number is the highest number of the versions of the rule plus
-    one, read under the rule lock. The record cites that version (#192).
+    one, read under the rule lock. The record cites that version.
 
     Last, a text that can lower the sensitivity level or the number of
     approvals that the rule gives to its calls needs a superuser
-    (``weaker_fields()``, #670, #674). The text in force is read under the rule
+    (``weaker_fields()``). The text in force is read under the rule
     lock, and a rule writer who is not a superuser gets
     ``weaker_text_needs_superuser``.
     """

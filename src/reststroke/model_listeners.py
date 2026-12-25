@@ -1,4 +1,4 @@
-"""Connect receivers to a model and to each proxy of it (#545, #535).
+"""Connect receivers to a model and to each proxy of it.
 
 Django sends the save and delete signals with the class of the saved or deleted
 object as the sender, and a proxy is its own class. A receiver that listens to

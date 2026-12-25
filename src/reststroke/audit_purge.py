@@ -1,4 +1,4 @@
-"""The purge of the old audit records (#559).
+"""The purge of the old audit records.
 
 The models of the audit refuse every delete, except in a run of the command
 ``purge_audit``, which calls ``purge_audit()`` here: a host that must keep its
@@ -113,7 +113,7 @@ def _old_reviews(cut: datetime) -> QuerySet:
 def _old_runs(cut: datetime) -> QuerySet:
     """Return the runs that started before the cut, except the last successful run of each job.
 
-    The warning of a late job (#52) reads that run, so it stays: a retention of
+    The warning of a late job reads that run, so it stays: a retention of
     0 days would else remove it each night.
     """
     last_success = (

@@ -1,4 +1,4 @@
-"""What the purge of the audit (#559) and the emptying of the content (#83) share.
+"""What the purge of the audit and the emptying of the content share.
 
 Both read a retention in whole days, turn it into a cut, pick the calls whose
 last audit entry is before the cut, and work on them in batches that lock their

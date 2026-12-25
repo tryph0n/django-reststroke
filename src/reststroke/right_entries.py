@@ -1,4 +1,4 @@
-"""Write the records of the removals of a right to decide (#470).
+"""Write the records of the removals of a right to decide.
 
 The admin of a right writes the records of an addition and of a change itself
 (``reststroke.admin.rights``). A removal has three paths: the delete page of a

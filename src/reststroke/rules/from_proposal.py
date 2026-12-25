@@ -1,4 +1,4 @@
-"""Write the waiting text of a rule from a proposal (#311)."""
+"""Write the waiting text of a rule from a proposal."""
 
 from enum import StrEnum
 
