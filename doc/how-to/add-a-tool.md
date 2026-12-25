@@ -48,7 +48,8 @@ A broken declaration is then stored, and the check of a call is less strict than
 
 - A declaration or an entry that is not an object refuses each call, whatever arguments it sends.
 - An entry refuses each call that sends its argument when its type is unknown, when its `target` is not a boolean or is true on a type other than `string`, or, on a text type (`string`, `object`, `array`, `any`), when its `max_length` is neither null nor an integer of 0 or more, or an `allow_*` flag is not a boolean. When the argument is required, which is the default, a call that leaves it out is refused with `missing_argument`, so such an entry refuses each call.
-- A `required` that is not a boolean acts by its truth value, and a key that the type does not take does nothing: a misspelt key, or `max_length` and the `allow_*` flags on `integer`, `number` and `boolean`. After the migration, read the declaration on the admin page of the tool: a save there refuses a broken one, with what breaks it.
+
+A `required` that is not a boolean acts by its truth value, and a key that the type does not take does nothing: a misspelt key, or `max_length` and the `allow_*` flags on `integer`, `number` and `boolean`. After the migration, read the declaration on the admin page of the tool: a save there refuses a broken one, with what breaks it.
 
 ## 3. Set the visibility when an argument names a record
 

@@ -212,7 +212,7 @@ The column `rule` holds the rule that decided each read (1 and 4) and the rule i
 scripts/demo_check.sh
 ```
 
-The script prints `ok` lines for each container: the agents reach only the gate (`agent` and `agent-relances` share no network) and read no key of a tool or of the gate, the web app and the scheduler reach no tool and read no such key, and the gate reads its keys. Only the gate, which sends it, and the tools, which check it, mount the key of the tools (`compose.yaml`). Django decides, but it cannot run a tool itself.
+The script prints `ok` lines for each container: the agents reach only the gate (`agent` and `agent-relances` share no network) and read no key of a tool or of the gate, the web app and the scheduler reach no tool and read no such key, the Inspector reaches only the gate and its relay only the Inspector, and the gate reads its keys. Only the gate, which sends it, and the tools, which check it, mount the key of the tools (`compose.yaml`). Django decides, but it cannot run a tool itself.
 
 ### Two people for a rule
 
@@ -417,7 +417,7 @@ The demo shows seven points of reststroke: an agent outside Django calls tools b
 
 ## Checks with no person
 
-- `scripts/demo_check.sh` checks the isolation: each agent (`agent` and `agent-relances`) reaches only the gate and shares no network with the other, and neither an agent nor Django (web, scheduler) reaches a tool or reads the key of a tool or of the gate.
+- `scripts/demo_check.sh` checks the isolation: each agent (`agent` and `agent-relances`) reaches only the gate and shares no network with the other, and neither an agent nor Django (web, scheduler) reaches a tool or reads the key of a tool or of the gate. The Inspector reaches only the gate, and its relay only the Inspector.
 - `scripts/demo_inspector.sh` calls the gate with the CLI of the Inspector image, on the same server file as the page: it lists the tools, calls `billing_issue_credit_note` (the call waits, the CLI exits 5), has bob accept it, then reads the result with `reststroke-answer`. A failure prints one line that names the step.
 - `scripts/demo_replay.sh` replays the demo without a person. It runs `seed_demo` again, so the budget of 20 calls a day of the "accept" rules of `list_customer_names` and `send_reminder` starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it runs `assistant-relances` with a wait limit of 1 second and checks its log: the list, two reminders `yes` and two `pending`. Then it stops `web`, replays, checks that the gate refuses the HTTP request (one log line, `Refus de la porte`, and no line of a step), and starts `web` again, also when a check fails, and waits until `web` is healthy (up to 120 seconds; set `WEB_WAIT_LIMIT` to change it), so you can run the script again at once. It also waits for `web` to be healthy before it starts. It exits 1 at the first difference, when the gate is not running (before or after the stop of `web`), or when `web` is not healthy in time. The CI runs it on each pull request, after `scripts/demo_check.sh`, and then runs `scripts/demo_inspector.sh`. The three scripts call `docker compose`, so on another stack set `COMPOSE_PROJECT_NAME` first.
 
