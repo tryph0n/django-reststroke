@@ -14,7 +14,11 @@ from reststroke.rights import (
     TARGET_NOT_FOUND,
     TARGET_NOT_VISIBLE,
 )
-from reststroke.rules.evaluation import REFUSED_BY_RULE
+from reststroke.rules.evaluation import (
+    REFUSED_BY_RULE,
+    SEVERAL_APPROVALS,
+    TOOL_TO_REVIEW,
+)
 from reststroke.signals import refusal_codes
 
 PAGE = Path(__file__).parents[1] / "doc" / "reference" / "reason-codes.md"
@@ -65,6 +69,7 @@ CALL_CODE_TABLES = (
 PERSON_NAMED = "`not_allowed`, unless the list of the agent names "
 WITH_TARGET = Tool(arguments={"id": {"type": "string", "target": True}})
 WITHOUT_TARGET = Tool(arguments={"id": {"type": "string"}})
+FORWARD_ONLY = {TOOL_TO_REVIEW, SEVERAL_APPROVALS}
 KINDS_OF_ANSWER = (
     "The code",
     "The text that the person wrote",
@@ -129,10 +134,14 @@ def test_the_agent_gets_column_gives_the_answer_of_the_code():
         expected = _expected_cell(code)
         if expected is not None:
             assert cell == expected, code
+        elif code == REFUSED_BY_PERSON:
+            assert cell == KINDS_OF_ANSWER[1], code
+        elif code in FORWARD_ONLY:
+            assert cell == KINDS_OF_ANSWER[2], code
         elif code in refusing:
-            assert cell in (*KINDS_OF_ANSWER, f"`{code}`"), code
+            assert cell in (KINDS_OF_ANSWER[0], f"`{code}`"), code
         else:
-            assert cell.startswith("Nothing") or cell == KINDS_OF_ANSWER[2], code
+            assert cell.startswith("Nothing"), code
 
 
 def test_the_codes_that_the_agent_gets_are_the_lists_of_the_gate_interface():
