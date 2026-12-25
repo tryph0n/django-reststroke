@@ -1,9 +1,14 @@
 # ADR-001: Pause and resume of sensitive tool calls
 
+:::{note}
+Not shipped: the brick mode is not planned. In that mode, reststroke runs the agent in a background task of the Django project, and runs each sensitive action itself through a Pydantic AI adapter.
+
+The empty package `reststroke.contrib.pydantic_ai` was removed on 2026-12-21. The versions on PyPI ship reststroke and its gate ([ADR-003](003-reststroke-storage.md), [ADR-004](004-gate-interface.md)).
+:::
+
 - **Status:** accepted
 - **Date:** 2026-11-15
 - **Issue:** #10 (spike: pause and resume with Pydantic AI)
-- **Shipped:** no. This ADR serves the brick mode, in which reststroke runs the agent in a background task of the Django project and runs each sensitive action itself, through a Pydantic AI adapter. The brick mode is not planned, and the empty package `reststroke.contrib.pydantic_ai` was removed on 2026-12-21. The versions on PyPI ship the crossroads and its gate (ADR-003, ADR-004).
 
 ## Context
 
