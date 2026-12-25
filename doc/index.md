@@ -61,6 +61,7 @@ how-to/person-sign-in-ways
 how-to/add-a-tool
 how-to/write-and-activate-rules
 how-to/langgraph-agent
+how-to/agent-frameworks
 ```
 
 ```{toctree}

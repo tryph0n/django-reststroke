@@ -303,6 +303,7 @@ A server that is down, that refuses the tool key or that redirects gives the sam
 - [Run the gate across machines](gate-on-other-machines.md): the proxy with TLS, the hybrid key exchange, and HTTPS toward reststroke and the tool servers.
 - [Send the logs](send-the-logs.md): the logs of the app and of the gate, sent to a tool of the host.
 - [Connect a LangGraph agent](langgraph-agent.md): an agent program that calls a tool through the gate and waits for a person.
+- [Connect an agent framework](agent-frameworks.md): the FastMCP client and the OpenAI Agents SDK.
 
 ## See also
 

@@ -68,6 +68,7 @@ You need Python 3.12 or later, Git, and Docker for PostgreSQL. Run the commands 
 - Each step follows a page of this site: [Install in your project](install.md) for the settings and the sign-in pages, [Run the gate and add an agent](../how-to/gate-and-agent.md) for steps 4 to 8 (the agent form is its steps 5 to 7), and [Add a tool](../how-to/add-a-tool.md) for the tool of the migration of the folder.
 - [Decide calls in the inbox](../how-to/decide-calls-in-the-inbox.md) explains the pages of step 9.
 - The agent program calls the helper `reststroke.gate.agent_side` ([Public API](../reference/public-api.md)). Replace it with the agent of your framework.
+- [Connect an agent framework to the gate](../how-to/agent-frameworks.md) gives the recipes of the FastMCP client and the OpenAI Agents SDK.
 - [Rules](../how-to/write-and-activate-rules.md) accept a tool without a person. The tool of the folder has no rule, so its call waits.
 
 ## Limits
