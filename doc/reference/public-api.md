@@ -11,7 +11,7 @@ The settings `RESTSTROKE_GATE_KEY_HASHES`, `RESTSTROKE_DEADLINE_SECONDS`, `RESTS
 ## Commands
 
 - `manage.py expire_calls`: see {doc}`its docstring </api/reststroke/management/commands/expire_calls/index>`.
-- `manage.py purge_audit` (the retention is the setting `RESTSTROKE_AUDIT_RETENTION_DAYS`): see {doc}`its docstring </api/reststroke/management/commands/purge_audit/index>` and [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records).
+- `manage.py purge_audit` (the retention is the setting `RESTSTROKE_AUDIT_RETENTION_DAYS`): see {doc}`its docstring </api/reststroke/management/commands/purge_audit/index>` and [Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records).
 - `manage.py empty_content` (the retention is the setting `RESTSTROKE_CONTENT_RETENTION_DAYS`): see {doc}`its docstring </api/reststroke/management/commands/empty_content/index>` and [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields).
 - `manage.py new_gate_key <file>`: see {doc}`its docstring </api/reststroke/management/commands/new_gate_key/index>`.
 - `python -m reststroke.gate.new_handle_secret <file>`: makes the handle secret of a gate, see {doc}`its docstring </api/reststroke/gate/new_handle_secret/index>`.

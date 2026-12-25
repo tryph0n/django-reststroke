@@ -102,7 +102,7 @@ The sign-in ways that open the pages of reststroke: each page of the inbox and o
 
 ## `RESTSTROKE_AUDIT_RETENTION_DAYS`
 
-How long the audit keeps its records, in whole days, 0 included: `manage.py purge_audit` removes the records from before midnight (`TIME_ZONE`) that many days before the current day. It has no default, because the controller of the data chooses the duration. A project that does not set it still starts, because the start check does not read it: only a run of `purge_audit` does. A run with the setting unset, or with a boolean, a text, a negative number or a number too large for a date, removes nothing and ends with an error that names the setting. See [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records).
+How long the audit keeps its records, in whole days, 0 included: `manage.py purge_audit` removes the records from before midnight (`TIME_ZONE`) that many days before the current day. It has no default, because the controller of the data chooses the duration. A project that does not set it still starts, because the start check does not read it: only a run of `purge_audit` does. A run with the setting unset, or with a boolean, a text, a negative number or a number too large for a date, removes nothing and ends with an error that names the setting. See [Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records).
 
 ## `RESTSTROKE_CONTENT_RETENTION_DAYS`
 

@@ -74,7 +74,7 @@ The running project connects with the app role: set its login in the `DATABASES`
 | Command | Role | Reason |
 | --- | --- | --- |
 | `migrate` | The migration role | It creates and changes the tables. |
-| `purge_audit` | The migration role | It deletes audit records, so the database refuses it to the app role ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records), [Run the scheduled jobs](scheduled-jobs.md#purge_audit)). |
+| `purge_audit` | The migration role | It deletes audit records, so the database refuses it to the app role ([Remove the old audit records](personal-data.md#remove-the-old-audit-records), [Run the scheduled jobs](scheduled-jobs.md#purge_audit)). |
 | `expire_calls`, `empty_content` | The app role | Neither changes nor deletes an audit record. |
 
 ## 4. Run the grants again after each migrate

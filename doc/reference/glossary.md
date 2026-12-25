@@ -131,7 +131,7 @@ proposed rule
   A rule that the repeated decisions of persons on a tool could support, shown in the inbox and stored nowhere; see [Write a rule from a proposal](../how-to/write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal).
 
 purge
-  The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/operator-tasks.md#remove-the-old-audit-records).
+  The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/personal-data.md#remove-the-old-audit-records).
 
 reason code
   The short, stable word in an audit entry that says why a call got its status, such as `refused_by_rule`; see [Reason codes](reason-codes.md).

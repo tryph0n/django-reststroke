@@ -135,7 +135,7 @@ Each {term}`status` change of a call gets an {term}`audit entry`. A rule that a 
 
 A text that can lower the level or the number of an active "ask" rule needs a superuser, even from a second person. Deleting a rule needs no second person, but only a superuser deletes a "refuse" or "ask" rule in force. [Write and activate rules](../how-to/write-and-activate-rules.md) says which text is weaker and who may remove a personal rule.
 
-The models and the admin of reststroke refuse to change the activation records and the audit entries: they are {term}`append-only`. Only the command `purge_audit` deletes them, once they are older than the {term}`retention` that the host gives ([Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records)).
+The models and the admin of reststroke refuse to change the activation records and the audit entries: they are {term}`append-only`. Only the command `purge_audit` deletes them, once they are older than the {term}`retention` that the host gives ([Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records)).
 
 ::::{dropdown} The full path of a call
 ```{figure} ../diagrams/call-path-activity.drawio.png

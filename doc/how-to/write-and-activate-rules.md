@@ -158,7 +158,7 @@ After the removal, the later calls go by the other rules of the tool, and wait f
 
 Each removal writes a {py:class}`~reststroke.models.RuleRemoval`: the rule, its version in force, the server and tool names, the person covered and the person who removed it. The admin, the tab "My rules", a delete in code outside a data migration and the delete of the tool in such code each write one. The last two name no person who removed the rule.
 
-The versions and the activation records of the rule stay, because an audit entry may cite them. The command `purge_audit` removes the old ones ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records)).
+The versions and the activation records of the rule stay, because an audit entry may cite them. The command `purge_audit` removes the old ones ([Remove the old audit records](personal-data.md#remove-the-old-audit-records)).
 
 ## Limits
 

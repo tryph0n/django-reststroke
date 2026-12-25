@@ -236,7 +236,7 @@ Each fact below has its page.
 
 - The {term}`scheduled jobs <scheduled job>`, their frequency and the output line to keep: [Run the scheduled jobs](../how-to/scheduled-jobs.md).
 - The command `empty_content` empties the content of the finished calls older than the {term}`retention`, and keeps the calls and the audit. reststroke never runs it by itself: see [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields).
-- The command `purge_audit` removes the audit records older than the retention. reststroke never runs it by itself, and no record goes without it: see [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records).
+- The command `purge_audit` removes the audit records older than the retention. reststroke never runs it by itself, and no record goes without it: see [Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records).
 - The loggers of the app and of the gate, their setup, and the lines of a refused agent key: [Send the logs](../how-to/send-the-logs.md).
 
 ## Next

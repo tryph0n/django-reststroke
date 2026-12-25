@@ -50,7 +50,7 @@ The pass leaves a call to the next run, a minute later, when another transaction
 
 ## `purge_audit`
 
-It removes the audit records older than the retention that you set: see [Remove the old audit records](operator-tasks.md#remove-the-old-audit-records). A host whose app connects with a [database role that cannot change the audit](audit-database-role.md) runs it with the migration role.
+It removes the audit records older than the retention that you set: see [Remove the old audit records](personal-data.md#remove-the-old-audit-records). A host whose app connects with a [database role that cannot change the audit](audit-database-role.md) runs it with the migration role.
 
 ## `empty_content`
 
