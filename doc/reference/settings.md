@@ -25,7 +25,7 @@ reststroke checks most settings once, when the Django project starts, and an uns
 | When | Settings | A bad value |
 | --- | --- | --- |
 | At the start of each Django process, WSGI and ASGI included (`ReststrokeConfig.ready()`) | [`RESTSTROKE_DEADLINE_SECONDS`](#reststroke_deadline_seconds), [`RESTSTROKE_OUTCOME_SECONDS`](#reststroke_outcome_seconds), [`RESTSTROKE_REMINDER_SECONDS`](#reststroke_reminder_seconds), [`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](#reststroke_daily_above_rights_limit), [`RESTSTROKE_REFUSAL_SIGNAL`](#reststroke_refusal_signal), [`RESTSTROKE_PERSON_SIGN_IN_BACKENDS`](#reststroke_person_sign_in_backends), [`RESTSTROKE_PERSON_SIGN_IN_CHECK`](#reststroke_person_sign_in_check), [`RESTSTROKE_TARGET_VISIBILITY`](#reststroke_target_visibility) and [`RESTSTROKE_TARGET_VERSION`](#reststroke_target_version) | raises `ImproperlyConfigured` with a message that names the setting, and the project does not start |
-| Again at each reminder pass of `expire_calls` | [`RESTSTROKE_REMINDER_SECONDS`](#reststroke_reminder_seconds) | ends the command with an error, after its expiries and its {term}`outcomes <outcome>` |
+| Again at each {term}`reminder` pass of `expire_calls` | [`RESTSTROKE_REMINDER_SECONDS`](#reststroke_reminder_seconds) | ends the command with an error, after its expiries and its {term}`outcomes <outcome>` |
 | When its command runs | [`RESTSTROKE_AUDIT_RETENTION_DAYS`](#reststroke_audit_retention_days) for `purge_audit`, [`RESTSTROKE_CONTENT_RETENTION_DAYS`](#reststroke_content_retention_days) for `empty_content` | the run removes or empties nothing and ends with an error that names the setting |
 | At each use, with no check at the start | [`RESTSTROKE_GATE_KEY_HASHES`](#reststroke_gate_key_hashes) and [`RESTSTROKE_DECISION_COUNTS`](#reststroke_decision_counts) | for the hashes, no gate is known; for the counts, the page stays off, as only `True` turns it on |
 
@@ -218,7 +218,7 @@ A warning to the logger `reststroke.rights` gives the tool and the type of the e
 
 ## The sign-in and the inbox
 
-Two settings choose the sign-in ways that open the pages of reststroke, and one turns on a page of the {term}`inbox`. A host sets one or both of the sign-in settings.
+Two settings choose the {term}`sign-in ways <sign-in way>` that open the pages of reststroke, and one turns on a page of the {term}`inbox`. A host sets one or both of the sign-in settings.
 
 :::{note}
 With neither sign-in setting, each Django sign-in opens the pages of reststroke, as the rights allow. With one or both, a {term}`session` that signed in another way gets a 403 on each page, reading included. When both are set, a page needs both to allow it.

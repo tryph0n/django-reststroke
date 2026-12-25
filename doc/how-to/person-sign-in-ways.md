@@ -1,6 +1,6 @@
 # Choose the sign-in ways that open reststroke
 
-A Django library of your project signs the persons in; this page names the sign-in ways that open the pages of reststroke.
+A Django library of your project signs the persons in; this page names the {term}`sign-in ways <sign-in way>` that open the pages of reststroke.
 
 ```{important}
 With neither setting, any Django sign-in opens the pages of reststroke, as the rights allow. A stolen local password of a {term}`person who decides` or of an emergency {term}`superuser` can then decide.

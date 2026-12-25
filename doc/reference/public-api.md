@@ -181,10 +181,10 @@ Each line is at the level WARNING, unless the table gives another level.
 | `reststroke.arrivals` | An arrival refused because no agent has the key of the call. |
 | `reststroke.definitions` | A {term}`tool report` refused, whose tools then wait for a review. |
 | `reststroke.rights` | A {term}`target` function of the host that raised, and a target version that cannot be compared. |
-| `reststroke.sign_in_ways` | A check of the host for the sign-in ways that raised or did not import. |
+| `reststroke.sign_in_ways` | A check of the host for the {term}`sign-in ways <sign-in way>` that raised or did not import. |
 | `reststroke.transitions` | Each change of the status of a call, at the level INFO ([The line of each transition](#the-line-of-each-transition)). |
 | `reststroke.views` | An arrival with no {term}`agent key`, and a refused check of an agent key. |
-| `reststroke.management.commands.expire_calls` | A failed reminder pass, at the level ERROR, with the traceback. |
+| `reststroke.management.commands.expire_calls` | A failed {term}`reminder` pass, at the level ERROR, with the traceback. |
 | `reststroke.gate.__main__` | The start of the gate, at the level INFO. |
 | `reststroke.gate.agent_key` | A request refused by the check of its agent key. |
 | `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection during a wait (`gate_not_answering`), at the level INFO, and a connection that raised on its exit (`connection_close_failed`), at the level DEBUG. |
