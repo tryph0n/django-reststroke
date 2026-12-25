@@ -6,7 +6,7 @@ A missing key, a bad value or an unknown name stops the gate at start, with `gat
 
 ## An example
 
-A gate behind a reverse proxy at `gate.example`, with one tool server and the {term}`sign-in mode`:
+A gate behind a reverse proxy at `gate.example`, with one {term}`tool server` and the {term}`sign-in mode`:
 
 ```toml
 reststroke_url = "https://app.example/reststroke/"
@@ -61,7 +61,7 @@ These keys are at the top of the file. Here and in each table, a key that holds 
 | `allowed_hosts` | No | `[]` | A list of the host names that an {term}`agent` or a proxy may put in the Host header ([`allowed_hosts`](#allowed_hosts)) |
 | `servers` | Yes | | One table `[servers.<name>]` for each {term}`tool server`, at least one ([The tool servers](#the-tool-servers)) |
 | `sign_in` | No | none: key mode | The table of the sign-in mode ([The sign-in mode](#the-sign-in-mode)) |
-| `logging` | No | none: INFO to standard error | The logging setup of the host ([The logging setup](#the-logging-setup)) |
+| `logging` | No | none: the start setup ([The logging setup](#the-logging-setup)) | The logging setup of the host ([The logging setup](#the-logging-setup)) |
 
 The start line names the address and the mode, for example `gate starting on http://127.0.0.1:8100/mcp in key mode`. With a table `[sign_in]`, it ends with `in sign-in mode`.
 
@@ -69,27 +69,46 @@ The start line names the address and the mode, for example `gate starting on htt
 
 `reststroke_key_file` and the `key_file` of each tool server follow one rule. A relative path in these keys and in `handle_secret_file` is relative to the folder of the config file. The key is the content of the file without its final newline (LF or CRLF).
 
-The gate stops at start when a key file cannot be read, is empty or is not valid UTF-8. It also stops when the key holds a character outside visible ASCII (`!` to `~`). The error names the file and never shows the key. So no call goes to a tool without its key, and no request goes to reststroke without the key of the gate.
+The gate stops at start when a key file:
+
+- cannot be read, is empty or is not valid UTF-8;
+- holds a character outside visible ASCII (`!` to `~`).
+
+The error names the file and never shows the key. So no call goes to a tool without its key, and no request goes to reststroke without the key of the gate.
 
 The gate reads the key files at start only, so a new key needs a restart of the gate.
 
 ### The handle secret file
 
-The file holds `rsg1:` and 43 characters of base64url with no padding (32 bytes), with an optional final newline. `python -m reststroke.gate.new_handle_secret <file>` writes it. A gate key is also 43 characters of base64url, and reststroke keeps its hash, so it must not seal handles. The prefix makes a gate key copied into the file fail.
+The file holds `rsg1:` and 43 characters of base64url with no padding (32 bytes), with an optional final newline. `python -m reststroke.gate.new_handle_secret <file>` writes it. A gate key is also 43 characters of base64url, and reststroke keeps its hash, so it must not seal {term}`handles <handle>`.
 
-The gate stops at start when the file cannot be read, is empty or is not UTF-8. It also stops without the prefix, or without 43 characters of the base64url alphabet after it. It also stops when the last character sets the unused bits. The error names the file and never shows the secret. The gate has one secret: when it changes, each {term}`handle` that the old secret sealed stops working.
+The prefix makes a gate key copied into the file fail.
+
+The gate stops at start when the file:
+
+- cannot be read, is empty or is not UTF-8;
+- has no prefix, or not 43 characters of the base64url alphabet after it;
+- has a last character that sets the unused bits.
+
+The error names the file and never shows the secret. The gate has one secret: when it changes, each handle that the old secret sealed stops working.
 
 ### The time limits
 
 `time_limit` and `tool_time_limit` are numbers of seconds: a finite number above 0, with no ceiling. `nan`, `inf`, 0, a negative number, a boolean, a text and an integer too large for a float stop the gate at start.
 
-At the end of `time_limit`, the gate takes the request as a refusal with `no_answer`, as for any other failed request to reststroke.
+At the end of `time_limit`, a request about a call (the arrival, the later answer, the forward) ends as a refusal with `no_answer`. In key mode, the key check ends as HTTP 503 with `no_answer`, as any other failure of these requests.
+
+A report of the tools that runs out leaves the tools of that server out of the list. A report of an outcome that runs out is only logged.
 
 ### `allowed_hosts`
 
-The gate checks the Host header of each request, and answers HTTP 421 to a host that is not allowed. So a web page in a browser cannot reach it by DNS rebinding. It always allows 127.0.0.1, `localhost`, `::1` and the local address of the connection. Set `allowed_hosts` when the gate listens on another address than 127.0.0.1, or runs behind a proxy.
+The gate checks the Host header of each request, and answers HTTP 421 to a host that is not allowed. So a web page in a browser cannot reach it by DNS rebinding.
 
-Each entry is a host name without the port, for example `"gate"` for agents that call `http://gate:8100/mcp`. An IPv6 address goes without brackets (`fd00::1`). The check reads each entry as a pattern. So an entry has no `*`, `?`, `[` or space, and it is not empty and does not start with `:`.
+The gate always allows 127.0.0.1, `localhost`, `::1` and the local address of the connection. Set `allowed_hosts` when the gate listens on another address than 127.0.0.1, or runs behind a proxy.
+
+Each entry is a host name without the port, for example `"gate"` for agents that call `http://gate:8100/mcp`. An IPv6 address goes without brackets (`fd00::1`).
+
+The check reads each entry as a pattern. So an entry has no `*`, `?`, `[` or space, and it is not empty and does not start with `:`.
 
 An agent sends no Origin header. The gate answers HTTP 403 to a request whose Origin header is not allowed.
 
@@ -106,27 +125,39 @@ Each table `[servers.<name>]` is one tool server, with these keys.
 
 The name of the server starts each tool name that the agent sees (`<server>_<tool>`). MCP allows in a tool name only ASCII letters, digits, `_`, `-` and `.`, from 1 to 128 characters. So the name of a server has 1 to 126 characters of these kinds, because the `_` and one character of the tool follow.
 
-Another name stops the gate at start, with a message that names the server and the allowed characters. A full tool name over 128 characters can still reach the agent, because the gate learns the tool names only at the list. Another key in the table stops the gate too: `config: server 'docs': unknown table or key 'time_limit'`. A `time_limit` typed there would otherwise pass unseen, and it is the limit toward reststroke.
+Another name stops the gate at start, with a message that names the server and the allowed characters. A full tool name over 128 characters can still reach the agent, because the gate learns the tool names only at the list.
+
+Another key in the table stops the gate too: `config: server 'docs': unknown table or key 'time_limit'`. A `time_limit` typed there would otherwise pass unseen, and it is the limit toward reststroke.
 
 ### The `url` of a tool server
 
-The `url` is an absolute `http` or `https` URL with a host, and a valid port if it has one. Else the gate stops at start, with a message that names the server and the key. It holds no user and no password (`user:password@host`). The HTTP client would send them as `Authorization: Basic` in place of the tool key. A tool server that checks its key would then refuse each request, and the log would show the password. That error names the server and the key, never the value.
+The `url` is an absolute `http` or `https` URL with a host, and a valid port if it has one. Else the gate stops at start, with a message that names the server and the key.
+
+It holds no user and no password (`user:password@host`). The HTTP client would send them as `Authorization: Basic` in place of the tool key.
+
+A tool server that checks its key would then refuse each request, and the log would show the password. That error names the server and the key, never the value.
 
 Give the final address, with or without the last `/` as the server serves it. The gate follows no redirect, so that a call cannot go out twice. Put no secret in a URL.
 
 ### `mcp_revision`
 
-The one MCP revision that the gate speaks to that tool server, whatever the revision of the agent. It holds for the list and for both paths of a call. With no key it is `"2025-11-25"`, also for a server that speaks both. Write `"2026-07-28"` for a server that speaks only that revision.
+The one MCP revision that the gate speaks to that tool server, whatever the revision of the agent. It holds for the list and for both paths of a call.
+
+With no key it is `"2025-11-25"`, also for a server that speaks both. Write `"2026-07-28"` for a server that speaks only that revision.
 
 The gate never changes the revision by itself, and does not try the other one after an error. A server can describe a tool differently in each revision, and the tool then becomes a {term}`tool to review`, so a person decides when. Another value stops the gate at start, with `server 'docs': 'mcp_revision' must be one of "2025-11-25" or "2026-07-28"`.
 
-A tool server that agrees on another revision, an older one such as 2025-06-18 included, is refused: the gate closes the connection. Its tool list is then empty, with one log line for each list. A call gives the agent `Unknown tool`, or `forward_failed` when an earlier list passed. The tool server gets no call.
+A tool server that agrees on another revision, an older one such as 2025-06-18 included, is refused: the gate closes the connection. Its tool list is then empty, with one log line for each list. A call gives the agent `Unknown tool`, or `forward_failed` when an earlier list passed, and the tool server gets no call.
 
 ### `tool_time_limit`
 
-The limit in seconds of each operation toward that tool server. An operation is the connect and then a list of its tools, or the connect and then the call. With no key, nothing bounds the time of a call toward that server. The defaults of FastMCP stay (30 s to connect, 300 s to read), so that a long tool call is not cut.
+The limit in seconds of each operation toward that tool server. An operation is the connect and then a list of its tools, or the connect and then the call.
 
-These 300 s bound each wait for data, not the call. A tool server that sends an event at least once every 300 s keeps the call and its agent waiting with no end. So does one that ends its stream after an event, because the MCP library opens the stream again each time. Set a `tool_time_limit` for a server that must not hold a call.
+With no key, nothing bounds the time of a call toward that server. The defaults of FastMCP stay (30 s to connect, 300 s to read), so that a long tool call is not cut.
+
+These 300 s bound each wait for data, not the call. A tool server that sends an event at least once every 300 s keeps the call and its agent waiting with no end. So does one that ends its stream after an event, because the MCP library opens the stream again each time.
+
+Set a `tool_time_limit` for a server that must not hold a call.
 
 At the end of the limit during a {term}`forward`, the list before the call included, the agent gets `forward_failed`. The gate reports no {term}`outcome` and does not send the call again, because the call may have run.
 
@@ -154,15 +185,21 @@ The table `[sign_in]` is optional: without it, the gate works with the {term}`ag
 | `scopes` | No | `["openid"]` | The scopes that the gate publishes as `scopes_supported` in its metadata ([`scopes`](#scopes)) |
 | `allow_plain_http` | No | `false` | A TOML boolean: `true` lets the sign-in URLs use `http`, on one machine only ([The sign-in URLs](#the-sign-in-urls)) |
 
-A token passes only when its signature, issuer, audience, expiry, `sub`, claim `requester_claim` and client ID all hold. Each other token gets HTTP 401. The gate reads the client ID from the claim `client_id`, else `azp`. So a token that another app got for the same user does not open the gate.
+A token passes only when its signature, issuer, audience, expiry, `sub`, claim `requester_claim` and client ID all hold. Each other token gets HTTP 401.
+
+The gate reads the client ID from the claim `client_id`, else `azp`. So a token that another app got for the same user does not open the gate.
 
 Choose a `requester_claim` that the user cannot change: see [One person for each value of `requester_claim`](../how-to/sign-in-production.md#one-person-for-each-value-of-requester_claim).
 
 ### The sign-in URLs
 
-`issuer`, `jwks_url` and `resource_url` are absolute `http` or `https` URLs with a host and no fragment, as RFC 8707 asks. A port, if any, must be valid. MCP requires HTTPS for the authorization server, and whoever changes the answer of `jwks_url` on the link can sign a token that the gate accepts. So an `http` URL stops the gate at start, with a message that names the key and `allow_plain_http`.
+`issuer`, `jwks_url` and `resource_url` are absolute `http` or `https` URLs with a host and no fragment, as RFC 8707 asks. A port, if any, must be valid.
 
-`allow_plain_http = true` is for a setup on one machine. With it, each `http` URL writes one WARNING at start, so that the setup stays visible in the logs. For `issuer`, the line is `[sign_in] issuer uses plain http: MCP requires HTTPS for the authorization server; use http on one machine only`. A value other than `true` or `false` stops the gate.
+MCP requires HTTPS for the authorization server, and whoever changes the answer of `jwks_url` on the link can sign a token that the gate accepts. So an `http` URL stops the gate at start, with a message that names the key and `allow_plain_http`.
+
+`allow_plain_http = true` is for a setup on one machine. With it, each `http` URL writes one WARNING at start, so that the setup stays visible in the logs. For `issuer`, the line is `[sign_in] issuer uses plain http: MCP requires HTTPS for the authorization server; use http on one machine only`.
+
+A value other than `true` or `false` stops the gate.
 
 ### `resource_url`
 
@@ -178,7 +215,9 @@ The list is never empty. RFC 9728 (section 3.2) omits a parameter that has no va
 
 ## The logging setup
 
-The table `[logging]` is optional. It is a dictionary of `logging.config.dictConfig`, the form of the `LOGGING` setting of Django: the level, the format and the handlers of each logger. Without it, the gate logs at the level INFO to standard error, in the default format of `logging.basicConfig`.
+The table `[logging]` is optional. It is a dictionary of `logging.config.dictConfig`, the form of the `LOGGING` setting of Django: the level, the format and the handlers of each logger.
+
+Without it, the lines of the gate go to standard error at the level INFO, in the default format of `logging.basicConfig`. uvicorn and FastMCP keep their own setup: FastMCP its own handler and format, uvicorn its own format, with its access lines on standard output.
 
 - The setup replaces the start setup, so a line is not written twice. It holds for the loggers of the gate (`reststroke.gate.*`), of FastMCP (`fastmcp`) and of uvicorn (`uvicorn`, `uvicorn.access`).
 - `disable_existing_loggers` is false unless the setup sets it. The default of `dictConfig`, true, would turn off the loggers of the gate, which exist before the setup.
