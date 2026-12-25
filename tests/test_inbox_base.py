@@ -17,6 +17,7 @@ from reststroke.models import Decision
 PACKAGE = Path(reststroke.__file__).parent
 TEMPLATES = sorted((PACKAGE / "templates").rglob("*.html"))
 SHEET = PACKAGE / "static" / "reststroke" / "reststroke.css"
+PUBLIC_API = Path(__file__).parent.parent / "doc" / "reference" / "public-api.md"
 
 SCRIPT = PACKAGE / "static" / "reststroke" / "refresh.js"
 SCRIPT_TEMPLATE = PACKAGE / "templates" / "reststroke" / "refresh.html"
@@ -143,6 +144,65 @@ def test_the_sheet_keeps_its_names_and_scopes():
         ), body
         if all(s.startswith(".reststroke-admin") for s in selectors):
             assert not re.search(r"oklch\(|#[0-9a-f]{3}|rgb|--reststroke-", body), body
+
+
+def package_names():
+    """Return each class and each custom property that the package sets or styles.
+
+    A class built from a value is its prefix, which ends with a dash.
+    """
+    sheet = re.sub(r"/\*.*?\*/", "", SHEET.read_text(), flags=re.DOTALL)
+    names = set(re.findall(r"\.(reststroke-[\w-]*)", sheet))
+    names |= set(re.findall(r"--reststroke-[\w-]+", sheet))
+    html = "\n".join([*(t.read_text() for t in TEMPLATES), python_html()])
+    for value in [
+        *re.findall(r'class="([^"]*)"', html),
+        *re.findall(r"{% block bodyclass %}(.*?){% endblock %}", html),
+    ]:
+        names |= set(re.findall(r"reststroke-[\w-]*", value))
+    script = SCRIPT.read_text()
+    names |= set(re.findall(r"\.(reststroke-[\w-]*)", script))
+    names |= set(re.findall(r"`(reststroke-[\w-]*)\$\{", script))
+    return without_values_of_patterns(names)
+
+
+def without_values_of_patterns(names):
+    prefixes = {name for name in names if name.endswith("-")}
+    return {
+        name
+        for name in names
+        if not any(name != prefix and name.startswith(prefix) for prefix in prefixes)
+    }
+
+
+def public_api_section():
+    page = PUBLIC_API.read_text()
+    return re.search(
+        r"^## Templates and style sheet\n(.*?)(?=^## )", page, re.DOTALL | re.MULTILINE
+    ).group(1)
+
+
+def test_the_page_public_api_lists_each_css_name_and_only_those():
+    listed = set(re.findall(r"`\.?((?:--)?reststroke-[\w<>-]*)`", public_api_section()))
+    listed = without_values_of_patterns({re.sub(r"<[^>]*>", "", n) for n in listed})
+    names = package_names()
+
+    assert sorted(names - listed) == []
+    assert sorted(listed - names) == []
+
+
+def test_the_page_public_api_lists_each_block_of_the_base_template_and_only_those():
+    template = (PACKAGE / "templates" / "reststroke" / "base.html").read_text()
+    blocks = set(re.findall(r"{% block (\w+) %}", template))
+    section = public_api_section()
+    part = re.search(
+        r"^### Blocks of .*?\n(.*?)(?=^### )", section, re.DOTALL | re.MULTILINE
+    )
+
+    listed = set(re.findall(r"^- `(\w+)`:", part.group(1), re.MULTILINE))
+
+    assert sorted(blocks - listed) == []
+    assert sorted(listed - blocks) == []
 
 
 @pytest.mark.django_db
