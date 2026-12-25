@@ -96,7 +96,7 @@ In a project made with `django-admin startproject`:
 
    Open `http://127.0.0.1:8000/inbox/`: your sign-in page opens. After the sign-in, the inbox opens on "Calls to decide", with the button "Sign out" in its header. A server error there means that a route, a setting or the template is missing.
 
-7. Run `expire_calls` every minute with the scheduler of your host: [Run the scheduled jobs](../how-to/scheduled-jobs.md#expire_calls) gives the cron line. One run by hand:
+7. Run `expire_calls` every minute with the scheduler of your host: [Run the scheduled jobs](../how-to/scheduled-jobs.md#quick-start-with-cron) gives the cron line. One run by hand:
 
    ```sh
    python manage.py expire_calls

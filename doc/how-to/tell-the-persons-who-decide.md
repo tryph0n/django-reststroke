@@ -6,7 +6,7 @@ Without a message, a waiting call is seen only in the inbox or the admin, and ge
 
 - A Django project with reststroke: [Install in your project](../getting-started/install.md).
 - A way to send the message from Django, for example an email backend ([Django, Sending email](https://docs.djangoproject.com/en/6.1/topics/email/)).
-- For the reminder and the refusal at the deadline: the cron line of `expire_calls` ([Run the scheduled jobs](scheduled-jobs.md#expire_calls)). Without it, no reminder goes.
+- For the reminder and the refusal at the deadline: the cron line of `expire_calls` ([Run the scheduled jobs](scheduled-jobs.md#quick-start-with-cron)). Without it, no reminder goes.
 
 ## 1. Write a receiver
 
