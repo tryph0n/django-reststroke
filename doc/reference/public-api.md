@@ -187,9 +187,9 @@ Each line is at the level WARNING, unless the table gives another level.
 | `reststroke.management.commands.expire_calls` | A failed reminder pass, at the level ERROR, with the traceback. |
 | `reststroke.gate.__main__` | The start of the gate, at the level INFO. |
 | `reststroke.gate.agent_key` | A request refused by the check of its agent key. |
+| `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection during a wait (`gate_not_answering`), at the level INFO, and a connection that raised on its exit (`connection_close_failed`), at the level DEBUG. |
 | `reststroke.gate.client` | An answer of reststroke that the gate cannot use or that refuses the requester, and an {term}`outcome` or a notice not stored. |
 | `reststroke.gate.config` | A URL of `[sign_in]` that uses plain http. |
-| `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection during a wait (`gate_not_answering`), at the level INFO, and a connection that raised on its exit (`connection_close_failed`), at the level DEBUG. |
 | `reststroke.gate.server` | A call with no handle or not run, a {term}`tool server` that fails or is closed, and an unreadable request (ERROR, with the traceback). |
 | `reststroke.gate.sign_in` | A refused token, and signing keys that could not be fetched. |
 

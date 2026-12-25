@@ -131,18 +131,11 @@ A prebuilt agent of LangGraph also works if its tools node sends the `_meta` of 
 
 The `tools` node calls `send_call` of the package, which sends the call through the FastMCP client with `meta=`. Your own program calls it the same way, with no LangGraph ([The agent side of the gate](../reference/public-api.md#the-agent-side-of-the-gate)):
 
-```python
-from reststroke.gate.agent_side import GateConnection, send_call
-
-answer = await send_call(
-    connection,
-    call["name"],
-    arguments,
-    agent_key=agent_key,
-    requester=requester,
-    session_reference=session_reference,
-    origin_reference=origin_reference,
-)
+```{literalinclude} ../../examples/langgraph_agent/agent.py
+:language: python
+:start-at: answer = await send_call(
+:end-before: if on_answer is not None:
+:dedent:
 ```
 
 The gate refuses a call without the required fields of its `_meta` with `missing_field` ([step 9 of the gate guide](gate-and-agent.md#9-set-up-the-agent-program)). The MCP tools of LangChain (`langchain.mcp`, and the archived `langchain-mcp-adapters`) send no `_meta`, so each call through them gets `missing_field`.
@@ -166,12 +159,13 @@ connection = GateConnection(transport)
 
 ## 5. Let the model write the justification and the evidence
 
-The gate reads `justification` and `evidence` only from the `_meta`, and a model sees only the schema of each tool. So the example adds the two fields to the schema that the model sees (`model_schema`). The `tools` node moves them from the arguments to the `_meta`, before the call goes to the gate:
+The gate reads `justification` and `evidence` only from the `_meta`, and a model sees only the schema of each tool. So the example adds the two fields to the schema that the model sees (`model_schema`). The `tools` node takes them out of the arguments and gives them to `send_call`, which puts them in the `_meta` before the call goes to the gate:
 
-```python
-for field in ("justification", "evidence"):
-    if value := arguments.pop(field, ""):
-        fields[field] = value
+```{literalinclude} ../../examples/langgraph_agent/agent.py
+:language: python
+:start-at: justification = arguments.pop
+:end-at: evidence = arguments.pop
+:dedent:
 ```
 
 The tool server never sees them in its arguments. The scripted model writes a {term}`justification` for each call, and gives the sentence of the notes as the evidence of the email. The test checks that both arrive in the stored call.
@@ -230,7 +224,7 @@ From the root of the checkout, with the database of `CONTRIBUTING.md`:
 uv run --locked --all-extras --group example --env-file .env.example pytest tests/test_langgraph_example.py tests/test_langgraph_wait.py
 ```
 
-The first file runs the agent against a gate, the tool server and reststroke, and decides the calls that wait. It also runs the command of step 2. The second checks the end of a wait and the new connection after a restart of the gate.
+The first file runs the agent against a gate, the tool server and reststroke, and decides the calls that wait. It also runs the command of step 2. The second checks that a wait takes no turn of the model and that its end reaches the model. The wait itself, its end and the new connection after a restart of the gate are tested with the package, in `tests/test_agent_side.py`, which needs no group `example`.
 
 They skip themselves when the group `example` is not installed. After a run with `--group example`, `uv sync --locked --all-extras` removes the group again from `.venv`.
 
