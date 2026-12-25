@@ -152,9 +152,11 @@ The gate refuses a call without the required fields of its `_meta` with `missing
 
 The client connects with the agent key as its bearer token. The package wraps it in `GateConnection` (`reststroke.gate.agent_side`). It opens a client when a request needs one, and drops it when its connection is lost (step 6):
 
-```python
-transport = StreamableHttpTransport(gate, auth=agent_key)
-connection = GateConnection(transport)
+```{literalinclude} ../../examples/langgraph_agent/agent.py
+:language: python
+:start-at: transport = gate
+:end-at: connection = GateConnection(transport)
+:dedent:
 ```
 
 ## 5. Let the model write the justification and the evidence
@@ -212,7 +214,7 @@ The next poll opens a new connection (`GateConnection`) on the same transport, w
 
 A connection lost when a call is first sent is not retried, and the error ends the run. The gate may have got the request, and a second send would be a new call.
 
-The code that sends a call and waits is in the package, in `reststroke.gate.agent_side` (`send_call` and `GateConnection`), with the extra `gate`, and imports no agent framework ([The agent side of the gate](../reference/public-api.md#the-agent-side-of-the-gate)). A program of another framework calls `send_call` from its own tool code. It gets the same wait, the same deadline and the same new connection after a restart.
+The code that sends a call and waits is in the package, in `reststroke.gate.agent_side` (`send_call` and `GateConnection`), with the extra `gate`, and imports no agent framework ([The agent side of the gate](../reference/public-api.md#the-agent-side-of-the-gate)). A program of another framework calls `send_call` from its own tool code ([Connect an agent framework to the gate](agent-frameworks.md)). It gets the same wait, the same deadline and the same new connection after a restart.
 
 Only `agent.py` and `scripted_model.py` are LangGraph code. `run_agent` takes an optional `on_answer(tool, answer)`, which a program uses to log each final answer, a `GateAnswer`, as it comes.
 

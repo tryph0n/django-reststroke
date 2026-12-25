@@ -312,7 +312,7 @@ The routes of the gate interface, their URL names, paths, bodies and answers are
 
 ## The agent side of the gate
 
-The helper of an agent program is in `reststroke.gate.agent_side`. It needs the extra `gate` (FastMCP and httpx2), imports no Django, no agent framework and not the gate server, and logs as `reststroke.gate.agent_side` ([Logger names](#logger-names)). That logger runs in the agent program, not in the gate. [Connect a LangGraph agent to the gate](../how-to/langgraph-agent.md#6-wait-for-a-person-and-send-the-call-once) uses it.
+The helper of an agent program is in `reststroke.gate.agent_side`. It needs the extra `gate` (FastMCP and httpx2), imports no Django, no agent framework and not the gate server, and logs as `reststroke.gate.agent_side` ([Logger names](#logger-names)). That logger runs in the agent program, not in the gate. [Connect a LangGraph agent to the gate](../how-to/langgraph-agent.md#6-wait-for-a-person-and-send-the-call-once) uses it, and [Connect an agent framework to the gate](../how-to/agent-frameworks.md) shows it with three other stacks.
 
 | Name | Use |
 | --- | --- |
