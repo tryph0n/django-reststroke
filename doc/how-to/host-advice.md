@@ -16,7 +16,7 @@ The call arguments are never logged: they live only in the database. No log line
 
 ### The admin is for the technical team
 
-Keep the admin for the technical team. The reason is in [the sign-in page of "Install in your project"](../getting-started/install.md#the-sign-in-page).
+Keep the admin for the technical team. The reason is in [Include the URLs, in "Install in your project"](../getting-started/install.md#include-the-urls).
 
 ### Tools that send data out, and the system prompt
 

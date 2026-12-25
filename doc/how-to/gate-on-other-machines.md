@@ -46,13 +46,17 @@ The gate answers HTTP 421 to a Host header that it does not allow. Add the name 
 allowed_hosts = ["gate.example"]
 ```
 
-Start the gate again. The agents now reach it at `https://gate.example/mcp`. They use this `https://` URL, because an agent sends its {term}`agent key`, or the {term}`token` of the user, as a bearer token. The rules of the list are in [`allowed_hosts`](../reference/gate-config.md#allowed-hosts).
+Start the gate again. The agents now reach it at `https://gate.example/mcp`.
+
+They use this `https://` URL, because an agent sends its {term}`agent key`, or the {term}`token` of the user, as a bearer token. The rules of the list are in [`allowed_hosts`](../reference/gate-config.md#allowed-hosts).
 
 ## 3. Offer the hybrid key exchange
 
 The protection of each link between machines is the one of the proxy or the VPN. Its public-key key exchange may fall to a future quantum computer or to new cryptanalysis. Traffic recorded today could then be read.
 
-Set each TLS proxy to offer the group `X25519MLKEM768`, a hybrid of X25519 and ML-KEM. Set it on the proxy in front of the gate, of reststroke and of each tool server on another machine. A recorder reads nothing while X25519 or ML-KEM holds ([RFC 10024, section 3](https://www.rfc-editor.org/rfc/rfc10024.html#section-3)). If both fall, a recorder reads the traffic.
+Set each TLS proxy to offer the group `X25519MLKEM768`, a hybrid of X25519 and ML-KEM. Set it on the proxy in front of the gate, of reststroke and of each tool server on another machine.
+
+A recorder reads nothing while X25519 or ML-KEM holds ([RFC 10024, section 3](https://www.rfc-editor.org/rfc/rfc10024.html#section-3)). If both fall, a recorder reads the traffic.
 
 - OpenSSL 3.5 or later [offers it by default](https://github.com/openssl/openssl/blob/openssl-3.5/NEWS.md), and nginx takes the default list of its OpenSSL ([`ssl_ecdh_curve auto`](https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ecdh_curve)).
 - Go 1.24 or later [offers it by default](https://go.dev/doc/go1.24#cryptotlspkgcryptotls).
@@ -77,7 +81,7 @@ Anyone who reads the {term}`gate key` on the link acts as the gate, and the gate
 - The links of the gate trust the authorities of `SSL_CERT_FILE`, else those of `SSL_CERT_DIR`, else the system store of the machine. The gate reads these variables at each call.
 - `SSL_CERT_FILE` replaces the system store; it does not add to it. With a private authority for reststroke, the file holds that authority, and the public authorities too for a tool server that uses a public one.
 - A file or a folder that cannot be read refuses each call, with the error type in the log.
-- The proxies of the environment (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are not used on the link to reststroke.
+- The proxies of the environment (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are not used on the link to reststroke. The tool links use them.
 
 ## 5. Run the gate with a restart policy
 
@@ -114,6 +118,14 @@ python tls_group.py gate.example 443
 ```
 
 The line must end with `TLSv1.3 X25519MLKEM768`; with `x25519`, one side lacks the group. The third argument is a file of trusted certificates, for a proxy with a private certificate. Run it for the proxy of the gate, of reststroke and of each tool server.
+
+Then check that a request reaches the gate through the proxy:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://gate.example/mcp
+```
+
+The command prints `401`, because the request has no agent key.
 
 ## Limits
 

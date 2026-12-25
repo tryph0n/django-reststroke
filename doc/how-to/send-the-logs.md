@@ -53,7 +53,9 @@ level = "INFO"
 
 Start the gate again. Its lines, and those of FastMCP and uvicorn, the libraries that run the gate, now go to the file.
 
-A setup that gives handlers to the root logger only is enough. The lines of the gate (`reststroke.gate.*`), of FastMCP (`fastmcp`) and of uvicorn (`uvicorn`, `uvicorn.access`) reach them. A setup may also name `fastmcp` or one of the `uvicorn` loggers to route it apart. The rules of the table, and the errors that stop the gate, are in [The logging setup](../reference/gate-config.md#the-logging-setup).
+A setup that gives handlers to the root logger only is enough. The lines of the gate (`reststroke.gate.*`), of FastMCP (`fastmcp`) and of uvicorn (`uvicorn`, `uvicorn.access`) reach them.
+
+A setup may also name `fastmcp` or one of the `uvicorn` loggers to route it apart. The rules of the table, and the errors that stop the gate, are in [The logging setup](../reference/gate-config.md#the-logging-setup).
 
 ## 3. Optional: put a queue in front of a network handler
 
@@ -106,7 +108,7 @@ Each line of the gate now names its event, or `-` for a line of a library. The s
 
 ## 6. Alert on a refused agent key
 
-A refused {term}`agent key` writes one of these lines at the level WARNING. The first three come only in {term}`key mode`, where the gate checks the key of each HTTP request:
+A key that no agent has, or no key at all, writes one of these lines at the level WARNING. The first three come only in {term}`key mode`, where the gate checks the key of each HTTP request:
 
 | Line | Process | When |
 | --- | --- | --- |
@@ -114,7 +116,7 @@ A refused {term}`agent key` writes one of these lines at the level WARNING. The 
 | `request refused: reststroke refused the agent key` | gate | reststroke finds no agent for the key in the header. |
 | `agent check refused: no agent has the key` | reststroke | The same request, on the side of reststroke. |
 | `arrival refused: no agent has the key of the call` | reststroke | In either mode, no agent has the key in the `_meta` of the call. |
-| `arrival refused: the call has no agent key` | reststroke | An arrival reaches reststroke with no agent key. The gate refuses such a call itself, with `missing_field`, so the line comes from another client. |
+| `arrival refused: the call has no agent key` | reststroke | An {term}`arrival` reaches reststroke with no agent key. The gate refuses such a call itself, with `missing_field`, so the line comes from another client. |
 
 Each line names the attempt and never the key ([ADR-004, "The identity of the agent"](../adr/004-gate-interface.md#the-identity-of-the-agent)).
 
