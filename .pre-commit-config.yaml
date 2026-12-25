@@ -6,8 +6,9 @@
 #
 # Each check runs a tool through uv, so its version comes from uv.lock, with
 # the options of the CI when the CI runs it too. The translations check also
-# gets GNU gettext from the toolchain image. `git commit --no-verify` skips these checks. The CI
-# runs each of them again except zizmor, actionlint and the message check.
+# gets GNU gettext from the toolchain image. `git commit --no-verify` skips
+# these checks. The CI runs each of them again except zizmor, actionlint and
+# the message check.
 #
 # zizmor runs its online audits only with a GitHub token: GH_TOKEN,
 # GITHUB_TOKEN or ZIZMOR_GITHUB_TOKEN, else the token of gh when gh is logged
