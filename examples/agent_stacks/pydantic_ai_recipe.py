@@ -3,8 +3,8 @@
 The toolset sends the agent key as bearer token, and a ``process_tool_call``
 hook puts the fields of the gate in the ``_meta`` of each call. When the gate
 says that a person has not decided yet, the hook comes back in code with the
-helper of the package and returns only the final answer, so the model makes one
-request for the call, however long the wait.
+helper of the package and returns the final answer, so the model makes no
+request while the call waits, up to ``wait_limit`` or the deadline of the call.
 """
 
 from dataclasses import dataclass
@@ -42,10 +42,11 @@ def build_gate_toolset(
 
     The run gets a ``RunInfo`` as its ``deps``. The gate gives ``no`` and
     ``pending`` as tool errors. The hook waits for ``pending`` in code, so the
-    model never sees it. A refusal, or a wait that ends with no decision, is
-    raised as ``ToolFailed``; ``tool_error_behavior='failed'`` gives it, and the
-    error text of a tool, to the model as a failed result, where the default
-    ``'retry'`` would ask the model to correct a call that it cannot correct.
+    model makes no request while the call waits. A refusal, or a wait that ends
+    with no decision (the deadline of the call, or ``wait_limit``), is raised as
+    ``ToolFailed``; ``tool_error_behavior='failed'`` gives it, and the error text
+    of a tool, to the model as a failed result, where the default ``'retry'``
+    would ask the model to correct a call that it cannot correct.
     """
     transport = StreamableHttpTransport(gate_url, auth=agent_key)
 

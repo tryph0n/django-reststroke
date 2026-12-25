@@ -144,7 +144,8 @@ def wait_limit_value(text: str | float) -> float:
 def pending_text_body(text: str) -> dict | None:
     """Return the body of an error text that says a person has not decided yet.
 
-    The text of a tool error is the text of a result in error. A text of
+    Pass only the text of a tool error: a text alone does not tell whether it
+    comes from an error, and ``pending_body`` checks that first. A text of
     another kind gives None: a text that is not JSON (the error text of a
     tool), JSON that is not an object, or an object whose ``answer`` is not
     ``pending``.

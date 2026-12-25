@@ -33,14 +33,14 @@ In the SDK, the model does the come-back: when the answer says `pending`, it cal
 
 ## Pydantic AI
 
-An `MCPToolset` takes the agent key as bearer token, and its `process_tool_call` hook ([Tool call customization](https://pydantic.dev/docs/ai/mcp/client/#tool-call-customization)) calls `call_tool(name, tool_args, metadata=...)`: `metadata` is the `_meta` of the request. The imports and the `RunInfo` of the run dependencies are in `examples/agent_stacks/pydantic_ai_recipe.py`.
+The FastMCP transport of an `MCPToolset` sends the agent key as bearer token (`auth`), and the hook comes back on the same transport. The `process_tool_call` hook ([Tool call customization](https://pydantic.dev/docs/ai/mcp/client/#tool-call-customization)) calls `call_tool(name, tool_args, metadata=...)`: `metadata` is the `_meta` of the request. The imports and the `RunInfo` of the run dependencies are in `examples/agent_stacks/pydantic_ai_recipe.py`.
 
 ```{literalinclude} ../../examples/agent_stacks/pydantic_ai_recipe.py
 :language: python
 :pyobject: build_gate_toolset
 ```
 
-The gate gives `pending` as a tool error, which `MCPToolset` raises in the hook as `ToolFailed`. The hook does the come-back in code, with the helper of the package: `pending_text_body` recognises the pending answer, and `wait_for_decision` asks again with the handle until the answer is final. The model never sees `pending`: it makes no request while the call waits, so the wait costs no model request and no `request_limit` of the run grows. A refusal, a wait that ends with no decision, and the error text of a tool are raised again as `ToolFailed`, and `tool_error_behavior='failed'` gives them to the model as a failed result. The default `'retry'` would ask the model to correct a call that it cannot correct.
+The gate gives `pending` as a tool error, which `MCPToolset` raises in the hook as `ToolFailed`. The hook does the come-back in code, with the helper of the package: `pending_text_body` recognises the pending answer, and `wait_for_decision` asks again with the handle until the answer is final. The model makes no request while the call waits, so the wait counts nothing against the `request_limit` of the run. A refusal, a wait that ends with no decision (at the deadline of the call, or after `wait_limit`, 600 seconds by default) and the error text of a tool are raised again as `ToolFailed`, and `tool_error_behavior='failed'` gives them to the model as a failed result. After a wait with no decision, that result holds `pending` and the handle: a model that comes back with the handle gets a new wait in code. The default `'retry'` would ask the model to correct a call that it cannot correct.
 
 The recipe runs with a scripted model, `examples/agent_stacks/pydantic_ai_run.py`, that calls the tool once and ends with its result.
 

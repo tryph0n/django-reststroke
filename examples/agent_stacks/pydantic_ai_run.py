@@ -2,7 +2,7 @@
 
 The model asks for one tool and ends with the answer that the tool gives. The
 hook of the recipe waits for the person, so the model makes two requests in all.
-The final answer is returned.
+``run`` returns the result of the run, with its output and its usage.
 """
 
 from pydantic_ai import Agent, AgentRunResult
