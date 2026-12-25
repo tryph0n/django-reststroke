@@ -57,7 +57,7 @@ The key files: [The key files](../reference/gate-config.md#the-key-files).
 
 :::{dropdown} Where in the code
 - The check: `views.gate_only`, which `reststroke.urls` applies to its whole list. The hash: `reststroke.utils.keys.key_hash()`, in lowercase hexadecimal.
-- `manage.py new_gate_key <file>` writes 32 random bytes to a new file of mode 600, prints only the hash, and refuses a file that exists.
+- `manage.py new_gate_key <file>` writes a key of 32 random bytes ([step 1 of the gate guide](../how-to/gate-and-agent.md#1-make-the-key-of-the-gate)).
 :::
 
 ### The identity of the agent
@@ -70,7 +70,7 @@ Why:
 
 - In the database, with an admin page, because the agents are many and change. A hash with no salt finds the agent in one query.
 - In the `_meta`, which MCP reserves for metadata that the client and the server attach.
-- The header on each request, because "authorization MUST be included in every HTTP request from client to server" (MCP 2025-11-25). No cache, so a disable acts at once, and a tool call costs two requests to reststroke.
+- The header on each request, because "authorization MUST be included in every HTTP request from client to server" (MCP 2025-11-25).
 - The gate does not compare the two keys: a party needs a valid key for each check, so a second key gives it nothing.
 - `agent_disabled` and `agent_key_ended` are facts about the agent that holds the key. An ended key gets 403, because a 401 of the gate carries only `unauthorized`.
 - No usable answer of reststroke gets 503: the key may be valid, and the program can send again later.
@@ -79,12 +79,15 @@ Why:
 - Error reports hide the key: its views hide their local variables, and Django hides `HTTP_AUTHORIZATION`. No tool server gets it: the gate empties the `_meta` of the agent before a forward.
 - Across a network that others share, the key needs TLS (RFC 6750, section 5.3).
 
-Limit: a refusal is stored and an error is not, so a refusal may take a little longer. A receiver of the refusal signals that does more work for some codes widens this gap.
+Limits:
+
+- A refusal is stored and an error is not, so a refusal may take a little longer. A holder of an agent key may tell an unknown name from a name outside the list by that time. Each try on a real name leaves an {term}`audit entry`.
+- A receiver of the refusal signals that does more work for some codes widens this gap.
 
 The steps: [The checks of each HTTP request](../reference/gate-behaviour.md#the-checks-of-each-http-request). The answers: [The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode).
 
 :::{dropdown} Where in the code
-- The new key: the admin page `admin:reststroke_agent_key`, which calls `reststroke.utils.keys.make_key()`. `Agent.key_hash` holds the hash.
+- The new key: the admin page `admin:reststroke_agent_key`, which calls `reststroke.utils.keys.make_key()`. `Agent.key_hash` holds the hash. The admin history records that the key changed, never the key (`log_change()` in `AgentAdmin.key_view()`).
 - The `_meta` key: `io.github.tryph0n.reststroke/agent_key`. The lookup: `reststroke.calls.arrivals.find_agent()`.
 - `sensitive_variables()` marks `views.arrival`, `views.agent_check` and the page of a new key.
 - The list: `Agent.requesters` and `Agent.requester_groups`, read with `Agent.may_act_for()`.
@@ -92,7 +95,7 @@ The steps: [The checks of each HTTP request](../reference/gate-behaviour.md#the-
 
 ### When an agent key or a list changes
 
-A disable, a new key, the end of a key and a requester who leaves the list refuse the {term}`open calls <open call>` of the agent for good. Each refusal writes one {term}`audit entry` and no decision. A change that writes several entries refuses once, at its end. The locks come in one order: the requester row, the agent row, then the calls.
+A disable, a new key, the end of a key and a requester who leaves the list refuse the {term}`open calls <open call>` of the agent for good. A change that writes several entries of the list refuses once, at its end.
 
 Why:
 
@@ -101,8 +104,7 @@ Why:
 - One refusal at the end: a form writes the fields one after the other, and `set()` removes before it adds. A refusal at each removal would refuse a requester whom the save only moves.
 - `requester_left_list` gives `not_allowed` while the list does not name the requester, so a key learns no state of an account.
 - A call {term}`above the rights` locks the requester before the agent. The page of a user saves the user row, then removes a group, which locks the agents.
-- The passes of `expire_calls` skip a call whose requester row is locked, and lock no agent row. So they never wait for a person row while they hold a call.
-- A skipped call waits for the next pass. This {term}`fails closed <fail closed>`: a pending call past its deadline can still be refused, not accepted.
+- The passes of `expire_calls` lock no agent row and never wait for a person row while they hold a call. A call whose requester row a rename holds waits for the next pass. This {term}`fails closed <fail closed>`: a pending call past its deadline can still be refused, not accepted.
 
 The steps, the locks and the limits: [The changes of an agent and its list](../reference/gate-behaviour.md#the-changes-of-an-agent-and-its-list).
 
@@ -121,9 +123,9 @@ Fourteen cycles of locks remain. In each, PostgreSQL ends one of the two request
 | 1 | An arrival whose requester loses a right between its two reads; a change that holds that person, then locks the agent | The arrival locks the requester after the agent | The arrival or the change |
 | 2 | A rename on a user page; an arrival within the rights, the decision of an {term}`own call` of that user, or an agent page that adds that user | The check of the new row (`FOR KEY SHARE` on the user row) waits for the page | The page or the other request |
 | 3 | Code that locks an agent, then changes the groups of a person; an arrival above the rights of that person | The arrival holds the person and waits for the agent | The code or the arrival |
-| 4 | Code that locks an agent, then deletes a {term}`right to decide` or a {term}`team manager` naming; the delete of that group | The delete locks its rights and namings, then the agents | The code or the delete |
+| 4 | Code that locks an agent, then deletes a {term}`right to decide`, or changes or deletes a {term}`team manager` naming; the delete of that group | The delete locks its rights and namings, then the agents that list the group or name it as contact | The code or the delete |
 | 5 | Two deletes of groups, each the contact of an agent that lists the other | Each clears its contacts, then locks the agents that list its group | One of the deletes |
-| 6 | A rename of a team manager whose save also changes a group that the delete holds; the delete of that team | The "removed" naming record waits for the page, and the page for the delete | The page or the delete |
+| 6 | A rename of a team manager whose save also waits for a row that the delete holds; the delete of that team | The "removed" naming record waits for the page, and the page for the delete | The page or the delete |
 | 7 | The delete in code of a tool with a {term}`personal rule` of a person; a rename that takes that person out of a list | The removal record waits for the page, and the page for the calls that the delete holds | The page or the delete |
 | 8 | A page that locks an agent, then writes or removes a row that points to a listed group; the delete of that group | The delete holds the group and its list rows, then locks the agents | The page or the delete |
 | 9 | A rename that takes a user out of a listed group; the delete of that group, with an open call of that user | The audit entry of the refusal waits for the page, and the page for the membership | The page or the delete |
@@ -133,7 +135,9 @@ Fourteen cycles of locks remain. In each, PostgreSQL ends one of the two request
 | 13 | The same page; the forward of an accepted call of that user | The forward holds the call and writes an entry that cites the requester | The page or the forward |
 | 14 | The same page; a disable, a new key or a {term}`stop <stop an agent>` of an agent that lists that user | The save holds the agent and the calls, and writes an entry for each call | The page or the save |
 
-No page and no demo seed reaches cycles 3 and 4, and only host code reaches cycle 10. Each cycle needs two requests at the same moment. When PostgreSQL ends a request:
+No page and no demo seed reaches cycle 3, and only host code reaches cycle 10. No page reaches cycle 4, but the demo seed can: it saves its agents, then deletes the rights of other groups on the demo tools.
+
+Each cycle needs two requests at the same moment. When PostgreSQL ends a request:
 
 - a page, a decision, a new key, the stop from the {term}`inbox` or a delete: the person gets an error, and nothing of the change is stored;
 - an arrival: the gate gets "no", and the agent can send the call again;
@@ -144,7 +148,12 @@ Why the orders stay: each cycle fails closed, and each other order that was trie
 The order of the locks: [The locks of a change](../reference/gate-behaviour.md#the-locks-of-a-change).
 
 :::{dropdown} Where in the code
-- Cycle 3: the receiver of `reststroke.membership_entries` waits for the person row. Cycle 7: the delete sets the calls of the tool to `NULL`, and the record is a `RuleRemoval`.
+- Cycle 3: the receiver of `reststroke.membership_entries` waits for the person row.
+- Cycle 6: the save of the user page waits for a row that the delete holds in three ways:
+  - it adds the user to that team;
+  - it removes them from that team;
+  - it removes them from a group of the list of an agent that lists that team or names it as contact.
+- Cycle 7: the delete sets the calls of the tool to `NULL`, and the record is a `RuleRemoval`.
 - Cycle 8: the delete locks the agents in `_group_deleted()`. The page comes three ways:
   - the contact of an agent (`save_agent()`);
   - the removal from the list;
@@ -177,7 +186,7 @@ Why:
 - Unknown keys are ignored, as AuthZEN 1.0 asks of each receiver.
 - No NaN or Infinity, which RFC 8259 section 6 does not permit.
 - The requester is found with `get_by_natural_key`, the tool by its server and name, and a session by its agent and reference ([ADR-003](003-crossroads-storage.md)).
-- A gate with no sign-in sends no `requester_proven`, and an older reststroke ignores it, so the mark never claims a proof that no gate made. No check reads it.
+- A gate with no sign-in sends no `requester_proven`, and an older reststroke ignores it, so the mark never claims a proof that no gate made. No check reads it. reststroke trusts the value because only a known gate reaches the arrival (`gate_only`), as for the other keys.
 - 201 Created, because the arrival creates a call (RFC 9110, section 15.3.2).
 
 The keys: [The arrival](../reference/gate-interface.md#the-arrival). The steps: [The arrival in reststroke](../reference/gate-behaviour.md#the-arrival-in-reststroke).
@@ -208,9 +217,10 @@ Why:
 - The list is read at each answer, so a key whose list no longer names a person learns nothing more. The read takes no lock, so it adds none to the forward.
 - One target code, so the gate cannot tell a missing record from an invisible one.
 - The precise codes let an honest agent correct its call, as MCP tool errors should (MCP 2025-11-25, tools).
+- These codes tell nothing about a person. `tool_removed`, `tool_to_review`, `several_approvals` and `declaration_changed` for a tool with no `target` argument are facts about the tool and its rules. `target_changed` is a fact about a target that the requester sees, since the target check passed just before.
 - The host sees the stored code in the audit and in the signal `call_refused` ([Signals](../reference/public-api.md#signals)).
 
-Limit: for a requester whom the list names, `not_allowed` comes only from `no_right_to_decide`. It tells that a person who accepted the call is outside the list, not who.
+Limit: for a requester whom the list names, `not_allowed` comes only from `no_right_to_decide`. It tells that a person who accepted the call is outside the list and that one of them can no longer decide it, not who.
 
 [ADR-003](003-crossroads-storage.md) stays true: the agent gets only the reason of the refusal.
 
@@ -243,7 +253,7 @@ Why:
 - No push and no long wait ([Options not chosen](#options-not-chosen)): each come back is one short request.
 - The gate keeps no copy of the call, and checks this content against the handle before it asks the forward.
 
-Limit: whoever holds a gate key reads, by its id, the content of each accepted call that is not forwarded yet. No audit entry records the read. [A leaked gate key](../how-to/operator-tasks.md#a-leaked-gate-key) ends it.
+Limit: whoever holds a gate key reads, by its id, the content of each accepted call that is not forwarded yet. No audit entry records the read, because the audit records the changes of a call, not its reads. [A leaked gate key](../how-to/operator-tasks.md#a-leaked-gate-key) ends it.
 
 The route: [The later answer](../reference/gate-interface.md#the-later-answer). The steps: [The come back](../reference/gate-behaviour.md#the-come-back).
 
@@ -273,7 +283,6 @@ The steps: [The come back](../reference/gate-behaviour.md#the-come-back), [The h
 
 :::{dropdown} Where in the code
 - The seal: `seal()` and `handle_deadline()` in `reststroke.gate.handle`. The come back and the check of the content: `reststroke_answer()` and `_run_checked()` in `reststroke.gate.server`.
-- `python -m reststroke.gate.new_handle_secret <file>` writes a new secret to a new file of mode 600, prints nothing, and refuses a file that exists.
 :::
 
 ### The forward
@@ -284,7 +293,8 @@ Why:
 
 - The rights can change while a call waits, so each check reads the database at this moment. The list comes first, so its answer depends on no other check.
 - A tool server chooses when a tool becomes a {term}`tool to review`, so the forward refuses such a call that a rule accepted. A call that a person accepted skips this check.
-- A refusal of the review or of a target version does not make the call wait again: a call that a rule accepted has no deadline, and the fingerprint covers it, so a person could refuse it but not accept it.
+- A refusal of the review or of the number of approvals does not make the call wait again. A call that waits again gets a deadline that the fingerprint covers, so a person could refuse it but not accept it.
+- A changed target version does not make the call wait again either. The version is stored once at the arrival, so the call would meet the same change at its next forward.
 - The audit entry names a person who lost the right to decide, and its actor stays empty: an actor would read as the person who refused.
 - The requester comes with the forward: the agent cannot set it, with no new route and no new secret.
 - The stable identifier lets a tool drop a call that reaches it again, for example after a restore. It is random and holds no personal data.
@@ -357,6 +367,7 @@ Limits:
 - A tool server that does not answer `tools/list` makes the calls to its tools wait, until the agent cancels or [`tool_time_limit`](../reference/gate-config.md#tool_time_limit) ends.
 - The proxy of FastMCP 4.2.11 keeps its list for 300 seconds, or lists by itself with no report. So a tool server that does not answer before the first call gives `Unknown tool`.
 - reststroke knows the last report only, so a version that a tool server adds after it can run before a person reviews it. Sending the stored version is a later change.
+- Toward an agent of 2025-11-25, FastMCP still puts an output schema that is not an object under a property `result` (`x-fastmcp-wrap-result`). It also sets `"type": "object"` at the root of an object schema whose root has no `type` or a list of types. A person reviews the definition that the tool server serves, not this one.
 
 The steps: [The tool report](../reference/gate-behaviour.md#the-tool-report).
 
@@ -473,6 +484,8 @@ Only a known gate reaches the routes, so a party without a gate key does not lea
     - A handle is "generated with sufficient entropy (e.g., a UUIDv4) and given a bounded lifetime"
     - "a handle is a name, not a capability. The server should validate the caller's authorization against the handle on every call."
     - "Handles that encode internal structure invite parsing or guessing; opaque identifiers do not."
+    - "the server's retention policy should be stated in the creation tool's description"
+    - "A call against an expired or unknown handle should return a tool execution error that says so, so the model can recover by creating a new one."
   - Python, `datetime`, aware and naive objects: https://docs.python.org/3/library/datetime.html
     - "A naive object does not contain enough information to unambiguously locate itself relative to other date/time objects"
   - AuthZEN Authorization API 1.0: https://openid.net/specs/authorization-api-1_0.html
@@ -482,39 +495,50 @@ Only a known gate reaches the routes, so a party without a gate key does not lea
   - agentgateway, MCP AuthZEN example: https://github.com/agentgateway/agentgateway/blob/18f83707118b/examples/mcp-authzen/README.md
   - MCP Tasks: https://modelcontextprotocol.io/extensions/tasks/overview
     - "Many clients and transport intermediaries impose timeouts that make this impractical beyond a few seconds."
+    - "Polling is the default."
   - MCP 2025-11-25, tools: https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+    - "To discover available tools, clients send a `tools/list` request"
     - "clients **MUST** consider tool annotations to be untrusted unless they come from trusted servers"
     - "Tool Execution Errors contain actionable feedback that language models can use to self-correct and retry with adjusted parameters"
   - MCP schema 2025-11-25, `CallToolRequestParams`, `CallToolResult` and `ToolAnnotations`: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.ts
     - `CallToolRequestParams`: `arguments?: { [key: string]: unknown };`
     - `isError` of `CallToolResult`: "Whether the tool call ended in an error."
+    - `ToolAnnotations`: "Clients should never make tool use decisions based on ToolAnnotations received from untrusted servers"
   - RFC 8259, section 6: https://www.rfc-editor.org/rfc/rfc8259#section-6
     - "Numeric values that cannot be represented in the grammar below (such as Infinity and NaN) are not permitted."
   - RFC 9110, section 15.3.2: https://www.rfc-editor.org/rfc/rfc9110#section-15.3.2
     - "the request has been fulfilled and has resulted in one or more new resources being created"
   - RFC 9110, section 15.5.10: https://www.rfc-editor.org/rfc/rfc9110#section-15.5.10
+    - "the request could not be completed due to a conflict with the current state of the target resource"
   - Fetch Standard, CORS-safelisted request-header: https://fetch.spec.whatwg.org/#cors-safelisted-request-header
   - Django, `csrf_exempt`: https://docs.djangoproject.com/en/6.1/ref/csrf/#django.views.decorators.csrf.csrf_exempt
   - Django 6.1.3, `SafeExceptionReporterFilter`: https://github.com/django/django/blob/6.1.3/django/views/debug.py
   - Django REST framework 3.18.3, `APIView.as_view`: https://github.com/encode/django-rest-framework/blob/3.18.3/rest_framework/views.py
     - "session based authentication is explicitly CSRF validated, all other authentication is CSRF exempt"
   - RFC 6750, sections 2.1, 3 and 5.3: https://www.rfc-editor.org/rfc/rfc6750
-    - Section 2.1: "Resource servers MUST support this method."
+    - Section 2.1: "Clients SHOULD make authenticated requests with a bearer token using the "Authorization" request header field with the "Bearer" HTTP authorization scheme. Resource servers MUST support this method."
     - Section 3: "the resource server SHOULD NOT include an error code or other error information"
+    - Section 5.3: "Clients MUST always use TLS [RFC5246] (https) or equivalent transport security when making requests with bearer tokens."
   - RFC 9110, sections 11.1 and 15.5.2: https://www.rfc-editor.org/rfc/rfc9110#section-11.1
     - Section 11.1: "It uses a case-insensitive token to identify the authentication scheme"
     - Section 15.5.2: "The server generating a 401 response MUST send a WWW-Authenticate header field (Section 11.6.1) containing at least one challenge applicable to the target resource."
   - RFC 6749, section 4.4: https://www.rfc-editor.org/rfc/rfc6749#section-4.4
   - NIST SP 800-63B, sections 5.1.1.2 and 5.1.2.2: https://pages.nist.gov/800-63-3/sp800-63b.html
+    - Section 5.1.1.2: "Memorized secrets SHALL be salted and hashed using a suitable one-way key derivation function"
+    - Section 5.1.2.2: "Look-up secrets having at least 112 bits of entropy SHALL be hashed with an approved one-way function"
   - Python, `secrets`: https://docs.python.org/3/library/secrets.html
+    - "As of 2015, it is believed that 32 bytes (256 bits) of randomness is sufficient for the typical use-case expected for the `secrets` module"
   - Python, `hmac.compare_digest`: https://docs.python.org/3/library/hmac.html#hmac.compare_digest
-    - "This function uses an approach designed to prevent timing analysis by avoiding content-based short circuiting behaviour"
+    - "This function uses an approach designed to prevent timing analysis by avoiding content-based short circuiting behaviour, making it appropriate for cryptography"
   - PEP 3333: https://peps.python.org/pep-3333/
     - A server "should also provide as many of the Apache SSL environment variables ... as are applicable"
   - mod_wsgi, `WSGIPassAuthorization`: https://github.com/GrahamDumpleton/mod_wsgi/blob/develop/docs/configuration-directives/WSGIPassAuthorization.rst
     - "Authorisation headers are not passed through by default"
   - Django, `BaseUserManager.get_by_natural_key`: https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#django.contrib.auth.models.BaseUserManager.get_by_natural_key
+    - "Retrieves a user instance using the contents of the field nominated by USERNAME_FIELD"
   - Django, filtering error reports (`sensitive_variables`): https://docs.djangoproject.com/en/6.1/howto/error-reporting/#filtering-error-reports
+    - "To systematically hide all local variables of a function from error logs, do not provide any argument to the `sensitive_variables` decorator"
+    - "By default the filter is active if `DEBUG` is `False`"
   - MCP 2025-11-25, basic, `_meta`: https://modelcontextprotocol.io/specification/2025-11-25/basic#meta
     - "The `_meta` property/parameter is reserved by MCP to allow clients and servers to attach additional metadata to their interactions"
   - RFC 8452, AES-GCM-SIV, section 1: https://www.rfc-editor.org/rfc/rfc8452
