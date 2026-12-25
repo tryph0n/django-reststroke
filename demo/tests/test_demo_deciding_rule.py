@@ -11,10 +11,9 @@ from io import StringIO
 import pytest
 from accounts.sign_in import may_sign_in
 from billing.demo_data import BILLING_MANAGERS, PASSWORD
-from demo_arrivals import arrival_answer, arrival_body
-from demo_gate_keys import gate_client
+from demo_arrivals import make_waiting_call
 from demo_totp import code_of, code_step, password_step, secret_in, seed, sign_in_on  # noqa: F401
-from demo_users import make_known, person, search_tool, superuser
+from demo_users import person, search_tool, superuser
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
@@ -45,9 +44,7 @@ def tool():
 
 @pytest.fixture
 def waiting_call(tool):
-    make_known(tool)
-    answer = arrival_answer(gate_client(), **arrival_body())
-    return Call.objects.get(pk=answer["call"])
+    return make_waiting_call(tool)
 
 
 def staff_decider(tool):
