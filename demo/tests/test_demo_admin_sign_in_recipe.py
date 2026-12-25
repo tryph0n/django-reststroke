@@ -114,17 +114,20 @@ def test_a_superuser_of_an_allowed_way_opens_a_page_of_reststroke():
     assert "admin/change_list.html" in [t.name for t in response.templates]
 
 
-def test_a_decision_post_of_another_way_gets_the_admin_login_and_writes_no_entry():
+def test_a_decision_post_of_another_way_gets_the_403_and_is_audited():
     call = make_waiting_call()
-    entries = AuditEntry.objects.count()
+    entries = AuditEntry.objects.filter(call=call).count()
 
     response = signed_in(OTHER).post(
         reverse("admin:reststroke_call_accept", args=[call.pk]),
         {"fingerprint": call.compute_fingerprint()},
-        follow=True,
     )
 
-    assert_admin_login(response)
+    assert response.status_code == 403
+    assert "reststroke/sign_in_refused.html" in [t.name for t in response.templates]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
-    assert AuditEntry.objects.count() == entries
+    assert AuditEntry.objects.filter(call=call).count() == entries + 1
+    assert AuditEntry.objects.filter(call=call).last().reason_code == (
+        "sign_in_way_not_allowed"
+    )

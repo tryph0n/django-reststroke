@@ -60,8 +60,8 @@ def sign_in_allowed_for_page(request: HttpRequest) -> bool:
     The index of the admin asks each model admin, and each page asks for its
     URL and for its permissions: the function of the host runs once for the
     request, not once for each question of reststroke. An admin site that calls
-    ``sign_in_allowed()`` in ``has_permission()``, as in the recipe of the docs,
-    asks again with no cache. ``decide()`` does not use it: it asks again under
+    ``sign_in_allowed_in_admin()`` in ``has_permission()``, as in the recipe of
+    the docs, asks again with no cache. ``decide()`` does not use it: it asks again under
     the lock of the call, and ``refused_for_sign_in()`` asks again after a
     refused decision.
     """

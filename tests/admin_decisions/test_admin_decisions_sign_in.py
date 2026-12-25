@@ -20,6 +20,13 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture(autouse=True, params=["without the recipe", "with the recipe"])
+def _admin_binding(request):
+    """Run each case of this file with the admin as it is, then with the recipe of step 6."""
+    if request.param == "with the recipe":
+        request.getfixturevalue("recipe")
+
+
 def accept(client, call):
     fingerprint = page_fingerprint(client.get(accept_url(call)))
     return client.post(accept_url(call), {"fingerprint": fingerprint})

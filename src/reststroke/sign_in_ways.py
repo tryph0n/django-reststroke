@@ -13,6 +13,7 @@ import logging
 
 from django.conf import settings
 from django.contrib import auth
+from django.contrib.admin import AdminSite
 from django.db import transaction
 from django.http import HttpRequest
 from django.utils.module_loading import import_string
@@ -59,6 +60,34 @@ def sign_in_allowed(request: HttpRequest | None) -> bool:
     if backends is not None and _session_backend(request) not in backends:
         return False
     return check is None or _host_allows(check, request)
+
+
+def sign_in_allowed_in_admin(request: HttpRequest, admin_site: AdminSite) -> bool:
+    """Return True when the admin site of the recipe lets the sign-in of the request in.
+
+    ``has_permission()`` of an admin site that binds the whole admin returns
+    ``super().has_permission(request) and sign_in_allowed_in_admin(request,
+    self)``. The answer is ``sign_in_allowed(request)``, or True for a request
+    that resolved to a URL named in ``sign_in_checked_in_view`` of a model admin
+    in the namespace of that site: the view of such a URL asks the sign-in way
+    itself, and audits a refused decision. No other URL opens to a session of
+    another way, and a request with no resolved URL is not let in.
+
+    Args:
+        request: The request of the person.
+        admin_site: The admin site that asks, usually ``self``.
+    """
+    match = request.resolver_match
+    if (
+        match is not None
+        and match.namespace == admin_site.name
+        and any(
+            match.url_name in getattr(model_admin, "sign_in_checked_in_view", ())
+            for model_admin in admin_site._registry.values()
+        )
+    ):
+        return True
+    return sign_in_allowed(request)
 
 
 def _session_backend(request: HttpRequest) -> str | None:

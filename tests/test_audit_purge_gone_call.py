@@ -4,6 +4,7 @@ import pytest
 from audit_purge_rows import NOW, old_call, pks
 from django.urls import reverse
 from sign_in_checks import IDP, LOCAL, MISSING, signed_in_client, the_page
+from sign_in_recipe import apply_recipe
 from tools import superuser
 
 from reststroke.audit_purge import purge_audit
@@ -22,13 +23,27 @@ def purge_before(monkeypatch, module, now=NOW):
     monkeypatch.setattr(module, "decide", purge_then_decide)
 
 
+@pytest.fixture(autouse=True)
+def _admin_binding(request, tmp_path, monkeypatch):
+    """Bind the whole admin as step 6 of the sign-in ways page does, for the cases that ask."""
+    if (
+        getattr(request.node, "callspec", None)
+        and request.node.callspec.params["recipe"]
+    ):
+        with apply_recipe(tmp_path, monkeypatch):
+            yield
+    else:
+        yield
+
+
 ROUTES = pytest.mark.parametrize(
-    ("route", "module"),
+    ("route", "module", "recipe"),
     [
-        ("reststroke_inbox:accept", "reststroke.pages.inbox"),
-        ("admin:reststroke_call_accept", "reststroke.admin.calls"),
+        ("reststroke_inbox:accept", "reststroke.pages.inbox", False),
+        ("admin:reststroke_call_accept", "reststroke.admin.calls", False),
+        ("admin:reststroke_call_accept", "reststroke.admin.calls", True),
     ],
-    ids=["inbox", "admin"],
+    ids=["inbox", "admin", "admin with the recipe"],
 )
 
 
@@ -54,7 +69,7 @@ def accept_a_call_that_the_run_removes(
 
 @ROUTES
 def test_a_decision_on_a_call_that_the_run_removed_gives_404(
-    world, settings, monkeypatch, route, module
+    world, settings, monkeypatch, route, module, recipe
 ):
     _, response, gone, entries = accept_a_call_that_the_run_removes(
         settings, monkeypatch, world, route, module, IDP
@@ -67,7 +82,7 @@ def test_a_decision_on_a_call_that_the_run_removed_gives_404(
 
 @ROUTES
 def test_a_barred_decision_on_a_call_that_the_run_removed_gives_the_reference_403(
-    world, settings, monkeypatch, route, module
+    world, settings, monkeypatch, route, module, recipe
 ):
     client, response, gone, entries = accept_a_call_that_the_run_removes(
         settings, monkeypatch, world, route, module, LOCAL
