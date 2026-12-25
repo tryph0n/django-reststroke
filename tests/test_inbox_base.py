@@ -118,7 +118,7 @@ def test_the_base_template_renders_with_no_context_from_reststroke():
     html = template.render({})
 
     assert '<main id="reststroke-main">' in html
-    assert "Sign out" not in html
+    assert "<form" not in html
 
 
 def rules(sheet):

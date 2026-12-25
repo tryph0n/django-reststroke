@@ -18,7 +18,7 @@
     {% if request.user.is_authenticated %}
     <span class="reststroke-account-name">{% blocktranslate with name=request.user.get_username|visible %}Signed in: {{ name }}{% endblocktranslate %}</span>
     {% endif %}
-    {% url 'logout' as logout_url %}
+    {% sign_out_url as logout_url %}
     {% if logout_url %}
     <form method="post" action="{{ logout_url }}">
       {% csrf_token %}

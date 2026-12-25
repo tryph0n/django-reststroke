@@ -11,6 +11,7 @@ that applies the two settings.
 
 import logging
 from collections.abc import Callable
+from copy import copy
 from typing import Any
 
 from django.conf import settings
@@ -18,6 +19,7 @@ from django.contrib import auth
 from django.contrib.admin import AdminSite
 from django.db import transaction
 from django.http import HttpRequest
+from django.urls import NoReverseMatch, resolve, reverse
 from django.utils.module_loading import import_string
 
 from reststroke.utils.log_fields import Event, log_fields
@@ -99,6 +101,39 @@ def sign_in_allowed_in_admin(request: HttpRequest, admin_site: AdminSite) -> boo
     ):
         return True
     return sign_in_allowed(request)
+
+
+def sign_out_url(request: HttpRequest | None) -> str | None:
+    """Return the URL whose POST signs the person of the request out, or None.
+
+    The URL named ``logout`` when it resolves: a sign-out view of the host
+    signs out any session. Else the logout of the admin site, only when that
+    site lets the session in, asked as for the logout URL: ``admin_view()`` of
+    Django sends a session that its ``has_permission()`` refuses from that
+    logout to the admin index, still signed in. With no request, no URL: the
+    form of the header could carry no CSRF token.
+
+    Args:
+        request: The request of the page, or None.
+    """
+    if request is None:
+        return None
+    try:
+        return reverse("logout")
+    except NoReverseMatch:
+        pass
+    try:
+        url = reverse("admin:logout")
+    except NoReverseMatch:
+        return None
+    match = resolve(url)
+    site = getattr(match.func, "admin_site", None)
+    if site is None:
+        return None
+    as_logout = copy(request)
+    as_logout.path = as_logout.path_info = url
+    as_logout.resolver_match = match
+    return url if site.has_permission(as_logout) else None
 
 
 def _session_backend(request: HttpRequest) -> str | None:
