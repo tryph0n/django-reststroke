@@ -555,6 +555,12 @@ class RuleRemoval(_AppendOnlyModel):
     ``actor`` is empty when reststroke does not know who acted, as for a delete
     in code or a rule that goes with its tool. PROTECT keeps the records when a
     user is deleted.
+
+    A refused removal deletes nothing and writes no record. A delete in raw SQL
+    or in a data migration, whose historical models have no receiver, writes no
+    record and takes no lock of the rule row first. So it can end in a deadlock
+    with an activation of a rule of the same tool: PostgreSQL ends one of the
+    two transactions, and that one writes nothing.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
