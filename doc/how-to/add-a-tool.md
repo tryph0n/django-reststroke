@@ -127,7 +127,7 @@ The page of an existing right lists the levels that the rules in force on its to
 
 The admin records each grant and removal of a `DecisionRight` and of an `OwnCallRight` in a {py:class}`~reststroke.models.DecisionRightEntry`, with the person who acted. A record of a right to decide copies its level. A change of the level alone is recorded as the removal of the old right and the grant of the new one.
 
-A record of an `OwnCallRight` has no level. A right that goes with the delete of its group or its tool is recorded as removed, with no person.
+A record of an `OwnCallRight` has no level. A right that goes with the delete of its group or its tool is recorded as removed, with no person. A delete in a data migration records nothing ([A tool that leaves a tool server](operator-tasks.md#a-tool-that-leaves-a-tool-server)).
 
 ### The rights for a first call
 

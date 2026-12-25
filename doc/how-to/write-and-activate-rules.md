@@ -91,7 +91,7 @@ The second person activates the text:
 
 1. In the admin, open the change page of the rule.
 2. In the field "activation", follow the link "Activate the waiting text".
-3. Read the table "In force" and "Waiting", and the notices under it.
+3. Read the notices, then the table "In force" and "Waiting".
 4. Press "Activate".
 
 The page says "The rule is active.", also for a text in observation. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
@@ -107,7 +107,9 @@ These rules hold at the activation:
 
 A text can be weaker only when the text in force is "Ask a person", active, with a level above 0 or approvals above 1. The new text is then weaker when it lowers one of these numbers. A change of another field, except the kind of work, counts as weaker too, because it can lower what some call needs.
 
-From its activation, the text in force also covers the calls that wait. A higher level hides them from a person whose right no longer covers it. A higher number of approvals stops an accepted call that fewer persons accepted and that is not yet forwarded: the forward refuses it with `several_approvals`.
+From its activation, the level and the number of approvals of the text in force also cover the calls that wait. A higher level hides them from a person whose right no longer covers it. A higher number of approvals stops an accepted call that fewer persons accepted and that is not yet forwarded: the forward refuses it with `several_approvals`.
+
+Its effect decides only the calls that arrive after it.
 
 ### The notices of the activation page
 
@@ -119,7 +121,7 @@ The page can show one of two notices for a text "Ask a person", active, whose en
 | Fewer persons may decide the calls than they need | The text needs more than 1 approval, and fewer persons may decide its calls than the number to reach | Add persons to a group whose right covers the level, else the calls wait until their deadline unless superusers approve |
 
 :::{dropdown} What the notices read
-- Both read the waiting text alone. A call that waits keeps a higher level or number from its arrival, and another rule can give a call more.
+- Both read the waiting text, not the calls that wait or the other rules. A call that waits keeps a higher level or number from its arrival, and another rule can give a call more.
 - The first notice reads the rights, not the members: a right counts even if its group has no member ({py:func}`~reststroke.rights.only_a_superuser_decides`).
 - The second one counts the active members of the groups whose right covers the level of the text, once each, superusers left out ({py:func}`~reststroke.rights.persons_who_may_decide`). The number to reach is the larger of the number of the text and the number of the tool. When no person may decide the calls, it says so.
 - Both show for a text that starts later. They block nothing and change no answer. A right, a rule or a group that changes after the page loads changes the decision, not the notice.
@@ -154,13 +156,14 @@ The person of a personal rule removes it on the tab "My rules" of the inbox, wai
 
 After the removal, the later calls go by the other rules of the tool, and wait for a person when no rule decides them.
 
-Each removal writes a {py:class}`~reststroke.models.RuleRemoval`: the rule, its version in force, the server and tool names, the person covered and the person who removed it. The admin, the tab "My rules", a delete in code and the delete of the tool each write one. The last two name no person who removed the rule.
+Each removal writes a {py:class}`~reststroke.models.RuleRemoval`: the rule, its version in force, the server and tool names, the person covered and the person who removed it. The admin, the tab "My rules", a delete in code outside a data migration and the delete of the tool in such code each write one. The last two name no person who removed the rule.
 
 The versions and the activation records of the rule stay, because an audit entry may cite them. The command `purge_audit` removes the old ones ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records)).
 
 ## Limits
 
 - A delete in SQL sends no signal of Django, so it writes no `RuleRemoval`.
+- A delete in a data migration writes no `RuleRemoval` either, also when it deletes the tool: a data migration uses historical models, which have no receivers ([A tool that leaves a tool server](operator-tasks.md#a-tool-that-leaves-a-tool-server)).
 
 ## See also
 
