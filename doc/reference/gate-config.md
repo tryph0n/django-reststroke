@@ -178,9 +178,16 @@ The list is never empty. RFC 9728 (section 3.2) omits a parameter that has no va
 
 ## The logging setup
 
-The table `[logging]` is optional. It is a dictionary of `logging.config.dictConfig`, the form of the `LOGGING` setting of Django: the level, the format and the handlers of each logger. The setup holds for the loggers of FastMCP and uvicorn too.
+The table `[logging]` is optional. It is a dictionary of `logging.config.dictConfig`, the form of the `LOGGING` setting of Django: the level, the format and the handlers of each logger. Without it, the gate logs at the level INFO to standard error, in the default format of `logging.basicConfig`.
 
-Without it, the gate logs at the level INFO to standard error, in the default format of `logging.basicConfig`. A `logging` that is not a table stops the gate with `config: 'logging' must be a table`. A table that names a class or a file that the gate cannot use stops it with `gate not started: logging: ...`. To send the logs to a tool of the host, see [step 13 of the gate guide](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host).
+- The setup replaces the start setup, so a line is not written twice. It holds for the loggers of the gate (`reststroke.gate.*`), of FastMCP (`fastmcp`) and of uvicorn (`uvicorn`, `uvicorn.access`).
+- `disable_existing_loggers` is false unless the setup sets it. The default of `dictConfig`, true, would turn off the loggers of the gate, which exist before the setup.
+- The gate starts the listener of each `QueueHandler` that has a `handlers` list, and stops it at exit and at SIGTERM.
+- The setup may name any Python class, as `LOGGING` may: whoever writes the config file already controls the gate.
+
+A `logging` that is not a table stops the gate with `config: 'logging' must be a table`. A setup that the gate cannot apply stops it with `gate not started: logging: <error>`, so that its lines never go elsewhere.
+
+Such a setup names a class that does not exist, is not a `dictConfig` dictionary, or names a file that cannot be opened. The message holds no key of the gate. To send the logs to a tool of the host, see [Send the logs](../how-to/send-the-logs.md).
 
 ## The names that the gate knows
 

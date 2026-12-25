@@ -8,7 +8,7 @@ This page tells what the authorization server must give the gate in sign-in mode
 
 MCP requires HTTPS for each endpoint of the authorization server ([Communication Security](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#communication-security)), and the gate refuses an `http` URL in `[sign_in]` at start.
 
-Check the hybrid key exchange of the section [Agents on other machines](gate-and-agent.md#agents-on-other-machines) on the TLS of the authorization server too, with the same script. The browser of the user and the agent program connect to the server directly. Whoever records this traffic and later breaks the key exchange can read the password (when the server asks for one), the authorization code and the tokens.
+Check the hybrid key exchange of [Run the gate across machines](gate-on-other-machines.md#check-that-it-works) on the TLS of the authorization server too, with the same script. The browser of the user and the agent program connect to the server directly. Whoever records this traffic and later breaks the key exchange can read the password (when the server asks for one), the authorization code and the tokens.
 
 A Keycloak that serves TLS itself is expected to give `x25519` in this check, because the Keycloak image runs on Java 21 ([Dockerfile](https://github.com/keycloak/keycloak/blob/26.8.2/quarkus/container/Dockerfile#L20)), and Java offers the hybrid group only from Java 27 ([JEP 527](https://openjdk.org/jeps/527)). The Keycloak of `docker/idp-https` gives `x25519` too. When the check shows `x25519`, end TLS at a proxy that offers `X25519MLKEM768` in front of Keycloak, and set Keycloak for that proxy: [re-encrypt or edge termination](https://www.keycloak.org/server/reverseproxy#_tls_termination_modes), not passthrough, because with passthrough Keycloak still ends the TLS and the group stays `x25519`.
 
@@ -61,7 +61,7 @@ A stock MCP client also asks for the scope `offline_access` when the server list
 
 ### The reverse proxy with TLS in front of the gate
 
-The gate serves plain HTTP, so a proxy gives TLS. Set the proxy as the section [Agents on other machines](gate-and-agent.md#agents-on-other-machines) says: it holds the settings of the proxy, the hybrid key exchange and the check of the group, and this page repeats none of them. The agent programs use the public `https` URL of the gate through the proxy, which is `resource_url` below.
+The gate serves plain HTTP, so a proxy gives TLS. Set the proxy as [Run the gate across machines](gate-on-other-machines.md) says: that page holds the settings of the proxy, the hybrid key exchange and the check of the group, and this page repeats none of them. The agent programs use the public `https` URL of the gate through the proxy, which is `resource_url` below.
 
 ### The values of a production gate
 
@@ -94,7 +94,7 @@ When the certificate of the authorization server comes from a private authority,
 
 This fetch needs HTTPS but not the hybrid key exchange, because the signing keys are public.
 
-A gate that does not trust the authority gives 401 to each request and writes a WARNING `keys_fetch_failed`. To alert on this event or on `plain_http`, put the event code in the log format ([step 13](gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host)).
+A gate that does not trust the authority gives 401 to each request and writes a WARNING `keys_fetch_failed`. To alert on this event or on `plain_http`, put the event code in the log format ([Send the logs](send-the-logs.md#5-optional-add-the-code-of-the-event-to-each-line)).
 
 ### Agent programs that the server does not know
 

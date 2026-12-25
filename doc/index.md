@@ -54,6 +54,7 @@ getting-started/install
 :caption: How-to: set up
 
 how-to/gate-and-agent
+how-to/gate-on-other-machines
 how-to/sign-in-production
 how-to/person-sign-in-ways
 how-to/add-a-tool
@@ -75,6 +76,7 @@ how-to/host-advice
 how-to/personal-data
 how-to/scheduled-jobs
 how-to/operator-tasks
+how-to/send-the-logs
 ```
 
 ```{toctree}

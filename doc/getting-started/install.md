@@ -233,8 +233,7 @@ Each fact below has its page.
 - The scheduled jobs, their frequency and the output line to keep: [Run the scheduled jobs](../how-to/scheduled-jobs.md).
 - The command `empty_content` empties the content of the finished calls older than the retention, and keeps the calls and the audit. reststroke never runs it by itself: see [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields).
 - The command `purge_audit` removes the audit records older than the retention. reststroke never runs it by itself, and no record goes without it: see [Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records).
-- The loggers that reststroke writes to, and the names that you can set in the `LOGGING` setting of your project: [Public API](../reference/public-api.md#logger-names). The gate runs as its own process and never reads that setting. Its own setup goes in the table `[logging]` of its config file ([Send the logs to a tool of the host](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host)).
-- In key mode, an HTTP request to the gate with an unknown agent key in the header makes reststroke write a log line at the level WARNING: `agent check refused: no agent has the key`, and the gate writes `request refused: reststroke refused the agent key`; a request with no key writes `request refused: no agent key` in the log of the gate. A call whose header key is valid and whose `_meta` key is unknown writes `arrival refused: no agent has the key of the call`, and a call with no key in the `_meta` writes `arrival refused: the call has no agent key`. Each line names the attempt and not the key ([ADR-004, "The identity of the agent"](../adr/004-gate-interface.md#the-identity-of-the-agent)).
+- The loggers of the app and of the gate, their setup, and the lines of a refused agent key: [Send the logs](../how-to/send-the-logs.md).
 
 ## Next
 

@@ -149,7 +149,7 @@ COMMIT;
 
 - The running project connects with the app role. Run these commands with the migration role: `migrate` and `purge_audit`. `expire_calls` and `empty_content` run with the app role. `purge_audit` deletes audit records, so the database refuses it to the app role ([Remove the old audit records](operator-tasks.md#remove-the-old-audit-records), [Run the scheduled jobs](scheduled-jobs.md#purge_audit)).
 - Run the grants block again (not the `CREATE ROLE`), as the migration role, after each `migrate` that adds a table or a column. A grant covers only the tables that exist when it runs: ["`ALTER DEFAULT PRIVILEGES` ... does not affect privileges assigned to already-existing objects"](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
-- The migration role and a superuser keep every right on the audit. The recipe protects against the app role, not against a person who holds the migration role ([The technical team](../explanation/security-model.md)).
+- The migration role and a superuser keep every right on the audit. The recipe protects against the app role, not against a person who holds the migration role ([The technical team](../explanation/security-model.md#the-technical-team)).
 - The grant on the sequences serves the tables whose id is a `serial`, made by Django before 4.1, for example the tables of an older project; Django 4.1 and later make identity columns, which need no right on a sequence. USAGE does not allow `setval`, so the app role cannot set a sequence back.
 
 ### The AI provider

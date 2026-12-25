@@ -314,7 +314,7 @@ A broken-into reststroke then cannot change the requester that the tools trust.
 
 **reststroke.** The agent gets `call_changed`, the tool gets nothing, and a WARNING line of the gate names the call.
 
-**Host.** A person sees such a call as accepted, so the host [reads the WARNING lines](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host) `call_changed`.
+**Host.** A person sees such a call as accepted, so the host [reads the WARNING lines](../how-to/send-the-logs.md) `call_changed`.
 
 :::{dropdown} Why the call keeps its status
 The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) before it asks the forward, so reststroke records nothing for a call that this check stops. The call never expires, because only a `pending` call expires.
@@ -370,7 +370,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** The gate gives no TLS: a reverse proxy in front of it does.
 
-**Host.** It sets the hybrid key exchange `X25519MLKEM768` in that proxy and [checks the group](../how-to/gate-and-agent.md#agents-on-other-machines).
+**Host.** It sets the hybrid key exchange `X25519MLKEM768` in that proxy and [checks the group](../how-to/gate-on-other-machines.md#check-that-it-works).
 
 ### MCP revisions
 
@@ -386,7 +386,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** It [turns off the telemetry of FastMCP](../adr/004-gate-interface.md#the-forward) in the gate, which would pass the trace context of the agent on.
 
-**Host.** It follows a call through the [logs of the gate](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host).
+**Host.** It follows a call through the [logs of the gate](../how-to/send-the-logs.md#2-set-the-logs-of-the-gate).
 
 ### A restore of the database
 
@@ -402,7 +402,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** The handles survive the restart: the agent program opens a new connection, and its [handles still work](../how-to/operator-tasks.md#a-restart-of-the-gate).
 
-**Host.** With several instances of a gate, its [routing keeps each session](../how-to/gate-and-agent.md#agents-on-other-machines) on its instance.
+**Host.** With several instances of a gate, its [routing keeps each session](../how-to/gate-on-other-machines.md#5-run-the-gate-with-a-restart-policy) on its instance.
 
 ## Sign-in mode
 
