@@ -5,12 +5,14 @@ gate says that a person has not decided yet, the helper of the package comes
 back with the handle until the answer is final.
 """
 
-import json
-
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 
-from reststroke.gate.agent_side import GateConnection, wait_for_decision
+from reststroke.gate.agent_side import (
+    GateConnection,
+    pending_body,
+    wait_for_decision,
+)
 from reststroke.gate.names import META_PREFIX
 
 
@@ -41,13 +43,12 @@ async def call_through_the_gate(
         result = await client.call_tool(
             tool, arguments, meta=meta, raise_on_error=False
         )
-    text = "".join(block.text for block in result.content if hasattr(block, "text"))
-    if result.is_error and json.loads(text).get("answer") == "pending":
+    if pending := pending_body(result):
         connection = GateConnection(transport)
         try:
             final = await wait_for_decision(
                 connection,
-                json.loads(text),
+                pending,
                 agent_key=agent_key,
                 poll_interval=poll_interval,
                 wait_limit=wait_limit,
@@ -55,4 +56,4 @@ async def call_through_the_gate(
         finally:
             await connection.close()
         return final.text
-    return text
+    return "".join(block.text for block in result.content if hasattr(block, "text"))

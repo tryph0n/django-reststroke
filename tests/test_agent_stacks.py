@@ -1,4 +1,5 @@
 import asyncio
+import importlib.util
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +18,10 @@ from reststroke.models import Call, Decision
 from reststroke.statuses import CallStatus
 
 # `agents` is the helper of the tests in this process, so the group is told by `openai`.
-pytest.importorskip("openai", reason="run with `uv run --locked --group example`")
+needs_the_group = pytest.mark.skipif(
+    importlib.util.find_spec("openai") is None,
+    reason="run with `uv run --locked --group example`",
+)
 
 STACKS = Path(__file__).parents[1] / "examples" / "agent_stacks"
 RESULT = "found leave on docs"
@@ -81,6 +85,7 @@ def test_the_fastmcp_recipe_sends_its_meta_and_gets_the_result_after_the_accepta
     assert_stored(call, "fastmcp-run1", "fastmcp-message1")
 
 
+@needs_the_group
 @pytest.mark.django_db(transaction=True)
 def test_the_openai_agents_recipe_sends_its_meta_and_gets_the_result_after_the_acceptance(
     gate, tmp_path
@@ -102,12 +107,11 @@ def test_the_openai_agents_recipe_sends_its_meta_and_gets_the_result_after_the_a
         ],
         cwd=STACKS,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
         text=True,
     ) as process:
         call = accept_the_waiting_call(decider)
-        out, err = process.communicate(timeout=60)
+        out, _ = process.communicate(timeout=60)
 
-    assert process.returncode == 0, err
+    assert process.returncode == 0
     assert out.strip() == RESULT
     assert_stored(call, "openai-run1", "openai-message1")

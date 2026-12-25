@@ -222,9 +222,12 @@ def test_the_agents_import_no_provider_module_not_even_through_another_module():
 
 
 def test_only_the_provider_module_imports_a_package_of_a_model_provider():
+    # The seam of the real mode: the demo agents and the graph of the example
+    # that they run. The recipes of examples/agent_stacks are agent programs of
+    # other stacks, whose framework is built on the client of its provider.
     packages = {"anthropic", "langchain_anthropic", "openai", "langchain_openai"}
     importers = set()
-    for folder in ("demo", "examples"):
+    for folder in ("demo", "examples/langgraph_agent"):
         for path in (ROOT / folder).rglob("*.py"):
             if "tests" in path.parts:
                 continue

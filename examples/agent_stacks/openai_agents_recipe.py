@@ -12,6 +12,8 @@ from agents.mcp import MCPServerStreamableHttp, MCPToolMetaContext
 
 from reststroke.gate.names import ANSWER_TOOL, META_PREFIX
 
+CLOSE_WAIT = 5.0
+
 
 @dataclass(frozen=True)
 class RunInfo:
@@ -26,10 +28,12 @@ def read_timeout(time_limit: float, tool_time_limit: float) -> float:
     """Return a read time, in seconds, above what one answer of the gate waits.
 
     On ``yes``, one answer waits for four requests to reststroke, each up to
-    ``time_limit``, and for the tool, up to ``tool_time_limit``. The SDK
-    default of 5 seconds ends a slower answer as a timeout for the agent.
+    ``time_limit``, and for the tool server: up to two operations (the list that
+    FastMCP runs to find the tool, then the call), each up to ``tool_time_limit``
+    and then up to ``CLOSE_WAIT`` seconds to close. The SDK default of 5
+    seconds ends a slower answer as a timeout for the agent.
     """
-    return 4 * time_limit + tool_time_limit + 1
+    return 4 * time_limit + 2 * (tool_time_limit + CLOSE_WAIT) + 1
 
 
 def build_gate_server(

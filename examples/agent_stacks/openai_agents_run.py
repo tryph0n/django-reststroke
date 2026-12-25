@@ -11,7 +11,14 @@ import json
 import time
 from pathlib import Path
 
-from agents import Agent, Model, ModelResponse, Runner, Usage
+from agents import (
+    Agent,
+    Model,
+    ModelResponse,
+    Runner,
+    Usage,
+    set_tracing_disabled,
+)
 from openai.types.responses import (
     ResponseFunctionToolCall,
     ResponseOutputMessage,
@@ -99,6 +106,8 @@ def main() -> None:
     parser.add_argument("--agent-key-file", type=Path, required=True)
     parser.add_argument("--requester", required=True)
     options = parser.parse_args()
+    # The SDK exports each run to its provider when OPENAI_API_KEY is set.
+    set_tracing_disabled(True)
     key = options.agent_key_file.read_text().strip()
     print(asyncio.run(run(options.gate_url, key, options.requester)))
 
