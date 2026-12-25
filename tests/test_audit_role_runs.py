@@ -50,7 +50,7 @@ def _drop_role(cursor) -> None:
 
 @pytest.fixture
 def app_role(db):
-    """Apply the recipe of the host page as the superuser, on its own connection.
+    """Apply the recipe of the audit role page as the superuser, on its own connection.
 
     The connection commits on its own, so the role exists for the connection of
     the test, which stays in its transaction. The role is global to the cluster:

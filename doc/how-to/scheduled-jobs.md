@@ -64,7 +64,7 @@ A call that another transaction holds, or whose requester has a save in progress
 
 ## `purge_audit`
 
-It removes the audit records older than the retention that you set: see [Remove the old audit records](operator-tasks.md#remove-the-old-audit-records). A host whose app connects with a [database role that cannot change the audit](host-advice.md#a-database-role-that-cannot-change-the-audit) runs it with the migration role. With cron, for example at 03:00:
+It removes the audit records older than the retention that you set: see [Remove the old audit records](operator-tasks.md#remove-the-old-audit-records). A host whose app connects with a [database role that cannot change the audit](audit-database-role.md) runs it with the migration role. With cron, for example at 03:00:
 
 ```
 0 3 * * * cd /path/to/your/project && /path/to/uv run --locked --env-file .env python manage.py purge_audit >> /path/to/purge_audit.log 2>&1

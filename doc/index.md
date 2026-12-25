@@ -74,6 +74,8 @@ how-to/decide-calls-in-the-inbox
 :caption: How-to: run
 
 how-to/host-advice
+how-to/tell-the-persons-who-decide
+how-to/audit-database-role
 how-to/personal-data
 how-to/scheduled-jobs
 how-to/operator-tasks

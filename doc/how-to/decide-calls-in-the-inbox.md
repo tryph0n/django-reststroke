@@ -190,7 +190,7 @@ The inbox has no restart: an administrator enables the agent again.
 - "Notifications": the events that send you a message, and nothing else (no call, no right, no deadline).
   - Tick "Every event, also a later one", or "Or only these events", and press "Save the choice".
   - A person who may set the choice of other persons sees their list under "Other persons".
-  - The events are in [Host advice](host-advice.md).
+  - The events are in [Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
 - "Decision counts": shows only when your host turns the setting [`RESTSTROKE_DECISION_COUNTS`](../reference/settings.md#reststroke_decision_counts) on and you may read the counts of a team. You give a first and a last day.
 
 ## What you can ask

@@ -54,7 +54,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
 | Call that a rule accepted | It is {term}`forwarded <forward>` even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
 | Acceptance before a raise | With several approvals, an acceptance given before a raise still counts, until the forward [checks the new level](how-it-works.md#sensitivity-level-who-may-decide). |
-| No new message | A raise of the level of a waiting call sends [no new signal](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits) `call_waiting`. |
+| No new message | A raise of the level of a waiting call sends [no new signal](../how-to/tell-the-persons-who-decide.md#limits) `call_waiting`. |
 
 **Host.** It chooses the sign and the unit of each bound. No rule reserves own calls above a value: the host reserves all own calls of the tool ({py:class}`~reststroke.models.OwnCallRight`), or asks for more approvals.
 
@@ -354,7 +354,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** It assumes a sensible and responsible technical team, and protects against the errors of the users and of the agent.
 
-**Host.** On PostgreSQL, it can make the database refuse a change with a [role that cannot change the audit](../how-to/host-advice.md#a-database-role-that-cannot-change-the-audit).
+**Host.** On PostgreSQL, it can make the database refuse a change with a [role that cannot change the audit](../how-to/audit-database-role.md).
 
 ### Users cited by the audit
 

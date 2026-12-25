@@ -216,7 +216,7 @@ A call that waits for a person has a deadline, and after it the call can only be
 | Late outcome | Each forwarded call whose {term}`outcome` the gate did not report within one hour ([`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds)) | Gives it the {term}`outcome "unknown"` |
 | Reminder | Each waiting call when half of its waiting time has passed ([`RESTSTROKE_REMINDER_SECONDS`](../reference/settings.md#reststroke_reminder_seconds) changes the time left; 0 sends none) | Sends the signal `call_deadline_near`, once |
 
-Each refusal sends the signal `call_refused` with its code ([`RESTSTROKE_REFUSAL_SIGNAL`](../reference/settings.md#reststroke_refusal_signal) `= False` turns it off). The reminder and the signal `call_refused` reach the persons only when a receiver of your project sends a message: see [Advice to the host](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits).
+Each refusal sends the signal `call_refused` with its code ([`RESTSTROKE_REFUSAL_SIGNAL`](../reference/settings.md#reststroke_refusal_signal) `= False` turns it off). The reminder and the signal `call_refused` reach the persons only when a receiver of your project sends a message: see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md).
 
 ```sh
 python manage.py expire_calls
