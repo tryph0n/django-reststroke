@@ -32,7 +32,7 @@ A setting counts as set when your settings have it, whatever its value. A run wi
 
 The margin is how long after its advised frequency a job still counts as on time. The admin warns that a job is late when its last successful run started longer ago than its frequency plus its margin. The margin follows the job:
 
-- `expire_calls` counts its delays in hours (the {term}`deadline` of a call, the delay of an outcome, the reminder), so ten minutes of margin is enough.
+- `expire_calls` counts its delays in hours (the {term}`deadline` of a call, the delay of an outcome, the {term}`reminder`), so ten minutes of margin is enough.
 - `purge_audit` and `empty_content` cut at midnight, by whole days. A run that misses a day does the work of that day at the next run: one day of margin.
 
 ## `expire_calls`

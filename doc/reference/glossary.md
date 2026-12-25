@@ -136,6 +136,9 @@ purge
 reason code
   The short, stable word in an audit entry that says why a call got its status, such as `deadline_passed`; see [Reason codes](reason-codes.md).
 
+reminder
+  The message that a waiting call gets once, before its deadline: `expire_calls` sends the signal `call_deadline_near` when half of the waiting time of the call has passed, or, with `RESTSTROKE_REMINDER_SECONDS` set, when the time left is at most that value (0 sends none). A call gets at most one; see [`RESTSTROKE_REMINDER_SECONDS`](settings.md#reststroke_reminder_seconds).
+
 requester
   The user of your Django project in whose name the agent makes a call; see [How it works](../explanation/how-it-works.md#human-in-the-loop-approval).
 
@@ -166,6 +169,9 @@ session
 
 sign-in mode
   The mode of a gate with a `[sign_in]` table: the gate takes the requester from the token of the end user; see [Sign-in](../how-to/gate-and-agent.md#12-connect-an-authorization-server).
+
+sign-in way
+  How a person signed in to the host, an identity provider or a local password, which Django stores in the session as the authentication backend. The host may allow only some ways to open the pages of reststroke; a session from another way gets a 403 on each page, and its decisions are refused with `sign_in_way_not_allowed`; see [Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md).
 
 stable identifier
 stable id

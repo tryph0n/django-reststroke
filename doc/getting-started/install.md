@@ -195,7 +195,7 @@ The admin login would not do: it lets in only users with `is_staff` ([Django, `i
 
 `LOGIN_URL = "login"` is a URL name. With no route of that name, a person who is not signed in gets a server error (`NoReverseMatch`) on `/inbox/`.
 
-The view also needs the template `registration/login.html` of step 4: the line `"DIRS"` lets Django find it in the folder `templates` of your project. The inbox shows the button "Sign out" for a URL named `logout`. With none, it shows it for the logout of the admin, only to a session that the admin lets in: a person who is not staff does not get it, nor, with the recipe that binds the whole admin, a person of another sign-in way ([Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin)).
+The view also needs the template `registration/login.html` of step 4: the line `"DIRS"` lets Django find it in the folder `templates` of your project. The inbox shows the button "Sign out" for a URL named `logout`. With none, it shows it for the logout of the admin, only to a session that the admin lets in: a person who is not staff does not get it, nor, with the recipe that binds the whole admin, a person of another {term}`sign-in way` ([Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin)).
 
 The persons who decide sign in through your identity provider or with a local password. To let only some sign-in ways open the pages of reststroke, see [Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md).
 
@@ -214,7 +214,7 @@ A call that waits for a person has a deadline, and after it the call can only be
 | Ended key | Each pending or accepted call of an agent whose key ended (the day after its end date) | Refuses it with the code `agent_key_ended`, which the answer to the gate then gives with `no`. The output line does not count it |
 | Expiry | Each pending call past its deadline, 24 hours after its arrival by default ([`RESTSTROKE_DEADLINE_SECONDS`](../reference/settings.md#reststroke_deadline_seconds)) | Moves it to "expired"; the gate then gets `no` with the reason `deadline_passed` |
 | Late outcome | Each forwarded call whose {term}`outcome` the gate did not report within one hour ([`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds)) | Gives it the {term}`outcome "unknown"` |
-| Reminder | Each waiting call when half of its waiting time has passed ([`RESTSTROKE_REMINDER_SECONDS`](../reference/settings.md#reststroke_reminder_seconds) changes the time left; 0 sends none) | Sends the signal `call_deadline_near`, once |
+| {term}`Reminder <reminder>` | Each waiting call when half of its waiting time has passed ([`RESTSTROKE_REMINDER_SECONDS`](../reference/settings.md#reststroke_reminder_seconds) changes the time left; 0 sends none) | Sends the signal `call_deadline_near`, once |
 
 Each refusal sends the signal `call_refused` with its code ([`RESTSTROKE_REFUSAL_SIGNAL`](../reference/settings.md#reststroke_refusal_signal) `= False` turns it off). The reminder and the signal `call_refused` reach the persons only when a receiver of your project sends a message: see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md).
 

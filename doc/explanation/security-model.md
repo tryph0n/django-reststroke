@@ -70,7 +70,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 ### The sign-in of the persons who decide
 
-**Risk.** By default each Django sign-in opens the pages of reststroke, which check the rights, not the sign-in way. So whoever steals the local password of a person who decides, or of a superuser, decides in their place ([other limits](../how-to/person-sign-in-ways.md#limits)).
+**Risk.** By default each Django sign-in opens the pages of reststroke, which check the rights, not the {term}`sign-in way`. So whoever steals the local password of a person who decides, or of a superuser, decides in their place ([other limits](../how-to/person-sign-in-ways.md#limits)).
 
 **reststroke.** A Django library of the host signs the persons in, and [`RESTSTROKE_PERSON_SIGN_IN_BACKENDS` and `RESTSTROKE_PERSON_SIGN_IN_CHECK`](../reference/settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check) name the ways that open its pages. Another way gets [a 403](../how-to/person-sign-in-ways.md#what-a-refusal-does) on each, reading included.
 
@@ -334,7 +334,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 ### Scheduled command
 
-**Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#expire-calls-and-send-reminders-every-minute), and a waiting call gets no reminder. The open calls of an ended agent key also stay open to a decision.
+**Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#expire-calls-and-send-reminders-every-minute), and a waiting call gets no {term}`reminder`. The open calls of an ended agent key also stay open to a decision.
 
 **reststroke.** The deadline still holds, so the gate answers `call_expired`. An accepted call whose agent comes back after the deadline is not forwarded and keeps "accepted", with no signal `call_refused`. So a person sees "accepted" for a call that never ran.
 

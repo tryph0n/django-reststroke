@@ -84,7 +84,7 @@ At the forward, the requester must still be active and on the list of the agent.
 
 An "ask" rule can give the calls that it covers a sensitivity level, a whole number from 0 (0 by default). Only "ask" has one, because only "ask" leaves the call to a person. A call takes the highest level among the "ask" rules in force that day that match it, fail on it, or miss their argument.
 
-A person may decide a call when one of their groups has a right to decide on its tool with at least that level. A {term}`superuser` decides every level, but nobody decides when signed in a way that the host does not allow ([Person sign-in ways](../how-to/person-sign-in-ways.md)).
+A person may decide a call when one of their groups has a right to decide on its tool with at least that level. A {term}`superuser` decides every level, but nobody decides from a {term}`sign-in way` that the host does not allow ([Person sign-in ways](../how-to/person-sign-in-ways.md)).
 
 :::{dropdown} Edge cases of the level
 - A rule that fails on a call counts, because a value that a rule cannot read must not lower the level.
