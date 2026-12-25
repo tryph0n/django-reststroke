@@ -40,7 +40,9 @@ class Agent(models.Model):
     group says whom to ask about it (#443). Both are for display: a change of
     either leaves the open calls open, and the contact gives no right. An
     administrator writes them in the admin, and no route of the gate sets them,
-    because reststroke does not trust what an agent sends.
+    because reststroke does not trust what an agent sends. The contact is a
+    group, not a person, so it holds no personal data, and the delete of the
+    group leaves the agent with no contact.
 
     The permission ``reststroke.stop_agent`` lets a person stop the agent of a
     call that they may decide, from the inbox (#468). It is apart from the
@@ -223,7 +225,8 @@ class Agent(models.Model):
 class AgentSession(models.Model):
     """A session of an agent, as the gate names it.
 
-    The name ``Session`` is left to the sessions of Django.
+    One row holds each pair of an agent and a session reference. The name
+    ``Session`` is left to the sessions of Django.
     """
 
     agent = models.ForeignKey(
@@ -258,7 +261,9 @@ class AgentStateEntry(_AppendOnlyModel):
     true for a restart. Records are only added: the model refuses a change and
     a deletion, except in the purge. The record copies the name of the agent, so it stays readable
     when the agent is deleted (the link empties). PROTECT keeps the records
-    when a user is deleted.
+    when a user is deleted. ``actor`` is never empty, because a person always
+    acts. The addition of an agent, a save that keeps the flag, the page of a
+    new key and a save in code write no record.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)

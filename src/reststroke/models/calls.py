@@ -30,7 +30,9 @@ class Call(_StatusModel):
 
     ``tool_name`` and ``server_name`` are copies taken when the call arrives:
     a call whose tool is removed stays readable, and its fingerprint keeps the
-    same input (#25).
+    same input (#25). ``tool`` is also empty for a call to an unknown tool whose
+    requester is outside the list of the agent: the names keep what the call
+    named (``reststroke.calls.arrivals.receive_call()``, step 3).
     """
 
     class RightsClass(models.TextChoices):
@@ -319,8 +321,7 @@ class AuditEntry(_AppendOnlyModel):
     the entries with ``NO_RIGHT_TO_DECIDE``, ``OWN_CALL_ABOVE_RIGHTS``,
     ``OWN_CALL_RESERVED`` and ``SUPERUSER_ONLY_DECISION``, at the decision and at
     the forward, and ``SIGN_IN_WAY_NOT_ALLOWED``, at the decision only (#667). It
-    is empty on the other entries, and on those written
-    before the field existed. At the forward ``actor`` stays empty, because
+    is empty on the other entries. At the forward ``actor`` stays empty, because
     reststroke acts there; with several approvals, ``person`` says which person
     the entry is about.
 
@@ -393,6 +394,8 @@ class AuditEntry(_AppendOnlyModel):
     new_status = models.CharField(_("new status"), max_length=32)
     # A code, never a free text.
     reason_code = models.CharField(_("reason code"), max_length=64, blank=True)
+    # The fingerprint of the step. At the arrival only the entry of an accepted
+    # call and the entries of its facts keep one.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
 
     class Meta:

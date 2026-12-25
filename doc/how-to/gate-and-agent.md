@@ -218,7 +218,7 @@ The stored codes and their labels are in [Reason codes](../reference/reason-code
 | Another agent key, or in sign-in mode the token of another user (another `iss` and `sub`) | `unknown_handle`, and nothing changes. A refreshed token of the same user gets the call |
 | The call was refused | `no` with the reason |
 | The gate already forwarded the call | `no` with an empty reason |
-| The server, the tool, the arguments or the requester changed after the {term}`arrival`, a rename of the requester included | `call_changed`, and the call does not run ([ADR-004, Reasons](../adr/004-gate-interface.md#reasons)) |
+| The server, the tool, the arguments or the requester changed after the {term}`arrival`, a rename of the requester included | `call_changed`, and the call does not run ([The check of the content](../reference/gate-behaviour.md#the-check-of-the-content)) |
 | The gate has a new handle secret | `unknown_handle`: the agent program sends the call again |
 
 :::{warning}
@@ -234,7 +234,7 @@ The gate sends a tool server the call with two keys in its `_meta`:
 - `io.github.tryph0n.reststroke/requester`: the requester that reststroke recorded.
 - `io.github.tryph0n.reststroke/stable_id`: the {term}`stable identifier` of the call.
 
-It sends no `_meta` value of the agent, so a tool server trusts these keys as it trusts its tool key. The link of the gate adds its own MCP keys, such as its `progressToken` ([The forward](../adr/004-gate-interface.md#the-forward)).
+It sends no `_meta` value of the agent, so a tool server trusts these keys as it trusts its tool key. The link of the gate adds its own MCP keys, such as its `progressToken` ([What a tool server gets](../reference/gate-behaviour.md#what-a-tool-server-gets)).
 
 Before the call, the gate checks that the requester of the forward is the one that it checked. Another one gives the agent `call_changed`, and the tool gets nothing.
 

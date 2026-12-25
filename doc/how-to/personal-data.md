@@ -18,23 +18,31 @@ reststroke runs neither command by itself. [Run the scheduled jobs](scheduled-jo
 
 ## Where the data is
 
-The facts come from the table [Personal data](../adr/003-crossroads-storage.md#personal-data) of ADR-003. That table also gives the readers of each field: the persons who decide, the admin users and the audit readers.
+Most readers in the column "Who reads it" fall in three groups: the persons who decide the call, the admin users and the audit readers. An admin user may view the admin; an audit reader has the permission `reststroke.view_auditentry`. [Personal data](../adr/003-reststroke-storage.md#personal-data) in ADR-003 gives the decision behind this table.
 
-| Field | Origin | Leaves? | Erase |
-|---|---|---|---|
-| `Call.requester` | the gate, from the AI tool | Yes. The gate sends it to the tool server in the `_meta` of the call ([step 11 of "Run the gate and add an agent"](gate-and-agent.md#11-what-each-tool-server-gets)). | Anonymize the user. |
-| `AuditEntry.requester` | reststroke, copied from the call when the entry is added | No. | Anonymize the user. The audit keeps the link to prove who requested. |
-| `Call.arguments` | the agent; can name any person | Yes. The arguments of an accepted call go to the tool. | Empty it. |
-| `Call.requester_message`, `Call.justification`, `Call.evidence` | the requester, the agent | No. | Empty them. |
-| `Decision.reason` | the person who refused | Yes. It goes back to the requester and the AI provider through the agent. | Empty it. |
-| `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | No. | The audit keeps them. |
-| `Agent.requesters` | an administrator, in the admin of the agent | No. | Remove the user from the list, or anonymize the user. |
-| `TeamManager.person` | an administrator, in the admin of the team managers (#465) | No. | Remove the manager, or anonymize the user. The records of #535 keep the person after the removal: see the next row. |
-| `TeamManagerEntry.person`, `TeamManagerEntry.actor` | reststroke, when a person is named manager of a team or removed (#535) | No. | Anonymize the user. The audit keeps these links to prove who named or removed a manager, also after the removal. |
-| `NotificationChoice.person` | the person, a manager of their team or an active superuser (#505) | No. | Remove the user: the row goes with them (`CASCADE`), and no record cites it. |
-| `Rule.person` | reststroke, when a personal rule is made for a requester | No. | Anonymize the user. The rule keeps covering that row. |
-| `WaitingRuleText.value`, `WaitingRuleText.texts`, `RuleVersion.value`, `RuleVersion.texts` | the person who writes the rule, in the admin; the text can name a person, for example a rule on one address | No. | Not erasable on request: a version cannot be changed, and only the command `purge_audit` deletes it ([Remove the old audit records](#remove-the-old-audit-records)). |
-| `Decision.decided_by`, `AuditEntry.actor`, `AuditEntry.person`, `WaitingRuleText.author`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.person`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `ToolApprovalsEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.person`, `GroupMembershipEntry.actor`, `PersonStatusEntry.person`, `PersonStatusEntry.actor` | reststroke, when a person acts | No. | Anonymize the user. The audit keeps these links to prove who acted. |
+| Field | Origin | Who reads it | Leaves? | Erase |
+|---|---|---|---|---|
+| `Call.requester` | the gate, from the AI tool | persons who decide, admin users, the {term}`tool server`, and the gate in the later answer of an accepted call | Yes. The gate sends it to the tool server in the `_meta` of the call ([step 11 of "Run the gate and add an agent"](gate-and-agent.md#11-what-each-tool-server-gets)). | Anonymize the user. |
+| `AuditEntry.requester` | reststroke, copied from the call when the entry is added | admin users, audit readers | No. | Anonymize the user. The audit keeps the link to prove who requested. |
+| `Call.arguments` | the agent; can name any person | persons who decide, admin users, the tool server, and the gate in the later answer of an accepted call | Yes. The arguments of an accepted call go to the tool. | Empty it. |
+| `Call.requester_message`, `Call.justification`, `Call.evidence` | the requester, the agent | persons who decide, admin users | No. | Empty them. |
+| `Decision.reason` | the person who refused | persons who decide, admin users, the agent | Yes. It goes back to the requester and the AI provider through the agent. | Empty it. |
+| `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | admin users, audit readers | No. | The audit keeps them. |
+| `Agent.requesters` | an administrator, in the admin of the agent | admin users | No. | Remove the user from the list, or anonymize the user. |
+| `TeamManager.person` | an administrator, in the admin of the team managers | admin users | No. | Remove the manager, or anonymize the user. The records of the namings keep the person after the removal: see the next row. |
+| `TeamManagerEntry.person`, `TeamManagerEntry.actor` | reststroke, when a person is named manager of a team or removed | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who named or removed a manager, also after the removal. |
+| `NotificationChoice.person`, `NotificationChoice.every_event`, `NotificationChoice.events` | the person, a manager of their team or an active superuser, in the inbox or the admin | the person, the managers of their teams, active superusers, and a receiver of the host through `reststroke.signals.persons_wanting()` | No. | Remove the user: the row goes with them (`CASCADE`), and no record cites it. |
+| `Rule.person` | reststroke, when a personal rule is made for a requester | admin users, and the person in the tab "My rules" of the inbox | No. | Anonymize the user. The rule keeps covering that row. |
+| `WaitingRuleText.value`, `WaitingRuleText.texts`, `RuleVersion.value`, `RuleVersion.texts` | the person who writes the rule, in the admin; the text can name a person, for example a rule on one address | admin users, audit readers | No. | Not erasable on request: a version cannot be changed, and only the command `purge_audit` deletes it ([Remove the old audit records](#remove-the-old-audit-records)). |
+| `WaitingRuleText.author` | reststroke, when a person writes the text of a rule | admin users | No. | Anonymize the user. The version that the activation makes keeps the author. |
+| `Decision.decided_by`, `AuditEntry.actor`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `ToolApprovalsEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.actor`, `PersonStatusEntry.actor` | reststroke, when a person acts | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who acted. |
+| `AuditEntry.person`, `GroupMembershipEntry.person`, `PersonStatusEntry.person`, `RuleRemoval.person` | reststroke: the person whom the step is about, such as the person added to a group | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove whom each step was about. |
+
+The agent gets only the refusal reason. The tool server of a call gets its arguments, `Call.requester` and the stable identifier `Call.stable_id`, and no other field of the table. A read tool uses the requester to return what this requester can see.
+
+The later answer of an accepted call gives the gate the arguments and the requester, because the gate keeps no copy of a waiting call. No other answer gives the arguments. The gate sends the arguments to the tool only when they match the {term}`handle` of the call ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate) in ADR-004).
+
+The `_meta` values of the agent do not reach the tool, so the requester message, the justification, the evidence and the references stay out of it. `Tool` holds no personal data.
 
 ## Erase a user
 
@@ -45,13 +53,13 @@ The facts come from the table [Personal data](../adr/003-crossroads-storage.md#p
 
 An anonymized row is still personal data as long as you can link it to the person ([GDPR, recital 26](https://gdpr-info.eu/recitals/no-26/)). Hence steps 2 and 3.
 
-reststroke does not delete a user: the audit keeps its proof. Each foreign key to the user model is `PROTECT`, except `TeamManager.person` and `NotificationChoice.person`. The protected keys are `Call.requester`, `AuditEntry.requester`, `Rule.person` and the fields of the last rows of the table [Where the data is](#where-the-data-is).
+reststroke does not delete a user: the audit keeps its proof. Each foreign key to the user model is `PROTECT`, except `TeamManager.person` and `NotificationChoice.person`. So each user field of the table [Where the data is](#where-the-data-is) is a protected key, except those two and `Agent.requesters`. That one is a list: a delete of the user takes the user out of it.
 
 A naming of a manager goes with its person only when no record cites the person.
 
 ## Empty the content fields
 
-The content fields are `Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and the reason that a person wrote in `Decision.reason`. The stored code of a refusal by a rule, such as `refused_by_rule`, is not content and stays. No status, constraint or audit entry depends on them (see "The content fields can be emptied" in [ADR-003](../adr/003-crossroads-storage.md)).
+The content fields are `Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and the reason that a person wrote in `Decision.reason`. The stored code of a refusal by a rule, such as `refused_by_rule`, is not content and stays. No status, constraint or audit entry depends on them ([The content fields can be emptied](../adr/003-reststroke-storage.md#the-content-fields-can-be-emptied) in ADR-003).
 
 The command `empty_content` empties them for the finished calls that are old enough.
 

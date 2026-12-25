@@ -350,6 +350,11 @@ class DecisionRightEntry(_AppendOnlyModel):
     ``actor`` is empty when reststroke does not know who acted, as for a right
     that goes with the delete of its group or its tool. PROTECT keeps the
     records when a user is deleted.
+
+    A change on the page of a right that moves its tool, its group or its
+    level writes one "removed" and one "granted". A right that code deletes
+    gets a "removed" with no actor that keeps its links, and a save outside
+    the admin writes no record, also when it changes the level.
     """
 
     class Kind(models.TextChoices):
@@ -410,7 +415,9 @@ class GroupMembershipEntry(_AppendOnlyModel):
     record of a user, so the host deactivates or anonymizes the user and does
     not delete them (the audit cites a user by reference, with no copy of the
     name). ``actor`` is empty when reststroke does not know who acted, as for a
-    change made in code.
+    change made in code, or for a page of the users of a host that does not
+    inherit ``OneListChangeAdmin``. A write in the through table sends no
+    signal and writes no record.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
@@ -457,6 +464,12 @@ class PersonStatusEntry(_AppendOnlyModel):
     record of a user, so the host deactivates or anonymizes the user and does
     not delete them. ``actor`` is empty when reststroke does not know who acted,
     as for a change made in code.
+
+    Django saves a user model with no parent in no transaction of its own, so a
+    save in code outside a transaction keeps the new flag when its record
+    fails: the host wraps such code in ``transaction.atomic()``. The staff
+    status has no record, because it opens the admin and gives no right to
+    decide.
     """
 
     class Flag(models.TextChoices):

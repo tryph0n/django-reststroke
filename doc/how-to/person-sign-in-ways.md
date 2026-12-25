@@ -33,7 +33,7 @@ With the function of step 3, a local password opens no page of reststroke, unles
 
 ## 3. Name the sign-in ways
 
-Name the ways that open the pages of reststroke: a session from any other way gets a 403 on each page, reading included. Django keeps in the session the backend that signed the person in[^backend]. The two settings are in [Settings](../reference/settings.md#reststroke_person_sign_in_backends-and-reststroke_person_sign_in_check).
+Name the ways that open the pages of reststroke: a session from any other way gets a 403 on each page, reading included. Django keeps in the session the backend that signed the person in[^backend]. The two settings are in [Settings](../reference/settings.md#reststroke_person_sign_in_backends).
 
 ### One backend for each way
 

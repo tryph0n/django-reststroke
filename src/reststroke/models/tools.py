@@ -22,7 +22,9 @@ class KindOfWork(models.Model):
     the administrator picks a kind from a list. A kind that a tool has cannot be
     deleted (``PROTECT``): a delete would move the tools to "no kind" with no
     person choosing it. A rename is allowed, and it changes the name that each
-    tool shows.
+    tool, rule text and call shows, also for a past call, because they hold
+    the kind and not its name. The tool server gives no kind: a new action of
+    a server never shows under a kind that no person chose for it.
 
     The optional ``what_to_check`` says what to check before accepting a call to
     a tool of this kind (#467). An administrator writes it in the admin and no
@@ -59,8 +61,9 @@ class KindOfWork(models.Model):
 class Tool(models.Model):
     """A tool that an agent can call, known by its server and its name.
 
-    ``sends_data_out`` marks a tool that can send data out: no "accept" rule
-    applies to it (#132).
+    One row holds each pair of a server and a name, because the gate knows a
+    tool by that pair. ``sends_data_out`` marks a tool that can send data out:
+    no "accept" rule applies to it (#132).
 
     A tool is "to review" (``to_review``) until a person reviews its current
     definition: its server, its name, its declaration and the definition that
@@ -80,7 +83,9 @@ class Tool(models.Model):
     The optional ``what_to_check`` says what to check before accepting a call to
     this tool (#467). It is for display, with the same rules as the kind: an
     administrator writes it, no route of the gate sets it, and a change of it
-    does not make the tool to review.
+    does not make the tool to review. Nothing fills it from the definition that
+    the tool server serves, because that definition is untrusted, and the
+    fingerprint of a call does not cover it.
     """
 
     server = models.CharField(_("server"), max_length=255)
@@ -231,7 +236,8 @@ class ToolMarkEntry(_AppendOnlyModel):
     Entries are only added: the model refuses a change and a deletion, except in the purge.
     The entry copies the names of the tool, so it stays readable
     when the tool is deleted (the tool link empties). PROTECT keeps the
-    entries when a user is deleted.
+    entries when a user is deleted. The admin of the tool writes it; a change
+    of the mark in code, in the shell or by a seed writes none.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)
@@ -269,6 +275,8 @@ class ToolApprovalsEntry(_AppendOnlyModel):
     record of ``ToolMarkEntry`` for ``Tool.approvals_needed``: the entry copies
     the names of the tool, so it stays readable when the tool is deleted (the
     tool link empties), and PROTECT keeps the entries when a user is deleted.
+    The admin of the tool writes it when the number changes, in the same
+    transaction; a change outside the admin writes none.
     """
 
     created_at = models.DateTimeField(_("time"), default=timezone.now)

@@ -3,6 +3,12 @@
 PostgreSQL cannot store U+0000, and a surrogate code point (U+D800 to U+DFFF)
 has no UTF-8 form. A text that holds one is refused when it is an argument, and
 is stored with a visible mark in place of the character when it is another text.
+
+The mark is U+2400 SYMBOL FOR NULL for U+0000 and U+FFFD REPLACEMENT CHARACTER
+for a surrogate. The arrival marks the message, the justification and the
+evidence of each call before it computes the fingerprint and saves the call. A
+call refused for such an argument is stored with the marks in its arguments,
+so the person who reads it sees where each character was.
 """
 
 import re

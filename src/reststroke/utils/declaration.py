@@ -32,6 +32,22 @@ changed since the arrival (``rights.target_version_refusal()``).
 saves a tool learns it before a call is refused (#187). It is stricter than the
 check of a call: ``required`` must be a boolean, and a key that the type does
 not take is a fault, because a misspelt key would otherwise do nothing.
+
+A declaration can still be stored with a fault, for example by a data
+migration. ``check_arguments()`` then refuses a call with ``unknown_type``,
+unless an earlier check refuses it first, for these faults only:
+
+- a declaration or an entry that is not a mapping, whatever the call sends;
+- for an argument that the call sends, a type that is not one of the types
+  above, or a ``target`` that is not a boolean or is true on a type other than
+  ``string``;
+- for a value of the right type that the call sends to a ``string``,
+  ``object``, ``array`` or ``any`` argument, a ``max_length`` that is
+  neither null nor an integer of 0 or more, or an ``allow_*`` flag that is not a boolean.
+
+The check ignores each other fault that ``declaration_errors()`` finds, such as
+a misspelt key or a ``max_length`` on an ``integer``, and it reads a
+``required`` that is not a boolean by its truth value.
 """
 
 from collections.abc import Mapping
@@ -47,10 +63,8 @@ MISSING_ARGUMENT = "missing_argument"
 UNEXPECTED_ARGUMENT = "unexpected_argument"
 # The value of an argument is not of its declared type.
 WRONG_TYPE = "wrong_type"
-# The declaration is broken: not a mapping, an entry that is not a mapping, a
-# type that is not one of the types above, a ``max_length`` that is not a
-# non-negative integer, an ``allow_*`` flag that is not a boolean, or a ``target``
-# flag that is not a boolean or is set on an argument that is not a string.
+# The declaration has a fault that the check of a call finds: the module
+# docstring lists these faults and when each one refuses a call.
 UNKNOWN_TYPE = "unknown_type"
 # A text of the call holds U+0000 or a surrogate code point, which PostgreSQL
 # cannot store: an argument name, or a text inside an argument, whatever its type.
@@ -222,11 +236,13 @@ def check_arguments(
     """Return the code of the first mismatch, or None when the call matches.
 
     The checks run in this order: a character that cannot be stored anywhere in
-    the arguments, an undeclared argument, a missing required argument, then,
-    for each value, its type, and for a text type (``string``, ``object``,
-    ``array``, ``any``) its declaration (a broken one first), then the length and
-    the characters of each text inside it. A declared type that is unknown never
-    matches, so a wrong declaration refuses the call.
+    the arguments, a declaration that is not a mapping, an undeclared argument,
+    then each declared argument in the order of the declaration. For each one: an entry that is not a mapping, a
+    missing required argument (an optional one that the call leaves out ends
+    here), its ``target`` and its type, the type of its value, then, for a text
+    type (``string``, ``object``, ``array``, ``any``), its text keys and the
+    length and the characters of each text inside it. The module docstring
+    lists the faults of a declaration that refuse a call.
     """
     if has_unstorable(arguments):
         return UNSTORABLE_CHARACTER
