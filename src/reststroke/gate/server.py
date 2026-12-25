@@ -122,6 +122,7 @@ from reststroke.gate.handle import (
     owner_digest,
     seal,
 )
+from reststroke.gate.names import ANSWER_TOOL, META_PREFIX
 from reststroke.gate.revisions import (
     LINK_REVISIONS,
     MODERN_REVISION,
@@ -146,7 +147,6 @@ LINK_MODES = {
 
 FINAL_RESULT = "complete"  # The result type of a final result (MCP 2026-07-28).
 
-META_PREFIX = "io.github.tryph0n.reststroke/"
 
 REQUESTER_KEY = META_PREFIX + "requester"
 
@@ -163,7 +163,6 @@ METHOD_NOT_FOUND = -32601  # The JSON-RPC 2.0 error code.
 # The key of the ``_meta`` with which FastMCP lets a client choose a tool version.
 VERSION_META_KEY = "fastmcp"
 
-ANSWER_TOOL = "reststroke-answer"
 FORWARD_FAILED = "forward_failed"
 # The deadline of the call has passed: the handle no longer works (#186).
 CALL_EXPIRED = "call_expired"

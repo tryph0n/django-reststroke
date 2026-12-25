@@ -1,0 +1,7 @@
+reststroke_url = "http://127.0.0.1:8000/reststroke/"
+reststroke_key_file = "gate.key"
+handle_secret_file = "handle.secret"
+
+[servers.notes]
+url = "http://127.0.0.1:9001/mcp"
+key_file = "tool.key"

@@ -1,0 +1,25 @@
+# Only PostgreSQL runs here. Django, the tool server, the gate and the agent run
+# as commands, so that each process is in view.
+services:
+  db:
+    image: postgres:18.7-trixie@sha256:9f4fd4aa918f52ae3d6f3b687f1de90d8f867cd4d520021545a9a50c120eae3b
+    environment:
+      POSTGRES_DB: minimal_host
+      POSTGRES_USER: minimal_host
+      # An example value, fine on this machine only: change it for any other use.
+      POSTGRES_PASSWORD: example-password-change-me
+    # This machine only, never the network.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - minimal-host-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: on its first start, the image initializes the database with
+      # a temporary server that listens only on its socket.
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username minimal_host"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+volumes:
+  minimal-host-data:

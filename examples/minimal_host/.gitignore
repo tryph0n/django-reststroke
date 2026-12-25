@@ -1,0 +1,8 @@
+# Made on the machine of the reader: never commit them.
+gate.key
+handle.secret
+tool.key
+agent.key
+notes.txt
+__pycache__/
+.venv/

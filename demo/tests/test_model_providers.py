@@ -203,8 +203,8 @@ def test_the_agents_import_no_provider_module_not_even_through_another_module():
     code = (
         "import sys\n"
         f"sys.path[:0] = [{str(ROOT / 'demo')!r}, {str(ROOT / 'examples')!r}]\n"
-        "import langgraph_agent.agent, langgraph_agent.gate_calls, "
-        "langgraph_agent.connection, langgraph_agent.scripted_model\n"
+        "import langgraph_agent.agent, reststroke.gate.agent_side, "
+        "langgraph_agent.scripted_model\n"
         "import langgraph_demo.models, langgraph_demo.__main__\n"
         "bad = [m for m in sys.modules if m.split('.')[0] in "
         "('anthropic', 'langchain_anthropic', 'openai', 'langchain_openai')"
@@ -222,9 +222,12 @@ def test_the_agents_import_no_provider_module_not_even_through_another_module():
 
 
 def test_only_the_provider_module_imports_a_package_of_a_model_provider():
+    # The seam of the real mode: the demo agents and the graph of the example
+    # that they run. The recipes of examples/agent_stacks are agent programs of
+    # other stacks, whose framework is built on the client of its provider.
     packages = {"anthropic", "langchain_anthropic", "openai", "langchain_openai"}
     importers = set()
-    for folder in ("demo", "examples"):
+    for folder in ("demo", "examples/langgraph_agent"):
         for path in (ROOT / folder).rglob("*.py"):
             if "tests" in path.parts:
                 continue

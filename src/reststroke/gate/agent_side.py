@@ -1,29 +1,105 @@
-"""Send a call to the gate and wait for a person, for any agent framework.
+"""The agent side of the gate: send a call, wait for a person, get the answer.
 
-Nothing here imports LangGraph or LangChain: a program that drives its own
-model, with any framework, calls ``send_call`` and gets the final answer as a
-``GateAnswer``. The module needs only FastMCP (through ``GateConnection``).
+Nothing here imports Django, LangGraph, LangChain or the gate server: a program
+that drives its own model, with any framework, calls ``send_call`` and gets the
+final answer as a ``GateAnswer``. The module needs the extra ``gate`` (FastMCP
+and httpx2). Its logger, ``reststroke.gate.agent_side``, runs in the agent
+program, not in the gate.
 """
 
 import asyncio
 import json
 import logging
 import time
+from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
-from langgraph_agent.connection import GateConnection, is_lost
+import httpx2
+from fastmcp import Client
+from fastmcp.client.client import CallToolResult
+from mcp.shared.exceptions import MCPError
+from mcp.types import CONNECTION_CLOSED, Tool
+
+from reststroke.gate.names import ANSWER_TOOL, META_PREFIX
+from reststroke.utils.log_fields import Event, log_fields
 
 logger = logging.getLogger(__name__)
 
-# The published names of the gate (doc/reference/public-api.md), copied so that
-# the module imports nothing of reststroke; a test fails when a copy differs
-# from the constants of the gate.
-ANSWER_TOOL = "reststroke-answer"
-META_PREFIX = "io.github.tryph0n.reststroke/"
-
 POLL_INTERVAL_MAX = 60.0
 WAIT_LIMIT_MAX = 86400.0
+
+
+def is_lost(error: BaseException) -> bool:
+    """Tell a lost connection from a refusal of the gate.
+
+    A refusal is an ``MCPError`` with the code ``INTERNAL_ERROR``. A lost
+    connection is an ``MCPError`` ``CONNECTION_CLOSED``, an ``MCPError`` with
+    the HTTP code 408 (FastMCP turns a connect timeout into it), a transport
+    error, or the ``RuntimeError`` of a new connection that failed to open.
+    """
+    if isinstance(error, MCPError):
+        return error.code in (CONNECTION_CLOSED, httpx2.codes.REQUEST_TIMEOUT)
+    return isinstance(error, httpx2.TransportError) or (
+        isinstance(error, RuntimeError)
+        and str(error).startswith("Client failed to connect")
+    )
+
+
+class GateConnection:
+    """A FastMCP client on one transport, opened when a request needs it.
+
+    A client stays broken once its connection is lost, even when the gate is up
+    again. The request that finds the connection lost drops the client and
+    raises the error; the next request opens a new client on the same
+    transport, so the auth object of the run, and its tokens, stay.
+    """
+
+    def __init__(self, transport: Any) -> None:
+        self._transport = transport
+        self._stack: AsyncExitStack | None = None
+        self._client: Client | None = None
+
+    async def _run(self, action: Callable[[Client], Awaitable[Any]]) -> Any:
+        try:
+            if self._client is None:
+                stack = AsyncExitStack()
+                self._client = await stack.enter_async_context(Client(self._transport))
+                self._stack = stack
+            return await action(self._client)
+        except Exception as error:
+            if is_lost(error):
+                await self.close()
+            raise
+
+    async def list_tools(self) -> list[Tool]:
+        """Return the tools of the gate."""
+        return await self._run(lambda client: client.list_tools())
+
+    async def call_tool(self, name: str, arguments: dict, meta: dict) -> CallToolResult:
+        """Call a tool and return its result, also when the tool gives an error."""
+        return await self._run(
+            lambda client: client.call_tool(
+                name, arguments, meta=meta, raise_on_error=False
+            )
+        )
+
+    async def close(self) -> None:
+        """Close the client; its exit error, if any, comes from a broken link."""
+        stack, self._stack, self._client = self._stack, None, None
+        if stack is not None:
+            try:
+                await stack.aclose()
+            except Exception as error:
+                logger.debug(
+                    "The closed connection raised on its exit",
+                    exc_info=True,
+                    extra=log_fields(
+                        Event.CONNECTION_CLOSE_FAILED, error_type=type(error).__name__
+                    ),
+                )
 
 
 @dataclass(frozen=True)
@@ -44,7 +120,7 @@ class GateAnswer:
     waited: bool = False
 
 
-def text_of(result) -> str:
+def _text_of(result: CallToolResult) -> str:
     return "".join(block.text for block in result.content if hasattr(block, "text"))
 
 
@@ -65,17 +141,31 @@ def wait_limit_value(text: str | float) -> float:
     return _bounded("wait_limit", float(text), WAIT_LIMIT_MAX)
 
 
-def _pending_body(result) -> dict | None:
-    """Return the body of a result that says a person has not decided yet."""
-    if not result.is_error:
-        return None
+def pending_text_body(text: str) -> dict | None:
+    """Return the body of an error text that says a person has not decided yet.
+
+    Pass only the text of a tool error: a text alone does not tell whether it
+    comes from an error, and ``pending_body`` checks that first. A text of
+    another kind gives None: a text that is not JSON (the error text of a
+    tool), JSON that is not an object, or an object whose ``answer`` is not
+    ``pending``.
+    """
     try:
-        body = json.loads(text_of(result))
+        body = json.loads(text)
     except ValueError:
         return None
     if isinstance(body, dict) and body.get("answer") == "pending":
         return body
     return None
+
+
+def pending_body(result: CallToolResult) -> dict | None:
+    """Return the body of a result that says a person has not decided yet.
+
+    A result that is not an error gives None, and so does an error whose text
+    is not a pending body (see ``pending_text_body``).
+    """
+    return pending_text_body(_text_of(result)) if result.is_error else None
 
 
 def _seconds_to(deadline: object) -> float | None:
@@ -131,10 +221,15 @@ async def wait_for_decision(
         except Exception as error:
             if not is_lost(error):
                 raise
-            logger.info("The gate does not answer: asking again with the same handle")
+            logger.info(
+                "The gate does not answer: asking again with the same handle",
+                extra=log_fields(
+                    Event.GATE_NOT_ANSWERING, error_type=type(error).__name__
+                ),
+            )
             continue
-        if _pending_body(result) is None:
-            return GateAnswer(text_of(result), result.is_error, waited=True)
+        if pending_body(result) is None:
+            return GateAnswer(_text_of(result), result.is_error, waited=True)
 
 
 async def send_call(
@@ -191,7 +286,7 @@ async def send_call(
     result = await connection.call_tool(
         tool, arguments, {META_PREFIX + name: value for name, value in fields.items()}
     )
-    if pending := _pending_body(result):
+    if pending := pending_body(result):
         return await wait_for_decision(
             connection,
             pending,
@@ -199,4 +294,4 @@ async def send_call(
             poll_interval=poll_interval,
             wait_limit=wait_limit,
         )
-    return GateAnswer(text_of(result), result.is_error)
+    return GateAnswer(_text_of(result), result.is_error)

@@ -187,13 +187,14 @@ Each line is at the level WARNING, unless the table gives another level.
 | `reststroke.management.commands.expire_calls` | A failed reminder pass, at the level ERROR, with the traceback. |
 | `reststroke.gate.__main__` | The start of the gate, at the level INFO. |
 | `reststroke.gate.agent_key` | A request refused by the check of its agent key. |
+| `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection during a wait (`gate_not_answering`), at the level INFO, and a connection that raised on its exit (`connection_close_failed`), at the level DEBUG. |
 | `reststroke.gate.client` | An answer of reststroke that the gate cannot use or that refuses the requester, and an {term}`outcome` or a notice not stored. |
 | `reststroke.gate.config` | A URL of `[sign_in]` that uses plain http. |
 | `reststroke.gate.server` | A call with no handle or not run, a {term}`tool server` that fails or is closed, and an unreadable request (ERROR, with the traceback). |
 | `reststroke.gate.sign_in` | A refused token, and signing keys that could not be fetched. |
 
 - A host sets the loggers outside `reststroke.gate` in its Django project ([Set the logs of the app](../how-to/send-the-logs.md#1-set-the-logs-of-the-app)).
-- The `reststroke.gate` loggers belong to the gate, which runs as its own process and never imports Django. With no setup, its start command calls `logging.basicConfig(level=logging.INFO)`. These loggers then write at the level INFO and above to standard error, in the [default format of Python logging](https://docs.python.org/3/library/logging.html#logging.basicConfig).
+- The `reststroke.gate` loggers, except `reststroke.gate.agent_side`, belong to the gate, which runs as its own process and never imports Django. With no setup, its start command calls `logging.basicConfig(level=logging.INFO)`. These loggers then write at the level INFO and above to standard error, in the [default format of Python logging](https://docs.python.org/3/library/logging.html#logging.basicConfig).
 - A host gives the gate its own setup in the table `[logging]` of the config file, a dictionary of `logging.config.dictConfig`. It holds for the loggers of FastMCP and uvicorn too ([Set the logs of the gate](../how-to/send-the-logs.md#2-set-the-logs-of-the-gate)).
 
 ### The line of each transition
@@ -302,12 +303,29 @@ Each code of a kind of event, with its line and its attributes. The attributes a
 | `token_exp_not_finite` | The token has an `exp` that is not finite. | none |
 | `token_checks_failed` | The token did not pass the library checks. | `error_type` (of the last failed fetch of the keys) |
 | `token_refused` | The token has no exp, no sub, no requester claim or a client ID that is not allowed. | `reason` |
+| `gate_not_answering` | In the agent program: the gate did not answer a come back, so the program asks again with the same handle (`reststroke.gate.agent_side`). | `error_type` |
+| `connection_close_failed` | In the agent program: a closed connection to the gate raised on its exit (`reststroke.gate.agent_side`). | `error_type` |
 
 ## The interface of a gate
 
 The routes of the gate interface, their URL names, paths, bodies and answers are in [Gate interface](gate-interface.md#routes).
 
 ## The agent side of the gate
+
+The helper of an agent program is in `reststroke.gate.agent_side`. It needs the extra `gate` (FastMCP and httpx2), imports no Django, no agent framework and not the gate server, and logs as `reststroke.gate.agent_side` ([Logger names](#logger-names)). That logger runs in the agent program, not in the gate. [Connect a LangGraph agent to the gate](../how-to/langgraph-agent.md#6-wait-for-a-person-and-send-the-call-once) uses it, and [Connect an agent framework to the gate](../how-to/agent-frameworks.md) shows it with three other stacks.
+
+| Name | Use |
+| --- | --- |
+| {py:func}`~reststroke.gate.agent_side.send_call` | Sends one call with its `_meta` and returns its final answer, waiting for a person when the call waits. |
+| {py:func}`~reststroke.gate.agent_side.wait_for_decision` | Comes back to a call that waits, with its handle, until the answer is final, the deadline passes or the wait limit passes. |
+| {py:func}`~reststroke.gate.agent_side.pending_body` | Returns the body of a result that says a person has not decided yet (the handle and the deadline), or `None` for any other result, a tool error with a text that is not JSON included. |
+| {py:func}`~reststroke.gate.agent_side.pending_text_body` | The same for the text of a tool error, for a framework that gives the error as an exception: the body, or `None` for any other text. |
+| {py:class}`~reststroke.gate.agent_side.GateAnswer` | The final answer: `text`, `is_error` and `waited`. |
+| {py:class}`~reststroke.gate.agent_side.GateConnection` | A FastMCP client on one transport, opened again after a lost connection. |
+| {py:func}`~reststroke.gate.agent_side.is_lost` | Tells a lost connection from a refusal of the gate. |
+| {py:func}`~reststroke.gate.agent_side.poll_interval_value` and {py:func}`~reststroke.gate.agent_side.wait_limit_value` | Check a poll interval (above 0, at most 60 seconds) and a wait limit (above 0, at most one day), and raise `ValueError` outside. |
+| {py:data}`~reststroke.gate.agent_side.POLL_INTERVAL_MAX` and {py:data}`~reststroke.gate.agent_side.WAIT_LIMIT_MAX` | The two upper limits, in seconds. |
+| {py:data}`~reststroke.gate.names.META_PREFIX` and {py:data}`~reststroke.gate.names.ANSWER_TOOL` | The prefix of the `_meta` keys and the name of the come-back tool. Also importable from `reststroke.gate.server`. |
 
 - The `_meta` keys carry the prefix `io.github.tryph0n.reststroke/`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.
 - The come-back tool is `reststroke-answer`. See {doc}`the docstring of the gate server </api/reststroke/gate/server/index>`.

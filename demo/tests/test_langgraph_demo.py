@@ -26,7 +26,6 @@ pytest.importorskip("langgraph", reason="run with `uv run --locked --group examp
 
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph_agent.agent import run_agent
-from langgraph_agent.gate_calls import GateAnswer
 from langgraph_demo import __main__ as demo_main
 from langgraph_demo.__main__ import build_parser, log_answer, run_and_log
 from langgraph_demo.models import model_for
@@ -39,6 +38,8 @@ from langgraph_demo.outcomes import (
 )
 from langgraph_demo.profiles import PROFILES, RELANCES, SUPPORT
 from langgraph_demo.scripts import SupportModel, late_invoices
+
+from reststroke.gate.agent_side import GateAnswer
 
 ROOT = Path(__file__).resolve().parents[2]
 LATE = (

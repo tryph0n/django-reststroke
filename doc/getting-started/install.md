@@ -1,5 +1,7 @@
 # Install in your project
 
+No Django project yet? [Start without a Django project](start-without-django.md) gives a ready folder.
+
 This page adds reststroke to a Django project, from the install to a signed-in {term}`inbox`. You need Python 3.12 or later, Django 5.2 or 6.1 and a PostgreSQL database ([Requirements](#requirements)).
 
 ## Quick start

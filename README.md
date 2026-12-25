@@ -76,6 +76,8 @@ The demo runs in Docker with no model key: a Django project with reststroke, the
 
 ## Quick start
 
+No Django project yet? [Start without a Django project](https://django-reststroke.readthedocs.io/en/latest/getting-started/start-without-django.html) gives a ready folder.
+
 In a Django project, with a PostgreSQL database:
 
 1. Install the package and the PostgreSQL driver: `pip install django-reststroke "psycopg[binary]"`. On the machine where the gate runs: `pip install "django-reststroke[gate]"`.
