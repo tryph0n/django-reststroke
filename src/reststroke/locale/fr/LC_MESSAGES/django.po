@@ -1369,8 +1369,8 @@ msgstr "La décision sur son propre appel est réservée"
 msgid "The call arrived above the rights of its requester"
 msgstr "L’appel est arrivé au-delà des droits de son demandeur"
 
-msgid "The person signed in a way that the host does not allow to decide"
-msgstr "La personne s’est connectée d’une manière qui ne permet pas de décider"
+msgid "The person signed in a way that the host does not allow"
+msgstr "La personne s’est connectée d’une manière que l’hôte n’autorise pas"
 
 msgid "The call was already decided"
 msgstr "L’appel a déjà été décidé"

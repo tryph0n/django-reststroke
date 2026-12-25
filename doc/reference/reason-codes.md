@@ -70,7 +70,7 @@ These codes come from the decision of a person on a call. The expiry of a call t
 | `already_approved` | The person already accepted the call | Nothing: only the decision is refused | `ALREADY_APPROVED` |
 | `approval_recorded` | An acceptance before the last one: the call keeps waiting | Nothing: the call keeps waiting | `APPROVAL_RECORDED` |
 | `fingerprint_mismatch` | The call changed since it was read or accepted | Nothing: the decision is refused, or at the forward the call waits again | `FINGERPRINT_MISMATCH` |
-| `sign_in_way_not_allowed` | The person signed in a way that the host does not allow to decide | Nothing: only the decision is refused | `SIGN_IN_WAY_NOT_ALLOWED` |
+| `sign_in_way_not_allowed` | The person signed in a way that the host does not allow | Nothing: only the decision is refused | `SIGN_IN_WAY_NOT_ALLOWED` |
 | `deadline_passed` | The deadline of the call has passed | The code | `DEADLINE_PASSED` |
 
 A person who refuses a call writes a text as the reason of the decision, and the audit entry keeps an empty code. `refused_by_person` names such a refusal in the signal `call_refused` and in the {term}`notification choices <notification choice>`.
