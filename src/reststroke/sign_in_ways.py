@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 # refused for this reason has this code in its audit entry.
 SIGN_IN_WAY_NOT_ALLOWED = "sign_in_way_not_allowed"
 
-checks_sign_in_mark = "reststroke_checks_sign_in"
+_CHECKS_SIGN_IN_MARK = "reststroke_checks_sign_in"
 
 
 def sign_in_allowed(request: HttpRequest | None) -> bool:
@@ -72,7 +72,7 @@ def mark_checks_sign_in(view: Callable[..., Any]) -> None:
     ``ShownNamesAdmin`` marks the view of each URL named in
     ``sign_in_checked_in_view``; ``sign_in_allowed_in_admin()`` reads the mark.
     """
-    setattr(view, checks_sign_in_mark, True)
+    setattr(view, _CHECKS_SIGN_IN_MARK, True)
 
 
 def sign_in_allowed_in_admin(request: HttpRequest, admin_site: AdminSite) -> bool:
@@ -95,7 +95,7 @@ def sign_in_allowed_in_admin(request: HttpRequest, admin_site: AdminSite) -> boo
     if (
         match is not None
         and match.namespace == admin_site.name
-        and getattr(match.func, checks_sign_in_mark, False)
+        and getattr(match.func, _CHECKS_SIGN_IN_MARK, False)
     ):
         return True
     return sign_in_allowed(request)
