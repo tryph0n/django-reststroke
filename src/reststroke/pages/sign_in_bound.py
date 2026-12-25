@@ -61,8 +61,9 @@ def sign_in_allowed_for_page(request: HttpRequest) -> bool:
     URL and for its permissions: the function of the host runs once for the
     request, not once for each question of reststroke. An admin site that calls
     ``sign_in_allowed()`` in ``has_permission()``, as in the recipe of the docs,
-    asks again with no cache. A decision does not use it: it asks again under
-    the lock of the call.
+    asks again with no cache. ``decide()`` does not use it: it asks again under
+    the lock of the call, and ``refused_for_sign_in()`` asks again after a
+    refused decision.
     """
     if not hasattr(request, "_reststroke_sign_in_allowed"):
         request._reststroke_sign_in_allowed = sign_in_allowed(request)
