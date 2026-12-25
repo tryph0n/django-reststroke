@@ -123,11 +123,11 @@ A call that a rule or a person closed also shows the stamp "Accepted" or "Refuse
 
 An expired call shows no stamp, no person and no time: only the status and the reason. So does a call refused at the arrival or before the forward. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
 
-The decision and the {term}`outcome` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Outcome of the call: ...", which says what the tool did. The stamp "Accepted" stays in each case, because the call was accepted, and reststroke keeps no result of the tool:
+The decision and the {term}`outcome` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Outcome of the call: ...", which says what the tool did. The stamp "Accepted" stays in each case, because the call was accepted:
 
 | Outcome | Meaning | What to do |
 | --- | --- | --- |
-| "Succeeded" | The tool answered with no error. Only this case has the green of the status "Forwarded" | Nothing. The outcome does not say that the work is right |
+| "Succeeded" | The tool answered with no error. Only this case has the green of the status "Forwarded" | Nothing. The outcome does not say that the work is right: reststroke keeps no result of the tool |
 | "Failed" | The tool answered with an error | Look for the error in the tool |
 | {term}`"Unknown (the call may have run or not)" <outcome "unknown">` | No outcome came within the delay | Check in the tool before you accept a call that repeats this one: the page says so too |
 | "Not reported yet" | No outcome is stored, and any of the three can still come | Load the page again to see a later outcome |

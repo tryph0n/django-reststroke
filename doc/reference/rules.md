@@ -43,7 +43,7 @@ A rule gives a match, no match, or a rule failure on each call. The table gives 
 | Case | Result |
 |---|---|
 | The rule has no argument name | A match |
-| The call lacks the argument, and the rule is "ask" with a {term}`sensitivity level` above 0 or a {term}`number of approvals` above 1 | A match, so a missing setting holds the call (it fails closed) |
+| The call lacks the argument, and the rule is "ask" with a {term}`sensitivity level` above 0 or a {term}`number of approvals` above 1 | A match, so a missing argument holds the call (it fails closed) |
 | The call lacks the argument, on any other rule | No match |
 | A comparison with bounds gets a value that is not a number | A rule failure |
 | "Is exactly the value" or "ends with" gets a value that is not a text | A rule failure |
