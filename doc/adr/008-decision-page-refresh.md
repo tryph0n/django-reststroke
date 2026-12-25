@@ -96,7 +96,7 @@ htmx is worth a new look when several pages must swap parts of their content: th
 - A page can still be out of date and send a decision. `decide()` refuses it when the call is decided, changed or past its {term}`deadline`: the refresh is not a guard.
 - The remaining time, the tabs and the next call stay as they were when the page loaded.
 - On a small window (for example 1280x720), [the notice](../how-to/decide-calls-in-the-inbox.md#when-the-call-changes-while-you-read-it) can be out of view. The status at the top still tells each new status and a new content.
-- The notice tells no drop to one approval, a number raised after the {term}`arrival` and then lowered. The page then does not tell that the next acceptance closes the call.
+- If the number of approvals that a call needs goes up after its {term}`arrival`, then comes back down to one, the notice says nothing of it. The page then does not tell that the next acceptance closes the call.
 - The notice tells no new source of the same number of approvals. In both cases, the decision stays correct.
 - The test suite runs no browser. A person who changes the script or the layout of the decision page checks them in a browser.
 - A second script, or a library, needs a new ADR.
