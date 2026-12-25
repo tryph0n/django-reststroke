@@ -93,6 +93,7 @@ reference/settings
 reference/public-api
 reference/gate-interface
 reference/reason-codes
+reference/rules
 reference/glossary
 API reference <api/index>
 ```

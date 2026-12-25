@@ -161,7 +161,7 @@ The answer of a call depends on the decision:
 
 The rules of a handle are in [The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate):
 
-- It lives until the deadline. After the deadline, the come back gets `call_expired`. A call that a person accepted before the deadline is then not forwarded and keeps the status "accepted" ([Scheduled command](../explanation/security-model.md#limits)).
+- It lives until the deadline. After the deadline, the come back gets `call_expired`. A call that a person accepted before the deadline is then not forwarded and keeps the status "accepted" ([Scheduled command](../explanation/security-model.md#scheduled-command)).
 - It belongs to the agent that sent the call: a come back with another agent key gets `unknown_handle`. In sign-in mode it also belongs to the user of the call: a come back with the key of the call and the token of another user (another `iss` and `sub`) gets `unknown_handle`. Neither changes anything. A refreshed token of the same user gets the call.
 - It sends the call once: after the gate forwarded the call, a come back gets `no` with an empty reason. This does not say that the call ran: the forward may have failed or been cancelled before the call reached its tool, so do not send the call again before a person has checked whether it ran. After a refusal, a come back gets `no` with the reason.
 - A restart of the gate keeps it, when the gate reads the same handle secret. The MCP session ends with the restart: after a request that failed during a restart, the agent program opens a new connection and comes back with the same handle. A new handle secret makes it unknown (`unknown_handle`), and the agent program sends the call again.
