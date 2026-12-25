@@ -7,32 +7,29 @@ The model runs at its provider. The agent program and the gate run in their own 
 ## Before you start
 
 - Steps 1 to 7 of [Run the gate and add an agent](gate-and-agent.md): the gate, an agent with its {term}`agent key`, and its {term}`requesters <requester>`.
-- `django-reststroke[gate]` in the environment of the agent program, and the framework of the recipe.
+- `django-reststroke[gate]` in the environment of the agent program, and the framework of the recipe (`fastmcp` comes with the extra `gate`; the SDK is the package `openai-agents`, 0.30 or later).
 
 ## The FastMCP client
 
-`Client.call_tool` takes the `_meta` as its `meta` argument ([Sending Metadata](https://gofastmcp.com/clients/tools#sending-metadata)). The transport sends the agent key as bearer token. A call that waits for a person comes back as a tool error whose text holds `"answer": "pending"` and the handle; the helper `wait_for_decision` of `reststroke.gate.agent_side` ([Public API](../reference/public-api.md)) asks again with the handle until the answer is final.
+`Client.call_tool` takes the `_meta` as its `meta` argument ([Sending Metadata](https://gofastmcp.com/clients/tools#sending-metadata)). The transport sends the agent key as bearer token. A call that waits for a person comes back as a tool error whose text holds `"answer": "pending"` and the handle; the helper `pending_body` of `reststroke.gate.agent_side` ([Public API](../reference/public-api.md)) recognises it, and `wait_for_decision` asks again with the handle until the answer is final. The imports are in `examples/agent_stacks/fastmcp_recipe.py`.
 
 ```{literalinclude} ../../examples/agent_stacks/fastmcp_recipe.py
 :language: python
-:start-at: transport = StreamableHttpTransport
-:end-at: return text
+:pyobject: call_through_the_gate
 ```
 
 ## The OpenAI Agents SDK
 
-`MCPServerStreamableHttp` takes the bearer header, and its `tool_meta_resolver` ([per-call metadata](https://openai.github.io/openai-agents-python/mcp/#per-call-metadata-with-tool_meta_resolver)) returns the `_meta` of each call. The tool `reststroke-answer` needs only the agent key in its `_meta`, and the resolver gives it the same key.
+`MCPServerStreamableHttp` takes the bearer header, and its `tool_meta_resolver` ([per-call metadata](https://openai.github.io/openai-agents-python/mcp/#per-call-metadata-with-tool_meta_resolver)) returns the `_meta` of each call. The tool `reststroke-answer` needs only the agent key in its `_meta`, and the resolver gives it the same key. The imports and the `RunInfo` of the run context are in `examples/agent_stacks/openai_agents_recipe.py`.
 
 ```{literalinclude} ../../examples/agent_stacks/openai_agents_recipe.py
 :language: python
-:start-at: def resolve_meta
-:end-at: tool_meta_resolver=resolve_meta,
-:dedent:
+:pyobject: build_gate_server
 ```
 
-The SDK waits 5 seconds for an answer by default. An answer of the gate waits for reststroke and, on `yes`, for the tool. Set a `tool_time_limit` for each tool server in the gate ([The time limits](../reference/gate-config.md#the-time-limits)), and give `client_session_timeout_seconds` more than four times the `time_limit` of the gate plus its `tool_time_limit` (`read_timeout` in the recipe). With the default, a slower answer ends as a timeout for the agent.
+The SDK waits 5 seconds for an answer by default. An answer of the gate waits for reststroke and, on `yes`, for the tool. Set a `tool_time_limit` for each tool server in the gate ([The time limits](../reference/gate-config.md#the-time-limits)), and give `client_session_timeout_seconds` more than four times the `time_limit` of the gate plus twice its `tool_time_limit` and twice the 5 seconds that FastMCP waits to close a session (`read_timeout` in the recipe). Twice, because one answer can make two operations toward the tool server, each with its own limit and its own close: the list that FastMCP runs to find the tool, then the call ([`tool_time_limit`](../reference/gate-config.md#tool_time_limit)). With the default, a slower answer ends as a timeout for the agent.
 
-In the SDK, the model does the come-back: when the answer says `pending`, it calls `reststroke-answer` with the handle. The recipe runs with a scripted model, `examples/agent_stacks/openai_agents_run.py`, that does it each 0.1 second.
+In the SDK, the model does the come-back: when the answer says `pending`, it calls `reststroke-answer` with the handle. The recipe runs with a scripted model, `examples/agent_stacks/openai_agents_run.py`, that does it each 0.1 second. Each come-back is one turn of the model and counts in the `max_turns` of `Runner.run`, 10 by default: a run whose call waits longer ends with `MaxTurnsExceeded`. The recipe run sets `max_turns=300`.
 
 ## A stack whose client sends no `_meta`
 
