@@ -1,6 +1,6 @@
 # Gate interface
 
-This page gives the routes that a gate calls, the shape of each request and answer, and the codes that a gate and an agent get. The decisions behind them, their reasons, and what reststroke does at each step (locks, audit entries, log lines) are in [ADR-004: Interface between a gate and reststroke](../adr/004-gate-interface.md), which links here for these facts.
+This page gives the routes that a gate calls, the shape of each request and answer, and the codes that a gate and an agent get. What the gate and reststroke do at each step (checks, locks, audit entries, log lines) is in [Gate behaviour](gate-behaviour.md). The decisions behind them and their reasons are in [ADR-004: Interface between a gate and reststroke](../adr/004-gate-interface.md).
 
 ## Transport
 
