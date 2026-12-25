@@ -221,7 +221,7 @@ A warning to the logger `reststroke.rights` gives the tool and the type of the e
 Two settings choose the sign-in ways that open the pages of reststroke, and one turns on a page of the {term}`inbox`. A host sets one or both of the sign-in settings.
 
 :::{note}
-With neither sign-in setting, each Django sign-in opens the pages of reststroke, as the rights allow. With one or both, a session that signed in another way gets a 403 on each page, reading included. When both are set, a page needs both to allow it.
+With neither sign-in setting, each Django sign-in opens the pages of reststroke, as the rights allow. With one or both, a {term}`session` that signed in another way gets a 403 on each page, reading included. When both are set, a page needs both to allow it.
 :::
 
 The common rule of the two sign-in settings:

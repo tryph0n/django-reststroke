@@ -1,11 +1,11 @@
 # Reason codes
 
-A reason code is a short, stable word that says why a call got its status, such as `deadline_passed`. reststroke stores it in the {term}`audit entry` of the step (`AuditEntry.reason_code`, empty when the step has no reason). The admin, the inbox and the history of a tool show its label, and the stored code is the same in each language.
+A reason code is a short, stable word that says why a call got its {term}`status <status of a call>`, such as `deadline_passed`. reststroke stores it in the {term}`audit entry` of the step (`AuditEntry.reason_code`, empty when the step has no reason), except `refused_by_rule` and `refused_by_person`. The admin, the {term}`inbox` and the history of a tool show its label, and the stored code is the same in each language.
 
-A code with no label shows as itself, so a code that a host or a later change stores never breaks a page. Each table gives the code, its label and its constant. The five tables of the codes of a call also give what the {term}`agent` gets; the codes of the other tables never reach it.
+A code with no label shows as itself, so a code that a {term}`host` or a later change stores never breaks a page. Each table gives the code, its label and its constant. The five tables of the codes of a call also give what the {term}`agent` gets; the codes of the other tables never reach it.
 
 :::{note}
-A reason code is not an error, and it has no HTTP status. A code that reaches the agent is the `reason` of the answer "no". The errors of the gate interface, each with its HTTP status, are in [Errors](gate-interface.md#errors).
+A reason code is not an error, and it has no HTTP status. A code that reaches the agent is the `reason` of the answer "no". The errors of the {term}`gate` interface, each with its HTTP status, are in [Errors](gate-interface.md#errors).
 :::
 
 The column "The agent gets" gives that `reason` for a call that the code refused or expired. "Nothing" means that the code refuses no call, so no answer holds it. The rules behind each value are in [The codes that the agent gets](gate-interface.md#the-codes-that-the-agent-gets).
@@ -31,7 +31,7 @@ The messages of the last table are `_REVIEW_MESSAGES` in `reststroke.admin.tools
 
 ## A rule decides or observes a call
 
-The rules write these codes at the {term}`arrival` of a call. The {term}`forward` also writes `tool_to_review` and `several_approvals`.
+The {term}`rules <rule>` write these codes at the {term}`arrival` of a call. The {term}`forward` also writes `tool_to_review` and `several_approvals`.
 
 | Code | Label | The agent gets | Constant |
 |---|---|---|---|
@@ -52,9 +52,9 @@ A rule that refuses a call writes `refused_by_rule` as the reason of its decisio
 The five `observed_` codes give the effect that a {term}`rule in observation` alone would have given. The call is decided as if the rule were not there. `observed_accept_waits` replaces `observed_accept` when the same "accept" rule, active, would leave the call to a person for one of these causes:
 
 - the tool is a {term}`tool to review`;
-- the tool is marked "sends data out";
+- the tool is marked {term}`"sends data out"`;
 - the tool needs more than one approval;
-- the call is {term}`above the rights` of its requester;
+- the call is {term}`above the rights` of its {term}`requester`;
 - the agent has no right to the tool.
 
 The entry names no cause, and `accept_waits_because()` reads the causes for the active rules and for the rules in observation. The {term}`daily budget` is not a cause, because a rule in observation takes none.
@@ -73,9 +73,9 @@ These codes come from the decision of a person on a call. The expiry of a call t
 | `sign_in_way_not_allowed` | The person signed in a way that the host does not allow to decide | Nothing: only the decision is refused | `SIGN_IN_WAY_NOT_ALLOWED` |
 | `deadline_passed` | The deadline of the call has passed | The code | `DEADLINE_PASSED` |
 
-A person who refuses a call writes a text as the reason of the decision, and the audit entry keeps an empty code. `refused_by_person` names such a refusal in the signal `call_refused` and in the notification choices.
+A person who refuses a call writes a text as the reason of the decision, and the audit entry keeps an empty code. `refused_by_person` names such a refusal in the signal `call_refused` and in the {term}`notification choices <notification choice>`.
 
-A session whose sign-in way the settings do not allow gets a 403 on each page of reststroke, reading included. Only its decision on a call writes an entry, with `sign_in_way_not_allowed` or the code of the right that fails first ([Settings](settings.md#the-sign-in-and-the-inbox)).
+A {term}`session` whose sign-in way the settings do not allow gets a 403 on each page of reststroke, reading included. Only its decision on a call writes an entry, with `sign_in_way_not_allowed` or the code of the right that fails first ([Settings](settings.md#the-sign-in-and-the-inbox)).
 
 ## The arguments of the call
 
@@ -94,7 +94,7 @@ The arrival refuses a call with one of these codes when its arguments do not fit
 
 ## The agent and the requester
 
-These codes are about the agent, its key, and the {term}`requester` for whom it acts.
+These codes are about the agent, its key, and the requester for whom it acts.
 
 | Code | Label | The agent gets | Constant |
 |---|---|---|---|
@@ -142,7 +142,7 @@ At the forward, the entry has no actor, because reststroke acts there. The entri
 
 ## The outcome of a forwarded call
 
-The status stays `forwarded`; each outcome adds an entry with one of these codes.
+The status stays `forwarded`; each {term}`outcome` adds an entry with one of these codes.
 
 | Code | Label | Constant |
 |---|---|---|

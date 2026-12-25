@@ -14,13 +14,13 @@ Each setting on the [Settings](settings.md) page is public.
 - `manage.py purge_audit`: see {doc}`its docstring </api/reststroke/management/commands/purge_audit/index>` and [Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records).
 - `manage.py empty_content`: see {doc}`its docstring </api/reststroke/management/commands/empty_content/index>` and [Empty the content fields](../how-to/personal-data.md#empty-the-content-fields).
 - `manage.py new_gate_key <file>`: see {doc}`its docstring </api/reststroke/management/commands/new_gate_key/index>`.
-- `python -m reststroke.gate.new_handle_secret <file>`: makes the handle secret of a gate, see {doc}`its docstring </api/reststroke/gate/new_handle_secret/index>`.
+- `python -m reststroke.gate.new_handle_secret <file>`: makes the {term}`handle secret` of a gate, see {doc}`its docstring </api/reststroke/gate/new_handle_secret/index>`.
 - `python -m reststroke.gate <config file>`, the command that starts the gate: see [Run the gate and add an agent](../how-to/gate-and-agent.md#4-start-the-gate).
 
 ## URLs
 
 - `reststroke.urls`: the routes of the gate interface, with `app_name = "reststroke"`. See [Gate interface](gate-interface.md).
-- `reststroke.inbox_urls`: the pages of the inbox, with `app_name = "reststroke_inbox"`. See {doc}`its docstring </api/reststroke/inbox_urls/index>`.
+- `reststroke.inbox_urls`: the pages of the {term}`inbox`, with `app_name = "reststroke_inbox"`. See {doc}`its docstring </api/reststroke/inbox_urls/index>`.
 
 ## Python names
 
@@ -33,8 +33,8 @@ A host that writes an admin page for the agents or the tools builds on these nam
 | Name | Module | Use |
 | --- | --- | --- |
 | {py:class}`~reststroke.admin.OneListChangeAdmin` | `reststroke.admin` | The base of an admin page that saves its many-to-many fields as one change of the agent lists. |
-| {py:func}`~reststroke.agent_lists.one_change` | `reststroke.agent_lists` | A `with` block that refuses the open calls once, at its end, for a change that writes several list entries. |
-| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark "sends data out", the declaration and the {term}`kind of work`. |
+| {py:func}`~reststroke.agent_lists.one_change` | `reststroke.agent_lists` | A `with` block that refuses the {term}`open calls <open call>` once, at its end, for a change that writes several list entries. |
+| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"sends data out"`, the declaration and the {term}`kind of work`. |
 
 [Set the requesters of the agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent) gives the use of the first two.
 
@@ -48,7 +48,7 @@ A host reads these models and fields, and its data migration that adds a tool wr
 | The declaration of arguments | `reststroke.utils.declaration` | The shape of `Tool.arguments`: see {doc}`its docstring </api/reststroke/utils/declaration/index>`. |
 | The migration `0001_release_schema` | `reststroke.migrations` | A data migration of a host that adds a `Tool` names it in its `dependencies` ([Add a tool](../how-to/add-a-tool.md#1-add-the-tool-in-code)). |
 | {py:class}`~reststroke.models.AuditEntry` | `reststroke.models` | The fields `created_at`, `call`, `requester`, `origin_reference`, `rights_class`, `actor`, `person`, `rule`, `rule_version`, `old_status`, `new_status`, `reason_code` and `fingerprint`. |
-| {py:class}`~reststroke.statuses.CallStatus` | `reststroke.statuses` | The five statuses of a call, `pending`, `accepted`, `forwarded`, `refused` and `expired`, which `AuditEntry.old_status` and `new_status` hold. |
+| {py:class}`~reststroke.statuses.CallStatus` | `reststroke.statuses` | The five {term}`statuses of a call <status of a call>`, `pending`, `accepted`, `forwarded`, `refused` and `expired`, which `AuditEntry.old_status` and `new_status` hold. |
 
 ### Rights checks
 
@@ -57,7 +57,7 @@ These functions tell who may do what. A host calls them, for example to choose w
 | Name | Module | Answer |
 | --- | --- | --- |
 | {py:func}`~reststroke.rights.can_decide` | `reststroke.rights` | Whether a user can decide calls to a tool, of some {term}`sensitivity level`. It does not say that they can decide a given call. |
-| {py:func}`~reststroke.rights.can_write_rules` | `reststroke.rights` | Whether a user can write the rules on a tool. |
+| {py:func}`~reststroke.rights.can_write_rules` | `reststroke.rights` | Whether a user can write the {term}`rules <rule>` on a tool. |
 | {py:func}`~reststroke.rights.deciders_of` | `reststroke.rights` | The persons who may decide a call, as of now. |
 | {py:func}`~reststroke.rights.target_refusal` | `reststroke.rights` | The code of the first record of a call that a user cannot see, or `None` ([Settings](settings.md#reststroke_target_visibility)). |
 | {py:func}`~reststroke.sign_in_ways.sign_in_allowed` | `reststroke.sign_in_ways` | Whether the sign-in of a request opens the pages of reststroke, by the two sign-in settings ([Settings](settings.md#the-sign-in-and-the-inbox)). |
@@ -78,7 +78,7 @@ A gate or an agent program reads these constants.
 | Name | Module | Value |
 | --- | --- | --- |
 | {py:data}`~reststroke.gate.revisions.ACCEPTED_REVISIONS` | `reststroke.gate.revisions` | The {term}`MCP` revisions that the gate accepts. |
-| {py:data}`~reststroke.gate.server.REQUIRED_FIELDS` | `reststroke.gate.server` | The keys that an agent program gives in the `_meta` of each `tools/call`. In {term}`sign-in mode`, the token gives the requester. |
+| {py:data}`~reststroke.gate.server.REQUIRED_FIELDS` | `reststroke.gate.server` | The keys that an agent program gives in the `_meta` of each `tools/call`. In {term}`sign-in mode`, the {term}`token` gives the {term}`requester`. |
 | {py:data}`~reststroke.gate.server.OPTIONAL_FIELDS` | `reststroke.gate.server` | The keys that an agent program may add to the `_meta` of a `tools/call`. |
 
 ### Scheduled jobs
@@ -105,7 +105,7 @@ reststroke sends four Django signals. Each name opens its docstring, which gives
 | {py:data}`~reststroke.signals.call_waiting` | A call starts to wait for a person. | `call_id`, `server`, `tool`, `deadline` |
 | {py:data}`~reststroke.signals.call_deadline_near` | A call that waits for a person is near its {term}`deadline`. | `call_id`, `server`, `tool`, `deadline` |
 | {py:data}`~reststroke.signals.call_refused` | A call ends with "no". | `call_id`, `server`, `tool`, `code` |
-| {py:data}`~reststroke.signals.request_refused` | The arrival refuses a request of a known gate before a call exists. | `code`, `field` |
+| {py:data}`~reststroke.signals.request_refused` | The {term}`arrival` refuses a request of a known gate before a call exists. | `code`, `field` |
 
 {py:func}`~reststroke.signals.persons_wanting` keeps the persons of a list who want an event, by the {term}`notification choice` of each person ([Keep the persons who want the event](../how-to/tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)). The event names stay the same in later versions:
 
@@ -126,26 +126,26 @@ Each line is at the level WARNING, unless the table gives another level.
 | Logger | What it logs |
 | --- | --- |
 | `reststroke.arrivals` | An arrival refused because no agent has the key of the call. |
-| `reststroke.definitions` | A tool report refused, whose tools then wait for a review. |
-| `reststroke.rights` | A target function of the host that raised, and a target version that cannot be compared. |
+| `reststroke.definitions` | A {term}`tool report` refused, whose tools then wait for a review. |
+| `reststroke.rights` | A {term}`target` function of the host that raised, and a target version that cannot be compared. |
 | `reststroke.sign_in_ways` | A check of the host for the sign-in ways that raised or did not import. |
 | `reststroke.transitions` | Each change of the status of a call, at the level INFO ([The line of each transition](#the-line-of-each-transition)). |
-| `reststroke.views` | An arrival with no agent key, and a refused check of an agent key. |
+| `reststroke.views` | An arrival with no {term}`agent key`, and a refused check of an agent key. |
 | `reststroke.management.commands.expire_calls` | A failed reminder pass, at the level ERROR, with the traceback. |
 | `reststroke.gate.__main__` | The start of the gate, at the level INFO. |
 | `reststroke.gate.agent_key` | A request refused by the check of its agent key. |
-| `reststroke.gate.client` | An answer of reststroke that the gate cannot use or that refuses the requester, and an outcome or a notice not stored. |
+| `reststroke.gate.client` | An answer of reststroke that the gate cannot use or that refuses the requester, and an {term}`outcome` or a notice not stored. |
 | `reststroke.gate.config` | A URL of `[sign_in]` that uses plain http. |
 | `reststroke.gate.server` | A call with no handle or not run, a {term}`tool server` that fails or is closed, and an unreadable request (ERROR, with the traceback). |
 | `reststroke.gate.sign_in` | A refused token, and signing keys that could not be fetched. |
 
-- A host sets the loggers outside `reststroke.gate` in the `LOGGING` setting of its Django project ([Set the logs of the app](../how-to/send-the-logs.md#1-set-the-logs-of-the-app)).
+- A host sets the loggers outside `reststroke.gate` in its Django project ([Set the logs of the app](../how-to/send-the-logs.md#1-set-the-logs-of-the-app)).
 - The `reststroke.gate` loggers belong to the gate, which runs as its own process and never imports Django. With no setup, its start command calls `logging.basicConfig(level=logging.INFO)`. These loggers then write at the level INFO and above to standard error, in the [default format of Python logging](https://docs.python.org/3/library/logging.html#logging.basicConfig).
 - A host gives the gate its own setup in the table `[logging]` of the config file, a dictionary of `logging.config.dictConfig`. It holds for the loggers of FastMCP and uvicorn too ([Set the logs of the gate](../how-to/send-the-logs.md#2-set-the-logs-of-the-gate)).
 
 ### The line of each transition
 
-`reststroke.transitions` writes one line for each change of the status of a call. The arrival, a decision, the forward, the expiry and the stop of an agent each change it. The form of the line stays the same in later versions:
+`reststroke.transitions` writes one line for each change of the status of a call. The arrival, a decision, the {term}`forward`, the expiry and the stop of an agent each change it. The form of the line stays the same in later versions:
 
 ```text
 call <id>: <old status> -> <new status>, reason=<code> actor=<user id> rule=<rule id> rule_version=<number>
@@ -221,7 +221,7 @@ Each code of a kind of event, with its line and its attributes. The attributes a
 | `agent_check_disabled` | The check of an agent key is refused: the agent is disabled. | `agent` |
 | `agent_check_key_ended` | The check of an agent key is refused: the key is past its end date. | `agent` |
 | `reminder_pass_failed` | The reminder pass of `expire_calls` failed (with the traceback). | `error_type` |
-| `target_function_failed` | The target function of the host raised for the requester without the superuser status. | `call_id`, `stable_id` (at the forward only), `tool`, `error_type`, `code` |
+| `target_function_failed` | The target function of the host raised for the requester without the {term}`superuser` status. | `call_id`, `stable_id` (at the forward only), `tool`, `error_type`, `code` |
 | `target_version_unreadable` | At the forward, a target version cannot be compared: the version function raised or gave no text, or none was stored. The call is refused with `target_changed`. | `call_id`, `stable_id`, `tool`, `error_type` (`MissingVersion` when no version was stored), `code` |
 | `sign_in_check_failed` | The [sign-in check of the host](settings.md#reststroke_person_sign_in_check) raised or did not import. The page answers 403, and a decision is refused with `sign_in_way_not_allowed`. | `error_type`, `code` |
 | `tool_report_refused` | The report of the tools of a server is refused, and its tools wait for a review. | `server`, `code` |
