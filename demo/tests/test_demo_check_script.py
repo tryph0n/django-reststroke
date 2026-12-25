@@ -7,7 +7,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demo_check.sh"
 
 FAKE_DOCKER = """#!/usr/bin/env bash
-echo "$*" >> "$FAKE_DIR/log"
+printf "%s\n" "${*//$'\n'/ }" >> "$FAKE_DIR/log"
 case "$*" in
   "compose ps -q tools") echo tools-id ;;
   "compose ps -q agent") echo agent-id ;;
@@ -20,6 +20,17 @@ case "$*" in
   "compose exec -T egress-proxy python"*) cat "$FAKE_DIR/targets" ;;
   "compose exec -T "*demo_checks.egress*)
     if [ -e "$FAKE_DIR/egress_fails" ]; then exit 1; fi
+    ;;
+  "compose exec -T inspector node"*)
+    if [ -e "$FAKE_DIR/inspector_fails" ]; then exit 1; fi
+    ;;
+  "compose exec -T inspector-relay nc"*)
+    case "$(cat "$FAKE_DIR/relay")" in
+      reaches_all) exit 0 ;;
+      cannot_run) exit 127 ;;
+    esac
+    case "$*" in *" inspector 6274") exit 0 ;; esac
+    exit 1
     ;;
   inspect*IPAddress*proxy-id) printf 'agent-egress 10.1.0.2\\nd_egress-out 10.9.0.2\\n' ;;
   inspect*proxy-id) cat "$FAKE_DIR/proxy_networks" ;;
@@ -52,6 +63,8 @@ def run_check(
     targets="api.anthropic.com:443\n",
     proxy_networks=PROXY_NETWORKS,
     egress_fails=False,
+    inspector_fails=False,
+    relay="reaches_only_the_inspector",
 ):
     fake = tmp_path / "fake"
     fake.mkdir()
@@ -68,6 +81,9 @@ def run_check(
     (fake / "proxy_networks").write_text(proxy_networks)
     if egress_fails:
         (fake / "egress_fails").touch()
+    if inspector_fails:
+        (fake / "inspector_fails").touch()
+    (fake / "relay").write_text(relay)
     if real:
         (fake / "real").touch()
         getent = bin_dir / "getent"
@@ -228,3 +244,61 @@ def test_the_plain_demo_expects_no_agent_to_read_the_key_of_the_provider(tmp_pat
     _, runs = run_check(tmp_path, agent="agent\n", relances="relances\n")
 
     assert not any("--file /run/secrets/anthropic_key" in run for run in runs)
+
+
+def test_the_inspector_is_checked_for_the_gate_and_for_none_of_the_others(tmp_path):
+    result, runs = run_check(tmp_path, agent="agent\n", relances="relances\n")
+
+    inspector_run = next(run for run in runs if " exec -T inspector node" in run)
+    assert result.returncode == 0
+    for check in (
+        "--reach gate:8100",
+        "--no-reach tools:9001",
+        "--no-reach 10.0.0.5:9001",
+        "--no-reach web:8000",
+        "--no-reach db:5432",
+    ):
+        assert check in inspector_run
+    assert "--no-file" not in inspector_run
+
+
+def test_the_relay_of_the_inspector_is_checked_for_the_inspector_and_for_none_of_the_others(
+    tmp_path,
+):
+    result, runs = run_check(tmp_path, agent="agent\n", relances="relances\n")
+
+    relay_runs = {
+        run.split(" exec -T inspector-relay nc -z -w 2 ")[1]
+        for run in runs
+        if " exec -T inspector-relay nc" in run
+    }
+    assert result.returncode == 0
+    assert relay_runs == {
+        "inspector 6274",
+        "gate 8100",
+        "tools 9001",
+        "10.0.0.5 9001",
+        "web 8000",
+        "db 5432",
+    }
+    assert "ok reaches inspector:6274" in result.stdout
+    assert "ok does not reach gate:8100" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("options", "line"),
+    [
+        ({"inspector_fails": True}, None),
+        ({"relay": "reaches_all"}, "FAIL does not reach gate:8100"),
+        ({"relay": "cannot_run"}, "FAIL cannot check gate:8100 (status 127)"),
+    ],
+    ids=["inspector-check-fails", "relay-reaches-the-gate", "relay-check-cannot-run"],
+)
+def test_a_failed_or_impossible_check_of_the_inspector_or_its_relay_fails_the_script(
+    tmp_path, options, line
+):
+    result, _ = run_check(tmp_path, agent="agent\n", relances="relances\n", **options)
+
+    assert result.returncode == 1
+    if line:
+        assert line in result.stdout
