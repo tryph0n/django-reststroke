@@ -13,8 +13,13 @@ case "$*" in
   "compose ps -q agent") echo agent-id ;;
   "compose ps -q agent-relances") [ -e "$FAKE_DIR/relances_down" ] || echo relances-id ;;
   "compose ps -q egress-proxy") echo proxy-id ;;
+  "compose ps -q keycloak") echo keycloak-id ;;
+  "compose ps -q gate-relay") echo gate-relay-id ;;
+  inspect*IPAddress*keycloak-id) echo "10.0.1.5 " ;;
+  inspect*IPAddress*gate-relay-id) echo "10.0.2.5 " ;;
   "compose config --services")
     printf 'tools\\nagent\\nagent-relances\\nweb\\n'
+    if [ -e "$FAKE_DIR/signin" ]; then printf 'keycloak\\ngate-relay\\n'; fi
     if [ -e "$FAKE_DIR/real" ]; then echo egress-proxy; fi
     ;;
   "compose exec -T egress-proxy python"*) cat "$FAKE_DIR/targets" ;;
@@ -65,6 +70,7 @@ def run_check(
     egress_fails=False,
     inspector_fails=False,
     relay="reaches_only_the_inspector",
+    signin=False,
 ):
     fake = tmp_path / "fake"
     fake.mkdir()
@@ -84,6 +90,8 @@ def run_check(
     if inspector_fails:
         (fake / "inspector_fails").touch()
     (fake / "relay").write_text(relay)
+    if signin:
+        (fake / "signin").touch()
     if real:
         (fake / "real").touch()
         getent = bin_dir / "getent"
@@ -246,26 +254,46 @@ def test_the_plain_demo_expects_no_agent_to_read_the_key_of_the_provider(tmp_pat
     assert not any("--file /run/secrets/anthropic_key" in run for run in runs)
 
 
-def test_the_inspector_is_checked_for_the_gate_and_for_none_of_the_others(tmp_path):
-    result, runs = run_check(tmp_path, agent="agent\n", relances="relances\n")
+PLAIN_NO_REACH = ["tools:9001", "10.0.0.5:9001", "web:8000", "db:5432"]
+SIGNIN_NO_REACH = [*PLAIN_NO_REACH, "keycloak:8080", "gate-relay:8100"] + [
+    "10.0.1.5:8080",
+    "10.0.2.5:8100",
+]
+
+
+@pytest.mark.parametrize(
+    ("signin", "no_reach"),
+    [(False, PLAIN_NO_REACH), (True, SIGNIN_NO_REACH)],
+    ids=["plain", "sign-in"],
+)
+def test_the_inspector_is_checked_for_the_gate_and_for_none_of_the_others(
+    tmp_path, signin, no_reach
+):
+    result, runs = run_check(
+        tmp_path, agent="agent\n", relances="relances\n", signin=signin
+    )
 
     inspector_run = next(run for run in runs if " exec -T inspector node" in run)
+    options = inspector_run.split(" -- ")[1].split()
     assert result.returncode == 0
-    for check in (
-        "--reach gate:8100",
-        "--no-reach tools:9001",
-        "--no-reach 10.0.0.5:9001",
-        "--no-reach web:8000",
-        "--no-reach db:5432",
-    ):
-        assert check in inspector_run
-    assert "--no-file" not in inspector_run
+    assert options == [
+        "--reach",
+        "gate:8100",
+        *[part for target in no_reach for part in ("--no-reach", target)],
+    ]
 
 
+@pytest.mark.parametrize(
+    ("signin", "no_reach"),
+    [(False, PLAIN_NO_REACH), (True, SIGNIN_NO_REACH)],
+    ids=["plain", "sign-in"],
+)
 def test_the_relay_of_the_inspector_is_checked_for_the_inspector_and_for_none_of_the_others(
-    tmp_path,
+    tmp_path, signin, no_reach
 ):
-    result, runs = run_check(tmp_path, agent="agent\n", relances="relances\n")
+    result, runs = run_check(
+        tmp_path, agent="agent\n", relances="relances\n", signin=signin
+    )
 
     relay_runs = {
         run.split(" exec -T inspector-relay nc -z -w 2 ")[1]
@@ -276,10 +304,7 @@ def test_the_relay_of_the_inspector_is_checked_for_the_inspector_and_for_none_of
     assert relay_runs == {
         "inspector 6274",
         "gate 8100",
-        "tools 9001",
-        "10.0.0.5 9001",
-        "web 8000",
-        "db 5432",
+        *[target.replace(":", " ") for target in no_reach],
     }
     assert "ok reaches inspector:6274" in result.stdout
     assert "ok does not reach gate:8100" in result.stdout

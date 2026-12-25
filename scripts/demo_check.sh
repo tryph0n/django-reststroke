@@ -4,8 +4,9 @@
 # other agent, no agent reads the key of the tools, the key of the gate or the
 # handle secret of the gate, the gate reads all three, and Django (web and
 # scheduler) reaches no tool and reads none of them. The MCP Inspector reaches
-# the gate and none of the others, and its relay reaches only the Inspector. Which containers mount the
-# key of the tools is set in compose.yaml and is not checked here.
+# the gate and none of the others, and its relay reaches only the Inspector.
+# Which containers mount the key of the tools is set in compose.yaml and is not
+# checked here.
 # With the sign-in override (COMPOSE_FILE=compose.yaml:compose.signin.yaml), it
 # also checks that the gate reaches Keycloak, and that the agent, web and
 # scheduler reach neither Keycloak nor the relay that publishes the gate on the
