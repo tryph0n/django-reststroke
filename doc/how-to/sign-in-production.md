@@ -137,7 +137,7 @@ client_ids = ["agent-program"]
 | --- | --- | --- |
 | `allowed_hosts` | The host name that the proxy forwards in the Host header | The gate answers HTTP 421 to another host |
 | `issuer` | The `https` URL of the realm, with the host name that Keycloak writes in `iss` | It must equal the `iss` of the tokens exactly |
-| `jwks_url` | The URL of the keys of the realm, at any name that its certificate covers | Only `issuer` must equal a value of the token |
+| `jwks_url` | The URL of the keys of the realm, at any name that its certificate covers | No claim of the token is compared with it: the gate only fetches the signing keys there |
 | `audience` | The gate URL that the audience mapper puts in `aud` | The gate refuses a token for another audience |
 | `resource_url` | The public `https` URL of the gate through the proxy, ending with `/mcp` | The agent programs use this URL |
 | `requester_claim` | `email`, which only the admin can edit | Each value names one person |
