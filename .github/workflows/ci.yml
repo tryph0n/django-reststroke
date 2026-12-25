@@ -63,7 +63,9 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.12", "3.15"]
-        django: ["6.1"]
+        # The minor version of the main cells, written once: the "latest" cells
+        # compare the Django that they install with it (env MAIN_DJANGO_MINOR).
+        django: [&main_django_minor "6.1"]
         include:
           # Lower bounds of all the direct dependencies, Django included.
           - python: "3.12"
@@ -101,6 +103,7 @@ jobs:
       UV_NO_EDITABLE: "1"
       DJANGO_SECRET_KEY: ci-dummy-value-not-a-secret-0123456789-abcdefghijklmnop
       DJANGO_ALLOWED_HOSTS: demo.example.com
+      MAIN_DJANGO_MINOR: *main_django_minor
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,25 +125,48 @@ jobs:
         run: |
           uv sync --all-extras --group example --upgrade-package django --prerelease-package django=allow
           uv pip list | grep -i '^django '
+      # The cell repeats the main cells while it installs a Django of their
+      # minor version: it then skips its checks and tests. It runs them when
+      # the version is of a newer minor, a pre-release included, or unreadable.
+      - name: Decide if the latest cell repeats the main cells
+        id: latest
+        if: matrix.django == 'latest'
+        run: |
+          version="$(uv pip list --format freeze | sed -n 's/^[Dd]jango==//p')"
+          same_minor=false
+          case "${version}" in
+            "${MAIN_DJANGO_MINOR}" | "${MAIN_DJANGO_MINOR}".[0-9]*) same_minor=true ;;
+          esac
+          echo "Installed Django: ${version:-unreadable}; same minor as the main cells (${MAIN_DJANGO_MINOR}): ${same_minor}"
+          echo "same_minor=${same_minor}" >> "$GITHUB_OUTPUT"
       - name: Install the lower bounds
         if: matrix.django == 'lowest'
         run: uv sync --resolution lowest-direct --all-extras --group example
       - name: Migrations are up to date
+        if: steps.latest.outputs.same_minor != 'true'
         run: uv run --no-sync demo/manage.py makemigrations --check --dry-run
       - name: Migrations are up to date on the test settings
+        if: steps.latest.outputs.same_minor != 'true'
         run: uv run --no-sync django-admin makemigrations --check --dry-run --pythonpath tests --settings testproject.settings
       - name: System checks on the test settings
+        if: steps.latest.outputs.same_minor != 'true'
         run: uv run --no-sync django-admin check --fail-level WARNING --pythonpath tests --settings testproject.settings
       - name: Deployment checks
+        if: steps.latest.outputs.same_minor != 'true'
         run: uv run --no-sync demo/manage.py check --deploy
       - name: Tests
+        if: steps.latest.outputs.same_minor != 'true'
         run: uv run --no-sync pytest
       - name: Demo tests
+        if: matrix.python == '3.15' && matrix.django == '6.1'
         run: uv run --no-sync pytest demo/tests
-      # Django reads the settings once, so the setting needs its own run. Only
+      # The demo runs only from uv.lock in its own image, so one cell is enough:
+      # the newest pair of the required checks. Django reads the settings once,
+      # so the setting needs its own run. Only
       # the tests of the rule: the other demo tests decide with no request,
       # which the rule refuses.
       - name: Demo tests of the rule, with DEMO_ALLAUTH_SIGN_IN on
+        if: matrix.python == '3.15' && matrix.django == '6.1'
         run: uv run --no-sync pytest demo/tests/test_demo_deciding_rule.py
         env:
           DEMO_ALLAUTH_SIGN_IN: "true"
