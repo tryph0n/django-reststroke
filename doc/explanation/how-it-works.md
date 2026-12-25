@@ -133,7 +133,7 @@ While your Django project does not answer, no call passes the gate: the gate {te
 
 Each {term}`status` change of a call gets an {term}`audit entry`. A rule that a person adds or edits in the admin, or a personal rule, acts only after a second person activates it ({term}`two-person activation`). A superuser may activate their own text, and the activation record marks it.
 
-A text that can lower the level or the number of an active "ask" rule needs a superuser, even from a second person. Deleting a rule needs no second person, but only a superuser deletes a "refuse" or "ask" rule in force. [Add a tool, step 7](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person) says which text is weaker and who may remove a personal rule.
+A text that can lower the level or the number of an active "ask" rule needs a superuser, even from a second person. Deleting a rule needs no second person, but only a superuser deletes a "refuse" or "ask" rule in force. [Write and activate rules](../how-to/write-and-activate-rules.md) says which text is weaker and who may remove a personal rule.
 
 The models and the admin of reststroke refuse to change the activation records and the audit entries: they are {term}`append-only`. Only the command `purge_audit` deletes them, once they are older than the {term}`retention` that the host gives ([Remove the old audit records](../how-to/operator-tasks.md#remove-the-old-audit-records)).
 

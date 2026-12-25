@@ -1,6 +1,6 @@
 # Rules
 
-This page gives what a {term}`rule` compares, how it reads a number, what the rule admin refuses, and what a {term}`personal rule` holds. [How it works](../explanation/how-it-works.md#rules-and-requester-rights) says how the rules decide a call, and [Add a tool, step 7](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person) gives the steps to write one.
+This page gives what a {term}`rule` compares, how it reads a number, what the rule admin refuses, and what a {term}`personal rule` holds. [How it works](../explanation/how-it-works.md#rules-and-requester-rights) says how the rules decide a call, and [Write and activate rules](../how-to/write-and-activate-rules.md) gives the steps to write one.
 
 ## The comparisons
 
@@ -83,4 +83,4 @@ A person makes a personal rule with the box "Do not ask me again for this tool",
 | When the box is offered | The person is the requester within their rights and may decide their own call. The tool does not send data out, and the call needs one approval |
 | A second request | It makes no second rule: it gives back the rule of that person and tool with that text, waiting or in force |
 
-The rules that a writer adds in the admin have no person and cover every requester. Who may remove a personal rule is in [Add a tool, step 7](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person).
+The rules that a writer adds in the admin have no person and cover every requester. Who may remove a personal rule is in [Remove a rule](../how-to/write-and-activate-rules.md#remove-a-rule).
