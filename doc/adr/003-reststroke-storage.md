@@ -6,7 +6,7 @@
 
 ## Context
 
-The crossroads gets a tool call from an agent, for a requester. It answers "yes", "no" or "pending" (#18). Later a person decides, the call expires, or the gate forwards it. The rows that keep this must stay readable and provable after the tool, the rule or the user changes. They hold personal data, so a later ticket must be able to empty them (#83).
+reststroke gets a tool call from an agent, for a requester. It answers "yes", "no" or "pending" (#18). Later a person decides, the call expires, or the gate forwards it. The rows that keep this must stay readable and provable after the tool, the rule or the user changes. They hold personal data, so a later ticket must be able to empty them (#83).
 
 The schema is in `src/reststroke/models/`, the statuses in `src/reststroke/statuses.py`. This ADR gives the reason for each choice, with the issue that sets it.
 

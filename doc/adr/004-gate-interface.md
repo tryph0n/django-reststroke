@@ -185,7 +185,7 @@ Why:
 - `arguments` is an object and may be absent, as in the MCP schema.
 - Unknown keys are ignored, as AuthZEN 1.0 asks of each receiver.
 - No NaN or Infinity, which RFC 8259 section 6 does not permit.
-- The requester is found with `get_by_natural_key`, the tool by its server and name, and a session by its agent and reference ([ADR-003](003-crossroads-storage.md)).
+- The requester is found with `get_by_natural_key`, the tool by its server and name, and a session by its agent and reference ([ADR-003](003-reststroke-storage.md)).
 - A gate with no sign-in sends no `requester_proven`, and an older reststroke ignores it, so the mark never claims a proof that no gate made. No check reads it. reststroke trusts the value because only a known gate reaches the arrival (`gate_only`), as for the other keys.
 - 201 Created, because the arrival creates a call (RFC 9110, section 15.3.2).
 
@@ -222,7 +222,7 @@ Why:
 
 Limit: for a requester whom the list names, `not_allowed` comes only from `no_right_to_decide`. It tells that a person who accepted the call is outside the list and that one of them can no longer decide it, not who.
 
-[ADR-003](003-crossroads-storage.md) stays true: the agent gets only the reason of the refusal.
+[ADR-003](003-reststroke-storage.md) stays true: the agent gets only the reason of the refusal.
 
 The code of each case: [The codes that the agent gets](../reference/gate-interface.md#the-codes-that-the-agent-gets).
 
@@ -396,7 +396,7 @@ reststroke finds the agent, the requester and the tool, and reads the rules, bef
 Why:
 
 - The rules decide after the lock of the "accept" rules that have a {term}`daily budget`. So two calls at the same moment cannot both pass the last call of a budget.
-- The call gets its fingerprint when it arrives, and each change of a status writes its audit entry in the same transaction ([ADR-003](003-crossroads-storage.md)).
+- The call gets its fingerprint when it arrives, and each change of a status writes its audit entry in the same transaction ([ADR-003](003-reststroke-storage.md)).
 
 The steps: [The arrival in reststroke](../reference/gate-behaviour.md#the-arrival-in-reststroke), run by {py:func}`~reststroke.calls.arrivals.receive_call`.
 
@@ -463,7 +463,7 @@ The steps: [The arrival in reststroke](../reference/gate-behaviour.md#the-arriva
 - In sign-in mode, a disabled agent still gets `unknown_requester` and, for a requester in its list, `unknown_tool`: these errors come before the check of the agent.
 - A gate needs its key file and its handle secret file, and the host lists the hash of its key. The instances of one gate share the secret.
 - Update reststroke before the gate: an older reststroke gives no content in the later answer and no stable identifier, so the gate runs none of its calls.
-- [ADR-003](003-crossroads-storage.md) stays as it is. This ADR says what it adds.
+- [ADR-003](003-reststroke-storage.md) stays as it is. This ADR says what it adds.
 
 ### Personal data
 

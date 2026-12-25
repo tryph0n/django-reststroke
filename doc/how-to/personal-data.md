@@ -18,7 +18,7 @@ reststroke runs neither command by itself. [Run the scheduled jobs](scheduled-jo
 
 ## Where the data is
 
-The facts come from the table [Personal data](../adr/003-crossroads-storage.md#personal-data) of ADR-003. That table also gives the readers of each field: the persons who decide, the admin users and the audit readers.
+The facts come from the table [Personal data](../adr/003-reststroke-storage.md#personal-data) of ADR-003. That table also gives the readers of each field: the persons who decide, the admin users and the audit readers.
 
 | Field | Origin | Leaves? | Erase |
 |---|---|---|---|
@@ -51,7 +51,7 @@ A naming of a manager goes with its person only when no record cites the person.
 
 ## Empty the content fields
 
-The content fields are `Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and the reason that a person wrote in `Decision.reason`. The stored code of a refusal by a rule, such as `refused_by_rule`, is not content and stays. No status, constraint or audit entry depends on them (see "The content fields can be emptied" in [ADR-003](../adr/003-crossroads-storage.md)).
+The content fields are `Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and the reason that a person wrote in `Decision.reason`. The stored code of a refusal by a rule, such as `refused_by_rule`, is not content and stays. No status, constraint or audit entry depends on them (see "The content fields can be emptied" in [ADR-003](../adr/003-reststroke-storage.md)).
 
 The command `empty_content` empties them for the finished calls that are old enough.
 
