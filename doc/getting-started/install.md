@@ -193,7 +193,7 @@ The admin login would not do: it lets in only users with `is_staff` ([Django, `i
 
 `LOGIN_URL = "login"` is a URL name. With no route of that name, a person who is not signed in gets a server error (`NoReverseMatch`) on `/inbox/`.
 
-The view also needs the template `registration/login.html` of step 4: the line `"DIRS"` lets Django find it in the folder `templates` of your project. The inbox shows the button "Sign out" only when a URL is named `logout` (`templates/reststroke/base.html`).
+The view also needs the template `registration/login.html` of step 4: the line `"DIRS"` lets Django find it in the folder `templates` of your project. The inbox shows the button "Sign out" for a URL named `logout`; with none, it shows it for the logout of the admin when the admin lets the session in, which a person who is not staff, or with the recipe of another sign-in way, does not get ([Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md#6-optional-bind-the-whole-admin)).
 
 The persons who decide sign in through your identity provider or with a local password. To let only some sign-in ways open the pages of reststroke, see [Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md).
 
