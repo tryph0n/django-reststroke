@@ -36,7 +36,8 @@ def _rights_check(
     """Return the code that bars the forward, the person it is about, and the facts.
 
     The checks run in this order: the list of the agent still names the requester
-    (``REQUESTER_LEFT_LIST``), the key of the agent has not ended (``AGENT_KEY_ENDED``: the day of the forward in ``TIME_ZONE`` is after the end date; no save refuses
+    (``REQUESTER_LEFT_LIST``), the key of the agent has not ended (``AGENT_KEY_ENDED``:
+    the day of the forward in ``TIME_ZONE`` is after the end date; no save refuses
     the open calls when the day passes, so the forward checks it), the tool still exists
     (``TOOL_REMOVED``), the arguments still match its declaration
     (``DECLARATION_CHANGED``), the requester is active (``INACTIVE_REQUESTER``), the

@@ -95,7 +95,8 @@ DAILY_LIMIT_REACHED = "daily_limit_reached"
 DEFAULT_DAILY_LIMIT = 1000
 # The codes that tell a fact about a named person: an account state or a right.
 # The gate gets the stored code only when the list of the agent of the call names
-# that person at the time of the answer, else ``NOT_ALLOWED`` (``refusals_of()``): the requester, or each person who accepted for ``NO_RIGHT_TO_DECIDE``.
+# that person at the time of the answer, else ``NOT_ALLOWED`` (``refusals_of()``):
+# the requester, or each person who accepted for ``NO_RIGHT_TO_DECIDE``.
 # ``REQUESTER_NOT_ALLOWED`` is one of them so that the gate gets, for a requester
 # outside the list of the agent, the answer that it gets for an unknown requester
 # (``reststroke.gate.client``).
@@ -489,18 +490,23 @@ def receive_call(
     4. Check the arguments. A call that does not match the arguments that the
        tool declares, or whose arguments nest deeper than ``MAX_DEPTH`` (code
        ``arguments_too_deep``, stored with no arguments), is refused with no
-       rule and no decision: its audit entry holds the code of the reason. The same characters as in step 2, in an argument, refuse
+       rule and no decision: its audit entry holds the code of the reason.
+       The same characters as in step 2, in an argument, refuse
        the call, which is stored with a visible mark in place of each.
     5. Lock the requester. Only a call above the rights locks the requester
        row, and only a requester in the list of the agent: a call outside it
-       reads no right and takes no lock of its own on the row of the person. The row is locked before the agent row, so a change of the
+       reads no right and takes no lock of its own on the row of the person.
+       The row is locked before the agent row, so a change of the
        groups of a person from the user page, which holds the user row before it
-       locks the agents, does not deadlock with an arrival above the rights; the lock cycles that remain are in ADR-004.
+       locks the agents, does not deadlock with an arrival above the rights;
+       the lock cycles that remain are in ADR-004.
     6. Check the agent. The call of a disabled agent is refused, with no rule
-       and no decision: its audit entry holds the code ``agent_disabled``. Whether the agent is disabled is read inside the transaction,
+       and no decision: its audit entry holds the code ``agent_disabled``.
+       Whether the agent is disabled is read inside the transaction,
        under a shared row lock, so an agent that is disabled after its lookup
        still gets the refusal. So does a call whose key is no longer the
-       key of its agent: its audit entry holds the code ``agent_key_changed``. So does a call whose key has an end date before the day of the
+       key of its agent: its audit entry holds the code ``agent_key_changed``.
+       So does a call whose key has an end date before the day of the
        arrival: its audit entry holds the code ``agent_key_ended``, which
        ``agent_disabled`` and ``agent_key_changed`` replace. The code of this
        step replaces the code of the arguments.
@@ -516,7 +522,8 @@ def receive_call(
        ``inactive_requester``.
     9. Check the target. A call that names a record that the requester cannot
        see is refused, with no rule and no decision (audit code
-       ``target_not_visible``, ``target_not_found`` or ``target_not_declared``; the gate gets ``target_not_visible``
+       ``target_not_visible``, ``target_not_found`` or ``target_not_declared``;
+       the gate gets ``target_not_visible``
        for the three). The fact ``target_fact()`` is kept for a superuser whom
        the function of the host lets see the targets only with this status. When
        the call passes, the version of each target is read for a tool that
@@ -536,7 +543,8 @@ def receive_call(
         to a tool to review. An "accept" rule that matches also leaves
         a call above the rights of its requester to a person, with the code
         ``above_rights``, and a call from an agent with no right to the tool,
-        with ``agent_without_right``, after the daily budget; a "refuse" rule still refuses such a call and no rule leaves it
+        with ``agent_without_right``, after the daily budget;
+        a "refuse" rule still refuses such a call and no rule leaves it
         waiting. The right of the requester comes from the reads of step 10,
         as the class of step 12 does; the right of the agent is read here, only
         when a rule of the tool has the effect "accept". The "accept" rules that have a

@@ -228,7 +228,8 @@ def decide(
     ``DecisionRefused``. A caller that runs inside its own transaction catches
     ``DecisionRefused``, else its rollback removes the entry.
 
-    ``personal_rule`` asks for a personal rule, a rule on the calls of one person, for the user and the
+    ``personal_rule`` asks for a personal rule, a rule on the calls of one person,
+    for the user and the
     tool of the call. An acceptance makes it in the same transaction, after
     the audit entries, so a refused decision and a failed audit write make no
     rule. It is made only when ``offers_personal_rule()`` is true for the
