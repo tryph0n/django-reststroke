@@ -53,7 +53,7 @@ The first load also writes a history of 9 calls from `alice@entreprise.example` 
 
 A demo database made before 0.1.0 is made again: the migrations of reststroke now start from one file, so `migrate` stops with an error on a table of reststroke that exists (in Docker, `web` runs `migrate` at its start: `docker compose up -d --wait` fails and `docker compose logs web` shows the error). Delete the database with `docker compose down -v`, start the demo again, and run `docker compose exec web python manage.py seed_demo`. The accounts are made again; each signs in with its address (`<first name>@entreprise.example`, password `demo`).
 
-Run `seed_demo` again to reset the demo data: the users `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` and `dave@entreprise.example`, the customers (with their billing address), the invoices (four of them late and open), the reminders already sent, the agents `assistant-support` and `assistant-relances` (their purpose, their contact group and their list of requesters, the groups `support` and `billing_managers`), the kinds of work of the tools, the rights of the agents to the six tools, the rights of the groups and the rules. `assistant-support` has a right to each of the six tools; `assistant-relances` has none to `read_invoice_note`. The tool `send_reminder` sends the reminder of one late open invoice (it sends nothing and writes a log line, and records the reminder): it refuses a call whose address or reminder count is not the one in the database, and three rules cover it, an "accept" rule with a budget of 20 calls a day and two "ask" rules (an address that no person checked, a second reminder of an invoice within 7 days). The tool `list_late_invoices` gives the open invoices that are past due, with the address of the customer and the number of reminders sent in the last 7 days, only for the customers that the requester can see; the reminders and the addresses go back to those of the demo data at each run. The group `it_service`, the contact of `assistant-relances`, has no member, no permission and no right, and is in no requester list: a contact is for display only. The calls and the credit notes stay. The "accept" rules of `list_customer_names` and `send_reminder` are created again, so their budget of 20 calls a day starts again.
+Run `seed_demo` again to put the demo data back: the users `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` and `dave@entreprise.example`, the customers (with their billing address), the invoices (four of them late and open), the reminders already sent, the agents `assistant-support` and `assistant-relances` (their purpose, their contact group and their list of requesters, the groups `support` and `billing_managers`), the kinds of work of the tools, the rights of the agents to the six tools, the rights of the groups and the rules. `assistant-support` has a right to each of the six tools; `assistant-relances` has none to `read_invoice_note`. The tool `send_reminder` sends the reminder of one late open invoice (it sends nothing and writes a log line, and records the reminder): it refuses a call whose address or reminder count is not the one in the database, and three rules cover it, an "accept" rule with a budget of 20 calls a day and two "ask" rules (an address that no person checked, a second reminder of an invoice within 7 days). The tool `list_late_invoices` gives the open invoices that are past due, with the address of the customer and the number of reminders sent in the last 7 days, only for the customers that the requester can see; the reminders and the addresses go back to those of the demo data at each run. The group `it_service`, the contact of `assistant-relances`, has no member, no permission and no right, and is in no requester list: a contact is for display only. The calls and the credit notes stay. The "accept" rules of `list_customer_names` and `send_reminder` are created again, so their budget of 20 calls a day starts again.
 
 ### The emails
 
@@ -367,7 +367,7 @@ The run logs one line for each call: `yes` when the reminder went out with no pe
 2. Refuse and take over: refuse the reminder of F-2026-008, to the address of Client C that nobody checked, with the reason « je m'en occupe ». The run logs `no, motif : je m'en occupe`. In the admin (`/admin/`, Customers), change the address of Client C to the checked one, `compta@client-c.example`: a billing manager can change the address of a customer and no other field. A new run then sends the reminder of F-2026-008 with no person.
 3. Stop: open a waiting reminder and use « Arrêter l’agent ». The run ends with a French line and no traceback: `Refus de la porte ...` (the gate refuses the poll of the waiting agent) or `Agent arrêté par une personne ...` (the agent got the stored refusal of its call, or sent a new call after the stop). The gate then refuses every call of the agent.
 
-To start the agent again after a stop, run `docker compose exec web python manage.py seed_demo` again: it activates the agents, and it puts the demo data back to its first state (the addresses of the customers too). Then start the run again.
+To start the agent again after a stop, run `docker compose exec web python manage.py seed_demo` again: it activates the agents, and it puts back the demo data that it lists (the addresses of the customers too); the calls and the credit notes stay. Then start the run again.
 
 The options are `--requester`, `--run-id`, `--poll-interval` (above 0 and at most 60 seconds, 2 by default) and `--wait-limit` (above 0 and at most one day, 600 seconds by default; with `--wait-limit 10`, a reminder with no decision logs `pending`). The gate address is `http://gate:8100/mcp` by default.
 
@@ -434,7 +434,7 @@ uv run --locked --env-file .env python demo/manage.py seed_demo
 
 Output: `Applying <app>.<migration>... OK` (`No migrations to apply.` on a second run), then `Démo prête : 4 utilisateurs (mot de passe : demo), 4 clients, 10 factures, les agents assistant-support et assistant-relances, 6 outils et 10 règles. Historique : 9 appels.` (`Historique déjà présent : rien n'est ajouté.` on a second run)
 
-The demo data are the ones that "The demo data" (under "Start in Docker") lists, and the emails are the ones of "The emails" there: run `seed_demo` again to reset the data.
+The demo data are the ones that "The demo data" (under "Start in Docker") lists, and the emails are the ones of "The emails" there: run `seed_demo` again to put those data back (the calls and the credit notes stay).
 
 ### Start the server and sign in
 
@@ -587,7 +587,7 @@ The diagram shows the demo with `compose.yaml` and the override file `compose.re
 docker compose down
 ```
 
-Add `-v` to also delete the data. `seed_demo` again puts the demo data back to its first state.
+Add `-v` to also delete the data, the calls and the credit notes. Without `-v`, a new `seed_demo` puts back the demo data that it lists, and the calls and the credit notes stay.
 
 ## Tests of the demo
 
