@@ -43,7 +43,7 @@ The base images below are not watched. Each row is one image in one file.
 | `postgres` | `compose.yaml` | The service `db` |
 | The MCP Inspector image, `ghcr.io/modelcontextprotocol/inspector` | `compose.yaml` | The service `inspector` |
 | `alpine/socat` | `compose.yaml` | The service `inspector-relay` |
-| The Keycloak image | `compose.signin.yaml`, the demo of the sign-in mode | The service `keycloak` |
+| The Keycloak image | `compose.signin.yaml`, the demo of the {term}`sign-in mode` | The service `keycloak` |
 | `alpine/socat` | `compose.signin.yaml` | The service `gate-relay` |
 | The Keycloak image | `docker/idp-https/compose.yaml`, the check of the sign-in mode over HTTPS | The service `keycloak` |
 | `nginx` | `docker/idp-https/compose.yaml` | The service `proxy` |

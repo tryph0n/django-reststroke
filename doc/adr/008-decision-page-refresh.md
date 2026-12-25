@@ -5,7 +5,7 @@
 | Status | Accepted |
 | Date | 2026-12-21 |
 | Issue | #293 (T6.40, refresh of the decision view) |
-| The facts are on | [Decide the calls in the inbox](../how-to/decide-calls-in-the-inbox.md#when-the-call-changes-while-you-read-it) and [Advice to the host](../how-to/host-advice.md#the-refresh-of-the-open-decision-pages) |
+| The facts are on | [Decide calls in the inbox](../how-to/decide-calls-in-the-inbox.md#when-the-call-changes-while-you-read-it) and [Advice to the host](../how-to/host-advice.md#the-refresh-of-the-open-decision-pages) |
 
 In short:
 
@@ -34,12 +34,12 @@ Why:
 
 - The rules are tested and translated with the rest of the package.
 - The script stays small enough to read in one minute.
-- With htmx, the login page of an ended session would show inside the decision page. To ask nothing when hidden, htmx needs code from a string, or a script of the package.
+- With htmx, the login page of an ended session would show inside the {term}`decision page`. To ask nothing when hidden, htmx needs code from a string, or a script of the package.
 
 ### The four conditions of ADR-006
 
 - **One exact release, with its licence:** the script is a file of the package, with its version and its licence. There is no copy to update.
-- **No CDN:** the page loads it with the `static` tag, from the site of the host.
+- **No CDN:** the page loads it with the `static` tag, from the site of the {term}`host`.
 - **No code from a string:** the script uses no `eval`, no `Function` and no timer with a string.
 - **No inline style:** the script sets no style. It sets text, the class of the status, and the attributes `disabled` and `hidden`. It writes no markup, so a text of the model can never become an element.
 
@@ -91,12 +91,13 @@ htmx is worth a new look when several pages must swap parts of their content: th
 
 ## Consequences
 
-- The policy of a host allows the scripts and the requests of its own site, as [the policy of Advice to the host](../how-to/host-advice.md#a-content-security-policy-for-the-project) does. Without the script, the page works as before this ADR.
-- An open and visible page sends one request every 2 s, which a host that limits the rate of requests [lets pass](../how-to/host-advice.md#the-refresh-of-the-open-decision-pages).
-- A page can still be out of date and send a decision. `decide()` refuses it when the call is decided, changed or past its deadline: the refresh is not a guard.
+- The policy of a host must allow the scripts and the requests of its own site, as [the policy of Advice to the host](../how-to/host-advice.md#a-content-security-policy-for-the-project) does. Without the script, the page works as before this ADR.
+- An open and visible page sends one request every 2 s, which a host that limits the rate of requests [must let pass](../how-to/host-advice.md#the-refresh-of-the-open-decision-pages).
+- A page can still be out of date and send a decision. `decide()` refuses it when the call is decided, changed or past its {term}`deadline`: the refresh is not a guard.
 - The remaining time, the tabs and the next call stay as they were when the page loaded.
-- On a small window (for example 1280x720), [the notice](../how-to/decide-calls-in-the-inbox.md#when-the-call-changes-while-you-read-it) can be out of view. The status at the top tells only a final status or a new content.
-- The notice tells no drop to one approval (a number raised after the arrival, then lowered), and no new source of the same number. The decision stays correct.
+- On a small window (for example 1280x720), [the notice](../how-to/decide-calls-in-the-inbox.md#when-the-call-changes-while-you-read-it) can be out of view. The status at the top still tells each new status and a new content.
+- The notice tells no drop to one approval, a number raised after the {term}`arrival` and then lowered. The page then does not tell that the next acceptance closes the call.
+- The notice tells no new source of the same number of approvals. In both cases, the decision stays correct.
 - The test suite runs no browser. A person who changes the script or the layout of the decision page checks them in a browser.
 - A second script, or a library, needs a new ADR.
 

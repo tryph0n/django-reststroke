@@ -19,14 +19,14 @@ In short:
 
 In {term}`key mode`, the {term}`agent program` names the {term}`requester` of each call, and no token proves that this person asked for it. Whoever holds an {term}`agent key` can make calls for any requester of the list of the agent ([Security model](../explanation/security-model.md#the-requester)).
 
-In {term}`sign-in mode`, the end user signs in at an {term}`authorization server`, and the agent program sends the {term}`token` of the user to the {term}`gate`. The gate takes the requester from it, as the resource server of MCP 2025-11-25, Authorization. [ADR-004](004-gate-interface.md) gives the rest of the interface; this ADR gives only what sign-in mode changes.
+In {term}`sign-in mode`, the end user signs in at an {term}`authorization server`, and the agent program sends the {term}`token` of the user to the {term}`gate`. The gate takes the requester from it, as the resource server of {term}`MCP` 2025-11-25, Authorization. [ADR-004](004-gate-interface.md) gives the rest of the interface; this ADR gives only what sign-in mode changes.
 
 ## Decision
 
 ### The mode
 
 - Sign-in is a setting of the whole gate: the optional table `[sign_in]` of the gate config (`GateConfig.sign_in`). Without it, the gate works with the agent key only, as before.
-- A missing key, a bad value or [a name that the gate does not know](../reference/gate-config.md#the-names-that-the-gate-knows) stops the start with `gate not started: config: ...`.
+- A missing required key, a bad value or [a name that the gate does not know](../reference/gate-config.md#the-names-that-the-gate-knows) stops the start with `gate not started: config: ...`.
 - The start line names the mode: `in key mode` or `in sign-in mode`.
 - In sign-in mode, `http_middleware` leaves out the check of the agent key at the header. `build_gate` gives FastMCP the auth provider of the token check.
 
@@ -138,13 +138,13 @@ Why:
 | --- | --- |
 | The token and the agent key, both in the header `Authorization` | The header carries one of them, and the key was already in the `_meta` of each call. |
 | The requester of the `_meta`, as in key mode | An agent program that follows a hidden instruction can name another person. |
-| A handle bound to the token | The program refreshes its token while a call waits, up to its deadline (a day by default, `RESTSTROKE_DEADLINE_SECONDS`). |
+| A handle bound to the token | The program refreshes its token while a call waits, up to its deadline (a day by default, [`RESTSTROKE_DEADLINE_SECONDS`](../reference/settings.md#reststroke_deadline_seconds)). |
 | One fixed scope, `openid` | Another authorization server, for example Microsoft Entra, needs its own scope. |
 | A setting for the path of `resource_url` | Not needed yet. It can be added later without breaking any config. |
 
 ## Consequences
 
-- A host that turns the mode on asks the team of its authorization server for [the items of step 12](../how-to/gate-and-agent.md#12-connect-an-authorization-server). Its agent programs send the token in the header.
+- A {term}`host` that turns the mode on asks the team of its authorization server for [the items of step 12](../how-to/gate-and-agent.md#12-connect-an-authorization-server). Its agent programs send the token in the header.
 - A token proves that a person signed in, and that the agent program holds a token for the gate. It does not prove that this person asked for this call: [the agent program chooses the calls](../explanation/security-model.md#the-requester).
 - The other limits of the mode are in the [Security model](../explanation/security-model.md#sign-in-mode): no revocation check, [the authorization server down](../explanation/security-model.md#the-authorization-server-down), a removed signing key and plain HTTP.
 - A restart of the gate keeps the handles when the gate reads the same {term}`handle secret`, as in ADR-004. So the users come back with the same handle.
