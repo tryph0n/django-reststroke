@@ -27,6 +27,8 @@ In your own project, add `langgraph`, `langchain-core` and `django-reststroke[ga
 
 The four tools of the example are in a small {term}`tool server`, `examples/langgraph_agent/tool_server.py`. It lists the documents of a team, reads one, accepts an email (it sends nothing) and creates a task, which stays in its memory. Add it to the project and the gate of [Run the gate and add an agent](gate-and-agent.md), then run the agent:
 
+### Start the tool server and the agent
+
 1. Add the four tools to reststroke, in a data migration ([Add a tool](add-a-tool.md), step 1). Make an app with `python manage.py startapp office`, add `"office"` to `INSTALLED_APPS`, and write `office/migrations/0001_tools.py`. In `dependencies`, name the last migration of reststroke that `python manage.py showmigrations reststroke` lists:
 
    ```python
@@ -100,9 +102,11 @@ The four tools of the example are in a small {term}`tool server`, `examples/lang
    | `--poll-interval` | `2` | The seconds between two {term}`come backs <come back>` to a call that waits: above 0, at most 60 |
    | `--wait-limit` | `600` | The most seconds to wait for one call: above 0, at most 86400 (one day) |
 
+### Decide the calls in the inbox
+
 7. Open the inbox as a person who may decide the calls; a {term}`superuser` needs no right. No rule accepts a call to the new tools, so each of the four calls waits for a person. Accept the list, then the read, refuse the email with the reason `Hidden instruction in the notes.`, and accept the task.
 
-Each call comes to the inbox after the decision on the one before. When the requester has no right on the tools, each call is {term}`above the rights`, and another person decides it ([Add a tool](add-a-tool.md), step 6).
+Each call comes to the inbox after the decision on the one before. When the requester has no right on the tools, each call is {term}`above the rights`, and only another person may decide it ([Add a tool](add-a-tool.md), step 6).
 
 To make only the last two calls wait, give the first two tools an "accept" rule ([Add a tool](add-a-tool.md), steps 4 to 7). The rule needs the steps before it: no mark "sends data out", a review, and a right of the agent and of the requester.
 
@@ -185,6 +189,8 @@ The model sees neither the `pending` answer nor the tool `reststroke-answer`, wh
 
 No node runs twice, and the call is sent once. The test checks that the model takes no turn during a wait. It also checks that the session holds one call of each waiting tool after several polls.
 
+### When the wait ends
+
 The wait ends at the first of these:
 
 | The wait ends when | The model gets |
@@ -194,6 +200,8 @@ The wait ends at the first of these:
 | `--wait-limit` seconds pass | `{"answer": "pending", "stopped": "wait_limit", "handle": "..."}` |
 
 In the last two cases, the run goes on: there is no `GraphRecursionError`, because a wait is one step of the graph. Outside the ranges of step 2, `run_agent` raises `ValueError` for `poll_interval` and `wait_limit`, and the command line refuses the options.
+
+### A lost connection
 
 If the connection to the gate is lost during a wait, for example on a restart of the gate, the program logs this line:
 
