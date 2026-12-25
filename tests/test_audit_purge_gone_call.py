@@ -26,9 +26,8 @@ def purge_before(monkeypatch, module, now=NOW):
 @pytest.fixture(autouse=True)
 def _admin_binding(request, tmp_path, monkeypatch):
     """Bind the whole admin as step 6 of the sign-in ways page does, for the cases that ask."""
-    if (
-        getattr(request.node, "callspec", None)
-        and request.node.callspec.params["recipe"]
+    if getattr(request.node, "callspec", None) and request.node.callspec.params.get(
+        "recipe", False
     ):
         with apply_recipe(tmp_path, monkeypatch):
             yield
@@ -37,6 +36,15 @@ def _admin_binding(request, tmp_path, monkeypatch):
 
 
 ROUTES = pytest.mark.parametrize(
+    ("route", "module"),
+    [
+        ("reststroke_inbox:accept", "reststroke.pages.inbox"),
+        ("admin:reststroke_call_accept", "reststroke.admin.calls"),
+    ],
+    ids=["inbox", "admin"],
+)
+
+ROUTES_BARRED = pytest.mark.parametrize(
     ("route", "module", "recipe"),
     [
         ("reststroke_inbox:accept", "reststroke.pages.inbox", False),
@@ -69,7 +77,7 @@ def accept_a_call_that_the_run_removes(
 
 @ROUTES
 def test_a_decision_on_a_call_that_the_run_removed_gives_404(
-    world, settings, monkeypatch, route, module, recipe
+    world, settings, monkeypatch, route, module
 ):
     _, response, gone, entries = accept_a_call_that_the_run_removes(
         settings, monkeypatch, world, route, module, IDP
@@ -80,7 +88,7 @@ def test_a_decision_on_a_call_that_the_run_removed_gives_404(
     assert pks(AuditEntry) <= entries
 
 
-@ROUTES
+@ROUTES_BARRED
 def test_a_barred_decision_on_a_call_that_the_run_removed_gives_the_reference_403(
     world, settings, monkeypatch, route, module, recipe
 ):

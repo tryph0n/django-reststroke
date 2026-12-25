@@ -10,6 +10,8 @@ that applies the two settings.
 """
 
 import logging
+from collections.abc import Callable
+from typing import Any
 
 from django.conf import settings
 from django.contrib import auth
@@ -26,6 +28,8 @@ logger = logging.getLogger(__name__)
 # open the pages of reststroke, or the check of the host failed. A decision
 # refused for this reason has this code in its audit entry.
 SIGN_IN_WAY_NOT_ALLOWED = "sign_in_way_not_allowed"
+
+checks_sign_in_mark = "reststroke_checks_sign_in"
 
 
 def sign_in_allowed(request: HttpRequest | None) -> bool:
@@ -62,16 +66,26 @@ def sign_in_allowed(request: HttpRequest | None) -> bool:
     return check is None or _host_allows(check, request)
 
 
+def mark_checks_sign_in(view: Callable[..., Any]) -> None:
+    """Mark a view as the one that checks the sign-in way itself.
+
+    ``ShownNamesAdmin`` marks the view of each URL named in
+    ``sign_in_checked_in_view``; ``sign_in_allowed_in_admin()`` reads the mark.
+    """
+    setattr(view, checks_sign_in_mark, True)
+
+
 def sign_in_allowed_in_admin(request: HttpRequest, admin_site: AdminSite) -> bool:
     """Return True when the admin site of the recipe lets the sign-in of the request in.
 
     ``has_permission()`` of an admin site that binds the whole admin returns
     ``super().has_permission(request) and sign_in_allowed_in_admin(request,
-    self)``. The answer is ``sign_in_allowed(request)``, or True for a request
-    that resolved to a URL named in ``sign_in_checked_in_view`` of a model admin
-    in the namespace of that site: the view of such a URL asks the sign-in way
-    itself, and audits a refused decision. No other URL opens to a session of
-    another way, and a request with no resolved URL is not let in.
+    self)``. The answer is True for a request that resolved, in the namespace
+    of that site, to a view that ``ShownNamesAdmin`` marked because its URL is
+    named in ``sign_in_checked_in_view``: such a view asks the sign-in way
+    itself and audits a refused decision. For any other request, a request
+    with no resolved URL included, the answer is ``sign_in_allowed(request)``,
+    so a URL of the host that has the name of such a URL does not get through.
 
     Args:
         request: The request of the person.
@@ -81,10 +95,7 @@ def sign_in_allowed_in_admin(request: HttpRequest, admin_site: AdminSite) -> boo
     if (
         match is not None
         and match.namespace == admin_site.name
-        and any(
-            match.url_name in getattr(model_admin, "sign_in_checked_in_view", ())
-            for model_admin in admin_site._registry.values()
-        )
+        and getattr(match.func, checks_sign_in_mark, False)
     ):
         return True
     return sign_in_allowed(request)

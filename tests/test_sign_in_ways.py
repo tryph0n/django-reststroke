@@ -1,8 +1,10 @@
 import logging
 
 import pytest
+from django.contrib.admin import AdminSite
 from django.contrib.auth import SESSION_KEY
 from django.test import RequestFactory
+from django.urls import ResolverMatch, resolve, reverse
 from inbox_helpers import arrive, url
 from requesters import make_known
 from sign_in_checks import (
@@ -20,7 +22,11 @@ from tools import person, search_tool
 from reststroke.calls.decisions import DecisionRefused, decide
 from reststroke.models import AuditEntry, Decision
 from reststroke.rights import NO_RIGHT_TO_DECIDE
-from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED, sign_in_allowed
+from reststroke.sign_in_ways import (
+    SIGN_IN_WAY_NOT_ALLOWED,
+    sign_in_allowed,
+    sign_in_allowed_in_admin,
+)
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -221,3 +227,50 @@ def test_the_inbox_accepts_for_a_way_that_the_host_names(settings, call, decider
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
     assert Decision.objects.get().decided_by == decider
+
+
+def host_view(request):
+    raise AssertionError("not called")
+
+
+def resolved(name):
+    return resolve(reverse(name, args=[1]))
+
+
+@pytest.mark.parametrize(
+    ("match", "site", "allowed"),
+    [
+        (None, "admin", False),
+        (lambda: resolved("admin:reststroke_call_accept"), "admin", True),
+        (lambda: resolved("admin:reststroke_call_refuse"), "admin", True),
+        (lambda: resolved("admin:reststroke_call_state"), "admin", False),
+        (lambda: resolved("admin:reststroke_call_accept"), "other", False),
+        (
+            lambda: ResolverMatch(
+                host_view,
+                (),
+                {},
+                url_name="reststroke_call_accept",
+                namespaces=["admin"],
+            ),
+            "admin",
+            False,
+        ),
+    ],
+    ids=[
+        "no resolved url",
+        "accept",
+        "refuse",
+        "state url",
+        "another site",
+        "host view with the same name",
+    ],
+)
+def test_the_admin_site_of_the_recipe_lets_through_only_the_views_that_check_the_way(
+    settings, match, site, allowed
+):
+    settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
+    request = request_of(LOCAL)
+    request.resolver_match = match() if match else None
+
+    assert sign_in_allowed_in_admin(request, AdminSite(name=site)) is allowed

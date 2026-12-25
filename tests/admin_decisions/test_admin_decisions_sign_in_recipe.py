@@ -5,13 +5,24 @@ ones need it: the pages that the recipe lets through and the ones that it stops.
 """
 
 import pytest
-from admin_decisions_helpers import accept_url, refuse_url
+from admin_decisions_helpers import accept_url, last_entry, refuse_url
+from django.db import connection
 from django.test import Client
 from django.urls import reverse
-from sign_in_checks import IDP, LOCAL, MISSING, signed_in_client, the_page
+from sign_in_checks import (
+    IDP,
+    LOCAL,
+    LOCKED_ROWS,
+    MISSING,
+    note_locks,
+    signed_in_client,
+    the_page,
+)
 from tools import person
 
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH
 from reststroke.models import AuditEntry, Decision
+from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import CallStatus
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("recipe")]
@@ -97,7 +108,33 @@ def test_a_decision_with_no_csrf_token_gets_the_csrf_403_and_writes_no_entry(
     assert not Decision.objects.exists()
 
 
-def test_a_way_that_the_host_refuses_after_the_lock_gets_the_403_and_the_entry(
+def test_a_way_that_the_host_refuses_under_the_lock_gets_the_403_and_the_entry(
+    settings, call, decider
+):
+    settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = (
+        "sign_in_checks.true_until_a_row_is_locked"
+    )
+    client = signed_in_client(settings, decider, LOCAL)
+    entries = AuditEntry.objects.filter(call=call).count()
+    LOCKED_ROWS.clear()
+
+    with connection.execute_wrapper(note_locks):
+        response = client.post(
+            accept_url(call), {"fingerprint": call.compute_fingerprint()}
+        )
+
+    assert LOCKED_ROWS
+    assert response.status_code == 403
+    assert "reststroke/sign_in_refused.html" in [t.name for t in response.templates]
+    call.refresh_from_db()
+    assert call.status == CallStatus.PENDING
+    assert not Decision.objects.exists()
+    assert AuditEntry.objects.filter(call=call).count() == entries + 1
+    entry = last_entry(call)
+    assert (entry.reason_code, entry.person) == (SIGN_IN_WAY_NOT_ALLOWED, decider)
+
+
+def test_a_way_that_the_host_refuses_after_the_lock_gets_the_403(
     settings, call, decider
 ):
     settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = (
@@ -114,3 +151,4 @@ def test_a_way_that_the_host_refuses_after_the_lock_gets_the_403_and_the_entry(
     assert call.status == CallStatus.PENDING
     assert not Decision.objects.exists()
     assert AuditEntry.objects.filter(call=call).count() == entries + 1
+    assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
