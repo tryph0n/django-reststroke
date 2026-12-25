@@ -85,7 +85,7 @@ In a project made with `django-admin startproject`:
    python manage.py migrate
    ```
 
-   The output holds `Applying reststroke.0001_release_schema... OK`. A warning `reststroke.W001` or `reststroke.W002` means that a [requirement](#requirements) is missing.
+   The output holds `Applying reststroke.0001_release_schema... OK`. With a default database that is not PostgreSQL, `migrate` stops with the error `reststroke.E001`. The warning `reststroke.W002` means that `USE_TZ` is `False`. See the [requirements](#requirements).
 
 6. Create a user and start the server:
 
@@ -112,12 +112,10 @@ reststroke needs these versions, and two settings of your project.
 
 - Python 3.12 or later.
 - Django 5.2 (long-term support) or 6.1 (`django>=5.2,!=6.0.*,<6.3` in `pyproject.toml`). Django 6.0 is excluded: its support ends in April 2027 and no CI cell tests it. Django 5.2 runs on Python 3.12 to 3.14, the newest Python that it supports. With Django 6.1, the CI tests Python 3.12 and 3.15.
-- PostgreSQL as the default database. reststroke runs two raw SQL statements that only PostgreSQL accepts in full:
-  - The {term}`arrival` reads the agent with `SELECT ... FOR SHARE`. SQLite rejects `FOR SHARE`, so each call fails there; MySQL 8 accepts it ([MySQL, Locking Reads](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)). A call {term}`above the rights` still fails on MySQL: reststroke locks its {term}`requester` with `select_for_update(no_key=True)`, which Django supports only on PostgreSQL.
-  - `expire_calls` locks the requesters with `= ANY(%s) ... FOR KEY SHARE SKIP LOCKED`, which runs only on PostgreSQL. So `expire_calls` fails on any other database when it finds a call to end. That is a pending call past its {term}`deadline`, or an {term}`open call` of an ended {term}`agent key`.
+- PostgreSQL as the default database.
 - `USE_TZ = True`, the default of Django ([Django, `USE_TZ`](https://docs.djangoproject.com/en/6.1/ref/settings/#use-tz)). With `USE_TZ = False`, a call can fail at its arrival (see the dropdown below).
 
-`manage.py check` warns about both settings, each with what to do: `reststroke.W001` for a default database that is not PostgreSQL, `reststroke.W002` for `USE_TZ = False`. They are warnings: the project still starts. The CI tests run on PostgreSQL, with `USE_TZ = True`.
+`manage.py check` reports both settings, each with what to do: the error `reststroke.E001` for a default database that is not PostgreSQL, which stops the project, and the warning `reststroke.W002` for `USE_TZ = False`, which lets it start. The CI tests run on PostgreSQL, with `USE_TZ = True`.
 
 :::{dropdown} What fails with `USE_TZ = False`
 With `USE_TZ = False`, Django gives naive datetimes. These functions then raise `ValueError`:
