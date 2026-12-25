@@ -108,10 +108,22 @@ API reference <api/index>
 ```{toctree}
 :hidden:
 :caption: Decisions
-:glob:
 
 adr/index
-adr/*
+adr/003-reststroke-storage
+adr/004-gate-interface
+adr/005-actions-and-base-images
+adr/006-decider-screens
+adr/007-gate-sign-in
+adr/008-decision-page-refresh
+```
+
+```{toctree}
+:hidden:
+:caption: Decisions not shipped
+
+adr/001-pause-and-resume
+adr/002-worker-and-orm
 ```
 
 ```{toctree}

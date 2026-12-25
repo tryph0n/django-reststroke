@@ -20,7 +20,7 @@ Leave out the line of a job that you do not need, as the table below says: its r
 
 ## Which jobs to run
 
-The list `reststroke.scheduled_jobs.SCHEDULED_JOBS` holds each command that needs a schedule, so that a scheduler app can create the jobs from it (see [Public API](../reference/public-api.md#python-names)).
+The list `reststroke.scheduled_jobs.SCHEDULED_JOBS` holds each command that needs a schedule, so that a scheduler app can create the jobs from it (see [Public API](../reference/public-api.md#scheduled-jobs)).
 
 | Job | Needed | Advised frequency | Margin |
 | --- | --- | --- | --- |

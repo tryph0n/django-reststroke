@@ -1,9 +1,14 @@
 # ADR-002: Agent runs in the task worker
 
+:::{note}
+Not shipped: the brick mode is not planned. In that mode, reststroke runs the agent in a background task of the Django project, and runs each sensitive action itself through a Pydantic AI adapter.
+
+The empty package `reststroke.contrib.pydantic_ai` was removed on 2026-12-21. The versions on PyPI ship reststroke and its gate ([ADR-003](003-reststroke-storage.md), [ADR-004](004-gate-interface.md)).
+:::
+
 - **Status:** accepted
 - **Date:** 2026-11-15
 - **Issue:** #11 (spike: worker, ORM and versions)
-- **Shipped:** no. This ADR serves the brick mode, in which reststroke runs the agent in a background task of the Django project and runs each sensitive action itself, through a Pydantic AI adapter. The brick mode is not planned, and the empty package `reststroke.contrib.pydantic_ai` was removed on 2026-12-21. The versions on PyPI ship the crossroads and its gate (ADR-003, ADR-004).
 
 ## Context
 
@@ -97,7 +102,7 @@ Sources:
 - asgiref, in the installed 3.13.0: the docstring of `SyncToAsync`, on `thread_sensitive` (the default of `sync_to_async`), in `asgiref/sync.py`.
 - Python, in the CPython 3.13.18 of the spike: `subprocess.run` kills its process on any exception, `SystemExit` included (`subprocess.py`).
 - Pydantic AI: [thread executor](https://pydantic.dev/docs/ai/capabilities/thread-executor/). In the installed 2.68.0: the docstring of `UseThreadExecutor` in `pydantic_ai/capabilities/thread_executor.py`.
-- Docker Compose: [`stop_grace_period`](https://docs.docker.com/reference/compose-file/services/#stop_grace_period).
+- Docker Compose: [`stop_grace_period`](https://docs.docker.com/reference/compose-file/container-spec/#stop_grace_period).
 
 2026-11-30: the demo no longer installs the task backend (`django-tasks-db`), so the spike runs again only after the brick mode installs one.
 
