@@ -1,6 +1,6 @@
 # Rules
 
-This page gives what a {term}`rule` compares, how it reads a number, what the rule admin refuses, and what a {term}`personal rule` holds. [How it works](../explanation/how-it-works.md#rules-and-requester-rights) says how the rules decide a call, and [Add a tool, step 7](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person) gives the steps to write one.
+This page gives what a {term}`rule` compares, how it reads a number, what the rule admin refuses, and what a {term}`personal rule` holds. [How it works](../explanation/how-it-works.md#rules-and-requester-rights) says how the rules decide a call, and [Write and activate rules](../how-to/write-and-activate-rules.md) gives the steps to write one.
 
 ## The comparisons
 
@@ -43,7 +43,7 @@ A rule gives a match, no match, or a rule failure on each call. The table gives 
 | Case | Result |
 |---|---|
 | The rule has no argument name | A match |
-| The call lacks the argument, and the rule is "ask" with a {term}`sensitivity level` above 0 or a {term}`number of approvals` above 1 | A match, so a missing setting holds the call (it fails closed) |
+| The call lacks the argument, and the rule is "ask" with a {term}`sensitivity level` above 0 or a {term}`number of approvals` above 1 | A match, so a missing argument holds the call (it fails closed) |
 | The call lacks the argument, on any other rule | No match |
 | A comparison with bounds gets a value that is not a number | A rule failure |
 | "Is exactly the value" or "ends with" gets a value that is not a text | A rule failure |
@@ -72,7 +72,7 @@ The start date and the end date are days of the time zone of the project (`TIME_
 
 ## The personal rule
 
-A person makes a personal rule with the box "Do not ask me again for this tool", when they accept their {term}`own call`. [Decide calls in the inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again) gives the steps, and the table gives what the rule holds.
+A person makes a personal rule with the box "Do not ask me again for this tool", when they accept their {term}`own call`. [Decide calls in the inbox, step 5](../how-to/decide-calls-in-the-inbox.md#5-do-not-ask-me-again) gives the steps, and the table gives what the rule holds.
 
 | Item | The personal rule |
 |---|---|
@@ -83,4 +83,4 @@ A person makes a personal rule with the box "Do not ask me again for this tool",
 | When the box is offered | The person is the requester within their rights and may decide their own call. The tool does not send data out, and the call needs one approval |
 | A second request | It makes no second rule: it gives back the rule of that person and tool with that text, waiting or in force |
 
-The rules that a writer adds in the admin have no person and cover every requester. Who may remove a personal rule is in [Add a tool, step 7](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person).
+The rules that a writer adds in the admin have no person and cover every requester. Who may remove a personal rule is in [Remove a rule](../how-to/write-and-activate-rules.md#remove-a-rule).

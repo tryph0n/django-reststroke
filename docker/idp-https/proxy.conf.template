@@ -1,6 +1,6 @@
-# The reverse proxy with TLS in front of the gate, as the section "Agents on
-# other machines" of the gate guide sets it. The image fills the two variables
-# in at start. Not set here: the key exchange group, which the run does not check.
+# The reverse proxy with TLS in front of the gate, as the page "Run the gate
+# across machines" of the docs sets it. The image fills the two variables in
+# at start. Not set here: the key exchange group, which the run does not check.
 server {
     listen 127.0.0.1:${GATE_PROXY_PORT} ssl;
     server_name gate.example;

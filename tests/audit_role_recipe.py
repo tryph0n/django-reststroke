@@ -1,14 +1,15 @@
 import re
 from pathlib import Path
 
-PAGE = Path(__file__).parents[1] / "doc" / "how-to" / "host-advice.md"
-HEADING = "### A database role that cannot change the audit\n"
+PAGE = Path(__file__).parents[1] / "doc" / "how-to" / "audit-database-role.md"
+HEADING = "## 1. Create the app role\n"
+END = "\n## Check that it works\n"
 
 
 def sql_blocks() -> list[str]:
-    """Return the SQL blocks of the recipe on the host page: the role, then the grants."""
-    section = PAGE.read_text().split(HEADING)[1].split("\n### ")[0]
-    return re.findall(r"```sql\n(.*?)```", section, re.DOTALL)
+    """Return the SQL blocks of the steps of the recipe page: the role, then the grants."""
+    steps = PAGE.read_text().split(HEADING)[1].split(END)[0]
+    return re.findall(r"```sql\n(.*?)```", steps, re.DOTALL)
 
 
 def grants_block() -> str:

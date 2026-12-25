@@ -54,9 +54,11 @@ getting-started/install
 :caption: How-to: set up
 
 how-to/gate-and-agent
+how-to/gate-on-other-machines
 how-to/sign-in-production
 how-to/person-sign-in-ways
 how-to/add-a-tool
+how-to/write-and-activate-rules
 how-to/langgraph-agent
 ```
 
@@ -72,9 +74,12 @@ how-to/decide-calls-in-the-inbox
 :caption: How-to: run
 
 how-to/host-advice
+how-to/tell-the-persons-who-decide
+how-to/audit-database-role
 how-to/personal-data
 how-to/scheduled-jobs
 how-to/operator-tasks
+how-to/send-the-logs
 ```
 
 ```{toctree}
@@ -92,6 +97,7 @@ explanation/security-model
 reference/settings
 reference/public-api
 reference/gate-interface
+reference/gate-config
 reference/reason-codes
 reference/rules
 reference/glossary

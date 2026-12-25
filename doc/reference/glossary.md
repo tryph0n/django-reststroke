@@ -39,6 +39,9 @@ call id
 come back
   The request of the agent program for the answer to a waiting call: the tool `reststroke-answer` with the handle; see [What comes back](../how-to/gate-and-agent.md#10-read-what-the-agent-gets-back).
 
+comparison
+  How a rule compares one argument of a call: exactly, by its end, or with bounds; see [The comparisons](rules.md#the-comparisons).
+
 content emptying
   The command `empty_content`, which empties the arguments and texts of the finished calls older than the retention; see [Empty the content](../how-to/personal-data.md#empty-the-content-fields).
 
@@ -97,6 +100,12 @@ kind of work
 MCP
   The Model Context Protocol, with which an AI program calls tools. The gate speaks it to the agent and to each tool server; see the [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) and [Gate guide](../how-to/gate-and-agent.md).
 
+notification choice
+  The events for which a person wants a message from the receivers of the host. It is "every event", or a list that can be empty; see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
+
+open call
+  A call that waits, or that a person accepted and the gate did not forward yet. A new agent key, a disabled agent or a requester who leaves the list refuses it for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).
+
 origin reference
   The reference, of 1 to 255 characters, that finds the request again in the AI tool that sent the call; the audit keeps it; see [The arrival](gate-interface.md#the-arrival).
 
@@ -113,13 +122,16 @@ person who decides
   A user whose right to decide on the tool covers the sensitivity level of the call, or a superuser; see [How it works](../explanation/how-it-works.md#human-in-the-loop-approval).
 
 personal rule
-  The rule that a person makes with the box "Do not ask me again for this tool". It accepts their later calls to that tool; see [Inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again).
+  The rule that a person makes with the box "Do not ask me again for this tool". It accepts their later calls to that tool; see [Inbox, step 5](../how-to/decide-calls-in-the-inbox.md#5-do-not-ask-me-again).
 
 prompt injection
   An instruction hidden in a document that makes the agent act, for example send your data out; see [Security model](../explanation/security-model.md#prompt-injection).
 
+proposed rule
+  A rule that the repeated decisions of persons on a tool could support. The inbox shows it and stores it nowhere; see [Write a rule from a proposal](../how-to/write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal).
+
 purge
-  The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/operator-tasks.md#remove-the-old-audit-records).
+  The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/personal-data.md#remove-the-old-audit-records).
 
 reason code
   The short, stable word in an audit entry that says why a call got its status, such as `refused_by_rule`; see [Reason codes](reason-codes.md).
@@ -172,8 +184,11 @@ superuser
 target
   An argument that names a record: the agent gets `target_not_visible` when the requester may not see it; see [Visibility](../how-to/add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record).
 
+team manager
+  A person named for a team in the admin, in "Team managers". They set the notification choice of each member, and see the decision counts of the team while [`RESTSTROKE_DECISION_COUNTS`](settings.md#reststroke_decision_counts) is on; see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
+
 text in force
-  The version of a rule that decides its calls, new at each activation of a waiting text; see [Rule activation](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person).
+  The version of a rule that decides its calls, new at each activation of a waiting text; see [Rule activation](../how-to/write-and-activate-rules.md#3-activate-the-waiting-text).
 
 token
   The access token of the end user, a JWT that the authorization server signs; see [ADR-007](../adr/007-gate-sign-in.md#where-the-token-and-the-key-go).
@@ -200,5 +215,5 @@ two-person activation
   A second person activates each new rule text before it acts, or a superuser activates their own text; see [Two-person activation](../explanation/how-it-works.md#two-person-activation-append-only-audit).
 
 waiting text
-  A new text of a rule, which decides no call until a second person activates it; see [Rule activation](../how-to/add-a-tool.md#7-write-and-activate-the-rules-with-a-second-person).
+  A new text of a rule, which decides no call until a second person activates it; see [Rule activation](../how-to/write-and-activate-rules.md#3-activate-the-waiting-text).
 ```

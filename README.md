@@ -76,15 +76,17 @@ The demo runs in Docker with no model key: a Django project with reststroke, the
 
 ## Quick start
 
-In your Django project:
+In a Django project, with a PostgreSQL database:
 
-1. Install the package: `pip install django-reststroke`. On the machine where the gate runs: `pip install "django-reststroke[gate]"`.
-2. Add `"reststroke"` to `INSTALLED_APPS`.
-3. In the root URL configuration, include the interface of the gate and the inbox: `path("reststroke/", include("reststroke.urls"))` and `path("inbox/", include("reststroke.inbox_urls"))`.
-4. Create the tables: `python manage.py migrate`.
-5. Make the key of the gate with `python manage.py new_gate_key gate.key`, and add the hash that it prints to the setting `RESTSTROKE_GATE_KEY_HASHES`.
+1. Install the package and the PostgreSQL driver: `pip install django-reststroke "psycopg[binary]"`. On the machine where the gate runs: `pip install "django-reststroke[gate]"`.
+2. In the settings, add `"reststroke"` to `INSTALLED_APPS`, a PostgreSQL default database, the template folder, `LOGIN_URL = "login"`, `LOGIN_REDIRECT_URL = "reststroke_inbox:list"` and `LOGOUT_REDIRECT_URL = "login"`.
+3. In the root URL configuration, add a login view named `login`, a logout view named `logout`, `path("reststroke/", include("reststroke.urls"))` and `path("inbox/", include("reststroke.inbox_urls"))`.
+4. Save the sign-in template `templates/registration/login.html`.
+5. Create the tables: `python manage.py migrate`.
+6. Create a user with `python manage.py createsuperuser`, start the server and open `/inbox/`: the sign-in page, then "Calls to decide".
+7. Run `python manage.py expire_calls` every minute ([the cron line](https://django-reststroke.readthedocs.io/en/latest/how-to/scheduled-jobs.html#quick-start-with-cron)).
 
-Then follow [Install in your project](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html) for the other steps, the [cron line of `expire_calls`](https://django-reststroke.readthedocs.io/en/latest/how-to/scheduled-jobs.html) included, and [Run the gate and add an agent](https://django-reststroke.readthedocs.io/en/latest/how-to/gate-and-agent.html).
+The [quick start of the install page](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#quick-start) gives the code of each step. Then follow [Run the gate and add an agent](https://django-reststroke.readthedocs.io/en/latest/how-to/gate-and-agent.html).
 
 ## Links
 

@@ -18,7 +18,7 @@ reststroke ships no sign-in: use one of these libraries, which test their flow a
 | [social-auth-app-django](https://python-social-auth.readthedocs.io/en/latest/configuration/django.html) | many providers | |
 | `django.contrib.auth.middleware.RemoteUserMiddleware` | a login proxy | Read the login proxy in [Limits](#limits) first. |
 
-Set `LOGIN_URL` to the sign-in of the library ([Install, step 3](../getting-started/install.md#3-include-the-urls)).
+Set `LOGIN_URL` to the sign-in of the library ([Install, the sign-in page](../getting-started/install.md#the-sign-in-page)).
 
 ## 2. Keep local emergency accounts
 
@@ -131,7 +131,7 @@ To close these paths:
    LOGOUT_REDIRECT_URL = "account_login"
    ```
 
-2. Keep no `LoginView` route, such as the `login` route of [Install, step 3](../getting-started/install.md#3-include-the-urls). The next step replaces its `logout` route.
+2. Keep no `LoginView` route, such as the `login` route of [Install, step 3](../getting-started/install.md#quick-start). The next step replaces its `logout` route.
 3. In `urls.py`, wrap the login of each `AdminSite` before `admin.site.urls`, and name the sign-out of django-allauth `logout`:
 
    ```python

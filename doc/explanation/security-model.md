@@ -54,7 +54,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
 | Call that a rule accepted | It is {term}`forwarded <forward>` even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
 | Acceptance before a raise | With several approvals, an acceptance given before a raise still counts, until the forward [checks the new level](how-it-works.md#sensitivity-level-who-may-decide). |
-| No new message | A raise of the level of a waiting call sends [no new signal](../how-to/host-advice.md#tell-the-persons-who-decide-when-a-call-waits) `call_waiting`. |
+| No new message | A raise of the level of a waiting call sends [no new signal](../how-to/tell-the-persons-who-decide.md#limits) `call_waiting`. |
 
 **Host.** It chooses the sign and the unit of each bound. No rule reserves own calls above a value: the host reserves all own calls of the tool ({py:class}`~reststroke.models.OwnCallRight`), or asks for more approvals.
 
@@ -139,7 +139,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 **reststroke.** It only groups the stored calls of one agent by that reference. It shows an earlier call in detail only to a person with a right to it.
 
-**Host.** Its agent program gives [one session reference to the whole run](../how-to/langgraph-agent.md#3-send-the-_meta-with-the-fastmcp-client).
+**Host.** Its agent program gives [one session reference to the whole run](../how-to/langgraph-agent.md#4-send-the-_meta-with-the-fastmcp-client).
 
 ### Data that leave reststroke
 
@@ -314,7 +314,7 @@ A broken-into reststroke then cannot change the requester that the tools trust.
 
 **reststroke.** The agent gets `call_changed`, the tool gets nothing, and a WARNING line of the gate names the call.
 
-**Host.** A person sees such a call as accepted, so the host [reads the WARNING lines](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host) `call_changed`.
+**Host.** A person sees such a call as accepted, so the host [reads the WARNING lines](../how-to/send-the-logs.md) `call_changed`.
 
 :::{dropdown} Why the call keeps its status
 The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) before it asks the forward, so reststroke records nothing for a call that this check stops. The call never expires, because only a `pending` call expires.
@@ -334,7 +334,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 ### Scheduled command
 
-**Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#6-expire-the-calls-and-send-the-reminders-every-minute), and a waiting call gets no reminder. The open calls of an ended agent key also stay open to a decision.
+**Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#expire-calls-and-send-reminders-every-minute), and a waiting call gets no reminder. The open calls of an ended agent key also stay open to a decision.
 
 **reststroke.** The deadline still holds, so the gate answers `call_expired`. An accepted call whose agent comes back after the deadline is not forwarded and keeps "accepted", with no signal `call_refused`. So a person sees "accepted" for a call that never ran.
 
@@ -354,7 +354,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** It assumes a sensible and responsible technical team, and protects against the errors of the users and of the agent.
 
-**Host.** On PostgreSQL, it can make the database refuse a change with a [role that cannot change the audit](../how-to/host-advice.md#a-database-role-that-cannot-change-the-audit).
+**Host.** On PostgreSQL, it can make the database refuse a change with a [role that cannot change the audit](../how-to/audit-database-role.md).
 
 ### Users cited by the audit
 
@@ -370,7 +370,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** The gate gives no TLS: a reverse proxy in front of it does.
 
-**Host.** It sets the hybrid key exchange `X25519MLKEM768` in that proxy and [checks the group](../how-to/gate-and-agent.md#agents-on-other-machines).
+**Host.** It sets the hybrid key exchange `X25519MLKEM768` in that proxy and [checks the group](../how-to/gate-on-other-machines.md#check-that-it-works).
 
 ### MCP revisions
 
@@ -386,7 +386,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** It [turns off the telemetry of FastMCP](../adr/004-gate-interface.md#the-forward) in the gate, which would pass the trace context of the agent on.
 
-**Host.** It follows a call through the [logs of the gate](../how-to/gate-and-agent.md#13-send-the-logs-to-a-tool-of-the-host).
+**Host.** It follows a call through the [logs of the gate](../how-to/send-the-logs.md#2-set-the-logs-of-the-gate).
 
 ### A restore of the database
 
@@ -402,7 +402,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **reststroke.** The handles survive the restart: the agent program opens a new connection, and its [handles still work](../how-to/operator-tasks.md#a-restart-of-the-gate).
 
-**Host.** With several instances of a gate, its [routing keeps each session](../how-to/gate-and-agent.md#agents-on-other-machines) on its instance.
+**Host.** With several instances of a gate, its [routing keeps each session](../how-to/gate-on-other-machines.md#5-run-the-gate-with-a-restart-policy) on its instance.
 
 ## Sign-in mode
 
