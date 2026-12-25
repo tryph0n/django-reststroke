@@ -32,6 +32,12 @@ changed since the arrival (``rights.target_version_refusal()``).
 saves a tool learns it before a call is refused (#187). It is stricter than the
 check of a call: ``required`` must be a boolean, and a key that the type does
 not take is a fault, because a misspelt key would otherwise do nothing.
+
+A broken declaration that is stored anyway, for example by a data migration,
+refuses calls with ``unknown_type``. A declaration or an entry that is not a
+mapping refuses each call. Another broken entry refuses each call that sends
+its argument; a call that leaves the argument out is not refused for it when
+the argument is optional.
 """
 
 from collections.abc import Mapping
