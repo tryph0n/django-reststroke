@@ -97,6 +97,9 @@ kind of work
 MCP
   The Model Context Protocol, with which an AI program calls tools. The gate speaks it to the agent and to each tool server; see the [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) and [Gate guide](../how-to/gate-and-agent.md).
 
+open call
+  A call that waits, or that a person accepted and the gate did not forward yet. A new agent key, a disabled agent or a requester who leaves the list refuses it for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).
+
 origin reference
   The reference, of 1 to 255 characters, that finds the request again in the AI tool that sent the call; the audit keeps it; see [The arrival](gate-interface.md#the-arrival).
 

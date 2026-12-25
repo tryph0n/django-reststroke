@@ -32,7 +32,7 @@ The lines of reststroke at the level INFO and above now go to the file.
 
 ## 2. Set the logs of the gate
 
-The gate runs as its own process and never reads `LOGGING`. Add a table `[logging]` to its config file ([step 3 of the gate guide](gate-and-agent.md#3-write-the-config-file-of-the-gate)). It takes the form of `LOGGING`, a dictionary of [`logging.config.dictConfig`](https://docs.python.org/3/library/logging.config.html#dictionary-schema-details), written in TOML:
+The gate runs as its own process and never reads `LOGGING`. Add a table `[logging]` to its config file ([The logging setup](../reference/gate-config.md#the-logging-setup)). It takes the form of `LOGGING`, a dictionary of [`logging.config.dictConfig`](https://docs.python.org/3/library/logging.config.html#dictionary-schema-details), written in TOML:
 
 ```toml
 [logging]
