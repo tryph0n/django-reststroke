@@ -147,7 +147,7 @@ With no rule, the calls to the tool that reststroke does not refuse wait for a p
 2. The person signs in and opens the {term}`inbox` at the prefix of `reststroke.inbox_urls`, for example `/inbox/` ([Install in your project](../getting-started/install.md#quick-start), step 3).
 3. The person opens the call in the list, and accepts or refuses it. The list shows only the calls that the person may decide.
 
-On an {term}`own call`, the accept page can offer the box "Do not ask me again for this tool" ([its conditions](decide-calls-in-the-inbox.md#4-do-not-ask-me-again)).
+On an {term}`own call`, the accept page can offer the box "Do not ask me again for this tool" ([its conditions](decide-calls-in-the-inbox.md#5-do-not-ask-me-again)).
 
 The sign-in of the inbox is set in [The sign-in page](../getting-started/install.md#the-sign-in-page).
 

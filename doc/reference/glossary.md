@@ -119,7 +119,7 @@ person who decides
   A user whose right to decide on the tool covers the sensitivity level of the call, or a superuser; see [How it works](../explanation/how-it-works.md#human-in-the-loop-approval).
 
 personal rule
-  The rule that a person makes with the box "Do not ask me again for this tool". It accepts their later calls to that tool; see [Inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again).
+  The rule that a person makes with the box "Do not ask me again for this tool". It accepts their later calls to that tool; see [Inbox, step 5](../how-to/decide-calls-in-the-inbox.md#5-do-not-ask-me-again).
 
 prompt injection
   An instruction hidden in a document that makes the agent act, for example send your data out; see [Security model](../explanation/security-model.md#prompt-injection).

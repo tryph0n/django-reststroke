@@ -72,7 +72,7 @@ The start date and the end date are days of the time zone of the project (`TIME_
 
 ## The personal rule
 
-A person makes a personal rule with the box "Do not ask me again for this tool", when they accept their {term}`own call`. [Decide calls in the inbox, step 4](../how-to/decide-calls-in-the-inbox.md#4-do-not-ask-me-again) gives the steps, and the table gives what the rule holds.
+A person makes a personal rule with the box "Do not ask me again for this tool", when they accept their {term}`own call`. [Decide calls in the inbox, step 5](../how-to/decide-calls-in-the-inbox.md#5-do-not-ask-me-again) gives the steps, and the table gives what the rule holds.
 
 | Item | The personal rule |
 |---|---|
