@@ -113,5 +113,5 @@ Each kind of page has one layout, with its parts in this order.
 - How-to: The parts of rule 4, in that order.
 - Explanation: A lead, the overview diagram, one section for each question, "See also".
 - Reference: A lead, then tables, one entry for each item with its own anchor. No steps.
-- Decision record: The sections that the records use now: Context, Decision, Reasons, Consequences, Evidence. A long record has a Summary at the top.
+- Decision record: A title that states the decision, a status table (Status, Date, Issue, The facts are on), and an "In short" list. Then Context, and Decision with one H3 for each decision and its "Why" bullets. Then "Options not chosen" as a table, Consequences as bullets, and the Evidence in a dropdown.
 - Project page: A lead, the pipeline diagram, then the sections.
