@@ -103,7 +103,7 @@ No route of the gate sets these texts. Nothing fills them from the definition th
 
 On each `tools/list`, the gate reports the definition of each tool to reststroke ([The tool report](../adr/004-gate-interface.md#the-tool-report)). A new or changed definition makes the tool "to review" ({py:attr}`~reststroke.models.Tool.to_review`). While it is a {term}`tool to review`, no "accept" rule applies to it.
 
-A person who may change the tool (step 4) reviews it with the link "Review the tool" on its admin page ({py:func}`~reststroke.tools.reviews.review_tool`).
+A person who has the right to write rules on the tool reviews it with the link "Review the tool" on its admin page ({py:func}`~reststroke.tools.reviews.review_tool`). That is a member of a group with the {py:class}`~reststroke.models.RuleRight` of the tool (step 6), or an active superuser.
 
 ## 6. Give the rights
 

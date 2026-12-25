@@ -95,7 +95,7 @@ The log shows `gate starting on http://127.0.0.1:8100/mcp in key mode`, with the
 
 A config that the gate cannot use stops it with `gate not started: <error>`. `gate not started: the installed OpenSSL has no AES-GCM-SIV` means that `cryptography` uses an OpenSSL without the cipher of the handles. Install the wheel of `cryptography` from PyPI, which brings its own OpenSSL ([cryptography, Installation](https://cryptography.io/en/latest/installation/)).
 
-:::{important}
+:::{warning}
 At an upgrade, deploy reststroke before the gate. The gate runs an accepted call at the {term}`come back` only when the later answer of reststroke gives the content of the call. With an older reststroke, the agent gets `pending` and the gate logs a WARNING line `code=bad_content` ([ADR-004, Consequences](../adr/004-gate-interface.md#consequences)).
 
 Then update the gate too: an older gate reads the errors of reststroke in the old way ([Errors](../reference/gate-interface.md#errors)).

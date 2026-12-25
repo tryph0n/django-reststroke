@@ -145,7 +145,7 @@ The one MCP revision that the gate speaks to that tool server, whatever the revi
 
 With no key it is `"2025-11-25"`, also for a server that speaks both. Write `"2026-07-28"` for a server that speaks only that revision.
 
-On a 2026-07-28 link, the gate puts the value of each argument that a tool marks with `x-mcp-header` in its HTTP header, from the stored call, on both paths. At the come back it lists the tools first; a list that fails gives the agent `forward_failed`, and the tool server gets no call.
+On a 2026-07-28 link, the gate puts the value of each argument that a tool marks with `x-mcp-header` in its HTTP header. It reads the value from the stored call, on both paths. At the come back it lists the tools first; a list that fails gives the agent `forward_failed`, and the tool server gets no call.
 
 The gate never changes the revision by itself, and does not try the other one after an error. A server can describe a tool differently in each revision, and the tool then becomes a {term}`tool to review`, so a person decides when. Another value stops the gate at start, with `server 'docs': 'mcp_revision' must be one of "2025-11-25" or "2026-07-28"`.
 

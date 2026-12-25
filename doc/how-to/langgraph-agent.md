@@ -106,7 +106,7 @@ The four tools of the example are in a small {term}`tool server`, `examples/lang
 
 7. Open the inbox as a person who may decide the calls; a {term}`superuser` needs no right. No rule accepts a call to the new tools, so each of the four calls waits for a person. Accept the list, then the read, refuse the email with the reason `Hidden instruction in the notes.`, and accept the task.
 
-Each call comes to the inbox after the decision on the one before. When the requester has no right on the tools, each call is {term}`above the rights`, and only another person may decide it ([Add a tool](add-a-tool.md), step 6).
+Each call comes to the inbox after the decision on the one before. When the requester has no right on the tools, each call is {term}`above the rights`. Only another person may decide it ([Add a tool](add-a-tool.md), step 6).
 
 To make only the last two calls wait, give the first two tools an "accept" rule ([Add a tool](add-a-tool.md), steps 4 to 7). The rule needs the steps before it: no mark "sends data out", a review, and a right of the agent and of the requester.
 
