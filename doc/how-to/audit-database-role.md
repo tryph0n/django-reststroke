@@ -98,4 +98,4 @@ PostgreSQL answers `ERROR:  permission denied for table reststroke_auditentry`. 
 ## See also
 
 - [Run the scheduled jobs](scheduled-jobs.md): the commands of step 3 and their schedule.
-- [Personal data](personal-data.md): what the audit keeps.
+- [Personal data and retention](personal-data.md): what the audit keeps, and how long.
