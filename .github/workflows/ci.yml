@@ -214,6 +214,24 @@ jobs:
         if: always()
         run: docker/idp-https/down.sh
 
+  start-without-django:
+    name: Start without Django
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: .github/uv-version.txt
+      # The script removes its processes and its Compose project, also on a
+      # failure, and prints the log of each process when it fails.
+      - name: Run the steps of the page on a copy of the folder
+        run: uv run --no-project python -I scripts/check_minimal_host.py
+
   demo-real:
     name: Demo real mode
     runs-on: ubuntu-latest

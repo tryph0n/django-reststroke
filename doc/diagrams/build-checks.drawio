@@ -41,7 +41,7 @@
           <mxGeometry height="62" width="199" x="309" y="220" as="geometry" />
         </mxCell>
         <mxCell id="f3" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8a8a8a;strokeWidth=1.5;fontSize=20;fontStyle=1;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;" value="CI" vertex="1">
-          <mxGeometry height="400" width="215" x="301" y="302" as="geometry" />
+          <mxGeometry height="448" width="215" x="301" y="302" as="geometry" />
         </mxCell>
         <mxCell id="j1" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Lint and build" vertex="1">
           <mxGeometry height="40" width="199" x="309" y="340" as="geometry" />
@@ -54,6 +54,9 @@
         </mxCell>
         <mxCell id="j4" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Sign-in mode over HTTPS" vertex="1">
           <mxGeometry height="62" width="199" x="309" y="632" as="geometry" />
+        </mxCell>
+        <mxCell id="j5" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#e6effa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=6;spacingRight=6;" value="Start without Django" vertex="1">
+          <mxGeometry height="40" width="199" x="309" y="702" as="geometry" />
         </mxCell>
         <mxCell id="p3" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f6eefa;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="A person merges the pull request" vertex="1">
           <mxGeometry height="90" width="150" x="542" y="76" as="geometry" />
