@@ -25,15 +25,18 @@ Each step has its section:
 
 ## The arrival at the gate
 
-The gate checks each HTTP request of the agent, then each `tools/call`, up to the result of the tool. The checks before the arrival leave no record in reststroke.
+The gate checks each HTTP request of the agent, then each `tools/call`, up to the result of the tool. Before the arrival, reststroke stores no call and writes no audit entry.
 
 ### The checks of each HTTP request
 
 Each HTTP request of the agent first meets these checks, in this order:
 
-1. In {term}`key mode`, the check of the {term}`agent key` by reststroke, which writes no audit entry. A refusal ends the request ([The refusals of the gate in key mode](gate-interface.md#the-refusals-of-the-gate-in-key-mode)). In {term}`sign-in mode`, this check does not run, and the gate checks the {term}`token` ([ADR-007](../adr/007-gate-sign-in.md)).
-2. The revision and the size of the body ([The revisions and the body limit](#the-revisions-and-the-body-limit)).
-3. The entrance: the closed list of methods ([The methods and the capabilities](#the-methods-and-the-capabilities)).
+1. The Host and Origin headers: a refusal ends the request ([`allowed_hosts`](gate-config.md#allowed_hosts)), and the gate asks reststroke nothing.
+2. In {term}`key mode`, the check of the {term}`agent key` by reststroke, which writes no audit entry. A refusal ends the request ([The refusals of the gate in key mode](gate-interface.md#the-refusals-of-the-gate-in-key-mode)).
+3. The revision, and the size of an `initialize` that the gate rewrites ([The revisions and the body limit](#the-revisions-and-the-body-limit)).
+4. In {term}`sign-in mode`, the check of the {term}`token`: a refused token gets HTTP 401 ([ADR-007](../adr/007-gate-sign-in.md)).
+5. The body limit of the MCP library ([The revisions and the body limit](#the-revisions-and-the-body-limit)).
+6. The entrance: the closed list of methods ([The methods and the capabilities](#the-methods-and-the-capabilities)).
 
 ### The checks of a call
 
@@ -51,14 +54,16 @@ The gate checks a `tools/call` in this order. The fields of `_meta` are in [Set 
 | 8 | That requester is the one that the gate sent. | `call_changed`, and a `WARNING` line |
 | 9 | The tool server gives a result ([What a tool server gets](#what-a-tool-server-gets)). | `forward_failed`, and a `WARNING` line |
 
-Steps 1 to 4 send nothing to reststroke, so they leave no record. From step 5, reststroke has stored the call and its audit entries. After step 6, reststroke holds the call as forwarded, so a failure of steps 7 to 9 gives it the {term}`outcome "unknown"` later.
+Steps 1 to 3 send nothing to reststroke. Step 4 may send a tool report and its notice, but no arrival: steps 1 to 4 store no call and write no audit entry.
+
+From step 5, reststroke has stored the call and its audit entries. After step 6, reststroke holds the call as forwarded, so a failure of steps 7 to 9 gives it the {term}`outcome "unknown"` later.
 
 An answer of reststroke that the gate cannot use gives `no_answer` and a `WARNING` line. The error `unknown_requester`, with HTTP 400 or 422, gives "no" with the reason `not_allowed`.
 
 On "pending", the gate seals a handle for the call ([The come back](#the-come-back)). A {term}`deadline` that has passed gives `call_expired`. A call that no handle can hold gives `no_answer` and a `WARNING` line with `code=bad_call`.
 
 :::{dropdown} Where in the code
-- The order of the HTTP checks: `http_middleware()` in `reststroke.gate.agent_key`.
+- The order of the HTTP checks: `host_check_options()` in `reststroke.gate.server`, then `http_middleware()` in `reststroke.gate.agent_key`. In sign-in mode, the token check of `sign_in_provider()` in `reststroke.gate.sign_in` runs after the revision.
 - The checks of a `tools/call`: `GateMiddleware.on_call_tool()` in `reststroke.gate.server`.
 - The handle: `_new_handle()` in `reststroke.gate.server`.
 :::
@@ -67,7 +72,7 @@ On "pending", the gate seals a handle for the call ([The come back](#the-come-ba
 
 {py:func}`~reststroke.calls.arrivals.receive_call` runs these steps in order. Steps 1 to 3 refuse with an error and store nothing ([Errors](gate-interface.md#errors)). Steps 4 to 13 run in one transaction, with one reading of the clock.
 
-Steps 4 to 7 always run, and the code of a later step replaces the code of an earlier one. Steps 8 to 12 run only when no step before refused the call. A refused call is stored with its code, and with no rule and no decision.
+Steps 4 to 7 always run, and the code of a later step replaces the code of an earlier one. Steps 8 to 12 run only when no step before refused the call. A call that steps 4 to 10 refuse is stored with its code, and with no decision and no cited rule.
 
 | Order | Step | Code of a refusal |
 | --- | --- | --- |
@@ -99,7 +104,7 @@ A call that waits sends the signal `call_waiting`, and a refused call sends `cal
 
 ## The come back
 
-The agent comes back with the tool `reststroke-answer` and the handle of its call. The gate runs these checks in order, and none writes an audit entry: the later answer of reststroke only reads ([The later answer](gate-interface.md#the-later-answer)).
+The agent comes back with the tool `reststroke-answer` and the handle of its call. The gate runs these checks in order. Steps 1 to 5 write no audit entry: the later answer of reststroke only reads ([The later answer](gate-interface.md#the-later-answer)).
 
 | Order | Check | When it fails, the agent gets |
 | --- | --- | --- |
@@ -118,7 +123,7 @@ A failure of reststroke at step 5 leaves the call as it was: the agent gets "pen
 
 ## The check of the content
 
-On the later answer "yes", the gate checks the content that reststroke gives against the handle, then asks the forward. The checks run in this order, and none writes an audit entry.
+On the later answer "yes", the gate checks the content that reststroke gives against the handle, then asks the forward. The checks run in this order. Steps 1 to 4 write no audit entry, and step 5 is the forward, which writes the entries of [The forward](#the-forward).
 
 | Order | Check | When it fails, the agent gets | Log line |
 | --- | --- | --- | --- |
@@ -215,7 +220,7 @@ A report outside these limits gets the error `outcome_not_open` ([Errors](gate-i
 The result reaches the agent as the tool server sent it, the same on both paths. These parts pass:
 
 - each content block;
-- the structured content, also a value that is not an object. Toward an agent of 2025-11-25, a value that is not an object goes under `result`;
+- the structured content, also a value that is not an object. Toward an agent of 2025-11-25, it goes under `result` when it or the output schema of the tool is not an object;
 - the error flag;
 - the `_meta`, without the keys of the link and the `serverInfo` of the tool server. The gate adds its own `serverInfo`.
 
@@ -255,7 +260,7 @@ Each tool server is closed when the gate starts. A call to a closed tool server 
 
 If the tool server is still closed, the agent gets `no_answer`, and reststroke gets no arrival. A `WARNING` line says that the tool server is closed.
 
-A call to an open tool server takes no list. The come back does not read whether the tool server is open.
+A call to an open tool server sends no tool report. The come back does not read whether the tool server is open.
 
 ## What the gate serves over MCP
 
@@ -285,7 +290,7 @@ The list of methods is closed ({py:data}`~reststroke.gate.server.PASSED_REQUESTS
 | `tools/call` | It runs the steps of this page. The tool `reststroke-answer` is the come back. |
 | Any other request | Error -32601 (Method not found), with the message "The gate does not pass this request." |
 
-A notification passes the list. The gate drops the key `fastmcp` from the `_meta` of each request, so the agent cannot choose the version of a tool.
+A notification passes the list, but no notification of the agent reaches a tool server. The gate drops the key `fastmcp` from the `_meta` of each request, so the agent cannot choose the version of a tool.
 
 The gate announces only the tools: its `capabilities` is `{"tools": {}}`, at `initialize` and at `server/discover`. It announces no prompts, resources, logging, change notices or MCP Apps extension.
 
@@ -301,3 +306,4 @@ No log message of a tool server reaches the agent, and the gate takes no `loggin
 | --- | --- | --- |
 | `fastmcp.settings.telemetry_mode` | `"off"` | The link to a tool server takes no trace context from a call of the agent. |
 | `dereference_schemas` | `False`, on the gate and on the proxy of each tool server | A definition reaches the agent and the tool report as served, with each `$ref`. |
+| `provider_error_strategy` | `"raise"`, on the proxy of each tool server | A failed list of a tool server raises, so no report goes out and the tool server stays closed. |
