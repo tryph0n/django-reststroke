@@ -104,7 +104,7 @@ Step 13 writes these records, in this order:
 
 - the {term}`session` and the call. A call that waits gets its deadline, its arrival time plus [`RESTSTROKE_DEADLINE_SECONDS`](settings.md#reststroke_deadline_seconds), which the {term}`fingerprint` covers;
 - the decision of the rule, for a call that a rule accepted or refused;
-- the audit entry of the arrival, with the code of the refusal or of the rule;
+- the audit entry of the arrival, with no actor and the code of the refusal or of the rule;
 - one audit entry for each fact of steps 9 and 10, in their order;
 - one audit entry for each {term}`rule in observation` that matched or failed in step 11.
 

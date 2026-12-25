@@ -76,7 +76,7 @@ RESTSTROKE_PERSON_SIGN_IN_CHECK = "myproject.signin.may_sign_in"
 
 The function follows these rules:
 
-- It takes the request and returns `True` when the sign-in opens the pages. Any other result refuses, and so does an error, with the log line [`sign_in_check_failed`](../reference/public-api.md#log-record-fields).
+- It takes the request and returns `True` when the sign-in opens the pages. Any other result refuses, and so does an error, with the log line [`sign_in_check_failed`](../reference/public-api.md#the-codes-of-the-events).
 - It runs at each request of each page of reststroke, the state that a decision page fetches included. A decision asks it again in a savepoint, under the lock of the call. Keep it fast, with no wait on the network.
 - With the recipe of step 6, it runs several times for each page of the admin.
 - When both settings are set, a page needs both to allow it.

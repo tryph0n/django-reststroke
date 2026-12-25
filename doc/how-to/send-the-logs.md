@@ -132,7 +132,7 @@ The command prints `401`. The log tool of the host gets `request refused: restst
 
 ## Limits
 
-- The text of a line can change in a release, except the form of the line of each transition. Alert on the codes and the attributes, which stay ([Log record fields](../reference/public-api.md#log-record-fields)).
+- The text of a line can change in a release, except the form of the [line of each transition](../reference/public-api.md#the-line-of-each-transition). Alert on the codes and the attributes, which stay ([Log record fields](../reference/public-api.md#log-record-fields)).
 - A SIGKILL, or the default action of a signal, ends a process before its queue sends the last lines (steps 3 and 4).
 
 ## See also
