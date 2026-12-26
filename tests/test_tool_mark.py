@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from admin_pages import post_page
 from django.db import DatabaseError
 from django.test import Client
 from django.urls import reverse
@@ -35,7 +36,7 @@ def _post(client, tool, mark, **changes):
     data = tool_form_data(**{"server": tool.server, "name": tool.name, **changes})
     if mark:
         data["sends_data_out"] = "on"
-    return client.post(_url("change", tool.pk), data)
+    return post_page(client, _url("change", tool.pk), data)
 
 
 def test_a_writer_sets_and_removes_the_mark_and_the_audit_records_it(
@@ -223,7 +224,10 @@ def test_a_rule_activated_after_the_page_was_shown_blocks_the_removal(client, ma
 
     rule_in_force(marked)
 
-    assert _post(client, marked, False).status_code == 200
+    response = _post(client, marked, False)
+
+    assert response.status_code == 200
+    assert list(response.context["adminform"].form.errors) == ["sends_data_out"]
     marked.refresh_from_db()
     assert marked.sends_data_out is True
     assert not ToolMarkEntry.objects.exists()

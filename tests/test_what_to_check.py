@@ -1,6 +1,7 @@
 """An administrator writes what to check for a tool or a kind of work."""
 
 import pytest
+from admin_pages import post_page
 from arrival_requests import arrived_call
 from django.urls import reverse
 from requesters import make_known
@@ -113,7 +114,7 @@ def test_a_writer_changes_the_text_of_a_reviewed_tool_and_it_stays_reviewed(clie
     client.force_login(staff("writer", right_on=tool))
     url = reverse("admin:reststroke_tool_change", args=[tool.pk])
 
-    response = client.post(url, tool_form(tool, what_to_check="Check the target"))
+    response = post_page(client, url, tool_form(tool, what_to_check="Check the target"))
 
     assert response.status_code == 302
     tool = Tool.objects.get()
@@ -129,7 +130,7 @@ def test_a_person_with_only_the_model_permission_cannot_change_the_text_of_a_too
     client.force_login(staff("no_right"))
     url = reverse("admin:reststroke_tool_change", args=[tool.pk])
 
-    response = client.post(url, tool_form(tool, what_to_check="Check the target"))
+    response = post_page(client, url, tool_form(tool, what_to_check="Check the target"))
 
     assert response.status_code == 403
     assert Tool.objects.get().what_to_check == ""

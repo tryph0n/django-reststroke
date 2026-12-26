@@ -1,6 +1,7 @@
 """A kind of work: the list of kinds, and the kind of a tool."""
 
 import pytest
+from admin_pages import post_page
 from django.urls import reverse
 from tools import reviewed_tool, staff, tool_form_data
 
@@ -45,7 +46,7 @@ def _filter_block(page):
 
 def _set_kind(client, tool, kind):
     data = tool_form_data(kind=kind.pk if kind else "")
-    return client.post(_tool_url("change", tool.pk), data)
+    return post_page(client, _tool_url("change", tool.pk), data)
 
 
 def test_a_person_with_the_model_permissions_adds_renames_and_deletes_a_kind(client):

@@ -107,6 +107,8 @@ In the admin, under "Agents", add the agent with its name and its purpose, then 
 
 The purpose says what the agent is for. The {term}`person who decides` a call reads it, so the form of a new agent requires it. The optional contact group is the team to ask about the agent; it gives no right.
 
+The page of an agent refuses a save when it is out of date: when another person stopped the agent, changed its lists or its end date after you opened the page, nothing is stored, and the page asks you to open it again. A save never undoes a new key.
+
 ## 6. Make the key of the agent
 
 On the page of the agent, click "Make a new key", then confirm with the button "Make a new key". The page shows the agent key once, because reststroke keeps only its hash: copy it to the config of the agent program.

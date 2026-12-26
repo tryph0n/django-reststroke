@@ -1,4 +1,5 @@
 import pytest
+from admin_pages import post_page
 from django.urls import reverse
 from tools import reviewed_tool, staff, superuser, tool_form_data
 
@@ -15,7 +16,8 @@ def tool():
 
 
 def post(client, tool, number):
-    return client.post(
+    return post_page(
+        client,
         reverse("admin:reststroke_tool_change", args=[tool.pk]),
         tool_form_data(approvals_needed=number),
     )
@@ -31,6 +33,7 @@ def test_the_admin_refuses_a_number_below_one(client, tool):
     response = post(client, tool, "0")
 
     assert response.status_code == 200
+    assert list(response.context["adminform"].form.errors) == ["approvals_needed"]
     assert number_of(tool) == 2
     assert not ToolApprovalsEntry.objects.exists()
 

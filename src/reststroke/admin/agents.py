@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.debug import sensitive_variables
 
 from reststroke.admin.base import (
-    LockedChangeAdmin,
+    FreshPageAdmin,
     OneListChangeAdmin,
     _NamesHoldersAdmin,
     _ReadOnlyAdmin,
@@ -30,7 +30,7 @@ from reststroke.utils.characters import show_hidden
 
 
 @admin.register(Agent)
-class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
+class AgentAdmin(_NamesHoldersAdmin, FreshPageAdmin, OneListChangeAdmin):
     """Adds the agents, disables them, makes their keys and sets their requesters.
 
     The page of a new key shows the key once: reststroke keeps only its hash,
@@ -44,8 +44,11 @@ class AgentAdmin(_NamesHoldersAdmin, LockedChangeAdmin, OneListChangeAdmin):
     the person who acted. A save that finds that a delete removed the
     agent stores nothing and gives the answer of Django for a missing object:
     ``save_agent()`` raises ``Agent.DoesNotExist`` and
-    ``LockedChangeAdmin`` catches it.
+    ``FreshPageAdmin`` catches it. A save from a page that is out of date is
+    refused by the same class, and keeps the key, which the page does not show.
     """
+
+    lock_no_key = False
 
     shown_fields = (
         "name",

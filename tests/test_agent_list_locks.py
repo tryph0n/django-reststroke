@@ -3,6 +3,7 @@
 import threading
 
 import pytest
+from admin_pages import post_page
 from agents import agent_key, make_agent
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -246,7 +247,8 @@ def read_the_list_while_the_page_of_the_agent_is_saved(admin_client, agent, read
     assert first_read.wait(timeout=10)
     requester = named("requester")
     try:
-        response = admin_client.post(
+        response = post_page(
+            admin_client,
             reverse("admin:reststroke_agent_change", args=[agent.pk]),
             {"name": agent.name, "is_active": "on", "requesters": [requester.pk]},
         )

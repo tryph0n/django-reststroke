@@ -1,6 +1,7 @@
 """An agent has a purpose and an optional contact group, both for display."""
 
 import pytest
+from admin_pages import post_page
 from agents import make_agent
 from arrival_requests import arrived_call
 from django.contrib.auth.models import Group
@@ -87,8 +88,8 @@ def test_a_change_of_the_purpose_or_the_contact_leaves_the_open_calls(
     requesters = list(agent.requesters.values_list("pk", flat=True))
     form = {"name": agent.name, "is_active": "on", "requesters": requesters}
 
-    admin_client.post(url, {**form, "purpose": "New text", "contact": group.pk})
-    admin_client.post(url, {**form, "purpose": "Other text", "contact": ""})
+    post_page(admin_client, url, {**form, "purpose": "New text", "contact": group.pk})
+    post_page(admin_client, url, {**form, "purpose": "Other text", "contact": ""})
 
     agent.refresh_from_db()
     call.refresh_from_db()
@@ -100,7 +101,7 @@ def test_the_change_form_disables_an_agent_that_has_no_purpose(admin_client):
     agent = make_agent()
     url = reverse("admin:reststroke_agent_change", args=[agent.pk])
 
-    response = admin_client.post(url, {"name": agent.name})
+    response = post_page(admin_client, url, {"name": agent.name})
 
     assert response.status_code == 302
     agent.refresh_from_db()
