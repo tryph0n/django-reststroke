@@ -1,48 +1,86 @@
 # Send the logs
 
-reststroke ships no log handler, collector or exporter. The {term}`host` chooses its tool, such as a file that a shipper reads, syslog or a collector beside reststroke. It sends the lines of the app and of the {term}`gate` to that tool.
+This page says where the lines of reststroke are with no setup, and how to give each line its date, level and event code. It then goes from a problem to its code. reststroke ships no log handler, collector or exporter: the {term}`host` chooses its tool.
+
+## Where the lines are with no setup
+
+| Process | Where the lines go | What is lost |
+| --- | --- | --- |
+| The {term}`gate` | Standard error, at the level INFO and above. The access lines of uvicorn go to standard output. | Nothing, but no date and no event code: `WARNING:reststroke.gate.agent_key:request refused: no agent key` |
+| The app (Django) | Standard error, for a WARNING or an ERROR, with only its text ([Python with no configuration](https://docs.python.org/3/howto/logging.html#what-happens-if-no-configuration-is-provided)). | The INFO lines, which are the changes of the status of a call. |
+
+With `DEBUG = False`, Django [only emails](https://docs.djangoproject.com/en/6.1/ref/logging/#default-logging-configuration) its errors, such as an HTTP 500, to `ADMINS`. With none, their traceback is lost.
+
+In a container, [the container collects standard output and standard error](https://docs.docker.com/engine/logging/): `docker compose logs <service>`. Under systemd, the journal does: `journalctl -u <unit>`. Steps 1 and 2 give each line its date, level, logger, event code and call number, and step 1 keeps the errors of Django.
 
 ## Before you start
 
 - A Django project with reststroke: [Install in your project](../getting-started/install.md).
 - A gate with its config file: [Run the gate and add an agent](gate-and-agent.md).
-- The handler class that writes to the log tool of the host.
 
 ## 1. Set the logs of the app
 
-Give the loggers of reststroke a handler in the `LOGGING` setting of the Django project. Their names start with `reststroke.`, and [Public API](../reference/public-api.md#logger-names) lists them:
+Give the root logger a handler in the `LOGGING` setting. The lines of reststroke, from the loggers whose names start with `reststroke.` ([Public API](../reference/public-api.md#logger-names)), and the errors of Django (`django.request`) reach it. The handler writes to standard error, which a container collects and which leaves standard output to the result of a command:
 
 ```python
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {
-        "file": {
-            "class": "logging.FileHandler",
-            "filename": "/var/log/reststroke/app.log",
+    "formatters": {
+        "plain": {
+            "datefmt": "%Y-%m-%dT%H:%M:%S%z",
+            "format": "%(asctime)s %(levelname)s %(name)s event=%(reststroke_event)s call=%(reststroke_call_id)s %(message)s",
+            "defaults": {"reststroke_event": "-", "reststroke_call_id": "-"},
         },
     },
-    "loggers": {
-        "reststroke": {"handlers": ["file"], "level": "INFO"},
+    "handlers": {
+        "stderr": {"class": "logging.StreamHandler", "formatter": "plain"},
     },
+    "root": {"handlers": ["stderr"], "level": "INFO"},
 }
 ```
 
-The lines of reststroke at the level INFO and above now go to the file.
+A line now has its date with its offset, its level, its logger, its event code and its call number. A line with no code or no call number, such as one of Django, shows `-`:
+
+```text
+2026-12-26T21:07:14+0000 INFO reststroke.transitions event=call_transition call=3 call 3: accepted -> forwarded, reason=- actor=- rule=- rule_version=-
+```
+
+:::{warning}
+The errors of Django can show request data. Read [Other paths of content](host-advice.md#other-paths-of-content) before you send them to a shared tool.
+:::
 
 ## 2. Set the logs of the gate
 
-The gate runs as its own process and never reads `LOGGING`. Add a table `[logging]` to its config file ([The logging setup](../reference/gate-config.md#the-logging-setup)). It takes the form of `LOGGING`, a dictionary of [`logging.config.dictConfig`](https://docs.python.org/3/library/logging.config.html#dictionary-schema-details), written in TOML:
+The gate runs as its own process and never reads `LOGGING`. Add a table `[logging]` to its config file ([The logging setup](../reference/gate-config.md#the-logging-setup)). It takes the form of `LOGGING`, written in TOML:
 
 ```toml
 [logging]
 version = 1
 
 [logging.formatters.plain]
-format = "%(asctime)s %(name)s %(levelname)s %(message)s"
+datefmt = "%Y-%m-%dT%H:%M:%S%z"
+format = "%(asctime)s %(levelname)s %(name)s event=%(reststroke_event)s call=%(reststroke_call_id)s %(message)s"
+defaults = { reststroke_event = "-", reststroke_call_id = "-" }
 
+[logging.handlers.stderr]
+class = "logging.StreamHandler"
+formatter = "plain"
+
+[logging.root]
+handlers = ["stderr"]
+level = "INFO"
+```
+
+Start the gate again. Its lines, and those of FastMCP and uvicorn, now go to standard error in this format. The access lines of uvicorn leave standard output, and have no call number. The root logger is enough: the loggers `reststroke.gate.*`, `fastmcp` and `uvicorn` reach it. [The logging setup](../reference/gate-config.md#the-logging-setup) gives the rules to route one of them apart, and the errors that stop the gate.
+
+## 3. Optional: write to a file
+
+Use a file when no tool collects the output. In the gate, add this handler and name it in `[logging.root]` in place of `stderr`:
+
+```toml
 [logging.handlers.file]
-class = "logging.FileHandler"
+class = "logging.handlers.WatchedFileHandler"
 filename = "/var/log/reststroke/gate.log"
 formatter = "plain"
 
@@ -51,13 +89,13 @@ handlers = ["file"]
 level = "INFO"
 ```
 
-Start the gate again. Its lines, and those of FastMCP and uvicorn, the libraries that run the gate, now go to the file.
+In `LOGGING`, the same keys go in a dictionary, with `"filename": "/var/log/reststroke/app.log"`. A file has three limits:
 
-A setup that gives handlers to the root logger only is enough. The lines of the gate (`reststroke.gate.*`), of FastMCP (`fastmcp`) and of uvicorn (`uvicorn`, `uvicorn.access`) reach them.
+- Its folder must exist: without it, neither Django nor the gate starts (`gate not started: logging: Unable to configure handler`).
+- After a rotation that renames the file, `FileHandler` still writes to the old one. [`WatchedFileHandler`](https://docs.python.org/3/library/logging.handlers.html#watchedfilehandler) opens the new one.
+- Several workers or jobs cannot share one file: [*"logging to a single file from multiple processes is not supported"*](https://docs.python.org/3/howto/logging-cookbook.html#logging-to-a-single-file-from-multiple-processes). Give each its own file, or write to standard error.
 
-A setup may also name `fastmcp` or one of the `uvicorn` loggers to route it apart. The rules of the table, and the errors that stop the gate, are in [The logging setup](../reference/gate-config.md#the-logging-setup).
-
-## 3. Optional: put a queue in front of a network handler
+## 4. Optional: put a queue in front of a network handler
 
 A handler that sends over the network blocks the process while the network is slow, and the gate answers requests in the same process. A `logging.handlers.QueueHandler` takes the line at once, and its listener sends it from another thread ([Python, `QueueHandler`](https://docs.python.org/3/library/logging.handlers.html#queuehandler)). Give the root logger the queue handler, and put the handler that sends only in its `handlers` list:
 
@@ -79,9 +117,7 @@ level = "INFO"
 
 The gate starts the listener; the `handlers` key of a `QueueHandler` needs Python 3.12. At a stop by SIGTERM or Ctrl+C, the gate sends the lines still in the queue before it ends.
 
-## 4. Optional: put a queue in the app too
-
-The `LOGGING` setting takes the same queue handler, but `dictConfig` makes its listener and does not start it. Start the listener in code that runs after Django sets up the logging, such as the `ready()` method of an app of the project. Stop it at exit, so that the last lines are sent:
+The `LOGGING` setting of the app takes the same handler, but `dictConfig` makes its listener and does not start it. Start the listener in code that runs after Django sets up the logging, such as the `ready()` method of an app of the project. Stop it at exit, so that the last lines are sent:
 
 ```python
 import atexit
@@ -96,29 +132,66 @@ The `atexit` stop sends the lines only when the process ends through Python. An 
 
 ## 5. Optional: add the code of the event to each line
 
-Each line of reststroke and of the gate gives the code of its kind of event in the attribute `reststroke_event` of its log record. To filter or alert on it, add it to the format, with a default for the lines of uvicorn and FastMCP, which carry no code:
+Each line of reststroke and of the gate gives the code of its kind of event in the attribute `reststroke_event` of its log record. The format of steps 1 and 2 prints it, with a default for the lines of Django, uvicorn and FastMCP, which carry no code. For a format of your own, add `%(reststroke_event)s` and the key `defaults`, as in the example.
 
-```toml
-[logging.formatters.plain]
-format = "%(asctime)s %(name)s %(reststroke_event)s %(levelname)s %(message)s"
-defaults = { reststroke_event = "-" }
+A log tool that reads JSON needs every attribute (`reststroke_call_id`, `reststroke_stable_id`, `reststroke_http_status`, and the others of [Public API](../reference/public-api.md#log-record-fields)). This formatter uses the standard library only. Save it as `jsonlog.py` in the folder of the project and of the gate config, which Python finds first:
+
+```python
+import json
+import logging
+
+
+class JsonFormatter(logging.Formatter):
+    """Write each log record as one line of JSON."""
+
+    def format(self, record):
+        line = {
+            "time": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        for name, value in vars(record).items():
+            if name.startswith("reststroke_"):
+                line[name] = value
+        if record.exc_info:
+            line["traceback"] = self.formatException(record.exc_info)
+        return json.dumps(line)
 ```
 
-Each line of the gate now names its event, or `-` for a line of a library. The same format and default go in a formatter of `LOGGING`. [Public API](../reference/public-api.md#log-record-fields) lists the codes and the other attributes, such as `reststroke_call_id`.
+Name it in place of the format: `"formatters": {"json": {"()": "jsonlog.JsonFormatter"}}` in `LOGGING`, and `[logging.formatters.json]` with `"()" = "jsonlog.JsonFormatter"` in the gate. Set the `formatter` of the handler to `json`. The formatter leaves out the other attributes, because `django.request` adds the request object, which JSON cannot hold.
 
-## 6. Alert on a refused agent key
+## Find the code of a problem
 
-A key that no agent has, or no key at all, writes one of these lines at the level WARNING. The first three come only in {term}`key mode`, where the gate checks the key of each HTTP request:
+The text of a line can change in a release; its code stays. Search the output for `event=<code>`, or for the field `reststroke_event`. [Public API](../reference/public-api.md#the-codes-of-the-events) gives each code with its attributes.
 
-| Line | Process | When |
+| Problem | Codes, for example | What to do |
 | --- | --- | --- |
-| `request refused: no agent key` | gate | An HTTP request to the gate has no {term}`agent key` in its header. |
-| `request refused: reststroke refused the agent key` | gate | reststroke finds no agent for the key in the header. |
-| `agent check refused: no agent has the key` | reststroke | The same request, on the side of reststroke. |
-| `arrival refused: no agent has the key of the call` | reststroke | In either mode, no agent has the key in the `_meta` of the call. |
-| `arrival refused: the call has no agent key` | reststroke | An {term}`arrival` reaches reststroke with no agent key. The gate refuses such a call itself, with `missing_field`, so the line comes from another client. |
+| The agent gets 401 | `key_missing`, `key_refused`, `agent_check_no_agent`; in sign-in mode `keys_fetch_failed` | [Make the key of the agent](gate-and-agent.md#6-make-the-key-of-the-agent); for the keys, [How the gate trusts a private authority](sign-in-production.md#how-the-gate-trusts-a-private-authority) |
+| The agent gets 503 | `key_no_answer`, `no_usable_answer` | [Django is down](operator-tasks.md#django-is-down) |
+| The calls of a tool do not arrive | `tool_list_failed`, `tool_server_closed` | [Check that the gate works](gate-and-agent.md#check-that-it-works) |
+| An accepted call did not run, or has no outcome | `call_changed`, `forward_failed`, `outcome_not_stored` | [A changed call stays accepted](../explanation/security-model.md#a-changed-call-stays-accepted); [A crash while a call is forwarded](operator-tasks.md#a-crash-while-a-call-is-forwarded) |
+| No reminder comes | `reminder_pass_failed` | [`expire_calls`](scheduled-jobs.md#expire_calls) |
 
-Each line names the attempt and never the key ([ADR-004, "The identity of the agent"](../adr/004-gate-interface.md#the-identity-of-the-agent)).
+An alert uses the codes, not the level: FastMCP writes an ERROR `Error calling tool` for each call that starts to wait.
+
+## Follow one call
+
+Take the number of the call in the inbox, here 3. Each command runs where the logs are kept; give the file or the command of your tool.
+
+1. The lines of the app and of the gate that name the call. A line with no call number, such as an access line of uvicorn, is found by its time, next to a line with the number. The offset in the date tells the clock of each process:
+
+   ```sh
+   grep -hw 'call=3' app.log gate.log
+   ```
+
+2. The lines of the tool server, by the {term}`stable identifier` of the call. The tool gets it in the `_meta` key `io.github.tryph0n.reststroke/stable_id`; read it in the project:
+
+   ```sh
+   python manage.py shell -c "from reststroke.models import Call; print(Call.objects.get(pk=3).stable_id)"
+   ```
+
+3. The {term}`audit entries <audit entry>`: open the call in the admin, under "Calls" (its title is `<tool> #3`), and read "Audit entries". No log line gives a refused decision, a fact or the outcome: only the audit does.
 
 ## Check that it works
 
@@ -128,15 +201,16 @@ With the gate in key mode, send it a request with a key that no agent has:
 curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer no-such-key" http://127.0.0.1:8100/mcp
 ```
 
-The command prints `401`. The log tool of the host gets `request refused: reststroke refused the agent key` from the gate. It gets `agent check refused: no agent has the key` from the app.
+The command prints `401`. The gate writes a line with `event=key_refused` and the app one with `event=agent_check_no_agent`. To check the errors of Django, open a URL that raises an error with `DEBUG = False`: its traceback is in the output of the app.
 
 ## Limits
 
 - The text of a line can change in a release, except the form of the [line of each transition](../reference/public-api.md#the-line-of-each-transition). Alert on the codes and the attributes, which stay ([Log record fields](../reference/public-api.md#log-record-fields)).
-- A SIGKILL, or the default action of a signal, ends a process before its queue sends the last lines (steps 3 and 4).
+- A SIGKILL, or the default action of a signal, ends a process before its queue sends the last lines (step 4).
 
 ## See also
 
 - [The logging setup](../reference/gate-config.md#the-logging-setup): the rules of the table `[logging]` of the gate.
-- [Public API](../reference/public-api.md#logger-names): the logger names, and the fields of each log record.
+- [Public API](../reference/public-api.md#logger-names): the logger names, the codes and the fields of each log record.
+- [Operator tasks](operator-tasks.md): what to do for each incident.
 - [Run the scheduled jobs](scheduled-jobs.md): the output line of each job to keep.

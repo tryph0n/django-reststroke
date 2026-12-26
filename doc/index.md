@@ -17,6 +17,7 @@ For the team that installs and runs reststroke, and the developer who connects a
 
 - {doc}`getting-started/install`
 - {doc}`how-to/gate-and-agent`
+- {doc}`how-to/send-the-logs`
 - {doc}`explanation/how-it-works`
 - {doc}`reference/settings`
 :::
