@@ -316,12 +316,12 @@ The helper of an agent program is in `reststroke.gate.agent_side`. It needs the 
 
 | Name | Use |
 | --- | --- |
-| {py:func}`~reststroke.gate.agent_side.send_call` | Sends one call with its `_meta` and returns its final answer, waiting for a person when the call waits. It never repeats the first send: an error of that send is raised, whatever the HTTP status. |
+| {py:func}`~reststroke.gate.agent_side.send_call` | Sends one call with its `_meta` and returns its final answer, waiting for a person when the call waits. It never repeats the first send: an error of that send is raised, whatever the HTTP status. A result that arrived reaches the program: it is not checked against the output schema of the tool, and the client asks for no second list of tools after it. |
 | {py:func}`~reststroke.gate.agent_side.wait_for_decision` | Comes back to a call that waits, with its handle, until the answer is final, the deadline passes or the wait limit passes. It asks again after a lost connection and on the HTTP statuses 502, 503 and 504. Any other status ends the wait with an error. |
-| {py:func}`~reststroke.gate.agent_side.pending_body` | Returns the body of a result that says a person has not decided yet (the handle and the deadline), or `None` for any other result, a tool error with a text that is not JSON included. |
+| {py:func}`~reststroke.gate.agent_side.pending_body` | Returns the body of a result (the MCP result of `GateConnection.call_tool`, or the result of a FastMCP client) that says a person has not decided yet (the handle and the deadline), or `None` for any other result, a tool error with a text that is not JSON included. |
 | {py:func}`~reststroke.gate.agent_side.pending_text_body` | The same for the text of a tool error, for a framework that gives the error as an exception: the body, or `None` for any other text. |
 | {py:class}`~reststroke.gate.agent_side.GateAnswer` | The final answer: `text`, `is_error` and `waited`. |
-| {py:class}`~reststroke.gate.agent_side.GateConnection` | A FastMCP client on one transport, opened again after a lost connection. |
+| {py:class}`~reststroke.gate.agent_side.GateConnection` | A FastMCP client on one transport, opened again after a lost connection. It lists the tools once, before its first call, so the gate has the schema of the tools. `call_tool` returns the MCP result as it came, with no `.data`. |
 | {py:class}`~reststroke.gate.agent_side.GateAway` | The error of an HTTP status 502, 503 or 504, from the gate or a proxy in front of it: an `MCPError` with the code and the message of the MCP client. |
 | {py:func}`~reststroke.gate.agent_side.is_lost` | Tells a lost connection from a refusal of the gate. `GateAway` is not a lost connection: the gate or a proxy answered. |
 | {py:func}`~reststroke.gate.agent_side.poll_interval_value` and {py:func}`~reststroke.gate.agent_side.wait_limit_value` | Check a poll interval (above 0, at most 60 seconds) and a wait limit (above 0, at most one day), and raise `ValueError` outside. |
