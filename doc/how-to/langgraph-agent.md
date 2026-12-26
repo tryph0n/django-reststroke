@@ -201,7 +201,7 @@ The wait ends at the first of these:
 | `--wait-limit` seconds pass | `{"answer": "pending", "stopped": "wait_limit", "handle": "..."}` |
 | The gate says nothing for 300 seconds while it runs the call, and the wait limit and the deadline have not passed | The tool error `{"answer": "no", "error": "may_have_run", "next": "..."}`, which says that the call may have run |
 
-In the last two cases, the run goes on: there is no `GraphRecursionError`, because a wait is one step of the graph. Outside the ranges of step 2, `run_agent` raises `ValueError` for `poll_interval` and `wait_limit`, and the command line refuses the options.
+In the last three cases, the run goes on: there is no `GraphRecursionError`, because a wait is one step of the graph. Outside the ranges of step 2, `run_agent` raises `ValueError` for `poll_interval` and `wait_limit`, and the command line refuses the options.
 
 ### A lost connection
 
@@ -218,9 +218,15 @@ The gate does not answer: asking again with the same handle
 
 The next poll asks with the same handle. After a lost connection, `GateConnection` opens a new one on the same transport. The call is not sent again: the handle names it, so a restart of the gate loses neither the call nor its decision. The poll interval, the wait limit and the deadline stay the same.
 
-Any other HTTP status, such as 401, 403 or 500, ends the wait at once with an error.
+Any other HTTP status, such as 401, 403 or 500, ends the wait at once with an error. When the answer of an earlier poll was lost, this error does not say that the call did not run: a person has to check in the tool before the call is sent again.
 
 A gate that says nothing does not hold the wait. A poll gives up after 300 seconds without a byte (while a tool runs, the gate sends a ping each 15 seconds, so a tool that takes longer is not cut as long as the pings come). When the gate sent nothing before its answer started, the next poll asks again, as after a lost connection. When it went silent after it took the call, the wait ends with the tool error `{"answer": "no", "error": "may_have_run", "next": "..."}`: the call may have run, and a person has to check in the tool before the call is sent again. After the wait limit or the deadline, the wait ends with the `stopped` answer and the handle instead. The first send, on the same silence, raises a lost connection.
+
+What the limits bound:
+
+- The wait limit and the deadline bound the time between two polls, not a poll that runs the tool. A tool that takes longer and keeps sending its pings gives its result. Only [`tool_time_limit`](../reference/gate-config.md#tool_time_limit), at the gate, bounds such a tool.
+- A long tool looks silent, and is cut, when a proxy holds back the pings (keep `proxy_buffering off`, see [Run the gate across machines](gate-on-other-machines.md)) or when the HTTP client has a read limit under 15 seconds.
+- When the wait limit or the deadline passes during a silence, the `stopped` answer does not say that the call may have run. A new wait with the handle says it before the deadline (`may_have_run`); after the deadline it gets `call_expired`, which does not say it either.
 
 A proxy can answer 502 or 504 after the gate ran the tool. The next poll then gets `no` with an empty reason from the gate. The wait does not give it to the model, because a model reads it as a refusal: it gives the same `may_have_run` error ([The handle](../reference/gate-behaviour.md#the-handle)).
 
