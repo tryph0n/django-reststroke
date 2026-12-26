@@ -19,3 +19,16 @@ Each record gives one decision, with its context, its reasons and its consequenc
 | --- | --- | --- |
 | [ADR-001](001-pause-and-resume.md) | Pause and resume of sensitive tool calls | 2026-11-15 |
 | [ADR-002](002-worker-and-orm.md) | Agent runs in the task worker | 2026-11-15 |
+
+```{toctree}
+:hidden:
+
+003-reststroke-storage
+004-gate-interface
+005-actions-and-base-images
+006-decider-screens
+007-gate-sign-in
+008-decision-page-refresh
+001-pause-and-resume
+002-worker-and-orm
+```

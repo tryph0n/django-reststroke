@@ -315,19 +315,19 @@ A server that is down, that refuses the tool key or that redirects gives the sam
 
 ## The labels in French
 
-The admin and the inbox show these labels in French when the language of the person is French:
+The admin and the inbox show these labels in French when the language of the person is French ([how to get the screens in French](../getting-started/install.md#the-screens-in-french)):
 
-| English | French |
-| --- | --- |
-| Agents | Agents |
-| Purpose | Rôle |
-| Contact group | Groupe de contact |
-| Make a new key | Créer une nouvelle clé |
-| Key end date | Date de fin de la clé |
-| Requesters | Demandeurs |
-| Requester groups | Groupes de demandeurs |
-| Active | Actif |
-| Can stop an agent from the inbox | Peut arrêter un agent depuis la boîte de réception |
-| Stop the agent | Arrêter l’agent |
-| Message of the requester, sent by the agent | Message du demandeur, transmis par l’agent |
-| Not verified | Non vérifié |
+```{french-labels}
+Agents
+Purpose
+Contact group
+Make a new key
+Key end date
+Requesters
+Requester groups
+Active :: active
+Can stop an agent from the inbox
+Stop the agent
+Message of the requester, sent by the agent
+Not verified
+```

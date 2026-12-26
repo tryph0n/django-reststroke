@@ -656,6 +656,7 @@ dev = [
     { name = "zizmor" },
 ]
 docs = [
+    { name = "babel" },
     { name = "furo" },
     { name = "myst-parser" },
     { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
@@ -717,6 +718,7 @@ dev = [
     { name = "zizmor", specifier = ">=1.32.0" },
 ]
 docs = [
+    { name = "babel", specifier = ">=2.17" },
     { name = "furo", specifier = ">=2025.9" },
     { name = "myst-parser", specifier = ">=4.0" },
     { name = "sphinx", specifier = ">=8.2" },

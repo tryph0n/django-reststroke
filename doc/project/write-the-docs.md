@@ -6,6 +6,18 @@ The rules follow one fact: most readers scan. They look for the step or the valu
 
 The build fails on a broken link inside the site or a missing glossary term. The [developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md) gives its command.
 
+## The three parts
+
+The menu has three parts, one for each reader. Put a new page in the part of its reader, and name the part at the start of its caption.
+
+| Part | Reader | Pages |
+| --- | --- | --- |
+| Use | The persons who decide calls, or see calls in their name | The page of the inbox |
+| Install and connect | The team that installs and runs reststroke, and the developer who connects an agent | Getting started, how-to, explanation, reference, the changelog and the security policy |
+| Contribute | The maintainers of the code | How it is built, the map of the code, the guide to add a rule type, this page and the decision records |
+
+A part is a part of the menu, not a folder: no page changes its address, because the README, PyPI and the code of the gate link to it.
+
 ## The rules
 
 Each rule gives its reason after it. Cite a rule by its number.
@@ -52,14 +64,14 @@ Each rule gives its reason after it. Cite a rule by its number.
     - at most one small left-to-right flow on a how-to page, when the task crosses two or more machines or persons;
     - one landscape overview at the top of an explanation page;
     - none on a reference page (tables instead);
-    - one pipeline diagram at the top of a project page;
+    - on a project page, optionally one pipeline diagram at the top (a list such as the map of the code has none);
     - in a decision record, only for a decision about a flow.
 
     All stay draw.io. A tall diagram fills more than one screen.
 17. The text names the product "reststroke", on every page and in the README, and no other name. The reader meets one name, the name of the package.
 18. A page, a docstring and a comment cite no issue, pull request or ticket number, and no link to one of this repository. A number tells the reader nothing, and git and the tracker hold the history. Only the changelog keeps its links to the pull requests. A test checks it.
 19. A Python role uses the short form (`` {py:class}`~reststroke.models.CallRight` ``), with at most one role for each fact. The full dotted path makes long lines, and the link stays.
-20. The text gives the English label of a button or a field. When the French label helps, it goes in one table at the end of the page. A label in brackets doubles the length of each sentence.
+20. The text gives the English label of a button or a field. When the French label helps, it goes in one table at the end of the page, written with the directive `french-labels` of `doc/conf.py`: one English label on each line, as the catalog `src/reststroke/locale/fr/LC_MESSAGES/django.po` has it, and the build writes the French text from the catalog. To add a label, add its line; the build fails and names a label that the catalog lacks, or that has two French texts. A line `label :: context` picks one of two, by its context or by its msgid. Write a variable as the catalog does (`%(status)s`); it shows as `...`. The first letter may be a capital. A label in brackets doubles the length of each sentence.
 
 ## The forms, as the reader sees them
 
@@ -114,4 +126,4 @@ Each kind of page has one layout, with its parts in this order.
 - Explanation: A lead, the overview diagram, one section for each question, "See also".
 - Reference: A lead, then tables, one entry for each item with its own anchor. No steps.
 - Decision record: A title that states the decision, a status table (Status, Date, The facts are on), and an "In short" list. Then Context, and Decision with one H3 for each decision and its "Why" bullets. Then "Options not chosen" as a table, Consequences as bullets, and the Evidence in a dropdown.
-- Project page: A lead, the pipeline diagram, then the sections.
+- Project page: A lead, the pipeline diagram (optional), then the sections.
