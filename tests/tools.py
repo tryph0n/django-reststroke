@@ -2,6 +2,7 @@
 
 import json
 
+from admin_pages import post_page
 from agents import agent_key, make_agent
 from declarations import OPEN
 from django.contrib.auth import get_user_model
@@ -39,7 +40,7 @@ def change_in_admin(client, tool, declaration, mark):
     if mark:
         data["sends_data_out"] = "on"
     url = reverse("admin:reststroke_tool_change", args=[tool.pk])
-    return client.post(url, data)
+    return post_page(client, url, data)
 
 
 RULE_PERMISSIONS = ("add_rule", "change_rule", "delete_rule", "view_rule")

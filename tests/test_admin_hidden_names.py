@@ -4,6 +4,7 @@ import re
 from itertools import chain
 
 import pytest
+from admin_pages import post_page
 from django.contrib import admin
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.models import Group, Permission
@@ -265,7 +266,8 @@ def test_a_save_and_a_delete_leave_the_visible_form_in_the_message_and_the_log(
     rows = named_rows("a\u202eb")
     agent = rows[Agent]
     url = reverse("admin:reststroke_agent_change", args=[agent.pk])
-    response = admin_client.post(
+    response = post_page(
+        admin_client,
         url,
         {"name": agent.name, "purpose": "x", "contact": "", "is_active": "on"},
         follow=True,

@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+from admin_pages import post_page
 from agents import agent_key, make_agent
 from arrival_requests import (
     arrival_body,
@@ -202,11 +203,11 @@ def test_an_administrator_sets_and_unsets_the_list_in_the_admin(
     }
 
     assert post_arrival().json()["reason"] == "not_allowed"
-    admin_client.post(url, full)
+    post_page(admin_client, url, full)
     assert list(Agent.objects.get().requesters.all()) == [requester]
     assert list(Agent.objects.get().requester_groups.all()) == [group]
     assert post_arrival(origin_reference="origin-2").json()["answer"] == "yes"
-    admin_client.post(url, {"name": agent.name, "is_active": "on"})
+    post_page(admin_client, url, {"name": agent.name, "is_active": "on"})
     assert not Agent.objects.get().requesters.exists()
     assert not Agent.objects.get().requester_groups.exists()
     assert post_arrival(origin_reference="origin-3").json()["reason"] == "not_allowed"
@@ -246,7 +247,8 @@ def leave_the_list_as_person(agent, requester, listed, admin_client):
 
 
 def leave_the_list_in_the_admin(agent, requester, listed, admin_client):
-    admin_client.post(
+    post_page(
+        admin_client,
         reverse("admin:reststroke_agent_change", args=[agent.pk]),
         {
             "name": agent.name,
@@ -424,7 +426,8 @@ def from_person_to_group_on_the_agent_page(agent, requester, listed, admin_clien
     agent.requester_groups.clear()
     requester.groups.add(listed)
     yield
-    response = admin_client.post(
+    response = post_page(
+        admin_client,
         reverse("admin:reststroke_agent_change", args=[agent.pk]),
         {"name": agent.name, "is_active": "on", "requester_groups": [listed.pk]},
     )

@@ -4,6 +4,7 @@ import re
 from types import SimpleNamespace
 
 import pytest
+from admin_pages import page_fingerprint
 from django.apps import apps
 from django.contrib import admin
 from django.contrib.auth import BACKEND_SESSION_KEY
@@ -177,7 +178,12 @@ WRITES = {
     ),
     "changes an object": (
         lambda w: reverse("admin:reststroke_tool_change", args=[w.tool.pk]),
-        lambda w: tool_form_data(approvals_needed=2),
+        lambda w: {
+            **tool_form_data(approvals_needed=2),
+            "page_fingerprint": page_fingerprint(
+                w.allowed, reverse("admin:reststroke_tool_change", args=[w.tool.pk])
+            ),
+        },
         lambda w: Tool.objects.get(pk=w.tool.pk).approvals_needed,
     ),
     "deletes an object": (
