@@ -77,7 +77,7 @@ def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str
     if not (citation.isascii() and citation.isdecimal()):
         return ""
     rule = Rule.objects.filter(pk=int(citation)).first()
-    if rule is None or not admin_site._registry[Rule].has_view_permission(
+    if rule is None or not admin_site.get_model_admin(Rule).has_view_permission(
         request, rule
     ):
         return ""
@@ -93,7 +93,7 @@ def _version_url(
     is gone (the purge removed it) or when the person may not view rule
     versions: reading earlier texts of a rule is a right of its own.
     """
-    if not admin_site._registry[RuleVersion].has_view_permission(request):
+    if not admin_site.get_model_admin(RuleVersion).has_view_permission(request):
         return ""
     version = RuleVersion.objects.filter(rule=citation, number=number).first()
     if version is None:
