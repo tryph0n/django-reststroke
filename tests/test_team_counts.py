@@ -147,6 +147,14 @@ def test_only_the_decisions_of_the_period_by_a_person_count_with_the_bounds_in_t
         assert rows_of(boss) == [("ann", 2, 0)]
 
 
+def test_a_period_of_several_days_includes_both_days(boss, team, call):
+    ann = person("ann", groups=[team])
+    for day in (9, 10, 11, 12):
+        decide_at(ann, call, paris(2026, 3, day, 12))
+
+    assert rows_of(boss, first="2026-03-10", last="2026-03-11") == [("ann", 2, 0)]
+
+
 @pytest.mark.parametrize(
     "period",
     [

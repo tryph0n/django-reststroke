@@ -82,6 +82,7 @@ def activation_page(rule, user):
         ),
         pytest.param([0, 1], {**ASK_2, "end_date": -1}, False, id="ended"),
         pytest.param([0, 1], {**ASK_2, "end_date": 0}, True, id="last-day-today"),
+        pytest.param([0, 1], {**ASK_2, "start_date": 1}, True, id="starts-later"),
     ],
 )
 def test_the_activation_page_says_when_no_right_covers_the_level_of_the_text(
