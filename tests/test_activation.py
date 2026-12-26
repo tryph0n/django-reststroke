@@ -769,15 +769,7 @@ def test_the_rule_list_shows_the_text_in_force_and_waits_with_empty_cells(tool, 
     assert page.count('<td class="field-in_force_mode">-</td>') == 1
 
 
-@pytest.mark.parametrize(
-    ("query", "shown", "hidden"),
-    [
-        ("in_force__effect__exact=refuse", "needle-refuse", "needle-observe"),
-    ],
-)
-def test_the_rule_list_filters_by_the_effect_in_force(
-    tool, writer, query, shown, hidden
-):
+def test_the_rule_list_filters_by_the_effect_in_force(tool, writer):
     rule_in_force(tool, REFUSE, argument="query", value="needle-refuse")
     rule_in_force(
         tool,
@@ -788,10 +780,11 @@ def test_the_rule_list_filters_by_the_effect_in_force(
     )
     waiting_rule(tool, writer, REFUSE, argument="query", value="needle-waiting")
 
-    page = login(writer).get(f"{admin_url('changelist')}?{query}").content.decode()
+    url = f"{admin_url('changelist')}?in_force__effect__exact=refuse"
+    page = login(writer).get(url).content.decode()
 
-    assert shown in page
-    assert hidden not in page
+    assert "needle-refuse" in page
+    assert "needle-observe" not in page
     assert "needle-waiting" not in page
 
 
@@ -840,3 +833,28 @@ def test_the_change_page_shows_an_empty_value_in_force_as_a_dash_and_a_date_in_f
         dated_page,
         re.DOTALL,
     )
+
+
+@pytest.mark.parametrize(
+    ("budget", "saved"),
+    [("2147483647", True), ("2147483648", False)],
+    ids=["the integer limit", "past the integer limit"],
+)
+def test_a_waiting_daily_budget_is_saved_up_to_the_integer_limit(
+    tool, writer, budget, saved
+):
+    login(writer).post(admin_url("add"), rule_form(tool, "accept"))
+    rule = Rule.objects.get()
+    before = waiting_text(rule)
+
+    response = login(writer).post(
+        admin_url("change", rule.pk), rule_form(tool, "accept", daily_budget=budget)
+    )
+
+    if saved:
+        assert response.status_code == 302
+        assert waiting_text(rule)["daily_budget"] == 2147483647
+    else:
+        assert response.status_code == 200
+        assert "waiting_daily_budget" in response.context["adminform"].form.errors
+        assert waiting_text(rule) == before
