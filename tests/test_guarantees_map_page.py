@@ -36,8 +36,10 @@ def test_each_test_named_in_the_guarantees_table_is_defined_in_the_file_that_its
 
     assert cells
     for cell in cells:
-        found = PROOF.fullmatch(cell)
-        assert found, cell
-        source = (ROOT / found["path"]).read_text()
-        pattern = rf"^(?:async )?def {found['name']}\("
-        assert re.search(pattern, source, re.MULTILINE), cell
+        proofs = cell.split("; ")
+        for proof in proofs:
+            found = PROOF.fullmatch(proof)
+            assert found, cell
+            source = (ROOT / found["path"]).read_text()
+            pattern = rf"^(?:async )?def {found['name']}\("
+            assert re.search(pattern, source, re.MULTILINE), cell
