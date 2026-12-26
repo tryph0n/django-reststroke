@@ -42,7 +42,7 @@ The page has the sections below, in this order. Read them all before you decide:
    - "Approvals: 1 of 2" says how many persons accepted the call and how many it needs.
    - "Number set by: ..." says what asks for this number: "the tool", or a rule with its version ("rule 4, version 2").
    - "Accepted by: ..." names them, with "(you)" after your own name.
-3. "Why the call waits", when it applies. It names the rule that asked a person, or the rule that would have accepted but could not, or says that no rule decides. A link "Open rule ..." opens the rule when you may read it.
+3. "Why the call waits", when it applies. It names the rule that asked a person, or the rule that would have accepted but could not, or says that no rule decides. A link "Open rule ..." opens the rule in the admin, when you may open it there.
 
 ### The request, the call and the session
 
@@ -121,7 +121,7 @@ When you open a call that no longer waits, also one that you just decided, the b
 
 A call that a rule or a person closed also shows the stamp "Accepted" or "Refused", who decided and when. An accepted call that needed several approvals names each person who accepted it.
 
-An expired call shows no stamp, no person and no time: only the status and the reason. So does a call refused at the arrival or before the forward. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
+An expired call shows only its status. A call refused at the arrival or before the forward shows its status and the reason, with no stamp, no person and no time. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
 
 The decision and the {term}`outcome` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Outcome of the call: ...", which says what the tool did. The stamp "Accepted" stays in each case, because the call was accepted:
 
@@ -187,9 +187,9 @@ The inbox has no restart: an administrator enables the agent again.
   - It also gives the {term}`rules in observation <rule in observation>` of the tools whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). The page of a tool has the link to the observation of its rules.
   - The number of a call above your right links to a page that answers as if the call did not exist.
   - When you may both decide the calls to a tool and write its rules, the list links to its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule that waits for a second person ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
-- "Calls in my name": the calls that name you as the requester, with their status and outcome, who decided, and the reason of a refusal. The rows have no link.
+- "Calls in my name": the calls that name you as the requester, with their request (the message of the requester), their status and outcome, the time left of a call that waits (or "deadline passed"), who decided, and the reason of a refusal. The rows have no link.
 - "Notifications": the events that send you a message, and nothing else (no call, no right, no deadline).
-  - Tick "Every event, also a later one", or "Or only these events", and press "Save the choice".
+  - Tick "Every event, also a later one", or "Or only these events", and press "Save the choice". The events of a refused call have their own group, "A refused call, by reason", with one box for each reason.
   - A person who may set the choice of other persons sees their list under "Other persons".
   - The events are in [Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
 - "Decision counts": shows only when your host turns the setting [`RESTSTROKE_DECISION_COUNTS`](../reference/settings.md#reststroke_decision_counts) on and you may read the counts of a team. You give a first and a last day.
@@ -287,6 +287,10 @@ The inbox shows these labels in French when the language of the person is French
 | Notifications | Notifications |
 | Every event, also a later one | Chaque événement, aussi un événement futur |
 | Or only these events | Ou seulement ces événements |
+| A refused call, by reason | Un appel refusé, selon le motif |
 | Save the choice | Enregistrer le choix |
 | Other persons | Autres personnes |
 | Decision counts | Décisions par personne |
+| Inbox (name of the tabs) | Boîte de réception |
+| Breadcrumb (name of the path to the page) | Fil d’Ariane |
+| Pages (name of the page numbers) | Pages |

@@ -23,6 +23,7 @@ ADMIN_LOGOUT = "/admin/logout/"
 ONLY_ADMIN = "inbox_no_logout_urls"
 NOTHING = "inbox_no_sign_out_urls"
 FOREIGN = "inbox_foreign_admin_logout_urls"
+ACCENT_ADMIN = "inbox_accent_admin_urls"
 
 
 @pytest.fixture(autouse=True)
@@ -165,3 +166,15 @@ def test_an_admin_logout_that_is_no_view_of_an_admin_site_gives_no_url(settings)
     settings.ROOT_URLCONF = FOREIGN
 
     assert sign_out_url(RequestFactory().get("/inbox/")) is None
+
+
+def test_with_an_accent_in_the_path_of_the_admin_the_logout_form_shows_and_signs_out(
+    settings, decider
+):
+    settings.ROOT_URLCONF = ACCENT_ADMIN
+    client = signed_in_client(settings, decider, IDP)
+
+    response = inbox(client, None)
+
+    assert the_form(response)[0] == "/gestion-priv%C3%A9e/logout/"
+    assert sign_out_with(client, response)

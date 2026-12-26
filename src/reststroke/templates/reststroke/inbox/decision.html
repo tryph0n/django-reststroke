@@ -2,7 +2,7 @@
 {% load i18n reststroke_text %}
 {% block title %}{{ call_label }}{% endblock %}
 {% block content %}
-<nav>
+<nav aria-label="{% translate "Breadcrumb" %}">
   <ol class="reststroke-breadcrumb">
     <li><a href="{{ list_url }}">{% translate "Calls to decide" %}</a></li>
     <li aria-current="page">{{ call.pk }}</li>
