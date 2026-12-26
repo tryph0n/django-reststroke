@@ -11,10 +11,10 @@ A pull request that adds or removes a part, a route between parts or a key holde
 - [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx, [without sudo](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user): `docker version --format '{{.Server.Version}}'`. Before 28.0, the local network can reach the database (`compose.yaml`).
 - [gh](https://cli.github.com/) or an SSH key on GitHub.
 
-A login is not needed to clone or to run the steps below. It is needed for three actions: a push of a branch (for a pull request), `gh workflow run` (section 9), and the online audits of zizmor (section 9). GitHub refuses a git password, so log in in one of these ways:
+A login is not needed to clone or to run the steps below. It is needed for four actions: a push of a branch (for a pull request), `gh repo fork` (section 10), `gh workflow run` (sections 9 and 10), and the online audits of zizmor (section 9). GitHub refuses a git password, so log in in one of these ways:
 
 - HTTPS: run `gh auth login`, choose HTTPS, answer yes to `Authenticate Git with your GitHub credentials?`.
-- SSH: add an SSH key to your GitHub account, and use the remote `git@github.com:tryph0n/django-reststroke.git`.
+- SSH: add an SSH key to your GitHub account, and use the remote `git@github.com:tryph0n/django-reststroke.git`, or the one of your fork (section 10).
 
 ## 2. Get the code
 
@@ -159,7 +159,7 @@ Anyone can propose a change. The CI of this repository does not run at each push
 
 1. Open an issue first, because the check "PR" refuses a pull request whose description has no line `Closes #N`. A vulnerability goes to [`.github/SECURITY.md`](.github/SECURITY.md), never to an issue.
 2. Fork the repository, and turn the workflows on in the tab "Actions" of the fork, because [workflows do not run in forked repositories by default](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories). Section 2 clones this repository: in that clone, `gh repo fork --remote` makes the fork `origin` and this repository `upstream`.
-3. Push a branch that is up to date with `main`, and start "CI" on it. The trigger `push` of the workflow names only `main`, so a push of a branch in the fork starts nothing, and the start is by hand ([run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)): in the fork, "Actions", "CI", "Run workflow", then the branch; or
+3. Push a branch that is up to date with the `main` of this repository (`git fetch upstream`, then `git merge upstream/main`), and start "CI" on it. The trigger `push` of the workflow names only `main`, so a push of a branch in the fork starts nothing, and the start is by hand ([run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)): in the fork, "Actions", "CI", "Run workflow", then the branch; or
 
    ```sh
    gh workflow run ci.yml --repo <account>/django-reststroke --ref <branch>

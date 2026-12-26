@@ -130,7 +130,7 @@ The command prints `401`, because the request has no agent key.
 ## Limits
 
 - **The link to the model provider.** reststroke is not on it, and cannot protect it or check it. The provider runs the other side, and the agent sends it the tool arguments and results. Give the {term}`agent program` a TLS library that offers `X25519MLKEM768`, and read the group of its provider with `tls_group.py`.
-- **The cost of the requests.** A tool call costs one to four requests to reststroke, by the mode and the step of the call ([The requests that a call costs](../reference/gate-behaviour.md#the-requests-that-a-call-costs)). A proxy in front of the gate can limit the request rate: do not set its limit from two requests for each call.
+- **The cost of the requests.** One request of the agent can cost several requests to reststroke, by the mode and the step of the call: before you set a request limit on reststroke, count them with the table [The requests that a call costs](../reference/gate-behaviour.md#the-requests-that-a-call-costs). A proxy in front of the gate can limit the request rate of the agents.
 - **No secret in a URL.** Put no secret in `reststroke_url` or in the `url` of a tool server. The HTTP client of the gate logs each request URL at the level INFO, the default level of the gate ([Send the logs](send-the-logs.md)).
 - **The memory.** The gate keeps nothing for a waiting call: reststroke stores each call, and the handle carries what the {term}`come back` checks. So the waiting calls do not grow the memory of the gate.
 

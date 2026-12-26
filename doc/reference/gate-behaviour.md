@@ -40,7 +40,7 @@ Each HTTP request of the agent first meets these checks, in this order:
 
 In key mode, a request with no key gets its refusal with no request to reststroke. Each refusal of step 2 writes one `WARNING` line that names the reason and never the key. The reasons are no key, a refused key, a disabled agent, an ended key, and no answer from reststroke.
 
-The check of step 2 has no cache, so a disable or a new key acts at once. Each HTTP request with a key costs one request to reststroke. A tool call costs more than the check of its own request: see [The requests that a call costs](#the-requests-that-a-call-costs).
+The check of step 2 has no cache, so a disable or a new key acts at once. Each HTTP request with a key costs one request to reststroke. For a tool call, see [The requests that a call costs](#the-requests-that-a-call-costs).
 
 ### The checks of a call
 
