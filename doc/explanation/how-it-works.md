@@ -131,7 +131,7 @@ While your Django project does not answer, no call passes the gate: the gate {te
 
 ## Two-person activation, append-only audit
 
-Each {term}`status` change of a call gets an {term}`audit entry`. A rule that a person adds or edits in the admin, or a personal rule, acts only after a second person activates it ({term}`two-person activation`). A superuser may activate their own text, and the activation record marks it.
+Each {term}`status` change of a call gets an {term}`audit entry`. Each new or changed rule text acts only after a second person activates it ({term}`two-person activation`). A superuser may activate their own text, and the activation record marks it.
 
 A text that can lower the level or the number of an active "ask" rule needs a superuser, even from a second person. Deleting a rule needs no second person, but only a superuser deletes a "refuse" or "ask" rule in force. [Write and activate rules](../how-to/write-and-activate-rules.md) says which text is weaker and who may remove a personal rule.
 

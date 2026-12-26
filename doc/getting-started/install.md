@@ -114,7 +114,7 @@ reststroke needs these versions, and two settings of your project.
 
 - Python 3.12 or later.
 - Django 5.2 (long-term support) or 6.1 (`django>=5.2,!=6.0.*,<6.3` in `pyproject.toml`). Django 6.0 is excluded: its support ends in April 2027 and no CI cell tests it. Django 5.2 runs on Python 3.12 to 3.14, the newest Python that it supports. With Django 6.1, the CI tests Python 3.12 and 3.15.
-- PostgreSQL as the default database.
+- PostgreSQL as the default database, 14 or later with Django 5.2, 15 or later with Django 6.1.
 - `USE_TZ = True`, the default of Django ([Django, `USE_TZ`](https://docs.djangoproject.com/en/6.1/ref/settings/#use-tz)). With `USE_TZ = False`, a call can fail at its arrival (see the dropdown below).
 
 `manage.py check` reports both settings, each with what to do: the error `reststroke.E001` for a default database that is not PostgreSQL, which stops the project, and the warning `reststroke.W002` for `USE_TZ = False`, which lets it start. The CI tests run on PostgreSQL, with `USE_TZ = True`.
