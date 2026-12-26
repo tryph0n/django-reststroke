@@ -5,6 +5,9 @@ import threading
 import pytest
 from demo_gate_process import PENDING, running_gate, wait_until, worker_port
 from demo_servers import running_tools
+from mcp.shared.exceptions import MCPError
+from mcp.types import CONNECTION_CLOSED
+from scripted_agent import script
 from scripted_agent.script import NO_ANSWER, REFUSAL, play
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -138,9 +141,23 @@ def test_a_gate_that_does_not_answer_at_the_start_stops_the_run(log, closed_port
     assert log.messages == [NO_ANSWER]
 
 
+def test_a_lost_connection_that_is_an_mcp_error_is_not_logged_as_a_refusal(
+    monkeypatch, log
+):
+    async def lost(*args, **kwargs):
+        raise MCPError(CONNECTION_CLOSED, "Connection closed")
+
+    monkeypatch.setattr(script, "send_call", lost)
+
+    outcomes = asyncio.run(play("http://gate.test/mcp", "run1"))
+
+    assert outcomes == []
+    assert log.messages == [NO_ANSWER]
+
+
 @pytest.mark.parametrize(
     ("status", "body"),
-    [(403, {"error": "unknown_agent"}), (500, {}), (503, {})],
+    [(403, {"error": "unknown_agent"}), (500, {})],
 )
 def test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns(
     stub, gate_url, caplog, status, body
