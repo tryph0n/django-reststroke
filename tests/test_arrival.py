@@ -188,8 +188,12 @@ NOBODY = [
 ]
 INVALID = [
     ("session_reference", None),
+    ("origin_reference", None),
     ("session_reference", ""),
     ("session_reference", "x" * 256),
+    ("origin_reference", "x" * 256),
+    ("server", "x" * 256),
+    ("tool", "x" * 256),
     ("arguments", [1]),
 ]
 
@@ -580,7 +584,13 @@ def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, known)
 
 @pytest.mark.parametrize(
     ("key", "character"),
-    [("requester", "\x00"), ("origin_reference", "\ud800")],
+    [
+        ("requester", "\x00"),
+        ("server", "\x00"),
+        ("tool", "\x00"),
+        ("session_reference", "\x00"),
+        ("origin_reference", "\ud800"),
+    ],
 )
 def test_a_reference_with_an_unstorable_character_is_an_error(
     gate, known, key, character
