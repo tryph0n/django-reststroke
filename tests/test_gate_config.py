@@ -128,6 +128,7 @@ def test_the_key_has_no_final_line_ending(tmp_path, ending):
 
 BAD_KEY_FILES = {
     "two-lf-tool": ("docs.key", b"secret-1\n\n"),
+    "cr-crlf-tool": ("docs.key", b"secret-1\r\r\n"),
     "space-tool": ("docs.key", b"secret 3"),
     "non-ascii-tool": ("docs.key", "secret-\u00e9".encode()),
     "not-utf-8-tool": ("docs.key", b"secret-\xff\xfe"),
@@ -160,6 +161,7 @@ def test_allowed_hosts_defaults_to_empty_and_is_read_as_a_list(tmp_path):
         '["gate", 1]',
         '[""]',
         '["*"]',
+        '["g?te"]',
         '[" "]',
         '[":8100"]',
     ],
@@ -168,6 +170,7 @@ def test_allowed_hosts_defaults_to_empty_and_is_read_as_a_list(tmp_path):
         "number",
         "empty",
         "star",
+        "question",
         "blank",
         "colon-first",
     ],
@@ -396,8 +399,8 @@ def test_the_sign_in_example_of_the_docs_loads_as_written(tmp_path, path):
 
 @pytest.mark.parametrize(
     ("literal", "expected"),
-    [("5", 5.0), ("1e308", 1e308)],
-    ids=["integer", "largest-float-range"],
+    [("0.001", 0.001), ("5", 5.0), ("1e308", 1e308)],
+    ids=["small", "integer", "largest-float-range"],
 )
 def test_a_finite_positive_time_limit_loads(tmp_path, literal, expected):
     path = write_config(tmp_path)
