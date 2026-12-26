@@ -22,7 +22,7 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python
 FROM base AS demo
 # The Debian image has the time zone data (tzdata) that the Paris time zone of
 # the demo needs. It has no certificate authorities: ca-certificates gives the
-# authorities of Debian, which the TLS of each Python program of the image
+# authorities of Debian, which the client of the model provider
 # reads (the agents reach the model provider with them). No version is pinned:
 # Debian replaces the package at an update, and a pin would break the build.
 # No path into .venv is set in SSL_CERT_FILE: it changes with the Python version

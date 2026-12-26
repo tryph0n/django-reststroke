@@ -2,8 +2,8 @@
 
 Each check sends a CONNECT to the proxy and prints ``ok`` or ``FAIL``; the exit
 code is 1 when a check fails. ``--handshake`` goes further than a tunnel: it
-makes the TLS handshake with the host through the tunnel, with the trust that a
-Python program of the image has (the default context of ``ssl``), and sends no
+makes the TLS handshake with the host through the tunnel, with the trust of the
+client of the model provider (the context of ``httpx2``), and sends no
 request and no key::
 
     python -m demo_checks.egress --proxy egress-proxy:3128 \\
@@ -13,8 +13,9 @@ request and no key::
 
 import argparse
 import socket
-import ssl
 import sys
+
+import httpx2
 
 TIMEOUT = 15.0
 
@@ -37,13 +38,14 @@ def connect_status(proxy: str, target: str, handshake: bool = False) -> int | No
             if handshake and status == 200:
                 while head.readline().strip():
                     pass
-                context = ssl.create_default_context()
+                context = httpx2.create_ssl_context()
                 with context.wrap_socket(
                     sock, server_hostname=target.rpartition(":")[0]
                 ):
                     pass
         return status
-    except (OSError, ValueError, IndexError):
+    except (OSError, ValueError, IndexError) as error:
+        print(f"{target}: {type(error).__name__}: {error}", file=sys.stderr)
         return None
 
 

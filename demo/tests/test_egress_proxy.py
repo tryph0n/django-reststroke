@@ -234,8 +234,11 @@ def test_the_handshake_check_fails_when_the_agent_does_not_trust_the_host(
     tmp_path, monkeypatch, capsys, trusted, code, line
 ):
     tls, authority = server_context_and_authority("api.anthropic.com", tmp_path)
+    if not trusted:
+        (tmp_path / "other").mkdir()
+        _, authority = server_context_and_authority("x.example", tmp_path / "other")
     monkeypatch.delenv("SSL_CERT_DIR", raising=False)
-    monkeypatch.setenv("SSL_CERT_FILE", str(authority if trusted else tmp_path))
+    monkeypatch.setenv("SSL_CERT_FILE", str(authority))
 
     async def scenario(port, upstream):
         return await asyncio.to_thread(
@@ -249,4 +252,6 @@ def test_the_handshake_check_fails_when_the_agent_does_not_trust_the_host(
         )
 
     assert asyncio.run(with_proxy(scenario, tls)) == code
-    assert line in capsys.readouterr().out
+    output = capsys.readouterr()
+    assert line in output.out
+    assert ("CERTIFICATE_VERIFY_FAILED" in output.err) is not trusted

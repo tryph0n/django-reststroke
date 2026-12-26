@@ -14,7 +14,7 @@
 # With the real override (COMPOSE_FILE=compose.yaml:compose.real.yaml), it also
 # checks that each agent reaches the egress proxy, that the proxy tunnels only
 # to the model provider, that each agent makes the TLS handshake with the
-# provider through the proxy, with the trust of its Python (no request and no
+# provider through the proxy, with the trust of its client of the model (no request and no
 # key is sent; an image with no certificate authorities fails here), that no
 # agent reaches the provider without the proxy (by name or by address), and that
 # no agent shares a network with the network of the proxy that leaves Docker,
