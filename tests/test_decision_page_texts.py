@@ -179,7 +179,7 @@ def test_a_row_of_the_list_shows_each_mark_as_its_own_mark(
 
     page = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()
 
-    assert page.count('<strong class="reststroke-alert">') == len(labels)
+    assert page.count('<p class="reststroke-alert">') == len(labels)
     assert [label in page for label in (SENDS_OUT, ABOVE)] == [
         label in labels for label in (SENDS_OUT, ABOVE)
     ]

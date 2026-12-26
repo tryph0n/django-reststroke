@@ -102,7 +102,7 @@ A kind cannot be deleted while a tool, a call, a rule version or a waiting rule 
 
 The tool and the kind each have a text "what to check": the criteria that the person who decides applies before accepting a call. The text of a tool is set on its admin page (step 4). The text of a kind is set on the page of the kind, with the model permissions on kinds.
 
-The decision page shows the text of the tool of the call and the text of its kind. Each is tagged "Written by an administrator". That kind is the one stored on the call, not the current kind of the tool.
+The decision page shows the text of the tool of the call and the text of its kind, in the section that compares the request and the call, before its two sides. A text that is not written shows nothing. Each is tagged "Written by an administrator". That kind is the one stored on the call, not the current kind of the tool.
 
 No route of the gate sets these texts. Nothing fills them from the definition that the tool server serves, because that definition is untrusted.
 
