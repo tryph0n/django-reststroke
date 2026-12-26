@@ -260,7 +260,7 @@ def test_only_a_call_that_waits_shows_the_time_left_or_that_its_deadline_passed(
     decide(closed, decider, REFUSE, "no", fingerprint=closed.compute_fingerprint())
     page = named_response(known, settings).content.decode()
     cells = {
-        pk: re.search(rf"<td>{pk}</td>(.*?)</tr>", page, re.S).group(1)
+        pk: re.search(rf"<td>{pk}</td>(.*?)</tr>", page, re.DOTALL).group(1)
         for pk in (waiting.pk, late.pk, closed.pk)
     }
 

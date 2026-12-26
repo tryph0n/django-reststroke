@@ -121,7 +121,7 @@ When you open a call that no longer waits, also one that you just decided, the b
 
 A call that a rule or a person closed also shows the stamp "Accepted" or "Refused", who decided and when. An accepted call that needed several approvals names each person who accepted it.
 
-An expired call shows no stamp, no person and no time: only the status and the reason. So does a call refused at the arrival or before the forward. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
+An expired call shows only its status. A call refused at the arrival or before the forward shows its status and the reason, with no stamp, no person and no time. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
 
 The decision and the {term}`outcome` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Outcome of the call: ...", which says what the tool did. The stamp "Accepted" stays in each case, because the call was accepted:
 
@@ -187,7 +187,7 @@ The inbox has no restart: an administrator enables the agent again.
   - It also gives the {term}`rules in observation <rule in observation>` of the tools whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). The page of a tool has the link to the observation of its rules.
   - The number of a call above your right links to a page that answers as if the call did not exist.
   - When you may both decide the calls to a tool and write its rules, the list links to its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule that waits for a second person ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
-- "Calls in my name": the calls that name you as the requester, with their status and outcome, who decided, and the reason of a refusal. The rows have no link.
+- "Calls in my name": the calls that name you as the requester, with their request (the message of the requester), their status and outcome, the time left of a call that waits (or "deadline passed"), who decided, and the reason of a refusal. The rows have no link.
 - "Notifications": the events that send you a message, and nothing else (no call, no right, no deadline).
   - Tick "Every event, also a later one", or "Or only these events", and press "Save the choice".
   - A person who may set the choice of other persons sees their list under "Other persons".
