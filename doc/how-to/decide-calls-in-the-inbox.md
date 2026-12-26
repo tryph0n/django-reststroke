@@ -189,7 +189,7 @@ The inbox has no restart: an administrator enables the agent again.
   - When you may both decide the calls to a tool and write its rules, the list links to its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule that waits for a second person ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
 - "Calls in my name": the calls that name you as the requester, with their request (the message of the requester), their status and outcome, the time left of a call that waits (or "deadline passed"), who decided, and the reason of a refusal. The rows have no link.
 - "Notifications": the events that send you a message, and nothing else (no call, no right, no deadline).
-  - Tick "Every event, also a later one", or "Or only these events", and press "Save the choice".
+  - Tick "Every event, also a later one", or "Or only these events", and press "Save the choice". The events of a refused call have their own group, "A refused call, by reason", with one box for each reason.
   - A person who may set the choice of other persons sees their list under "Other persons".
   - The events are in [Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
 - "Decision counts": shows only when your host turns the setting [`RESTSTROKE_DECISION_COUNTS`](../reference/settings.md#reststroke_decision_counts) on and you may read the counts of a team. You give a first and a last day.
@@ -287,6 +287,10 @@ The inbox shows these labels in French when the language of the person is French
 | Notifications | Notifications |
 | Every event, also a later one | Chaque événement, aussi un événement futur |
 | Or only these events | Ou seulement ces événements |
+| A refused call, by reason | Un appel refusé, selon le motif |
 | Save the choice | Enregistrer le choix |
 | Other persons | Autres personnes |
 | Decision counts | Décisions par personne |
+| Inbox (name of the tabs) | Boîte de réception |
+| Breadcrumb (name of the path to the page) | Fil d’Ariane |
+| Pages (name of the page numbers) | Pages |
