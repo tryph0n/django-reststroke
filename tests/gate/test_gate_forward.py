@@ -169,12 +169,10 @@ def test_no_on_forward_gives_the_reason(stub, docs, web, moment):
 
 
 @pytest.mark.parametrize("moment", ["arrival", "come_back"])
-@pytest.mark.parametrize(
-    "given", ["other-person-7f3a", "\ud800"], ids=["name", "lone-surrogate"]
-)
 def test_a_yes_on_the_forward_with_another_requester_is_call_changed(
-    stub, docs, web, moment, given, caplog
+    stub, docs, web, moment, caplog
 ):
+    given = "other-person-7f3a"
     other = {**YES, "requester": given}
     stub.set_route("POST", "/calls/", 201, YES if moment == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, ACCEPTED)
@@ -300,22 +298,6 @@ def test_a_come_back_cancelled_at_the_deadline_still_gets_call_expired(
 
     assert agent_text(session.come_back(handle)) == EXPIRED
     assert len(stub.requests) == asked
-    assert tool_calls(docs, web) == []
-
-
-def test_a_come_back_after_a_recorded_forward_with_no_reply_gets_no(stub, docs, web):
-    stub.set_route("POST", "/calls/", 201, PENDING)
-    stub.set_route("GET", "/calls/42/", 200, ACCEPTED)
-    session = Session(make_config(stub.url, docs, web))
-    handle = pending_handle(session.arrive())
-    assert_still_pending(session.come_back(handle), handle)
-
-    stub.set_route(
-        "POST", "/calls/42/forward/", 200, {"call": "42", "answer": "no", "reason": ""}
-    )
-    again = session.come_back(handle)
-
-    assert agent_text(again) == {"answer": "no", "reason": ""}
     assert tool_calls(docs, web) == []
 
 

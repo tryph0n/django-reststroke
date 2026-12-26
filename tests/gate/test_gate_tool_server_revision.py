@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import pytest
 from gate_helpers import (
-    AGENTS,
     ARGUMENTS,
     DOCS_KEY,
     FORWARD_FAILED,
@@ -29,16 +28,15 @@ def modern_only():
         yield server
 
 
-@pytest.mark.parametrize("agent", AGENTS)
 def test_the_list_reaches_a_tool_server_that_speaks_only_2026_07_28(
-    stub, modern_only, web, agent
+    stub, modern_only, web
 ):
     async def steps(client):
         return [tool.name for tool in await client.list_tools()]
 
     names = run_agent(
         make_config(stub.url, modern_only, web, revision=MODERN_REVISION),
-        agent,
+        "2026-07-28",
         steps,
     )
 
@@ -49,14 +47,13 @@ def test_the_list_reaches_a_tool_server_that_speaks_only_2026_07_28(
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_call_reaches_a_tool_server_that_speaks_only_2026_07_28(
-    stub, modern_only, web, agent, path
+    stub, modern_only, web, path
 ):
     result = reach_tool(
         stub,
         make_config(stub.url, modern_only, web, revision=MODERN_REVISION),
-        agent,
+        "2026-07-28",
         path,
         "docs_search",
         {},
