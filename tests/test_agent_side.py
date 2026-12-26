@@ -234,8 +234,15 @@ def test_a_refusal_on_a_come_back_reaches_the_model_with_no_new_send():
     assert connection.requests == [TOOL, ANSWER_TOOL]
 
 
-def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so():
-    deadline = datetime.now(UTC) + timedelta(seconds=1)
+@pytest.mark.parametrize(
+    ("seconds_to_deadline", "come_backs"),
+    [(1.0, 1), (-5.0, 0)],
+    ids=["soon", "already-past"],
+)
+def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so(
+    seconds_to_deadline, come_backs
+):
+    deadline = datetime.now(UTC) + timedelta(seconds=seconds_to_deadline)
     pending = {**PENDING, "handle": "h", "deadline": deadline.isoformat()}
     connection = FakeConnection(answer(pending), *[answer(pending)] * 200)
 
@@ -249,4 +256,4 @@ def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so():
         "handle": "h",
     }
     assert connection.requests[0] == TOOL
-    assert len(connection.requests) > 1
+    assert (len(connection.requests) > 1) == bool(come_backs)
