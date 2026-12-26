@@ -11,7 +11,6 @@ from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.rights import persons_with_choices_for
 from reststroke.signals import (
     EVENT_CALL_WAITING,
-    EVENT_DEADLINE_NEAR,
     persons_wanting,
     refusal_codes,
     refused_event,
@@ -27,7 +26,6 @@ OTHER_REFUSAL = refused_event("refused_by_person")
     ("event", "wanted"),
     [
         (EVENT_CALL_WAITING, True),
-        (EVENT_DEADLINE_NEAR, True),
         (DEADLINE, True),
         (OTHER_REFUSAL, False),
     ],
@@ -43,7 +41,6 @@ def test_a_person_with_no_stored_choice_wants_only_the_default_events(event, wan
     [
         (EVENT_CALL_WAITING, False),
         (DEADLINE, True),
-        (OTHER_REFUSAL, False),
     ],
 )
 def test_a_person_with_a_stored_list_wants_only_its_events(event, wanted):

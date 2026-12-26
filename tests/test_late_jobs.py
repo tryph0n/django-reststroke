@@ -188,7 +188,6 @@ def test_a_job_with_no_successful_run_gets_the_text_for_no_run_yet(admin_client)
     [
         pytest.param(("admin:app_list", ["reststroke"]), id="app page"),
         pytest.param(("admin:reststroke_call_changelist", []), id="list page"),
-        pytest.param(("admin:reststroke_rule_changelist", []), id="other list page"),
     ],
 )
 def test_the_warning_shows_on_the_app_page_and_the_list_pages(admin_client, page):

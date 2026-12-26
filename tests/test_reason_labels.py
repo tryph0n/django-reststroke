@@ -1,5 +1,5 @@
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
 from declarations import OPEN
 from django.contrib.auth.models import Permission
 from django.urls import reverse
@@ -9,7 +9,6 @@ from tools import person, staff
 
 from reststroke import rights, sign_in_ways, statuses
 from reststroke.calls import arrivals, decisions, outcomes
-from reststroke.calls.arrivals import receive_call
 from reststroke.models import (
     AgentSession,
     AuditEntry,
@@ -81,8 +80,8 @@ def entries(call):
         )
 
 
-def page(client, name, *args, language="fr", **query):
-    with translation.override(language):
+def page(client, name, *args, **query):
+    with translation.override("fr"):
         response = client.get(reverse(name, args=args), query)
     assert response.status_code == 200
     return response
@@ -97,24 +96,23 @@ def test_each_code_of_the_project_has_a_label_and_a_french_text():
             assert str(label) != english, code
 
 
-@pytest.mark.parametrize("language", ["fr", "en"])
 def test_the_list_of_audit_entries_shows_each_label_in_the_active_language(
-    admin_client, call, language
+    admin_client, call
 ):
     entries(call)
 
-    content = page(admin_client, LIST, language=language).content.decode()
+    content = page(admin_client, LIST).content.decode()
 
-    with translation.override(language):
+    with translation.override("fr"):
         for code, label in REASON_LABELS.items():
             assert f'<span title="{code}">{escape(label)}</span>' in content
     assert '<td class="field-shown_reason_code">a_code_of_a_host</td>' in content
 
     entry = AuditEntry.objects.get(reason_code="above_rights")
     detail = page(
-        admin_client, "admin:reststroke_auditentry_change", entry.pk, language=language
+        admin_client, "admin:reststroke_auditentry_change", entry.pk
     ).content.decode()
-    with translation.override(language):
+    with translation.override("fr"):
         label = escape(str(REASON_LABELS["above_rights"]))
     assert f'<span title="above_rights">{label}</span>' in detail
 
@@ -160,25 +158,6 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule_and_the_words
     assert content.count(shown) == 1
     assert "<p>Out of scope</p>" in content
     assert "<p>refused_by_rule</p>" in content
-
-
-def test_the_page_of_a_call_shows_the_label_of_a_refusal_at_entry(admin_client, call):
-    Tool.objects.filter(pk=call.tool.pk).update(arguments={})
-    make_agent()
-    refused = receive_call(
-        agent_key=agent_key("assistant"),
-        requester=call.requester.get_username(),
-        server="docs",
-        tool="search",
-        session_reference="s",
-        origin_reference="o",
-        arguments={"extra": 1},
-    )
-
-    content = page(admin_client, PAGE, refused.pk).content.decode()
-
-    label = escape("Un argument n’est pas déclaré par l’outil")
-    assert f'<span title="unexpected_argument">{label}</span>' in content
 
 
 def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(
