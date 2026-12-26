@@ -26,6 +26,7 @@ pytest.importorskip("langgraph", reason="run with `uv run --locked --group examp
 
 from gate_outcomes import (
     GATE_REFUSAL,
+    NO_ANSWER,
     STOPPED,
     AgentStopped,
     outcome_of,
@@ -425,6 +426,22 @@ def test_the_next_run_sends_a_taken_over_reminder_after_the_checked_address_is_b
         "Étape 4, outil billing_send_reminder : pending",
         "Étape 5, outil billing_send_reminder : yes",
     ]
+
+
+def test_a_gate_that_does_not_answer_ends_the_run_with_one_line_and_exit_1(
+    monkeypatch, caplog, closed_port
+):
+    caplog.set_level(logging.INFO, logger="langgraph_demo")
+    url = f"http://127.0.0.1:{closed_port()}/mcp"
+    monkeypatch.setattr(
+        sys, "argv", ["langgraph_demo", "--agent", RELANCES, "--gate-url", url]
+    )
+
+    with pytest.raises(SystemExit) as stopped:
+        demo_main.main()
+
+    assert stopped.value.code == 1
+    assert log_lines(caplog) == [NO_ANSWER]
 
 
 @pytest.mark.django_db(transaction=True)
