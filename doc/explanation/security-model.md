@@ -460,10 +460,6 @@ reststroke is a component and makes no claim about a legal text: [the guarantees
 - [Django, admin](https://docs.djangoproject.com/en/6.1/ref/contrib/admin/)
 - [GDPR, article 5](https://gdpr-info.eu/art-5-gdpr/)
 - [GDPR, article 25](https://gdpr-info.eu/art-25-gdpr/)
-- [AI Act, article 14](https://artificialintelligenceact.eu/article/14/)
-- [AI Act, article 26](https://artificialintelligenceact.eu/article/26/)
-- [AI Act, article 50](https://artificialintelligenceact.eu/article/50/)
-- [Regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj)
 
 ## See also
 

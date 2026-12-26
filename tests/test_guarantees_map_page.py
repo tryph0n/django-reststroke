@@ -9,27 +9,35 @@ PROOF = re.compile(
 )
 
 
-def _proofs(text: str) -> list[tuple[str, str]]:
-    """Return the (test name, file path) of the column "Proof" of each table row."""
-    proofs = []
+def _cells(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip("|").split("|")]
+
+
+def _proof_cells(text: str) -> list[str]:
+    """Return the cell "Proof" of each data row of the table that has this column.
+
+    A row with more or fewer cells than the header fails, so a cell with a "|"
+    is not read wrong.
+    """
+    cells = []
+    header = None
     for line in text.splitlines():
-        cells = [cell.strip() for cell in line.strip("|").split("|")]
-        if (
-            line.startswith("|")
-            and len(cells) == 4
-            and (found := PROOF.fullmatch(cells[1]))
-        ):
-            proofs.append((found["name"], found["path"]))
-    return proofs
+        if not line.startswith("|"):
+            header = None
+        elif header is None:
+            header = _cells(line) if "Proof" in line else []
+        elif header and not set(line) <= set("|-"):
+            cells.append(dict(zip(header, _cells(line), strict=True))["Proof"])
+    return cells
 
 
 def test_each_test_named_in_the_guarantees_table_is_defined_in_the_file_that_its_link_opens():
-    proofs = _proofs(PAGE.read_text())
+    cells = _proof_cells(PAGE.read_text())
 
-    assert len(proofs) == 12
-    for name, path in proofs:
-        source = (ROOT / path).read_text()
-        assert re.search(rf"^(?:async )?def {name}\(", source, re.MULTILINE), (
-            name,
-            path,
-        )
+    assert cells
+    for cell in cells:
+        found = PROOF.fullmatch(cell)
+        assert found, cell
+        source = (ROOT / found["path"]).read_text()
+        pattern = rf"^(?:async )?def {found['name']}\("
+        assert re.search(pattern, source, re.MULTILINE), cell
