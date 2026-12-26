@@ -1,11 +1,20 @@
+from datetime import timedelta
+
 import pytest
 from django.db import DatabaseError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
-from tools import staff, tool_form_data
+from rules import rule_in_force, waiting_rule
+from tools import person, staff, superuser, tool_form_data
 
-from reststroke.models import Tool, ToolMarkEntry
+from reststroke.models import Rule, Tool, ToolMarkEntry
+from reststroke.utils.days import day_of
+
+REFUSED = (
+    'Only a superuser can remove this mark while an "accept" rule is in force '
+    "on the tool."
+)
 
 
 @pytest.fixture
@@ -135,3 +144,118 @@ def test_deleting_a_tool_keeps_its_mark_entries(writer, tool):
     entry.refresh_from_db()
     assert entry.tool is None
     assert (entry.server_name, entry.tool_name) == ("docs", "search")
+
+
+@pytest.fixture
+def marked(db):
+    return Tool.objects.create(server="docs", name="search", sends_data_out=True)
+
+
+def _days(count):
+    return day_of(timezone.now()) + timedelta(days=count)
+
+
+def _personal(tool, **text):
+    rule = rule_in_force(tool, **text)
+    rule.person = person("requester")
+    rule.save(update_fields=["person"])
+    return rule
+
+
+@pytest.mark.parametrize(
+    "make_rule",
+    [
+        pytest.param(lambda tool: rule_in_force(tool), id="for-everyone"),
+        pytest.param(lambda tool: _personal(tool), id="personal"),
+        pytest.param(
+            lambda tool: rule_in_force(tool, start_date=_days(3)), id="starts-later"
+        ),
+        pytest.param(
+            lambda tool: rule_in_force(tool, end_date=_days(0)), id="ends-today"
+        ),
+    ],
+)
+def test_a_writer_cannot_remove_the_mark_while_an_accept_rule_is_in_force(
+    client, marked, make_rule
+):
+    make_rule(marked)
+    client.force_login(staff("writer", right_on=marked))
+
+    response = _post(client, marked, False)
+
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors["sends_data_out"] == [REFUSED]
+    marked.refresh_from_db()
+    assert marked.sends_data_out is True
+    assert not ToolMarkEntry.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "make_rule",
+    [
+        pytest.param(lambda tool: None, id="no-rule"),
+        pytest.param(lambda tool: waiting_rule(tool), id="only-a-waiting-text"),
+        pytest.param(
+            lambda tool: rule_in_force(tool, mode=Rule.Mode.OBSERVATION),
+            id="in-observation",
+        ),
+        pytest.param(lambda tool: rule_in_force(tool, end_date=_days(-1)), id="ended"),
+        pytest.param(
+            lambda tool: rule_in_force(tool, effect=Rule.Effect.REFUSE),
+            id="not-an-accept-rule",
+        ),
+    ],
+)
+def test_a_writer_removes_the_mark_when_no_accept_rule_is_in_force(
+    client, marked, make_rule
+):
+    make_rule(marked)
+    writer = staff("writer", right_on=marked)
+    client.force_login(writer)
+
+    assert _post(client, marked, False).status_code == 302
+
+    marked.refresh_from_db()
+    assert marked.sends_data_out is False
+    (entry,) = ToolMarkEntry.objects.all()
+    assert (entry.actor, entry.sends_data_out) == (writer, False)
+
+
+def test_a_rule_activated_after_the_page_was_shown_blocks_the_removal(client, marked):
+    client.force_login(staff("writer", right_on=marked))
+    assert client.get(_url("change", marked.pk)).status_code == 200
+
+    rule_in_force(marked)
+
+    assert _post(client, marked, False).status_code == 200
+    marked.refresh_from_db()
+    assert marked.sends_data_out is True
+    assert not ToolMarkEntry.objects.exists()
+
+
+def test_a_superuser_removes_the_mark_while_an_accept_rule_is_in_force(client, marked):
+    rule_in_force(marked)
+    root = superuser("root")
+    client.force_login(root)
+
+    assert _post(client, marked, False).status_code == 302
+
+    marked.refresh_from_db()
+    assert marked.sends_data_out is False
+    (entry,) = ToolMarkEntry.objects.all()
+    assert (entry.actor, entry.sends_data_out) == (root, False)
+
+
+@pytest.mark.parametrize("mark", [True, False], ids=["with-the-mark", "without-it"])
+def test_a_writer_saves_the_other_fields_while_an_accept_rule_is_in_force(
+    client, db, mark
+):
+    tool = Tool.objects.create(server="docs", name="search", sends_data_out=mark)
+    rule_in_force(tool)
+    client.force_login(staff("writer", right_on=tool))
+
+    assert _post(client, tool, mark, what_to_check="Read the query").status_code == 302
+
+    tool.refresh_from_db()
+    assert (tool.sends_data_out, tool.what_to_check) == (mark, "Read the query")
+    assert not ToolMarkEntry.objects.exists()
