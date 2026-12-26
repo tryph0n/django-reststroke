@@ -11,7 +11,7 @@ from reststroke.admin import OneListChangeAdmin
 @admin.register(User)
 class AccountAdmin(OneListChangeAdmin, UserAdmin):
     """The page of the users; a save that moves a person to another group of an
-    agent list keeps the open calls of that person (#267).
+    agent list keeps the open calls of that person.
 
     The address is the only name of an account, so the pages show it where
     ``UserAdmin`` shows the user name.

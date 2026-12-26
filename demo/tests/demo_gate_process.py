@@ -45,7 +45,7 @@ class StubReststroke:
     status may be a function of the decoded body of the request, and the body
     may be a tuple: each request gets the next body, and the last one repeats.
     Each request is recorded with its method, path, headers and decoded body,
-    and passed to ``on_request``. A report of the served tools (#187), sent on each tool
+    and passed to ``on_request``. A report of the served tools, sent on each tool
     list, is recorded in ``reports`` only, and it gets 200 unless a test sets
     its route.
     """
