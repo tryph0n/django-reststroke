@@ -56,6 +56,7 @@ from reststroke.pages.decision_view import (
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
+from reststroke.pages.rule_link import rule_url
 from reststroke.pages.sign_in_bound import (
     refused_for_sign_in,
     sign_in_bound,
@@ -382,6 +383,7 @@ def _show(
             "call": call,
             "call_label": show_hidden(str(call)),
             "decision_view": decision_view,
+            "rule_url": rule_url(request, decision_view.rule_citation),
             "pending": pending,
             "status": call.get_status_display(),
             "outcome_line": outcome_line(call),

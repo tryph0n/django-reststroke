@@ -42,7 +42,7 @@ The page has the sections below, in this order. Read them all before you decide:
    - "Approvals: 1 of 2" says how many persons accepted the call and how many it needs.
    - "Number set by: ..." says what asks for this number: "the tool", or a rule with its version ("rule 4, version 2").
    - "Accepted by: ..." names them, with "(you)" after your own name.
-3. "Why the call waits", when it applies. It names the rule that asked a person, or the rule that would have accepted but could not, or says that no rule decides. A link "Open rule ..." opens the rule when you may read it.
+3. "Why the call waits", when it applies. It names the rule that asked a person, or the rule that would have accepted but could not, or says that no rule decides. A link "Open rule ..." opens the rule in the admin, when you may open it there.
 
 ### The request, the call and the session
 
