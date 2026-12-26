@@ -12,8 +12,15 @@ import httpx2
 import pytest
 from fastmcp import FastMCP
 from fastmcp.client.transports import StreamableHttpTransport
-from gate_helpers import PENDING
-from gate_servers import StubReststroke, worker_port
+from gate_helpers import DOCS_KEY, PENDING, WEB_KEY, YES, accepted
+from gate_process import running_gate
+from gate_servers import (
+    FakeToolServer,
+    RawToolServer,
+    ServerGroup,
+    StubReststroke,
+    worker_port,
+)
 from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR
 from polling import wait_until, wait_until_async
@@ -34,6 +41,10 @@ from reststroke.gate.names import ANSWER_TOOL
 from reststroke.gate.revisions import SESSION_REVISION
 
 TOOL = "docs_search"
+RAN = {
+    "content": [{"type": "text", "text": '"the result of the tool"'}],
+    "isError": False,
+}
 DECLINED = {"call": "42", "answer": "no", "reason": "declined"}
 LOST = "The gate does not answer: asking again with the same handle"
 SENDING = {
@@ -218,11 +229,11 @@ def posts(stub):
     ]
 
 
-async def send_through(url, **options):
+async def send_through(url, tool=TOOL, arguments=None, **options):
     connection = GateConnection(StreamableHttpTransport(url, auth="key"))
     try:
         return await send_call(
-            connection, TOOL, {"query": "leave"}, **SENDING, **options
+            connection, tool, arguments or {"query": "leave"}, **SENDING, **options
         )
     finally:
         await connection.close()
@@ -240,6 +251,36 @@ def test_the_agent_side_loads_no_agent_framework_and_no_gate_server():
     )
 
     assert result.stdout.strip() == "[]"
+
+
+async def first_and_second_client(url, arguments):
+    """Give the gate a tool list to another client, then call with a new one."""
+    first = GateConnection(StreamableHttpTransport(url, auth="key"))
+    try:
+        await first.list_tools()
+        return await send_through(url, "docs_marked", arguments)
+    finally:
+        await first.close()
+
+
+def test_a_call_with_a_marked_argument_passes_as_the_first_call_of_a_new_client(
+    tmp_path,
+):
+    arguments = {"region": "été"}
+    group = ServerGroup()
+    try:
+        with StubReststroke() as stub, RawToolServer("docs", DOCS_KEY) as docs:
+            web = group.start(FakeToolServer("web", WEB_KEY))
+            stub.set_route("POST", "/agents/check/", 200, {"answer": "yes"})
+            stub.set_route("POST", "/calls/", 201, YES)
+            stub.set_route("GET", "/calls/42/", 200, accepted("docs_marked", arguments))
+            stub.set_route("POST", "/calls/42/forward/", 200, YES)
+            with running_gate(tmp_path, stub.url, docs, web) as url:
+                final = asyncio.run(first_and_second_client(url, arguments))
+    finally:
+        group.stop_all()
+
+    assert (final.text, final.is_error) == ("ran marked", False)
 
 
 def test_a_wait_past_the_wait_limit_ends_with_a_result_that_says_so(waiting):
@@ -403,6 +444,7 @@ def test_another_status_ends_a_wait_at_the_first_try(status):
     [
         pytest.param({TOOL: [503]}, [TOOL], id="at-the-call"),
         pytest.param({"initialize": [503]}, [], id="at-the-opening"),
+        pytest.param({"tools/list": [503]}, [], id="at-the-list"),
     ],
 )
 def test_a_first_send_that_gets_a_503_is_not_sent_again(outcomes, calls):
@@ -430,14 +472,66 @@ def test_a_503_that_lasts_past_the_wait_limit_ends_with_a_result_that_says_so():
     assert gate.calls().count(ANSWER_TOOL) > 1
 
 
-def test_a_503_after_the_answer_of_a_come_back_does_not_ask_again():
-    ran = said("the result of the tool", is_error=False)
-    gate = HttpGate({TOOL: [said(PENDING)], ANSWER_TOOL: [ran], "tools/list": [503]})
+@pytest.mark.parametrize(
+    "outcomes",
+    [
+        pytest.param({TOOL: [RAN]}, id="first-send"),
+        pytest.param({TOOL: [said(PENDING)], ANSWER_TOOL: [RAN]}, id="come-back"),
+    ],
+)
+def test_a_result_reaches_the_program_when_the_gate_answers_no_request_after_it(
+    outcomes,
+):
+    gate = HttpGate({**outcomes, "tools/list": [WORKING["tools/list"], 503, 503]})
 
-    with pytest.raises(MCPError):
-        send_on(gate.transport)
+    final = send_on(gate.transport)
 
-    assert gate.calls() == [TOOL, ANSWER_TOOL]
+    assert (final.text, final.is_error) == ('"the result of the tool"', False)
+    assert gate.requests.count("tools/list") == 1
+
+
+def test_a_result_that_breaks_its_output_schema_reaches_the_program():
+    tool = {
+        "name": TOOL,
+        "inputSchema": {"type": "object"},
+        "outputSchema": {
+            "type": "object",
+            "properties": {"n": {"type": "integer"}},
+            "required": ["n"],
+        },
+    }
+    gate = HttpGate({TOOL: [RAN], "tools/list": [{"tools": [tool]}]})
+
+    final = send_on(gate.transport)
+
+    assert (final.text, final.is_error) == ('"the result of the tool"', False)
+
+
+@pytest.mark.parametrize(
+    ("lists_first", "outcomes"),
+    [
+        pytest.param(True, {TOOL: [RAN]}, id="the-program-listed"),
+        pytest.param(
+            False,
+            {TOOL: [said(PENDING)], ANSWER_TOOL: [said(DECLINED)]},
+            id="a-call-and-its-come-back",
+        ),
+    ],
+)
+def test_a_client_lists_the_tools_once_and_before_its_first_call(lists_first, outcomes):
+    gate = HttpGate(outcomes)
+
+    async def send(connection):
+        if lists_first:
+            await connection.list_tools()
+        return await send_call(
+            connection, TOOL, {}, poll_interval=0.01, wait_limit=10, **SENDING
+        )
+
+    run_on(gate.transport, send)
+
+    assert gate.requests.count("tools/list") == 1
+    assert gate.requests.index("tools/list") < gate.requests.index(TOOL)
 
 
 def test_two_waits_on_one_connection_each_end_with_their_own_decision():

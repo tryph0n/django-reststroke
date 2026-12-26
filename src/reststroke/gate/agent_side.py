@@ -21,10 +21,12 @@ from typing import Any
 
 import httpx2
 from fastmcp import Client
-from fastmcp.client.client import CallToolResult
+from fastmcp.client.client import CallToolResult as FastMCPCallToolResult
 from fastmcp.client.transports import StreamableHttpTransport, infer_transport
+from fastmcp.client.transports.base import TransportOptions
+from mcp import ClientSession
 from mcp.shared.exceptions import MCPError
-from mcp.types import CONNECTION_CLOSED, Tool
+from mcp.types import CONNECTION_CLOSED, CallToolResult, Tool
 
 from reststroke.gate.names import ANSWER_TOOL, META_PREFIX
 from reststroke.utils.log_fields import Event, log_fields
@@ -44,8 +46,12 @@ _AWAY_STATUSES = (
     httpx2.codes.GATEWAY_TIMEOUT,
 )
 
-# The messages whose status counts: an opening and a tool call.
-_NOTED_METHODS = (b'"method":"initialize"', b'"method":"tools/call"')
+# The messages whose status counts: an opening, a tool list and a tool call.
+_NOTED_METHODS = (
+    b'"method":"initialize"',
+    b'"method":"tools/list"',
+    b'"method":"tools/call"',
+)
 
 # The HTTP statuses that the current request got, or None outside a request. The
 # MCP client sends each POST in the context of its caller, so two requests on one
@@ -81,13 +87,13 @@ def is_lost(error: BaseException) -> bool:
 
 
 async def _note_status(response: httpx2.Response) -> None:
-    """Note the status of the POST of an opening or of a tool call.
+    """Note the status of the POST of an opening, of a tool list or of a tool call.
 
-    No other message counts. After a result of a tool whose schema it does not
-    know, the MCP client asks for the tool list, to check that result: its 503
-    does not say that the tool got no answer, and a new come back would then get
-    no with an empty reason. A message written in another form notes nothing, so
-    the error of the MCP client is raised as it is.
+    No other message counts. A tool list counts because the helper asks for it
+    only before a call, and never to check a result (``_KeptResultSession``), so
+    a status that comes after a result cannot hide it. A message written in
+    another form notes nothing, so the error of the MCP client is raised as it
+    is.
     """
     statuses, request = _statuses.get(), response.request
     if statuses is None or request.method != "POST":
@@ -142,12 +148,33 @@ def _noting(transport: Any) -> Any:
     return noting
 
 
+class _KeptResultSession(ClientSession):
+    """A session that keeps the result of a tool, whatever its output schema says.
+
+    ``ClientSession.call_tool()`` checks a good result against the output schema
+    of the tool, and lists the tools first when it has none. MCP asks a client to
+    validate structured results (Output Schema, "Clients SHOULD validate
+    structured results against this schema"), but the tool already ran: the check
+    can only lose the result, with an error that the program reads as a failed
+    call. The gate keeps a result of its tool server for the same reason
+    (ADR-004). FastMCP does the same in its proxy.
+    """
+
+    async def validate_tool_result(self, name: str, result: CallToolResult) -> None:
+        return None
+
+
 class _Link:
     """One client that several requests share, with a task that holds it open.
 
     The task opens the client and closes it, so a request that ends, fails or is
     cancelled cuts no other request. The last request to leave closes a client
     that is lost, or that nobody waits for any more while it opens.
+
+    The client lists the tools once, before its first call of a tool of the
+    program (a list that the program asked for counts). A client that speaks
+    2026-07-28 needs the list to send an argument marked ``x-mcp-header``. A
+    come back needs none: it has no marked argument.
 
     Attributes:
         over: The link takes no new request: its client is lost, closed or
@@ -158,6 +185,12 @@ class _Link:
     def __init__(self, transport: Any) -> None:
         self.over = False
         self._client = Client(_noting(transport))
+        # FastMCP has no public setting for the session class of a client; its
+        # own proxy sets this attribute the same way.
+        self._client._transport_options = TransportOptions(
+            session_class=_KeptResultSession
+        )
+        self._listed = False
         self._ready = asyncio.Event()
         self._failure: Exception | None = None
         self._requests = 0
@@ -180,6 +213,27 @@ class _Link:
             self._requests -= 1
             if not self._requests and (self.over or not self._ready.is_set()):
                 self.stop()
+
+    async def list_tools(self) -> list[Tool]:
+        """List the tools of the gate."""
+
+        async def action(client: Client) -> list[Tool]:
+            tools = await client.list_tools()
+            self._listed = True
+            return tools
+
+        return await self.run(action)
+
+    async def call_tool(self, name: str, arguments: dict, meta: dict) -> CallToolResult:
+        """Call a tool, after the list of the tools unless it is a come back."""
+
+        async def action(client: Client) -> CallToolResult:
+            if name != ANSWER_TOOL and not self._listed:
+                await client.list_tools()
+                self._listed = True
+            return await client.call_tool_mcp(name, arguments, meta=meta)
+
+        return await self.run(action)
 
     def stop(self) -> None:
         """Start to close the client; ``task`` ends when it is closed."""
@@ -237,26 +291,28 @@ class GateConnection:
         self._link: _Link | None = None
         self._links: set[_Link] = set()
 
-    async def _run(self, action: Callable[[Client], Awaitable[Any]]) -> Any:
+    def _open_link(self) -> _Link:
         link = self._link
         if link is None or link.over:
             # With no await here, requests that start together find this link.
             link = self._link = _Link(self._transport)
             self._links.add(link)
             link.task.add_done_callback(lambda _: self._links.discard(link))
-        return await link.run(action)
+        return link
 
     async def list_tools(self) -> list[Tool]:
         """Return the tools of the gate."""
-        return await self._run(lambda client: client.list_tools())
+        return await self._open_link().list_tools()
 
     async def call_tool(self, name: str, arguments: dict, meta: dict) -> CallToolResult:
-        """Call a tool and return its result, also when the tool gives an error."""
-        return await self._run(
-            lambda client: client.call_tool(
-                name, arguments, meta=meta, raise_on_error=False
-            )
-        )
+        """Call a tool and return its result, also when the tool gives an error.
+
+        The result is the MCP result as the gate sent it, and it is not checked
+        against the output schema of the tool: the tool already ran, so a check
+        can only lose its result. It has no ``data``; read ``content`` and
+        ``structured_content``.
+        """
+        return await self._open_link().call_tool(name, arguments, meta)
 
     async def close(self) -> None:
         """Close each client that is open or that opens.
@@ -290,7 +346,10 @@ class GateAnswer:
     waited: bool = False
 
 
-def _text_of(result: CallToolResult) -> str:
+type AnyCallToolResult = CallToolResult | FastMCPCallToolResult
+
+
+def _text_of(result: AnyCallToolResult) -> str:
     return "".join(block.text for block in result.content if hasattr(block, "text"))
 
 
@@ -329,11 +388,13 @@ def pending_text_body(text: str) -> dict | None:
     return None
 
 
-def pending_body(result: CallToolResult) -> dict | None:
+def pending_body(result: AnyCallToolResult) -> dict | None:
     """Return the body of a result that says a person has not decided yet.
 
-    A result that is not an error gives None, and so does an error whose text
-    is not a pending body (see ``pending_text_body``).
+    It takes the MCP result of ``GateConnection.call_tool()`` and the result of
+    ``fastmcp.Client.call_tool()``. A result that is not an error gives None, and
+    so does an error whose text is not a pending body (see
+    ``pending_text_body``).
     """
     return pending_text_body(_text_of(result)) if result.is_error else None
 
