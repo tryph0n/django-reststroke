@@ -23,6 +23,7 @@ from billing.demo_data import (
     GROUP_PERMISSIONS,
     GROUPS,
     INVOICES,
+    KIND_WHAT_TO_CHECK,
     PASSWORD,
     REMINDERS,
     REQUESTER_GROUPS,
@@ -36,6 +37,7 @@ from billing.demo_data import (
     SERVER,
     STAFF,
     TOOL_KINDS,
+    TOOL_WHAT_TO_CHECK,
     TOOLS,
     TOTP_SECRETS,
     USERS,
@@ -208,9 +210,12 @@ class Command(BaseCommand):
         # A demo kind is found by its name, ignoring case, like the unique name.
         kinds = {}
         for kind_name in dict.fromkeys(TOOL_KINDS.values()):
-            kinds[kind_name] = KindOfWork.objects.filter(
+            kind = KindOfWork.objects.filter(
                 name__iexact=kind_name
-            ).first() or KindOfWork.objects.create(name=kind_name)
+            ).first() or KindOfWork(name=kind_name)
+            kind.what_to_check = KIND_WHAT_TO_CHECK.get(kind_name, "")
+            kind.save()
+            kinds[kind_name] = kind
 
         tools = {}
         for name, (sends_data_out, arguments) in TOOLS.items():
@@ -225,6 +230,7 @@ class Command(BaseCommand):
                     "arguments": arguments,
                     "sends_data_out": sends_data_out,
                     "kind": kinds[TOOL_KINDS[name]] if name in TOOL_KINDS else None,
+                    "what_to_check": TOOL_WHAT_TO_CHECK.get(name, ""),
                     "definition": definition,
                     "reviewed_fingerprint": reviewed,
                 },
