@@ -1,6 +1,7 @@
 """The records of the stops and restarts of an agent."""
 
 import pytest
+from admin_pages import post_page
 from agents import make_agent
 from arrival_requests import arrived_call
 from django.db import DatabaseError, transaction
@@ -49,7 +50,9 @@ def save_form(client, agent, **changes):
         **changes,
     }
     form = {key: value for key, value in form.items() if value is not None}
-    return client.post(reverse("admin:reststroke_agent_change", args=[agent.pk]), form)
+    return post_page(
+        client, reverse("admin:reststroke_agent_change", args=[agent.pk]), form
+    )
 
 
 def entries():
@@ -92,7 +95,7 @@ def test_a_save_that_keeps_the_flag_and_an_addition_write_no_record(
         changes = {
             kept: {"name": "renamed", "purpose": "Other", "requesters": []}[kept]
         }
-        save_form(admin_client, agent, **changes)
+        assert save_form(admin_client, agent, **changes).status_code == 302
 
     assert not AgentStateEntry.objects.exists()
 
