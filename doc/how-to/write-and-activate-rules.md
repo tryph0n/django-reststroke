@@ -175,51 +175,51 @@ The versions and the activation records of the rule stay, because an audit entry
 
 The admin and the inbox show these labels in French when the language of the person is French ([how to get the screens in French](../getting-started/install.md#the-screens-in-french)):
 
-| English | French |
-| --- | --- |
-| Rules | Règles |
-| effect | effet |
-| argument name | nom de l’argument |
-| comparison | comparaison |
-| argument value | valeur de l’argument |
-| texts | textes |
-| does not match | ne correspond pas |
-| lower bound | borne basse |
-| upper bound | borne haute |
-| daily budget | budget quotidien |
-| start date | date de début |
-| end date | date de fin |
-| mode | mode |
-| kind of work | type de travail |
-| sensitivity level | niveau de sensibilité |
-| approvals needed | approbations nécessaires |
-| Accept | Accepter |
-| Refuse | Refuser |
-| Ask a person | Demander à une personne |
-| Is exactly the value | Est exactement la valeur |
-| Ends with one of the texts | Se termine par l’un des textes |
-| Is at most the upper bound | Est au plus la borne haute |
-| Is at least the lower bound | Est au moins la borne basse |
-| Is between the two bounds | Est entre les deux bornes |
-| Active | Active |
-| Observation | Observation |
-| History | Historique |
-| proposed rules | règles proposées |
-| Write this rule | Écrire cette règle |
-| This proposal no longer holds, so no rule is written. | Cette proposition ne tient plus : aucune règle n’est écrite. |
-| activation | activation |
-| Activate the waiting text | Activer le texte en attente |
-| In force | En vigueur |
-| Waiting | En attente |
-| Activate | Activer |
-| The text is activated. State of the rule: {state}. | Le texte est activé. État de la règle : {state}. |
-| activated by a superuser alone | activée par un superutilisateur seul |
-| The waiting text changed. Read it again before you activate it. | Le texte en attente a changé. Relisez-le avant de l’activer. |
-| state | état |
-| Waits for activation | Attend l’activation |
-| In observation | En observation |
-| Not yet in force | Pas encore en vigueur |
-| Ended | Terminée |
-| {state}, a change waits | {state}, une modification attend |
-| My rules | Mes règles |
-| person covered | personne couverte |
+```{french-labels}
+Rules
+effect
+argument name
+comparison
+argument value
+texts
+does not match
+lower bound
+upper bound
+daily budget
+start date
+end date
+mode
+kind of work
+sensitivity level
+approvals needed
+Accept
+Refuse
+Ask a person
+Is exactly the value
+Ends with one of the texts
+Is at most the upper bound
+Is at least the lower bound
+Is between the two bounds
+Active :: rule
+Observation
+History
+proposed rules
+Write this rule
+This proposal no longer holds, so no rule is written.
+activation
+Activate the waiting text
+In force
+Waiting
+Activate
+The text is activated. State of the rule: {state}.
+activated by a superuser alone
+The waiting text changed. Read it again before you activate it.
+state
+Waits for activation
+In observation
+Not yet in force
+Ended
+{state}, a change waits
+My rules
+person covered
+```

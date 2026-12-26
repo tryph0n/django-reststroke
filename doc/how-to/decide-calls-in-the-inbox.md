@@ -134,51 +134,47 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 The inbox shows these labels in French when the language of the person is French ([how to get the screens in French](../getting-started/install.md#the-screens-in-french)):
 
-| English | French |
-| --- | --- |
-| Calls to decide | Appels à décider |
-| Calls in my name | Appels à mon nom |
-| Help | Aide |
-| No kind | Sans type de travail |
-| Above the rights of the requester | Au-delà des droits du demandeur |
-| named by the agent | nommé par l’agent |
-| proven by a sign-in | prouvé par une connexion |
-| Marked "sends data out" | Marqué « envoie des données à l’extérieur » |
-| Outside the tool list of the agent | Hors de la liste d’outils de l’agent |
-| Content emptied | Contenu vidé |
-| the tool | l’outil |
-| Not verified | Non vérifié |
-| Written by the agent · not verified | Écrit par l’agent · non vérifié |
-| Written by an administrator | Écrit par un administrateur |
-| Your decision | Votre décision |
-| Accept this call | Accepter cet appel |
-| Once the call is accepted, you cannot withdraw your acceptance. | Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation. |
-| contact group ... | groupe de contact ... |
-| Reason (sent back to the agent with the refusal) | Motif (renvoyé à l’agent avec le refus) |
-| Refuse this call | Refuser cet appel |
-| Pending · content changed | En attente · contenu modifié |
-| Show the call as it is now | Afficher l’appel dans son état actuel |
-| This call does not wait for a decision any more. | Cet appel n’attend plus de décision. |
-| Reason sent back to the agent | Motif renvoyé à l’agent |
-| Accepted | Accepté |
-| Refused | Refusé |
-| Outcome of the call: ... | Résultat de l’appel : ... |
-| Succeeded | Réussi |
-| Failed | Échoué |
-| Unknown (the call may have run or not) | Inconnu (l’appel a pu s’exécuter ou non) |
-| Not reported yet | Pas encore signalé |
-| Forwarded | Transmis |
-| Do not ask me again for this tool | Ne plus me demander pour cet outil |
-| My rules | Mes règles |
-| Waits for activation | Attend l’activation |
-| Active | Active |
-| Remove the rule | Supprimer la règle |
-| Next call | Appel suivant |
-| Back to the calls to decide | Retour aux appels à décider |
-| Stop the agent | Arrêter l’agent |
-| Stop the agent ... | Arrêter l’agent ... |
-| Back to the call | Retour à l’appel |
-| Decided | Décidés |
-| History | Historique |
-| Notifications | Notifications |
-| Decision counts | Décisions par personne |
+```{french-labels}
+Calls to decide
+Calls in my name
+Help
+No kind
+Above the rights of the requester
+named by the agent
+proven by a sign-in
+Marked "sends data out"
+Outside the tool list of the agent
+Content emptied
+the tool
+Not verified
+Written by the agent · not verified
+Written by an administrator
+Your decision
+Accept this call
+Once the call is accepted, you cannot withdraw your acceptance.
+Reason (sent back to the agent with the refusal)
+Refuse this call
+Show the call as it is now
+This call does not wait for a decision any more.
+Reason sent back to the agent
+Accepted :: call status
+Refused :: call status
+Outcome of the call: %(outcome)s.
+Succeeded
+Failed
+Not reported yet
+Forwarded
+Do not ask me again for this tool
+My rules
+Waits for activation
+Active :: rule
+Remove the rule
+Next call
+Back to the calls to decide
+Stop the agent
+Back to the call
+Decided
+History
+Notifications
+Decision counts
+```
