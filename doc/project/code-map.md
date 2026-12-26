@@ -9,7 +9,7 @@ This page tells a person who changes the code for the first time where to start.
 
 ## The packages
 
-Each line gives what the package holds, then the packages of reststroke that it imports (the modules at the root count as one group, named below) (imports inside a function count). Each package except `utils` and `gate` also imports modules at the root, which the table leaves out.
+Each line gives what the package holds, then the packages of reststroke that it imports, with the imports inside a function counted. Each package except `utils` and `gate` also imports modules at the root, which the table leaves out.
 
 | Package | Holds | Imports |
 | --- | --- | --- |
