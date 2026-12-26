@@ -8,9 +8,10 @@ The autouse fixture ``_agents_act_for_everyone`` of ``tests/conftest.py`` is
 copied: the demo tests that make an agent or a requester by hand rely on it.
 The autouse fixture ``_fast_password_hasher`` of ``tests/conftest.py`` is
 copied too, with one change: the fast hasher goes first and the hashers of the
-demo settings stay after it, so a hash made with the demo hasher still
-verifies. The fixtures ``admin_user`` and ``world`` are left out: the demo tests
-use the default ``admin_user`` of pytest-django, and none uses ``world``.
+demo settings stay after it, so a hash made with a default hasher of the demo
+settings still verifies. The fixtures ``admin_user`` and ``world`` are left
+out: the demo tests use the default ``admin_user`` of pytest-django, and none
+uses ``world``.
 """
 
 import pytest
