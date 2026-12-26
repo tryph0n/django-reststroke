@@ -1,9 +1,8 @@
-import io
 import re
-import tokenize
 from pathlib import Path
 
 import pytest
+from demo_strings import string_parts
 
 DEMO = Path(__file__).resolve().parents[1]
 
@@ -15,14 +14,11 @@ STRAIGHT_ELISION = re.compile(
 
 def straight_elisions(source: str) -> list[int]:
     """Gives the line of each string of the source that holds a straight elision."""
-    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
-    lines = []
-    for token in tokens:
-        if token.type not in {tokenize.STRING, tokenize.FSTRING_MIDDLE}:
-            continue
-        for match in STRAIGHT_ELISION.finditer(token.string):
-            lines.append(token.start[0] + token.string.count("\n", 0, match.start()))
-    return lines
+    return [
+        start + text.count("\n", 0, match.start())
+        for start, text in string_parts(source)
+        for match in STRAIGHT_ELISION.finditer(text)
+    ]
 
 
 @pytest.mark.parametrize(

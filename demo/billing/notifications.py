@@ -101,7 +101,7 @@ def warn_when_nobody_decides(
     send_mail(
         f"Aucune personne ne peut accepter l’appel à {server}/{tool}",
         "Aucune personne qui a le droit de décider cet outil ne peut accepter "
-        "cet appel : seul un superutilisateur peut le décider.\n\n"
+        "cet appel\u00a0: seul un superutilisateur peut le décider.\n\n"
         + _text(call_id, server, tool, deadline),
         None,
         list(settings.DEMO_NOTICE_RECIPIENTS),
@@ -121,7 +121,7 @@ def remind_the_deciders(
     When no person may decide it, the demo recipients get the reminder.
     """
     text = _text(call_id, server, tool, deadline, reminder=True)
-    subject = f"Rappel : l’appel à {server}/{tool} attend toujours une décision"
+    subject = f"Rappel\u00a0: l’appel à {server}/{tool} attend toujours une décision"
     deciders = deciders_of(call_id)
     if not deciders:
         send_mail(subject, text, None, list(settings.DEMO_NOTICE_RECIPIENTS))
@@ -150,9 +150,9 @@ def tell_of_the_expiry(
     call = Call.objects.get(pk=call_id)
     local = timezone.localtime(call.deadline)
     text = (
-        f"Un appel à l’outil {server}/{tool} a expiré : personne n’a décidé "
+        f"Un appel à l’outil {server}/{tool} a expiré\u00a0: personne n’a décidé "
         f"avant le {local:%d/%m/%Y à %H:%M}.\n"
-        f"Page de décision : {link}\n"
+        f"Page de décision\u00a0: {link}\n"
     )
     subject = f"L’appel à {server}/{tool} a expiré sans décision"
     deciders = deciders_of(call_id)
@@ -181,9 +181,9 @@ def tell_of_the_refusal(
         return
     link = settings.DEMO_SITE_URL + reverse("reststroke_inbox:decision", args=[call_id])
     text = (
-        f"Un appel à l’outil {server}/{tool} a été refusé. Motif : "
+        f"Un appel à l’outil {server}/{tool} a été refusé. Motif\u00a0: "
         f"{reason_label(code)}.\n"
-        f"Page de décision : {link}\n"
+        f"Page de décision\u00a0: {link}\n"
     )
     subject = f"L’appel à {server}/{tool} a été refusé"
     for user in persons_wanting(deciders_of(call_id), refused_event(code)):
@@ -200,9 +200,9 @@ def _text(
 ) -> str:
     link = settings.DEMO_SITE_URL + reverse("reststroke_inbox:decision", args=[call_id])
     local = timezone.localtime(deadline)
-    first = "Rappel : un appel" if reminder else "Un appel"
+    first = "Rappel\u00a0: un appel" if reminder else "Un appel"
     return (
         f"{first} à l’outil {server}/{tool} attend une décision.\n"
         f"Sans décision avant le {local:%d/%m/%Y à %H:%M}, il sera refusé.\n"
-        f"Page de décision : {link}\n"
+        f"Page de décision\u00a0: {link}\n"
     )
