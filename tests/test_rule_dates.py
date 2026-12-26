@@ -172,7 +172,7 @@ def test_a_rule_that_fails_outside_its_dates_does_not_stop_an_accept_rule():
 def test_the_dates_of_the_locked_row_decide(
     gate, known, tool, people, monkeypatch, first_read, locked, answer, version
 ):
-    """A rule with a budget is judged as locked, not as first read (#192)."""
+    """A rule with a budget is judged as locked, not as first read."""
     at(monkeypatch, datetime(2026, 7, 12, 12, tzinfo=UTC))
     rule = waiting_rule(tool, daily_budget=5)
     propose(rule, people[0], **first_read)

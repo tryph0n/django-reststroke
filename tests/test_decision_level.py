@@ -1,4 +1,4 @@
-"""Who may decide a call follows its sensitivity level (#671)."""
+"""Who may decide a call follows its sensitivity level."""
 
 import pytest
 from arrival_requests import post_forward

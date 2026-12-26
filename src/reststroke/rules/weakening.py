@@ -1,4 +1,4 @@
-"""Whether a new text of a rule can lower what some call needs (#670, #674)."""
+"""Whether a new text of a rule can lower what some call needs."""
 
 from reststroke.models import RuleText
 

@@ -1,4 +1,4 @@
-"""The records of the stops and restarts of an agent (#471)."""
+"""The records of the stops and restarts of an agent."""
 
 import pytest
 from agents import make_agent

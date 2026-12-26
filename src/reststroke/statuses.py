@@ -32,21 +32,20 @@ class CallStatus(models.TextChoices):
 OPEN_STATUSES = (CallStatus.PENDING, CallStatus.ACCEPTED)
 
 # The agent got a new key after the call arrived, or the call carries the old
-# key of an agent that has a new one (#266). The call is refused for good.
+# key of an agent that has a new one. The call is refused for good.
 AGENT_KEY_CHANGED = "agent_key_changed"
 # The requester left the list of the agent after the call arrived: the list no
-# longer names them, as a person or through a group. The call is refused for good
-# (#267).
+# longer names them, as a person or through a group. The call is refused for good.
 REQUESTER_LEFT_LIST = "requester_left_list"
 
 CALL_TRANSITIONS: Transitions = {
-    # A rule answers at once (#18), or the call is refused at entry (#28).
+    # A rule answers at once, or the call is refused at entry.
     None: frozenset({CallStatus.PENDING, CallStatus.ACCEPTED, CallStatus.REFUSED}),
-    # A person decides (#18), or the deadline passes (#39).
+    # A person decides, or the deadline passes.
     CallStatus.PENDING: frozenset(
         {CallStatus.ACCEPTED, CallStatus.REFUSED, CallStatus.EXPIRED}
     ),
-    # Passes the gate once, or waits again after a change (#32); right lost (#39).
+    # Passes the gate once, or waits again after a change; right lost.
     CallStatus.ACCEPTED: frozenset(
         {CallStatus.FORWARDED, CallStatus.PENDING, CallStatus.REFUSED}
     ),

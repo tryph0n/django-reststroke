@@ -1,4 +1,4 @@
-"""The admin page of the notification choices (#507): who sees and sets which one."""
+"""The admin page of the notification choices: who sees and sets which one."""
 
 import pytest
 from django.contrib.auth.models import Group, Permission

@@ -1,4 +1,4 @@
-"""The outcome of a forwarded call: the report of the gate, or "unknown" (#185).
+"""The outcome of a forwarded call: the report of the gate, or "unknown".
 
 A forwarded call gets one outcome. The gate reports "succeeded" or "failed"
 (a tool error) after the tool answers. A report counts only within the delay
@@ -6,7 +6,7 @@ after the forward, ``RESTSTROKE_OUTCOME_SECONDS`` (one hour when unset). After
 the delay, the scheduled pass gives "unknown" to each forwarded call with no
 outcome. The delay starts at the audit entry of the forward.
 
-Each outcome also writes one audit entry (#44): the status stays "forwarded"
+Each outcome also writes one audit entry: the status stays "forwarded"
 (old and new), the reason code names the outcome and the fingerprint is the
 one of the forward. The entry is written in the same transaction as the
 outcome, so an error while writing it cancels the outcome. The entry of the
@@ -36,7 +36,7 @@ DEFAULT_OUTCOME_SECONDS = 60 * 60
 # The outcomes that the gate reports. Only reststroke gives "unknown".
 REPORTED_OUTCOMES = (Call.Outcome.SUCCEEDED, Call.Outcome.FAILED)
 
-# The reason codes of the audit entries that record an outcome (#44).
+# The reason codes of the audit entries that record an outcome.
 OUTCOME_SUCCEEDED = "outcome_succeeded"
 OUTCOME_FAILED = "outcome_failed"
 OUTCOME_UNKNOWN = "outcome_unknown"

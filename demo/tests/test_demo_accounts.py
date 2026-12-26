@@ -1,4 +1,4 @@
-"""The email address is the sign-in field of a demo account (#478), and never blank (#479)."""
+"""The email address is the sign-in field of a demo account, and never blank."""
 
 from io import StringIO
 

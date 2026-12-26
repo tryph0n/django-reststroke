@@ -1,4 +1,4 @@
-"""A person with the right stops the agent of a call from the inbox (#468)."""
+"""A person with the right stops the agent of a call from the inbox."""
 
 import pytest
 from agents import agent_key, make_agent

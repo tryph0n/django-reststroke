@@ -1,4 +1,4 @@
-"""Each page of the admin shows a hidden character of a name as a visible escape (#302)."""
+"""Each page of the admin shows a hidden character of a name as a visible escape."""
 
 import re
 from itertools import chain

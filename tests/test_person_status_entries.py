@@ -1,4 +1,4 @@
-"""The records of the superuser and active flags of a person (#473)."""
+"""The records of the superuser and active flags of a person."""
 
 import pytest
 from django.contrib.auth import get_user_model

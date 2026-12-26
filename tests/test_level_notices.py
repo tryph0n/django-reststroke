@@ -1,4 +1,4 @@
-"""The notices on the levels: the activation page and the page of a right (#673)."""
+"""The notices on the levels: the activation page and the page of a right."""
 
 from datetime import timedelta
 

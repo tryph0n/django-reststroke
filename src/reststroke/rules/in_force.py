@@ -54,7 +54,7 @@ def rules_in_force(
 
 
 def requirements_now(call: Call, rules: Sequence[Rule] | None = None) -> Requirements:
-    """Return what a stored call needs now from the persons who decide it (#671, #674).
+    """Return what a stored call needs now from the persons who decide it.
 
     The level and the number of approvals are each the larger of the one that
     the call got at its arrival and the one that ``call_requirements()`` gives
@@ -104,7 +104,7 @@ def stored_source(rule: str, version: int | None) -> RuleSource | None:
 
 
 def levels_given(rules: Sequence[Rule], today: date) -> list[int]:
-    """Return the sensitivity levels that the rules in force give, lowest first (#673).
+    """Return the sensitivity levels that the rules in force give, lowest first.
 
     A rule gives a level when its text in force is "ask", active, with a level
     above 0 (``RuleText.asks_with_a_level()``) and it decides on ``today``

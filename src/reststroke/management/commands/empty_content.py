@@ -1,4 +1,4 @@
-"""The command that empties the content of finished calls (#83).
+"""The command that empties the content of finished calls.
 
 The host runs it from cron, as it runs ``purge_audit``: reststroke never runs it
 by itself. The retention is the setting ``RESTSTROKE_CONTENT_RETENTION_DAYS``, a

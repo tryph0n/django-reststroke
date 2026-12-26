@@ -1,4 +1,4 @@
-"""Record the changes of the superuser and active flags of a person (#473).
+"""Record the changes of the superuser and active flags of a person.
 
 A receiver of ``pre_save`` on the user model keeps the stored flags on the
 instance, and a receiver of ``post_save`` writes one record for each flag that

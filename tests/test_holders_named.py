@@ -1,4 +1,4 @@
-"""The delete page of a kind or an agent says what holds it (#458)."""
+"""The delete page of a kind or an agent says what holds it."""
 
 import pytest
 from agents import agent_key, make_agent

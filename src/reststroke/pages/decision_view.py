@@ -227,7 +227,7 @@ class DecisionView:
             (``approval_state()``), else None (the page then shows nothing
             about approvals).
         content_emptied: True when the command ``empty_content`` emptied the
-            content of the call (#83): the empty texts and arguments were not
+            content of the call: the empty texts and arguments were not
             sent empty, and the page says so.
 
     Each text has its hidden characters shown as visible escapes, and keeps its
@@ -530,8 +530,7 @@ def deciders_text(call: Call, user: AbstractUser | None) -> str:
     the fingerprint of the closing acceptance (``is_approval()`` reads the same
     persons as ``approval_filter()``), in the order of their acceptance, apart
     by commas: one name for a call that needed one approval. It does not read
-    the number of approvals, which a superuser can lower after the call closed
-    (#599).
+    the number of approvals, which a superuser can lower after the call closed.
 
     Args:
         call: The call, with its ``decisions`` and their ``decided_by``
@@ -640,7 +639,7 @@ def approvals_text(number: int, source: RuleSource | None) -> str:
 
 
 def requirements_level_text(requirements: Requirements) -> str:
-    """Return the level of the requirements, with the rule that gave it (#675).
+    """Return the level of the requirements, with the rule that gave it.
 
     The one place that writes the level that a check uses now: the decision
     page and the admin page of a waiting call both call it, so they name the

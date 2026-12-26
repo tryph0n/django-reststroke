@@ -1,4 +1,4 @@
-"""The handle of a waiting call: sealed, so that only the gate makes or reads it (#528).
+"""The handle of a waiting call: sealed, so that only the gate makes or reads it.
 
 The gate keeps nothing for a waiting call. The handle carries what the come
 back checks: the call id, a digest of the owner, a digest of the content and the

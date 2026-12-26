@@ -46,7 +46,7 @@ class NotificationChoiceAdminForm(forms.ModelForm):
 
 @admin.register(NotificationChoice)
 class NotificationChoiceAdmin(LockedChangeAdmin):
-    """Each active staff person sets the choices that the rule of #506 gives them.
+    """Each active staff person sets the choices that ``persons_with_choices_for()`` gives them.
 
     The rule ``persons_with_choices_for()`` says for whom a reader answers, and
     the model permissions do not, so every permission method follows the rule
@@ -93,23 +93,23 @@ class NotificationChoiceAdmin(LockedChangeAdmin):
     def has_view_permission(
         self, request: HttpRequest, obj: NotificationChoice | None = None
     ) -> bool:
-        """Follow the rule of #506, not the model permissions."""
+        """Follow ``persons_with_choices_for()``, not the model permissions."""
         return sign_in_allowed_for_page(request) and self._may(request, obj)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
-        """Follow the rule of #506, not the model permissions."""
+        """Follow ``persons_with_choices_for()``, not the model permissions."""
         return self._may(request, None)
 
     def has_change_permission(
         self, request: HttpRequest, obj: NotificationChoice | None = None
     ) -> bool:
-        """Follow the rule of #506, not the model permissions."""
+        """Follow ``persons_with_choices_for()``, not the model permissions."""
         return self._may(request, obj)
 
     def has_delete_permission(
         self, request: HttpRequest, obj: NotificationChoice | None = None
     ) -> bool:
-        """Follow the rule of #506, not the model permissions."""
+        """Follow ``persons_with_choices_for()``, not the model permissions."""
         return self._may(request, obj)
 
     def _may(self, request: HttpRequest, obj: NotificationChoice | None) -> bool:

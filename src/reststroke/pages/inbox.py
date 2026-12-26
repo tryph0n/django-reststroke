@@ -252,7 +252,7 @@ def _decide(
             request=request,
         )
     except Call.DoesNotExist:
-        # The audit purge removed the call after the page read it (#559).
+        # The audit purge removed the call after the page read it.
         if not sign_in_allowed(request):
             return sign_in_refused(request)
         return _not_found(request)

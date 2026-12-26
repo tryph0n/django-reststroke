@@ -1,4 +1,4 @@
-"""Write the records of the removals of a manager of a team (#535).
+"""Write the records of the removals of a manager of a team.
 
 ``TeamManager.save()`` writes the records of a naming and of a change. A
 removal has three paths: the delete page, the action "delete selected", and a

@@ -84,7 +84,7 @@ INVALID_CHARACTER = "invalid_character"
 # with recursion.
 ARGUMENTS_TOO_DEEP = "arguments_too_deep"
 # The list of the agent does not name the requester, as a person or through a
-# group, or the agent has no list (#152).
+# group, or the agent has no list.
 REQUESTER_NOT_ALLOWED = "requester_not_allowed"
 # No tool has this server and name.
 UNKNOWN_TOOL = "unknown_tool"
@@ -95,8 +95,8 @@ DAILY_LIMIT_REACHED = "daily_limit_reached"
 DEFAULT_DAILY_LIMIT = 1000
 # The codes that tell a fact about a named person: an account state or a right.
 # The gate gets the stored code only when the list of the agent of the call names
-# that person at the time of the answer, else ``NOT_ALLOWED`` (``refusals_of()``,
-# #510): the requester, or each person who accepted for ``NO_RIGHT_TO_DECIDE``.
+# that person at the time of the answer, else ``NOT_ALLOWED`` (``refusals_of()``):
+# the requester, or each person who accepted for ``NO_RIGHT_TO_DECIDE``.
 # ``REQUESTER_NOT_ALLOWED`` is one of them so that the gate gets, for a requester
 # outside the list of the agent, the answer that it gets for an unknown requester
 # (``reststroke.gate.client``).
@@ -121,8 +121,7 @@ def waiting_deadline(call: Call) -> datetime:
 
     The deadline is the arrival time of the call plus
     ``RESTSTROKE_DEADLINE_SECONDS``, a number of seconds (one day when unset).
-    The arrival and the forward of a call that waits again both use it (#183,
-    #211).
+    The arrival and the forward of a call that waits again both use it.
     """
     return call.created_at + timedelta(
         seconds=getattr(
@@ -203,7 +202,7 @@ def _lock_budgets(
     concurrent activation with the version row from before it, because under
     Read Committed a locked row is checked again but the joined rows are not. So
     the text, the budget, the dates and the version that decide the call come
-    from the version in force at the lock (#192, #193, #131).
+    from the version in force at the lock.
 
     Args:
         rules: The rules of the tool, in pk order, each with its version in
@@ -289,12 +288,12 @@ def _agent_refusal(agent: Agent, agent_key: str, today: date) -> str | None:
     refuse the open calls, and that write waits for this lock until the
     transaction of the arrival ends. So the call ends refused in both orders:
     arrival first, then the save refuses the new call; save first, then this
-    read sees it (#243, #266). A call that carries a key other than the stored
+    read sees it. A call that carries a key other than the stored
     one is refused with ``agent_key_changed``, and a disabled agent replaces
     that code with ``agent_disabled``. A key whose end date is before ``today``
     (the day of the one clock reading of the arrival) is refused with
     ``agent_key_ended``, read with the other two under the same lock, so a save
-    of the end date just before the transaction is seen (#590). The lock is
+    of the end date just before the transaction is seen. The lock is
     shared, so arrivals of one agent do not wait for each other.
     ``select_for_update()`` has no shared mode.
     """
@@ -469,12 +468,12 @@ def receive_call(
 ) -> Call:
     """Store a call with the answer of its rules and return it.
 
-    The steps run in this order. Steps 4 to 13 are in one transaction (#18); an
+    The steps run in this order. Steps 4 to 13 are in one transaction; an
     ``ArrivalError`` stores nothing. Steps 8 to 12 run only when no earlier step
     refused the call: a call refused by a check has no rule, no decision and no
     class.
 
-    The clock is read once, at the start of the transaction (#254). That moment
+    The clock is read once, at the start of the transaction. That moment
     gives the day of the end date of the key (step 6), of the daily limit
     (step 10), of the budgets and of the dates of the rules (step 11), and the
     time of the call, of its decision and of its audit entries (step 13), so the
@@ -482,7 +481,7 @@ def receive_call(
 
     1. Look up the agent of ``agent_key``.
     2. Check the characters: a name or a reference with U+0000 or a surrogate
-       code point is an ``ArrivalError`` (#178).
+       code point is an ``ArrivalError``.
     3. Look up the requester, the tool and its rules. An unknown requester, and
        a requester whose name differs from the one given, are an
        ``ArrivalError``; so is an unknown tool, unless the requester is not in
@@ -491,44 +490,44 @@ def receive_call(
     4. Check the arguments. A call that does not match the arguments that the
        tool declares, or whose arguments nest deeper than ``MAX_DEPTH`` (code
        ``arguments_too_deep``, stored with no arguments), is refused with no
-       rule and no decision: its audit entry holds the code of the reason
-       (#177, #179). The same characters as in step 2, in an argument, refuse
+       rule and no decision: its audit entry holds the code of the reason.
+       The same characters as in step 2, in an argument, refuse
        the call, which is stored with a visible mark in place of each.
     5. Lock the requester. Only a call above the rights locks the requester
        row, and only a requester in the list of the agent: a call outside it
-       reads no right and takes no lock of its own on the row of the person
-       (#152). The row is locked before the agent row, so a change of the
+       reads no right and takes no lock of its own on the row of the person.
+       The row is locked before the agent row, so a change of the
        groups of a person from the user page, which holds the user row before it
-       locks the agents, does not deadlock with an arrival above the rights
-       (#267); the lock cycles that remain are in ADR-004.
+       locks the agents, does not deadlock with an arrival above the rights;
+       the lock cycles that remain are in ADR-004.
     6. Check the agent. The call of a disabled agent is refused, with no rule
-       and no decision: its audit entry holds the code ``agent_disabled``
-       (#190). Whether the agent is disabled is read inside the transaction,
+       and no decision: its audit entry holds the code ``agent_disabled``.
+       Whether the agent is disabled is read inside the transaction,
        under a shared row lock, so an agent that is disabled after its lookup
-       still gets the refusal (#243). So does a call whose key is no longer the
-       key of its agent: its audit entry holds the code ``agent_key_changed``
-       (#266). So does a call whose key has an end date before the day of the
-       arrival: its audit entry holds the code ``agent_key_ended`` (#590), which
+       still gets the refusal. So does a call whose key is no longer the
+       key of its agent: its audit entry holds the code ``agent_key_changed``.
+       So does a call whose key has an end date before the day of the
+       arrival: its audit entry holds the code ``agent_key_ended``, which
        ``agent_disabled`` and ``agent_key_changed`` replace. The code of this
        step replaces the code of the arguments.
     7. Check the list of the requester. A call whose requester is not in the
        list of its agent is refused, with no rule and no decision, also when
        the tool is unknown (the call then has no tool): its audit entry holds
        the code ``requester_not_allowed``, and the gate gets ``not_allowed``,
-       as for an unknown requester (#152). The list is read again under the
+       as for an unknown requester. The list is read again under the
        lock of the agent, so a requester who leaves it after the first read
-       leaves no open call (#267). Its code replaces every code before it.
+       leaves no open call. Its code replaces every code before it.
     8. Check that the requester is active. The call of an inactive requester is
        refused, with no rule and no decision: its audit entry holds the code
-       ``inactive_requester`` (#177, #179).
+       ``inactive_requester``.
     9. Check the target. A call that names a record that the requester cannot
        see is refused, with no rule and no decision (audit code
-       ``target_not_visible``, ``target_not_found`` or ``target_not_declared``,
-       #181; the gate gets ``target_not_visible``
+       ``target_not_visible``, ``target_not_found`` or ``target_not_declared``;
+       the gate gets ``target_not_visible``
        for the three). The fact ``target_fact()`` is kept for a superuser whom
        the function of the host lets see the targets only with this status. When
        the call passes, the version of each target is read for a tool that
-       ``RESTSTROKE_TARGET_VERSION`` names and stored with the call (#602); an
+       ``RESTSTROKE_TARGET_VERSION`` names and stored with the call; an
        error of that function, or a value that is not a text, goes up and
        stores nothing.
     10. Check the rights and the daily limit. The fact ``call_right_and_fact()``
@@ -538,29 +537,29 @@ def receive_call(
         from the same reads). A call above the rights of a requester who
         already made the daily limit of such calls is refused with the code
         ``daily_limit_reached``, after the check of the target and before the
-        rules, and it has no class (#124).
+        rules, and it has no class.
     11. Lock the budgets and evaluate the rules. The rules of the tool give the
         status (no rule waits for a person), and no "accept" rule passes a call
-        to a tool to review (#187). An "accept" rule that matches also leaves
+        to a tool to review. An "accept" rule that matches also leaves
         a call above the rights of its requester to a person, with the code
         ``above_rights``, and a call from an agent with no right to the tool,
-        with ``agent_without_right``, after the daily budget (#179, #180,
-        #442); a "refuse" rule still refuses such a call and no rule leaves it
+        with ``agent_without_right``, after the daily budget;
+        a "refuse" rule still refuses such a call and no rule leaves it
         waiting. The right of the requester comes from the reads of step 10,
         as the class of step 12 does; the right of the agent is read here, only
         when a rule of the tool has the effect "accept". The "accept" rules that have a
         daily budget are locked first and their acceptances since midnight are
         counted, so two calls at the same moment cannot both pass the last call
-        of a budget (#131). Each of these rules is read again under the lock,
+        of a budget. Each of these rules is read again under the lock,
         and that row decides and is cited with its version, so the cited
-        version is the text that decided (#192). A rule outside its dates has
-        no effect (#193): the day is the day of the arrival in the default time
+        version is the text that decided. A rule outside its dates has
+        no effect: the day is the day of the arrival in the default time
         zone, and the dates are those of the locked row. A rule in observation
         decides nothing and takes no budget; for each one that matches or
         fails, a later audit entry holds its pk, its version and the code of
-        the effect it would have given (#194); for an "accept" rule that a
+        the effect it would have given; for an "accept" rule that a
         fact of the tool or of the call would keep from passing the call, the
-        code is ``observed_accept_waits`` (#743), read by the same function as
+        code is ``observed_accept_waits``, read by the same function as
         the active rules (``accept_waits_because()``).
     12. Class the call, within the rights of the requester or above them (the
         rights of step 10).
@@ -570,18 +569,18 @@ def receive_call(
         and the evidence, the characters of step 2 are replaced by a mark
         before the fingerprint and the save. A call that waits for a person
         gets its deadline, its arrival time plus ``RESTSTROKE_DEADLINE_SECONDS``,
-        before the fingerprint, which covers it (#183); the other calls have no
+        before the fingerprint, which covers it; the other calls have no
         deadline. ``requester_proven`` is the word of the gate that a sign-in
         proved the requester: the call stores it, a refusal included, and no
-        check reads it (#373). Each stored call gets its kind of work at
-        arrival (#448): the kind of the version that its decision cites, else
+        check reads it. Each stored call gets its kind of work at
+        arrival: the kind of the version that its decision cites, else
         the kind of its tool, else none. It never changes after, and the
         fingerprint does not cover it. The same holds for its sensitivity
-        level (#668) and its number of approvals (#599, #674), each with the
+        level and its number of approvals, each with the
         rule and version that gave it, computed in step 11 by
         ``call_requirements()``: level 0 and the number of the tool for a call
         refused before the rules run. The audit entry of the arrival is
-        followed by one entry for each fact of steps 9 and 10 (#44), in their
+        followed by one entry for each fact of steps 9 and 10, in their
         order, then one for each rule in observation that matched or failed in step 11.
     """
     # 1. Look up the agent.
@@ -613,7 +612,7 @@ def receive_call(
     with transaction.atomic():
         # The one reading of the clock of the arrival: the day of the end date of
         # the key, of the daily limit, of the budgets and of the dates of the rules,
-        # and the time that the call and its entries show (#254).
+        # and the time that the call and its entries show.
         now = timezone.now()
         # 4. Check the arguments.
         if is_too_deep(call_arguments):
@@ -628,16 +627,16 @@ def receive_call(
         # 5. Lock the requester.
         # The requester row comes before the agent row, so a change of the groups
         # of a person from the user page, which holds the user row before it locks
-        # the agents, does not deadlock with an arrival above the rights (#267).
+        # the agents, does not deadlock with an arrival above the rights.
         # Of the lock cycles that ADR-004 lists under "Accepted limits", three
         # involve an arrival: the first (a right lost between this read and the
         # later one), the second (a rename on the user page against an arrival
         # within the rights) and the third (code that locks an agent row, then
         # changes the groups of a person, against an arrival above the rights of
-        # that person, #472). The ADR lists the others. Only a call above the
+        # that person). The ADR lists the others. Only a call above the
         # rights locks the requester (``_daily_limit_reached()``), and only a
         # requester in the list: a call outside it reads no right and takes no
-        # lock of its own on the row of the person (#152).
+        # lock of its own on the row of the person.
         if (
             allowed
             and found_tool is not None
@@ -652,9 +651,9 @@ def receive_call(
         # 7. Check the list of the requester.
         # Before anything that depends on the account of the requester or on the
         # call, except the checks that make the arguments storable: the agent must
-        # get the answer that an unknown requester gets (#152). The list is read
+        # get the answer that an unknown requester gets. The list is read
         # again under the lock of the agent, so a requester who leaves it after
-        # the first read leaves no open call (#267).
+        # the first read leaves no open call.
         if not allowed or not found_agent.may_act_for(found_requester):
             refusal = REQUESTER_NOT_ALLOWED
         # 8. Check that the requester is active.
@@ -810,7 +809,7 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
 
     The reason is the one of the refused decision (a person, or the rule that
     refused), else the code of the audit entry that made the call refused: the
-    call was refused at entry or before the gate forwarded it (#184). The time
+    call was refused at entry or before the gate forwarded it. The time
     is the one of that decision or entry.
 
     The code goes through ``public_reason()``, except a code of
@@ -821,8 +820,7 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
     The person is the requester, except for ``NO_RIGHT_TO_DECIDE``: each person
     whose acceptance the forward checked, so the code stays only when the list
     names all of them. The list is read at each call of this function, so a
-    key whose list no longer names the person learns nothing more about them
-    (#510).
+    key whose list no longer names the person learns nothing more about them.
 
     It reads ``call.decisions`` and ``call.audit_entries`` in memory, so a caller that
     prefetches them for many calls adds no query per call. The lists of the calls with a

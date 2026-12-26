@@ -1,4 +1,4 @@
-"""The sign-in page and the admin login take the address in any case (#488)."""
+"""The sign-in page and the admin login take the address in any case."""
 
 import pytest
 from asgiref.sync import async_to_sync

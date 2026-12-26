@@ -1,4 +1,4 @@
-"""The emptying of the content of finished calls (#83).
+"""The emptying of the content of finished calls.
 
 ``empty_content()`` is what the command ``empty_content`` runs: a host that must
 not keep the content of a call for ever runs it on a schedule. reststroke never

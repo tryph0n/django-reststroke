@@ -1,4 +1,4 @@
-"""The late warning and the history page of the scheduled jobs (#52)."""
+"""The late warning and the history page of the scheduled jobs."""
 
 from datetime import UTC, datetime, timedelta
 

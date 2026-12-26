@@ -1,4 +1,4 @@
-"""The calls to decide by kind of work, and the kind in the decision view (#449)."""
+"""The calls to decide by kind of work, and the kind in the decision view."""
 
 import re
 from datetime import timedelta

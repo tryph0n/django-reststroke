@@ -1,4 +1,4 @@
-"""The command that makes the handle secret of a gate (#527).
+"""The command that makes the handle secret of a gate.
 
 Run ``python -m reststroke.gate.new_handle_secret <file>`` where the gate runs.
 It needs no Django settings. It writes 32 random bytes to a new file, in the

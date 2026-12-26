@@ -29,7 +29,7 @@ not a boolean, breaks the declaration. For a tool that
 changed since the arrival (``rights.target_version_refusal()``).
 
 ``declaration_errors()`` says what breaks a declaration, so that the person who
-saves a tool learns it before a call is refused (#187). It is stricter than the
+saves a tool learns it before a call is refused. It is stricter than the
 check of a call: ``required`` must be a boolean, and a key that the type does
 not take is a fault, because a misspelt key would otherwise do nothing.
 

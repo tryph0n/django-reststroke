@@ -1,4 +1,4 @@
-"""The definitions of the tools that a gate reports (#187).
+"""The definitions of the tools that a gate reports.
 
 On each ``tools/list``, the gate reports what a tool server serves. reststroke
 stores the definition of each served tool that it knows, by its server and its
@@ -8,7 +8,7 @@ tool server cannot add one. The definition stays untrusted: its annotations,
 such as ``readOnlyHint``, decide nothing in reststroke.
 
 After a report that reststroke refuses, reststroke forgets the definitions of
-all the tools of that server, so each one is to review again (#291).
+all the tools of that server, so each one is to review again.
 """
 
 import logging

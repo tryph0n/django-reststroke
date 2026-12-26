@@ -17,10 +17,10 @@ RULE_EVALUATION_FAILED = "rule_evaluation_failed"
 # An "accept" rule matched a tool marked "sends data out", so a person decides.
 SENDS_DATA_OUT = "sends_data_out"
 # An "accept" rule matched a tool whose current definition no person reviewed,
-# so a person decides (#187).
+# so a person decides.
 TOOL_TO_REVIEW = "tool_to_review"
 # An "accept" rule matched a tool that needs the approval of several persons, and
-# a rule is not a person, so persons decide (#599). The forward also refuses a
+# a rule is not a person, so persons decide. The forward also refuses a
 # call that has fewer persons who accepted than its tool or a rule needs now.
 SEVERAL_APPROVALS = "several_approvals"
 # An "accept" rule is past its daily budget, so a person decides.
@@ -31,12 +31,12 @@ ABOVE_RIGHTS = "above_rights"
 # An "accept" rule matched a call from an agent that has no right to the tool,
 # so the call waits for a person.
 AGENT_WITHOUT_RIGHT = "agent_without_right"
-# The audit codes of a rule in observation that matched a call (#194): the
+# The audit codes of a rule in observation that matched a call: the
 # effect that the rule alone would have given. The call is decided as if the
 # rule were not there.
 OBSERVED_ACCEPT = "observed_accept"
 # An "accept" rule in observation matched, but the same rule, active, would
-# leave the call to a person for a fact of the tool or of the call (#743).
+# leave the call to a person for a fact of the tool or of the call.
 OBSERVED_ACCEPT_WAITS = "observed_accept_waits"
 OBSERVED_REFUSE = "observed_refuse"
 OBSERVED_ASK = "observed_ask"
@@ -66,7 +66,7 @@ class RuleSource(NamedTuple):
 
 
 class Requirements(NamedTuple):
-    """What a call needs from the persons who decide it (#668, #674).
+    """What a call needs from the persons who decide it.
 
     The level and the number of approvals are apart: each has its own source,
     because two rules can give them.
@@ -175,7 +175,7 @@ def call_requirements(
     """Return the requirements of a call from its tool and the rules in force on it.
 
     The only place that computes the sensitivity level of a call and its number
-    of approvals from the rules (#668, #674): the arrival stores its answer, and
+    of approvals from the rules: the arrival stores its answer, and
     ``requirements_now()`` asks it again for a stored call. The level and the
     number are each the highest among the "ask" rules that decide on ``today``
     (active, within their dates, as ``evaluate_rules()`` reads them) and that
@@ -221,7 +221,7 @@ class AcceptFacts(NamedTuple):
 
     The arrival builds them once and gives them to ``evaluate_rules()`` and to
     ``observed_rules()``, with no default, so a fact added later cannot be left
-    out of one of them (#743).
+    out of one of them.
 
     Attributes:
         to_review: The tool is to review.
@@ -243,7 +243,7 @@ class AcceptFacts(NamedTuple):
 def accept_waits_because(facts: AcceptFacts, *, budget_used_up: bool) -> str | None:
     """Return the code of the first fact that keeps a matching "accept" rule from passing.
 
-    The only place that reads these facts (#743): ``evaluate_rules()`` calls it
+    The only place that reads these facts: ``evaluate_rules()`` calls it
     for an active rule and ``observed_rules()`` for a rule in observation, so a
     fact added later changes both. The order is the one of ADR-004: the tool to
     review, the mark "sends data out", the number of approvals above 1, the
@@ -346,8 +346,8 @@ def evaluate_rules(
     which gives the text that decides. A rule has no effect outside its dates: on a day
     before its start date or after its end date, both included, it is as if it
     were not in ``rules`` (it cannot match, fail or be cited). ``today`` is the
-    day of the call in the default time zone (#193). A rule in observation is
-    left out in the same way (#194). The strictest outcome
+    day of the call in the default time zone. A rule in observation is
+    left out in the same way. The strictest outcome
     wins: a matching "refuse", then a failed rule of any effect (the call
     waits, so "accept" never passes on a failure), then a matching "ask", then
     a matching "accept"; else the call waits and no rule is cited. A matching
@@ -355,18 +355,18 @@ def evaluate_rules(
     the rule and carries the reason code ``sends_data_out``: no rule accepts a
     call to a marked tool. A matching "accept" on a tool to review does the
     same with the code ``tool_to_review``, which comes first: the change of the
-    tool is what the person must read (#187). A matching "accept" on a tool with
+    tool is what the person must read. A matching "accept" on a tool with
     ``approvals_needed`` above 1 does the same with the code
     ``several_approvals``, after the two codes above and before the daily
     budget: a rule is not a person, and a budget code would clear the next day
-    for a call that no rule may accept (#599). It is the number of the tool: a
+    for a call that no rule may accept. It is the number of the tool: a
     rule that asks for several approvals is an "ask" rule, which wins over an
     "accept" rule by itself. A matching "accept" also waits, after the budget,
-    with the code ``above_rights`` or ``agent_without_right`` from ``facts``
-    (#179, #442), citing the first matching "accept" rule. The cited rule is
+    with the code ``above_rights`` or ``agent_without_right`` from ``facts``,
+    citing the first matching "accept" rule. The cited rule is
     the first of its effect in ``rules``. An "ask" rule with a level above 0 or a number of approvals above
     1 matches a call that lacks its argument (``_result()``), so the call waits
-    and no "accept" rule passes it (#668, #674). No database access.
+    and no "accept" rule passes it. No database access.
     """
     results = [
         (rule, _result(rule, arguments)) for rule in rules if rule_decides(rule, today)

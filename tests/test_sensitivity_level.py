@@ -1,4 +1,4 @@
-"""What an "ask" rule asks for: a sensitivity level (#668), several approvals (#674)."""
+"""What an "ask" rule asks for: a sensitivity level, several approvals."""
 
 import re
 from datetime import date

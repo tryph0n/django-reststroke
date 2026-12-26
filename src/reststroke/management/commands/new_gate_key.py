@@ -1,4 +1,4 @@
-"""The command that makes the key of a gate (#189).
+"""The command that makes the key of a gate.
 
 It writes the key to a new file, so that the key does not show on the screen,
 and prints only its hash, the form that reststroke keeps. See the page "Run

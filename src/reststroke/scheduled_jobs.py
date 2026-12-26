@@ -1,4 +1,4 @@
-"""The commands that a host runs on a schedule (#52).
+"""The commands that a host runs on a schedule.
 
 reststroke installs no job and recommends no scheduler: the host chooses it.
 This module lists the commands that need one, with the frequency that the docs

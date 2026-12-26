@@ -1,4 +1,4 @@
-"""The new_handle_secret command writes a secret that the gate accepts (#527)."""
+"""The new_handle_secret command writes a secret that the gate accepts."""
 
 import os
 import stat

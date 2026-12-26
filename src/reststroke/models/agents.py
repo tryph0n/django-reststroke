@@ -15,29 +15,29 @@ from reststroke.utils.keys import key_hash, make_key
 
 
 class Agent(models.Model):
-    """An agent that calls tools, known by its key (#190).
+    """An agent that calls tools, known by its key.
 
     reststroke keeps only the hash of the key (``key_hash``), so what it stores
     cannot give the key back. An agent with no key yet cannot call. The call of
     a disabled agent is refused at entry, and a save that leaves the agent
-    disabled, or that writes a new key, refuses its open calls (#243, #266). The
+    disabled, or that writes a new key, refuses its open calls. The
     agent may act only for its ``requesters`` and for the members of its
-    ``requester_groups`` (#152): with both empty it acts for nobody. A requester
+    ``requester_groups``: with both empty it acts for nobody. A requester
     who leaves that list loses the open calls of the agent
-    (``reststroke.agent_lists``, #267).
+    (``reststroke.agent_lists``).
 
     The optional ``key_end_date`` is the last day on which the key works, in the
-    time zone of the project (#590). In sign-in mode, a call that arrives after
+    time zone of the project. In sign-in mode, a call that arrives after
     it is refused at entry with ``agent_key_ended``, and the forward refuses an
     open call of the agent after it. In key mode, the gate refuses each request
-    of the key after it (#591) and stores nothing. No save happens when the day
+    of the key after it and stores nothing. No save happens when the day
     passes, so ``save()`` refuses nothing for it: the command ``expire_calls``
     refuses each open call of the agent at its first run after the end day, with
-    ``agent_key_ended`` (#729), and the refusal stays when a person moves the
+    ``agent_key_ended``, and the refusal stays when a person moves the
     day later. A new key keeps the day.
 
     The ``purpose`` says what the agent is for, and the optional ``contact``
-    group says whom to ask about it (#443). Both are for display: a change of
+    group says whom to ask about it. Both are for display: a change of
     either leaves the open calls open, and the contact gives no right. An
     administrator writes them in the admin, and no route of the gate sets them,
     because reststroke does not trust what an agent sends. The contact is a
@@ -45,7 +45,7 @@ class Agent(models.Model):
     group leaves the agent with no contact.
 
     The permission ``reststroke.stop_agent`` lets a person stop the agent of a
-    call that they may decide, from the inbox (#468). It is apart from the
+    call that they may decide, from the inbox. It is apart from the
     permission to change an agent, which also makes keys and sets the
     requesters.
     """
@@ -116,7 +116,7 @@ class Agent(models.Model):
 
         The refusal is in the transaction of the save, so a disabled agent, or
         an agent whose key changed, never has an open call that the change
-        concerns (#243, #266). A save that writes ``is_active`` as false refuses
+        concerns. A save that writes ``is_active`` as false refuses
         them with ``agent_disabled``; a save that writes a ``key_hash`` that
         differs from the stored one refuses them with ``agent_key_changed``. A
         save that keeps the key and the active state (a change of the name, a
@@ -127,7 +127,7 @@ class Agent(models.Model):
             Agent.DoesNotExist: When the agent was loaded, a delete removed its
                 row, and the save writes the key hash (a full save, or
                 ``update_fields`` with ``key_hash``): a save would insert it
-                again, and its key would work again (#550). Nothing is stored.
+                again, and its key would work again. Nothing is stored.
                 Other ``update_fields`` get the error of Django: ``Model.NotUpdated``
                 from Django 6.0, a generic ``django.db.DatabaseError`` on 5.2.
         """
@@ -184,7 +184,7 @@ class Agent(models.Model):
         One statement reads the persons and the groups: under READ COMMITTED
         each statement sees one committed state, so two statements could miss
         a requester whom a save of the list moves from one field to the other
-        between them (#274). The statement reads the agent row, and locks
+        between them. The statement reads the agent row, and locks
         nothing.
         """
         named = Exists(self.requesters.filter(pk=requester.pk)) | Exists(
@@ -213,7 +213,7 @@ class Agent(models.Model):
         """Give the agent a new key, keep only its hash, and return the key.
 
         The old key stops at once, and so do the open calls of the agent
-        (``save()`` refuses them, #266). The caller shows the key once and keeps
+        (``save()`` refuses them). The caller shows the key once and keeps
         it nowhere.
         """
         key = make_key()
@@ -255,7 +255,7 @@ class AgentSession(models.Model):
 
 
 class AgentStateEntry(_AppendOnlyModel):
-    """A record that an agent was stopped or restarted (#471).
+    """A record that an agent was stopped or restarted.
 
     ``is_active`` is the new value of ``Agent.is_active``: false for a stop,
     true for a restart. Records are only added: the model refuses a change and

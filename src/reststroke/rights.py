@@ -38,7 +38,7 @@ TARGET_NOT_FOUND = "target_not_found"
 # A call names a record to a tool for which the host gave no function.
 TARGET_NOT_DECLARED = "target_not_declared"
 # The version of a target that the call names is not the version that the call
-# stored at its arrival, or the host function cannot give one to compare (#602).
+# stored at its arrival, or the host function cannot give one to compare.
 TARGET_CHANGED = "target_changed"
 # The user has no right to decide the calls to the tool of the call, or none that
 # covers the sensitivity level of the call.
@@ -58,7 +58,7 @@ REQUESTER_RIGHT_LOST = "requester_right_lost"
 
 # The codes below are facts that an audit entry keeps, not refusals: the rights
 # and the superuser status of a user can change later, so the facts of a step
-# cannot be found again from the rights of today (#44).
+# cannot be found again from the rights of today.
 # Only the superuser status gave the requester the right to make calls to the
 # tool: without it, the call was above their rights.
 SUPERUSER_ONLY_CALL_RIGHT = "superuser_only_call_right"
@@ -200,7 +200,7 @@ def call_right_and_fact(user: AbstractUser, tool: Tool) -> tuple[bool, str | Non
 
     The answer is the one of ``can_make_call()``. The fact comes from the same
     reads, so a right that changes between two reads cannot give a fact that
-    the answer does not hold (#44). A ``CallRight`` of one of the groups of the
+    the answer does not hold. A ``CallRight`` of one of the groups of the
     user gives no fact. Else the same check for the user without the superuser
     status tells where the right came from: ``CALL_RIGHT_FROM_DECISION_RIGHT``
     when the right to decide gives it, ``SUPERUSER_ONLY_CALL_RIGHT`` when only
@@ -281,7 +281,7 @@ def _read_version(path: str, target: object) -> str:
 
 
 def target_versions(tool: Tool, arguments: Mapping[str, object]) -> dict[str, str]:
-    """Return the version of each target of the call, by name of its argument (#602).
+    """Return the version of each target of the call, by name of its argument.
 
     The host gives, for each tool that needs it, the function that returns the
     version of a record: ``RESTSTROKE_TARGET_VERSION`` maps ``"<server>/<name>"`` to
@@ -289,7 +289,7 @@ def target_versions(tool: Tool, arguments: Mapping[str, object]) -> dict[str, st
     the record changes in a way that matters. The result is empty when the setting
     does not name the tool, or when the call names no target, and then no function
     runs. The stored result holds only the names of the arguments and the versions,
-    no value of a target, because the content of a call can be emptied (#83).
+    no value of a target, because the content of a call can be emptied.
 
     The call must have passed ``target_refusal()``. The function must not raise: an
     error, or a value that is not a text (``TypeError``), goes up to the caller
@@ -412,7 +412,7 @@ def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:
 def covering_rights(
     call: Call, rules: Sequence[Rule] | None = None
 ) -> QuerySet[DecisionRight]:
-    """Return the rights to decide that cover the call: its tool and its level (#671).
+    """Return the rights to decide that cover the call: its tool and its level.
 
     The level is the one of ``requirements_now()``: the larger of the stored
     level and of the level that the rules in force give now. A call whose tool
@@ -429,7 +429,7 @@ def covering_rights(
 def rights_covering(tool_id: int | None, level: int) -> QuerySet[DecisionRight]:
     """Return the rights to decide on the tool whose level is at least ``level``.
 
-    The only comparison of a right with a sensitivity level (#671, #673). A
+    The only comparison of a right with a sensitivity level. A
     removed tool (``None``) has none.
     """
     return DecisionRight.objects.filter(tool=tool_id, level__gte=level)
@@ -451,7 +451,7 @@ def members_of(rights: QuerySet[DecisionRight]) -> QuerySet[AbstractUser]:
 
 
 def persons_who_may_decide(tool_id: int | None, level: int) -> int:
-    """Return how many persons hold a right on the tool that covers the level (#675).
+    """Return how many persons hold a right on the tool that covers the level.
 
     They are the active members of the groups of ``rights_covering()``, each
     counted once, superusers left out: a superuser decides every call, so the
@@ -471,7 +471,7 @@ def only_a_superuser_decides(tool: Tool, level: int) -> bool:
     """Return whether the level is above 0 and no right on the tool covers it.
 
     The calls that a rule of this level covers can then be decided by a
-    superuser only. It feeds a notice on the page that activates a text (#673),
+    superuser only. It feeds a notice on the page that activates a text,
     not a check: ``decision_refusal()`` decides each call.
 
     Args:
@@ -491,8 +491,8 @@ def decision_refusal(
     and the level of the call (``covering_rights()``); a superuser needs no
     right and decides every level. Else, when the user is the requester,
     ``OWN_CALL_ABOVE_RIGHTS`` for a call that arrived above their rights (a
-    right to decide that they got after the arrival does not change the class,
-    #124), or ``OWN_CALL_RESERVED`` when the tool reserves the decision of one's
+    right to decide that they got after the arrival does not change the class),
+    or ``OWN_CALL_RESERVED`` when the tool reserves the decision of one's
     own call to a right that they lack. The status and the fingerprint of the
     call are not checked here. ``decide()``, the forward, the inbox and the
     admin all use this, so what a page shows is what the decision allows.
@@ -716,7 +716,7 @@ def persons_with_choices_for(reader: AbstractUser) -> QuerySet[AbstractUser]:
     An inactive reader gets nobody, also not themselves. Else the reader and the
     persons of ``persons_with_visible_counts()``: the members of each team that
     the reader manages, and every person for an active superuser. One rule says
-    for whom a manager answers (#465). The members and the managers are read at
+    for whom a manager answers. The members and the managers are read at
     each call: no cache, so a removed manager loses the team at once.
     """
     users = get_user_model().objects

@@ -1,4 +1,4 @@
-"""The kind of work of a call, fixed at its arrival (#448)."""
+"""The kind of work of a call, fixed at its arrival."""
 
 import pytest
 from django.db.models import ProtectedError

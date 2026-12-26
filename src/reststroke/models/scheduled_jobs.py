@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 
 class ScheduledJobRun(models.Model):
-    """One run of a command of ``reststroke.scheduled_jobs.SCHEDULED_JOBS`` (#52).
+    """One run of a command of ``reststroke.scheduled_jobs.SCHEDULED_JOBS``.
 
     The row is committed when the run starts and updated when it ends, so it is
     not append-only: a run that stops with no Python exception (a kill, a crash)

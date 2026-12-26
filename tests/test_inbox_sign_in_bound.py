@@ -1,4 +1,4 @@
-"""A session whose sign-in way the host does not name opens no page of the inbox (#744)."""
+"""A session whose sign-in way the host does not name opens no page of the inbox."""
 
 import pytest
 from django.contrib.auth.models import Group, Permission

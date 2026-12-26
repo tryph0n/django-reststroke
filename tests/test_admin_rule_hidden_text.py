@@ -1,4 +1,4 @@
-"""The admin shows the argument name and the value of a rule in visible form (#719)."""
+"""The admin shows the argument name and the value of a rule in visible form."""
 
 import re
 

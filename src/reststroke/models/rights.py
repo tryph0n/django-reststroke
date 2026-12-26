@@ -19,7 +19,7 @@ class DecisionRight(models.Model):
     is one server and one name. ``RuleRight`` (the right to write rules) and
     ``CallRight`` have the same form.
     ``level`` is the highest sensitivity level of the calls that the group may
-    decide (#669); a right of level 0 covers the calls of level 0 only.
+    decide; a right of level 0 covers the calls of level 0 only.
     """
 
     tool = models.ForeignKey(
@@ -95,7 +95,7 @@ class RuleRight(models.Model):
 
 
 class CallRight(models.Model):
-    """The right of the members of a group to make calls to a tool (#179).
+    """The right of the members of a group to make calls to a tool.
 
     It has the form of ``DecisionRight``: one row per tool and group. The right
     to decide the calls to a tool includes this right, so a group that decides a
@@ -132,7 +132,7 @@ class CallRight(models.Model):
 
 
 class AgentToolRight(models.Model):
-    """The right of an agent to call a tool (#180).
+    """The right of an agent to call a tool.
 
     One row per agent and tool. A call from an agent with no row for the tool
     that it names is not passed by an "accept" rule: it waits for a person, and
@@ -169,7 +169,7 @@ class AgentToolRight(models.Model):
 
 
 class OwnCallRight(models.Model):
-    """The right of the members of a group to decide their own calls to a tool (#179).
+    """The right of the members of a group to decide their own calls to a tool.
 
     A tool with no row here reserves nothing: a requester who may decide the
     calls to the tool decides their own. A tool with at least one row reserves
@@ -206,14 +206,14 @@ class OwnCallRight(models.Model):
 
 
 class TeamManager(models.Model):
-    """A person who manages a team, a Django group (#465).
+    """A person who manages a team, a Django group.
 
     One row per person and group. A manager sees the accepted and refused calls
     of each member of the team, and sets their notification choices. The row
     gives no right to decide, to write rules or to make calls. The row goes with
     the group when it is deleted, and with the person when no record cites them,
     so nobody sees through it. Each save and each delete writes records
-    (``TeamManagerEntry``, #535): a person whom a record cites, as the manager
+    (``TeamManagerEntry``): a person whom a record cites, as the manager
     or as the person who acted, cannot be deleted, so the host deactivates or
     anonymizes them. A ``save()`` of a loaded instance whose naming a delete
     removed stores nothing.
@@ -248,7 +248,7 @@ class TeamManager(models.Model):
         return f"{self.group.name}: {self.person}"
 
     def save(self, **kwargs: Any) -> None:
-        """Save the naming and write its records, in one transaction (#535).
+        """Save the naming and write its records, in one transaction.
 
         A save with a primary key reads the stored row under a lock, also for
         a new instance that names the key of a stored naming, because Django
@@ -338,7 +338,7 @@ class TeamManager(models.Model):
 
 
 class DecisionRightEntry(_AppendOnlyModel):
-    """A record that a right to decide was granted or removed (#470).
+    """A record that a right to decide was granted or removed.
 
     ``kind`` says which of the two rights that decide who may decide a call:
     the right to decide (``DecisionRight``) or the right to decide one's own
@@ -404,7 +404,7 @@ class DecisionRightEntry(_AppendOnlyModel):
 
 
 class GroupMembershipEntry(_AppendOnlyModel):
-    """A record that a person was added to a group or removed from it (#472).
+    """A record that a person was added to a group or removed from it.
 
     A person gets the right to decide the calls to a tool when they join a group
     that holds it, so the record says who was in the group on a day. Records
@@ -454,7 +454,7 @@ class GroupMembershipEntry(_AppendOnlyModel):
 
 
 class PersonStatusEntry(_AppendOnlyModel):
-    """A record that the superuser or active flag of a person was set or cleared (#473).
+    """A record that the superuser or active flag of a person was set or cleared.
 
     An active superuser may decide the calls to every tool, and an inactive
     person may decide none, so the two flags change who may decide as much as a
@@ -505,7 +505,7 @@ class PersonStatusEntry(_AppendOnlyModel):
 
 
 class TeamManagerEntry(_AppendOnlyModel):
-    """A record that a person was named manager of a team or removed from it (#535).
+    """A record that a person was named manager of a team or removed from it.
 
     A manager sees the decision counts of the members of a team and sets their
     notification choices, so the record says who named or removed each manager,

@@ -1,4 +1,4 @@
-"""The review of a tool by a person who writes the rules on it (#188)."""
+"""The review of a tool by a person who writes the rules on it."""
 
 import difflib
 import json
@@ -16,7 +16,7 @@ from reststroke.utils.characters import show_lines
 # The tool is reviewed already: nothing waits for a review.
 NOT_TO_REVIEW = "not_to_review"
 # No stored tool list holds the definition of the tool: no list has reported
-# it yet, or the last report of its server was refused (#291).
+# it yet, or the last report of its server was refused.
 DEFINITION_UNKNOWN = "definition_unknown"
 # The definition is not the one that the user saw.
 DEFINITION_CHANGED = "definition_changed"

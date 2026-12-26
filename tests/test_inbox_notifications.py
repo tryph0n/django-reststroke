@@ -1,4 +1,4 @@
-"""The inbox page of the notification choices (#508): who sees and sets which one."""
+"""The inbox page of the notification choices: who sees and sets which one."""
 
 import pytest
 from django.contrib.auth.models import Group
