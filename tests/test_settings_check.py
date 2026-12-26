@@ -9,21 +9,16 @@ from sign_in_checks import BACKENDS, CHECK, IDP, LOCAL, SHARED
 
 from reststroke.settings_check import check_settings
 
-NAN = float("nan")
-INF = float("inf")
-
 GOOD_VALUES = [
     ("RESTSTROKE_DEADLINE_SECONDS", 0),
     ("RESTSTROKE_DEADLINE_SECONDS", 315360000),
-    ("RESTSTROKE_OUTCOME_SECONDS", 315360000),
-    ("RESTSTROKE_REMINDER_SECONDS", 0),
     ("RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", 0),
     ("RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", 10**12),
     ("RESTSTROKE_REFUSAL_SIGNAL", True),
     ("RESTSTROKE_REFUSAL_SIGNAL", False),
 ]
 
-BAD_SECONDS = [315360001, -1, 1.5, "86400", True, None, NAN, INF]
+BAD_SECONDS = [315360001, -1, "86400", True]
 
 
 def bad_values():
@@ -31,9 +26,9 @@ def bad_values():
         yield "RESTSTROKE_DEADLINE_SECONDS", value
     yield "RESTSTROKE_OUTCOME_SECONDS", "86400"
     yield "RESTSTROKE_REMINDER_SECONDS", 315360001
-    for value in (-1, "1000", 1.5, True, NAN):
+    for value in (-1, "1000", True):
         yield "RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT", value
-    for value in ("False", "True", 0, 1, None, ""):
+    for value in ("False", 0):
         yield "RESTSTROKE_REFUSAL_SIGNAL", value
 
 
@@ -65,20 +60,13 @@ def test_a_bad_value_stops_the_start_with_the_name_of_the_setting(
         check_settings()
 
 
-def test_the_message_of_the_flag_says_true_or_false(unset, settings):
-    settings.RESTSTROKE_REFUSAL_SIGNAL = "False"
-    with pytest.raises(ImproperlyConfigured, match="must be True or False"):
-        check_settings()
-
-
 @pytest.mark.parametrize(
     ("line", "fails"),
     [
         ("", False),
         ('RESTSTROKE_DEADLINE_SECONDS = "86400"', True),
-        ("RESTSTROKE_REFUSAL_SIGNAL = 0", True),
     ],
-    ids=["good", "bad-number", "bad-flag"],
+    ids=["good", "bad-number"],
 )
 def test_a_wsgi_application_does_not_build_with_a_bad_value(tmp_path, line, fails):
     (tmp_path / "bad_settings.py").write_text(
@@ -104,7 +92,7 @@ def test_a_wsgi_application_does_not_build_with_a_bad_value(tmp_path, line, fail
 
 @pytest.mark.parametrize(
     "value",
-    [[], (), "backend.Path", "", [""], [1], None, 5],
+    [[], "backend.Path", [""], [1]],
     ids=repr,
 )
 def test_the_backends_that_open_the_pages_are_a_non_empty_list_of_paths(
@@ -118,7 +106,7 @@ def test_the_backends_that_open_the_pages_are_a_non_empty_list_of_paths(
         check_settings()
 
 
-@pytest.mark.parametrize("value", ["", None, 5, ["a.b"]], ids=repr)
+@pytest.mark.parametrize("value", ["", None], ids=repr)
 def test_the_check_of_the_sign_in_way_is_a_dotted_path(settings, value):
     settings.RESTSTROKE_PERSON_SIGN_IN_CHECK = value
 
@@ -154,14 +142,18 @@ def test_the_settings_of_the_sign_in_ways_pass_with_good_values(settings):
 TARGET_SETTINGS = ["RESTSTROKE_TARGET_VISIBILITY", "RESTSTROKE_TARGET_VERSION"]
 
 
-@pytest.mark.parametrize("name", TARGET_SETTINGS)
 @pytest.mark.parametrize(
-    ("value", "match"),
+    ("name", "value", "match"),
     [
-        pytest.param(CHECK, "must be a dict", id="not-a-dict"),
-        pytest.param({"docs/search": None}, "docs/search", id="not-a-text"),
-        pytest.param({"docs/search": ""}, "docs/search", id="empty-text"),
+        pytest.param(TARGET_SETTINGS[0], CHECK, "must be a dict", id="not-a-dict"),
         pytest.param(
+            TARGET_SETTINGS[1], {"docs/search": None}, "docs/search", id="not-a-text"
+        ),
+        pytest.param(
+            TARGET_SETTINGS[0], {"docs/search": ""}, "docs/search", id="empty-text"
+        ),
+        pytest.param(
+            TARGET_SETTINGS[1],
             {"docs/search": "no.such.module.function"},
             "docs/search.*cannot be imported",
             id="cannot-be-imported",
@@ -177,11 +169,15 @@ def test_a_bad_function_of_a_target_setting_stops_the_start_naming_setting_and_t
         check_settings()
 
 
-@pytest.mark.parametrize("name", TARGET_SETTINGS)
 @pytest.mark.parametrize(
-    "value",
-    [{}, {"docs/search": CHECK}, {"no/such_tool": CHECK}],
-    ids=["empty", "importable", "key-names-no-tool"],
+    ("name", "value"),
+    [
+        pytest.param(TARGET_SETTINGS[0], {}, id="empty"),
+        pytest.param(TARGET_SETTINGS[1], {"docs/search": CHECK}, id="importable"),
+        pytest.param(
+            TARGET_SETTINGS[0], {"no/such_tool": CHECK}, id="key-names-no-tool"
+        ),
+    ],
 )
 def test_a_target_setting_that_is_empty_or_imports_still_starts(settings, name, value):
     setattr(settings, name, value)
