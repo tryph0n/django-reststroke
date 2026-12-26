@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 18:48+0000\n"
+"POT-Creation-Date: 2026-12-26 20:02+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1744,6 +1744,9 @@ msgstr "Aller au contenu"
 msgid "Inbox"
 msgstr "Boîte de réception"
 
+msgid "Help"
+msgstr "Aide"
+
 #, python-format
 msgid "Signed in: %(name)s"
 msgstr "Connecté : %(name)s"
@@ -1949,6 +1952,79 @@ msgstr "Arrêter l’agent %(agent)s"
 
 msgid "Back to the calls to decide"
 msgstr "Retour aux appels à décider"
+
+msgid "Judge a call"
+msgstr "Juger un appel"
+
+msgid ""
+"Read first what the call does: who receives what, what changes, and how "
+"much. The request and the call can agree and both be wrong, because the "
+"agent sent both. When a mistake would do harm, check in your own tools."
+msgstr ""
+"Lisez d’abord ce que fait l’appel : qui reçoit quoi, ce qui change, et en "
+"quelle quantité. La demande et l’appel peuvent concorder et être faux tous "
+"les deux, car l’agent a envoyé les deux. Si une erreur peut faire du tort, "
+"vérifiez dans vos propres outils."
+
+msgid "Be careful when:"
+msgstr "Méfiez-vous quand :"
+
+msgid ""
+"the call has a recipient, a quantity or a content that the request does not "
+"name;"
+msgstr ""
+"l’appel a un destinataire, une quantité ou un contenu que la demande ne "
+"mentionne pas ;"
+
+msgid "the agent says that it is urgent, or that somebody already agreed;"
+msgstr ""
+"l’agent dit que c’est urgent, ou que quelqu’un a déjà donné son accord ;"
+
+msgid ""
+"the agent sends a refused call again and did not correct what was wrong."
+msgstr "l’agent renvoie un appel refusé sans corriger ce qui n’allait pas."
+
+msgid ""
+"In doubt, do not accept. Ask the requester, the contact group of the agent "
+"or an administrator. If the doubt stays, refuse: the agent can send a "
+"corrected call."
+msgstr ""
+"Dans le doute, n’acceptez pas. Posez la question au demandeur, au groupe de "
+"contact de l’agent ou à un administrateur. Si le doute reste, refusez : "
+"l’agent peut envoyer un appel corrigé."
+
+msgid ""
+"A useful reason says what is wrong and what you would accept. For example: "
+"\"The request names one recipient, the call has three. Send it only to that "
+"one.\""
+msgstr ""
+"Un motif utile dit ce qui ne va pas et ce que vous accepteriez. Par "
+"exemple : « La demande nomme un destinataire, l’appel en a trois. Envoyez-le "
+"à celui-là seulement. »"
+
+msgid "A call in your name"
+msgstr "Un appel à votre nom"
+
+#, python-format
+msgid ""
+"A call can name you as its requester. Report a call that you did not ask "
+"for, also when it was refused: the agent may be misled, or somebody may use "
+"it in your name. \"%(mine)s\" says whom to tell."
+msgstr ""
+"Un appel peut vous désigner comme demandeur. Signalez un appel que vous "
+"n’avez pas demandé, même refusé : l’agent est peut-être trompé, ou quelqu’un "
+"s’en sert à votre nom. « %(mine)s » dit qui prévenir."
+
+msgid "A missing tab"
+msgstr "Un onglet qui manque"
+
+#, python-format
+msgid ""
+"If you need \"%(to_decide)s\" and do not see it, ask an administrator for "
+"the right to decide."
+msgstr ""
+"S’il vous manque « %(to_decide)s », demandez le droit de décider à un "
+"administrateur."
 
 #, python-format
 msgid "History of %(tool_name)s"

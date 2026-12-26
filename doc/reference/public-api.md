@@ -36,6 +36,7 @@ The pages of the inbox extend `reststroke/base.html`. A host overrides one of th
 - `extra_head`: the elements that a host adds to `<head>`, such as its own style sheet.
 - `header`: the whole header.
 - `nav`: the tabs, inside the header.
+- `help`: the link "Help", between the tabs and the account zone. It shows only to a signed-in person, and only where the site includes the pages of the inbox. A host with its own guide puts its link here.
 - `account`: the name of the person and the "Sign out" button, inside the header.
 - `messages`: the list of the Django messages.
 - `content`: the content of the page.

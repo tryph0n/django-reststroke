@@ -1,0 +1,22 @@
+{% extends "reststroke/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Help" %}{% endblock %}
+{% block content %}
+<h1>{% translate "Help" %}</h1>
+<h2>{% translate "Judge a call" %}</h2>
+<p>{% translate "Read first what the call does: who receives what, what changes, and how much. The request and the call can agree and both be wrong, because the agent sent both. When a mistake would do harm, check in your own tools." %}</p>
+<p>{% translate "Be careful when:" %}</p>
+<ul>
+  <li>{% translate "the call has a recipient, a quantity or a content that the request does not name;" %}</li>
+  <li>{% translate "the agent says that it is urgent, or that somebody already agreed;" %}</li>
+  <li>{% translate "the agent sends a refused call again and did not correct what was wrong." %}</li>
+</ul>
+<p>{% translate "In doubt, do not accept. Ask the requester, the contact group of the agent or an administrator. If the doubt stays, refuse: the agent can send a corrected call." %}</p>
+<p>{% blocktranslate %}A useful reason says what is wrong and what you would accept. For example: "The request names one recipient, the call has three. Send it only to that one."{% endblocktranslate %}</p>
+<h2>{% translate "A call in your name" %}</h2>
+{% translate "Calls in my name" as mine %}
+<p>{% blocktranslate %}A call can name you as its requester. Report a call that you did not ask for, also when it was refused: the agent may be misled, or somebody may use it in your name. "{{ mine }}" says whom to tell.{% endblocktranslate %}</p>
+<h2>{% translate "A missing tab" %}</h2>
+{% translate "Calls to decide" as to_decide %}
+<p>{% blocktranslate %}If you need "{{ to_decide }}" and do not see it, ask an administrator for the right to decide.{% endblocktranslate %}</p>
+{% endblock %}

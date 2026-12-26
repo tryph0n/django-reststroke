@@ -43,6 +43,7 @@ urlpatterns = [
         inbox.notification_choices,
         name="person_notifications",
     ),
+    path("help/", inbox.help_page, name="help"),
     path("rules/", inbox.personal_rules, name="rules"),
     path("rules/<int:rule_id>/remove/", inbox.remove_rule_page, name="remove_rule"),
     path("calls/<int:call_id>/", inbox.decision_page, name="decision"),
