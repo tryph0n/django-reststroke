@@ -114,7 +114,7 @@ A person who may change the tool can raise its number, and only a superuser can 
 
 ## The exact call, at most once
 
-reststroke keeps the {term}`fingerprint` of the accepted call, a SHA-256 digest of it, and the gate sends that exact call {term}`at most once`. A call that changed after the acceptance does not go out.
+reststroke keeps the {term}`fingerprint` of the accepted call, a SHA-256 digest of it, and the gate sends that exact call {term}`at most once`. A call that changed after the acceptance does not go out. The decision page carries the fingerprint of the call that it showed, and each decision carries it back.
 
 :::{dropdown} Where a change is found
 - When its server, tool, arguments or requester changed, the gate finds it at the come back, because the handle holds a digest of them. The agent gets `call_changed`, and the call stays accepted.

@@ -130,9 +130,11 @@ The nonce is for the admin: from Django 6.1, the admin puts it on its own script
 
 ### The refresh of the open decision pages
 
-If your web server limits the rate of requests, let the requests of the open decision pages pass. Their paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, with no message on the page, until the person leaves the tab and comes back.
+If your web server limits the rate of requests, let the requests of the open decision pages pass. Their paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, with no message on the page, until the person leaves the tab and comes back. So does an answer that says the session ended, or that the person may no longer decide the call.
 
-An open decision page asks the state of its call every 2 s while it is visible, until the call has a final status. A call that another person accepted is not final before the gate forwards it, so its page still asks ([ADR-008](../adr/008-decision-page-refresh.md)).
+An open decision page asks the state of its call every 2 s while it is visible, until the call has a final status. A call that another person accepted is not final before the gate forwards it, so its page still asks ([ADR-008](../adr/008-decision-page-refresh.md)). A page in a hidden tab asks nothing, and asks again each time the person comes back to it.
+
+A decision that is no longer possible turns grey, the buttons do not move, and the reason that the person typed stays. The time left stays as it was when the page loaded. The admin pages that accept and refuse a call do the same. On the page that refuses, the button keeps the reason too and says nothing when only the deadline passes, because the refusal is still possible. On the page that accepts, "Show the call as it is now" links to the page of the call, which has no reason field.
 
 The request only reads the database. With the Django setting `SESSION_SAVE_EVERY_REQUEST` on (it is off by default), Django itself saves the session at each request. An open page then writes the session every 2 s, and the session of its person does not end by inactivity.
 

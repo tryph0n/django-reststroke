@@ -126,7 +126,7 @@ Each right is one row for a tool and a group, except the right of an agent. Add 
 
 ### The level of a right to decide
 
-The level of a {term}`right to decide` is the highest {term}`sensitivity level` of the calls that the group may decide on the tool. It is a whole number from 0, 0 by default, so a new right covers the calls of level 0 only. Raise the level on the admin page of the right when a rule gives calls a higher level ([Write and activate rules](write-and-activate-rules.md)).
+The level of a {term}`right to decide` is the highest {term}`sensitivity level` of the calls that the group may decide on the tool. It is a whole number from 0, 0 by default, so a new right covers the calls of level 0 only. Raise the level on the admin page of the right when a rule gives calls a higher level ([Write and activate rules](write-and-activate-rules.md)). The decision page shows the level of the call, with the rule and the version that gave it when it is above 0. It names the groups whose right covers that level, or says that only a superuser may decide when none does.
 
 The page of an existing right lists the levels that the rules in force on its tool give, to show which calls a raise opens. It counts the "ask" rules that are active, with a level above 0 and in their dates today. A rule in observation, a rule outside its dates and a waiting text are not counted.
 
@@ -154,7 +154,7 @@ With no rule, the calls to the tool that reststroke does not refuse wait for a p
 2. The person signs in and opens the {term}`inbox` at the prefix of `reststroke.inbox_urls`, for example `/inbox/` ([Install in your project](../getting-started/install.md#quick-start), step 3).
 3. The person opens the call in the list, and accepts or refuses it. The list shows only the calls that the person may decide.
 
-On an {term}`own call`, the accept page can offer the box "Do not ask me again for this tool" ([its conditions](decide-calls-in-the-inbox.md#5-do-not-ask-me-again)).
+On an {term}`own call`, the accept page can offer the box "Do not ask me again for this tool" ([its conditions](../reference/rules.md#when-the-box-is-offered)).
 
 The sign-in of the inbox is set in [The sign-in page](../getting-started/install.md#the-sign-in-page).
 
