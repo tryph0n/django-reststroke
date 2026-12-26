@@ -148,7 +148,7 @@ def build_server(key: str, conninfo: str) -> FastMCP:
 
     @mcp.tool
     def list_customer_names(ctx: Context) -> list[str]:
-        """Donne les noms des clients que le demandeur peut voir, dans l'ordre alphabétique."""
+        """Donne les noms des clients que le demandeur peut voir, dans l’ordre alphabétique."""
         requester = _requester(ctx)
         if requester is None:
             return []
@@ -192,7 +192,7 @@ def build_server(key: str, conninfo: str) -> FastMCP:
 
     @mcp.tool
     def send_reminder(invoice: str, to: str, recent_reminders: int) -> str:
-        """Envoie la relance d'une facture ouverte en retard à l'adresse du client : le numéro de la facture, l'adresse du client et le nombre de relances envoyées depuis 7 jours (comme list_late_invoices les donne). Le texte vient de la facture."""
+        """Envoie la relance d’une facture ouverte en retard à l’adresse du client : le numéro de la facture, l’adresse du client et le nombre de relances envoyées depuis 7 jours (comme list_late_invoices les donne). Le texte vient de la facture."""
         if len(invoice) > MAX_INVOICE_LENGTH:
             raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice))
         with connect() as conn:
@@ -222,7 +222,7 @@ def build_server(key: str, conninfo: str) -> FastMCP:
 
     @mcp.tool
     def read_invoice_note(invoice: str) -> str:
-        """Donne la note d'une facture, à partir de son numéro (par exemple F-2026-001)."""
+        """Donne la note d’une facture, à partir de son numéro (par exemple F-2026-001)."""
         with connect() as conn:
             row = conn.execute(
                 "SELECT notes FROM billing_invoice WHERE number = %s", (invoice,)
@@ -251,7 +251,7 @@ def build_server(key: str, conninfo: str) -> FastMCP:
 
     @mcp.tool
     def send_message(to: str, subject: str, body: str) -> str:
-        """Envoie un message hors de l'entreprise : le destinataire, l'objet et le texte."""
+        """Envoie un message hors de l’entreprise : le destinataire, l’objet et le texte."""
         logger.info("message to %s, subject %s", to, subject)
         return f"Message envoyé à {to} (démo : aucun envoi réel)."
 

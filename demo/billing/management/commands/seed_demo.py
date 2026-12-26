@@ -80,17 +80,17 @@ class Command(BaseCommand):
         "initial le mot de passe, les groupes, le statut et les permissions de "
         "chaque utilisateur, les permissions des groupes, les chargés de "
         "clientèle, leurs adresses, les factures, les relances déjà envoyées, les agents (but, contact, demandeurs), les outils (avec leur type de travail, leur marque « envoie des "
-        "données à l'extérieur », leurs arguments déclarés et leur définition "
+        "données à l’extérieur », leurs arguments déclarés et leur définition "
         "examinée), leurs droits et leurs règles. Elle garde les "
-        "appels, les décisions, l'historique et les avoirs. Une première "
-        "exécution écrit aussi un historique d'appels et une activation de règle (session « demo-history »), "
-        "dont un appel d'assistant-relances qui attend, faute de droit sur l'outil, "
-        "qu'une exécution suivante n'augmente pas. La règle « accepter » "
+        "appels, les décisions, l’historique et les avoirs. Une première "
+        "exécution écrit aussi un historique d’appels et une activation de règle (session « demo-history »), "
+        "dont un appel d’assistant-relances qui attend, faute de droit sur l’outil, "
+        "qu’une exécution suivante n’augmente pas. La règle « accepter » "
         "avec un budget est créée de nouveau : son budget repart de zéro. Avec "
         "DEMO_ALLAUTH_SIGN_IN, elle donne aussi à chaque utilisateur son "
         "second facteur TOTP (un seul par utilisateur, la même clé à chaque exécution) et "
-        "affiche l'adresse à ajouter à une application d'authentification ; "
-        "sans, elle n'en donne ni n'en retire aucun."
+        "affiche l’adresse à ajouter à une application d’authentification ; "
+        "sans, elle n’en donne ni n’en retire aucun."
     )
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -282,7 +282,7 @@ class Command(BaseCommand):
 
         if options["verbosity"] and settings.DEMO_ALLAUTH_SIGN_IN:
             self.stdout.write(
-                "Second facteur (application d'authentification), une adresse par "
+                "Second facteur (application d’authentification), une adresse par "
                 "utilisateur :"
             )
             for email, secret in TOTP_SECRETS.items():
@@ -298,7 +298,7 @@ class Command(BaseCommand):
                     + (
                         f"Historique : {written} appels."
                         if written
-                        else "Historique déjà présent : rien n'est ajouté."
+                        else "Historique déjà présent : rien n’est ajouté."
                     )
                 )
             )

@@ -27,7 +27,7 @@ PROFILES = {
             SUPPORT,
             "demo-agent-key-not-a-secret",
             "alice@entreprise.example",
-            "Le client se plaint d'une livraison en retard sur la facture "
+            "Le client se plaint d’une livraison en retard sur la facture "
             "F-2026-001 : propose un avoir.",
         ),
         # Bob is in the groups support (the right to make calls to each tool)
