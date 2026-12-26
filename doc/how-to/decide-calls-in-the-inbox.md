@@ -9,7 +9,7 @@ For a {term}`person who decides`: read a call, compare what the {term}`requester
 
 ## 1. Open the list of the calls to decide
 
-Sign in and open the {term}`inbox` at the prefix that your host chose (for example `/inbox/`; see [Install in your project](../getting-started/install.md), step 3). Each page has a row of tabs.
+Sign in and open the {term}`inbox` at the prefix that your host chose (for example `/inbox/`; see [Install in your project](../getting-started/install.md), step 3). Each page has a row of tabs, then the link "Help", which opens a page on how to judge a call and how to word a refusal in a new tab, so a reason that you typed stays on the page. The link shows to each signed-in person, but not on the page that refuses a sign-in way.
 
 The tab "Calls to decide" shows the number of calls that wait for you, for example "Calls to decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
 
@@ -207,6 +207,7 @@ The inbox shows these labels in French when the language of the person is French
 | --- | --- |
 | Calls to decide | Appels à décider |
 | Calls in my name | Appels à mon nom |
+| Help | Aide |
 | No kind | Sans type de travail |
 | Request | Demande |
 | Above the rights of the requester | Au-delà des droits du demandeur |
