@@ -80,8 +80,8 @@ class _Seen:
 
     Attributes:
         statuses: The HTTP statuses of its noted POSTs.
-        silence: ``before`` when the gate sent nothing before its answer started,
-            ``during`` when it went silent in the body of its answer, else None.
+        silence: ``during`` when the gate went silent in the body of its answer
+            to a tool call, ``before`` when it went silent earlier, else None.
     """
 
     statuses: list[int] = field(default_factory=list)
@@ -120,6 +120,10 @@ def is_lost(error: BaseException) -> bool:
     ``MCPError`` with the HTTP code 408 (FastMCP turns a connect timeout into
     it), a transport error, or the ``RuntimeError`` of a new connection that
     failed to open.
+
+    A refusal is not proof that the call did not run: after a first send, a 502
+    or a 504 of a proxy (``GateAway``) can come when the gate already took the
+    call, so a program must not send it again before a person has checked.
     """
     if isinstance(error, MCPError):
         return error.code in (CONNECTION_CLOSED, httpx2.codes.REQUEST_TIMEOUT)
@@ -153,16 +157,22 @@ async def _note_status(response: httpx2.Response) -> None:
 class _EndsOnSilence(httpx2.AsyncByteStream):
     """The body of an answer, that ends when the gate sends nothing for too long."""
 
-    def __init__(self, stream: httpx2.AsyncByteStream, seen: _Seen) -> None:
+    def __init__(
+        self,
+        stream: httpx2.AsyncByteStream,
+        seen: _Seen,
+        silence: Literal["before", "during"],
+    ) -> None:
         self._stream = stream
         self._seen = seen
+        self._silence = silence
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         try:
             async for chunk in self._stream:
                 yield chunk
         except httpx2.ReadTimeout:
-            self._seen.silence = "during"
+            self._seen.silence = self._silence
 
     async def aclose(self) -> None:
         await self._stream.aclose()
@@ -195,7 +205,12 @@ def _limited(client: httpx2.AsyncClient) -> None:
                 seen.statuses.append(httpx2.codes.GATEWAY_TIMEOUT)
             return httpx2.Response(httpx2.codes.GATEWAY_TIMEOUT, request=request)
         if noted and isinstance(response.stream, httpx2.AsyncByteStream):
-            response.stream = _EndsOnSilence(response.stream, seen)
+            # An opening or a tool list comes before the call: the gate has not
+            # taken the call yet.
+            taken = b'"method":"tools/call"' in await request.aread()
+            response.stream = _EndsOnSilence(
+                response.stream, seen, "during" if taken else "before"
+            )
         return response
 
     client.send = send_limited

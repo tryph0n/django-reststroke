@@ -107,13 +107,18 @@ class Held:
 
 
 class Silent(httpx2.AsyncByteStream):
-    """The body of an answer that sends a ping, waits, then reads out."""
+    """The body of an answer that sends a first byte, waits, then reads out.
 
-    def __init__(self, wait=0.0):
+    The first byte is a ping of an event stream, or a space in front of a JSON
+    answer.
+    """
+
+    def __init__(self, wait=0.0, as_json=False):
         self.wait = wait
+        self.as_json = as_json
 
     async def __aiter__(self):
-        yield b": ping\n\n"
+        yield b" " if self.as_json else b": ping\n\n"
         await asyncio.sleep(self.wait)
         raise httpx2.ReadTimeout("silent")
 
@@ -170,8 +175,8 @@ class HttpGate:
         if isinstance(outcome, int):
             return httpx2.Response(outcome, json={"error": "no_answer"})
         if isinstance(outcome, Silent):
-            headers = {"Content-Type": "text/event-stream"}
-            return httpx2.Response(200, headers=headers, stream=outcome)
+            kind = "application/json" if outcome.as_json else "text/event-stream"
+            return httpx2.Response(200, headers={"Content-Type": kind}, stream=outcome)
         if outcome is None:
             return httpx2.Response(200, headers={"Content-Type": "text/event-stream"})
         body = {"jsonrpc": "2.0", "id": message["id"], "result": outcome}
@@ -506,21 +511,6 @@ MAY_HAVE_RUN = {
         "before a person has checked in the tool whether it ran."
     ),
 }
-SILENCES = [
-    pytest.param(httpx2.ReadTimeout("silent"), id="before-the-answer"),
-    pytest.param(Silent(), id="in-the-answer"),
-]
-
-
-@pytest.mark.parametrize("silence", SILENCES)
-def test_a_silent_first_send_raises_a_lost_connection_and_is_not_sent_again(silence):
-    gate = HttpGate({TOOL: [silence]})
-
-    with pytest.raises(MCPError) as caught:
-        send_on(gate.transport)
-
-    assert is_lost(caught.value)
-    assert gate.calls() == [TOOL]
 
 
 def test_a_wait_asks_again_when_the_gate_is_silent_before_its_answer(log):
@@ -536,6 +526,21 @@ def test_a_wait_asks_again_when_the_gate_is_silent_before_its_answer(log):
     assert json.loads(final.text) == DECLINED
     assert gate.calls() == [TOOL, ANSWER_TOOL, ANSWER_TOOL]
     assert log.messages.count(LOST) == 1
+
+
+def test_a_wait_asks_again_when_its_new_connection_goes_silent_while_it_opens():
+    gate = HttpGate(
+        {
+            TOOL: [said(PENDING)],
+            ANSWER_TOOL: [httpx2.ReadError("cut"), said(DECLINED)],
+            "initialize": [WORKING["initialize"], Silent()],
+        }
+    )
+
+    final = send_on(gate.transport)
+
+    assert json.loads(final.text) == DECLINED
+    assert gate.calls() == [TOOL, ANSWER_TOOL, ANSWER_TOOL]
 
 
 def test_a_wait_that_goes_silent_in_the_answer_says_that_the_call_may_have_run():
@@ -604,8 +609,15 @@ def test_a_post_gets_the_silence_limit_unless_the_caller_gave_one(
     assert set(gate.read_limits) == {expected}
 
 
-def test_a_request_that_goes_silent_leaves_the_others_on_its_client_alone():
-    gate = HttpGate({TOOL: [httpx2.ReadTimeout("silent"), RAN]})
+@pytest.mark.parametrize(
+    "silence",
+    [
+        pytest.param(httpx2.ReadTimeout("silent"), id="before-the-answer"),
+        pytest.param(Silent(as_json=True), id="in-a-json-answer"),
+    ],
+)
+def test_a_request_that_goes_silent_leaves_the_others_on_its_client_alone(silence):
+    gate = HttpGate({TOOL: [silence, RAN]})
 
     async def two_sends(connection):
         meta = {"agent_key": "key"}
@@ -988,6 +1000,7 @@ def test_a_gate_that_says_nothing_ends_the_first_send_with_a_lost_connection(
         asyncio.run(send_to(slow_server, tool))
 
     assert is_lost(caught.value)
+    assert [call["tool"] for call in slow_server.calls] == [tool]
 
 
 def test_a_tool_that_sends_its_lines_gives_its_result_past_the_silence_limit(
@@ -998,17 +1011,10 @@ def test_a_tool_that_sends_its_lines_gives_its_result_past_the_silence_limit(
     assert (final.text, final.is_error) == ("ran lines", False)
 
 
-@pytest.mark.parametrize(
-    ("acts_as", "expected"),
-    [
-        pytest.param("lines", "ran reststroke-answer", id="its-lines-come"),
-        pytest.param("quiet", json.dumps(MAY_HAVE_RUN), id="it-goes-silent"),
-    ],
-)
-def test_a_come_back_that_lasts_past_the_wait_limit_ends_with_what_the_gate_sent(
-    slow_server, acts_as, expected
+def test_a_come_back_that_sends_its_lines_past_both_limits_gives_its_result(
+    slow_server,
 ):
-    slow_server.acts_as = {ANSWER_TOOL: acts_as}
+    slow_server.acts_as = {ANSWER_TOOL: "lines"}
     pending = {"answer": "pending", "handle": "h"}
 
     async def wait():
@@ -1022,11 +1028,11 @@ def test_a_come_back_that_lasts_past_the_wait_limit_ends_with_what_the_gate_sent
                     pending,
                     agent_key="key",
                     poll_interval=0.01,
-                    wait_limit=5.0,
+                    wait_limit=0.5,
                 )
         finally:
             await connection.close()
 
     final = asyncio.run(wait())
 
-    assert final.text == expected
+    assert final.text == "ran reststroke-answer"
