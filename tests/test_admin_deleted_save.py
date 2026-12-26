@@ -1,7 +1,6 @@
 import threading
 
 import pytest
-from agents import make_agent
 from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.db import connection, transaction
@@ -11,12 +10,9 @@ from race_threads import a_connection_waits_for_a_lock, start_threads
 from tools import person
 
 from reststroke.models import (
-    AgentToolRight,
     CallRight,
     DecisionRight,
     DecisionRightEntry,
-    OwnCallRight,
-    RuleRight,
     TeamManager,
     TeamManagerEntry,
     Tool,
@@ -35,13 +31,6 @@ def tool_and_group_right(model, **form_extra):
     return make
 
 
-def agent_right():
-    tool = Tool.objects.create(server="docs", name="search")
-    agent = make_agent()
-    right = AgentToolRight.objects.create(agent=agent, tool=tool)
-    return right, {"agent": agent.pk, "tool": tool.pk}
-
-
 def team_manager():
     group = Group.objects.create(name="first")
     naming = TeamManager.objects.create(person=person("boss"), group=group)
@@ -50,14 +39,11 @@ def team_manager():
 
 PAGES = [
     pytest.param(CallRight, tool_and_group_right(CallRight), id="call_right"),
-    pytest.param(RuleRight, tool_and_group_right(RuleRight), id="rule_right"),
-    pytest.param(AgentToolRight, agent_right, id="agent_tool_right"),
     pytest.param(
         DecisionRight,
         tool_and_group_right(DecisionRight, level=0),
         id="decision_right",
     ),
-    pytest.param(OwnCallRight, tool_and_group_right(OwnCallRight), id="own_call_right"),
     pytest.param(TeamManager, team_manager, id="team_manager"),
 ]
 

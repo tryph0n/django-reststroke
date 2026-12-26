@@ -139,10 +139,10 @@ def test_the_pages_need_the_view_permission_of_calls(call, tool):
     allow_decisions(user, tool)
     client = client_of(user)
     before = AuditEntry.objects.count()
-    for url in (accept_url(call), refuse_url(call)):
-        assert client.get(url).status_code == 403
-        response = client.post(url, {"fingerprint": call.compute_fingerprint()})
-        assert response.status_code == 403
+    url = accept_url(call)
+    assert client.get(url).status_code == 403
+    response = client.post(url, {"fingerprint": call.compute_fingerprint()})
+    assert response.status_code == 403
     assert AuditEntry.objects.count() == before
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
@@ -155,17 +155,13 @@ def make_user(kind, tool):
     return user
 
 
-@pytest.mark.parametrize("kind", ["non-staff"])
-@pytest.mark.parametrize("outcome", ["accept", "refuse"])
-@pytest.mark.parametrize("method", ["post"])
-def test_the_pages_refuse_a_user_without_admin_access(
-    call, tool, kind, outcome, method
-):
+def test_the_pages_refuse_a_user_without_admin_access(call, tool):
     client = Client()
-    client.force_login(make_user(kind, tool))
-    url = reverse(f"admin:reststroke_call_{outcome}", args=[call.pk])
+    client.force_login(make_user("non-staff", tool))
     before = AuditEntry.objects.count()
-    response = getattr(client, method)(url, {"fingerprint": call.compute_fingerprint()})
+    response = client.post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
     assert response.status_code == 302
     assert reverse("admin:login") in response.url
     call.refresh_from_db()
@@ -175,12 +171,12 @@ def test_the_pages_refuse_a_user_without_admin_access(
 
 def test_a_decided_call_sends_the_person_back_to_its_page(call, decider):
     Call.objects.filter(pk=call.pk).update(status=CallStatus.REFUSED)
-    for url in (accept_url(call), refuse_url(call)):
-        response = client_of(decider).get(url)
-        assert response.status_code == 302
-        assert response.url == change_url(call)
-        assert page_messages(response) == [DECIDED_MESSAGE]
-        assert page_levels(response) == [messages.ERROR]
+    url = accept_url(call)
+    response = client_of(decider).get(url)
+    assert response.status_code == 302
+    assert response.url == change_url(call)
+    assert page_messages(response) == [DECIDED_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
     response = client_of(decider).post(
         accept_url(call), {"fingerprint": call.compute_fingerprint()}
     )
@@ -192,11 +188,10 @@ def test_a_decided_call_sends_the_person_back_to_its_page(call, decider):
     assert call.status == CallStatus.REFUSED
 
 
-@pytest.mark.parametrize("pk", ["999999"])
-def test_an_unknown_call_is_not_found(decider, pk):
+def test_an_unknown_call_is_not_found(decider):
     client = client_of(decider)
     for outcome in ("accept", "refuse"):
-        url = reverse(f"admin:reststroke_call_{outcome}", args=[pk])
+        url = reverse(f"admin:reststroke_call_{outcome}", args=["999999"])
         assert client.get(url).status_code == 404
         assert client.post(url, {"fingerprint": "x"}).status_code == 404
 

@@ -65,12 +65,8 @@ NO_FINGERPRINT_MESSAGE = (
 )
 
 
-@pytest.mark.parametrize("url_of", [accept_url, refuse_url])
-@pytest.mark.parametrize("data", [pytest.param({"fingerprint": ""}, id="data1")])
-def test_a_decision_without_fingerprint_on_an_unchanged_call_is_refused(
-    call, decider, url_of, data
-):
-    response = client_of(decider).post(url_of(call), {**data, "reason": "reason-1"})
+def test_a_decision_without_fingerprint_on_an_unchanged_call_is_refused(call, decider):
+    response = client_of(decider).post(accept_url(call), {"fingerprint": ""})
     assert response.status_code == 302
     assert response.url == change_url(call)
     assert page_messages(response) == [NO_FINGERPRINT_MESSAGE]

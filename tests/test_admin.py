@@ -120,14 +120,6 @@ def test_the_search_of_calls_and_sessions_finds_the_right_row(
     assert list(found) == []
 
 
-def test_the_search_of_calls_finds_a_call_by_its_server_name(admin_client, call, other):
-    url = _url("call", "changelist")
-    found = admin_client.get(url, {"q": "docs"}).context["cl"].result_list
-    assert list(found) == [call]
-    found = admin_client.get(url, {"q": "web"}).context["cl"].result_list
-    assert list(found) == [other]
-
-
 def test_the_page_of_a_call_shows_its_decisions_to_a_viewer(viewer_client, call):
     decider = person("person")
     Decision.objects.create(

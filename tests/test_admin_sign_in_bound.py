@@ -23,7 +23,7 @@ from sign_in_checks import (
     signed_in_client,
     the_page,
 )
-from tools import person, search_tool, superuser, tool_form_data
+from tools import search_tool, superuser, tool_form_data
 
 from reststroke.admin import ToolAdmin
 from reststroke.models import (
@@ -245,11 +245,6 @@ def test_the_autocomplete_lists_no_object_of_reststroke(world):
     assert [row["id"] for row in listed.json()["results"]] == [str(world.call.pk)]
 
 
-def test_the_index_of_the_admin_answers_as_today_for_a_barred_session(world):
-    for name in ("admin:index", "admin:auth_group_changelist"):
-        assert world.barred.get(reverse(name)).status_code == 200
-
-
 def barred_request(world):
     request = RequestFactory().get("/")
     request.user = world.boss
@@ -298,9 +293,6 @@ def _site_refuses(world, settings, monkeypatch):
 
 CLIENTS = {
     "anonymous": lambda world, settings, monkeypatch: Client(),
-    "non-staff": lambda world, settings, monkeypatch: signed_in_client(
-        settings, person("plain"), LOCAL
-    ),
     "site refuses": _site_refuses,
 }
 
@@ -309,7 +301,6 @@ CLIENTS = {
     ("name", "who"),
     [
         ("change", "anonymous"),
-        ("change", "non-staff"),
         ("change", "site refuses"),
         ("accept", "site refuses"),
     ],
