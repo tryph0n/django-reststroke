@@ -2,6 +2,13 @@
 
 reststroke keeps personal data in its database, and the host is the data controller. This page gives the tasks of the controller, where the data is and what leaves. It also tells how to empty, remove or erase the data.
 
+```{figure} ../diagrams/personal-data.drawio.png
+:width: 100%
+:alt: Diagram of the personal data of one call in the database of your host, in two lanes, with the flows that leave it. Lane 1, the content of the call (the arguments, the message of the requester, the justification, the evidence and the reason that a person wrote): the command empty_content, run by your host after the setting RESTSTROKE_CONTENT_RETENTION_DAYS and on finished calls only, empties it, and it is then marked as emptied while the proof stays. Lane 2, the proof of the call (who asked, who decided, when, the status, the reason code and the fingerprint): the command purge_audit, run by your host after the setting RESTSTROKE_AUDIT_RETENTION_DAYS, removes it. Below the proof, the user rows of your host are cited by the records through a protected key (PROTECT); you deactivate or anonymize a user row, which erases nothing, and you delete the row only once no record cites it. Outside the database, the flows out. From the content, the arguments of an accepted call go to the gate and then to the tool server, and the reason that a person wrote goes to the agent program and then to the AI provider in its next prompt. From the proof, the requester goes to the gate, which sends it to the tool server in the _meta of the call. The results of the tools go from the tool server through the gate and the agent program to the AI provider and are never in the database; a call keeps only an outcome code. Nothing goes to the maintainers of reststroke. A pending or accepted call keeps its content: only a finished call is emptied.
+
+What happens to the content and to the proof of one call, and what leaves the database.
+```
+
 ## The tasks of the data controller
 
 A controller of the data does these tasks:
