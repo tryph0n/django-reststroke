@@ -92,6 +92,8 @@ In a Django project, with a PostgreSQL database:
 
 The [quick start of the install page](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#quick-start) gives the code of each step. Then follow [Run the gate and add an agent](https://django-reststroke.readthedocs.io/en/latest/how-to/gate-and-agent.html).
 
+The agent program can use the FastMCP client, the OpenAI Agents SDK, Pydantic AI or LangGraph: [connect an agent framework](https://django-reststroke.readthedocs.io/en/latest/how-to/agent-frameworks.html) and [connect a LangGraph agent](https://django-reststroke.readthedocs.io/en/latest/how-to/langgraph-agent.html) give a tested recipe for each.
+
 ## Links
 
 - Documentation: <https://django-reststroke.readthedocs.io/>

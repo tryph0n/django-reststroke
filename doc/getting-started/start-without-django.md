@@ -75,7 +75,7 @@ You need Python 3.12 or later, Git, and Docker for PostgreSQL. Run the commands 
 
 The folder runs on one machine: the Django development server, `DEBUG` on and the database on 127.0.0.1. It is not a deploy: the password of the database is a fixed example value. For a production host, follow [Host advice](../how-to/host-advice.md) and [Run the gate across machines](../how-to/gate-on-other-machines.md).
 
-A CI job runs these steps on a fresh copy of the folder of each commit, with `scripts/check_minimal_host.py`.
+A CI job runs these steps on a fresh copy of the folder of each commit, with `scripts/check_minimal_host.py`. The job takes the folder and reststroke from the commit, so it does not test the download of the tag or the install from PyPI.
 
 ## Next
 
