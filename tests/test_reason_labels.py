@@ -80,8 +80,8 @@ def entries(call):
         )
 
 
-def page(client, name, *args, **query):
-    with translation.override("fr"):
+def page(client, name, *args, language="fr", **query):
+    with translation.override(language):
         response = client.get(reverse(name, args=args), query)
     assert response.status_code == 200
     return response
@@ -96,23 +96,24 @@ def test_each_code_of_the_project_has_a_label_and_a_french_text():
             assert str(label) != english, code
 
 
+@pytest.mark.parametrize("language", ["fr", "en"])
 def test_the_list_of_audit_entries_shows_each_label_in_the_active_language(
-    admin_client, call
+    admin_client, call, language
 ):
     entries(call)
 
-    content = page(admin_client, LIST).content.decode()
+    content = page(admin_client, LIST, language=language).content.decode()
 
-    with translation.override("fr"):
+    with translation.override(language):
         for code, label in REASON_LABELS.items():
             assert f'<span title="{code}">{escape(label)}</span>' in content
     assert '<td class="field-shown_reason_code">a_code_of_a_host</td>' in content
 
     entry = AuditEntry.objects.get(reason_code="above_rights")
     detail = page(
-        admin_client, "admin:reststroke_auditentry_change", entry.pk
+        admin_client, "admin:reststroke_auditentry_change", entry.pk, language=language
     ).content.decode()
-    with translation.override("fr"):
+    with translation.override(language):
         label = escape(str(REASON_LABELS["above_rights"]))
     assert f'<span title="above_rights">{label}</span>' in detail
 

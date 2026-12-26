@@ -52,13 +52,12 @@ def test_the_matching_flag_lets_a_character_pass_inside_a_container(
     assert check(argument_type, value, **{flag: True}) is None
 
 
-@pytest.mark.parametrize("argument_type", ["object"])
-def test_max_length_limits_each_text_not_the_whole_argument(argument_type):
+def test_max_length_limits_each_text_not_the_whole_argument():
     over = {"k": ["abc", "abcdef"]}
     at_limit = {"k": ["abcde", "abc"]}
 
-    assert check(argument_type, over, max_length=5) == "text_too_long"
-    assert check(argument_type, at_limit, max_length=5) is None
+    assert check("object", over, max_length=5) == "text_too_long"
+    assert check("object", at_limit, max_length=5) is None
 
 
 @pytest.mark.parametrize(
@@ -85,7 +84,7 @@ def test_an_invisible_character_is_refused_unless_allow_format(place):
 
 
 @pytest.mark.parametrize("code", [0x0378, 0x2800])
-def test_other_unassigned_and_emoji_code_points_pass(code):
+def test_other_unassigned_and_blank_symbol_code_points_pass(code):
     assert check("string", f"a{chr(code)}b") is None
 
 
