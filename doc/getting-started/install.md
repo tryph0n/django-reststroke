@@ -199,6 +199,25 @@ The view also needs the template `registration/login.html` of step 4: the line `
 
 The persons who decide sign in through your identity provider or with a local password. To let only some sign-in ways open the pages of reststroke, see [Choose the sign-in ways that open reststroke](../how-to/person-sign-in-ways.md).
 
+### The screens in French
+
+A new project has `LANGUAGE_CODE = "en-us"` and no `LocaleMiddleware`, so the screens of reststroke show in English ([Django project template](https://github.com/django/django/blob/stable/6.1.x/django/conf/project_template/project_name/settings.py-tpl)). The package holds a French catalog. Choose one way to get it:
+
+- One language for the whole site: set `LANGUAGE_CODE = "fr"`.
+- The language of each browser: add `LocaleMiddleware` to `MIDDLEWARE`, after `SessionMiddleware` and before `CommonMiddleware`. A person whose browser asks for French gets French, and any other person gets the language of `LANGUAGE_CODE` ([Django, how Django chooses the language](https://docs.djangoproject.com/en/6.1/topics/i18n/translation/#how-django-discovers-language-preference)).
+
+```python
+MIDDLEWARE = [
+    # ...
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    # ...
+]
+```
+
+The texts that an administrator writes (for example the text "what to check" of a tool) are not translated: they show as written.
+
 ### The static files
 
 The pages of the inbox need `django.contrib.staticfiles` in `INSTALLED_APPS`, which `startproject` adds. They load the style sheet `reststroke/reststroke.css` and the script `reststroke/refresh.js` with the `static` tag.

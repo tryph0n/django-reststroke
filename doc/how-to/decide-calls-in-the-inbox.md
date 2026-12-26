@@ -132,7 +132,7 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 ## The labels in French
 
-The inbox shows these labels in French when the language of the person is French:
+The inbox shows these labels in French when the language of the person is French ([how to get the screens in French](../getting-started/install.md#the-screens-in-french)):
 
 | English | French |
 | --- | --- |

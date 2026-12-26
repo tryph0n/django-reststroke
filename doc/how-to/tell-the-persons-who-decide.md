@@ -6,6 +6,7 @@ Without a message, a waiting call is seen only in the {term}`inbox` or the admin
 
 - A Django project with reststroke: [Install in your project](../getting-started/install.md).
 - A way to send the message from Django, for example an email backend ([Django, Sending email](https://docs.djangoproject.com/en/6.1/topics/email/)).
+- The address of your site, in a setting of your project: `SITE_URL = "https://reststroke.example.com"` in the example, with no final slash. A receiver has no request, so it cannot find the address itself.
 - For the {term}`reminder` and the refusal at the deadline: the cron line of `expire_calls` ([Run the scheduled jobs](scheduled-jobs.md#quick-start-with-cron)). Without it, no reminder goes.
 
 ## 1. Write a receiver
@@ -13,8 +14,10 @@ Without a message, a waiting call is seen only in the {term}`inbox` or the admin
 Put the receiver in a module of your app, for example `yourapp/notifications.py`:
 
 ```python
+from django.conf import settings
 from django.core.mail import send_mail
 from django.dispatch import receiver
+from django.urls import reverse
 
 from reststroke.rights import deciders_of
 from reststroke.signals import EVENT_CALL_WAITING, call_waiting, persons_wanting
@@ -24,10 +27,11 @@ from reststroke.signals import EVENT_CALL_WAITING, call_waiting, persons_wanting
 def tell_the_deciders(sender, call_id, server, tool, deadline, **kwargs):
     wanted = persons_wanting(deciders_of(call_id), EVENT_CALL_WAITING)
     addresses = [user.email for user in wanted if user.email]
+    link = settings.SITE_URL + reverse("reststroke_inbox:decision", args=[call_id])
     if addresses:
         send_mail(
             f"A call to {server}/{tool} waits for a decision",
-            f"Decide it before {deadline:%Y-%m-%d %H:%M} in the inbox.",
+            f"Decide it before {deadline:%Y-%m-%d %H:%M}: {link}",
             None,
             addresses,
         )
@@ -48,7 +52,7 @@ class YourAppConfig(AppConfig):
 
 Each call that starts to wait now sends an email to the persons that {py:func}`~reststroke.rights.deciders_of` gives, if they want the event and have an address. These are the active members of the groups whose right covers the call now; a {term}`superuser` outside these groups gets no email. reststroke sends no message itself: your receiver does.
 
-Put no argument and no text of the agent in a message, also when the receiver reads the call itself. They stay in the database ([Other paths of content](host-advice.md#other-paths-of-content)).
+The link opens the page of the call, after the person signs in. Put no argument and no text of the agent in a message, also when the receiver reads the call itself. They stay in the database ([Other paths of content](host-advice.md#other-paths-of-content)).
 
 ## 2. Choose the signal for each need
 
@@ -105,6 +109,16 @@ class TellTheDecidersTests(TestCase):
 ```
 
 In a `TestCase`, nothing commits, so the callbacks of `transaction.on_commit()` never run and no signal goes without this block. With pytest-django, the fixture `django_capture_on_commit_callbacks` does the same.
+
+## What only your host can tell
+
+reststroke cannot know these, so write them for your persons, as a short list:
+
+- who decides when a person is absent;
+- how fast to answer a call;
+- whom to call in doubt or in an incident.
+
+Put the list in the message, or behind the link "Help" of the inbox: a template of your project overrides the block `help` of `reststroke/base.html` and puts your own link there ([Blocks of `reststroke/base.html`](../reference/public-api.md#blocks-of-reststrokebasehtml)). Keep it a list that you own, not a copy of this page, because a copy goes false after an upgrade.
 
 ## Check that it works
 

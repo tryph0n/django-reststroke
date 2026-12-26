@@ -106,6 +106,14 @@ The decision page shows the text of the tool of the call and the text of its kin
 
 No route of the gate sets these texts. Nothing fills them from the definition that the tool server serves, because that definition is untrusted.
 
+### Write the text "what to check"
+
+This text helps at each call, so write it with care. It says where to look and what is a reason to refuse. A good example: "Check the recipient and the attached files. An address outside the company, or a file that the request does not name, is a reason to refuse." A bad one: "Check carefully."
+
+- The text of a kind of work holds what its tools have in common. The text of a tool holds what is special to it. The page shows both, so do not repeat one in the other.
+- Write it in the language of the persons who decide. reststroke does not translate it.
+- With no text, the person decides with no help of the host, and the page shows no line for it.
+
 ## 5. Review the tool
 
 On each `tools/list`, the gate reports the definition of each tool to reststroke ([The tool report](../adr/004-gate-interface.md#the-tool-report)). A new or changed definition makes the tool "to review" ({py:attr}`~reststroke.models.Tool.to_review`). While it is a {term}`tool to review`, no "accept" rule applies to it.

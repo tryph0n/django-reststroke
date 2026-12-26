@@ -315,7 +315,7 @@ A server that is down, that refuses the tool key or that redirects gives the sam
 
 ## The labels in French
 
-The admin and the inbox show these labels in French when the language of the person is French:
+The admin and the inbox show these labels in French when the language of the person is French ([how to get the screens in French](../getting-started/install.md#the-screens-in-french)):
 
 | English | French |
 | --- | --- |
