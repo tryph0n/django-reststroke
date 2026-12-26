@@ -1,6 +1,5 @@
 """The scheduled command refuses the open calls of an agent whose key ended."""
 
-import re
 import threading
 from datetime import date
 from io import StringIO
@@ -10,8 +9,7 @@ from agents import agent_key, make_agent
 from arrival_requests import arrived_call, change_arguments, check_refused_for_good
 from clocks import paris
 from django.core.management import call_command
-from django.db import connection, transaction
-from django.test.utils import CaptureQueriesContext
+from django.db import transaction
 from race_threads import start_threads
 from requesters import make_known
 from tools import person, search_tool
@@ -205,22 +203,20 @@ def test_a_refused_call_stays_refused_when_the_end_date_moves_later(tool, clock)
     check_refused_for_good(call, person("late-decider", tool), "pending", ENDED, ENDED)
 
 
-def test_the_pass_locks_the_calls_then_the_requester_rows_and_no_agent_row(tool, clock):
-    arrived_call()
+@pytest.mark.django_db(transaction=True)
+def test_a_pass_refuses_the_call_of_an_agent_that_another_transaction_holds(
+    tool, clock
+):
+    call = arrived_call()
     end_the_key(YESTERDAY)
 
-    with CaptureQueriesContext(connection) as queries:
-        refuse_ended_key_calls()
+    with transaction.atomic():
+        Agent.objects.select_for_update().get(name="assistant")
+        passing = start_threads(refuse_ended_key_calls, timeout=5)
+        (refused,) = passing.join()
 
-    locks = [
-        q["sql"].split(" FOR ", 1)[1]
-        for q in queries
-        if re.search(r" FOR (NO KEY )?UPDATE| FOR (KEY )?SHARE", q["sql"])
-    ]
-    assert len(locks) == 2
-    assert 'OF "reststroke_call"' in locks[0]
-    assert locks[1].startswith("KEY SHARE SKIP LOCKED")
-    assert not any("reststroke_agent" in lock for lock in locks)
+    assert refused == 1
+    assert Call.objects.get(pk=call.pk).status == CallStatus.REFUSED
 
 
 @pytest.mark.django_db(transaction=True)

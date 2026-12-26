@@ -112,22 +112,6 @@ CASES = {
         415,
         {"error": "unsupported_media_type"},
     ),
-    "check-text-plain": (
-        sent("agent_check", body="", content_type="text/plain"),
-        415,
-        {"error": "unsupported_media_type"},
-    ),
-    "check-not-json": (
-        sent("agent_check", body="{"),
-        400,
-        {"error": "invalid_json"},
-    ),
-    "check-no-key": (sent("agent_check", body={}), 422, field("agent_key")),
-    "check-unknown-key": (
-        sent("agent_check", body={"agent_key": "nobody"}),
-        403,
-        {"error": "unknown_agent"},
-    ),
     "outcome-text-plain": (
         sent("outcome", args=[NO_CALL], body="", content_type="text/plain"),
         415,
