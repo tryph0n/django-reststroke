@@ -80,10 +80,6 @@ class NotificationChoiceForm(forms.Form):
         self.initial[EVERY_EVENT_FIELD] = stored is not None and stored.every_event
         self.initial.update(initial_boxes(stored))
 
-    def event_fields(self) -> list[forms.BoundField]:
-        """Return the bound boxes of the events, in order, without "every event"."""
-        return [self[name] for name in self._names]
-
     def waiting_fields(self) -> list[forms.BoundField]:
         """Return the bound boxes of the events of a call that waits, in order."""
         return [self[n] for n in self._names if not n.startswith(_REFUSED_PREFIX)]

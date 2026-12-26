@@ -562,6 +562,14 @@
   overflow-wrap: normal;
 }
 
+/* "anywhere" lets a column shrink below its word, so a usual name broke in the
+   middle ("assistan / t"). "break-word" keeps a word whole, and the cap breaks a
+   word of no space at 32ch, so the table stays in its box. */
+.reststroke-inbox .reststroke-calls td {
+  max-width: 32ch;
+  overflow-wrap: break-word;
+}
+
 .reststroke-inbox .reststroke-earlier-calls,
 .reststroke-admin .reststroke-earlier-calls {
   min-width: 600px;
@@ -631,4 +639,49 @@
 .reststroke-admin .reststroke-breadcrumbs a:focus,
 .reststroke-admin .reststroke-breadcrumbs a:hover {
   color: var(--breadcrumbs-fg);
+}
+
+.reststroke-inbox fieldset {
+  min-width: 0;
+  margin: 24px 0 0;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--reststroke-rule);
+}
+
+.reststroke-inbox fieldset > legend {
+  padding: 0 8px 0 0;
+  color: var(--reststroke-label);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.reststroke-inbox fieldset fieldset {
+  margin: 16px 0 0 4px;
+  padding: 0 0 0 16px;
+  border-top: 0;
+  border-left: 1px solid var(--reststroke-dotted);
+}
+
+.reststroke-inbox fieldset fieldset > legend {
+  padding: 0;
+  font-size: 0.9375rem;
+  text-transform: none;
+}
+
+.reststroke-inbox fieldset p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.reststroke-inbox fieldset input[type="checkbox"] {
+  flex: none;
+  margin: 0;
+}
+
+.reststroke-inbox fieldset + .reststroke-button {
+  margin-top: 24px;
 }
