@@ -55,7 +55,7 @@ class Migration(migrations.Migration):
             name="email",
             field=models.EmailField(
                 error_messages={"unique": "Un compte porte déjà cette adresse e-mail."},
-                help_text="Obligatoire. L’adresse e-mail du compte, qui sert aussi de nom.",
+                help_text="Obligatoire. L'adresse e-mail du compte, qui sert aussi de nom.",
                 max_length=254,
                 unique=True,
                 verbose_name="adresse e-mail",

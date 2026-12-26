@@ -47,7 +47,7 @@ class Migration(migrations.Migration):
                     0,
                 ),
                 name="accounts_user_email_not_blank",
-                violation_error_message="L’adresse e-mail ne peut pas être vide.",
+                violation_error_message="L'adresse e-mail ne peut pas être vide.",
             ),
         ),
     ]
