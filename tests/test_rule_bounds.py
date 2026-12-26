@@ -124,6 +124,20 @@ def test_a_rule_with_bounds_covers_a_number_inside_them_and_fails_on_a_value_tha
             id="at least with an upper bound",
         ),
         pytest.param(
+            "exact",
+            "refuse",
+            {"argument": "q", "value": "x", "lower_bound": ONE},
+            "lower_bound",
+            id="exact with a bound",
+        ),
+        pytest.param(
+            "ends_with",
+            "refuse",
+            {"argument": "q", "texts": "@a", "upper_bound": TEN},
+            "upper_bound",
+            id="ends with and a bound",
+        ),
+        pytest.param(
             AT_MOST,
             "refuse",
             {"argument": "q", "upper_bound": TEN, "value": "x"},
