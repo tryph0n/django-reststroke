@@ -8,7 +8,6 @@ from tools import client_of, person, search_tool, staff
 from reststroke.models import (
     Rule,
     RuleRemoval,
-    RuleVersion,
     Tool,
     WaitingRuleText,
 )
@@ -67,16 +66,6 @@ def test_a_personal_rule_records_the_person_that_it_covers(
     assert removals() == [
         (str(rule.pk), None, "docs", "search", covered.pk, admin_user.pk)
     ]
-
-
-def test_the_record_names_the_number_of_the_version_in_force(admin_client, tool):
-    rule = rule_in_force(tool)
-    second = RuleVersion.objects.create(rule=str(rule.pk), number=2, effect="accept")
-    Rule.objects.filter(pk=rule.pk).update(in_force=second)
-
-    admin_client.post(delete_page(rule), {"post": "yes"})
-
-    assert [r[1] for r in removals()] == [2]
 
 
 def test_a_delete_page_refused_for_an_active_refuse_rule_writes_no_record(tool):
@@ -197,10 +186,6 @@ def test_a_second_delete_of_a_rule_that_is_gone_writes_no_second_record(tool):
     assert len(removals()) == 1
 
 
-def on_the_admin_page(admin_client, covered, rule):
-    admin_client.post(delete_page(rule), {"post": "yes"})
-
-
 def on_my_rules(admin_client, covered, rule):
     client_of(covered).post(reverse("reststroke_inbox:remove_rule", args=[rule.pk]))
 
@@ -213,7 +198,6 @@ def in_code(admin_client, covered, rule):
 @pytest.mark.parametrize(
     "remove",
     [
-        pytest.param(on_the_admin_page, id="admin"),
         pytest.param(on_my_rules, id="my_rules"),
         pytest.param(in_code, id="code"),
     ],

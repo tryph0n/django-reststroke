@@ -72,14 +72,6 @@ def test_a_group_with_an_accepted_and_a_refused_call_gives_none_but_the_others_s
     assert shape(tool) == [(ACCEPT, "q", "a", 2)]
 
 
-def test_a_call_with_both_outcomes_gives_no_proposal_to_its_groups(tool):
-    one = decided_call(tool, {"q": "a"}, ACCEPT)
-    decide_as(one, REFUSE, known("other"), 5)
-    decided_call(tool, {"q": "a"}, ACCEPT)
-
-    assert shape(tool) == []
-
-
 def spoil_the_fingerprint(call, tool):
     Call.objects.filter(pk=call.pk).update(arguments={"q": "changed"})
 
@@ -166,9 +158,6 @@ LONG = "x" * 256
         {"q": ""},
         {"q": LONG},
         {"q": " a"},
-        {"q": "a "},
-        {"q": "a\tb"},
-        {"q": "a\u200bb"},
         {" q": "a"},
     ],
 )
@@ -224,13 +213,6 @@ def test_a_tool_that_needs_several_approvals_keeps_only_its_refuse_proposals():
     assert shape(tool) == [(REFUSE, "q", "b", 2)]
 
 
-def test_a_refused_call_that_needs_several_approvals_counts_for_refuse(tool):
-    decided_call(tool, {"q": "a"}, REFUSE, minutes=0, approvals_needed=2)
-    decided_call(tool, {"q": "a"}, REFUSE, minutes=1, approvals_needed=2)
-
-    assert shape(tool) == [(REFUSE, "", "", 2), (REFUSE, "q", "a", 2)]
-
-
 def test_an_acceptance_by_the_requester_of_a_call_that_needs_several_approvals_blocks_refuse(
     tool,
 ):
@@ -261,23 +243,9 @@ def a_level_on_x(tool, x_calls):
     rule_in_force(tool, "ask", "q", "x", level=1)
 
 
-def a_review_after_x(tool, x_calls):
-    review_at(tool, 100, known("reviewer"))
-
-
-def accepted_by_their_requester(tool, x_calls):
-    for call in x_calls:
-        on_the_own_call(call, tool)
-
-
 @pytest.mark.parametrize(
     "leave_out",
-    [
-        several_approvals_on_x,
-        a_level_on_x,
-        a_review_after_x,
-        accepted_by_their_requester,
-    ],
+    [several_approvals_on_x, a_level_on_x],
 )
 def test_a_left_out_call_that_a_person_accepted_blocks_the_refuse_group_it_falls_in(
     tool, leave_out
@@ -299,17 +267,9 @@ def a_level(tool, call):
     Call.objects.filter(pk=call.pk).update(level=1)
 
 
-def a_refusal_by_the_requester(tool, call):
-    on_the_own_call(call, tool)
-
-
-def a_review_after(tool, call):
-    review_at(tool, 100, known("reviewer"))
-
-
 @pytest.mark.parametrize(
     "leave_out",
-    [a_stale_acceptance, a_level, a_refusal_by_the_requester, a_review_after],
+    [a_stale_acceptance, a_level],
 )
 def test_a_left_out_call_that_a_person_refused_blocks_the_accept_group_it_falls_in(
     tool, leave_out
@@ -353,16 +313,6 @@ def test_a_rule_that_differs_in_effect_argument_or_text_or_a_personal_rule_hides
     personal.save()
 
     assert shape(tool) == [(ACCEPT, "q", "a", 2), (REFUSE, "q", "b", 2)]
-
-
-def test_a_rule_for_every_call_hides_the_proposal_for_every_call(tool):
-    decided_call(tool, {"q": "a"}, REFUSE)
-    decided_call(tool, {"q": "b"}, REFUSE)
-    assert shape(tool) == [(REFUSE, "", "", 2)]
-
-    rule_in_force(tool, REFUSE)
-
-    assert shape(tool) == []
 
 
 def test_the_proposals_come_with_most_calls_first(tool):

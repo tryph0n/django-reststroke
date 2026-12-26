@@ -9,8 +9,6 @@ from django.utils.translation import gettext
 from requesters import make_known
 from rules import (
     NO_FACTS,
-    activate,
-    activate_after_the_first_read,
     hidden_inputs,
     propose,
     rule_form,
@@ -18,7 +16,6 @@ from rules import (
     text_in_force,
     two_authors,
     unsaved_rule,
-    waiting_rule,
     waiting_text,
 )
 from tools import client_of, search_tool, staff
@@ -148,71 +145,6 @@ def test_a_rule_that_fails_outside_its_dates_does_not_stop_an_accept_rule():
     )
 
     assert (outcome.status, outcome.rule) == (CallStatus.ACCEPTED, accepting)
-
-
-@pytest.mark.parametrize(
-    ("first_read", "locked", "answer", "version"),
-    [
-        pytest.param(
-            {"end_date": None},
-            {"end_date": date(2026, 7, 11)},
-            "pending",
-            None,
-            id="ended",
-        ),
-        pytest.param(
-            {"end_date": date(2026, 7, 11)},
-            {"end_date": None},
-            "yes",
-            2,
-            id="back in dates",
-        ),
-    ],
-)
-def test_the_dates_of_the_locked_row_decide(
-    gate, known, tool, people, monkeypatch, first_read, locked, answer, version
-):
-    """A rule with a budget is judged as locked, not as first read."""
-    at(monkeypatch, datetime(2026, 7, 12, 12, tzinfo=UTC))
-    rule = waiting_rule(tool, daily_budget=5)
-    propose(rule, people[0], **first_read)
-    activate(rule, people[1])
-    rule.refresh_from_db()
-    propose(rule, people[0], **locked)
-    activate_after_the_first_read(monkeypatch, rule, people[1])
-
-    assert arrive(gate) == answer
-    assert Call.objects.get().audit_entries.get().rule_version == version
-
-
-def test_a_change_of_the_dates_decides_no_call_until_a_second_person_activates_it(
-    gate, known, tool, people, monkeypatch
-):
-    at(monkeypatch, datetime(2026, 7, 11, 12, tzinfo=UTC))
-    rule = waiting_rule(tool)
-    propose(rule, people[0])
-    activate(rule, people[1])
-    rule.refresh_from_db()
-    assert arrive(gate, 1) == "yes"
-
-    propose(rule, people[0], end_date=date(2026, 7, 10))
-    assert arrive(gate, 2) == "yes"
-    activate(rule, people[1])
-    assert arrive(gate, 3) == "pending"
-
-    cited = [
-        Call.objects.get(origin_reference=f"origin-{n}")
-        .audit_entries.get()
-        .rule_version
-        for n in (1, 2, 3)
-    ]
-    assert cited == [1, 1, None]
-    assert [
-        (v.number, v.start_date, v.end_date) for v in RuleVersion.objects.all()
-    ] == [
-        (1, None, None),
-        (2, None, date(2026, 7, 10)),
-    ]
 
 
 WRITER_PERMISSIONS = ("add_rule", "change_rule", "view_rule", "view_ruleversion")

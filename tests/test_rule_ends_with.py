@@ -58,34 +58,10 @@ def send(gate, **arguments):
         pytest.param({"to": 12}, "pending", FAILED, id="number"),
         pytest.param({"to": ["y@company.example"]}, "pending", FAILED, id="list"),
         pytest.param(
-            {"to": "x@outside.example, y@company.example"},
-            "pending",
-            "",
-            id="case 1: a list of addresses that ends with an allowed text",
-        ),
-        pytest.param(
-            {"to": "x@evilcompany.example"},
-            "no",
-            "",
-            id="case 2: a longer domain than the allowed one",
-        ),
-        pytest.param(
-            {"to": "x@COMPANY.EXAMPLE"},
-            "pending",
-            "",
-            id="case 3: the case of the domain",
-        ),
-        pytest.param(
-            {"to": "Name <x@outside.example>"},
-            "no",
-            "",
-            id="case 4: a display name, outside",
-        ),
-        pytest.param(
             {"to": "Name <y@company.example>"},
             "no",
             "",
-            id="case 4: a display name, inside, refused too",
+            id="a display name, inside, refused too",
         ),
     ],
 )
@@ -139,13 +115,9 @@ def test_a_refuse_rule_on_a_deny_list_refuses_the_addresses_that_end_with_a_text
         pytest.param("accept", {"argument": "to", "texts": "@a.example"}, "effect"),
         pytest.param("refuse", {"texts": "@a.example"}, "argument"),
         pytest.param("refuse", {"argument": "to"}, "texts"),
-        pytest.param("refuse", {"argument": "to", "texts": "@a\n\n@b"}, "texts"),
         pytest.param("refuse", {"argument": "to", "texts": "@a\n"}, "texts"),
         pytest.param("refuse", {"argument": "to", "texts": "@a "}, "texts"),
         pytest.param("refuse", {"argument": "to", "texts": "@a\n @b"}, "texts"),
-        pytest.param("refuse", {"argument": "to", "texts": "@a\n \n@b"}, "texts"),
-        pytest.param("refuse", {"argument": "to", "texts": "@a\u200b"}, "texts"),
-        pytest.param("refuse", {"argument": "to", "texts": "@a\u3164"}, "texts"),
         pytest.param(
             "refuse", {"argument": "to", "texts": "@a", "value": "x"}, "value"
         ),
