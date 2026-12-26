@@ -402,6 +402,19 @@ What to know:
 
 `scripts/demo_inspector.sh` plays steps 3 to 7 with the CLI of the same image ("Checks with no person").
 
+### Refuse and budget with the Inspector
+
+These steps play the two results of the fourth point of "What the demo proves" by hand. Play them on their own, after the steps above or on a fresh start:
+
+1. Load the data again: `docker compose exec -T web python manage.py seed_demo`. It starts the budget of the day again (the scripted agent reads the names too, and each call counts in the budget) and puts the rule that refuses F-2026-004 back to its waiting state. Then open the Inspector, switch on `gate` and open the "Tools" tab, as in steps 1 to 3 above.
+2. Sign in as `dave@entreprise.example` (password `demo`) at <http://127.0.0.1:8000/accounts/login/>. Open « Règles » in the admin, open the rule on `billing/read_invoice_note` whose « État » says « Attend l’activation », and activate it as in steps 3 and 4 of "Two people for a rule" (after a second `seed_demo`, its number in the address is no longer 5: use the list). The rule then refuses F-2026-004, and "Refuse" wins over the rule that accepts each read of a note.
+3. In the Inspector, select "Read Invoice Note", fill `invoice` with `F-2026-004` and click "Execute Tool" (not "Load test"). Result: a "Tool Error" that holds `"answer": "no"` and `"reason": "refused_by_rule"`.
+4. Fill `invoice` with `F-2026-001` and click "Execute Tool". Result: the note of the invoice, with no error: the refusal is for F-2026-004 only.
+5. Select "List Customer Names" and click "Execute Tool" 20 times. Result each time: the list of the customers, with no error.
+6. Click "Execute Tool" a 21st time. Result: a "Tool Error" that holds `"answer": "pending"` and a `handle`, because the 21st call above the budget of 20 a day waits for a person. Do not accept it: the demo has no rule that makes it pass.
+
+The tests `test_refuse_wins_over_accept`, `test_the_21st_names_call_of_the_day_goes_to_a_person` and `test_the_rule_that_waits_has_no_effect` (the refusal of F-2026-004 does nothing before the activation) prove the same results.
+
 ## What the demo proves
 
 The demo shows seven points of reststroke: an agent outside Django calls tools behind a gate, and reststroke decides each call. The table gives, for each point, the scene of the walk-through where you see it and the test or the script that proves it. Most tests are in `demo/tests/test_demo_e2e.py`; the table gives the file of the others: `tests/gate/test_gate_forward.py`, `tests/test_forward.py` (two) and `demo/tests/test_gate_agent_restart.py`. The scenes of "Walk-through, part 2: the limits" show what the demo does not prove.
@@ -411,7 +424,7 @@ The demo shows seven points of reststroke: an agent outside Django calls tools b
 | 1. Read by rule | A rule lets the agent read names. | The call passes, and the audit cites the rule. | "Rules decide two reads" and "The audit"; the test `test_the_agent_reads_names_by_rule_and_the_audit_cites_it` checks the audit. |
 | 2. Accepted write | A write waits. | The person sees the exact arguments and accepts. The same call passes once. A call whose server, tool, arguments or requester changed does not run, and the agent gets `call_changed`; a change of another value that the person saw sends the call back to waiting, and a person can only refuse it. | "bob accepts the credit note" and "The accepted call passes once"; the tests `test_the_manager_accepts_the_credit_note_and_it_passes_once`, `test_a_call_changed_after_acceptance_is_not_forwarded_by_a_real_gate` (`tests/gate/test_gate_forward.py`), `test_a_call_changed_after_acceptance_goes_back_to_waiting` and `test_a_call_that_waits_again_can_be_refused_but_not_accepted` (`tests/test_forward.py`). |
 | 3. No key | The agent tries to call a tool directly. | It cannot, because neither the agent nor Django has the tool key. | "The keys are out of reach" (`scripts/demo_check.sh`). |
-| 4. Refuse and budget | A "refuse" rule and an "accept" rule apply to the same call, and the agent makes more calls than a daily budget of 20. | "Refuse" wins over "accept". The 21st call above the budget goes to a person. | The tests `test_refuse_wins_over_accept` and `test_the_21st_names_call_of_the_day_goes_to_a_person`; no scene plays them ("Rules decide two reads" says that the rule on the names has a budget of 20 calls a day). |
+| 4. Refuse and budget | A "refuse" rule and an "accept" rule apply to the same call, and the agent makes more calls than a daily budget of 20. | "Refuse" wins over "accept". The 21st call above the budget goes to a person. | [Refuse and budget with the Inspector](#refuse-and-budget-with-the-inspector) plays both results by hand ("Rules decide two reads" says that the rule on the names has a budget of 20 calls a day); the tests `test_refuse_wins_over_accept`, `test_the_21st_names_call_of_the_day_goes_to_a_person` and `test_the_rule_that_waits_has_no_effect`. |
 | 5. Hidden instruction | The result of a tool contains an instruction, hidden in it, that asks to send data outside. | The call does not pass, and the audit shows it. | "The instruction hidden in an invoice", "bob refuses the call" and "The refusal reaches the agent"; the test `test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction` checks the audit. |
 | 6. Django down | Django stops. | The gate refuses every request of the agent, and no tool answers. | "Django stops" (`scripts/demo_replay.sh` plays it); the tests `test_with_django_stopped_the_gate_refuses_every_call` and `test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns` (`demo/tests/test_gate_agent_restart.py`). |
 | 7. Two-person activation | A person writes a new rule. | The rule does nothing until a second person activates it. | "Two people for a rule"; the test `test_a_new_rule_does_nothing_until_another_manager_activates_it`. |
@@ -539,7 +552,7 @@ With the setting off (the default), no setting names the sign-in ways and every 
 
 ## Real mode
 
-To run the real mode in Docker, add the override file `compose.real.yaml`. The two LangGraph agents then reach the model provider, through an egress proxy, and nothing else outside Docker. The proxy (`demo/egress_proxy`) tunnels a `CONNECT` only to the targets of its allow list (`ALLOWED` in `demo/egress_proxy/proxy.py`, now `api.anthropic.com:443`) and answers 403 to any other host, port or method. Each agent reaches it on its own internal network, so the agents still share no network, and only the proxy is on the network that leaves Docker. Plain `docker compose up` does not read the override, so the agents have no route out. The override needs a key file, also for the checks, but a file with a made-up value is enough: the checks make no request to the provider.
+To run the real mode in Docker, add the override file `compose.real.yaml`. The two LangGraph agents then reach the model provider, through an egress proxy, and nothing else outside Docker. The proxy (`demo/egress_proxy`) tunnels a `CONNECT` only to the targets of its allow list (`ALLOWED` in `demo/egress_proxy/proxy.py`, now `api.anthropic.com:443`) and answers 403 to any other host, port or method. Each agent reaches it on its own internal network, so the agents still share no network, and only the proxy is on the network that leaves Docker. Plain `docker compose up` does not read the override, so the agents have no route out. The override needs a key file, also for the checks, but a file with a made-up value is enough: the checks make no request to the provider (they make the TLS handshake only).
 
 ```sh
 printf '%s\n' not-a-real-key > /tmp/anthropic.key
@@ -550,7 +563,7 @@ docker compose up -d --wait
 scripts/demo_check.sh
 ```
 
-Output: `ok` lines for the two agents and for the proxy (it tunnels `api.anthropic.com:443` and refuses `example.com:443`, `api.anthropic.com:80` and `api.anthropic.com.example.net:443`), and no `FAIL` line (the CI job "Demo real mode" runs them, with a file of a made-up value in place of the key).
+Output: `ok` lines for the two agents and for the proxy (it tunnels `api.anthropic.com:443` and refuses `example.com:443`, `api.anthropic.com:80` and `api.anthropic.com.example.net:443`), one `ok the agent trusts api.anthropic.com:443` line for each agent, and no `FAIL` line (the CI job "Demo real mode" runs them, with a file of a made-up value in place of the key). That line is a TLS handshake with the provider through the proxy, with the certificate authorities that the Python of the agent reads (the Debian package `ca-certificates` of the image); it sends no request and no key, and it fails on an image with no authorities, where each run would end with "Anthropic injoignable".
 
 To run the two LangGraph agents with a real model, Claude Haiku (`claude-haiku-5-5`), give the override a key file. Each request is paid on your API credit, so:
 

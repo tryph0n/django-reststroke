@@ -13,10 +13,13 @@
 # host.
 # With the real override (COMPOSE_FILE=compose.yaml:compose.real.yaml), it also
 # checks that each agent reaches the egress proxy, that the proxy tunnels only
-# to the model provider, that no agent reaches the provider without the proxy
-# (by name or by address), and that no agent shares a network with the network
-# of the proxy that leaves Docker, and that only the two agents read the key of
-# the model provider (the secret anthropic_key).
+# to the model provider, that each agent makes the TLS handshake with the
+# provider through the proxy, with the trust of its Python (no request and no
+# key is sent; an image with no certificate authorities fails here), that no
+# agent reaches the provider without the proxy (by name or by address), and that
+# no agent shares a network with the network of the proxy that leaves Docker,
+# and that only the two agents read the key of the model provider (the secret
+# anthropic_key).
 # The Inspector and its relay run no Python: it checks the Inspector with its
 # node and its relay with its nc, with the same targets as the agents (a name
 # that does not resolve counts as not reached, so the tools and Keycloak are
@@ -163,7 +166,7 @@ if [ ${#proxy_reach[@]} -gt 0 ]; then
     echo "== $service"
     docker compose exec -T "$service" python -m demo_checks.egress \
       --proxy egress-proxy:3128 "${proxy_allow[@]}" \
-      --deny example.com:443 || status=1
+      --deny example.com:443 --handshake "$expected_target" || status=1
   done
   echo "== no agent shares a network with the network of the proxy that leaves Docker"
   outside="$(network_names egress-proxy | grep -E '(^|_)egress-out$' || true)"

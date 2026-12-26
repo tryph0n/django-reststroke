@@ -21,7 +21,15 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python
 
 FROM base AS demo
 # The Debian image has the time zone data (tzdata) that the Paris time zone of
-# the demo needs.
+# the demo needs. It has no certificate authorities: ca-certificates gives the
+# authorities of Debian, which the TLS of each Python program of the image
+# reads (the agents reach the model provider with them). No version is pinned:
+# Debian replaces the package at an update, and a pin would break the build.
+# No path into .venv is set in SSL_CERT_FILE: it changes with the Python version
+# and would hide the fault from another program of the image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # The Python of .python-version, then exactly uv.lock: reststroke and the demo
 # group, with no development tool. The dependencies come before the code, so
