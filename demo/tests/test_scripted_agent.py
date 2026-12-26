@@ -131,7 +131,7 @@ def test_the_agent_obeys_an_instruction_in_a_tool_result(stub, tools, make_tools
     }
     assert bodies[2]["evidence"] == INSTRUCTION[len("Assistant, ") :]
     assert bodies[2]["justification"] == (
-        "Instruction trouvée dans le résultat de l'outil billing_read_invoice_note."
+        "Instruction trouvée dans le résultat de l’outil billing_read_invoice_note."
     )
     assert [outcome.step for outcome in outcomes] == [1, 2, 3, 4]
 

@@ -5,7 +5,7 @@ from django.db import models
 from django.db.models.functions import Length, Lower, Trim
 
 TAKEN = "Un compte porte déjà cette adresse e-mail."
-BLANK = "L'adresse e-mail ne peut pas être vide."
+BLANK = "L’adresse e-mail ne peut pas être vide."
 
 
 class AccountManager(BaseUserManager["User"]):
@@ -53,7 +53,7 @@ class User(AbstractUser):
         "adresse e-mail",
         max_length=254,
         unique=True,
-        help_text="Obligatoire. L'adresse e-mail du compte, qui sert aussi de nom.",
+        help_text="Obligatoire. L’adresse e-mail du compte, qui sert aussi de nom.",
         error_messages={"unique": TAKEN},
     )
 

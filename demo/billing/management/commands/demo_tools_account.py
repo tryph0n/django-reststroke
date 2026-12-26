@@ -13,7 +13,7 @@ class Command(BaseCommand):
     help = (
         "Crée le compte de base de données des outils de la démo, avec les "
         "seuls droits dont ils ont besoin. Le mot de passe vient de la "
-        "variable d'environnement DEMO_TOOLS_DB_PASSWORD. Une nouvelle "
+        "variable d’environnement DEMO_TOOLS_DB_PASSWORD. Une nouvelle "
         "exécution remet le mot de passe et les droits."
     )
 

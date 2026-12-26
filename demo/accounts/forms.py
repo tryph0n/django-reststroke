@@ -41,6 +41,6 @@ class AdminSignInForm(AdminAuthenticationForm):
     error_messages: ClassVar[dict[str, str]] = {
         **AdminAuthenticationForm.error_messages,
         "invalid_login": (
-            "Saisissez l'adresse e-mail et le mot de passe d'un compte autorisé."
+            "Saisissez l’adresse e-mail et le mot de passe d’un compte autorisé."
         ),
     }

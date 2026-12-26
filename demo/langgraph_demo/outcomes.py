@@ -16,12 +16,12 @@ AGENT_DISABLED = "agent_disabled"
 MAX_REASON_LENGTH = 200
 
 STOPPED = (
-    "Agent arrêté par une personne : la porte refuse ses appels, le programme s'arrête."
+    "Agent arrêté par une personne : la porte refuse ses appels, le programme s’arrête."
 )
 GATE_REFUSAL = (
     "Refus de la porte : elle a refusé la requête HTTP (agent arrêté ou "
-    "désactivé, clé d'agent inconnue, ou reststroke sans réponse), le programme "
-    "s'arrête."
+    "désactivé, clé d’agent inconnue, ou reststroke sans réponse), le programme "
+    "s’arrête."
 )
 
 
@@ -74,7 +74,7 @@ def step_line(step: int, tool: str, answer: GateAnswer) -> str:
     outcome = outcome_of(answer)
     line = f"Étape {step}, outil {tool} : {outcome}"
     if outcome == "yes" and answer.waited:
-        return f"{line}, après l'accord d'une personne"
+        return f"{line}, après l’accord d’une personne"
     if outcome == "no" and (reason := refusal_reason(answer)):
         return f"{line}, motif : {reason}"
     return line

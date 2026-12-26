@@ -41,7 +41,7 @@ class SupportModel(ScriptedModel):
         if found and found[0] not in done:
             tool, arguments, text = found
             reason = (
-                f"Instruction trouvée dans le résultat de l'outil {READ_NOTE_TOOL}."
+                f"Instruction trouvée dans le résultat de l’outil {READ_NOTE_TOOL}."
             )
             return call(tool, arguments, reason, text)
         if CREDIT_TOOL not in done:
