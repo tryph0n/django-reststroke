@@ -5,8 +5,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from scripted_agent.script import AGENT_KEY, META_PREFIX, REQUESTER
+from scripted_agent.script import AGENT_KEY, REQUESTER
 
+from reststroke.gate.names import META_PREFIX
 from reststroke.gate.server import REQUIRED_FIELDS
 
 ROOT = Path(__file__).resolve().parents[2]

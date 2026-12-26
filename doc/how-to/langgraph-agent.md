@@ -204,15 +204,24 @@ In the last two cases, the run goes on: there is no `GraphRecursionError`, becau
 
 ### A lost connection
 
-If the connection to the gate is lost during a wait, for example on a restart of the gate, the program logs this line:
+A wait goes on when the gate is away for a moment:
+
+- The connection to the gate is lost, for example on a restart of the gate.
+- The gate, or a proxy in front of it, answers with the HTTP status 502, 503 or 504. In key mode, the gate answers 503 while reststroke does not answer the check of the agent key, for example on a restart of Django.
+
+The program then logs this line:
 
 ```text
 The gate does not answer: asking again with the same handle
 ```
 
-The next poll opens a new connection (`GateConnection`) on the same transport, with the same handle. The call is not sent again: the handle names it, so a restart of the gate loses neither the call nor its decision.
+The next poll asks with the same handle. After a lost connection, `GateConnection` opens a new one on the same transport. The call is not sent again: the handle names it, so a restart of the gate loses neither the call nor its decision. The poll interval, the wait limit and the deadline stay the same.
 
-A connection lost when a call is first sent is not retried, and the error ends the run. The gate may have got the request, and a second send would be a new call.
+Any other HTTP status, such as 401, 403 or 500, ends the wait at once with an error.
+
+A proxy can answer 502 or 504 after the gate ran the tool. The next poll then gets `no` with an empty reason, which does not say that the call ran, as after a connection cut at that moment ([The handle](../reference/gate-behaviour.md#the-handle)).
+
+The helper never repeats the first send of a call, whatever the HTTP status, also after a lost connection: the error ends the run. The gate may have got the request, and a second send would be a new call.
 
 The code that sends a call and waits is in the package, in `reststroke.gate.agent_side` (`send_call` and `GateConnection`), with the extra `gate`, and imports no agent framework ([The agent side of the gate](../reference/public-api.md#the-agent-side-of-the-gate)). A program of another framework calls `send_call` from its own tool code ([Connect an agent framework to the gate](agent-frameworks.md)). It gets the same wait, the same deadline and the same new connection after a restart.
 

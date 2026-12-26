@@ -5,12 +5,15 @@ import threading
 import pytest
 from demo_gate_process import PENDING, running_gate, wait_until, worker_port
 from demo_servers import running_tools
+from mcp.shared.exceptions import MCPError
+from mcp.types import CONNECTION_CLOSED
+from scripted_agent import script
 from scripted_agent.script import NO_ANSWER, REFUSAL, play
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 FIRST_TOOL = "billing_list_customer_names"
-RETRY = f"Étape 1, outil {FIRST_TOOL} : la porte ne répond pas, nouvel essai"
+RETRY = "The gate does not answer: asking again with the same handle"
 CHECK_ROUTE = ("POST", "/agents/check/")
 DECLINED = {"call": "42", "answer": "no", "reason": "declined"}
 
@@ -23,7 +26,7 @@ def tools(monkeypatch):
 
 @pytest.fixture
 def log(caplog):
-    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+    with caplog.at_level(logging.INFO):
         yield caplog
 
 
@@ -133,6 +136,20 @@ def test_a_gate_that_does_not_answer_at_the_start_stops_the_run(log, closed_port
     url = f"http://127.0.0.1:{closed_port()}/mcp"
 
     outcomes = asyncio.run(play(url, "run1", 0.1, 1))
+
+    assert outcomes == []
+    assert log.messages == [NO_ANSWER]
+
+
+def test_a_lost_connection_that_is_an_mcp_error_is_not_logged_as_a_refusal(
+    monkeypatch, log
+):
+    async def lost(*args, **kwargs):
+        raise MCPError(CONNECTION_CLOSED, "Connection closed")
+
+    monkeypatch.setattr(script, "send_call", lost)
+
+    outcomes = asyncio.run(play("http://gate.test/mcp", "run1"))
 
     assert outcomes == []
     assert log.messages == [NO_ANSWER]

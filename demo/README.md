@@ -31,7 +31,7 @@ docker compose up -d --wait
 
 Docker Compose builds the image of the demo from the code of the folder, then starts the database, the web app, the scheduler (`scheduler`, which runs `expire_calls` every minute), the demo tools (`tools`), the gate (`gate`), the scripted agent (`agent`), a second container for the LangGraph agent `assistant-relances` (`agent-relances`, which only waits for a command), and the MCP Inspector (`inspector`) with its relay (`inspector-relay`, which publishes the page on 127.0.0.1:6274). The command returns when the database is ready, the migrations are applied and the app answers: its admin is at <http://127.0.0.1:8000/admin/>.
 
-The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet, so the gate refuses its HTTP request (an unknown agent key, [the refusals of the gate in key mode](https://django-reststroke.readthedocs.io/en/latest/reference/gate-interface.html#the-refusals-of-the-gate-in-key-mode)) and the call does not start. Its log holds the lines `HTTP Request: ...` of its HTTP client, which logs each request at the level INFO as the agent does, then the line `Refus de la porte : ...`, and no line of a step. The next step loads the data.
+The agent plays its script once at start, before the demo data exist: reststroke does not know the agent yet, so the gate refuses its HTTP request (an unknown agent key, [the refusals of the gate in key mode](https://django-reststroke.readthedocs.io/en/latest/reference/gate-interface.html#the-refusals-of-the-gate-in-key-mode)) and the call does not start. Its log holds the line `Refus de la porte : ...` and no line of a step. The next step loads the data.
 
 Load the demo data:
 
@@ -101,7 +101,7 @@ In a terminal that stays open (the "terminal of the agent"), play the script:
 docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
 ```
 
-The log shows one line for each call, among the `HTTP Request: ...` lines:
+The log shows one line for each call:
 
 ```
 Étape 1, outil billing_list_customer_names : yes
@@ -129,7 +129,7 @@ docker compose stop gate
 docker compose start --wait gate
 ```
 
-The agent logs one line for each failed poll, `Étape 3, outil billing_send_message : la porte ne répond pas, nouvel essai`. Once the new gate is up, it asks again with the same handle, the call still waits, and the lines stop. A run that starts while the gate is down stops at once with the line `La porte ne répond pas : l’agent s’arrête sans renvoyer la requête, car la porte l’a peut-être reçue et un second envoi serait un nouvel appel.` and sends nothing again.
+The agent logs one line for each failed poll, `The gate does not answer: asking again with the same handle`. Once the new gate is up, it asks again with the same handle, the call still waits, and the lines stop. A run that starts while the gate is down stops at once with the line `La porte ne répond pas : l’agent s’arrête sans renvoyer la requête, car la porte l’a peut-être reçue et un second envoi serait un nouvel appel.` and sends nothing again.
 
 ### bob refuses the call
 

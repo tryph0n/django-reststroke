@@ -187,7 +187,7 @@ Each line is at the level WARNING, unless the table gives another level.
 | `reststroke.management.commands.expire_calls` | A failed {term}`reminder` pass, at the level ERROR, with the traceback. |
 | `reststroke.gate.__main__` | The start of the gate, at the level INFO. |
 | `reststroke.gate.agent_key` | A request refused by the check of its agent key. |
-| `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection during a wait (`gate_not_answering`), at the level INFO, and a connection that raised on its exit (`connection_close_failed`), at the level DEBUG. |
+| `reststroke.gate.agent_side` | In the agent program, not in the gate: a lost connection or an HTTP status 502, 503 or 504 during a wait (`gate_not_answering`), at the level INFO, and a connection that raised on its exit (`connection_close_failed`), at the level DEBUG. |
 | `reststroke.gate.client` | An answer of reststroke that the gate cannot use or that refuses the requester, and an {term}`outcome` or a notice not stored. |
 | `reststroke.gate.config` | A URL of `[sign_in]` that uses plain http. |
 | `reststroke.gate.server` | A call with no handle or not run, a {term}`tool server` that fails or is closed, and an unreadable request (ERROR, with the traceback). |
@@ -303,7 +303,7 @@ Each code of a kind of event, with its line and its attributes. The attributes a
 | `token_exp_not_finite` | The token has an `exp` that is not finite. | none |
 | `token_checks_failed` | The token did not pass the library checks. | `error_type` (of the last failed fetch of the keys) |
 | `token_refused` | The token has no exp, no sub, no requester claim or a client ID that is not allowed. | `reason` |
-| `gate_not_answering` | In the agent program: the gate did not answer a come back, so the program asks again with the same handle (`reststroke.gate.agent_side`). | `error_type` |
+| `gate_not_answering` | In the agent program: a come back lost its connection or got the HTTP status 502, 503 or 504, so the program asks again with the same handle (`reststroke.gate.agent_side`). | `error_type` (`GateAway` for a status) |
 | `connection_close_failed` | In the agent program: a closed connection to the gate raised on its exit (`reststroke.gate.agent_side`). | `error_type` |
 
 ## The interface of a gate
@@ -316,13 +316,14 @@ The helper of an agent program is in `reststroke.gate.agent_side`. It needs the 
 
 | Name | Use |
 | --- | --- |
-| {py:func}`~reststroke.gate.agent_side.send_call` | Sends one call with its `_meta` and returns its final answer, waiting for a person when the call waits. |
-| {py:func}`~reststroke.gate.agent_side.wait_for_decision` | Comes back to a call that waits, with its handle, until the answer is final, the deadline passes or the wait limit passes. |
+| {py:func}`~reststroke.gate.agent_side.send_call` | Sends one call with its `_meta` and returns its final answer, waiting for a person when the call waits. It never repeats the first send: an error of that send is raised, whatever the HTTP status. |
+| {py:func}`~reststroke.gate.agent_side.wait_for_decision` | Comes back to a call that waits, with its handle, until the answer is final, the deadline passes or the wait limit passes. It asks again after a lost connection and on the HTTP statuses 502, 503 and 504. Any other status ends the wait with an error. |
 | {py:func}`~reststroke.gate.agent_side.pending_body` | Returns the body of a result that says a person has not decided yet (the handle and the deadline), or `None` for any other result, a tool error with a text that is not JSON included. |
 | {py:func}`~reststroke.gate.agent_side.pending_text_body` | The same for the text of a tool error, for a framework that gives the error as an exception: the body, or `None` for any other text. |
 | {py:class}`~reststroke.gate.agent_side.GateAnswer` | The final answer: `text`, `is_error` and `waited`. |
 | {py:class}`~reststroke.gate.agent_side.GateConnection` | A FastMCP client on one transport, opened again after a lost connection. |
-| {py:func}`~reststroke.gate.agent_side.is_lost` | Tells a lost connection from a refusal of the gate. |
+| {py:class}`~reststroke.gate.agent_side.GateAway` | The error of an HTTP status 502, 503 or 504, from the gate or a proxy in front of it: an `MCPError` with the code and the message of the MCP client. |
+| {py:func}`~reststroke.gate.agent_side.is_lost` | Tells a lost connection from a refusal of the gate. `GateAway` is not a lost connection: the gate or a proxy answered. |
 | {py:func}`~reststroke.gate.agent_side.poll_interval_value` and {py:func}`~reststroke.gate.agent_side.wait_limit_value` | Check a poll interval (above 0, at most 60 seconds) and a wait limit (above 0, at most one day), and raise `ValueError` outside. |
 | {py:data}`~reststroke.gate.agent_side.POLL_INTERVAL_MAX` and {py:data}`~reststroke.gate.agent_side.WAIT_LIMIT_MAX` | The two upper limits, in seconds. |
 | {py:data}`~reststroke.gate.names.META_PREFIX` and {py:data}`~reststroke.gate.names.ANSWER_TOOL` | The prefix of the `_meta` keys and the name of the come-back tool. Also importable from `reststroke.gate.server`. |
