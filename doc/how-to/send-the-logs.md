@@ -193,7 +193,7 @@ Take the number of the call in the inbox, here 3. Each command runs where the lo
    python manage.py shell -c "from reststroke.models import Call; print(Call.objects.get(pk=3).stable_id)"
    ```
 
-3. The {term}`audit entries <audit entry>`: open the call in the admin, under "Calls" (its title is `<tool> #3`), and read "Audit entries". No log line gives a refused decision, a fact or the outcome: only the audit does.
+3. The {term}`audit entries <audit entry>`: open the call in the admin, under "Calls" (its title gives the tool and the number), and read "Audit entries". No log line gives a refused decision, a fact or the outcome: only the audit does.
 
 ## Check that it works
 
