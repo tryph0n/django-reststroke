@@ -226,3 +226,46 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, deci
         add_four_calls()
 
     assert count() == one
+
+
+def test_each_row_shows_the_message_of_the_requester_in_its_visible_form(
+    known, decider, settings
+):
+    with_message, without = arrive(), arrive()
+    Call.objects.filter(pk=with_message.pk).update(
+        requester_message="first" + chr(0x202E) + "line\nsecond line"
+    )
+    Call.objects.filter(pk=without.pk).update(requester_message="")
+
+    page = named_response(known, settings).content.decode()
+
+    assert chr(0x202E) not in page
+    assert "first\\u202eline<br>second line" in page
+    assert page.count('class="reststroke-request"') == 1
+
+
+def test_only_a_call_that_waits_shows_the_time_left_or_that_its_deadline_passed(
+    known, decider, settings
+):
+    waiting, late, closed = arrive(), arrive(), arrive()
+    now = timezone.now()
+    Call.objects.filter(pk=waiting.pk).update(
+        deadline=now + timedelta(hours=5, minutes=30)
+    )
+    Call.objects.filter(pk=late.pk).update(deadline=now - timedelta(hours=1))
+    Call.objects.filter(pk=closed.pk).update(
+        deadline=now + timedelta(hours=5, minutes=30)
+    )
+    closed.refresh_from_db()
+    decide(closed, decider, REFUSE, "no", fingerprint=closed.compute_fingerprint())
+    page = named_response(known, settings).content.decode()
+    cells = {
+        pk: re.search(rf"<td>{pk}</td>(.*?)</tr>", page, re.DOTALL).group(1)
+        for pk in (waiting.pk, late.pk, closed.pk)
+    }
+
+    assert "5\xa0hours" in cells[waiting.pk]
+    assert " left" in cells[waiting.pk]
+    assert "deadline passed" in cells[late.pk]
+    assert " left" not in cells[closed.pk]
+    assert "deadline passed" not in cells[closed.pk]

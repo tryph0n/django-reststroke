@@ -29,7 +29,6 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
-    Rule,
     RuleVersion,
 )
 from reststroke.pages.decision_messages import (
@@ -52,6 +51,7 @@ from reststroke.pages.decision_view import (
 )
 from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
+from reststroke.pages.rule_link import rule_url
 from reststroke.pages.sign_in_bound import (
     refused_for_sign_in,
     sign_in_allowed_for_page,
@@ -65,23 +65,6 @@ from reststroke.rules.in_force import requirements_now, stored_source
 from reststroke.rules.personal import offers_personal_rule
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
-
-
-def _rule_url(request: HttpRequest, admin_site: AdminSite, citation: str) -> str:
-    """Return the URL of the rule that a decision or an entry cites, or "".
-
-    The citation is the pk of the rule as text. There is no URL when the rule
-    is gone (a writer deleted it) or when the person may not view it: the page
-    never links to a page that the person cannot open.
-    """
-    if not (citation.isascii() and citation.isdecimal()):
-        return ""
-    rule = Rule.objects.filter(pk=int(citation)).first()
-    if rule is None or not admin_site.get_model_admin(Rule).has_view_permission(
-        request, rule
-    ):
-        return ""
-    return reverse("admin:reststroke_rule_change", args=[rule.pk])
 
 
 def _version_url(
@@ -169,7 +152,7 @@ class DecisionInline(ShownNamesInline):
         """Return the read-only column that links the cited rule, once per request."""
 
         def cited_rule(decision: Decision) -> SafeString | str:
-            url = _rule_url(request, self.admin_site, decision.rule)
+            url = rule_url(request, decision.rule)
             if url:
                 return format_html('<a href="{}">{}</a>', url, decision.rule)
             return decision.rule
@@ -754,9 +737,7 @@ class CallAdmin(_ReadOnlyAdmin):
             "call_label": show_hidden(str(call)),
             "decision_view": decision_view,
             "call": call,
-            "rule_url": _rule_url(
-                request, self.admin_site, decision_view.rule_citation
-            ),
+            "rule_url": rule_url(request, decision_view.rule_citation),
             "change_url": change_url,
             "outcome": outcome,
             "state_url": state_url(

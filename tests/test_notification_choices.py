@@ -145,11 +145,12 @@ def test_a_form_with_no_stored_choice_ticks_the_default_and_a_save_and_a_reopen_
     with override("en"):
         form = NotificationChoiceForm(ann)
 
-    ticked = [field.name for field in form.event_fields() if form.initial[field.name]]
+    boxes = form.waiting_fields() + form.refusal_fields()
+    ticked = [field.name for field in boxes if form.initial[field.name]]
     assert ticked == ["call_waiting", "call_deadline_near", "refused_deadline_passed"]
     assert form["every_event"].initial is False
-    assert form.event_fields()[0].label == "A call starts to wait"
-    assert [f.label for f in form.event_fields()[2:4]] == [
+    assert boxes[0].label == "A call starts to wait"
+    assert [f.label for f in boxes[2:4]] == [
         "The deadline of the call has passed",
         "Refused by a person",
     ]
@@ -166,7 +167,8 @@ def test_a_form_with_no_stored_choice_ticks_the_default_and_a_save_and_a_reopen_
         [EVENT_CALL_WAITING, OTHER_REFUSAL],
     )
     reopened = NotificationChoiceForm(ann)
-    assert [f.name for f in reopened.event_fields() if reopened.initial[f.name]] == [
+    reopened_boxes = reopened.waiting_fields() + reopened.refusal_fields()
+    assert [f.name for f in reopened_boxes if reopened.initial[f.name]] == [
         "call_waiting",
         "refused_refused_by_person",
     ]

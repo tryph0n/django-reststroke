@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% translate "Stop the agent" %}{% endblock %}
 {% block content %}
-<nav>
+<nav aria-label="{% translate "Breadcrumb" %}">
   <ol class="reststroke-breadcrumb">
     <li><a href="{{ page_url }}">{{ call.pk }}</a></li>
     <li aria-current="page">{% translate "Stop the agent" %}</li>

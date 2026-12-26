@@ -1,4 +1,4 @@
-"""A URL conf whose ``admin:logout`` is not a view of an admin site."""
+"""A URL conf whose ``admin:logout`` and rule page are no view of an admin site."""
 
 from django.http import HttpResponse
 from django.urls import include, path
@@ -9,7 +9,17 @@ urlpatterns = [
     path(
         "admin/",
         include(
-            ([path("logout/", lambda request: HttpResponse(), name="logout")], "admin")
+            (
+                [
+                    path("logout/", lambda request: HttpResponse(), name="logout"),
+                    path(
+                        "rule/<int:pk>/",
+                        lambda request, pk: HttpResponse(),
+                        name="reststroke_rule_change",
+                    ),
+                ],
+                "admin",
+            )
         ),
     ),
 ]

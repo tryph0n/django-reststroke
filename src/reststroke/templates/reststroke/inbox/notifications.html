@@ -15,9 +15,15 @@
   <p>{{ form.every_event }} <label for="{{ form.every_event.id_for_label }}">{{ form.every_event.label }}</label></p>
   <fieldset>
     <legend>{% translate "Or only these events" %}</legend>
-    {% for box in form.event_fields %}
+    {% for box in form.waiting_fields %}
     <p>{{ box }} <label for="{{ box.id_for_label }}">{{ box.label }}</label></p>
     {% endfor %}
+    <fieldset>
+      <legend>{% translate "A refused call, by reason" %}</legend>
+      {% for box in form.refusal_fields %}
+      <p>{{ box }} <label for="{{ box.id_for_label }}">{{ box.label }}</label></p>
+      {% endfor %}
+    </fieldset>
   </fieldset>
   <input type="submit" class="reststroke-button" value="{% translate "Save the choice" %}">
 </form>

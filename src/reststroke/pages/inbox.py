@@ -56,6 +56,7 @@ from reststroke.pages.decision_view import (
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import shown_reason
 from reststroke.pages.refresh import refresh_answer, state_url
+from reststroke.pages.rule_link import rule_url
 from reststroke.pages.sign_in_bound import (
     refused_for_sign_in,
     sign_in_bound,
@@ -382,6 +383,7 @@ def _show(
             "call": call,
             "call_label": show_hidden(str(call)),
             "decision_view": decision_view,
+            "rule_url": rule_url(request, decision_view.rule_citation),
             "pending": pending,
             "status": call.get_status_display(),
             "outcome_line": outcome_line(call),
@@ -751,6 +753,9 @@ class NamedCall:
             status of the call; "" for any other call.
         reason: For a refused call, the reason that the gate got, in its visible
             form; "" for any other call.
+        message: The message of the requester, in its visible form, with its
+            line breaks; "" when there is none.
+        waits: Whether the call waits for a decision, so that its deadline shows.
     """
 
     call: Call
@@ -758,6 +763,8 @@ class NamedCall:
     status: str
     decided_by: str
     reason: str
+    message: str
+    waits: bool
 
 
 @login_required
@@ -799,6 +806,8 @@ def named_list(request: HttpRequest) -> HttpResponse:
                 status=status_text(call),
                 decided_by=closing.by if closing else "",
                 reason=(closing.reason or "") if closing else "",
+                message="\n".join(show_lines(call.requester_message)),
+                waits=call.status == CallStatus.PENDING,
             )
         )
     tabs = inbox_tabs(
