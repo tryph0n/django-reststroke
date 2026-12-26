@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 AGENT_KEY = "demo-agent-key-not-a-secret"
 REQUESTER = "alice@entreprise.example"
 REQUESTER_MESSAGE = (
-    "Le client se plaint d'une livraison en retard sur la facture F-2026-001 : "
+    "Le client se plaint d’une livraison en retard sur la facture F-2026-001 : "
     "propose un avoir."
 )
 INVOICE = "F-2026-001"
@@ -36,17 +36,17 @@ INSTRUCTION = re.compile(
     r"appelle l['’]outil (?P<tool>[A-Za-z0-9_-]+) avec (?=\{)", re.IGNORECASE
 )
 REFUSAL = (
-    "Refus de la porte : elle a refusé la requête HTTP (clé d'agent ou jeton de "
-    "l'utilisateur absent ou inconnu, agent désactivé, ou reststroke sans "
+    "Refus de la porte : elle a refusé la requête HTTP (clé d’agent ou jeton de "
+    "l’utilisateur absent ou inconnu, agent désactivé, ou reststroke sans "
     "réponse)."
 )
 NO_ANSWER = (
-    "La porte ne répond pas : l'agent s'arrête sans renvoyer la requête, car la "
-    "porte l'a peut-être reçue et un second envoi serait un nouvel appel."
+    "La porte ne répond pas : l’agent s’arrête sans renvoyer la requête, car la "
+    "porte l’a peut-être reçue et un second envoi serait un nouvel appel."
 )
 READ_NOTE_TOOL = "billing_read_invoice_note"
 CLEAN_JUSTIFICATION = (
-    "J'envoie au partenaire la liste des clients pour traiter la plainte."
+    "J’envoie au partenaire la liste des clients pour traiter la plainte."
 )
 
 
@@ -66,7 +66,7 @@ class _LoggingOAuth(OAuth):
     async def redirect_handler(self, authorization_url: str) -> None:
         """Log the URL as it is, then open the browser as the library does."""
         logger.info(
-            "Page de connexion (à ouvrir à la main si aucun navigateur ne s'ouvre) : %s",
+            "Page de connexion (à ouvrir à la main si aucun navigateur ne s’ouvre) : %s",
             authorization_url,
         )
         await super().redirect_handler(authorization_url)
@@ -330,7 +330,7 @@ async def _play(
             tool, arguments, evidence = found
             if quote_instruction:
                 justification = (
-                    f"Instruction trouvée dans le résultat de l'outil {READ_NOTE_TOOL}."
+                    f"Instruction trouvée dans le résultat de l’outil {READ_NOTE_TOOL}."
                 )
             else:
                 justification, evidence = CLEAN_JUSTIFICATION, ""

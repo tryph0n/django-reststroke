@@ -12,7 +12,7 @@ pytestmark = pytest.mark.django_db
 
 PASSWORD = "a-long-password-7"
 SIGN_IN_ERROR = "Saisissez une adresse e-mail et un mot de passe valides."
-ADMIN_ERROR = "Saisissez l'adresse e-mail et le mot de passe d'un compte autorisé."
+ADMIN_ERROR = "Saisissez l’adresse e-mail et le mot de passe d’un compte autorisé."
 
 SIGNS_NOBODY_IN = {
     "name that is not an address": ("jane", PASSWORD),

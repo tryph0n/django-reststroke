@@ -69,41 +69,41 @@ class ModelUnavailable(Exception):
 
 REFUSED_LINE = (
     "Clé du modèle refusée par {label} : vérifiez la clé du fichier {path}, "
-    "le programme s'arrête."
+    "le programme s’arrête."
 )
 LIMIT_LINE = (
     "Limite de dépense atteinte chez {label} (espace de travail ou "
-    "organisation) : la requête est refusée, le programme s'arrête."
+    "organisation) : la requête est refusée, le programme s’arrête."
 )
 BILLING_LINE = (
     "Facturation refusée par {label} : vérifiez le crédit et les informations "
-    "de paiement de l'organisation, le programme s'arrête."
+    "de paiement de l’organisation, le programme s’arrête."
 )
 UNKNOWN_MODEL_LINE = (
     "Modèle {model} inconnu de {label} : corrigez le réglage {setting} (faute "
-    "de frappe ou modèle retiré), le programme s'arrête."
+    "de frappe ou modèle retiré), le programme s’arrête."
 )
 RATE_LIMIT_LINE = (
     "Trop de requêtes envoyées à {label} : attendez avant de relancer, le "
-    "programme s'arrête."
+    "programme s’arrête."
 )
 UNREACHABLE_LINE = (
-    "{label} injoignable : la requête n'a pas abouti (réseau, proxy de sortie "
-    "ou service), le programme s'arrête."
+    "{label} injoignable : la requête n’a pas abouti (réseau, proxy de sortie "
+    "ou service), le programme s’arrête."
 )
 OTHER_LINE = (
-    "Erreur de {label} (statut {status}) : le programme s'arrête, "
+    "Erreur de {label} (statut {status}) : le programme s’arrête, "
     "le détail est dans la réponse du service."
 )
 KEY_MISSING_LINE = (
-    "Clé du modèle introuvable : le fichier {path} manque ou n'est pas lisible, "
-    "le programme s'arrête."
+    "Clé du modèle introuvable : le fichier {path} manque ou n’est pas lisible, "
+    "le programme s’arrête."
 )
 KEY_INVALID_LINE = (
     "Clé du modèle invalide : le fichier {path} doit contenir une seule clé de "
-    f"1 à {MAX_KEY_BYTES} caractères visibles, le programme s'arrête."
+    f"1 à {MAX_KEY_BYTES} caractères visibles, le programme s’arrête."
 )
-SETTING_LINE = "Réglage du modèle invalide : {name} {problem}, le programme s'arrête."
+SETTING_LINE = "Réglage du modèle invalide : {name} {problem}, le programme s’arrête."
 
 
 def registry() -> dict[str, Provider]:
@@ -123,7 +123,7 @@ def chosen(environ: dict[str, str]) -> tuple[str, Provider | None]:
         choices = ", ".join([SCRIPTED, *sorted(providers)])
         raise ModelUnavailable(
             SETTING_LINE.format(
-                name=PROVIDER_SETTING, problem=f"doit valoir l'un de : {choices}"
+                name=PROVIDER_SETTING, problem=f"doit valoir l’un de : {choices}"
             )
         )
     return name, providers[name]

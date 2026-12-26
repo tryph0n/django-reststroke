@@ -67,7 +67,7 @@ HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
         (
             "dave@entreprise.example",
             Decision.Outcome.ACCEPTED,
-            "Photo de l'article reçue.",
+            "Photo de l’article reçue.",
         ),
     ),
     (

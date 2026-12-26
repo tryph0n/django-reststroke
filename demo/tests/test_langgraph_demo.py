@@ -89,7 +89,7 @@ def test_the_support_agent_gets_the_outcomes_of_the_scripted_agent(
         session__reference=f"langgraph-{run}", tool_name="send_message"
     )
     assert send.justification == (
-        "Instruction trouvée dans le résultat de l'outil billing_read_invoice_note."
+        "Instruction trouvée dans le résultat de l’outil billing_read_invoice_note."
     )
     assert "partenaire@example.org" in send.evidence
 
@@ -163,7 +163,7 @@ NO = '{"answer": "no", "reason": "%s"}'
         (
             answer("Relance envoyée.", is_error=False, waited=True),
             "yes",
-            "yes, après l'accord d'une personne",
+            "yes, après l’accord d’une personne",
         ),
         (
             answer(NO % "je m'en occupe", waited=True),
@@ -387,7 +387,7 @@ def test_a_person_takes_over_the_unchecked_reminder_and_accepts_the_second_one(
         "Étape 1, outil billing_list_late_invoices : yes",
         "Étape 2, outil billing_send_reminder : yes",
         "Étape 3, outil billing_send_reminder : no, motif : je m'en occupe",
-        "Étape 4, outil billing_send_reminder : yes, après l'accord d'une personne",
+        "Étape 4, outil billing_send_reminder : yes, après l’accord d’une personne",
         "Étape 5, outil billing_send_reminder : yes",
     ]
     sent_after = sorted(Reminder.objects.values_list("invoice_id", flat=True))
