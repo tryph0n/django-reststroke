@@ -63,6 +63,12 @@ demo = [
     # The demo calls an internal module of allauth.mfa (demo/accounts/totp.py).
     "django-allauth[mfa]>=65.23.3,<66",
     "psycopg[binary]>=3.3.9,<4",
+    # The load of the demo data (demo/billing/factories.py). Faker 40.0.0 and
+    # 40.83.0 give the same fr_FR names and companies for one seed, so the
+    # lowest direct versions work; Faker does not promise the same data across
+    # versions, and uv.lock fixes it.
+    "factory-boy>=3.3.0,<4",
+    "faker>=40.0.0,<41",
 ]
 # The spikes of the ADRs (doc/adr/*-spike.py) import Pydantic AI. A group, not
 # an extra and not in dev: the package does not publish it. The group example
