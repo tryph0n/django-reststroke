@@ -35,10 +35,11 @@ The hooks, in their order, and what each one checks:
 ## Tests
 
 - The tests run on PostgreSQL, on their own settings and their own user model, which has no field `username` ([`tests/testproject/settings.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/testproject/settings.py), [`tests/testproject/models.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/testproject/models.py), [`pyproject.toml`](https://github.com/tryph0n/django-reststroke/blob/main/pyproject.toml), section `[tool.pytest]`). They do not use the demo.
+- The tests run on several workers (`pytest -n auto`, pytest-xdist), one for each CPU of the runner, and each worker has its own test database in the one PostgreSQL server of the job. The cells of the test matrix and the run "Newest versions" run both suites this way. The gate tests take their ports from a range of their worker, so no two workers take the same port.
 - A test of concurrent requests starts two threads that wait at a barrier (`threading.Barrier`). Then they decide, activate, forward or arrive at the same time, and the test checks that only one counts. See [`tests/test_decisions.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_decisions.py), [`tests/test_activation.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_activation.py), [`tests/test_forward.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_forward.py), [`tests/test_daily_limit.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_daily_limit.py) and [`tests/test_rules.py`](https://github.com/tryph0n/django-reststroke/blob/main/tests/test_rules.py).
 - The tests of the {term}`gate` run the real gate in the test process, through an {term}`MCP` client ([`tests/gate/`](https://github.com/tryph0n/django-reststroke/tree/main/tests/gate)).
 - The tests of the demo are in `demo/tests/`, a second pytest run with its own configuration, because one pytest process has one Django settings module. The end-to-end tests of the demo run against a live Django server ([`demo/tests/test_demo_e2e.py`](https://github.com/tryph0n/django-reststroke/blob/main/demo/tests/test_demo_e2e.py)).
-- The demo tests of the rule of the {term}`sign-in ways <sign-in way>` that open reststroke run a second time, with `DEMO_ALLAUTH_SIGN_IN` on ([`demo/tests/test_demo_deciding_rule.py`](https://github.com/tryph0n/django-reststroke/blob/main/demo/tests/test_demo_deciding_rule.py)). Django reads its settings once, so the setting needs its own run, the last step of each Test cell.
+- The demo tests of the rule of the {term}`sign-in ways <sign-in way>` that open reststroke run a second time, with `DEMO_ALLAUTH_SIGN_IN` on ([`demo/tests/test_demo_deciding_rule.py`](https://github.com/tryph0n/django-reststroke/blob/main/demo/tests/test_demo_deciding_rule.py)). Django reads its settings once, so the setting needs its own run, the last step of the cell Python 3.15 with Django 6.1, the only cell that runs the demo tests: the demo runs from `uv.lock` in its own image, so the lower bounds and Django 5.2 of the other cells never apply to it.
 - A warning fails a test, so that the removal of a deprecated feature does not show up all at once ([`pyproject.toml`](https://github.com/tryph0n/django-reststroke/blob/main/pyproject.toml), `filterwarnings`).
 
 ## Continuous integration
@@ -48,7 +49,7 @@ The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/djang
 | Job | What it checks |
 | --- | --- |
 | "Lint and build" | Ruff lint and format, the site with warnings as errors, the diagrams against their sources, the package build, the toolchain image and the French catalog. |
-| "Test (Python, Django)" | In each cell of the test matrix (below): the migrations, the system and deployment checks of Django, the tests and the demo tests. |
+| "Test (Python, Django)" | In each cell of the test matrix (below): the migrations, the system and deployment checks of Django and the tests; the demo tests in one cell only. |
 | "Demo isolation and replay" | The demo in Docker Compose: the isolation of its containers, the replay of the scripted {term}`agent`, then a call through the MCP Inspector. |
 | "Demo sign-in mode" | The demo with Keycloak: its isolation, then the agent with the {term}`token` of a known user, of an unknown user, and with no token. |
 | "Sign-in mode over HTTPS" | The gate behind TLS and Keycloak over HTTPS, as a {term}`host` runs them, in six cases. |
@@ -59,9 +60,9 @@ The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/djang
 - Python 3.12 and 3.15, with the versions of `uv.lock` and Django 6.1.
 - Python 3.14, with the newest Django 5.2. Python 3.14 is the newest that Django 5.2 supports, so no cell crosses 5.2 with 3.15.
 - Python 3.12, with the lowest versions that the bounds of the direct dependencies allow (`--resolution lowest-direct`), Django 5.2.0 included.
-- Python 3.12 and 3.15, with the newest Django 6.1 or 6.2, pre-releases included. A failure of these cells does not fail the run (`continue-on-error`).
+- Python 3.12 and 3.15, with the newest Django 6.1 or 6.2, pre-releases included. A failure of these cells does not fail the run (`continue-on-error`). While they install a Django of the same minor version as the main cells (6.1 today), they log the version and skip the migrations, the checks and the tests, because they would repeat the main cells; they test again from the first Django of a newer minor version, and when the version is unreadable. The tests run on PostgreSQL 16 only in the run "Newest versions" until then.
 - The database is the oldest PostgreSQL that the Django of the cell supports. That is 14 for Django 5.2 and for the lowest versions, 15 for Django 6.1, 16 for the newest Django.
-- Each cell checks that the migrations are up to date, on the demo settings and on the test settings. It runs the system checks of Django on the test settings, where a warning fails the step, and the deployment checks on the demo settings.
+- Each cell, except a skipped "Django latest" cell, checks that the migrations are up to date, on the demo settings and on the test settings. It runs the system checks of Django on the test settings, where a warning fails the step, and the deployment checks on the demo settings.
 :::
 
 :::{dropdown} What the demo jobs and the HTTPS job check
@@ -90,7 +91,7 @@ The workflow "PR" ([`.github/workflows/pr.yml`](https://github.com/tryph0n/djang
 
 A person starts the workflow "Newest versions" ([`.github/workflows/newest.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/newest.yml)) on the branch of the release pull request. It installs the newest versions that the bounds of `pyproject.toml` allow, as a host does, not those of `uv.lock`: `uv sync --upgrade --all-extras --group example`. The release waits until both of its cells (Python 3.12 and 3.15) pass ([section 9 of the developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#9-publish-a-version), step 2).
 
-It runs on Python 3.12 and 3.15, with PostgreSQL 16, and lists the installed versions in the run summary. Then it runs the checks and the tests of a Test cell, but not the second run of the rule tests.
+It runs on Python 3.12 and 3.15, with PostgreSQL 16, and lists the installed versions in the run summary. Then it runs the checks, the tests and the demo tests of a Test cell, but not the second run of the rule tests.
 
 A person also runs zizmor with its online audits (step 3 of the same section). The release waits until zizmor reports no known flaw in a GitHub Action pinned by SHA, because Dependabot alerts do not watch these actions ([ADR-005](../adr/005-actions-and-base-images.md)).
 

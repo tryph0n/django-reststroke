@@ -3,7 +3,7 @@ import logging
 import threading
 
 import pytest
-from demo_gate_process import PENDING, closed_port, running_gate, wait_until
+from demo_gate_process import PENDING, running_gate, wait_until, worker_port
 from demo_servers import running_tools
 from scripted_agent.script import NO_ANSWER, REFUSAL, play
 
@@ -73,7 +73,7 @@ def waiting_call(stub):
 def test_the_agent_asks_again_on_a_new_connection_after_a_restart_of_the_gate(
     stub, docs, web, tools, tmp_path, waiting_call, log
 ):
-    port = closed_port()
+    port = worker_port()
     options = {"poll_interval": 0.1, "wait_limit": 30}
     with running_gate(
         tmp_path,
@@ -129,7 +129,7 @@ def test_a_gate_down_past_the_wait_limit_ends_the_step_pending_then_the_run(
     assert len(post_arrivals(stub)) == 1
 
 
-def test_a_gate_that_does_not_answer_at_the_start_stops_the_run(log):
+def test_a_gate_that_does_not_answer_at_the_start_stops_the_run(log, closed_port):
     url = f"http://127.0.0.1:{closed_port()}/mcp"
 
     outcomes = asyncio.run(play(url, "run1", 0.1, 1))

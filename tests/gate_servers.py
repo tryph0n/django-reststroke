@@ -1,8 +1,12 @@
 import asyncio
+import itertools
 import json
+import os
+import random
 import socket
 import threading
 import time
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import uvicorn
@@ -150,11 +154,66 @@ class StubReststroke:
         self.thread.join()
 
 
-def closed_port():
-    """Return a local port that nothing listens on."""
+PORTS_PER_WORKER = 400
+FIRST_WORKER_PORT = 10000
+_issued = itertools.count(random.randrange(PORTS_PER_WORKER))
+LAST_PORT_BELOW_SYSTEM_RANGE = 32767
+
+
+def bound_socket():
+    """Return a socket bound to a free port of 127.0.0.1 that nothing listens on.
+
+    The socket stays open and holds the port: no other process can take it. A
+    server that runs in this process listens on it (``Server.run(sockets=[...])``);
+    a test of a server that is down keeps it open until the test ends, and a
+    connection to its port is refused.
+    """
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    return sock
+
+
+def port_is_free(port):
+    """Tell whether nothing listens on or holds ``port`` of 127.0.0.1."""
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def require_free_port(port):
+    """Raise ``RuntimeError`` that names ``port`` when something holds it."""
+    if not port_is_free(port):
+        raise RuntimeError(f"port {port} is taken before the start of the process")
+
+
+def worker_port():
+    """Return a free port for a process that reads its port from its config.
+
+    The port comes from a range of the pytest-xdist worker (``PYTEST_XDIST_WORKER``;
+    worker 0 in a serial run), below the range of the ports that the system gives
+    to outgoing connections. Each call takes the next port of the range, so that
+    two processes of one test get two ports; a port that something holds is
+    skipped, for example the port of another test session on the machine. The
+    sequence starts at a random place of the range, so that two sessions on one
+    machine do not walk the same ports in the same order.
+    """
+    worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
+    first = FIRST_WORKER_PORT + worker * PORTS_PER_WORKER
+    if first + PORTS_PER_WORKER - 1 > LAST_PORT_BELOW_SYSTEM_RANGE:
+        raise RuntimeError(
+            f"the range of the worker gw{worker} starts at {first} and passes the "
+            f"port {LAST_PORT_BELOW_SYSTEM_RANGE}, where the ports of outgoing "
+            "connections begin: run fewer workers"
+        )
+    for _ in range(PORTS_PER_WORKER):
+        port = first + next(_issued) % PORTS_PER_WORKER
+        if port_is_free(port):
+            return port
+    raise RuntimeError(f"no free port from {first} to {first + PORTS_PER_WORKER - 1}")
 
 
 class FakeToolServer:
@@ -311,13 +370,16 @@ class FakeToolServer:
         async def ask_client(ctx: Context) -> str:
             return json.dumps(await ask_the_client(ctx))
 
-        port = closed_port()
+        self.socket = bound_socket()
+        port = self.socket.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}/mcp"
         config = uvicorn.Config(
             mcp.http_app(), host="127.0.0.1", port=port, log_level="error"
         )
         self.server = uvicorn.Server(config)
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread = threading.Thread(
+            target=partial(self.server.run, sockets=[self.socket]), daemon=True
+        )
 
     def __enter__(self):
         self.thread.start()
@@ -328,12 +390,38 @@ class FakeToolServer:
             time.sleep(0.02)
         return self
 
-    def stop(self):
+    def request_stop(self):
+        """Ask the server to stop, without waiting for it."""
         self.server.should_exit = True
+
+    def stop(self):
+        self.request_stop()
         self.thread.join()
 
     def __exit__(self, *exc):
         self.stop()
+
+
+class ServerGroup:
+    """Tool servers of one test that stop together.
+
+    uvicorn takes about 0.2 s to see a stop request, so servers that stop one
+    after the other cost that time each; here every stop is requested first,
+    then every thread is joined.
+    """
+
+    def __init__(self):
+        self.servers = []
+
+    def start(self, server):
+        self.servers.append(server)
+        return server.__enter__()
+
+    def stop_all(self):
+        for server in self.servers:
+            server.request_stop()
+        for server in self.servers:
+            server.stop()
 
 
 EMPTY_SCHEMA = {"type": "object", "properties": {}}

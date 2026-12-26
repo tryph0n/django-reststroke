@@ -13,7 +13,6 @@ from billing.models import CreditNote, Invoice
 from demo_arrivals import post_body, post_forward
 from demo_checks.decide import decide_in_admin
 from demo_gate_keys import gate_client
-from demo_gate_process import closed_port
 from demo_rules import get_rule_in_force, rule_form, rule_in_force, text_in_force
 from demo_servers import demo_gate, running_tools
 from django.core.management import call_command
@@ -407,7 +406,7 @@ def test_a_new_rule_does_nothing_until_another_manager_activates_it(agent):
     assert call_of(run, 1).decisions.get().rule == str(rule.pk)
 
 
-def test_with_django_stopped_the_gate_refuses_every_call(tools):
+def test_with_django_stopped_the_gate_refuses_every_call(tools, closed_port):
     run = run_id("down")
     gate = demo_gate(f"http://127.0.0.1:{closed_port()}/reststroke/", tools)
 

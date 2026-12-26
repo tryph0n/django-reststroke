@@ -4,6 +4,7 @@ import threading
 import time
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from functools import partial
 
 import pytest
 import uvicorn
@@ -13,7 +14,7 @@ from fastmcp.client.elicitation import ElicitResult
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import McpError
 from gate_keys import GATE_KEY, HANDLE_SECRET
-from gate_servers import closed_port
+from gate_servers import bound_socket
 
 from reststroke.gate.agent_key import http_middleware
 from reststroke.gate.config import GateConfig, ToolServer
@@ -308,14 +309,15 @@ def initialize_message(revision):
 @contextmanager
 def served_gate(config):
     """Serve the gate over HTTP in a thread; yield its URL."""
-    port = closed_port()
+    sock = bound_socket()
+    port = sock.getsockname()[1]
     app = build_gate(config).http_app(
         **host_check_options(config), middleware=http_middleware(config)
     )
     http = uvicorn.Server(
         uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
     )
-    thread = threading.Thread(target=http.run, daemon=True)
+    thread = threading.Thread(target=partial(http.run, sockets=[sock]), daemon=True)
     thread.start()
     deadline = time.monotonic() + 15
     while not http.started:

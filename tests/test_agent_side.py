@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from fastmcp.client.transports import StreamableHttpTransport
 from gate_helpers import PENDING
-from gate_servers import closed_port
+from gate_servers import worker_port
 from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR
 from polling import wait_until
@@ -144,7 +144,7 @@ def test_the_decision_comes_on_a_new_connection_after_a_restart_of_the_gate(
     waiting, log
 ):
     stub, start_gate = waiting
-    port = closed_port()
+    port = worker_port()
     outcome = {}
 
     def run(url):
