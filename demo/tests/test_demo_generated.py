@@ -231,11 +231,11 @@ def test_the_fixed_requesters_list_the_customers_that_they_listed_before(monkeyp
         )
 
 
-def test_the_fixed_users_get_the_same_late_invoices_until_29_days_after_the_load(
+def test_the_fixed_users_get_the_same_late_invoices_until_30_days_after_the_load(
     monkeypatch,
 ):
     seed()
-    made_invoices().update(due_date=F("due_date") - timedelta(days=29))
+    made_invoices().update(due_date=F("due_date") - timedelta(days=30))
 
     with running_tools(monkeypatch) as server:
         for email, expected in FIXED_LATE.items():
