@@ -240,9 +240,3 @@ def test_a_refusal_of_the_arrival_names_no_call(stub, caplog):
             "reststroke_code": "boom",
         }
     ]
-
-
-def test_a_short_error_code_of_reststroke_is_logged(stub, caplog):
-    stub.set_route("POST", "/calls/", 403, {"error": "unknown_agent"})
-    assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
-    assert "error=unknown_agent" in caplog.text

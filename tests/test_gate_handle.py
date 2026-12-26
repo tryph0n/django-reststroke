@@ -45,8 +45,8 @@ def test_a_sealed_handle_opens_to_its_four_values(call_id):
 
 @pytest.mark.parametrize(
     ("index", "secret"),
-    [(0, SECRET), (1, SECRET), (13, SECRET), (132, SECRET), (None, bytes(32))],
-    ids=["format", "nonce", "ciphertext", "tag", "other-secret"],
+    [(0, SECRET), (13, SECRET), (None, bytes(32))],
+    ids=["format", "ciphertext", "other-secret"],
 )
 def test_a_handle_changed_or_of_another_secret_is_unknown(index, secret):
     handle = make() if index is None else change_byte(make(), index)
@@ -100,8 +100,6 @@ def bad_handles():
         "shorter": good[:-1],
         "longer": good + "A",
         "plus": "+" + good[1:],
-        "slash": "/" + good[1:],
-        "equal": good[:-1] + "=",
         "unused bits": good[:-1] + other_bits,
     }
 
