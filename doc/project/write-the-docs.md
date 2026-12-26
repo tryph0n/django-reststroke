@@ -71,7 +71,7 @@ Each rule gives its reason after it. Cite a rule by its number.
 17. The text names the product "reststroke", on every page and in the README, and no other name. The reader meets one name, the name of the package.
 18. A page, a docstring and a comment cite no issue, pull request or ticket number, and no link to one of this repository. A number tells the reader nothing, and git and the tracker hold the history. Only the changelog keeps its links to the pull requests. A test checks it.
 19. A Python role uses the short form (`` {py:class}`~reststroke.models.CallRight` ``), with at most one role for each fact. The full dotted path makes long lines, and the link stays.
-20. The text gives the English label of a button or a field. When the French label helps, it goes in one table at the end of the page. A label in brackets doubles the length of each sentence.
+20. The text gives the English label of a button or a field. When the French label helps, it goes in one table at the end of the page, written with the directive `french-labels` of `doc/conf.py`: one English label on each line, as the catalog `src/reststroke/locale/fr/LC_MESSAGES/django.po` has it, and the build writes the French text from the catalog. To add a label, add its line; the build fails and names a label that the catalog lacks, or that has two French texts. A line `label :: context` picks one of two, by its context or by its msgid. A variable of the catalog shows as `...`. A label in brackets doubles the length of each sentence.
 
 ## The forms, as the reader sees them
 

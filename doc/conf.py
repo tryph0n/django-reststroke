@@ -1,7 +1,12 @@
 """Sphinx settings of the reststroke site (built from doc/)."""
 
+import re
 import tomllib
 from pathlib import Path
+
+from babel.messages.pofile import read_po
+from docutils import nodes
+from sphinx.util.docutils import SphinxDirective
 
 project = "django-reststroke"
 author = "tryph0n"
@@ -55,6 +60,92 @@ def put_the_version(app, docname, source):
         source[0] = source[0].replace("{{ version }}", project_version)
 
 
+FRENCH_CATALOG = (
+    Path(__file__).resolve().parent.parent
+    / "src/reststroke/locale/fr/LC_MESSAGES/django.po"
+)
+VARIABLE = re.compile(r"%\(\w+\)s|\{\w+\}")
+
+
+class FrenchLabels(SphinxDirective):
+    """Write a table of English labels with their French text from the catalog.
+
+    Each line of the content is a label as the catalog has it, or the same with
+    its first letter in capital (Django shows a field name in capital). When
+    the catalog has two
+    French texts for a label, a line ``label :: context`` picks one by its
+    context or by the msgid that it names (a field name has a lower-case
+    msgid). A variable shows as "...". The
+    directive fails, and names the label, when the catalog holds no French text
+    for it, or two and the line does not pick one.
+    """
+
+    has_content = True
+
+    def run(self):
+        """Return the table of the labels of the content."""
+        self.env.note_dependency(str(FRENCH_CATALOG))
+        rows = [self.french_row(line) for line in self.content if line.strip()]
+        table = nodes.table()
+        group = nodes.tgroup(cols=2)
+        table += group
+        for _ in range(2):
+            group += nodes.colspec(colwidth=1)
+        head = nodes.thead()
+        group += head
+        head += self.row("English", "French")
+        body = nodes.tbody()
+        group += body
+        for english, french in rows:
+            body += self.row(english, french)
+        return [table]
+
+    @staticmethod
+    def row(*texts):
+        """Return a table row with one text in each cell."""
+        row = nodes.row()
+        for text in texts:
+            row += nodes.entry("", nodes.paragraph("", text))
+        return row
+
+    def french_row(self, line):
+        """Return the label and its French text, or fail with the label."""
+        label, _, pick = line.partition(" :: ")
+        label, pick = label.strip(), pick.strip()
+        found = set()
+        for message in french_catalog():
+            if pick and pick not in (message.context, message.id):
+                continue
+            text = (
+                message.string[0]
+                if isinstance(message.string, tuple)
+                else message.string
+            )
+            if message.id == label:
+                found.add(text)
+            elif message.id == label[:1].lower() + label[1:]:
+                found.add(text[:1].upper() + text[1:])
+        found.discard("")
+        if len(found) != 1:
+            reason = "has no French text" if not found else "has two French texts"
+            raise self.error(f'French labels: "{label}" {reason} in the catalog')
+        return (
+            VARIABLE.sub("...", label),
+            VARIABLE.sub("...", found.pop()),
+        )
+
+
+def french_catalog():
+    """Return the messages of the French catalog that hold a text, not fuzzy."""
+    with FRENCH_CATALOG.open("rb") as catalog:
+        return [
+            message
+            for message in read_po(catalog, locale="fr")
+            if message.id and not message.fuzzy and message.string
+        ]
+
+
 def setup(app):
-    """Connect the hook that writes the version in the page."""
+    """Connect the hook that writes the version, and the French labels."""
     app.connect("source-read", put_the_version)
+    app.add_directive("french-labels", FrenchLabels)
