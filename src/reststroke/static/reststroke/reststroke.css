@@ -234,25 +234,34 @@
 
 .reststroke-inbox textarea,
 .reststroke-inbox input[type="text"],
-.reststroke-inbox input[type="password"] {
+.reststroke-inbox input[type="password"],
+.reststroke-inbox input[type="email"],
+.reststroke-inbox input[type="date"] {
   box-sizing: border-box;
   width: 100%;
   max-width: var(--reststroke-text-width);
   padding: 8px 12px;
-  border: 1px solid var(--reststroke-field-rule);
+  border: 1px solid var(--reststroke-muted);
   background: var(--reststroke-field);
   color: var(--reststroke-ink);
   font: inherit;
 }
 
+.reststroke-inbox input[type="date"] {
+  width: auto;
+}
+
 /* The gradients with oklch colors say "in srgb": Firefox draws thick bands, or no
-   stripes, from hard stops between oklch colors otherwise. */
+   stripes, from hard stops between oklch colors otherwise. The lines start at the
+   top of the text (the padding, 8px) and scroll with it ("local"). */
 .reststroke-inbox textarea {
   background-image: repeating-linear-gradient(
     in srgb,
     transparent 0 23px,
     var(--reststroke-field-rule) 23px 24px
   );
+  background-position: 0 8px;
+  background-attachment: local;
   line-height: 24px;
 }
 
@@ -299,7 +308,7 @@
 
 .reststroke-inbox .reststroke-compare-side,
 .reststroke-admin .reststroke-compare-side {
-  flex: 1 1 24rem;
+  flex: 1 1 20rem;
   min-width: 0;
 }
 
@@ -370,7 +379,7 @@
 }
 
 .reststroke-inbox .reststroke-arguments th {
-  min-width: 10ch;
+  min-width: 15ch;
 }
 
 .reststroke-inbox .reststroke-breadcrumb {

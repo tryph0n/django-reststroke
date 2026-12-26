@@ -81,8 +81,24 @@ def needs_several_approvals(requester, tool):
     return requester
 
 
-def matches_a_rule_that_needs_several_approvals(requester, tool):
-    rule_in_force(tool, Rule.Effect.ASK, approvals_needed=2)
+def matches_an_ask_rule(requester, tool):
+    rule_in_force(tool, Rule.Effect.ASK, argument="query", value="arguments-7f3a")
+    return requester
+
+
+def matches_a_refuse_rule(requester, tool):
+    rule_in_force(tool, Rule.Effect.REFUSE)
+    return requester
+
+
+def meets_a_rule_that_fails(requester, tool):
+    rule_in_force(
+        tool,
+        Rule.Effect.ACCEPT,
+        argument="query",
+        comparison=Rule.Comparison.AT_MOST,
+        upper_bound=5,
+    )
     return requester
 
 
@@ -101,7 +117,31 @@ NOT_OFFERED = [
     reserve_own_calls,
     mark_sends_data_out,
     needs_several_approvals,
-    matches_a_rule_that_needs_several_approvals,
+    matches_an_ask_rule,
+    matches_a_refuse_rule,
+    meets_a_rule_that_fails,
+]
+
+
+def misses_the_condition_of_an_ask_rule(requester, tool):
+    rule_in_force(tool, Rule.Effect.ASK, argument="query", value="another-value")
+    return requester
+
+
+def has_an_ask_rule_in_observation(requester, tool):
+    rule_in_force(tool, Rule.Effect.ASK, mode=Rule.Mode.OBSERVATION)
+    return requester
+
+
+def has_an_ask_rule_that_ended(requester, tool):
+    rule_in_force(tool, Rule.Effect.ASK, end_date=date(2000, 1, 1))
+    return requester
+
+
+OFFERED_THOUGH_A_RULE_EXISTS = [
+    misses_the_condition_of_an_ask_rule,
+    has_an_ask_rule_in_observation,
+    has_an_ask_rule_that_ended,
 ]
 
 
@@ -188,7 +228,20 @@ def test_the_inbox_box_does_not_show_where_it_is_not_offered(
     assert BOX not in response.content.decode()
 
 
-@pytest.mark.parametrize("change", [other_person, mark_sends_data_out])
+@pytest.mark.parametrize("change", OFFERED_THOUGH_A_RULE_EXISTS)
+def test_the_inbox_box_shows_when_the_ask_rule_does_not_decide_this_call(
+    call, requester, tool, change
+):
+    user = change(requester, tool)
+
+    response = client_of(user).get(url("decision", call))
+
+    assert BOX in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    "change", [other_person, mark_sends_data_out, matches_an_ask_rule]
+)
 def test_an_acceptance_asking_for_a_rule_that_is_not_offered_accepts_and_makes_none(
     call, requester, tool, change
 ):
@@ -197,7 +250,7 @@ def test_an_acceptance_asking_for_a_rule_that_is_not_offered_accepts_and_makes_n
     decision = accept(call, user, personal_rule=True)
 
     assert decision.personal_rule is None
-    assert Rule.objects.count() == 0
+    assert not Rule.objects.filter(person__isnull=False).exists()
     assert Call.objects.get().status == CallStatus.ACCEPTED
 
 

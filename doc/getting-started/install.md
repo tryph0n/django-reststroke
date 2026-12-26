@@ -114,7 +114,7 @@ reststroke needs these versions, and two settings of your project.
 
 - Python 3.12 or later.
 - Django 5.2 (long-term support) or 6.1 (`django>=5.2,!=6.0.*,<6.3` in `pyproject.toml`). Django 6.0 is excluded: its support ends in April 2027 and no CI cell tests it. Django 5.2 runs on Python 3.12 to 3.14, the newest Python that it supports. With Django 6.1, the CI tests Python 3.12 and 3.15.
-- PostgreSQL as the default database.
+- PostgreSQL as the default database, 14 or later with Django 5.2, 15 or later with Django 6.1.
 - `USE_TZ = True`, the default of Django ([Django, `USE_TZ`](https://docs.djangoproject.com/en/6.1/ref/settings/#use-tz)). With `USE_TZ = False`, a call can fail at its arrival (see the dropdown below).
 
 `manage.py check` reports both settings, each with what to do: the error `reststroke.E001` for a default database that is not PostgreSQL, which stops the project, and the warning `reststroke.W002` for `USE_TZ = False`, which lets it start. The CI tests run on PostgreSQL, with `USE_TZ = True`.
@@ -140,7 +140,7 @@ reststroke uses the user model of your project. A custom user model works if it 
 | A manager named `objects` | `persons_with_visible_counts()` and `persons_with_choices_for()`; the rest of the code uses `_default_manager` | `rights.py` |
 | `get_username()` | To show a person on the decision page, in the later answer, the {term}`forward` and the inbox | `pages/decision_view.py`, `views.py`, `pages/inbox.py` and its templates |
 | `is_superuser` and `groups`; `PermissionsMixin` gives both | The rights of a person: decide, make a call, decide an {term}`own call`, write rules, see the counts of a team | the functions of `rights.py` |
-| `is_superuser` | An author activates their own rule. Only a superuser activates a text that can lower a {term}`sensitivity level` or a {term}`number of approvals` | `rules/activations.py` |
+| `is_superuser` | An author activates their own rule. Only a superuser activates a text that can lower a {term}`sensitivity level` or a {term}`number of approvals`, and only a superuser removes the mark "sends data out" of a tool while an "accept" rule is in force on it | `rules/activations.py`, `admin/tools.py` |
 | `groups` | The list of an agent by its groups | `Agent.may_act_for()` and `Agent.list_names()` in `models/agents.py` |
 | `is_active` | Each right; an inactive requester is refused at the arrival and at the forward | `rights.py`, `calls/arrivals.py`, `calls/forwards.py` |
 | `is_active` and `is_superuser` as fields of the database. With no field, `AbstractBaseUser` gives `is_active` True, but these queries raise `FieldError` | `deciders_of()` filters on `is_active`; each save of a person reads both with `values()` | `rights.py`, `person_status_entries.py` |
