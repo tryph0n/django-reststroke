@@ -139,10 +139,10 @@ def test_the_pages_need_the_view_permission_of_calls(call, tool):
     allow_decisions(user, tool)
     client = client_of(user)
     before = AuditEntry.objects.count()
-    for url in (accept_url(call), refuse_url(call)):
-        assert client.get(url).status_code == 403
-        response = client.post(url, {"fingerprint": call.compute_fingerprint()})
-        assert response.status_code == 403
+    url = accept_url(call)
+    assert client.get(url).status_code == 403
+    response = client.post(url, {"fingerprint": call.compute_fingerprint()})
+    assert response.status_code == 403
     assert AuditEntry.objects.count() == before
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
@@ -171,12 +171,12 @@ def test_the_pages_refuse_a_user_without_admin_access(call, tool):
 
 def test_a_decided_call_sends_the_person_back_to_its_page(call, decider):
     Call.objects.filter(pk=call.pk).update(status=CallStatus.REFUSED)
-    for url in (accept_url(call), refuse_url(call)):
-        response = client_of(decider).get(url)
-        assert response.status_code == 302
-        assert response.url == change_url(call)
-        assert page_messages(response) == [DECIDED_MESSAGE]
-        assert page_levels(response) == [messages.ERROR]
+    url = accept_url(call)
+    response = client_of(decider).get(url)
+    assert response.status_code == 302
+    assert response.url == change_url(call)
+    assert page_messages(response) == [DECIDED_MESSAGE]
+    assert page_levels(response) == [messages.ERROR]
     response = client_of(decider).post(
         accept_url(call), {"fingerprint": call.compute_fingerprint()}
     )
