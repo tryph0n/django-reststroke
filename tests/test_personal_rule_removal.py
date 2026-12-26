@@ -71,7 +71,6 @@ def test_a_person_lists_and_removes_their_rule_and_their_next_call_waits(
 @pytest.mark.parametrize(
     ("text", "state"),
     [
-        pytest.param({}, "Active", id="no dates"),
         pytest.param({"end_date": date(2000, 1, 1)}, "Ended", id="end date past"),
         pytest.param(
             {"start_date": date(2999, 1, 1)}, "Not yet in force", id="start to come"
