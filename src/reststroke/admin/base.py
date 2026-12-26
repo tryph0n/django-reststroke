@@ -15,6 +15,7 @@ from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.safestring import SafeString
 from django.utils.text import capfirst, format_lazy
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.shown import ShownNamesAdmin, ShownRelatedFilter
@@ -409,15 +410,16 @@ class _NamesHoldersAdmin(ShownNamesAdmin):
     ) -> SafeString:
         """Return "Type: number", a link to the filtered list if the person may view it."""
         label = capfirst(holder._meta.verbose_name_plural)
+        line = gettext("{label}: {number}").format(label=label, number=number)
         viewed, prefix = _VIEWED_THROUGH.get(holder, (holder, ""))
         if not (
             self.admin_site.is_registered(viewed)
             and self.admin_site.get_model_admin(viewed).has_view_permission(request)
         ):
-            return format_html("{}: {}", label, number)
+            return format_html("{}", line)
         opts = viewed._meta
         url = reverse(
             f"{self.admin_site.name}:{opts.app_label}_{opts.model_name}_changelist"
         )
         query = urlencode({f"{prefix}{field}__id__exact": obj.pk})
-        return format_html('<a href="{}?{}">{}: {}</a>', url, query, label, number)
+        return format_html('<a href="{}?{}">{}</a>', url, query, line)

@@ -54,7 +54,7 @@ from reststroke.pages.decision_view import (
     refusal_form_again,
     requirements_level_text,
 )
-from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, shown_reason
+from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, page_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.rule_link import rule_url
 from reststroke.pages.sign_in_bound import (
@@ -144,12 +144,13 @@ class DecisionInline(ShownNamesInline):
     def shown_reason(self, decision: Decision) -> SafeString | str:
         """Return the label of the stored code of a refusal by a rule.
 
-        The text that a person typed shows as written: it is their own words.
-        A blank reason on an emptied call says so: the command emptied it.
+        The words of a person show with each hidden character as an escape, like
+        the other stored texts of the page. A blank reason on an emptied call
+        says so: the command emptied it.
         """
         if is_rule_reason(decision):
             return _coded_label(decision.reason)
-        return shown_reason(
+        return page_reason(
             decision, decision.reason, decision.call.content_emptied_at is not None
         )
 

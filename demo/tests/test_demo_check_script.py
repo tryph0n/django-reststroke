@@ -173,6 +173,7 @@ def test_the_real_override_checks_the_proxy_and_each_route_to_the_provider(tmp_p
     assert len(egress_runs) == 2
     assert "--allow api.anthropic.com:443" in egress_runs[0]
     assert "--deny api.anthropic.com.example.net:443" in egress_runs[0]
+    assert all("--handshake api.anthropic.com:443" in run for run in egress_runs)
     assert "--allow api.example.org:8443" in egress_runs[0]
     assert "--deny api.example.org:80" in egress_runs[0]
     assert "ok no agent is on d_egress-out" in result.stdout

@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 from demo_checks.egress import main as egress_check
+from demo_tls import server_context_and_authority
 from egress_proxy import proxy
 
 
@@ -30,9 +31,9 @@ async def exchange(proxy_port, payload):
     return data
 
 
-async def with_proxy(scenario):
+async def with_proxy(scenario, tls=None):
     upstream = Upstream()
-    echo = await asyncio.start_server(upstream.echo, "127.0.0.1", 0)
+    echo = await asyncio.start_server(upstream.echo, "127.0.0.1", 0, ssl=tls)
     upstream.port = echo.sockets[0].getsockname()[1]
     server = await asyncio.start_server(
         proxy.handler(upstream.connect), "127.0.0.1", 0, limit=proxy.MAX_LINE * 2
@@ -219,3 +220,38 @@ def test_a_closed_proxy_fails_the_check(closed_port):
     port = closed_port()
 
     assert egress_check(["--proxy", f"127.0.0.1:{port}", "--deny", "x:1"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("trusted", "code", "line"),
+    [
+        (True, 0, "ok the agent trusts api.anthropic.com:443"),
+        (False, 1, "FAIL the agent trusts api.anthropic.com:443"),
+    ],
+    ids=["authority-trusted", "authority-unknown"],
+)
+def test_the_handshake_check_fails_when_the_agent_does_not_trust_the_host(
+    tmp_path, monkeypatch, capsys, trusted, code, line
+):
+    tls, authority = server_context_and_authority("api.anthropic.com", tmp_path)
+    if not trusted:
+        (tmp_path / "other").mkdir()
+        _, authority = server_context_and_authority("x.example", tmp_path / "other")
+    monkeypatch.delenv("SSL_CERT_DIR", raising=False)
+    monkeypatch.setenv("SSL_CERT_FILE", str(authority))
+
+    async def scenario(port, upstream):
+        return await asyncio.to_thread(
+            egress_check,
+            [
+                "--proxy",
+                f"127.0.0.1:{port}",
+                "--handshake",
+                "api.anthropic.com:443",
+            ],
+        )
+
+    assert asyncio.run(with_proxy(scenario, tls)) == code
+    output = capsys.readouterr()
+    assert line in output.out
+    assert ("CERTIFICATE_VERIFY_FAILED" in output.err) is not trusted

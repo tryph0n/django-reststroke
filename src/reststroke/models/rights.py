@@ -56,7 +56,7 @@ class DecisionRight(models.Model):
         verbose_name_plural = _("rights to decide")
 
     def __str__(self) -> str:
-        return f"{self.group.name}: {self.tool}"
+        return f"{self.group.name} · {self.tool}"
 
 
 class RuleRight(models.Model):
@@ -91,7 +91,7 @@ class RuleRight(models.Model):
         verbose_name_plural = _("rights to write rules")
 
     def __str__(self) -> str:
-        return f"{self.group.name}: {self.tool}"
+        return f"{self.group.name} · {self.tool}"
 
 
 class CallRight(models.Model):
@@ -128,7 +128,7 @@ class CallRight(models.Model):
         verbose_name_plural = _("rights to make calls")
 
     def __str__(self) -> str:
-        return f"{self.group.name}: {self.tool}"
+        return f"{self.group.name} · {self.tool}"
 
 
 class AgentToolRight(models.Model):
@@ -165,7 +165,7 @@ class AgentToolRight(models.Model):
         verbose_name_plural = _("rights of the agents to the tools")
 
     def __str__(self) -> str:
-        return f"{self.agent.name}: {self.tool}"
+        return f"{self.agent.name} · {self.tool}"
 
 
 class OwnCallRight(models.Model):
@@ -202,7 +202,7 @@ class OwnCallRight(models.Model):
         verbose_name_plural = _("rights to decide one's own calls")
 
     def __str__(self) -> str:
-        return f"{self.group.name}: {self.tool}"
+        return f"{self.group.name} · {self.tool}"
 
 
 class TeamManager(models.Model):
@@ -245,7 +245,7 @@ class TeamManager(models.Model):
         verbose_name_plural = _("team managers")
 
     def __str__(self) -> str:
-        return f"{self.group.name}: {self.person}"
+        return f"{self.group.name} · {self.person}"
 
     def save(self, **kwargs: Any) -> None:
         """Save the naming and write its records, in one transaction.

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 13:57+0000\n"
+"POT-Creation-Date: 2026-12-26 16:13+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -43,6 +43,10 @@ msgstr ""
 
 msgid "No kind"
 msgstr "Sans type de travail"
+
+#, python-brace-format
+msgid "{label}: {number}"
+msgstr "{label} : {number}"
 
 msgid "server of the tool"
 msgstr "serveur de l’outil"

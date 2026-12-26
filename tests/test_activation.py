@@ -427,7 +427,7 @@ def test_the_state_and_the_name_of_a_rule_read_the_text_in_force_first(
     if waiting and in_force:
         expected = gettext("{state}, a change waits").format(state=gettext("Active"))
     assert rule.state == expected
-    assert str(rule).startswith(f"{Rule.Effect(named).label}:")
+    assert str(rule).startswith(f"{Rule.Effect(named).label} · ")
 
 
 @pytest.mark.django_db(transaction=True)

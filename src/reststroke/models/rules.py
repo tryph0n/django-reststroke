@@ -467,8 +467,8 @@ class Rule(models.Model):
     def __str__(self) -> str:
         waiting = getattr(self, "waiting", None)
         text = self.in_force or waiting
-        effect = text.effect if text else ""
-        return f"{dict(Rule.Effect.choices).get(effect, '')}: {self.tool}"
+        effect = text.get_effect_display() if text else ""
+        return f"{effect} · {self.tool}"
 
     @property
     def state(self) -> str:
@@ -658,7 +658,7 @@ class WaitingRuleText(RuleText):
         verbose_name_plural = _("waiting rule texts")
 
     def __str__(self) -> str:
-        return f"{self.rule_id}: {self.effect}"
+        return f"{self.rule_id} · {self.get_effect_display()}"
 
     def clean(self) -> None:
         """Also refuse "accept" on a tool marked "sends data out".
