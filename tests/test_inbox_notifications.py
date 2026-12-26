@@ -1,5 +1,7 @@
 """The inbox page of the notification choices: who sees and sets which one."""
 
+import re
+
 import pytest
 from django.contrib.auth.models import Group
 from django.urls import reverse
@@ -134,3 +136,26 @@ def test_a_name_with_a_hidden_character_shows_as_a_visible_escape_and_the_list_i
     heading = client.get(of(person("x\u0007y"))).content.decode()
     assert "x\\u0007y" in heading
     assert "\u0007" not in heading
+
+
+@pytest.mark.parametrize(
+    ("language", "legend"),
+    [("en", "A refused call, by reason"), ("fr", "Un appel refusé, selon le motif")],
+)
+def test_the_refusals_are_in_their_own_group_and_the_waiting_events_are_outside_it(
+    settings, language, legend
+):
+    settings.LANGUAGE_CODE = language
+    page = client_of(person("ann")).get(OWN).content.decode()
+
+    before, group = page.split(f"<legend>{legend}</legend>")
+    group = group.split("</fieldset>")[0]
+
+    assert re.findall(r'name="(refused_\w+)"', group) == list(
+        re.findall(r'name="(refused_\w+)"', page)
+    )
+    assert re.findall(r'name="(call_\w+)"', group) == []
+    assert re.findall(r'name="(call_\w+)"', before) == [
+        "call_waiting",
+        "call_deadline_near",
+    ]
