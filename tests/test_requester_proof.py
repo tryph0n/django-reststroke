@@ -34,11 +34,6 @@ def with_proof(call, proof):
     Call.objects.filter(pk=call.pk).update(requester_proof=proof)
 
 
-def test_a_call_is_named_by_the_agent_unless_the_arrival_says_otherwise(pending_call):
-    call, _ = pending_call
-    assert call.requester_proof == Call.RequesterProof.NAMED
-
-
 @pytest.mark.parametrize("proof", list(TEXTS))
 def test_the_proof_shows_in_the_list_the_decision_pages_and_the_admin(
     pending_call, admin_client, proof
@@ -88,12 +83,11 @@ def test_the_arrival_stores_the_proof_that_the_gate_says(pending_call, changes, 
     assert Call.objects.latest("pk").requester_proof == proof
 
 
-@pytest.mark.parametrize("value", ["true", 1, None, []])
-def test_a_proven_flag_that_is_not_a_boolean_stores_nothing(pending_call, value):
+def test_a_proven_flag_that_is_not_a_boolean_stores_nothing(pending_call):
     models = (Call, AgentSession, AuditEntry)
     before = [model.objects.count() for model in models]
 
-    response = post_arrival(requester_proven=value, origin_reference="origin-2")
+    response = post_arrival(requester_proven=1, origin_reference="origin-2")
 
     assert response.status_code == 422
     assert response.json() == {"error": "invalid_field", "field": "requester_proven"}

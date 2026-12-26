@@ -125,19 +125,11 @@ def test_a_tool_of_the_same_name_on_another_server_is_to_review_on_its_own():
     assert call.audit_entries.get().reason_code == TO_REVIEW
 
 
-@pytest.mark.parametrize(
-    ("declaration", "mark", "to_review"),
-    [(OPEN, False, False)],
-    ids=["mark-only"],
-)
-def test_a_new_declaration_in_the_admin_makes_the_tool_to_review(
-    admin_client, declaration, mark, to_review
-):
-    """The case mark-only changes only the sends-data-out mark: the tool stays reviewed."""
+def test_a_change_of_the_mark_alone_in_the_admin_leaves_the_tool_reviewed(admin_client):
     tool = reviewed_tool(server="docs", name="search", arguments=OPEN)
 
-    assert change_in_admin(admin_client, tool, declaration, mark).status_code == 302
+    assert change_in_admin(admin_client, tool, OPEN, False).status_code == 302
 
     tool.refresh_from_db()
-    assert (tool.arguments, tool.sends_data_out) == (declaration, mark)
-    assert tool.to_review is to_review
+    assert (tool.arguments, tool.sends_data_out) == (OPEN, False)
+    assert not tool.to_review

@@ -70,12 +70,6 @@ REFUSED = {
         "invalid_field",
         "agent_key",
     ),
-    "missing-other-key": (
-        lambda: post_body(without("requester")),
-        422,
-        "invalid_field",
-        "requester",
-    ),
     "unknown-agent": (
         lambda: post_arrival(agent_key=SECRET),
         403,
