@@ -200,8 +200,8 @@ def shown_reason(decision: Decision | None, text: str, emptied: bool) -> str:
 def page_reason(decision: Decision | None, text: str, emptied: bool) -> str:
     """Return the reason as an inbox page shows it, in lines.
 
-    Only the words that a person wrote go through the display of the hidden
-    characters. A label and the emptied text come from the catalog, and its
+    Each stored text goes through the display of the hidden characters. A
+    label and the emptied text do not: they come from the catalog, and its
     French texts hold no-break spaces, which this display would turn into a
     visible escape.
 
@@ -211,9 +211,9 @@ def page_reason(decision: Decision | None, text: str, emptied: bool) -> str:
         emptied: True when the command ``empty_content`` emptied the call.
 
     Returns:
-        What ``shown_reason()`` gives, with each hidden character of a person's
-        words shown as a visible escape and the line feeds kept.
+        What ``shown_reason()`` gives, with each hidden character of a stored
+        text shown as a visible escape and the line feeds kept.
     """
-    if is_rule_reason(decision) or (not text and emptied):
+    if (is_rule_reason(decision) and text in REASON_LABELS) or (not text and emptied):
         return shown_reason(decision, text, emptied)
     return "\n".join(show_lines(text))
