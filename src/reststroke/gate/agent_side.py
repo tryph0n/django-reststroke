@@ -13,7 +13,7 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import AsyncExitStack, contextmanager
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -136,13 +136,89 @@ def _noting(transport: Any) -> Any:
     return noting
 
 
+class _Link:
+    """One client that several requests share, with a task that holds it open.
+
+    The task opens the client and closes it, so a request that ends, fails or is
+    cancelled cuts no other request. The last request to leave closes a client
+    that is lost, or that nobody waits for any more while it opens.
+
+    Attributes:
+        over: The link takes no new request: its client is lost, closed or
+            failed to open.
+        task: The task that holds the client. It ends once the client is closed.
+    """
+
+    def __init__(self, transport: Any) -> None:
+        self.over = False
+        self._client = Client(_noting(transport))
+        self._ready = asyncio.Event()
+        self._failure: Exception | None = None
+        self._requests = 0
+        self.task = asyncio.create_task(self._hold())
+        self.task.add_done_callback(lambda _: self._end())
+
+    async def run(self, action: Callable[[Client], Awaitable[Any]]) -> Any:
+        """Run ``action`` with the client, once it is open."""
+        self._requests += 1
+        try:
+            await self._ready.wait()
+            if self._failure is not None:
+                raise self._failure
+            with _telling_away():
+                return await action(self._client)
+        except Exception as error:
+            self.over = self.over or is_lost(error)
+            raise
+        finally:
+            self._requests -= 1
+            if not self._requests and (self.over or not self._ready.is_set()):
+                self.stop()
+
+    def stop(self) -> None:
+        """Start to close the client; ``task`` ends when it is closed."""
+        self._end()
+        # A second cancel would cut the exit of the client.
+        if not self.task.cancelling():
+            self.task.cancel()
+
+    def _end(self, failure: Exception | None = None) -> None:
+        """Take no new request, and raise an error in those that wait to start.
+
+        The first failure counts; with none, the error is a lost connection.
+        """
+        self.over = True
+        if self._failure is None:
+            self._failure = failure or MCPError(CONNECTION_CLOSED, "Connection closed")
+        self._ready.set()
+
+    async def _hold(self) -> None:
+        try:
+            with _telling_away():
+                async with self._client:
+                    self._ready.set()
+                    await asyncio.Event().wait()
+        except Exception as error:
+            if not self._ready.is_set():
+                self._end(error)
+                return
+            logger.debug(
+                "The closed connection raised on its exit",
+                exc_info=True,
+                extra=log_fields(
+                    Event.CONNECTION_CLOSE_FAILED, error_type=type(error).__name__
+                ),
+            )
+
+
 class GateConnection:
     """A FastMCP client on one transport, opened when a request needs it.
 
-    A client stays broken once its connection is lost, even when the gate is up
-    again. The request that finds the connection lost drops the client and
-    raises the error; the next request opens a new client on the same
-    transport, so the auth object of the run, and its tokens, stay.
+    Requests that run at the same time share one client. A client stays broken
+    once its connection is lost, even when the gate is up again. A request that
+    finds it lost raises the error, and the next request opens a new client on
+    the same transport, so the auth object of the run, and its tokens, stay. The
+    requests that still run on the lost client end on it, then it is closed.
 
     Over HTTP, an opening or a tool call that gets 502, 503 or 504 raises
     ``GateAway``. The transport itself is never changed: several connections can
@@ -151,23 +227,17 @@ class GateConnection:
 
     def __init__(self, transport: Any) -> None:
         self._transport = transport
-        self._stack: AsyncExitStack | None = None
-        self._client: Client | None = None
+        self._link: _Link | None = None
+        self._links: set[_Link] = set()
 
     async def _run(self, action: Callable[[Client], Awaitable[Any]]) -> Any:
-        try:
-            if self._client is None:
-                stack = AsyncExitStack()
-                client = Client(_noting(self._transport))
-                with _telling_away():
-                    self._client = await stack.enter_async_context(client)
-                self._stack = stack
-            with _telling_away():
-                return await action(self._client)
-        except Exception as error:
-            if is_lost(error):
-                await self.close()
-            raise
+        link = self._link
+        if link is None or link.over:
+            # With no await here, requests that start together find this link.
+            link = self._link = _Link(self._transport)
+            self._links.add(link)
+            link.task.add_done_callback(lambda _: self._links.discard(link))
+        return await link.run(action)
 
     async def list_tools(self) -> list[Tool]:
         """Return the tools of the gate."""
@@ -182,19 +252,17 @@ class GateConnection:
         )
 
     async def close(self) -> None:
-        """Close the client; its exit error, if any, comes from a broken link."""
-        stack, self._stack, self._client = self._stack, None, None
-        if stack is not None:
-            try:
-                await stack.aclose()
-            except Exception as error:
-                logger.debug(
-                    "The closed connection raised on its exit",
-                    exc_info=True,
-                    extra=log_fields(
-                        Event.CONNECTION_CLOSE_FAILED, error_type=type(error).__name__
-                    ),
-                )
+        """Close each client that is open or that opens.
+
+        A request that runs meanwhile finds its connection lost. A request after
+        the close opens a new client, also the next come back of a wait: end the
+        waits first, or close again after them.
+        """
+        links = list(self._links)
+        for link in links:
+            link.stop()
+        if links:
+            await asyncio.wait([link.task for link in links])
 
 
 @dataclass(frozen=True)
