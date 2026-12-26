@@ -7,8 +7,9 @@
 # image is large and only this mode needs it.
 #
 # The gate checks the token of the user (demo/gate.signin.toml) and refuses the
-# agent key, so the scripted agent of compose.yaml does not play: the agent
-# service only waits, as a host for the commands of scripts/demo_check.sh.
+# agent key, so a run of the scripted agent needs a token (--token-env or
+# --sign-in). The agent service waits for a command, as in compose.yaml, and
+# hosts the commands of scripts/demo_check.sh.
 #
 # Keycloak loads the realm "demo" at start (docker/keycloak/demo-realm.json):
 # the four demo users, who sign in by their address (alice@entreprise.example,
@@ -90,9 +91,6 @@ services:
     depends_on:
       gate:
         condition: service_healthy
-
-  agent:
-    command: sleep infinity
 
 networks:
   idp: {}

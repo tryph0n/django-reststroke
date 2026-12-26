@@ -194,12 +194,14 @@ services:
   agent:
     <<: *demo-image
     pull_policy: never
-    # Plays its script once at start, then stays up: replay it with
+    # Makes no call at start, because the demo data do not exist yet and a later
+    # start would add calls that the guide does not count: a command starts each
+    # run, so the guide names the calls of the run.
     # docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
     # The LangGraph program of the same agent (assistant-support, same key, same
-    # network) makes no call at start; a command starts its run:
+    # network) starts the same way:
     # docker compose exec agent python -m langgraph_demo --agent assistant-support
-    command: python -m scripted_agent --gate-url http://gate:8100/mcp --stay
+    command: sleep infinity
     networks:
       - agent-gate
     depends_on:
