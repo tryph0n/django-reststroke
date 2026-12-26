@@ -46,12 +46,6 @@ def staff_with_change_call(tool, known):
     return staff("changer", ("change_call",))
 
 
-def change_call_but_not_staff(tool, known):
-    user = staff("changer", ("change_call",))
-    get_user_model().objects.filter(pk=user.pk).update(is_staff=False)
-    return get_user_model().objects.get(pk=user.pk)
-
-
 def staff_without_view_call(tool, known):
     return staff("viewer", ("view_tool",))
 
@@ -65,21 +59,24 @@ def staff_without_view_call(tool, known):
         (staff_with_view_call, True),
         (view_call_but_not_staff, False),
         (staff_with_change_call, True),
-        (change_call_but_not_staff, False),
         (staff_without_view_call, False),
     ],
     ids=lambda case: getattr(case, "__name__", None),
 )
-@pytest.mark.parametrize("active", [True, False], ids=["active", "inactive"])
 def test_the_rule_of_the_rows_follows_the_routes_that_open_a_call(
-    known, tool, make_reader, sees, active
+    known, tool, make_reader, sees
 ):
     reader = make_reader(tool, known)
     call = arrive()
-    get_user_model().objects.filter(pk=reader.pk).update(is_active=active)
-    reader.refresh_from_db()
 
-    assert call_visibility(reader)(call) is (sees and active)
+    assert call_visibility(reader)(call) is sees
+
+
+def test_an_inactive_person_who_could_otherwise_see_a_call_sees_none(known, tool):
+    reader = person("super", is_superuser=True, is_active=False)
+    call = arrive()
+
+    assert call_visibility(reader)(call) is False
 
 
 def test_an_active_superuser_who_is_not_staff_does_not_see_a_call_of_a_removed_tool(

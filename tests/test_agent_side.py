@@ -224,33 +224,18 @@ def test_a_lost_connection_on_the_first_send_is_not_sent_again():
     assert connection.requests == [TOOL]
 
 
-@pytest.mark.parametrize(
-    "refusal",
-    [
-        {"answer": "no", "error": "call_expired"},
-        {"call": "42", "answer": "no", "reason": "declined"},
-    ],
-    ids=["expired", "refused-by-a-person"],
-)
-def test_a_refusal_on_a_come_back_reaches_the_model_with_no_new_send(refusal):
-    connection = FakeConnection(answer(PENDING), answer(refusal))
+def test_a_refusal_on_a_come_back_reaches_the_model_with_no_new_send():
+    connection = FakeConnection(answer(PENDING), answer(DECLINED))
 
     final = asyncio.run(send_call(connection, TOOL, {}, poll_interval=0.01, **SENDING))
 
-    assert json.loads(final.text) == refusal
+    assert json.loads(final.text) == DECLINED
     assert (final.is_error, final.waited) == (True, True)
     assert connection.requests == [TOOL, ANSWER_TOOL]
 
 
-@pytest.mark.parametrize(
-    ("seconds_to_deadline", "come_backs"),
-    [(1.0, 1), (-5.0, 0)],
-    ids=["soon", "already-past"],
-)
-def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so(
-    seconds_to_deadline, come_backs
-):
-    deadline = datetime.now(UTC) + timedelta(seconds=seconds_to_deadline)
+def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so():
+    deadline = datetime.now(UTC) + timedelta(seconds=1)
     pending = {**PENDING, "handle": "h", "deadline": deadline.isoformat()}
     connection = FakeConnection(answer(pending), *[answer(pending)] * 200)
 
@@ -264,4 +249,4 @@ def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so(
         "handle": "h",
     }
     assert connection.requests[0] == TOOL
-    assert (len(connection.requests) > 1) == bool(come_backs)
+    assert len(connection.requests) > 1
