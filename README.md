@@ -26,6 +26,8 @@ What can go wrong when an AI agent calls your tools, and what reststroke does:
 | The agent leaks the keys of your tools, or calls pass while Django is down. | Any team whose agents use API keys or database credentials. | [Only the gate holds the tool keys](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#tool-keys-in-the-gate-fail-closed), and no call passes it while your Django project does not answer. |
 | After an incident, nobody can tell who asked, who approved, and when. | Teams that an auditor or a regulator checks, in finance, health and public services. | [Each status change of a call gets an append-only audit entry](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#two-person-activation-append-only-audit), and a new rule text acts only after a second person, or a superuser author, activates it. |
 
+Each guarantee, the guidance that it serves (OWASP, NIST, the EU AI Act, the GDPR, Microsoft and IBM on human oversight) and what the host still does: [the map](https://django-reststroke.readthedocs.io/en/latest/explanation/guarantees-map.html).
+
 What it does not do ([all the limits](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html)):
 
 - At most once: when the [tool server](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-tool-server) does not answer, the [gate](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-gate) does not send the call again, and its [outcome becomes "unknown"](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-outcome-unknown).
@@ -51,7 +53,7 @@ The [full diagram](https://django-reststroke.readthedocs.io/en/latest/explanatio
 
 ## Design decisions and checks
 
-Read the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html), the [design decisions](https://django-reststroke.readthedocs.io/en/latest/adr/index.html) and [how reststroke is built and checked](https://django-reststroke.readthedocs.io/en/latest/project/how-it-is-built.html).
+Read the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html), the [map of the guarantees to the guidance](https://django-reststroke.readthedocs.io/en/latest/explanation/guarantees-map.html), the [design decisions](https://django-reststroke.readthedocs.io/en/latest/adr/index.html) and [how reststroke is built and checked](https://django-reststroke.readthedocs.io/en/latest/project/how-it-is-built.html).
 
 **How it is built:** the maintainer takes every design decision; AI agents write the code, the tests and the docs, and a separate agent checks each commit.
 
@@ -107,7 +109,7 @@ The sources of the design:
 
 - The [Model Context Protocol specification](https://modelcontextprotocol.io/specification/2026-07-28), revision 2026-07-28: the protocol that the gate speaks. The gate accepts this revision and 2025-11-25.
 - The OWASP Top 10 for LLM applications: [LLM01 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) and [LLM06 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/), the two risks that the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html#sources) cites first.
-- The [EU AI Act, article 14](https://artificialintelligenceact.eu/article/14/) (human oversight): reststroke is a component and makes no claim about it, as the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html#regulatory-position) says.
+- The [EU AI Act, article 14](https://artificialintelligenceact.eu/article/14/) (human oversight): reststroke is a component and makes no claim about it, as the [guarantees map](https://django-reststroke.readthedocs.io/en/latest/explanation/guarantees-map.html#regulatory-position) says.
 - [The lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/) (Simon Willison, 2025): the three abilities of an agent (private data, text that it cannot trust, a way to send data out) that, together, let a prompt injection send private data out.
 
 ## About the name
