@@ -31,7 +31,7 @@ class Forms(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "form" and attrs.get("class") != "demo-language":
-            self.other_actions.append(attrs["action"])
+            self.other_actions.append(attrs.get("action"))
         elif tag == "form":
             self.forms.append({"action": attrs["action"], "fields": {}})
             self.inside = True
@@ -103,6 +103,12 @@ def admin_home():
 
 
 @pytest.fixture
+def admin_password_change(admin_home):
+    client, _ = admin_home
+    return client, reverse("admin:password_change")
+
+
+@pytest.fixture
 def django_sign_in():
     return Client(), reverse("login")
 
@@ -133,6 +139,7 @@ def code_page(sign_in_on):  # noqa: F811
         "inbox",
         "decision",
         "admin_home",
+        "admin_password_change",
         "admin_login",
         "django_sign_in",
         "allauth_sign_in",
