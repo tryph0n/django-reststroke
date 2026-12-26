@@ -1747,9 +1747,6 @@ msgstr "Boîte de réception"
 msgid "Help"
 msgstr "Aide"
 
-msgid "Help (opens in a new tab)"
-msgstr "Aide (s’ouvre dans un nouvel onglet)"
-
 #, python-format
 msgid "Signed in: %(name)s"
 msgstr "Connecté : %(name)s"

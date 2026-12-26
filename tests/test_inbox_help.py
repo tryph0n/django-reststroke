@@ -81,8 +81,6 @@ def test_the_link_is_at_the_same_place_on_each_page_of_the_inbox(decider, settin
 
     assert len(set(zones.values())) == 1
     assert f'href="{HELP}"' in zones[paths[0]]
-    assert 'target="_blank"' in zones[paths[0]]
-    assert "Help (opens in a new tab)" in zones[paths[0]]
 
 
 def test_the_help_page_marks_its_own_link_as_the_current_page_in_the_same_place(
@@ -93,7 +91,6 @@ def test_the_help_page_marks_its_own_link_as_the_current_page_in_the_same_place(
     zone = link_zone(page_of(decider, HELP))
 
     assert f'href="{HELP}" aria-current="page">Aide</a>' in zone
-    assert "target" not in zone
 
 
 def test_the_link_shows_to_nobody_who_is_not_signed_in_and_nothing_fails():

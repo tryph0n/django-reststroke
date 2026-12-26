@@ -13,7 +13,7 @@
 <header class="reststroke-header">
   <span class="reststroke-product">reststroke</span>
   <nav class="reststroke-nav" aria-label="{% translate "Inbox" %}">{% block nav %}{% if tabs %}<ul class="reststroke-tabs">{% for tab in tabs %}<li><a class="reststroke-tab" href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a></li>{% endfor %}</ul>{% endif %}{% endblock %}</nav>
-  {% block help %}{% if request.user.is_authenticated %}{% url 'reststroke_inbox:help' as help_url %}{% if help_url %}{% if request.resolver_match.view_name == 'reststroke_inbox:help' %}<a class="reststroke-tab" href="{{ help_url }}" aria-current="page">{% translate "Help" %}</a>{% else %}<a class="reststroke-tab" href="{{ help_url }}" target="_blank" rel="noopener" aria-label="{% translate "Help (opens in a new tab)" %}" title="{% translate "Help (opens in a new tab)" %}">{% translate "Help" %}</a>{% endif %}{% endif %}{% endif %}{% endblock %}
+  {% block help %}{% if request.user.is_authenticated %}{% url 'reststroke_inbox:help' as help_url %}{% if help_url %}<a class="reststroke-tab" href="{{ help_url }}"{% if request.resolver_match.view_name == 'reststroke_inbox:help' %} aria-current="page"{% endif %}>{% translate "Help" %}</a>{% endif %}{% endif %}{% endblock %}
   <div class="reststroke-account">
   {% block account %}
     {% if request.user.is_authenticated %}
