@@ -149,3 +149,13 @@ def test_the_admin_shows_no_section_of_the_addresses_of_django_allauth():
 
 def test_the_demo_offers_no_page_to_create_an_account():
     assert Client().get("/accounts/signup/").status_code == 404
+
+
+@pytest.mark.parametrize("urlconf", ["config.urls", "urls_allauth"])
+def test_the_root_leads_to_the_inbox_in_each_sign_in_mode(client, urlconf, settings):
+    settings.ROOT_URLCONF = urlconf
+
+    response = client.get("/")
+
+    assert response.status_code == 302
+    assert response.url == reverse("reststroke_inbox:list")

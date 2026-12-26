@@ -1,4 +1,6 @@
-"""Read the outcome of a call in the final answer of the gate, for the log.
+"""What the two demo programs share: the outcome of a call, and their log lines.
+
+The outcome is read in the final answer of the gate, for the log.
 
 Nothing here imports LangGraph or LangChain, also through another module: it
 reads the answer that the gate gave (``GateAnswer`` of
@@ -13,11 +15,21 @@ from reststroke.gate.agent_side import GateAnswer
 
 AGENT_DISABLED = "agent_disabled"
 
+# How long each demo program waits for a person to decide, in seconds: a reader
+# of the long scenes can take more than ten minutes, and the agent has then gone
+# on. A wait sends no request to a model, so it costs nothing in the real mode.
+# The default of the package is shorter, because a host is not a reader.
+WAIT_LIMIT = 3600.0
+
 # The longest reason that the log keeps: a person writes it.
 MAX_REASON_LENGTH = 200
 
 STOPPED = (
     "Agent arrêté par une personne : la porte refuse ses appels, le programme s’arrête."
+)
+NO_ANSWER = (
+    "La porte ne répond pas : l’agent s’arrête sans renvoyer la requête, car la "
+    "porte l’a peut-être reçue et un second envoi serait un nouvel appel."
 )
 GATE_REFUSAL = (
     "Refus de la porte : elle a refusé la requête HTTP (agent arrêté ou "

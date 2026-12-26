@@ -5,10 +5,11 @@ import threading
 import pytest
 from demo_gate_process import PENDING, running_gate, wait_until, worker_port
 from demo_servers import running_tools
+from gate_outcomes import NO_ANSWER
 from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED
 from scripted_agent import script
-from scripted_agent.script import NO_ANSWER, REFUSAL, play
+from scripted_agent.script import REFUSAL, play
 
 pytestmark = pytest.mark.django_db(transaction=True)
 

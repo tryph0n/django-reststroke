@@ -8,7 +8,9 @@ import sys
 
 from gate_outcomes import (
     GATE_REFUSAL,
+    NO_ANSWER,
     STOPPED,
+    WAIT_LIMIT,
     AgentStopped,
     is_stop,
     quiet_http_clients,
@@ -63,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=secrets.token_hex(4),
     )
     parser.add_argument("--poll-interval", type=poll_interval_value, default=2.0)
-    parser.add_argument("--wait-limit", type=wait_limit_value, default=600.0)
+    parser.add_argument("--wait-limit", type=wait_limit_value, default=WAIT_LIMIT)
     return parser
 
 
@@ -78,8 +80,9 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
     """Run the agent of ``options`` once and log each step, then the end of the run.
 
     Return False when the model ended the run (a wrong setting, a missing or
-    refused key, a spend limit, a provider out of reach), after one French log
-    line and no traceback; True otherwise.
+    refused key, a spend limit, a provider out of reach) or when the gate cannot
+    be reached (``NO_ANSWER``), after one French log line and no traceback; True
+    otherwise.
 
     A stop of the agent by a person ends the run with one French log line and no
     traceback. The answer of a call says it (``agent_disabled``), or the gate
@@ -104,14 +107,16 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
         )
     except AgentStopped:
         logger.info(STOPPED)
-    except MCPError as error:
-        if is_lost(error):
-            raise
-        logger.info(GATE_REFUSAL)
     except ModelUnavailable as error:
         logger.error("%s", error)
         return False
     except Exception as error:
+        if is_lost(error):
+            logger.info(NO_ANSWER)
+            return False
+        if isinstance(error, MCPError):
+            logger.info(GATE_REFUSAL)
+            return True
         line = explain_error(error, environ)
         if line is None:
             raise

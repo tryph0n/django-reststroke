@@ -101,6 +101,10 @@ expect_proofs() {
   [ "$got" = "$expected" ] || fail "Stored calls of $run_id: expected '$expected', got '$got'"
 }
 
+if ! command -v jq >/dev/null 2>&1; then
+  echo "jq is not installed: this script needs it to read the access tokens" >&2
+  exit 1
+fi
 [ -n "$(docker compose ps --status running -q gate)" ] ||
   fail "The gate is not running: start the mode with docker compose up -d --wait"
 [ -n "$(docker compose ps --status running -q keycloak)" ] ||

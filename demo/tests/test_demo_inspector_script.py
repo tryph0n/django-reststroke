@@ -1,11 +1,13 @@
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demo_inspector.sh"
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+SCRIPT = SCRIPTS / "demo_inspector.sh"
 
 # The fake docker plays the CLI of the Inspector (compose run), the decision of
 # bob (compose exec web python -m demo_checks.decide) and seed_demo. Each FAKE_*
@@ -68,7 +70,7 @@ HAPPY = {
 }
 
 
-def run_check(tmp_path, **changes):
+def run_check(tmp_path, without_jq=False, script=SCRIPT, **changes):
     fake = tmp_path / "fake"
     fake.mkdir()
     bin_dir = tmp_path / "bin"
@@ -76,11 +78,17 @@ def run_check(tmp_path, **changes):
     docker = bin_dir / "docker"
     docker.write_text(FAKE_DOCKER)
     docker.chmod(0o755)
+    path = f"{bin_dir}:{os.environ['PATH']}"
+    if without_jq:
+        # A PATH that holds only the tools of the script before its first step.
+        for tool in ("bash", "dirname", "mktemp", "rm"):
+            (bin_dir / tool).symlink_to(shutil.which(tool))
+        path = str(bin_dir)
     result = subprocess.run(
-        [str(SCRIPT)],
+        [str(script)],
         env={
             **os.environ,
-            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "PATH": path,
             "FAKE_DIR": str(fake),
             "INSPECTOR_STEP_LIMIT": "2",
             **HAPPY,
@@ -91,7 +99,8 @@ def run_check(tmp_path, **changes):
         text=True,
         check=False,
     )
-    return result, (fake / "log").read_text().splitlines()
+    log = fake / "log"
+    return result, log.read_text().splitlines() if log.exists() else []
 
 
 def test_the_four_steps_pass_and_the_handle_goes_to_the_answer(tmp_path):
@@ -101,6 +110,15 @@ def test_the_four_steps_pass_and_the_handle_goes_to_the_answer(tmp_path):
     assert "Inspector check OK" in result.stdout
     assert any("handle=H-1" in line for line in log)
     assert any("--as bob@entreprise.example" in line for line in log)
+
+
+@pytest.mark.parametrize("name", ["demo_inspector.sh", "demo_sign_in.sh"])
+def test_a_missing_jq_is_named_before_any_step(tmp_path, name):
+    result, log = run_check(tmp_path, without_jq=True, script=SCRIPTS / name)
+
+    assert result.returncode == 1
+    assert "jq is not installed" in result.stderr
+    assert log == []
 
 
 @pytest.mark.parametrize(

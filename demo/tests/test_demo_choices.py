@@ -69,6 +69,8 @@ def test_every_event_gets_one_email_for_the_refusal_at_the_deadline_not_two(
     refuse(call, "deadline_passed", django_capture_on_commit_callbacks)
 
     assert [m.to for m in mail.outbox] == [[manager.email]]
+    assert "a expiré" in mail.outbox[0].subject
+    assert "a expiré" in mail.outbox[0].body
 
 
 def test_a_decider_who_chose_the_refusal_code_gets_one_email_without_secrets(
@@ -86,8 +88,9 @@ def test_a_decider_who_chose_the_refusal_code_gets_one_email_without_secrets(
     link = settings.DEMO_SITE_URL + reverse(
         "reststroke_inbox:decision", args=[str(call.pk)]
     )
-    for kept in (call.tool.server, call.tool.name, "refused_by_rule", link):
+    for kept in (call.tool.server, call.tool.name, "Refusé par une règle", link):
         assert kept in text
+    assert "refused_by_rule" not in text
     assert SECRET not in text
 
 

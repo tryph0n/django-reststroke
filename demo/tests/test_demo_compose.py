@@ -119,10 +119,10 @@ def test_the_reminder_agent_shares_a_network_only_with_the_gate(config):
     assert sharing(config, "agent-relances") == {"gate"}
 
 
-def test_the_reminder_agent_makes_no_call_at_start(config):
-    command = config["services"]["agent-relances"]["command"]
-
-    assert "langgraph_demo" not in command
+@pytest.mark.parametrize("name", ["agent", "agent-relances"])
+def test_no_agent_makes_a_call_at_start(config, signin, real, name):
+    for mode in (config, signin, real):
+        assert mode["services"][name]["command"] == ["sleep", "infinity"]
 
 
 def test_in_the_sign_in_mode_keycloak_and_the_relay_of_the_gate_share_a_network_only_with_the_gate(

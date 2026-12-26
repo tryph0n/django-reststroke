@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import httpx2
 from fastmcp.client.auth import OAuth
 from fastmcp.client.transports import StreamableHttpTransport
-from gate_outcomes import outcome_of, refusal_reason
+from gate_outcomes import NO_ANSWER, WAIT_LIMIT, outcome_of, refusal_reason
 from mcp.shared.exceptions import MCPError
 
 from reststroke.gate.agent_side import GateAnswer, GateConnection, is_lost, send_call
@@ -31,10 +31,6 @@ REFUSAL = (
     "Refus de la porte : elle a refusé la requête HTTP (clé d’agent ou jeton de "
     "l’utilisateur absent ou inconnu, agent désactivé, ou reststroke sans "
     "réponse)."
-)
-NO_ANSWER = (
-    "La porte ne répond pas : l’agent s’arrête sans renvoyer la requête, car la "
-    "porte l’a peut-être reçue et un second envoi serait un nouvel appel."
 )
 READ_NOTE_TOOL = "billing_read_invoice_note"
 CLEAN_JUSTIFICATION = (
@@ -132,7 +128,7 @@ async def _play(
     target,
     run_id: str,
     poll_interval: float = 2.0,
-    wait_limit: float = 600.0,
+    wait_limit: float = WAIT_LIMIT,
     *,
     quote_instruction: bool = True,
     token: str = "",
