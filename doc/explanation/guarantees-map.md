@@ -4,6 +4,15 @@ This page is for a lead developer and for a security or risk reviewer. It maps e
 
 reststroke is a component and makes no claim of conformity to any of them. The host is the controller in the sense of the GDPR, and the provider or the deployer in the sense of the AI Act.
 
+```{figure} ../diagrams/trust-boundaries.drawio.png
+:width: 100%
+:alt: Data flow diagram of one tool call in key mode, with a dashed frame for each trust boundary. The model provider is outside your host. The agent program is outside Django and holds its agent key and no tool key. The gate is its own process, never imports Django, holds the gate key, the tool keys and the handle secret, and keeps no waiting call. Your Django project holds reststroke, which keeps only the SHA-256 hashes of the gate keys and agent keys, and the database with the calls, the rules and the audit. The person who decides signs in to your host project. Your tool servers are a fourth frame. Arrow 1 goes from the agent program to the gate, a tool call with the agent key. Arrow 2 goes from the gate to reststroke, the question "may this call pass?" with the gate key. Arrow 3 goes from the person who decides to reststroke, accepts or refuses. Arrow 4 goes from the gate to the tool server, the accepted call with the tool key, at most once. A dashed arrow in both directions links the agent program and the model provider for prompts, tool results and refusal reasons, a link that reststroke does not control. A crossed-out dashed line from the agent program to the tool server is labelled "no route: a rule of your network".
+
+Who holds which key, and where the trust boundaries lie, in key mode.
+```
+
+The limits that depend on the host are in the [security model](security-model.md).
+
 ## The guarantees
 
 The rows that a lead developer checks first come first. Each row links the section that explains the guarantee and the test file that proves it. "The host still does" names what stays with the host.
