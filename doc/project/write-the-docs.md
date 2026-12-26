@@ -4,6 +4,8 @@ This page gives the rules for each page of this site, with the reason for each, 
 
 The rules follow one fact: most readers scan. They look for the step or the value that they need, and they skip the rest.
 
+The build fails on a broken link inside the site or a missing glossary term. The [developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md) gives its command.
+
 ## The three parts
 
 The menu has three parts, one for each reader. Put a new page in the part of its reader, and name the part at the start of its caption.
@@ -15,8 +17,6 @@ The menu has three parts, one for each reader. Put a new page in the part of its
 | Contribute | The maintainers of the code | How it is built, the map of the code, the guide to add a rule type, this page and the decision records |
 
 A part is a part of the menu, not a folder: no page changes its address, because the README, PyPI and the code of the gate link to it.
-
-The build fails on a broken link inside the site or a missing glossary term. The [developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md) gives its command.
 
 ## The rules
 
