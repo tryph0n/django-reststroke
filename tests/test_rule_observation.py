@@ -188,7 +188,7 @@ def test_a_rule_in_observation_takes_no_budget_and_ignores_it(
 
 
 def test_the_mode_of_the_locked_row_decides(gate, known, tool, people, monkeypatch):
-    """A rule with a budget is judged as locked, not as first read (#192)."""
+    """A rule with a budget is judged as locked, not as first read."""
     rule = rule_in_force(tool, ACCEPT, daily_budget=5)
     propose(rule, people[0], mode=OBSERVATION)
     activate_after_the_first_read(monkeypatch, rule, people[1])

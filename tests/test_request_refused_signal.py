@@ -1,4 +1,4 @@
-"""The signal request_refused, sent for a request that the arrival refuses (#502)."""
+"""The signal request_refused, sent for a request that the arrival refuses."""
 
 import json
 import uuid

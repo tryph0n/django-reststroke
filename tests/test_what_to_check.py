@@ -1,4 +1,4 @@
-"""An administrator writes what to check for a tool or a kind of work (#467)."""
+"""An administrator writes what to check for a tool or a kind of work."""
 
 import pytest
 from arrival_requests import arrived_call

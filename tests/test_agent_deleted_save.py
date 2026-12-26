@@ -1,4 +1,4 @@
-"""A save of an agent that a delete removed stores nothing (#550)."""
+"""A save of an agent that a delete removed stores nothing."""
 
 import threading
 

@@ -1,4 +1,4 @@
-"""A session whose sign-in way the host does not name opens no admin page of reststroke (#744)."""
+"""A session whose sign-in way the host does not name opens no admin page of reststroke."""
 
 import re
 from types import SimpleNamespace

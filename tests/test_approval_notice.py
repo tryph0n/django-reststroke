@@ -1,4 +1,4 @@
-"""The notice of the activation page on a number of approvals (#675)."""
+"""The notice of the activation page on a number of approvals."""
 
 import pytest
 from django.contrib.auth.models import Group

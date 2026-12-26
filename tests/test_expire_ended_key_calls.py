@@ -1,4 +1,4 @@
-"""The scheduled command refuses the open calls of an agent whose key ended (#729)."""
+"""The scheduled command refuses the open calls of an agent whose key ended."""
 
 import re
 import threading

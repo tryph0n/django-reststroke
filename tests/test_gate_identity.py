@@ -1,4 +1,4 @@
-"""Only a party with the key of a known gate reaches the routes of reststroke (#189)."""
+"""Only a party with the key of a known gate reaches the routes of reststroke."""
 
 import json
 
@@ -26,8 +26,8 @@ pytestmark = pytest.mark.django_db
 
 # What a party may send: a call that reststroke would accept, a call for a user
 # name that does not exist, the bodies of the forward and of a report, a new
-# definition of the tool (#187), a tool report and a notice that would make a
-# known gate forget the definitions of the server (#291), no JSON.
+# definition of the tool, a tool report and a notice that would make a
+# known gate forget the definitions of the server, no JSON.
 BODIES = [
     (json.dumps(arrival_body(origin_reference="origin-3")), "application/json"),
     (

@@ -1,4 +1,4 @@
-"""The stop of an agent from the inbox: the flag only, and the record (#468)."""
+"""The stop of an agent from the inbox: the flag only, and the record."""
 
 import pytest
 from agents import make_agent

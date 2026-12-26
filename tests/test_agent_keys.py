@@ -1,4 +1,4 @@
-"""Each call is the call of the agent whose key it carries (#190)."""
+"""Each call is the call of the agent whose key it carries."""
 
 import json
 import logging

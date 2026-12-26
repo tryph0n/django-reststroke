@@ -80,7 +80,7 @@ def test_the_function_of_the_host_gets_the_requester_and_the_target(tool):
     "declared", [{"type": "integer", "target": True}, {"type": "string", "target": 1}]
 )
 def test_a_broken_target_declaration_refuses_the_call(tool, declared):
-    # The save refuses a broken declaration (#187); a bulk update skips it.
+    # The save refuses a broken declaration; a bulk update skips it.
     Tool.objects.filter(pk=tool.pk).update(arguments={"record": declared})
     make_requester(tool)
 

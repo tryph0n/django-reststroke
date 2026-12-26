@@ -1,4 +1,4 @@
-"""The admin shows the name of a kind of work in visible form (#719)."""
+"""The admin shows the name of a kind of work in visible form."""
 
 import re
 

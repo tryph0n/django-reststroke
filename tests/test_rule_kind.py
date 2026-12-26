@@ -1,4 +1,4 @@
-"""The kind of work on the text of a rule (#447)."""
+"""The kind of work on the text of a rule."""
 
 import pytest
 from django.db import connection

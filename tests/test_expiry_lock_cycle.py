@@ -1,4 +1,4 @@
-"""The scheduled passes and the save of a user page do not deadlock (#745).
+"""The scheduled passes and the save of a user page do not deadlock.
 
 The audit entry of a call checks its foreign key to the requester at the commit
 (``FOR KEY SHARE`` on the person row), and a rename holds that row in
