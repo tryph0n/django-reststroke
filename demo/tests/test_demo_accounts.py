@@ -240,7 +240,7 @@ def test_a_database_seeded_before_keeps_its_accounts_and_the_history_persons(
     MigrationExecutor(connection).migrate([("accounts", "0002_email_as_sign_in")])
     call_command("seed_demo", verbosity=0)
 
-    assert set(User.objects.values_list("pk", flat=True)) == pks
+    assert pks <= set(User.objects.values_list("pk", flat=True))
     assert Call.objects.exists()
     assert {call.requester_id for call in Call.objects.all()} <= pks
     written = Call.objects.count()

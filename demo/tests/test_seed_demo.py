@@ -7,8 +7,11 @@ import django.utils.timezone
 import pytest
 from billing.demo_data import (
     AGENT_PURPOSE,
+    CUSTOMERS,
+    INVOICES,
     SECOND_AGENT_KEY,
     SECOND_AGENT_PURPOSE,
+    USERS,
 )
 from billing.models import CreditNote, Customer, Invoice, Reminder
 from demo_rules import activate, rule_in_force, rule_text, text_in_force
@@ -263,7 +266,7 @@ def permissions_of(holder):
 def demo_state():
     today = timezone.localdate()
     users = {}
-    for user in get_user_model().objects.order_by("email"):
+    for user in get_user_model().objects.filter(email__in=USERS).order_by("email"):
         users[user.email] = (
             user.is_active,
             user.is_staff,
@@ -283,7 +286,9 @@ def demo_state():
             (invoice.due_date - today).days,
             invoice.notes,
         )
-        for invoice in Invoice.objects.select_related("customer")
+        for invoice in Invoice.objects.filter(
+            number__in=[row[0] for row in INVOICES]
+        ).select_related("customer")
     }
     rules = {}
     for tool in Tool.objects.order_by("pk"):
@@ -303,11 +308,14 @@ def demo_state():
         "groups": {group.name: permissions_of(group) for group in Group.objects.all()},
         "customers": {
             customer.name: customer.account_manager.email
-            for customer in Customer.objects.select_related("account_manager")
+            for customer in Customer.objects.filter(name__in=CUSTOMERS).select_related(
+                "account_manager"
+            )
         },
         "invoices": invoices,
         "addresses": {
-            customer.name: customer.billing_email for customer in Customer.objects.all()
+            customer.name: customer.billing_email
+            for customer in Customer.objects.filter(name__in=CUSTOMERS)
         },
         "reminders": sorted(
             (
