@@ -24,6 +24,7 @@ For the team that installs and runs reststroke, and the developer who connects a
 :::{grid-item-card} Contribute
 For the maintainers of the code.
 
+- {doc}`project/code-map`
 - {doc}`project/how-it-is-built`
 - {doc}`project/write-the-docs`
 :::
@@ -106,6 +107,7 @@ API reference <api/index>
 :hidden:
 :caption: Contribute
 
+project/code-map
 project/how-it-is-built
 how-to/add-a-rule-type
 project/write-the-docs

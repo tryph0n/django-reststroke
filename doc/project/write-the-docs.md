@@ -12,7 +12,7 @@ The menu has three parts, one for each reader. Put a new page in the part of its
 | --- | --- | --- |
 | Use | The persons who decide calls, or see calls in their name | The page of the inbox |
 | Install and connect | The team that installs and runs reststroke, and the developer who connects an agent | Getting started, how-to, explanation, reference, the changelog and the security policy |
-| Contribute | The maintainers of the code | How it is built, the guide to add a rule type, this page and the decision records |
+| Contribute | The maintainers of the code | How it is built, the map of the code, the guide to add a rule type, this page and the decision records |
 
 A part is a part of the menu, not a folder: no page changes its address, because the README, PyPI and the code of the gate link to it.
 
@@ -64,7 +64,7 @@ Each rule gives its reason after it. Cite a rule by its number.
     - at most one small left-to-right flow on a how-to page, when the task crosses two or more machines or persons;
     - one landscape overview at the top of an explanation page;
     - none on a reference page (tables instead);
-    - one pipeline diagram at the top of a project page;
+    - on a project page, optionally one pipeline diagram at the top (a list such as the map of the code has none);
     - in a decision record, only for a decision about a flow.
 
     All stay draw.io. A tall diagram fills more than one screen.
@@ -126,4 +126,4 @@ Each kind of page has one layout, with its parts in this order.
 - Explanation: A lead, the overview diagram, one section for each question, "See also".
 - Reference: A lead, then tables, one entry for each item with its own anchor. No steps.
 - Decision record: A title that states the decision, a status table (Status, Date, The facts are on), and an "In short" list. Then Context, and Decision with one H3 for each decision and its "Why" bullets. Then "Options not chosen" as a table, Consequences as bullets, and the Evidence in a dropdown.
-- Project page: A lead, the pipeline diagram, then the sections.
+- Project page: A lead, the pipeline diagram (optional), then the sections.
