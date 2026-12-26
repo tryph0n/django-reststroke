@@ -12,12 +12,12 @@ import copy
 import json
 import logging
 import time
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 import httpx2
 from fastmcp import Client
@@ -36,6 +36,26 @@ logger = logging.getLogger(__name__)
 POLL_INTERVAL_MAX = 60.0
 WAIT_LIMIT_MAX = 86400.0
 
+# The seconds that a POST waits for a byte of its answer, when its client gives no
+# limit. It is the default of the MCP SDK for the stream of a response
+# (``MCP_DEFAULT_SSE_READ_TIMEOUT``). The gate sends a ping each 15 seconds while a
+# tool runs, so a silence of this length means that the gate is gone.
+SILENCE_LIMIT = 300.0
+
+# The answer of a wait that cannot say whether the call ran. A model reads a "no"
+# with an empty reason as a refusal, so the wait never gives it (a call that the
+# gate already let through gets it from reststroke).
+_MAY_HAVE_RUN = json.dumps(
+    {
+        "answer": "no",
+        "error": "may_have_run",
+        "next": (
+            "This is not a refusal. The call may have run. Do not send it again "
+            "before a person has checked in the tool whether it ran."
+        ),
+    }
+)
+
 # The statuses that say to ask again later, of a proxy or of a gate that gets no
 # answer from reststroke. RFC 9110, section 15.6.4: the condition of a 503 "will
 # likely be alleviated after some delay". A 502 or a 504 comes from a proxy whose
@@ -53,10 +73,33 @@ _NOTED_METHODS = (
     b'"method":"tools/call"',
 )
 
-# The HTTP statuses that the current request got, or None outside a request. The
-# MCP client sends each POST in the context of its caller, so two requests on one
-# connection never read the statuses of each other.
-_statuses: ContextVar[list[int] | None] = ContextVar("_statuses", default=None)
+
+@dataclass
+class _Seen:
+    """What the current request saw of the gate.
+
+    Attributes:
+        statuses: The HTTP statuses of its noted POSTs.
+        silence: ``before`` when the gate sent nothing before its answer started,
+            ``during`` when it went silent in the body of its answer, else None.
+    """
+
+    statuses: list[int] = field(default_factory=list)
+    silence: Literal["before", "during"] | None = None
+
+
+# What the current request saw, or None outside a request. The MCP client sends
+# each POST in the context of its caller, so two requests on one connection never
+# read what the other saw.
+_seen: ContextVar[_Seen | None] = ContextVar("_seen", default=None)
+
+
+class _WentSilent(MCPError):
+    """The gate took the call, then sent nothing for ``SILENCE_LIMIT`` seconds.
+
+    It is a lost connection (``CONNECTION_CLOSED``), but the call may have run,
+    so a wait does not ask again on it.
+    """
 
 
 class GateAway(MCPError):
@@ -86,36 +129,103 @@ def is_lost(error: BaseException) -> bool:
     )
 
 
-async def _note_status(response: httpx2.Response) -> None:
-    """Note the status of the POST of an opening, of a tool list or of a tool call.
+async def _is_noted(request: httpx2.Request) -> bool:
+    """Tell if ``request`` is the POST of an opening, a tool list or a tool call.
 
     No other message counts. A tool list counts because the helper asks for it
     only before a call, and never to check a result (``_KeptResultSession``), so
     a status that comes after a result cannot hide it. A message written in
-    another form notes nothing, so the error of the MCP client is raised as it
-    is.
+    another form is not noted, so the error of the MCP client is raised as it is.
     """
-    statuses, request = _statuses.get(), response.request
-    if statuses is None or request.method != "POST":
-        return
+    if request.method != "POST":
+        return False
     body = await request.aread()
-    if any(method in body for method in _NOTED_METHODS):
-        statuses.append(response.status_code)
+    return any(method in body for method in _NOTED_METHODS)
+
+
+async def _note_status(response: httpx2.Response) -> None:
+    """Note the status of a noted POST."""
+    seen = _seen.get()
+    if seen is not None and await _is_noted(response.request):
+        seen.statuses.append(response.status_code)
+
+
+class _EndsOnSilence(httpx2.AsyncByteStream):
+    """The body of an answer, that ends when the gate sends nothing for too long."""
+
+    def __init__(self, stream: httpx2.AsyncByteStream, seen: _Seen) -> None:
+        self._stream = stream
+        self._seen = seen
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        try:
+            async for chunk in self._stream:
+                yield chunk
+        except httpx2.ReadTimeout:
+            self._seen.silence = "during"
+
+    async def aclose(self) -> None:
+        await self._stream.aclose()
+
+
+def _limited(client: httpx2.AsyncClient) -> None:
+    """Make ``client`` stop its POSTs that wait for a gate that says nothing.
+
+    A POST with no limit on the wait for a byte gets ``SILENCE_LIMIT``; a limit
+    that the caller set stays. The MCP client closes its whole session on a read
+    timeout, and a silent request would take the others with it. So a timeout
+    before the answer becomes a 504, and one in the body of the answer ends the
+    body; the request alone fails, and ``_telling_away`` tells why.
+    """
+    send = client.send
+
+    async def send_limited(request: httpx2.Request, **options: Any) -> httpx2.Response:
+        if request.method != "POST":
+            return await send(request, **options)
+        timeout = request.extensions.get("timeout", {})
+        if timeout.get("read") is None:
+            request.extensions["timeout"] = {**timeout, "read": SILENCE_LIMIT}
+        seen = _seen.get()
+        noted = seen is not None and await _is_noted(request)
+        try:
+            response = await send(request, **options)
+        except httpx2.ReadTimeout:
+            if noted:
+                seen.silence = "before"
+                seen.statuses.append(httpx2.codes.GATEWAY_TIMEOUT)
+            return httpx2.Response(httpx2.codes.GATEWAY_TIMEOUT, request=request)
+        if noted and isinstance(response.stream, httpx2.AsyncByteStream):
+            response.stream = _EndsOnSilence(response.stream, seen)
+        return response
+
+    client.send = send_limited
 
 
 @contextmanager
 def _telling_away() -> Iterator[None]:
-    """Raise ``GateAway`` for an ``MCPError`` whose last status is 502, 503 or 504."""
-    statuses: list[int] = []
-    token = _statuses.set(statuses)
+    """Tell why an ``MCPError`` came, from what the request saw of the gate.
+
+    A silence raises a lost connection, ``_WentSilent`` when the call was taken.
+    Else a last status of 502, 503 or 504 raises ``GateAway``.
+    """
+    seen = _Seen()
+    token = _seen.set(seen)
     try:
         yield
     except MCPError as error:
-        if statuses and statuses[-1] in _AWAY_STATUSES:
+        if seen.silence == "during":
+            raise _WentSilent(
+                CONNECTION_CLOSED, "The gate went silent after it took the call"
+            ) from error
+        if seen.silence == "before":
+            raise MCPError(
+                CONNECTION_CLOSED, "The gate went silent before it answered"
+            ) from error
+        if seen.statuses and seen.statuses[-1] in _AWAY_STATUSES:
             raise GateAway(error.code, error.message, error.data) from error
         raise
     finally:
-        _statuses.reset(token)
+        _seen.reset(token)
 
 
 def _noting(transport: Any) -> Any:
@@ -124,8 +234,8 @@ def _noting(transport: Any) -> Any:
     Several connections can share the transport of the caller, so it stays as it
     is. The copy keeps its auth object, its headers and its HTTP client: the one
     of its own factory, else the one that FastMCP makes, with its ``verify`` and
-    no limit on the wait for an answer. Only the Streamable HTTP transport gives
-    a status; another one is returned as it is.
+    a limit on the silence of the gate (see ``_limited``). Only the Streamable
+    HTTP transport gives a status; another one is returned as it is.
     """
     transport = infer_transport(transport)
     if not isinstance(transport, StreamableHttpTransport):
@@ -141,6 +251,7 @@ def _noting(transport: Any) -> Any:
                 options["verify"] = verify
             client = httpx2.AsyncClient(**options)
         client.event_hooks.setdefault("response", []).append(_note_status)
+        _limited(client)
         return client
 
     noting = copy.copy(transport)
@@ -410,6 +521,20 @@ def _seconds_to(deadline: object) -> float | None:
     return (moment - datetime.now(UTC)).total_seconds()
 
 
+def _is_empty_no(result: AnyCallToolResult) -> bool:
+    """Tell a "no" with an empty reason: the call was let through, then lost."""
+    try:
+        body = json.loads(_text_of(result))
+    except ValueError:
+        return False
+    return (
+        result.is_error
+        and isinstance(body, dict)
+        and body.get("answer") == "no"
+        and body.get("reason") == ""
+    )
+
+
 def _stopped(reason: str, handle: str) -> str:
     return json.dumps({"answer": "pending", "stopped": reason, "handle": handle})
 
@@ -430,10 +555,17 @@ async def wait_for_decision(
     and when the gate or a proxy answers 502, 503 or 504. Any other error ends
     the wait. The handle names the call, so asking again never runs it twice.
 
+    A gate that says nothing for ``SILENCE_LIMIT`` seconds does not hold the
+    wait. When it sent nothing before its answer started, the wait asks again.
+    When it went silent after it took the call, the call may have run, and the
+    wait gives the ``may_have_run`` tool error. It gives that error too for the
+    "no" with an empty reason of a call that the gate already let through,
+    because a model reads that "no" as a refusal.
+
     Returns:
         The final answer, or an answer in error whose text is the JSON text
         ``{"answer": "pending", "stopped": "deadline" | "wait_limit", "handle":
-        ...}``.
+        ...}`` or the ``may_have_run`` error.
     """
     handle = pending.get("handle", "")
     remaining = _seconds_to(pending.get("deadline"))
@@ -451,6 +583,10 @@ async def wait_for_decision(
                 {"handle": handle},
                 {META_PREFIX + "agent_key": agent_key},
             )
+        except _WentSilent:
+            if time.monotonic() >= end:
+                return GateAnswer(_stopped(reason, handle), is_error=True, waited=True)
+            return GateAnswer(_MAY_HAVE_RUN, is_error=True, waited=True)
         except Exception as error:
             if not (isinstance(error, GateAway) or is_lost(error)):
                 raise
@@ -462,7 +598,8 @@ async def wait_for_decision(
             )
             continue
         if pending_body(result) is None:
-            return GateAnswer(_text_of(result), result.is_error, waited=True)
+            text = _MAY_HAVE_RUN if _is_empty_no(result) else _text_of(result)
+            return GateAnswer(text, result.is_error, waited=True)
 
 
 async def send_call(
@@ -490,7 +627,8 @@ async def send_call(
 
     The call itself is sent once. An error of this send is raised, whatever the
     HTTP status: the gate may have got the call, and a second send would be a
-    new call.
+    new call. A gate that says nothing for ``SILENCE_LIMIT`` seconds ends the
+    send with a lost connection (``is_lost`` is true).
 
     Args:
         connection: The connection to the gate.
