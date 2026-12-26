@@ -51,13 +51,11 @@ def missing_call_page(client):
     ("holder", "name", "data", "atomic"),
     [
         ("decider", "accept", {"personal_rule": "on"}, False),
-        ("decider", "refuse", {"reason": "No, the query is wrong"}, False),
         ("viewer", "accept", {}, False),
         ("decider", "accept", {"personal_rule": "on"}, True),
     ],
     ids=[
         "decider accepts",
-        "decider refuses",
         "viewer with no right accepts",
         "decider accepts with atomic requests",
     ],

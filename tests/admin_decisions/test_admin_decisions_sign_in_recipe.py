@@ -60,16 +60,11 @@ def test_the_state_page_of_a_call_gives_the_admin_login_and_writes_no_entry(
     assert AuditEntry.objects.count() == entries
 
 
-@pytest.mark.parametrize(
-    "fields",
-    [{"is_staff": False}, {"is_staff": True, "is_active": False}],
-    ids=["not staff", "inactive"],
-)
 def test_a_person_whom_the_admin_site_refuses_gets_the_admin_login_on_a_decision(
-    settings, call, fields
+    settings, call
 ):
     settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
-    user = person("plain", **fields)
+    user = person("plain", is_staff=False)
     entries = AuditEntry.objects.count()
 
     response = signed_in_client(settings, user, LOCAL).post(

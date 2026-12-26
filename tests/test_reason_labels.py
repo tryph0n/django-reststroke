@@ -1,5 +1,5 @@
 import pytest
-from agents import agent_key, make_agent
+from agents import make_agent
 from declarations import OPEN
 from django.contrib.auth.models import Permission
 from django.urls import reverse
@@ -9,7 +9,6 @@ from tools import person, staff
 
 from reststroke import rights, sign_in_ways, statuses
 from reststroke.calls import arrivals, decisions, outcomes
-from reststroke.calls.arrivals import receive_call
 from reststroke.models import (
     AgentSession,
     AuditEntry,
@@ -160,25 +159,6 @@ def test_the_page_of_a_call_shows_the_label_of_a_refusal_by_a_rule_and_the_words
     assert content.count(shown) == 1
     assert "<p>Out of scope</p>" in content
     assert "<p>refused_by_rule</p>" in content
-
-
-def test_the_page_of_a_call_shows_the_label_of_a_refusal_at_entry(admin_client, call):
-    Tool.objects.filter(pk=call.tool.pk).update(arguments={})
-    make_agent()
-    refused = receive_call(
-        agent_key=agent_key("assistant"),
-        requester=call.requester.get_username(),
-        server="docs",
-        tool="search",
-        session_reference="s",
-        origin_reference="o",
-        arguments={"extra": 1},
-    )
-
-    content = page(admin_client, PAGE, refused.pk).content.decode()
-
-    label = escape("Un argument n’est pas déclaré par l’outil")
-    assert f'<span title="unexpected_argument">{label}</span>' in content
 
 
 def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(

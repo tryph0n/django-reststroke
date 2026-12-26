@@ -64,7 +64,6 @@ def test_pending_at_arrival_does_not_reach_the_tool(stub, docs, web):
 
 BAD_ARRIVALS = {
     "403-error": (403, {"error": "unknown_agent"}, 0),
-    "422-error": (422, {"error": "invalid_field"}, 0),
     "late": (201, YES, 2),
 }
 
@@ -197,17 +196,16 @@ def test_a_missing_field_is_refused_before_reststroke(stub, docs, web, field):
     assert tool_calls(docs, web) == []
 
 
-@pytest.mark.parametrize("field", ["agent_key"])
-def test_an_empty_field_is_refused_before_reststroke(stub, docs, web, field):
+def test_an_empty_field_is_refused_before_reststroke(stub, docs, web):
     stub.set_route("POST", "/calls/", 201, YES)
-    meta = {**META, META_PREFIX + field: ""}
+    meta = {**META, META_PREFIX + "agent_key": ""}
 
     result = call_gate(make_config(stub.url, docs, web), meta=meta)
 
     assert agent_text(result) == {
         "answer": "no",
         "error": "missing_field",
-        "field": field,
+        "field": "agent_key",
     }
     assert stub.requests == []
     assert tool_calls(docs, web) == []

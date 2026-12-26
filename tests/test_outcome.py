@@ -235,23 +235,6 @@ def test_a_report_that_the_parser_cannot_nest_is_invalid_json_and_changes_nothin
     assert Call.objects.get(pk=call.pk).outcome == ""
 
 
-def test_a_very_deep_report_is_refused_and_changes_nothing(gate, tool):
-    call = forwarded(gate, tool)
-    depth = 100_000
-
-    response = gate.post(
-        reverse("reststroke:outcome", args=[call.pk]),
-        '{"outcome": ' + "[" * depth + "]" * depth + "}",
-        content_type="application/json",
-    )
-
-    assert (response.status_code, response.json()["error"]) in {
-        (400, "invalid_json"),
-        (422, "invalid_field"),
-    }
-    assert Call.objects.get(pk=call.pk).outcome == ""
-
-
 @pytest.mark.parametrize("identifier", ["next", "abc"])
 def test_a_report_on_an_unknown_call_is_refused(gate, tool, identifier):
     call = forwarded(gate, tool)

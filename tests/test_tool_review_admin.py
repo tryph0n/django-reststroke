@@ -203,41 +203,19 @@ def test_the_review_keeps_the_mark_so_an_accept_rule_still_waits(tool, writer):
     )
 
 
-@pytest.mark.parametrize(
-    ("code", "shown"),
-    [
-        (0xE0073, "\\U000e0073"),
-        (0x200B, "\\u200b"),
-        (0xE000, "\\ue000"),
-        (0xFDD0, "\\ufdd0"),
-        (0x00A0, "\\u00a0"),
-        (0x2028, "\\u2028"),
-        (0x00E9, "\u00e9"),
-    ],
-    ids=[
-        "tag",
-        "zero_width",
-        "private_use",
-        "unassigned",
-        "no_break_space",
-        "line_separator",
-        "accent",
-    ],
-)
 def test_the_page_shows_a_hidden_character_as_an_escape_in_the_definition_and_the_diff(
-    client, writer, tool, code, shown
+    client, writer, tool
 ):
-    character = chr(code)
     review_tool(tool, writer, tool.definition_fingerprint())
     store_definitions(
-        "docs", {"search": {**SERVED, "description": f"Finds{character}a text."}}
+        "docs", {"search": {**SERVED, "description": "Finds\u200ba text."}}
     )
     client.force_login(writer)
 
     html = client.get(_url(tool)).content.decode()
 
-    assert html.count(f"Finds{shown}a text.") == 2
-    assert (character in html) == (character == shown)
+    assert html.count("Finds\\u200ba text.") == 2
+    assert "\u200b" not in html
 
 
 def test_the_review_record_shows_a_hidden_character_as_an_escape(

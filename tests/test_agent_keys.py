@@ -158,16 +158,15 @@ def test_a_disabled_agent_gets_no_with_its_reason_at_arrival_and_later(tool, cha
     assert call.audit_entries.get().reason_code == "agent_disabled"
 
 
-@pytest.mark.parametrize(
-    ("changes", "error"),
-    [({"requester": "nobody"}, "unknown_requester")],
-)
-def test_a_disabled_agent_still_gets_the_error_of_an_unknown_name(tool, changes, error):
+def test_a_disabled_agent_still_gets_the_error_of_an_unknown_name(tool):
     make_agent(is_active=False)
 
-    response = post_arrival(**changes)
+    response = post_arrival(requester="nobody")
 
-    assert (response.status_code, response.json()) == (422, {"error": error})
+    assert (response.status_code, response.json()) == (
+        422,
+        {"error": "unknown_requester"},
+    )
     assert not Call.objects.exists()
 
 

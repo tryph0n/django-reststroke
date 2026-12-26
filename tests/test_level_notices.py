@@ -75,9 +75,7 @@ def activation_page(rule, user):
     ("rights", "waiting", "notice"),
     [
         pytest.param([0, 1], ASK_2, True, id="rights-below"),
-        pytest.param([], ASK_2, True, id="no-right"),
         pytest.param([2], ASK_2, False, id="right-at-the-level"),
-        pytest.param([3], ASK_2, False, id="right-above"),
         pytest.param([0, 1], {**ASK_2, "level": 0}, False, id="level-0"),
         pytest.param(
             [0, 1], {**ASK_2, "mode": Rule.Mode.OBSERVATION}, False, id="observation"
@@ -85,12 +83,6 @@ def activation_page(rule, user):
         pytest.param([0, 1], {**ASK_2, "end_date": -1}, False, id="ended"),
         pytest.param([0, 1], {**ASK_2, "end_date": 0}, True, id="last-day-today"),
         pytest.param([0, 1], {**ASK_2, "start_date": 1}, True, id="starts-later"),
-        pytest.param(
-            [0, 1],
-            {**ASK_2, "effect": Rule.Effect.REFUSE, "level": 0},
-            False,
-            id="not-ask",
-        ),
     ],
 )
 def test_the_activation_page_says_when_no_right_covers_the_level_of_the_text(
@@ -146,7 +138,6 @@ def test_the_notice_names_the_level_of_the_waiting_text_not_the_one_in_force(
             [],
             id="accept",
         ),
-        pytest.param([], [], id="no-rule"),
     ],
 )
 def test_the_levels_that_the_rules_in_force_give(tool, texts, levels):

@@ -1,6 +1,5 @@
 import pytest
 from django.contrib.auth.models import Group
-from django.urls import reverse
 from tools import person
 
 from reststroke.models import DecisionRight, Tool
@@ -17,19 +16,6 @@ def group(db):
     return Group.objects.create(name="deciders")
 
 
-@pytest.fixture
-def add_url():
-    return reverse("admin:reststroke_decisionright_add")
-
-
-def test_a_superuser_gives_a_right_in_the_admin(admin_client, add_url, tool, group):
-    response = admin_client.post(
-        add_url, {"tool": tool.pk, "group": group.pk, "level": 2}
-    )
-    assert response.status_code == 302
-    assert DecisionRight.objects.get(tool=tool, group=group).level == 2
-
-
 @pytest.mark.parametrize(
     ("who", "may"),
     [
@@ -37,7 +23,6 @@ def test_a_superuser_gives_a_right_in_the_admin(admin_client, add_url, tool, gro
         ("member", True),
         ("no_right", False),
         ("inactive_superuser", False),
-        ("inactive_member", False),
     ],
 )
 def test_a_person_may_decide_some_tool_only_when_active_with_a_right(

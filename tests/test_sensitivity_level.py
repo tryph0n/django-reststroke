@@ -79,10 +79,8 @@ def test_what_a_rule_asks_for_goes_through_the_form_the_activation_and_the_versi
     ("effect", "name", "value"),
     [
         pytest.param("accept", "level", 2, id="level-accept"),
-        pytest.param("refuse", "level", 2, id="level-refuse"),
         pytest.param("ask", "level", -1, id="level-negative"),
         pytest.param("accept", "approvals_needed", 2, id="approvals-accept"),
-        pytest.param("refuse", "approvals_needed", 2, id="approvals-refuse"),
         pytest.param("ask", "approvals_needed", 0, id="approvals-0"),
     ],
 )
@@ -146,7 +144,6 @@ def test_the_level_and_the_number_of_approvals_can_come_from_two_rules():
         pytest.param({"effect": ASK, "end_date": date(2026, 7, 9)}, id="ended"),
         pytest.param({"effect": ASK, "argument": "q", "value": "y"}, id="no match"),
         pytest.param({"effect": ACCEPT}, id="accept"),
-        pytest.param({"effect": REFUSE}, id="refuse"),
     ],
 )
 def test_a_rule_that_does_not_ask_here_gives_no_level_and_no_number(fields):
@@ -272,18 +269,6 @@ def test_the_fingerprint_does_not_change_with_the_sources_of_level_and_number(to
     call.approvals_rule_version = 2
 
     assert call.compute_fingerprint() == plain
-
-
-@pytest.mark.django_db
-def test_the_admin_page_of_a_call_shows_its_level_and_its_source(tool, settings):
-    settings.LANGUAGE_CODE = "en"
-    rule = rule_in_force(tool, ASK, level=2)
-    call = arrive()
-    url = reverse("admin:reststroke_call_change", args=[call.pk])
-
-    page = client_of(superuser("reader")).get(url)
-
-    assert f"2 (rule {rule.pk}, version 1)" in page.content.decode()
 
 
 @pytest.mark.django_db

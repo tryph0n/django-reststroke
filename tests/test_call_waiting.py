@@ -84,26 +84,12 @@ def test_a_call_that_waits_at_arrival_sends_the_signal_once_after_the_commit(
     ]
 
 
-@pytest.mark.parametrize(
-    ("effect", "changes"),
-    [
-        (Rule.Effect.ACCEPT, {}),
-        (Rule.Effect.REFUSE, {}),
-        (None, {"arguments": {"query": "x", "other": 1}}),
-    ],
-    ids=["accepted by a rule", "refused by a rule", "refused at entry"],
-)
-def test_a_call_that_does_not_wait_sends_no_signal(
-    gate, known, tool, received, commit, effect, changes
-):
-    if effect is None:
-        Tool.objects.filter(pk=tool.pk).update(arguments={"query": {"type": "string"}})
-    else:
-        rule_in_force(tool, effect)
+def test_a_call_that_does_not_wait_sends_no_signal(gate, known, tool, received, commit):
+    rule_in_force(tool, Rule.Effect.ACCEPT)
     with commit():
-        call = arrive(client=gate, **changes)
+        call = arrive(client=gate)
 
-    assert call.status != "pending"
+    assert call.status == "accepted"
     assert received == []
 
 

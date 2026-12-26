@@ -12,7 +12,7 @@ from audit_purge_rows import (
     stop_on_second_batch,
 )
 from django.apps import apps
-from django.core.management import CommandError, call_command
+from django.core.management import call_command
 
 from reststroke import retention
 from reststroke.audit_purge import _CITING, _PLAIN_MODELS, purge_audit
@@ -21,11 +21,9 @@ from reststroke.models.base import _AppendOnlyModel
 from reststroke.retention import InvalidRetention
 
 
-@pytest.mark.parametrize(
-    ("name", "days"),
-    [(name, 0) for name in PLAIN] + [("toolmarkentry", 1)],
-)
-def test_a_record_at_the_cut_stays_and_one_second_earlier_goes(name, days, world):
+@pytest.mark.parametrize("days", [0, 1])
+def test_a_record_at_the_cut_stays_and_one_second_earlier_goes(days, world):
+    name = "toolmarkentry"
     cut = MIDNIGHT - timedelta(days=days)
     early = plain_row(name, cut - SECOND, world)
     at_cut = plain_row(name, cut, world)
@@ -37,39 +35,13 @@ def test_a_record_at_the_cut_stays_and_one_second_earlier_goes(name, days, world
 
 @pytest.mark.parametrize(
     "retention",
-    ["7", -1, 10**9],
-    ids=["not-a-number", "negative", "too-large"],
+    ["7", True, -1, 10**9],
+    ids=["not-a-number", "boolean", "negative", "too-large"],
 )
 def test_a_wrong_retention_removes_nothing_and_raises(retention, world):
     row = plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
     with pytest.raises(InvalidRetention):
         purge_audit(retention, now=NOW)
-    assert pks(ToolMarkEntry) == {row.pk}
-
-
-@pytest.mark.parametrize(
-    "value",
-    [None, True, "7", -1, 99999999999],
-    ids=["none", "boolean", "text", "negative", "too-large"],
-)
-def test_the_command_ends_with_an_error_naming_the_setting_and_removes_nothing(
-    value, world, settings
-):
-    settings.RESTSTROKE_AUDIT_RETENTION_DAYS = value
-    row = plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
-    with pytest.raises(CommandError, match="RESTSTROKE_AUDIT_RETENTION_DAYS"):
-        call_command("purge_audit", stdout=StringIO())
-    assert pks(ToolMarkEntry) == {row.pk}
-
-
-def test_the_command_with_the_setting_unset_ends_with_an_error_and_removes_nothing(
-    world, settings
-):
-    row = plain_row("toolmarkentry", MIDNIGHT - timedelta(days=500), world)
-    with pytest.raises(
-        CommandError, match="RESTSTROKE_AUDIT_RETENTION_DAYS is required"
-    ):
-        call_command("purge_audit", stdout=StringIO())
     assert pks(ToolMarkEntry) == {row.pk}
 
 

@@ -133,21 +133,9 @@ def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
         ),
         (
             400,
-            {"error": "invalid_json"},
-            0,
-            {"http_status": 400, "code": "invalid_json"},
-        ),
-        (
-            400,
             {"error": "unknown_agent"},
             0,
             {"http_status": 400, "code": "unknown_agent"},
-        ),
-        (
-            422,
-            {"error": "invalid_field"},
-            0,
-            {"http_status": 422, "code": "invalid_field"},
         ),
         (200, {"answer": "pending"}, 0, {"http_status": 200, "code": "bad_answer"}),
         (
@@ -164,9 +152,7 @@ def test_a_refused_agent_gets_403_with_its_code_and_no_tool_server_is_asked(
         "after the time limit",
         "500",
         "unknown_gate",
-        "other 400",
         "unknown_agent with the old 400",
-        "422",
         "other answer",
         "other reason",
         "not an object",

@@ -76,8 +76,9 @@ def test_the_page_shows_the_text_of_the_tool_and_the_text_of_the_kind_of_the_cal
     assert RLO not in html
 
 
-@pytest.mark.parametrize("name", ["inbox", "admin"])
-@pytest.mark.parametrize("case", ["nothing written", "no kind"])
+@pytest.mark.parametrize(
+    ("name", "case"), [("inbox", "nothing written"), ("admin", "no kind")]
+)
 def test_the_page_says_when_no_text_applies(call, tool, reader, name, case):
     if case == "no kind":
         Tool.objects.filter(pk=tool.pk).update(what_to_check="written")

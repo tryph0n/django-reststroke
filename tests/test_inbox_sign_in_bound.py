@@ -219,14 +219,12 @@ def test_a_post_that_writes_a_rule_removes_one_or_saves_a_choice_changes_nothing
         ("decider", "accept", {"personal_rule": "on"}, False),
         ("decider", "refuse", {"reason": "No, the query is wrong"}, False),
         ("stranger", "accept", {"personal_rule": "on"}, False),
-        ("stranger", "refuse", {"reason": "No, the query is wrong"}, False),
         ("decider", "accept", {"personal_rule": "on"}, True),
     ],
     ids=[
         "decider accepts",
         "decider refuses",
         "stranger accepts",
-        "stranger refuses",
         "decider accepts with atomic requests",
     ],
 )

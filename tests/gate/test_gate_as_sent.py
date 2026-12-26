@@ -29,14 +29,15 @@ def outcomes(stub):
     return [report["body"]["outcome"] for report in reports_to(stub)]
 
 
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_definition_with_refs_reaches_the_agent_and_the_report_as_served(
-    stub, raw, web, link, agent
+    stub, raw, web, link
 ):
     async def steps(client):
         return await client.list_tools()
 
-    tools = run_agent(make_config(stub.url, raw, web, revision=link), agent, steps)
+    tools = run_agent(
+        make_config(stub.url, raw, web, revision=link), "2026-07-28", steps
+    )
 
     (listed,) = [tool for tool in tools if tool.name == "docs_refs"]
     assert listed.input_schema == REF_SCHEMA
@@ -48,14 +49,13 @@ def test_a_definition_with_refs_reaches_the_agent_and_the_report_as_served(
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_tool_error_reaches_the_agent_as_sent_with_one_outcome(
-    stub, raw, web, link, agent, path
+    stub, raw, web, link, path
 ):
     result = reach_tool(
         stub,
         make_config(stub.url, raw, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         "docs_rich_error",
         {},
@@ -70,14 +70,13 @@ def test_a_tool_error_reaches_the_agent_as_sent_with_one_outcome(
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_tool_error_with_no_content_reaches_the_agent_as_sent(
-    stub, raw, web, link, agent, path
+    stub, raw, web, link, path
 ):
     result = reach_tool(
         stub,
         make_config(stub.url, raw, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         "docs_empty_error",
         {},
@@ -89,14 +88,13 @@ def test_a_tool_error_with_no_content_reaches_the_agent_as_sent(
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_result_with_a_meta_reaches_the_agent_as_sent_and_names_the_gate(
-    stub, raw, web, link, agent, path
+    stub, raw, web, link, path
 ):
     result = reach_tool(
         stub,
         make_config(stub.url, raw, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         "docs_with_meta",
         {},

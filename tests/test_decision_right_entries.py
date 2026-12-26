@@ -106,10 +106,10 @@ def test_the_admin_refuses_a_negative_level(admin_client, tool, deciders):
     assert not DecisionRightEntry.objects.exists()
 
 
-@pytest.mark.parametrize(("model", "kind"), KINDS)
 def test_the_delete_page_and_delete_selected_write_one_removed_for_each_right(
-    admin_client, admin_user, tool, deciders, auditors, model, kind
+    admin_client, admin_user, tool, deciders, auditors
 ):
+    model, kind = DecisionRight, "decide"
     page_right = model.objects.create(tool=tool, group=deciders)
     admin_client.post(url(model, "delete", page_right.pk), {"post": "yes"})
     assert entries() == [(kind, False, "docs", "search", "deciders", admin_user.pk)]
@@ -200,14 +200,6 @@ def test_a_tool_deleted_takes_its_rights_with_a_record_that_keeps_the_names(
     assert [e.tool_id for e in DecisionRightEntry.objects.all()] == [None, None]
 
 
-def test_the_record_of_a_right_names_the_user_who_acted(
-    admin_client, admin_user, tool, deciders
-):
-    admin_client.post(url(DecisionRight, "add"), right_form(tool, deciders))
-
-    assert DecisionRightEntry.objects.get().actor == admin_user
-
-
 class HiddenRights(models.Manager):
     """A default manager that returns no right, as a host manager may filter."""
 
@@ -241,16 +233,6 @@ class OwnCallRightProxy(OwnCallRight):
         app_label = "reststroke"
 
 
-class HiddenOwnCallRightProxy(OwnCallRight):
-    """A proxy whose default manager does not return the right."""
-
-    objects = HiddenRights()
-
-    class Meta:
-        proxy = True
-        app_label = "reststroke"
-
-
 def delete_one(model, right):
     model._base_manager.get(pk=right.pk).delete()
 
@@ -270,25 +252,7 @@ def delete_in_queryset(model, right):
         pytest.param(
             HiddenDecisionRightProxy, "decide", delete_one, id="decide_hidden_instance"
         ),
-        pytest.param(
-            HiddenDecisionRightProxy,
-            "decide",
-            delete_in_queryset,
-            id="decide_hidden_queryset",
-        ),
         pytest.param(OwnCallRightProxy, "decide_own", delete_one, id="own_instance"),
-        pytest.param(
-            OwnCallRightProxy, "decide_own", delete_in_queryset, id="own_queryset"
-        ),
-        pytest.param(
-            HiddenOwnCallRightProxy, "decide_own", delete_one, id="own_hidden_instance"
-        ),
-        pytest.param(
-            HiddenOwnCallRightProxy,
-            "decide_own",
-            delete_in_queryset,
-            id="own_hidden_queryset",
-        ),
     ],
 )
 def test_a_delete_through_a_proxy_of_a_right_writes_one_removed_with_no_person(

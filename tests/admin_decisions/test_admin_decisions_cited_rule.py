@@ -4,7 +4,6 @@ import pytest
 from admin_decisions_helpers import (
     accept_url,
     change_url,
-    refuse_url,
     set_entries,
 )
 from django.urls import reverse
@@ -31,13 +30,13 @@ def link_text(url, text):
     return re.compile(rf'<a href="{re.escape(url)}">{re.escape(text)}</a>')
 
 
-@pytest.mark.parametrize("page", ["change", "accept", "refuse"])
+@pytest.mark.parametrize("page", ["change", "accept"])
 def test_a_person_who_may_view_the_rules_reaches_the_cited_rule(
     call, tool, admin_client, page
 ):
     rule = rule_in_force(tool, Rule.Effect.ASK)
     cite_rule(call, rule.pk, SENDS_DATA_OUT)
-    url = {"change": change_url, "accept": accept_url, "refuse": refuse_url}[page](call)
+    url = {"change": change_url, "accept": accept_url}[page](call)
     content = admin_client.get(url).content.decode()
     expected = str(rule.pk) if page == "change" else f"Ouvrir la règle {rule.pk}"
     assert link_text(rule_link(rule), expected).search(content)

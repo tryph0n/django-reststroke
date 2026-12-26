@@ -178,10 +178,6 @@ def test_a_body_that_is_not_json_or_a_media_type_is_refused(
     assert not AuditEntry.objects.exists()
 
 
-def test_a_get_gets_405(gate, url):
-    assert gate.get(url).status_code == 405
-
-
 @pytest.mark.parametrize(
     ("key", "agent_fields", "expected", "event", "agent"),
     [

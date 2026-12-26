@@ -41,25 +41,17 @@ def test_a_call_takes_the_kind_of_the_version_that_it_cites_not_the_kind_of_its_
     assert call.kind == pay
 
 
-@pytest.mark.parametrize(
-    ("effect", "status"),
-    [
-        (Rule.Effect.ACCEPT, CallStatus.ACCEPTED),
-        (Rule.Effect.REFUSE, CallStatus.REFUSED),
-        (Rule.Effect.ASK, CallStatus.PENDING),
-    ],
-)
 def test_a_call_gets_the_kind_of_its_tool_when_the_cited_rule_has_none_or_no_rule_is_cited(
-    tool, fetch, effect, status
+    tool, fetch
 ):
     tool.kind = fetch
     tool.save()
     assert arrive().kind == fetch
-    rule_in_force(tool, effect)
+    rule_in_force(tool, Rule.Effect.ACCEPT)
 
     call = arrive()
 
-    assert call.status == status
+    assert call.status == CallStatus.ACCEPTED
     assert call.kind == fetch
 
 

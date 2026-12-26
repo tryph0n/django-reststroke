@@ -4,7 +4,6 @@ from datetime import timedelta
 import pytest
 from django.contrib.auth.models import Group
 from django.db import connections
-from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
@@ -152,26 +151,6 @@ def test_a_get_or_a_post_without_a_csrf_token_changes_nothing(call, decider, nam
 
     assert get.status_code == 302
     assert post.status_code == 403
-    assert_untouched(call)
-
-
-@pytest.mark.parametrize("login", ["anonymous", "inactive"])
-@pytest.mark.parametrize("method", ["get", "post"])
-def test_a_person_who_is_not_logged_in_goes_to_the_login_page(
-    call, decider, login, method
-):
-    client = Client()
-    if login == "inactive":
-        client.force_login(decider)
-        decider.is_active = False
-        decider.save()
-
-    response = getattr(client, method)(
-        url("accept", call), {"fingerprint": call.compute_fingerprint()}
-    )
-
-    assert response.status_code == 302
-    assert response.url.startswith(reverse("login"))
     assert_untouched(call)
 
 

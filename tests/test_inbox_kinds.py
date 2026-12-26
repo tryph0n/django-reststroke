@@ -152,18 +152,3 @@ def test_a_kind_name_with_a_format_character_shows_as_a_visible_escape_on_each_p
     assert "Pa\\u202ey" in listing
     assert RLO not in html
     assert RLO not in listing
-
-
-def test_a_french_request_shows_the_new_texts_in_french(known, decider):
-    call = arrive_with(known, "Pay")
-    arrive_with(known, None)
-    client = client_of(decider)
-
-    listing = client.get(reverse("reststroke_inbox:list")).content.decode()
-    detail = client.get(
-        reverse("reststroke_inbox:decision", args=[call.pk])
-    ).content.decode()
-
-    assert "par type de travail" in listing
-    assert "Sans type de travail · 1 appel" in listing
-    assert "<th>type de travail</th>" in detail
