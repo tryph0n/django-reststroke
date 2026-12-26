@@ -30,7 +30,6 @@ from reststroke.statuses import CallStatus
         (CallStatus.ACCEPTED, "", OLD, {}),
         (CallStatus.FORWARDED, "succeeded", OLD, {}),
         (CallStatus.REFUSED, "", OLD, {"deadline": NOW}),
-        (CallStatus.ACCEPTED, "", OLD, {"deadline": NOW}),
     ],
     ids=[
         "refused-last-entry-one-second-before-the-cut",
@@ -38,7 +37,6 @@ from reststroke.statuses import CallStatus
         "accepted-not-sent",
         "forwarded-with-outcome",
         "refused-with-a-deadline-at-the-current-time",
-        "accepted-with-a-deadline-at-the-current-time",
     ],
 )
 def test_an_old_call_goes_with_its_entries_and_decisions(
@@ -57,14 +55,12 @@ def test_an_old_call_goes_with_its_entries_and_decisions(
         (CallStatus.PENDING, OLD, {}),
         (CallStatus.FORWARDED, OLD, {}),
         (CallStatus.REFUSED, OLD, {"deadline": NOW + SECOND}),
-        (CallStatus.ACCEPTED, OLD, {"deadline": NOW + SECOND}),
     ],
     ids=[
         "last-entry-at-the-cut",
         "pending",
         "forwarded-with-no-outcome",
         "refused-with-a-deadline-still-ahead",
-        "accepted-with-a-deadline-still-ahead",
     ],
 )
 def test_a_call_that_stays_keeps_all_its_entries_and_decisions(

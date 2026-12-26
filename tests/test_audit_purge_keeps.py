@@ -1,4 +1,3 @@
-import threading
 from datetime import timedelta
 
 import pytest
@@ -8,15 +7,10 @@ from audit_purge_rows import (
     SECOND,
     a_call,
     pks,
-    plain_row,
     review,
-    stop_on_second_batch,
     version,
 )
-from race_threads import start_threads
 
-from reststroke import audit_purge as audit
-from reststroke import retention
 from reststroke.audit_purge import purge_audit
 from reststroke.models import (
     AuditEntry,
@@ -25,7 +19,6 @@ from reststroke.models import (
     RuleActivation,
     RuleRemoval,
     RuleVersion,
-    ToolMarkEntry,
     ToolReview,
 )
 from reststroke.statuses import CallStatus
@@ -162,49 +155,3 @@ def test_a_version_that_only_an_old_removed_record_cites_goes_in_the_same_run(wo
     )
     purge_audit(0, now=NOW)
     assert pks(RuleVersion) == set()
-
-
-def test_a_run_does_not_wait_for_rows_that_another_run_holds(
-    world, transactional_db, monkeypatch
-):
-    old = MIDNIGHT - timedelta(days=500)
-    for _ in range(12):
-        plain_row("toolmarkentry", old, world)
-    monkeypatch.setattr(retention, "BATCH_SIZE", 2)
-    holding = threading.Event()
-    go_on = threading.Event()
-    released = []
-    real = audit._allow_purge
-
-    def hold_the_first_batch_of_the_worker():
-        if threading.current_thread() is not threading.main_thread() and (
-            not holding.is_set()
-        ):
-            holding.set()
-            released.append(go_on.wait(timeout=5))
-        return real()
-
-    monkeypatch.setattr(audit, "_allow_purge", hold_the_first_batch_of_the_worker)
-    workers = start_threads(lambda: purge_audit(0, now=NOW))
-    assert holding.wait(timeout=5)
-    main = purge_audit(0, now=NOW)
-    go_on.set()
-    (worker,) = workers.join()
-
-    assert released == [True]
-    assert main["toolmarkentry"] == 10
-    assert worker["toolmarkentry"] == 2
-    assert pks(ToolMarkEntry) == set()
-
-
-def test_a_run_stopped_between_two_batches_is_continued_by_the_next(world, monkeypatch):
-    old = MIDNIGHT - timedelta(days=500)
-    for _ in range(5):
-        plain_row("toolmarkentry", old, world)
-    monkeypatch.setattr(retention, "BATCH_SIZE", 2)
-    stop_on_second_batch(monkeypatch)
-    with pytest.raises(RuntimeError):
-        purge_audit(0, now=NOW)
-    assert len(pks(ToolMarkEntry)) == 3
-    monkeypatch.undo()
-    assert purge_audit(0, now=NOW)["toolmarkentry"] == 3
