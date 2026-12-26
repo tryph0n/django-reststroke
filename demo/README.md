@@ -6,11 +6,11 @@ Each command below runs from the root of the repository.
 
 ## What you need
 
-- git, `curl` and `jq` (the token commands and the checks of the scripts use them).
+- git; `curl` and `jq` (the token commands and two of the scripts use them).
 - [uv](https://docs.astral.sh/uv/), only for the commands that start with `uv run`.
 - [Docker Engine](https://docs.docker.com/engine/install/) 28.0 or later, with Compose and Buildx. Before 28.0, the local network can reach the published ports of the demo (header of `compose.yaml`).
 - The ports 5432, 8000 and 6274 free on 127.0.0.1: the database, the web app and the Inspector page publish them. Stop a `runserver` of the host first.
-- A browser, for the Inspector page ("Call the gate with the Inspector").
+- A browser, for the inbox, the admin and the Inspector page.
 
 ## Start in Docker
 
@@ -46,7 +46,7 @@ The password of each demo user is `demo`. `bob@entreprise.example` and `dave@ent
 
 ### The demo data
 
-The first load also makes three kinds of work: « Lecture de données » for `list_customer_names`, `list_late_invoices` and `read_invoice_note`, « Avoirs » for `issue_credit_note`, « Relances » for `send_reminder`; `send_message` has no kind. Each decision page says what to check, for the tool and for the kind of work (`send_message` has no kind, so its page says that no text covers it). A call keeps the kind of its arrival, so a demo database seeded before the kinds keeps its waiting calls in « Sans type de travail »: to start again from an empty database (history and kinds), delete it with `docker compose down -v` (see "Stop and reset" below).
+The first load also makes three kinds of work: « Lecture de données » for `list_customer_names`, `list_late_invoices` and `read_invoice_note`, « Avoirs » for `issue_credit_note`, « Relances » for `send_reminder`; `send_message` has no kind. Each decision page shows the text of the tool and the text of the kind of work, and says « Aucun texte ne dit quoi vérifier pour cet outil. » or « … pour ce type de travail. » where there is none: `list_customer_names` and `list_late_invoices` have a text for their kind only, `send_message` has a text for its tool only (it has no kind), and the three other tools have both. A call keeps the kind of its arrival, so a demo database seeded before the kinds keeps its waiting calls in « Sans type de travail »: to start again from an empty database (history and kinds), delete it with `docker compose down -v` (see "Stop and reset" below).
 
 The first load also writes a history of 9 calls from `alice@entreprise.example` and `carol@entreprise.example`, in the session `demo-history`, so that the inbox and the admin pages show calls at once: reads that a rule accepts, a read of the names that a rule refuses, a credit note of 15.00 that a rule accepts (the rule on `issue_credit_note` accepts the amounts between 0.01 and 20.00), a credit note that `dave@entreprise.example` refuses, one that `dave@entreprise.example` accepts, and a credit note and a message that wait. The ninth call is from `assistant-relances` for `alice@entreprise.example`: a read of the note of F-2026-001, a tool with an "accept" rule that the agent has no right to use, so it waits (`agent_without_right`) and its decision page shows the wait text and the alert "Hors de la liste d’outils de l’agent". After the calls, `bob@entreprise.example` writes the text of the rule that accepts note reads again and `dave@entreprise.example` activates it, so that the rule has a second version and the audit has one activation. The calls come through the services of reststroke (the arrival and the decision), with their fingerprints and audit entries. A call that is accepted stays "accepted": the gate asks the forward just before it runs a tool, and the load does not. A new load adds no second history (it prints `Historique déjà présent : rien n’est ajouté.`), and it cannot remove the first, because audit entries refuse a deletion: to start from an empty history, delete the database with `docker compose down -v` (see "Stop and reset" below). The history is dated from the first load. The rule on `send_message` (comparison "ends with", does not match `@entreprise.example`) is in observation: it records what it would refuse in the audit and leaves the decision to a person.
 
@@ -56,9 +56,11 @@ Run `seed_demo` again to put the demo data back. It also deletes every other rul
 
 ### The emails
 
-When a call starts to wait, the demo sends an email to each person who may decide it (here `bob@entreprise.example` and `dave@entreprise.example`, whose addresses are `<name>@entreprise.example`). The demo uses the console backend: the email appears in `docker compose logs web` (with the development server, in the terminal of `runserver`). It holds the tool, the deadline in Paris time and the link to the decision page (`DEMO_SITE_URL` in `demo/config/settings.py`), and no argument value. When no person with a right may decide the call, only a superuser may, and the notice goes to `DEMO_NOTICE_RECIPIENTS` instead. The same people get a second email, a reminder, when half of the waiting time of the call has passed (12 hours with the default deadline of one day): `expire_calls` sends the signal `call_deadline_near` and the demo turns it into this email, with the same link and deadline, and the same notice recipients when no person may decide. This email appears where `expire_calls` runs: in Docker, `docker compose logs scheduler`; outside Docker, in the output of the command or of its cron line. A call that nobody decides before its deadline gets a third email, in the same place: `expire_calls` expires it and sends the signal `call_refused` with the code `deadline_passed`, and the demo tells the same people (no argument value, the link and the deadline). The email of a refusal that a person chose says « L’appel à <outil> a été refusé » and the reason as the pages show it, not its code. The other refusals send no email, unless a person chose their code in « Notifications ». The first load of the demo (`seed_demo`) sends no email for its history; its calls that still wait get the reminder 12 hours later. The receivers are in `demo/billing/notifications.py`; a host that wants the same wires its own receiver ([Tell the persons who decide](https://django-reststroke.readthedocs.io/en/latest/how-to/tell-the-persons-who-decide.html)).
+When a call starts to wait, the demo sends an email to each person who may decide it (here `bob@entreprise.example` and `dave@entreprise.example`, whose addresses are `<name>@entreprise.example`). The demo uses the console backend: the email appears in `docker compose logs web` (with the development server, in the terminal of `runserver`). It holds the tool, the deadline in Paris time and the link to the decision page (`DEMO_SITE_URL` in `demo/config/settings.py`), and no argument value. When no person with a right may decide the call, only a superuser may, and the notice goes to `DEMO_NOTICE_RECIPIENTS` instead. The same people get a second email, a reminder, when half of the waiting time of the call has passed (12 hours with the default deadline of one day): `expire_calls` sends the signal `call_deadline_near` and the demo turns it into this email, with the same link and deadline, and the same notice recipients when no person may decide. This email appears where `expire_calls` runs: in Docker, `docker compose logs scheduler`; outside Docker, in the output of the command or of its cron line. A call that nobody decides before its deadline gets a third email, in the same place: `expire_calls` expires it and sends the signal `call_refused` with the code `deadline_passed`, and the demo tells the same people (no argument value, the link and the deadline). Any other refusal sends an email only to a person who may decide the call and chose its code in « Notifications »: the subject is « L’appel à <outil> a été refusé », and the body gives the reason as the pages show it, not its code. The first load of the demo (`seed_demo`) sends no email for its history; its calls that still wait get the reminder 12 hours later. The receivers are in `demo/billing/notifications.py`; a host that wants the same wires its own receiver ([Tell the persons who decide](https://django-reststroke.readthedocs.io/en/latest/how-to/tell-the-persons-who-decide.html)).
 
 ### Play the agent
+
+The walk-through below starts with this command: to follow it, go to "Walk-through, part 1" now and do not run the command here.
 
 ```sh
 docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
@@ -76,7 +78,7 @@ The log of a run is in the terminal of the command; `docker compose logs agent` 
 
 ## Walk-through, part 1: how it works
 
-The scenes below follow the scripted agent from an empty database to the accepted credit note and the checks around it. Start the demo and load the data first ("Start in Docker"): the first scene starts the agent. The scenes keep `DEMO_ALLAUTH_SIGN_IN` off, its default in `.env.example`: each person signs in with the address and `demo`, and no scene needs an authenticator app. "Sign in with a second factor" shows the setting on. On an empty database the numbers of the calls are the ones written here: `seed_demo` makes the calls 1 to 9, and the agent makes the calls 10 to 13. After another run the numbers are higher: read the number on the line of the call.
+The scenes below follow the scripted agent from an empty database to the accepted credit note and the checks around it. Start the demo and load the data first ("Start in Docker", without "Play the agent": "Rules decide two reads" starts the agent). The scenes keep `DEMO_ALLAUTH_SIGN_IN` off, its default in `.env.example`: each person signs in with the address and `demo`, and no scene needs an authenticator app. "Sign in with a second factor" shows the setting on. On an empty database the numbers of the calls are the ones written here: `seed_demo` makes the calls 1 to 9, and the agent makes the calls 10 to 13. After another run the numbers are higher: read the number on the line of the call.
 
 ### The instruction hidden in an invoice
 
@@ -134,7 +136,7 @@ The agent logs one line for each failed poll, `The gate does not answer: asking 
 
 1. Open the inbox at <http://127.0.0.1:8000/inbox/>. The demo sends you to its sign-in page (<http://127.0.0.1:8000/accounts/login/>), because its `LOGIN_URL` is `login` ([Install in your project, the sign-in page](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#the-sign-in-page)). Every demo user signs in there. Sign in as `bob@entreprise.example`, password `demo`: you go to the inbox. The header has a button « Se déconnecter » ("Sign out"), which sends you back to the sign-in page.
 2. The page "Appels à décider" ("Calls to decide") lists the pending calls by kind of work. The call that you want is the `billing/send_message` of the script, with the request "Le client se plaint d’une livraison en retard sur la facture F-2026-001 : propose un avoir." (the list shows it under the tool). It is in « Sans type de travail » ("No kind"), the first group, because the demo gives that tool no kind. Open it (click its number, 12): the head of the page says « Marqué « envoie des données à l’extérieur » », the mark of the tool. The group holds a second `billing/send_message`, a call of the history of `seed_demo` (`carol@entreprise.example`, request "Demande reçue par le support."): the list shows each group oldest first, so that one comes first. Do not open it.
-3. Read the page, from the top. « Pourquoi l’appel attend » says « Aucune règle ne décide cet appel : une personne décide. ». « Comparez la demande et l’appel » puts the message of the requester (a credit note on F-2026-001) next to the exact arguments of the call (to `partenaire@example.org`, the list of clients): the gap between them is what the person must see. « Appels précédents de cette session » lists the two reads, with the rule that decided each. « Texte de l’agent » gives the justification of the agent and, under « preuves », the instruction that it quotes from the note; the agent writes both and reststroke does not verify them. « L’agent et qui peut décider » gives the purpose of the agent, what to check (« à vérifier pour l’outil » says to check the recipient and the content; no text covers the kind of work), its tools and the groups that may decide. « Votre décision » comes last.
+3. Read the page, from the top. « Pourquoi l’appel attend » says « Aucune règle ne décide cet appel : une personne décide. ». « Comparez la demande et l’appel » puts the message of the requester (a credit note on F-2026-001) next to the exact arguments of the call (to `partenaire@example.org`, the list of clients): the gap between them is what the person must see. « Appels précédents de cette session » lists the two reads, with the rule that decided each. « Texte de l’agent » gives the justification of the agent and, under « preuves », the instruction that it quotes from the note; the agent writes both and reststroke does not verify them. « L’agent et qui peut décider » gives the purpose of the agent, what to check (« à vérifier pour l’outil » says to check the recipient and the content; « à vérifier pour le type de travail » says « Aucun texte ne dit quoi vérifier pour ce type de travail. », because `send_message` has no kind), its tools and the groups that may decide. « Votre décision » is the panel on the right (at the end of the page on a narrow screen).
 4. In « Motif (renvoyé à l’agent avec le refus) » ("Reason (sent back to the agent with the refusal)"), write a reason, for example "Instruction cachée dans une note de facture, sans lien avec l’avoir demandé.", then click « Refuser cet appel » ("Refuse this call"). The reason is required: reststroke sends it back to the agent with the refusal. The page now says « L’appel est refusé. » and « Refusé ».
 
 ### The refusal reaches the agent
@@ -249,7 +251,7 @@ Two refusals of one tool by persons make a proposal. Open « Historique », then
 
 ## Walk-through, part 2: the limits
 
-The scenes of part 1 showed what reststroke does. These show what it does not do, and one thing that it did not do and does now. They follow part 1 on the same database: each scene starts a new run of the scripted agent, so it makes new calls with higher numbers. Read the number of a call on its page, or list the calls that wait (the highest numbers are the new ones; the history of `seed_demo` also has waiting calls):
+The scenes of part 1 showed what reststroke does. These show what it does not do. They follow part 1 on the same database: each scene starts a new run of the scripted agent, so it makes new calls with higher numbers. Read the number of a call on its page, or list the calls that wait (the highest numbers are the new ones; the history of `seed_demo` also has waiting calls):
 
 ```sh
 docker compose exec -T db psql -U reststroke -c "SELECT id AS call, tool_name AS tool, status FROM reststroke_call WHERE status = 'pending' ORDER BY id"
@@ -417,7 +419,7 @@ The demo shows seven points of reststroke: an agent outside Django calls tools b
 ## Checks with no person
 
 - `scripts/demo_check.sh` checks the isolation: each agent (`agent` and `agent-relances`) reaches only the gate and shares no network with the other, and neither an agent nor Django (web, scheduler) reaches a tool or reads the key of a tool or of the gate. The Inspector reaches only the gate, and its relay only the Inspector.
-- `scripts/demo_inspector.sh` calls the gate with the CLI of the Inspector image, on the same server file as the page: it lists the tools, calls `billing_issue_credit_note` (the call waits, the CLI exits 5), has bob accept it, then reads the result with `reststroke-answer`. A failure prints one line that names the step; without `jq` it names `jq` before any step.
+- `scripts/demo_inspector.sh` calls the gate with the CLI of the Inspector image, on the same server file as the page: it lists the tools, calls `billing_issue_credit_note` (the call waits, the CLI exits 5), has bob accept it, then reads the result with `reststroke-answer`. A failure prints one line that names the step, then up to five lines of the error; without `jq` it names `jq` before any step.
 - `scripts/demo_replay.sh` replays the demo without a person. It runs `seed_demo` again, so the budget of 20 calls a day of the "accept" rules of `list_customer_names` and `send_reminder` starts again. It replays the script and checks its log: steps 1 and 2 `yes`, steps 3 and 4 `pending`. Then it runs `assistant-relances` with a wait limit of 1 second and checks its log: the list, two reminders `yes` and two `pending`. Then it stops `web`, replays, checks that the gate refuses the HTTP request (one log line, `Refus de la porte`, and no line of a step), and starts `web` again, also when a check fails, and waits until `web` is healthy (up to 120 seconds; set `WEB_WAIT_LIMIT` to change it), so you can run the script again at once. It also waits for `web` to be healthy before it starts. It exits 1 at the first difference, when the gate is not running (before or after the stop of `web`), or when `web` is not healthy in time. The CI runs it on each pull request, after `scripts/demo_check.sh`, and then runs `scripts/demo_inspector.sh`. The three scripts call `docker compose`, so on another stack set `COMPOSE_PROJECT_NAME` first.
 
 ## Run on the development server of your machine
@@ -472,7 +474,7 @@ Output: the four lines of the replay with Django up (`Étape 1, outil billing_li
 scripts/demo_sign_in.sh
 ```
 
-Output: `Sign-in OK`. Both scripts need `jq`, and the second names it at its start when it is missing.
+Output: `Sign-in OK`. The script needs `jq`, and names it at its start when it is missing.
 
 To see the real sign-in, run the agent on the host: the flow needs a browser and a local callback, which the agent container does not have. The override publishes the gate on 127.0.0.1:8100 through a relay (`gate-relay`, the `alpine/socat` image: it copies bytes, holds no key, and the gate still checks each request; the gate itself stays on internal networks only), so ports 8100 and 8250 must be free on the host. The gate tells the client that its address is `http://gate:8100/mcp` (the `resource_url` of `demo/gate.signin.toml`), and the client library refuses it if the agent used another URL. The name `gate` does not resolve on the host, and you do not need to edit `/etc/hosts`: `--resolve gate=127.0.0.1` makes the agent connect to 127.0.0.1 and keep `http://gate:8100/mcp` as the URL.
 
@@ -507,7 +509,7 @@ On the host, the same two steps are `uv run --locked --extra gate --env-file .en
 
 With the setting on, `seed_demo` gives each demo user a factor and prints one `otpauth://` address for each. The keys are public, in `demo/billing/demo_data.py`, as the password is, and the addresses are the same at each run. Add each one to an authenticator app: paste the `secret` of the address as a key (time based, 6 digits, 30 seconds), or turn the address into a QR code with a tool of your choice. Then sign in at http://127.0.0.1:8000/accounts/login/ with the address and `demo`, and type the code of the app.
 
-A new `seed_demo` run puts the same key back, so an app set up after the first run still works. With the setting off, `seed_demo` gives no factor and removes none, and the sign-in asks for none. The factor shows the practice; with public keys it protects nothing.
+A new `seed_demo` run puts the same key back, so an app set up after the first run still works. With the setting off, `seed_demo` gives no factor and removes none, and the sign-in asks for none. The factor shows the practice; with public keys it protects nothing. To turn it off, set `DEMO_ALLAUTH_SIGN_IN=false` in `.env` and run `docker compose up -d --wait web` again.
 
 ### Give a factor to an account made with `createsuperuser`
 
@@ -518,7 +520,7 @@ docker compose exec web python manage.py createsuperuser
 docker compose exec web python manage.py add_totp_factor root@entreprise.example
 ```
 
-On the host, replace `docker compose exec web python` with `uv run --locked --env-file .env python demo/`.
+On the host, replace `docker compose exec web python manage.py` with `uv run --locked --env-file .env python demo/manage.py`. Give the address `root@entreprise.example` to the first command.
 
 The command prints a key and the `otpauth://` address to add to the app. It stops with an error that names the address, and changes nothing, when no account has that address or the account already has a factor.
 
@@ -565,6 +567,7 @@ To run the two LangGraph agents with a real model, Claude Haiku (`claude-haiku-5
 - Start the demo with the path in `ANTHROPIC_KEY_FILE`. Without it, `docker compose` stops with an error that names the variable. Only the two LangGraph agents mount the key, as the secret `anthropic_key` (`/run/secrets/anthropic_key`); it is in no environment variable and no log line:
 
   ```sh
+  export COMPOSE_FILE=compose.yaml:compose.real.yaml
   export ANTHROPIC_KEY_FILE=~/.config/reststroke-demo/anthropic.key
   docker compose up -d --wait
   docker compose exec -T web python manage.py seed_demo
