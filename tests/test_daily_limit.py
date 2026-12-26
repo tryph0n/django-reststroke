@@ -272,17 +272,14 @@ def test_an_arrival_within_the_rights_does_not_deadlock_with_one_above_them(
 
 
 @override_settings(**{LIMIT: 1})
-@pytest.mark.parametrize("outcome", [Decision.Outcome.ACCEPTED])
-def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(
-    tool, outcome
-):
+def test_a_requester_who_gets_the_right_to_decide_later_cannot_decide_the_call(tool):
     alice = make_user("alice")
     call = arrive("alice")
     assert call.rights_class == Call.RightsClass.ABOVE
     group = allow_decisions(alice, tool)
 
     with pytest.raises(DecisionRefused) as refused:
-        decide(call, alice, outcome, fingerprint=call.fingerprint)
+        decide(call, alice, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
 
     assert refused.value.reason_code == OWN_CALL_ABOVE_RIGHTS
     call.refresh_from_db()

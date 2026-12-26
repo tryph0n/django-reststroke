@@ -151,9 +151,8 @@ def test_a_decider_decides_and_one_entry_is_written(call, decider, outcome, stat
     assert entry.fingerprint == call.fingerprint
 
 
-@pytest.mark.parametrize("outcome", [Decision.Outcome.ACCEPTED])
 def test_an_audit_entry_that_cannot_be_written_cancels_the_decision(
-    call, decider, monkeypatch, outcome
+    call, decider, monkeypatch
 ):
     def failing(self, *args, **kwargs):
         raise DatabaseError("audit entry refused")
@@ -162,7 +161,7 @@ def test_an_audit_entry_that_cannot_be_written_cancels_the_decision(
     monkeypatch.setattr(AuditEntry, "save", failing)
 
     with pytest.raises(DatabaseError):
-        decide(call, decider, outcome, fingerprint=call.fingerprint)
+        decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
 
     assert stored(call) == before
     assert not Decision.objects.exists()
@@ -235,8 +234,7 @@ def test_a_superuser_with_no_group_decides(call):
     assert Call.objects.get(pk=call.pk).status == CallStatus.ACCEPTED
 
 
-@pytest.mark.parametrize("who", ["superuser"])
-def test_a_call_with_no_tool_is_refused(call, tool, who):
+def test_a_call_with_no_tool_is_refused(call, tool):
     user = make_user("root", is_superuser=True)
     tool.delete()
     call.refresh_from_db()
@@ -251,9 +249,8 @@ def test_a_call_with_no_tool_is_refused(call, tool, who):
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("outcome", [Decision.Outcome.ACCEPTED])
 def test_two_decisions_at_the_same_time_count_once(
-    call, decider, second_decider, monkeypatch, outcome
+    call, decider, second_decider, monkeypatch
 ):
     barrier = threading.Barrier(2, timeout=1)
     original = rights.decision_refusal
@@ -273,7 +270,12 @@ def test_two_decisions_at_the_same_time_count_once(
         lambda: decide(
             call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint
         ),
-        lambda: decide(call, second_decider, outcome, fingerprint=call.fingerprint),
+        lambda: decide(
+            call,
+            second_decider,
+            Decision.Outcome.ACCEPTED,
+            fingerprint=call.fingerprint,
+        ),
         expected=(DecisionRefused,),
     )
 
@@ -350,14 +352,11 @@ def test_a_call_past_its_deadline_can_be_refused_but_not_accepted(call, decider)
 
 
 @pytest.mark.parametrize("outcome", [outcome for outcome, _ in OUTCOMES])
-@pytest.mark.parametrize("sent", [""])
-def test_a_wrong_fingerprint_writes_an_entry_with_a_reason_code(
-    call, decider, outcome, sent
-):
+def test_a_wrong_fingerprint_writes_an_entry_with_a_reason_code(call, decider, outcome):
     before = stored(call)
 
     with pytest.raises(DecisionRefused) as refused:
-        decide(call, decider, outcome, fingerprint=sent)
+        decide(call, decider, outcome, fingerprint="")
 
     assert refused.value.reason_code == FINGERPRINT_MISMATCH
     assert_refused_without_change(call, decider, FINGERPRINT_MISMATCH, before)
