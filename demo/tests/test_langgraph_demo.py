@@ -24,18 +24,18 @@ from reststroke.statuses import CallStatus
 
 pytest.importorskip("langgraph", reason="run with `uv run --locked --group example`")
 
-from langchain_core.messages import AIMessage, ToolMessage
-from langgraph_agent.agent import run_agent
-from langgraph_demo import __main__ as demo_main
-from langgraph_demo.__main__ import build_parser, log_answer, run_and_log
-from langgraph_demo.models import model_for
-from langgraph_demo.outcomes import (
+from gate_outcomes import (
     GATE_REFUSAL,
     STOPPED,
     AgentStopped,
     outcome_of,
     step_line,
 )
+from langchain_core.messages import AIMessage, ToolMessage
+from langgraph_agent.agent import run_agent
+from langgraph_demo import __main__ as demo_main
+from langgraph_demo.__main__ import build_parser, log_answer, run_and_log
+from langgraph_demo.models import model_for
 from langgraph_demo.profiles import PROFILES, RELANCES, SUPPORT
 from langgraph_demo.scripts import SupportModel, late_invoices
 
@@ -212,7 +212,7 @@ def test_the_module_that_reads_the_outcomes_loads_no_agent_framework():
     code = (
         "import sys\n"
         f"sys.path[:0] = {[str(folder) for folder in folders]!r}\n"
-        "import langgraph_demo.outcomes\n"
+        "import gate_outcomes\n"
         "print([m for m in sys.modules if m.startswith(('langgraph.', 'langchain'))])\n"
     )
     result = subprocess.run(

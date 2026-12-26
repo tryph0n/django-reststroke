@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import httpx2
 from fastmcp.client.auth import OAuth
 from fastmcp.client.transports import StreamableHttpTransport
-from langgraph_demo.outcomes import outcome_of, refusal_reason
+from gate_outcomes import outcome_of, refusal_reason
 from mcp.shared.exceptions import MCPError
 
 from reststroke.gate.agent_side import GateAnswer, GateConnection, is_lost, send_call

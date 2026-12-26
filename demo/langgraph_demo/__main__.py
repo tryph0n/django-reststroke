@@ -6,17 +6,17 @@ import os
 import secrets
 import sys
 
-from langgraph_agent.agent import run_agent
-from mcp.shared.exceptions import MCPError
-
-from langgraph_demo.models import explain_error, model_for
-from langgraph_demo.outcomes import (
+from gate_outcomes import (
     GATE_REFUSAL,
     STOPPED,
     AgentStopped,
     is_stop,
     step_line,
 )
+from langgraph_agent.agent import run_agent
+from mcp.shared.exceptions import MCPError
+
+from langgraph_demo.models import explain_error, model_for
 from langgraph_demo.profiles import PROFILES
 from langgraph_demo.providers import ModelUnavailable
 from reststroke.gate.agent_side import (
