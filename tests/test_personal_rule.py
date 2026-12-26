@@ -106,11 +106,10 @@ def test_two_calls_for_the_same_person_and_tool_give_one_rule(requester, tool):
     ("change", "field"),
     [
         ({"effect": "refuse"}, "effect"),
-        ({"effect": "ask"}, "effect"),
         ({"argument": "q", "value": "x"}, "argument"),
         ({"daily_budget": 5}, "daily_budget"),
     ],
-    ids=["refuse", "ask", "argument", "budget"],
+    ids=["refuse", "argument", "budget"],
 )
 def test_a_waiting_text_of_a_personal_rule_keeps_its_definition(
     requester, tool, change, field

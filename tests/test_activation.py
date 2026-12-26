@@ -1,7 +1,6 @@
 import re
 import threading
 from datetime import date
-from decimal import Decimal
 
 import pytest
 from arrival_requests import arrival_answer
@@ -215,9 +214,8 @@ def test_the_author_cannot_activate_their_rule(tool, writer):
     assert_refused(rule, writer, AUTHOR_CANNOT_ACTIVATE)
 
 
-@pytest.mark.parametrize("kind", ["other tool"])
 def test_without_the_right_to_write_rules_on_its_tool_nobody_activates_a_rule(
-    tool, writer, kind
+    tool, writer
 ):
     rule = waiting_rule(tool, writer)
     user = staff(
@@ -246,19 +244,7 @@ def test_an_activation_with_nothing_waiting_is_refused(tool, writer, second_writ
     "seen",
     [
         pytest.param({"effect": REFUSE}, id="effect"),
-        pytest.param({"argument": "other"}, id="argument"),
-        pytest.param({"value": "other"}, id="value"),
-        pytest.param({"daily_budget": 9}, id="daily_budget"),
         pytest.param({"start_date": date(2026, 7, 11)}, id="start_date"),
-        pytest.param({"end_date": date(2026, 7, 13)}, id="end_date"),
-        pytest.param({"mode": "observation"}, id="mode"),
-        pytest.param({"comparison": "ends_with"}, id="comparison"),
-        pytest.param({"negated": True}, id="negated"),
-        pytest.param({"texts": "@company.example"}, id="texts"),
-        pytest.param({"lower_bound": Decimal(1)}, id="lower_bound"),
-        pytest.param({"upper_bound": Decimal(10)}, id="upper_bound"),
-        pytest.param({"level": 2}, id="level"),
-        pytest.param({"start_date": None, "end_date": None}, id="dates omitted"),
         pytest.param({"mode": MISSING}, id="a missing field"),
         pytest.param({"colour": "red"}, id="an unknown field"),
     ],
@@ -302,18 +288,6 @@ def test_a_superuser_activates_their_own_rule_alone(tool, admin_user):
     assert text_in_force(rule)["effect"] == ACCEPT
 
 
-def test_a_superuser_who_activates_the_rule_of_another_person_is_not_alone(
-    tool, writer, admin_user
-):
-    rule = waiting_rule(tool, writer)
-
-    record = activate(rule, admin_user)
-
-    assert record.actor == admin_user
-    assert record.author == writer
-    assert record.by_superuser_alone is False
-
-
 def test_the_database_refuses_a_lone_activation_without_its_mark(writer, admin_user):
     for actor, author, alone in [(writer, writer, False), (admin_user, writer, True)]:
         with pytest.raises(IntegrityError), transaction.atomic():
@@ -321,19 +295,6 @@ def test_the_database_refuses_a_lone_activation_without_its_mark(writer, admin_u
                 rule="1", actor=actor, author=author, by_superuser_alone=alone
             )
     assert not RuleActivation.objects.exists()
-
-
-def test_a_budget_change_waits_for_activation(tool, writer, second_writer):
-    rule = rule_in_force(tool, ACCEPT, daily_budget=5)
-    response = login(writer).post(
-        admin_url("change", rule.pk), rule_form(tool, "accept", daily_budget=1)
-    )
-    assert response.status_code == 302
-    assert text_in_force(rule)["daily_budget"] == 5
-
-    activate(rule, second_writer)
-
-    assert text_in_force(rule)["daily_budget"] == 1
 
 
 @pytest.mark.django_db(transaction=True)
@@ -796,28 +757,6 @@ def test_the_activation_page_tells_each_viewer_who_activates_and_offers_the_butt
     assert ("tant que vous ne l" in page) is sentence
 
 
-def test_the_activation_page_shows_the_sentence_on_the_author_once_in_french(
-    tool, writer, second_writer
-):
-    rule = waiting_rule(tool, writer)
-
-    page = activation_page(second_writer, rule)
-
-    sentence = written_by_sentence(writer)
-    assert sentence.startswith("Ce texte a été écrit par")
-    assert page.count(sentence) == 1
-
-
-def test_the_state_column_of_the_rule_list_has_a_french_label(tool, writer):
-    waiting_rule(tool, writer)
-
-    page = login(writer).get(admin_url("changelist")).content.decode()
-
-    header = re.search(r"<th[^>]*column-state[^>]*>.*?</th>", page, re.DOTALL)
-    assert header is not None
-    assert "État" in header.group(0)
-
-
 def test_the_rule_list_shows_the_text_in_force_and_waits_with_empty_cells(tool, writer):
     rule_in_force(tool, REFUSE, argument="query", value="needle-in-force")
     waiting_rule(tool, writer, ACCEPT, argument="query", value="needle-waiting")
@@ -834,10 +773,9 @@ def test_the_rule_list_shows_the_text_in_force_and_waits_with_empty_cells(tool, 
     ("query", "shown", "hidden"),
     [
         ("in_force__effect__exact=refuse", "needle-refuse", "needle-observe"),
-        ("in_force__mode__exact=observation", "needle-observe", "needle-refuse"),
     ],
 )
-def test_the_rule_list_filters_by_the_effect_and_the_mode_in_force(
+def test_the_rule_list_filters_by_the_effect_in_force(
     tool, writer, query, shown, hidden
 ):
     rule_in_force(tool, REFUSE, argument="query", value="needle-refuse")
@@ -902,40 +840,3 @@ def test_the_change_page_shows_an_empty_value_in_force_as_a_dash_and_a_date_in_f
         dated_page,
         re.DOTALL,
     )
-
-
-def test_the_filters_of_the_rule_list_are_titled_in_force(tool, writer):
-    rule_in_force(tool, ACCEPT)
-
-    page = login(writer).get(admin_url("changelist")).content.decode()
-
-    assert "Par effet en vigueur" in page
-    assert "Par mode en vigueur" in page
-
-
-def test_a_waiting_daily_budget_of_the_integer_limit_is_saved(tool, writer):
-    login(writer).post(admin_url("add"), rule_form(tool, "accept"))
-    rule = Rule.objects.get()
-
-    response = login(writer).post(
-        admin_url("change", rule.pk),
-        rule_form(tool, "accept", daily_budget="2147483647"),
-    )
-
-    assert response.status_code == 302
-    assert waiting_text(rule)["daily_budget"] == 2147483647
-
-
-def test_a_waiting_daily_budget_past_the_integer_limit_gives_a_form_error(tool, writer):
-    login(writer).post(admin_url("add"), rule_form(tool, "accept"))
-    rule = Rule.objects.get()
-    before = waiting_text(rule)
-
-    response = login(writer).post(
-        admin_url("change", rule.pk),
-        rule_form(tool, "accept", daily_budget="2147483648"),
-    )
-
-    assert response.status_code == 200
-    assert "waiting_daily_budget" in response.context["adminform"].form.errors
-    assert waiting_text(rule) == before

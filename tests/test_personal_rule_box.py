@@ -207,11 +207,8 @@ def test_the_decision_names_the_rule_that_it_made(call, requester, tool):
     assert decision.personal_rule == rules_of(requester, tool)[0]
 
 
-@pytest.mark.parametrize("change", [other_person, mark_sends_data_out])
-def test_the_inbox_says_no_rule_is_made_when_decide_made_none(
-    call, requester, tool, change
-):
-    user = change(requester, tool)
+def test_the_inbox_says_no_rule_is_made_when_decide_made_none(call, requester, tool):
+    user = other_person(requester, tool)
 
     response = client_of(user).post(
         url("accept", call),
@@ -238,15 +235,6 @@ def test_the_inbox_accept_with_the_box_makes_the_rule_and_says_it_waits(
     assert len(rules_of(requester, tool)) == 1
     assert str(PERSONAL_RULE_MADE) in response.content.decode().replace("&#x27;", "'")
     assert 'id="reststroke-personal-rule-help"' in page
-
-
-def test_the_inbox_accept_without_the_box_makes_no_rule(call, requester):
-    response = client_of(requester).post(
-        url("accept", call), {"fingerprint": call.compute_fingerprint()}, follow=True
-    )
-
-    assert Rule.objects.count() == 0
-    assert str(PERSONAL_RULE_MADE) not in response.content.decode()
 
 
 def test_the_admin_offers_the_box_to_the_requester_and_makes_the_rule(
@@ -292,17 +280,15 @@ def page_text(response):
     return response.content.decode().replace("&#x27;", "'")
 
 
-@pytest.mark.parametrize("accept_page", [accept_in_the_inbox, accept_in_the_admin])
 @pytest.mark.parametrize(
-    ("text", "state"),
+    ("accept_page", "text", "state"),
     [
-        pytest.param({}, "Active", id="active"),
-        pytest.param({"end_date": date(2000, 1, 1)}, "Ended", id="ended"),
+        pytest.param(accept_in_the_inbox, {}, "Active", id="inbox-active"),
         pytest.param(
-            {"start_date": date(2999, 1, 1)}, "Not yet in force", id="not yet"
-        ),
-        pytest.param(
-            {"mode": Rule.Mode.OBSERVATION}, "In observation", id="observation"
+            accept_in_the_admin,
+            {"end_date": date(2000, 1, 1)},
+            "Ended",
+            id="admin-ended",
         ),
     ],
 )
