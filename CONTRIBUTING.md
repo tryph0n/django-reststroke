@@ -152,3 +152,21 @@ The owner of the repository runs the steps marked "(owner)", because they publis
    - After PyPI received a file, or for a fault in the code, publish the next version number, because PyPI never accepts a file name twice.
    - After a transient failure before any file is sent, run the failed jobs again for the same tag (`gh run rerun <id> --failed`), because a re-run keeps the commit and the ref of the release.
    - To withdraw a version, yank it and never delete it, because a yank keeps the files for the hosts that pin them.
+
+## 10. Propose a change from a fork
+
+Anyone can propose a change. The CI of this repository does not run at each push of a contributor: the contributor runs it in their own fork, and the maintainer approves one run of this repository on the last commit.
+
+1. Open an issue first, because the check "PR" refuses a pull request whose description has no line `Closes #N`. A vulnerability goes to [`.github/SECURITY.md`](.github/SECURITY.md), never to an issue.
+2. Fork the repository, and turn the workflows on in the tab "Actions" of the fork, because [workflows do not run in forked repositories by default](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories). Section 2 clones this repository: in that clone, `gh repo fork --remote` makes the fork `origin` and this repository `upstream`.
+3. Push a branch that is up to date with `main`, and start "CI" on it. The trigger `push` of the workflow names only `main`, so a push of a branch in the fork starts nothing, and the start is by hand ([run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)): in the fork, "Actions", "CI", "Run workflow", then the branch; or
+
+   ```sh
+   gh workflow run ci.yml --repo <account>/django-reststroke --ref <branch>
+   ```
+
+   The run costs nothing: standard runners are free in a public repository ([GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)).
+4. Open the pull request with the link of the green run.
+5. The workflows of this repository, "PR" included, wait for the approval of the maintainer ([approve runs from forks](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)), again after each push and each edit of the title or the description. When `main` moves, the branch needs an update and a new approved run before the merge. Read the Docs builds the docs of the pull request at once, with no approval. The maintainer reads the change, `.github/workflows/` first, then approves one run on the last commit. The link alone is no proof, because a fork can change its own workflow files.
+
+This works with `ci.yml` as it is: the workflow reads no secret, no variable and no repository name, and each job has only `contents: read`.

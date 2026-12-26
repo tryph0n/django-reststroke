@@ -44,7 +44,7 @@ The hooks, in their order, and what each one checks:
 
 ## Continuous integration
 
-The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/ci.yml)) runs on each pull request, on each push to `main` and on a manual start. The table gives each of its jobs.
+The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/ci.yml)) runs on each pull request, on each push to `main` and on a manual start. For a pull request from a fork, the run of this repository waits for the approval of the maintainer, again after each push and each edit of the title or the description; the contributor also runs it in their own fork by a manual start ([Propose a change from a fork](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#10-propose-a-change-from-a-fork)). The table gives each of its jobs.
 
 | Job | What it checks |
 | --- | --- |
