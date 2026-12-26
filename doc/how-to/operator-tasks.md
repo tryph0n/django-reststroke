@@ -4,7 +4,7 @@ This page gives the steps of a host operator for each incident, from a leaked ke
 
 ## Incidents
 
-Find the incident, do its first action, then follow its section. Each section gives the steps first, then what the agent and the persons who decide see. The reasons, the limits and a link to its decision record follow.
+Find the incident, do its first action, then follow its section. To find the lines of an incident in the logs, see [Send the logs](send-the-logs.md#find-the-code-of-a-problem). Each section gives the steps first, then what the agent and the persons who decide see. The reasons, the limits and a link to its decision record follow.
 
 | Incident | First action | Section |
 |---|---|---|
@@ -13,7 +13,7 @@ Find the incident, do its first action, then follow its section. Each section gi
 | A {term}`tool key` leaked. | Make a new key on the {term}`tool server`, and stop the old one there. | [A leaked tool key](#a-leaked-tool-key) |
 | A tool server serves a new definition, or the declaration of a tool changes. | Review the tool. | [A tool that changes](#a-tool-that-changes) |
 | A tool left its tool server. | Delete its `Tool` in code. | [A tool that leaves a tool server](#a-tool-that-leaves-a-tool-server) |
-| The tools of a server wait for a review after a refused {term}`tool report`. | Find the `WARNING` line of the report in the log of the host. | [A tool report that reststroke refuses](#a-tool-report-that-reststroke-refuses) |
+| The tools of a server wait for a review after a refused {term}`tool report`. | Find the `WARNING` line of the report in the log of the host ([Send the logs](send-the-logs.md)). | [A tool report that reststroke refuses](#a-tool-report-that-reststroke-refuses) |
 | Django does not answer. | Start Django again. | [Django is down](#django-is-down) |
 | The gate restarts: a deploy, or a change of a key file. | Restart it with the same handle secret. | [A restart of the gate](#a-restart-of-the-gate) |
 | Django or the gate stopped during a {term}`forward`. | Start the stopped part again. | [A crash while a call is forwarded](#a-crash-while-a-call-is-forwarded) |
