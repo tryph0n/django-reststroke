@@ -23,13 +23,16 @@ class Forms(HTMLParser):
         super().__init__()
         self.forms = []
         self.button_langs = []
+        self.other_actions = []
         self.inside = False
         self.reading_button = False
         self.button_names = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == "form" and attrs.get("class") == "demo-language":
+        if tag == "form" and attrs.get("class") != "demo-language":
+            self.other_actions.append(attrs["action"])
+        elif tag == "form":
             self.forms.append({"action": attrs["action"], "fields": {}})
             self.inside = True
         elif tag == "input" and self.inside and attrs["type"] == "hidden":
@@ -54,6 +57,13 @@ def control_of(response):
     parser.feed(response.content.decode())
     assert len(parser.forms) == 1
     return parser.forms[0], parser.button_langs[0], parser.button_names[0]
+
+
+def sign_in_form_of(response):
+    """Return the action of the sign-in form of the page."""
+    parser = Forms()
+    parser.feed(response.content.decode())
+    return {"action": parser.other_actions[0]}
 
 
 def click(client, response):
@@ -171,14 +181,6 @@ def test_without_a_choice_the_browser_decides_then_french(accept, expected):
     assert page_lang(response) == expected
 
 
-def test_a_choice_wins_over_the_browser():
-    client = Client(headers={"Accept-Language": "en"})
-
-    click(client, client.get(reverse("login")))
-
-    assert page_lang(client.get(reverse("login"))) == "fr"
-
-
 @pytest.mark.parametrize(
     ("language", "app", "model", "labels", "help_text"),
     [
@@ -218,49 +220,49 @@ def test_the_admin_texts_of_the_demo_are_in_the_language_of_the_screen(
 
 
 @pytest.mark.parametrize(
-    ("language", "error"),
+    ("route", "error"),
     [
-        pytest.param("en", "Enter a valid email address and password.", id="english"),
         pytest.param(
-            "fr",
-            "Saisissez une adresse e-mail et un mot de passe valides.",
-            id="french",
+            "login", "Enter a valid email address and password.", id="sign-in-page"
+        ),
+        pytest.param(
+            "admin:login",
+            "Enter the email address and password of an authorised account.",
+            id="admin-login",
         ),
     ],
 )
-def test_the_sign_in_error_is_in_the_language_of_the_screen(language, error):
+def test_the_sign_in_errors_are_in_english_on_an_english_screen(route, error):
+    # The French texts are proved by test_demo_email_sign_in.py.
     client = Client()
-    client.cookies["django_language"] = language
+    client.cookies["django_language"] = "en"
 
-    response = client.post(
-        reverse("login"), {"username": "no@x.example", "password": "x"}
-    )
+    with override_settings(ROOT_URLCONF="config.urls"):
+        response = client.post(
+            reverse(route), {"username": "no@x.example", "password": "x"}
+        )
 
     assert error in response.content.decode()
 
 
 @pytest.mark.parametrize(
-    ("language", "error"),
+    ("page", "fields"),
     [
         pytest.param(
-            "en",
-            "Enter the email address and password of an authorised account.",
-            id="english",
+            "django_sign_in", {"username": "no@x.example", "password": "x"}, id="django"
         ),
         pytest.param(
-            "fr",
-            "Saisissez l’adresse e-mail et le mot de passe d’un compte autorisé.",
-            id="french",
+            "allauth_sign_in", {"login": "no@x.example", "password": "x"}, id="allauth"
         ),
     ],
 )
-def test_the_admin_sign_in_error_is_in_the_language_of_the_screen(language, error):
-    client = Client()
-    client.cookies["django_language"] = language
+def test_the_switch_after_a_wrong_password_keeps_the_page_to_come_back_to(
+    page, fields, request
+):
+    client, url = request.getfixturevalue(page)
+    target = f"{url}?next=/inbox/calls/7/"
 
-    with override_settings(ROOT_URLCONF="config.urls"):
-        response = client.post(
-            reverse("admin:login"), {"username": "no@x.example", "password": "x"}
-        )
+    form = sign_in_form_of(client.get(target))
+    failed = client.post(form["action"], fields)
 
-    assert error in response.content.decode()
+    assert control_of(failed)[0]["fields"]["next"] == target

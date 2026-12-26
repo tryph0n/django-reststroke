@@ -1,10 +1,11 @@
 """Read the French catalog of the demo and the texts that its code marks."""
 
 import ast
+import gettext
 from pathlib import Path
 
 DEMO = Path(__file__).resolve().parents[1]
-PO = DEMO / "locale/fr/LC_MESSAGES/django.po"
+MO = DEMO / "locale/fr/LC_MESSAGES/django.mo"
 MARKS = {"_", "gettext", "gettext_lazy"}
 
 
@@ -31,34 +32,21 @@ def marked_texts() -> set[str]:
     return texts
 
 
-def po_entries(text: str) -> dict[str, tuple[str, bool]]:
-    """Gives ``{msgid: (msgstr, fuzzy)}`` of a ``.po`` text, without its header."""
-    entries = {}
-    for block in text.split("\n\n"):
-        fields = {"msgid": "", "msgstr": ""}
-        current = None
-        fuzzy = False
-        for line in block.splitlines():
-            if line.startswith("#,"):
-                fuzzy = "fuzzy" in line
-            elif line.startswith(("msgid ", "msgstr ")):
-                current, quoted = line.split(" ", 1)
-                fields[current] = ast.literal_eval(quoted)
-            elif line.startswith('"') and current:
-                fields[current] += ast.literal_eval(line)
-        if fields["msgid"]:
-            entries[fields["msgid"]] = (fields["msgstr"], fuzzy)
-    return entries
+def compiled_catalog() -> dict[str, str]:
+    """Gives ``{msgid: msgstr}`` of ``django.mo``, without its header.
+
+    ``msgfmt`` leaves out an entry with no French text and a fuzzy one, so
+    neither is in the result. Python has no public call that lists the texts of
+    a ``.mo`` file: ``_catalog`` is the dict that ``GNUTranslations`` reads.
+    """
+    with MO.open("rb") as file:
+        catalog = gettext.GNUTranslations(file)._catalog
+    return {text: french for text, french in catalog.items() if text}
 
 
-def problems(marked: set[str], entries: dict[str, tuple[str, bool]]) -> list[str]:
-    """Say what is wrong in the catalog: a text with no entry, an entry that no
-    code marks, an empty French text and a fuzzy one."""
-    found = [f"not in the catalog: {text!r}" for text in sorted(marked - set(entries))]
-    found += [f"no longer marked: {text!r}" for text in sorted(set(entries) - marked)]
-    for text, (french, fuzzy) in sorted(entries.items()):
-        if not french:
-            found.append(f"no French text: {text!r}")
-        if fuzzy:
-            found.append(f"fuzzy: {text!r}")
+def problems(marked: set[str], catalog: dict[str, str]) -> list[str]:
+    """Say what is wrong in the catalog: a marked text that it lacks (no entry,
+    no French text, or a fuzzy entry), and an entry that no code marks."""
+    found = [f"not in the catalog: {text!r}" for text in sorted(marked - set(catalog))]
+    found += [f"no longer marked: {text!r}" for text in sorted(set(catalog) - marked)]
     return found
