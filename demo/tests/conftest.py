@@ -33,7 +33,7 @@ def gate():
 @pytest.fixture
 def stub():
     with StubReststroke() as stub:
-        # An HTTP request to the gate passes the key check (#356) by default.
+        # An HTTP request to the gate passes the key check by default.
         stub.set_route("POST", "/agents/check/", 200, {"answer": "yes"})
         yield stub
 
@@ -61,7 +61,7 @@ def _agents_act_for_everyone():
     """List every test user in the list of every test agent, as a default.
 
     reststroke refuses each call whose requester the list of its agent does not
-    name (#152). Most demo tests are not about that list, so a user that is
+    name. Most demo tests are not about that list, so a user that is
     created joins the requesters of each agent, and an agent that is created
     lists each user. A test of the list sets the exact list of the agent.
     """

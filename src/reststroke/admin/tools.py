@@ -60,8 +60,8 @@ class KindOfWorkAdmin(_NamesHoldersAdmin):
 
     A kind gives no right, so the model permissions are enough. A kind that a
     tool, a rule text, a rule version or a call has is not deleted: the delete page
-    names each type of row that holds it, with its number (#458).
-    The text "what to check" (#467) is written here under the same permissions:
+    names each type of row that holds it, with its number.
+    The text "what to check" is written here under the same permissions:
     the decision view shows it for each call of a tool of this kind.
     """
 
@@ -93,12 +93,12 @@ class ToolAdmin(ShownNamesAdmin):
     The model permissions are not enough: a person also needs the right to
     write rules on the tool, because removing the mark lets an "accept" rule
     apply. A broken declaration is refused with what breaks it
-    (``Tool.clean()``), and a new declaration makes the tool to review (#187).
-    The kind of work (#446) needs the same right, because it is on the same
+    (``Tool.clean()``), and a new declaration makes the tool to review.
+    The kind of work needs the same right, because it is on the same
     page; a change of it does not make the tool to review and has no record of
-    its own, because it lets no rule apply. The text "what to check" (#467) is
+    its own, because it lets no rule apply. The text "what to check" is
     on the same page under the same right, and has the same rules. The number
-    of approvals (#599) is on the same page under the same right; only a
+    of approvals is on the same page under the same right; only a
     superuser can lower it (``get_form()``), and each change of it is recorded
     with its actor in a ``ToolApprovalsEntry``. No tool is added or deleted
     here, and each change of the mark is recorded with its actor. No bulk
@@ -240,8 +240,7 @@ class ToolAdmin(ShownNamesAdmin):
 
         A superuser may set any number from 1. Any other person may only raise
         it: a lower number weakens the check of the later calls, and a person who
-        can change the tool and decide its calls could set 1 and decide alone
-        (#599).
+        can change the tool and decide its calls could set 1 and decide alone.
         """
         if obj is not None and not request.user.is_superuser:
             kwargs["form"] = _RaiseOnlyToolForm

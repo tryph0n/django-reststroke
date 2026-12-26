@@ -1,4 +1,4 @@
-"""The proposals of rules that come from the repeated decisions of persons (#311)."""
+"""The proposals of rules that come from the repeated decisions of persons."""
 
 import json
 from collections import defaultdict

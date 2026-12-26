@@ -1,7 +1,7 @@
-"""Save an agent and record its stop or restart (#471).
+"""Save an agent and record its stop or restart.
 
 The change form of an agent in the admin saves through ``save_agent()``, and the
-stop from the inbox (#468) through ``stop_agent()``, so the two write the same
+stop from the inbox through ``stop_agent()``, so the two write the same
 record.
 """
 

@@ -1,4 +1,4 @@
-"""The notification choice of each person (#506): the function, the rule and the form."""
+"""The notification choice of each person: the function, the rule and the form."""
 
 import pytest
 from django.contrib.auth.models import Group

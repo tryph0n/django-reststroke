@@ -1,4 +1,4 @@
-"""The fields of the log records of reststroke and of the gate (#347).
+"""The fields of the log records of reststroke and of the gate.
 
 Each log line of reststroke and of the gate names its kind of event with a
 short code and gives each value of its text as an attribute of its log record,

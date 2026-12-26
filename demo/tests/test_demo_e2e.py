@@ -252,7 +252,7 @@ def test_nobody_decides_before_the_deadline_and_the_agent_gets_no(agent, setting
     waiting = call_of(run, 3, CallStatus.PENDING)
     call_command("expire_calls", stdout=StringIO())
     # The deadline is the arrival, so the gate keeps no handle and the agent
-    # gets "no" at once (#186): step 4 can arrive before the first pass.
+    # gets "no" at once: step 4 can arrive before the first pass.
     call_of(run, 4)
     call_command("expire_calls", stdout=StringIO())
     outcomes = future.result(timeout=30)

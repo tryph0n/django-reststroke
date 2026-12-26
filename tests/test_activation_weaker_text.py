@@ -1,6 +1,6 @@
 """A text that can lower what a rule asks for needs a superuser to activate it.
 
-A rule asks for a sensitivity level (#670) and for a number of approvals (#674).
+A rule asks for a sensitivity level and for a number of approvals.
 """
 
 from datetime import date, timedelta

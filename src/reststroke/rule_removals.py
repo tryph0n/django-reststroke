@@ -1,4 +1,4 @@
-"""Write the records of the removals of a rule (#558).
+"""Write the records of the removals of a rule.
 
 A removal has four paths: the delete page of the admin, the page "My rules" of
 the inbox, a delete in code (also by a queryset or through a proxy of ``Rule``),

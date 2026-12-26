@@ -213,7 +213,7 @@ TOOLS = {
     ),
 }
 
-# The kind of work of each demo tool (#450). send_message has none, so the demo
+# The kind of work of each demo tool. send_message has none, so the demo
 # shows the group "no kind" next to two kinds. No rule of the demo has a kind:
 # each tool does one job, so the kind of the tool is enough.
 TOOL_KINDS = {
@@ -266,7 +266,7 @@ RULES = (
         {},
     ),
     # The small credit notes go through at once: "between" is the only
-    # comparison that may accept (#587). A credit note above 20.00 waits for a
+    # comparison that may accept. A credit note above 20.00 waits for a
     # person, as before.
     (
         "issue_credit_note",

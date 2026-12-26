@@ -4,7 +4,6 @@
 | --- | --- |
 | Status | Accepted, amended by [ADR-008](008-decision-page-refresh.md) |
 | Date | 2026-12-04 |
-| Issue | #337 (T5.22, ADR-006 and a strict Content-Security-Policy), on the contract of #336 (T5.21, a base template and one style sheet) |
 | The facts are on | [Advice to the host](../how-to/host-advice.md#a-content-security-policy-for-the-project) |
 
 In short:

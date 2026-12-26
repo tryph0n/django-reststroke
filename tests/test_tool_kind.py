@@ -1,4 +1,4 @@
-"""A kind of work: the list of kinds, and the kind of a tool (#446)."""
+"""A kind of work: the list of kinds, and the kind of a tool."""
 
 import pytest
 from django.urls import reverse

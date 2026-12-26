@@ -1,4 +1,4 @@
-"""The command that removes the old audit records (#559).
+"""The command that removes the old audit records.
 
 The host runs it from cron, as it runs ``expire_calls``: reststroke never runs
 it by itself. The retention is the setting ``RESTSTROKE_AUDIT_RETENTION_DAYS``,

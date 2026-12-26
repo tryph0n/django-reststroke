@@ -73,7 +73,7 @@ def compute_fingerprint(
 def tool_fingerprint(
     *, server: str, name: str, declaration: object, definition: object
 ) -> str:
-    """Return the SHA-256 hex digest of the canonical form of a tool (#187).
+    """Return the SHA-256 hex digest of the canonical form of a tool.
 
     Args:
         server: The server of the tool.

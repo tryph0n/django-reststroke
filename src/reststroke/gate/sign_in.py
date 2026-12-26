@@ -1,4 +1,4 @@
-"""The check of the token of the user on each HTTP request to the gate (#370).
+"""The check of the token of the user on each HTTP request to the gate.
 
 In sign-in mode (``GateConfig.sign_in``), the program of the agent sends the
 token that the authorization server gave to the user in ``Authorization:

@@ -28,7 +28,7 @@ def expire_calls() -> int:
 
     Each expired call gets an audit entry with no actor, the code
     ``deadline_passed`` and the fingerprint computed again; the gate then gets
-    "no" with this code (#183). No decision is written: no rule and no person
+    "no" with this code. No decision is written: no rule and no person
     decides an expired call. Only a pending call expires: an accepted call
     that the agent does not send keeps its status (``refuse_ended_key_calls()``
     refuses it when the key of its agent ended).
@@ -37,7 +37,7 @@ def expire_calls() -> int:
     decision, is skipped: the decision ends first, and if the call still
     waits, the next pass expires it. A call is also left to the next pass when
     the row of its requester is locked by a save of that person that changes a
-    unique field (a rename): see ``_move_unheld_calls()`` (#745). So a call
+    unique field (a rename): see ``_move_unheld_calls()``. So a call
     gets one outcome.
     """
     with transaction.atomic():
@@ -51,7 +51,7 @@ def expire_calls() -> int:
 
 
 def refuse_ended_key_calls() -> int:
-    """Refuse each open call of an agent whose key ended; return how many (#729).
+    """Refuse each open call of an agent whose key ended; return how many.
 
     A key ended when the current day in ``TIME_ZONE`` is after its ``key_end_date``;
     the end date itself is still a day of the key, and an agent with no end date is
@@ -66,7 +66,7 @@ def refuse_ended_key_calls() -> int:
     call that another transaction holds, such as a decision or a forward, is skipped: that change
     ends first, and if the call is still open the next pass refuses it. A call is
     also left to the next pass when the row of its requester is locked by a save
-    of that person that changes a unique field (#745, ``_move_unheld_calls()``).
+    of that person that changes a unique field (``_move_unheld_calls()``).
     So a call gets one outcome. The agent row is read in the same statement and never
     locked: ``Agent.save()`` locks the agent, then its calls, and a pass that
     held a call and waited for the agent could deadlock with it.
@@ -109,7 +109,7 @@ def _move_unheld_calls(
     foreign key at the commit with ``FOR KEY SHARE`` on the row of the person. A
     save of the user page that renames the person holds that row in ``FOR UPDATE``
     and may wait for a call that this pass holds: the pass would then wait for the
-    row at its commit, and PostgreSQL would end one of the two (#745). So the pass
+    row at its commit, and PostgreSQL would end one of the two. So the pass
     takes the key share of each requester row first, without waiting, and moves
     only the calls whose row it got; it never waits for a person row while it
     holds a call. A call left here keeps its status and the next pass moves it.

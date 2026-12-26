@@ -14,10 +14,10 @@ from reststroke.utils.fingerprint import tool_fingerprint
 
 
 class KindOfWork(models.Model):
-    """A kind of work that a tool can have, such as "Fetch data" or "Pay" (#446).
+    """A kind of work that a tool can have, such as "Fetch data" or "Pay".
 
     An administrator writes the list of kinds and gives one to each tool, so
-    that the calls to decide show by kind (#449). A kind gives no right and
+    that the calls to decide show by kind. A kind gives no right and
     changes no answer of the gate. The name is unique ignoring case, because
     the administrator picks a kind from a list. A kind that a tool has cannot be
     deleted (``PROTECT``): a delete would move the tools to "no kind" with no
@@ -27,7 +27,7 @@ class KindOfWork(models.Model):
     a server never shows under a kind that no person chose for it.
 
     The optional ``what_to_check`` says what to check before accepting a call to
-    a tool of this kind (#467). An administrator writes it in the admin and no
+    a tool of this kind. An administrator writes it in the admin and no
     route of the gate sets it. It is for display: a change of it lets no rule
     apply and has no record of its own.
     """
@@ -63,25 +63,25 @@ class Tool(models.Model):
 
     One row holds each pair of a server and a name, because the gate knows a
     tool by that pair. ``sends_data_out`` marks a tool that can send data out:
-    no "accept" rule applies to it (#132).
+    no "accept" rule applies to it.
 
     A tool is "to review" (``to_review``) until a person reviews its current
     definition: its server, its name, its declaration and the definition that
     the gate reported. Any change of one of them makes it to review again, also
     a change back to a reviewed value. While it is to review, no "accept" rule
-    applies to it (#187).
+    applies to it.
 
     ``approvals_needed`` is the number of distinct persons who must accept a call
-    to the tool, 1 by default (#599). A tool that needs more than one never lets
+    to the tool, 1 by default. A tool that needs more than one never lets
     an "accept" rule pass a call: persons decide it.
 
     The optional ``kind`` says what kind of work the tool does; a tool with none
-    has "no kind". It is for display and grouping (#446): a change of the kind
+    has "no kind". It is for display and grouping: a change of the kind
     does not make the tool to review, because the kind is no part of the
     definition, and it has no record of its own, because it lets no rule apply.
 
     The optional ``what_to_check`` says what to check before accepting a call to
-    this tool (#467). It is for display, with the same rules as the kind: an
+    this tool. It is for display, with the same rules as the kind: an
     administrator writes it, no route of the gate sets it, and a change of it
     does not make the tool to review. Nothing fills it from the definition that
     the tool server serves, because that definition is untrusted, and the
@@ -90,8 +90,8 @@ class Tool(models.Model):
 
     server = models.CharField(_("server"), max_length=255)
     name = models.CharField(_("name"), max_length=255)
-    # The declared arguments, in the shape that utils/declaration.py describes
-    # (#177). An empty declaration is a tool with no argument.
+    # The declared arguments, in the shape that utils/declaration.py describes.
+    # An empty declaration is a tool with no argument.
     arguments = models.JSONField(
         _("declaration of the arguments"), default=dict, blank=True
     )
@@ -103,7 +103,7 @@ class Tool(models.Model):
             'decides it, unless a "refuse" rule refuses it.'
         ),
     )
-    # The number of distinct persons who must accept a call to the tool (#599).
+    # The number of distinct persons who must accept a call to the tool.
     # The arrival copies it onto the call, unless a rule asks for more;
     # ``requirements_now()`` never goes below it.
     approvals_needed = models.PositiveSmallIntegerField(
@@ -137,13 +137,13 @@ class Tool(models.Model):
     # What the tool server serves for the tool, as the gate last reported it,
     # without the name: its description, its schemas and its annotations, which
     # stay untrusted. Empty until the gate reports the tool, and after a refused
-    # report of its server (definitions.forget_definitions(), #291).
+    # report of its server (definitions.forget_definitions()).
     definition = models.JSONField(
         _("definition served"), default=dict, blank=True, editable=False
     )
     # The fingerprint (tool_fingerprint()) of the definition that a person
     # reviewed; empty when nobody did, since the definition changed, or since a
-    # refused report of its server (#291).
+    # refused report of its server.
     reviewed_fingerprint = models.CharField(
         _("reviewed fingerprint"), max_length=64, blank=True, editable=False
     )
@@ -231,7 +231,7 @@ class Tool(models.Model):
 
 
 class ToolMarkEntry(_AppendOnlyModel):
-    """An entry that records who set or removed the mark "sends data out" (#132).
+    """An entry that records who set or removed the mark "sends data out".
 
     Entries are only added: the model refuses a change and a deletion, except in the purge.
     The entry copies the names of the tool, so it stays readable
@@ -269,7 +269,7 @@ class ToolMarkEntry(_AppendOnlyModel):
 
 
 class ToolApprovalsEntry(_AppendOnlyModel):
-    """An entry that records who set the number of approvals of a tool (#599).
+    """An entry that records who set the number of approvals of a tool.
 
     Entries are only added: the model refuses a change and a deletion, except in the purge. It is the
     record of ``ToolMarkEntry`` for ``Tool.approvals_needed``: the entry copies
@@ -308,7 +308,7 @@ class ToolApprovalsEntry(_AppendOnlyModel):
 
 
 class ToolReview(_AppendOnlyModel):
-    """A record of who reviewed which definition of a tool, and when (#188).
+    """A record of who reviewed which definition of a tool, and when.
 
     Records are only added: the model refuses a change and a deletion, except in the purge. The
     record copies the names of the tool and the definition that the person

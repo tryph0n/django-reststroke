@@ -1,4 +1,4 @@
-"""The scheduled jobs that are late, read from the history of the runs (#52)."""
+"""The scheduled jobs that are late, read from the history of the runs."""
 
 from dataclasses import dataclass
 from datetime import datetime

@@ -1,4 +1,4 @@
-"""The signal call_refused, sent by each refusal other than the deadline (#501)."""
+"""The signal call_refused, sent by each refusal other than the deadline."""
 
 import pytest
 from arrival_requests import (

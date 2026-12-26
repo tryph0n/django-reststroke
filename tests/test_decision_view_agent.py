@@ -1,4 +1,4 @@
-"""The decision view tells what the agent is for, its tools and who may decide (#444)."""
+"""The decision view tells what the agent is for, its tools and who may decide."""
 
 import pytest
 from arrival_requests import arrived_call

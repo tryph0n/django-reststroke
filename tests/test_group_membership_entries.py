@@ -1,4 +1,4 @@
-"""The records of the persons added to or removed from a group (#472)."""
+"""The records of the persons added to or removed from a group."""
 
 import pytest
 from django.contrib.auth import get_user_model

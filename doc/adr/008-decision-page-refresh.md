@@ -4,7 +4,6 @@
 | --- | --- |
 | Status | Accepted |
 | Date | 2026-12-21 |
-| Issue | #293 (T6.40, refresh of the decision view) |
 | The facts are on | [Decide calls in the inbox](../how-to/decide-calls-in-the-inbox.md#when-the-call-changes-while-you-read-it) and [Advice to the host](../how-to/host-advice.md#the-refresh-of-the-open-decision-pages) |
 
 In short:

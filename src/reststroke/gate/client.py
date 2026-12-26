@@ -31,14 +31,14 @@ NO_ANSWER = "no_answer"
 ANSWERS = ("yes", "no", "pending")
 
 # The agent gets the same answer for an unknown requester and for a requester
-# that the list of the agent does not name (#152), so a stolen agent key cannot
+# that the list of the agent does not name, so a stolen agent key cannot
 # show which user names exist.
 # reststroke answers 422; the gate also reads 400, because during an update the
 # gate and reststroke can run two versions and an unknown name must still look
-# like a name outside the list (#504).
+# like a name outside the list.
 UNKNOWN_REQUESTER_STATUSES = frozenset({400, 422})
 
-# The outcomes that the gate reports after the tool answers (#185). A tool
+# The outcomes that the gate reports after the tool answers. A tool
 # error is "failed".
 SUCCEEDED = "succeeded"
 FAILED = "failed"
@@ -48,7 +48,7 @@ UNSHOWN_CODE = "unshown"
 
 @dataclass(frozen=True)
 class Content:
-    """The content of an accepted call, as the later answer gives it (#529).
+    """The content of an accepted call, as the later answer gives it.
 
     ``arguments`` is parsed with JSON floats, as the gate parses what the agent
     sends, so that the digest of the handle compares the same forms.
@@ -100,7 +100,7 @@ def _read_content(body: dict[str, object]) -> Content | None:
     """Return the content of a later answer "yes", or None if it is not usable.
 
     Each of the server, the tool and the requester is a non-empty string and the
-    arguments an object: a null (arguments emptied, #83) or a value of
+    arguments an object: a null (arguments emptied) or a value of
     another type is no content.
     """
     server, tool = body.get("server"), body.get("tool")
@@ -204,12 +204,12 @@ def _read_answer(
 async def _send(
     config: GateConfig, method: str, path: str, **options: object
 ) -> httpx2.Response:
-    """Send one request to reststroke, with the key of the gate (#189)."""
+    """Send one request to reststroke, with the key of the gate."""
     url = config.reststroke_url.rstrip("/") + path
     identity = {"Authorization": f"Bearer {config.reststroke_key}"}
     async with asyncio.timeout(config.time_limit):
-        # The trust reads SSL_CERT_FILE, else SSL_CERT_DIR, else the system store
-        # (#726), as the other links do. trust_env stays off: the proxies of the
+        # The trust reads SSL_CERT_FILE, else SSL_CERT_DIR, else the system store,
+        # as the other links do. trust_env stays off: the proxies of the
         # environment are not used. The context is built for each request: a file
         # that changes or that cannot be read counts at once, and the truststore
         # context of httpx2 2.10 to 2.15 does not pile up its work.
@@ -283,17 +283,17 @@ async def ask_forward(config: GateConfig, call_id: str) -> Answer:
 
 # The statuses of a refused tool report: refusals of the content (the checks of
 # reststroke, a body limit, the media type), so the same report gets the same
-# answer again (#291). Any other end of a report is unknown to the gate.
+# answer again. Any other end of a report is unknown to the gate.
 REFUSED_STATUSES = frozenset({400, 413, 415, 422})
 
 
 class ToolsNotStored(Exception):
-    """reststroke did not store the tools that the gate reported (#187).
+    """reststroke did not store the tools that the gate reported.
 
     The text holds only the status or the type of the error.
 
     Attributes:
-        code: The code of a refused report, for the notice (#291): the
+        code: The code of a refused report, for the notice: the
             ``error`` of the answer when it is a short code, else
             ``status_<status>``. Empty when the outcome is unknown.
     """
@@ -317,7 +317,7 @@ def _refused_code(response: httpx2.Response) -> str:
 async def report_tools(
     config: GateConfig, server: str, tools: list[dict[str, object]]
 ) -> None:
-    """Report the tools that a tool server serves, so reststroke stores them (#187).
+    """Report the tools that a tool server serves, so reststroke stores them.
 
     Args:
         config: The configuration of the gate.
@@ -348,7 +348,7 @@ async def report_tools(
 
 
 async def report_refused(config: GateConfig, server: str, code: str) -> None:
-    """Tell reststroke that it refused the tool report of a server (#291).
+    """Tell reststroke that it refused the tool report of a server.
 
     reststroke then forgets the definitions of the tools of that server. The
     notice holds only the name of the server in the configuration and the code,
@@ -447,7 +447,7 @@ KEY_NO_ANSWER = "no_answer"
 
 
 def _key_verdict(response: httpx2.Response) -> str:
-    """Return the verdict of the answer of reststroke to a key check (#356).
+    """Return the verdict of the answer of reststroke to a key check.
 
     Only the documented answers count; any other answer is ``KEY_NO_ANSWER``,
     and a ``no_usable_answer`` line gives its status and its code first.
@@ -479,7 +479,7 @@ def _key_verdict(response: httpx2.Response) -> str:
 
 
 async def check_agent_key(config: GateConfig, key: str) -> str:
-    """Ask reststroke whether ``key`` is the key of an agent that may call (#356).
+    """Ask reststroke whether ``key`` is the key of an agent that may call.
 
     Args:
         config: The configuration of the gate.

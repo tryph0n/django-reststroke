@@ -1,4 +1,4 @@
-"""An "ask" rule that needs more approvals than its tool (#674)."""
+"""An "ask" rule that needs more approvals than its tool."""
 
 import pytest
 from django.urls import reverse

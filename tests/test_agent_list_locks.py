@@ -1,4 +1,4 @@
-"""A change of the list of an agent and an arrival at the same moment (#267)."""
+"""A change of the list of an agent and an arrival at the same moment."""
 
 import threading
 
@@ -305,7 +305,7 @@ def test_the_forward_takes_no_lock_other_than_the_lock_of_the_call(tool):
 
 
 def test_two_additions_whose_actors_are_each_other_do_not_deadlock():
-    """Each record cites the person whom the other request adds (#472).
+    """Each record cites the person whom the other request adds.
 
     The commit checks the actor of the record with ``FOR KEY SHARE``, which a
     ``FOR UPDATE`` lock on the person row would not allow. Both requests lock
@@ -350,7 +350,7 @@ def leave_and_join_from_the_group(requester, first, second):
 def test_a_move_between_two_listed_groups_and_an_arrival_above_rights_do_not_deadlock(
     tool, steps
 ):
-    """The removal locks the agents, and the addition then needs the person (#472).
+    """The removal locks the agents, and the addition then needs the person.
 
     The change removes the person from a listed group, then waits until an
     arrival above the rights has met a lock, then adds the person to another

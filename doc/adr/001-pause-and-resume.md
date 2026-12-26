@@ -8,7 +8,6 @@ The empty package `reststroke.contrib.pydantic_ai` was removed on 2026-12-21. Th
 
 - **Status:** accepted
 - **Date:** 2026-11-15
-- **Issue:** #10 (spike: pause and resume with Pydantic AI)
 
 ## Context
 

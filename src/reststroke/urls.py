@@ -1,7 +1,7 @@
 """The URLs of the interface that a gate calls (ADR-004). The host includes them.
 
 Each route answers only a known gate: ``views.gate_only`` wraps the whole list
-below, so a route added to it needs no extra step (#189).
+below, so a route added to it needs no extra step.
 """
 
 from django.urls import path

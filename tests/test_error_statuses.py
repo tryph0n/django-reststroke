@@ -1,4 +1,4 @@
-"""The HTTP status of each error code, on each route that gives it (#504, ADR-004)."""
+"""The HTTP status of each error code, on each route that gives it (ADR-004)."""
 
 import json
 import uuid

@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 
 
 class NotificationChoice(models.Model):
-    """The events that send a person a message (#505).
+    """The events that send a person a message.
 
     At most one row per person. ``every_event`` covers each event, also an event
     or a refusal code that a later version adds. Else ``events`` lists the

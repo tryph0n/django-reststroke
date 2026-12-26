@@ -42,7 +42,7 @@ FIELDS = {
 }
 
 
-# What the program of an agent sends on each HTTP request (#356).
+# What the program of an agent sends on each HTTP request.
 AGENT_AUTH = {"Authorization": f"Bearer {FIELDS['agent_key']}"}
 
 

@@ -8,7 +8,6 @@ The empty package `reststroke.contrib.pydantic_ai` was removed on 2026-12-21. Th
 
 - **Status:** accepted
 - **Date:** 2026-11-15
-- **Issue:** #11 (spike: worker, ORM and versions)
 
 ## Context
 
@@ -106,4 +105,4 @@ Sources:
 
 2026-11-30: the demo no longer installs the task backend (`django-tasks-db`), so the spike runs again only after the brick mode installs one.
 
-2026-12-16: the decision lines on the demo and the lines on its worker describe the demo of 2026-11-15. The demo has no worker since [c18bf1e](https://github.com/tryph0n/django-reststroke/commit/c18bf1e) (#277), `uv.lock` has no django-tasks-db and locks Django 6.1.4.
+2026-12-16: the decision lines on the demo and the lines on its worker describe the demo of 2026-11-15. The demo has no worker since [c18bf1e](https://github.com/tryph0n/django-reststroke/commit/c18bf1e), `uv.lock` has no django-tasks-db and locks Django 6.1.4.

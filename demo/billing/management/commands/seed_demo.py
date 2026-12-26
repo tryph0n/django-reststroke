@@ -100,7 +100,7 @@ class Command(BaseCommand):
             self.load(**options)
 
     # One change of the agent lists: a person whom a new run puts back in
-    # another group of the list keeps their open calls (#267).
+    # another group of the list keeps their open calls.
     @transaction.atomic
     @one_change()
     def load(self, **options: Any) -> None:

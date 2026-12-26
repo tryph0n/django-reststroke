@@ -1,4 +1,4 @@
-"""Each agent acts only for the requesters of its list (#152)."""
+"""Each agent acts only for the requesters of its list."""
 
 import asyncio
 

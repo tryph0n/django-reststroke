@@ -1,4 +1,4 @@
-"""The record of each run of a scheduled command (#52).
+"""The record of each run of a scheduled command.
 
 Every scheduler runs the command and reststroke cannot read its records, so
 each command of ``reststroke.scheduled_jobs.SCHEDULED_JOBS`` records its own

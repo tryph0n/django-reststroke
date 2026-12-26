@@ -1,4 +1,4 @@
-"""The new_gate_key command writes a key that makes a gate known (#189)."""
+"""The new_gate_key command writes a key that makes a gate known."""
 
 import os
 import stat

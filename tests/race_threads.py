@@ -1,4 +1,4 @@
-"""Worker threads of the race tests (#490).
+"""Worker threads of the race tests.
 
 A race test keeps the step that proves the race: the barrier or the event, where
 the test waits on it, and the checks of the results. This module only starts the

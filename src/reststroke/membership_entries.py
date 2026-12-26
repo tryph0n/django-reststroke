@@ -1,4 +1,4 @@
-"""Record the persons added to or removed from a group (#472).
+"""Record the persons added to or removed from a group.
 
 One receiver of ``m2m_changed`` on the groups of a person writes the records,
 from both sides (``user.groups`` and ``group.user_set``) and for ``add()``,
@@ -9,7 +9,7 @@ the persons (``FOR NO KEY UPDATE``) and reads the rows that exist before the
 change, and writes the records after it, in its transaction: a failed record
 cancels the change, and two requests that add the same pair write one record.
 The group of a person that is deleted sends no signal and writes no record; the
-records of the rights say that the group lost them (#470). The admin tells the
+records of the rights say that the group lost them. The admin tells the
 receiver who acts with ``reststroke.right_entries.acting_as()``.
 """
 
@@ -56,7 +56,7 @@ def _lock_persons(instance: Any, reverse: bool, pk_set: Any) -> None:
     takes it: the deferred foreign key checks of a concurrent commit take
     ``FOR KEY SHARE`` on a person row that a call, a record or an agent list
     cites, and ``FOR UPDATE`` would deadlock with them. Taking it first keeps the
-    order of #267 (the person, then the agent, then the calls) for a code that
+    lock order (the person, then the agent, then the calls) for a code that
     removes and then adds outside ``one_change()``.
     """
     if not reverse:

@@ -37,7 +37,7 @@ def _agents_act_for_everyone():
     """List every test user in the list of every test agent, as a default.
 
     reststroke refuses each call whose requester the list of its agent does not
-    name (#152). Most tests are not about that list, so a user that is created
+    name. Most tests are not about that list, so a user that is created
     joins the requesters of each agent, and an agent that is created lists each
     user. A test of the list sets the exact list of the agent.
     """

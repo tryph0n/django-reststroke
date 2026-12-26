@@ -1,4 +1,4 @@
-"""The end date of the key of an agent stops its calls (#590)."""
+"""The end date of the key of an agent stops its calls."""
 
 import re
 from datetime import date

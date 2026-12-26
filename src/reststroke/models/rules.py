@@ -39,13 +39,13 @@ class RuleText(models.Model):
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
     covers the calls whose argument has this name and exactly this text
-    (``value``), the default comparison. The comparison "ends with" (#359)
+    (``value``), the default comparison. The comparison "ends with"
     covers the calls whose argument ends with one of ``texts``, one text on
     each line, ignoring the case of the ASCII letters as DNS does (RFC 4343);
     with ``negated`` it covers the calls whose argument ends with none of them.
     It needs an argument name and at least one text, no text is empty, its
     ``value`` is empty and it cannot have the effect "accept". The comparisons
-    "at most", "at least" and "between" (#587) cover the calls whose argument is
+    "at most", "at least" and "between" cover the calls whose argument is
     a number, or a text of digits with no leading zero, that is not above ``upper_bound``, not below
     ``lower_bound``, or between them. A bound counts as inside the range.
     Each of these comparisons needs an argument name and the bounds that it
@@ -53,20 +53,20 @@ class RuleText(models.Model):
     can have the effect "accept", because a bound on one side also covers the
     far values on the other side. An
     "accept" rule may have a daily budget: past it, each call waits for a
-    person. A rule may have a start date and an end date (#193): outside them
+    person. A rule may have a start date and an end date: outside them
     it has no effect. Both dates are included, and a day is a day of the
     default time zone (``TIME_ZONE``), as for the daily budget. A rule in
-    "observation" mode (#194) changes the answer to no call: the audit records
+    "observation" mode changes the answer to no call: the audit records
     what it would have given for each call that it matches. An optional kind of
-    work (#447) says what job the calls that cite this rule are: a call takes
-    the kind of the version that its decision cites (#448). The kind belongs to
+    work says what job the calls that cite this rule are: a call takes
+    the kind of the version that its decision cites. The kind belongs to
     the text, so a change of the kind alone is a change of the text. An "ask"
-    rule may have a sensitivity level (#668), a whole number from 0: the calls
+    rule may have a sensitivity level, a whole number from 0: the calls
     that it covers can be decided only by a person whose right reaches that
     level. Level 0, the default, asks nothing more. Only an "ask" rule has a
     level above 0, because only "ask" leaves the call to a person; so no
-    personal rule has one. An "ask" rule may also have a number of approvals
-    (#674), a whole number of at least 1: the calls that it covers need the
+    personal rule has one. An "ask" rule may also have a number of approvals,
+    a whole number of at least 1: the calls that it covers need the
     acceptance of that number of distinct persons. 1, the default, asks nothing
     more, and only an "ask" rule has a higher number, for the same reason.
     The foreign key names the model by its class, not by a string: Django
@@ -404,26 +404,26 @@ class Rule(models.Model):
     "accept" gives "yes", "refuse" gives "no" and "ask" leaves the call to a
     person. An empty argument covers every call to the tool. Else the rule
     covers the calls whose argument has this name and exactly this text, or,
-    with the comparison "ends with" (#359), the calls whose argument ends with
+    with the comparison "ends with", the calls whose argument ends with
     one of its texts (or with none of them, when it is negated), or, with
-    "at most", "at least" or "between" (#587), the calls whose argument is a
+    "at most", "at least" or "between", the calls whose argument is a
     number inside the bounds; see ``RuleText``. An
     "accept" rule may have a daily budget: past it, each call waits for a
-    person. A rule may have a start date and an end date (#193): outside them
+    person. A rule may have a start date and an end date: outside them
     it has no effect. Both dates are included, and a day is a day of the
     default time zone (``TIME_ZONE``), as for the daily budget. A rule in
-    "observation" mode (#194) changes the answer to no call: the audit records
+    "observation" mode changes the answer to no call: the audit records
     what it would have given for each call that it matches.
 
-    A rule holds two texts (#133), and the rule itself holds neither. The text
-    in force is the ``RuleVersion`` that ``in_force`` points to (#192); it is
+    A rule holds two texts, and the rule itself holds neither. The text
+    in force is the ``RuleVersion`` that ``in_force`` points to; it is
     the only one that decides calls, and a rule never activated has none, so
     it decides nothing. The waiting text is the ``waiting`` row
     (``WaitingRuleText``), which the admin, the page of the proposals and
     ``make_personal_rule()`` write and which exists only while a text waits.
     Only ``activations.activate_rule()`` sets ``in_force``.
 
-    An optional ``person`` (#493) is the requester that the rule covers: a rule
+    An optional ``person`` is the requester that the rule covers: a rule
     with a person decides the calls of this requester only, and a rule with no
     person, as every rule written in the admin, covers every requester. The
     person is set once, when the rule is made; PROTECT keeps the rule when a
@@ -496,7 +496,7 @@ class Rule(models.Model):
 
 
 class RuleActivation(_AppendOnlyModel):
-    """A record of who activated the waiting text of a rule (#133).
+    """A record of who activated the waiting text of a rule.
 
     Records are only added: the model refuses a change and a deletion, except in the purge. A
     record cites the rule by its pk as text, as an audit entry
@@ -543,7 +543,7 @@ class RuleActivation(_AppendOnlyModel):
 
 
 class RuleRemoval(_AppendOnlyModel):
-    """A record that a rule was removed (#558).
+    """A record that a rule was removed.
 
     Records are only added: the model refuses a change and a deletion, except in the purge. The
     record cites the rule by its pk as text, as ``RuleActivation`` and
@@ -593,7 +593,7 @@ class RuleRemoval(_AppendOnlyModel):
 
 
 class RuleVersion(RuleText, _AppendOnlyModel):
-    """A text of a rule that was in force: one version, kept for the audit (#192).
+    """A text of a rule that was in force: one version, kept for the audit.
 
     Versions are only added: the model refuses a change and a deletion, except in the purge, as the
     audit does. ``activations.activate_rule()`` adds one at each activation. The
@@ -631,7 +631,7 @@ class RuleVersion(RuleText, _AppendOnlyModel):
 
 
 class WaitingRuleText(RuleText):
-    """The text of a rule that waits for a second person to activate it (#133).
+    """The text of a rule that waits for a second person to activate it.
 
     A rule has at most one: the row exists while a text waits, and the
     activation deletes it. ``author`` is the person who wrote it; PROTECT
@@ -663,7 +663,7 @@ class WaitingRuleText(RuleText):
     def clean(self) -> None:
         """Also refuse "accept" on a tool marked "sends data out".
 
-        A rule with a person (#493) keeps its definition: the effect "accept",
+        A rule with a person keeps its definition: the effect "accept",
         no argument and no budget. A rule with no tool yet passes, as does a
         text with no rule.
         """

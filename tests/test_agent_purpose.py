@@ -1,4 +1,4 @@
-"""An agent has a purpose and an optional contact group, both for display (#443)."""
+"""An agent has a purpose and an optional contact group, both for display."""
 
 import pytest
 from agents import make_agent
