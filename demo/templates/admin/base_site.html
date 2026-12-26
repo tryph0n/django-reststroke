@@ -1,5 +1,6 @@
 {% extends "admin/base_site.html" %}
 {% load static %}
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'accounts/language.css' %}">{% endblock %}
-{# Not usertools: the login page of the admin empties that block. #}
-{% block branding %}{{ block.super }}{% include "demo/language_switch.html" with button_class="demo-language-button" %}{% endblock %}
+{# Signed in: with the user links. Not signed in: next to the title, because the login page of the admin empties the usertools block. #}
+{% block userlinks %}{% include "demo/language_switch.html" with button_class="demo-language-button" %} / {{ block.super }}{% endblock %}
+{% block branding %}{{ block.super }}{% if not has_permission %}{% include "demo/language_switch.html" with button_class="demo-language-button" %}{% endif %}{% endblock %}
