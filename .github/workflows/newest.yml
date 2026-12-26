@@ -70,6 +70,6 @@ jobs:
       - name: Deployment checks
         run: uv run --no-sync demo/manage.py check --deploy
       - name: Tests
-        run: uv run --no-sync pytest
+        run: uv run --no-sync pytest -n auto
       - name: Demo tests
-        run: uv run --no-sync pytest demo/tests
+        run: uv run --no-sync pytest -n auto demo/tests

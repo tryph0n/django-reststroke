@@ -156,10 +156,10 @@ jobs:
         run: uv run --no-sync demo/manage.py check --deploy
       - name: Tests
         if: steps.latest.outputs.same_minor != 'true'
-        run: uv run --no-sync pytest
+        run: uv run --no-sync pytest -n auto
       - name: Demo tests
         if: matrix.python == '3.15' && matrix.django == '6.1'
-        run: uv run --no-sync pytest demo/tests
+        run: uv run --no-sync pytest -n auto demo/tests
       # The demo runs only from uv.lock in its own image, so one cell is enough:
       # the newest pair of the required checks. Django reads the settings once,
       # so the setting needs its own run. Only
@@ -167,7 +167,7 @@ jobs:
       # which the rule refuses.
       - name: Demo tests of the rule, with DEMO_ALLAUTH_SIGN_IN on
         if: matrix.python == '3.15' && matrix.django == '6.1'
-        run: uv run --no-sync pytest demo/tests/test_demo_deciding_rule.py
+        run: uv run --no-sync pytest -n auto demo/tests/test_demo_deciding_rule.py
         env:
           DEMO_ALLAUTH_SIGN_IN: "true"
 

@@ -60,12 +60,12 @@ The demo runs in Docker, or on the development server of your machine after sect
 ## 7. Run the tests and checks
 
 ```sh
-uv run --locked --env-file .env pytest
-uv run --locked --env-file .env pytest demo/tests
+uv run --locked --env-file .env pytest -n auto
+uv run --locked --env-file .env pytest -n auto demo/tests
 uv run --locked prek run --all-files
 ```
 
-Output: `<n> passed` for each of the two test runs, then `Passed` per check. The first run tests reststroke (`tests/`) on its own settings and its own user model (`tests/testproject/`), which do not use the demo. The second runs the tests of the demo (`demo/tests/`) on the settings of the demo: one pytest process configures Django once, so the two runs are separate, each with its own configuration (`demo/tests/pytest.toml` for the demo). The CI runs the first in each cell of its test matrix, and the second only in the cell Python 3.15 with Django 6.1: the demo runs from `uv.lock` in its own image, so the other cells would repeat it.
+Output: `<n> passed` for each of the two test runs, then `Passed` per check. The first run tests reststroke (`tests/`) on its own settings and its own user model (`tests/testproject/`), which do not use the demo. The second runs the tests of the demo (`demo/tests/`) on the settings of the demo: one pytest process configures Django once, so the two runs are separate, each with its own configuration (`demo/tests/pytest.toml` for the demo). `-n auto` (pytest-xdist) runs the tests on one worker for each CPU that the process may use (4 on a runner of the CI), and each worker has its own test database in the same PostgreSQL server, which pytest-django creates and drops. The CI and the run "Newest versions" use `-n auto` too, and the log of each run gives the number of workers (`created: <n>/<n> workers`). To run one test with no workers (for a debugger, or to read its output), give `-n 0`: `uv run --locked --env-file .env pytest -n 0 tests/test_rules.py`. The CI runs the first in each cell of its test matrix, and the second only in the cell Python 3.15 with Django 6.1: the demo runs from `uv.lock` in its own image, so the other cells would repeat it.
 
 - The first run is slower: it builds a Docker image.
 - After a new migration, run `uv run --locked ruff format` once.

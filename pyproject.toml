@@ -103,6 +103,8 @@ dev = [
     # Property tests (tests/test_call_sequences.py); a test tool, so not in the
     # published metadata.
     "hypothesis>=6.177.1",
+    # Runs the tests on several workers, each on its own database.
+    "pytest-xdist>=3.9.0",
     { include-group = "lint" },
 ]
 # Workflow correctness check, run only before the commit, through
