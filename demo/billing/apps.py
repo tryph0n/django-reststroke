@@ -8,7 +8,7 @@ class BillingConfig(AppConfig):
     verbose_name = "Facturation"
 
     def ready(self) -> None:
-        """Connect the receivers of the signal ``call_waiting``."""
+        """Connect the receivers of the three signals of ``billing.notifications``."""
         from billing.notifications import connect
 
         connect()
