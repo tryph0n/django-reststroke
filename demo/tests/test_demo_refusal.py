@@ -8,8 +8,9 @@ from django.conf import settings
 from django.core import mail
 from django.core.management import call_command
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
+from reststroke.models import NotificationChoice
 from reststroke.signals import send_call_refused
 
 pytestmark = pytest.mark.django_db
@@ -80,3 +81,16 @@ def test_a_refusal_that_is_not_the_deadline_sends_no_email(
         send_call_refused(late_call, "refused_by_rule")
 
     assert mail.outbox == []
+
+
+def test_a_refusal_caused_from_an_english_screen_is_mailed_in_french(
+    late_call, django_capture_on_commit_callbacks
+):
+    bob = person("bob@entreprise.example", late_call.tool)
+    NotificationChoice.objects.create(person=bob, every_event=True)
+    mail.outbox.clear()
+
+    with translation.override("en"), django_capture_on_commit_callbacks(execute=True):
+        send_call_refused(late_call, "refused_by_rule")
+
+    assert "Motif\u00a0: Refusé par une règle." in mail.outbox[0].body
