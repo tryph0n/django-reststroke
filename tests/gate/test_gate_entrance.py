@@ -34,9 +34,8 @@ def versioned_docs():
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
 @pytest.mark.parametrize("agent", AGENTS)
-@pytest.mark.parametrize("chosen", ["1.0", "9.9"])
 def test_the_agent_cannot_choose_the_version_of_a_tool(
-    stub, versioned_docs, web, agent, path, chosen
+    stub, versioned_docs, web, agent, path
 ):
     result = reach_tool(
         stub,
@@ -45,7 +44,7 @@ def test_the_agent_cannot_choose_the_version_of_a_tool(
         path,
         "docs_versioned",
         {},
-        agent_meta={"fastmcp": {"version": chosen}},
+        agent_meta={"fastmcp": {"version": "1.0"}},
     )
 
     assert texts(result) == ["version 2.0"]

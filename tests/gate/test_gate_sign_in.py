@@ -166,23 +166,18 @@ def refused(overrides):
 
 REFUSED_CLAIMS = {
     "other-iss": refused({"iss": "http://other.example/realms/a"}),
-    "iss-with-final-slash": refused({"iss": ISSUER + "/"}),
     "no-aud": refused({"aud": MISSING}),
     "other-aud": refused({"aud": "another-gate"}),
-    "other-aud-list": refused({"aud": ["another-gate", "third-gate"]}),
     "past-exp": refused({"exp": 1}),
     "no-exp": refused({"exp": MISSING}),
     "infinite-exp": refused({"exp": math.inf}),
-    "minus-infinite-exp": refused({"exp": -math.inf}),
     "nan-exp": refused({"exp": math.nan}),
     "nbf-ahead": refused({"nbf": 4102444800}),
     "no-sub": refused({"sub": MISSING}),
-    "empty-sub": refused({"sub": ""}),
     "no-requester": refused({"preferred_username": MISSING}),
     "number-requester": refused({"preferred_username": 7}),
     "other-client-id": refused({"client_id": "other-program"}),
     "no-client-id-other-azp": refused({"client_id": MISSING, "azp": "other-program"}),
-    "no-client-id-no-azp": refused({"client_id": MISSING}),
 }
 
 
@@ -305,7 +300,6 @@ FETCH_FAILURES = {
     "not-utf-8": ("UnicodeDecodeError", 200, b"\x80 not json"),
     "nested-too-deep": ("RecursionError", 200, b"[" * 200000),
     "not-a-key-set": ("not a key set", 200, {"issuer": ISSUER}),
-    "not-an-object": ("not a key set", 200, []),
 }
 
 

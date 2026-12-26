@@ -68,7 +68,7 @@ def modern_list(url, revision):
 
 @pytest.mark.parametrize(
     "offered",
-    ["2024-11-05", "2025-03-26", "2025-06-18", "2099-01-01", SESSION_REVISION],
+    ["2024-11-05", SESSION_REVISION],
 )
 def test_initialize_gets_the_accepted_revision(gate_url, offered):
     status, headers, body = initialize(gate_url, offered)

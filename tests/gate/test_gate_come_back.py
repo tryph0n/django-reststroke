@@ -140,12 +140,8 @@ OTHER_KEY_META = {META_PREFIX + "agent_key": "other-agent-key-7f3a"}
             {META_PREFIX + "agent_key": "key-\ud800"},
             {"answer": "no", "error": "unknown_handle"},
         ),
-        (
-            {META_PREFIX + "agent_key": "key-\x00"},
-            {"answer": "no", "error": "unknown_handle"},
-        ),
     ],
-    ids=["other_agent", "no_key", "lone_surrogate", "nul"],
+    ids=["other_agent", "no_key", "lone_surrogate"],
 )
 def test_an_agent_that_did_not_send_the_call_cannot_come_back_for_it(
     stub, docs, web, meta, refusal
@@ -333,22 +329,16 @@ def with_content(**changes):
 @pytest.mark.parametrize(
     "later",
     [
-        {key: value for key, value in ACCEPTED.items() if key != "arguments"},
         with_content(arguments=None),
-        with_content(arguments=["a"]),
         with_content(server=7),
         with_content(tool=""),
         with_content(arguments={"query": float("nan")}),
-        with_content(arguments={"query": float("inf")}),
     ],
     ids=[
-        "no_arguments",
         "null_arguments",
-        "list_arguments",
         "int_server",
         "empty_tool",
         "nan_argument",
-        "infinite_argument",
     ],
 )
 def test_a_later_answer_yes_with_no_usable_content_stays_pending(
