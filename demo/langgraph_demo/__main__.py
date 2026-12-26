@@ -107,12 +107,6 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
         )
     except AgentStopped:
         logger.info(STOPPED)
-    except MCPError as error:
-        if not is_lost(error):
-            logger.info(GATE_REFUSAL)
-            return True
-        logger.info(NO_ANSWER)
-        return False
     except ModelUnavailable as error:
         logger.error("%s", error)
         return False
@@ -120,6 +114,9 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
         if is_lost(error):
             logger.info(NO_ANSWER)
             return False
+        if isinstance(error, MCPError):
+            logger.info(GATE_REFUSAL)
+            return True
         line = explain_error(error, environ)
         if line is None:
             raise
