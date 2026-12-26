@@ -198,7 +198,7 @@ def shown_reason(decision: Decision | None, text: str, emptied: bool) -> str:
 
 
 def page_reason(decision: Decision | None, text: str, emptied: bool) -> str:
-    """Return the reason as an inbox page shows it, in lines.
+    """Return the reason as a page shows it (the inbox and the admin page of a call), in lines.
 
     Each stored text goes through the display of the hidden characters. A
     label and the emptied text do not: they come from the catalog, and its

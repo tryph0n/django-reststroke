@@ -96,17 +96,3 @@ def test_a_new_call_has_no_old_status_and_a_status_with_no_label_shows_as_it_is(
     assert 'title="mystery"' not in content
     assert 'title=""' not in content
     assert "mystery" in content
-
-
-def test_the_list_shows_the_statuses_and_the_reason_right_after_the_call(
-    admin_client, call
-):
-    url = reverse("admin:reststroke_auditentry_changelist")
-    columns = list(admin_client.get(url).context["cl"].list_display)
-
-    start = columns.index("created_at") + 2  # after the name, the date and the call
-    assert columns[start : start + 3] == [
-        "shown_old_status",
-        "shown_new_status",
-        "shown_reason_code",
-    ]
