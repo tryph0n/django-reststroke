@@ -6,7 +6,7 @@ from datetime import date
 from django.db.models import Q
 from django.utils import timezone
 
-from reststroke.models import Call, Rule
+from reststroke.models import Call, Rule, Tool
 from reststroke.rules.evaluation import (
     Requirements,
     RuleSource,
@@ -51,6 +51,36 @@ def rules_in_force(
     for rule in rules:
         by_tool[rule.tool_id].append(rule)
     return by_tool
+
+
+def accept_rule_in_force(tool: Tool) -> bool:
+    """Return whether an "accept" rule is in force on the tool today, or will start.
+
+    The rule counts when its text in force has the effect "accept", is active
+    and has not ended. A rule that starts later counts, because it then accepts
+    calls with no other action; a rule in observation does not, because it
+    accepts no call. A personal rule counts too, so this reads the rules of
+    every person, not ``rules_in_force()``. It reads the database now and takes
+    no lock.
+
+    Args:
+        tool: The tool.
+
+    Returns:
+        True when removing the mark "sends data out" would let such a rule
+        accept calls that wait for a person.
+    """
+    # The same test as ``has_ended()`` in ``utils/days.py``: the rule holds through its end date.
+    today = day_of(timezone.now())
+    return (
+        Rule.objects.filter(
+            tool=tool,
+            in_force__effect=Rule.Effect.ACCEPT,
+            in_force__mode=Rule.Mode.ACTIVE,
+        )
+        .filter(Q(in_force__end_date__isnull=True) | Q(in_force__end_date__gte=today))
+        .exists()
+    )
 
 
 def requirements_now(call: Call, rules: Sequence[Rule] | None = None) -> Requirements:

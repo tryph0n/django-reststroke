@@ -61,11 +61,13 @@ A record can change between the {term}`arrival` and the {term}`forward`. To refu
 
 A new tool has the mark "sends data out" ({py:attr}`~reststroke.models.Tool.sends_data_out`, true by default). No "accept" {term}`rule` applies to a marked tool: a person decides its calls, unless a "refuse" rule refuses them.
 
+Setting the mark is free, because it only adds a check. Removing it is the step that lets an "accept" rule pass calls, so the admin page checks the rules at the save. While an "accept" rule is in force on the tool, only a superuser removes the mark. "In force" means that the text in force has the effect "accept", is active and has not ended. A rule that starts later counts, because it then accepts calls with no other action, and so does a rule for one person only. A rule in observation does not count, because it accepts no call. With no such rule, a person who may change the tool and write its rules removes the mark alone: no call passes until two persons put an "accept" rule in force. So the migration that adds a tool that only reads can set `sends_data_out=False`, and its tool needs no superuser. The page refuses the removal with the message "Only a superuser can remove this mark while an "accept" rule is in force on the tool."
+
 The admin page of the tool sets the fields below. A change needs the change permission on tools and the right to write rules on that tool ({py:meth}`~reststroke.admin.ToolAdmin.has_change_permission`, {py:func}`~reststroke.rights.can_write_rules`).
 
 | Field | What it sets | A change |
 | --- | --- | --- |
-| "sends data out" | Whether a person decides each call (above) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolMarkEntry` |
+| "sends data out" | Whether a person decides each call (above) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolMarkEntry`. While an "accept" rule is in force, only a superuser removes the mark |
 | "approvals needed" | The number of persons who must accept a call ([Ask for several approvals](#ask-for-several-approvals)) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolApprovalsEntry` |
 | "kind of work" | The kind that sorts the tool ([Give the tool a kind of work](#give-the-tool-a-kind-of-work)) | Does not make the tool "to review" |
 | "what to check" | The criteria for the person who decides ([Give the tool a kind of work](#give-the-tool-a-kind-of-work)) | Does not make the tool "to review" |
@@ -158,7 +160,7 @@ The sign-in of the inbox is set in [The sign-in page](../getting-started/install
 
 ## Check that it works
 
-After the accept, the page says "The call is accepted.". When the call needs more approvals, it says "Your acceptance is recorded. The call waits for the acceptance of other persons." instead.
+After the accept, the page says "The call is accepted. It goes to its tool when the agent comes back for the answer.". When the call needs more approvals, it says "Your acceptance is recorded. The call waits for the acceptance of other persons." instead.
 
 Once the call is accepted, the agent program {term}`comes back <come back>` with the handle and gets the result ([Read what the agent gets back](gate-and-agent.md#10-read-what-the-agent-gets-back)).
 

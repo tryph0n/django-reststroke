@@ -75,7 +75,7 @@ The reason of a refusal goes to the agent as you write it. Through the agent, it
 
 The box "Your decision" is on the right of the page. While the call waits, it shows the {term}`deadline`: "deadline passed", or the time that is left ("5 hours left"), and the date.
 
-To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. The page then says "The call is accepted.", or "Your acceptance is recorded. The call waits for the acceptance of other persons." when the call needs more approvals.
+To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. The page then says "The call is accepted. It goes to its tool when the agent comes back for the answer.", or "Your acceptance is recorded. The call waits for the acceptance of other persons." when the call needs more approvals.
 
 The gate sends an accepted call to its tool when the agent {term}`comes back <come back>` for the answer ([Gate interface](../reference/gate-interface.md#the-forward)).
 
@@ -144,7 +144,8 @@ When you accept a call of your own, the accept form can offer the box "Do not as
 - the call is within your rights: it did not arrive above them;
 - the tool does not reserve the decision of your own calls to a right that you lack ({py:class}`~reststroke.models.OwnCallRight`, see [Give the rights](add-a-tool.md#6-give-the-rights));
 - the tool is not marked {term}`"sends data out"`;
-- the call needs one approval, from its tool and from its rules.
+- the call needs one approval, from its tool and from its rules;
+- no "refuse" rule, no rule that fails and no "ask" rule decides this call today, because they win over "accept": your later calls like it would wait, or be refused, all the same. An "ask" rule with a condition hides the box only on the calls that it matches. A rule in observation or outside its dates decides nothing and does not count. The box stays on a call that waits only for the daily budget of an "accept" rule, for the review of its tool or for the right of its agent, because those clear.
 
 The box is never ticked in advance. The rule acts only after a second person activates it ({term}`two-person activation`): until then, your calls wait.
 
@@ -245,7 +246,7 @@ The inbox shows these labels in French when the language of the person is French
 | deadline passed | date limite passée |
 | 5 hours left | reste 5 heures |
 | Accept this call | Accepter cet appel |
-| The call is accepted. | L’appel est accepté. |
+| The call is accepted. It goes to its tool when the agent comes back for the answer. | L’appel est accepté. Il part vers son outil quand l’agent revient chercher la réponse. |
 | Your acceptance is recorded. The call waits for the acceptance of other persons. | Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres personnes. |
 | Reason (sent back to the agent with the refusal) | Motif (renvoyé à l’agent avec le refus) |
 | Refuse this call | Refuser cet appel |

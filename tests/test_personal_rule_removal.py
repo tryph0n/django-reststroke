@@ -6,7 +6,7 @@ from arrival_requests import arrival_answer
 from django.urls import reverse
 from django.utils import translation
 from requesters import make_known, make_requester
-from rules import activate, propose, rule_form, rule_in_force
+from rules import activate, propose, rule_form, rule_in_force, rule_text
 from tools import client_of, search_tool, staff, superuser
 
 from reststroke.models import (
@@ -15,6 +15,7 @@ from reststroke.models import (
     RuleActivation,
     RuleVersion,
     Tool,
+    WaitingRuleText,
 )
 from reststroke.rules.personal import make_personal_rule, remove_personal_rule
 
@@ -220,3 +221,30 @@ def test_the_admin_form_refuses_to_turn_a_personal_rule_into_a_refusal(requester
     assert "waiting_effect" in response.context["adminform"].form.errors
     rule.waiting.refresh_from_db()
     assert rule.waiting.effect == "accept"
+
+
+def test_the_activation_page_names_the_person_of_a_personal_rule_and_no_one_for_another(
+    tool,
+):
+    covered = make_requester(tool, "re\u202equester")
+    personal = make_personal_rule(covered, tool)
+    for_everyone = Rule.objects.create(tool=tool)
+    WaitingRuleText.objects.create(
+        rule=for_everyone, author=covered, **rule_text(Rule.Effect.ACCEPT)
+    )
+    root = superuser("root")
+
+    def page(rule):
+        url = reverse("admin:reststroke_rule_activate", args=[rule.pk])
+        with translation.override("en"):
+            return client_of(root).get(url).content.decode()
+
+    assert (
+        "This rule decides only the calls of re\\u202equester to the tool search "
+        "of the server docs."
+    ) in page(personal)
+    everyone = page(for_everyone)
+    assert (
+        "This rule decides the calls to the tool search of the server docs." in everyone
+    )
+    assert "decides only the calls" not in everyone

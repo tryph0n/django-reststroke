@@ -58,7 +58,10 @@ PERSONAL_RULE_IN_FORCE = _(
     "You already have a personal rule on this tool: {state}. The box changed nothing."
 )
 DECISION_DONE = {
-    Decision.Outcome.ACCEPTED: _("The call is accepted."),
+    Decision.Outcome.ACCEPTED: _(
+        "The call is accepted. It goes to its tool when the agent comes back for "
+        "the answer."
+    ),
     Decision.Outcome.REFUSED: _("The call is refused."),
 }
 APPROVAL_RECORDED_MESSAGE = _(

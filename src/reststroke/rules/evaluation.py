@@ -333,6 +333,62 @@ def observed_rules(
     return observed
 
 
+def _results(
+    rules: Sequence[Rule], arguments: dict[str, object], today: date
+) -> list[tuple[Rule, str]]:
+    """Return the result of each rule that decides on ``today`` for the arguments."""
+    return [
+        (rule, _result(rule, arguments)) for rule in rules if rule_decides(rule, today)
+    ]
+
+
+def _first(
+    results: Sequence[tuple[Rule, str]], effect: str | None, result: str
+) -> Rule | None:
+    """Return the first rule with ``effect`` (any if None) that gave ``result``."""
+    for rule, outcome in results:
+        if outcome == result and effect in (None, rule.in_force.effect):
+            return rule
+    return None
+
+
+def _outcome_over_accept(results: Sequence[tuple[Rule, str]]) -> RuleOutcome | None:
+    """Return the outcome of a rule that wins over "accept", or None.
+
+    The one place of the order of the effects above "accept": a matching
+    "refuse", then a failed rule of any effect, then a matching "ask".
+    """
+    refuse = _first(results, Rule.Effect.REFUSE, _Result.MATCH)
+    if refuse is not None:
+        return RuleOutcome(CallStatus.REFUSED, refuse, "")
+    failed = _first(results, None, _Result.FAILURE)
+    if failed is not None:
+        return RuleOutcome(CallStatus.PENDING, failed, RULE_EVALUATION_FAILED)
+    ask = _first(results, Rule.Effect.ASK, _Result.MATCH)
+    if ask is not None:
+        return RuleOutcome(CallStatus.PENDING, ask, "")
+    return None
+
+
+def accept_is_overridden(
+    rules: Sequence[Rule], arguments: dict[str, object], today: date
+) -> bool:
+    """Return whether a rule that wins over "accept" decides the call.
+
+    A "refuse" rule that matches, a rule that fails on the arguments and an
+    "ask" rule that matches each win over every "accept" rule
+    (``evaluate_rules()``), so an "accept" rule that a person would write for
+    the call would not pass the next call like it. A rule in observation and a
+    rule outside its dates decide nothing and do not count. No database access.
+
+    Args:
+        rules: The rules of the tool, each with its version in force.
+        arguments: The arguments of the call.
+        today: The day of the call in the default time zone.
+    """
+    return _outcome_over_accept(_results(rules, arguments, today)) is not None
+
+
 def evaluate_rules(
     rules: Sequence[Rule],
     arguments: dict[str, object],
@@ -368,26 +424,11 @@ def evaluate_rules(
     1 matches a call that lacks its argument (``_result()``), so the call waits
     and no "accept" rule passes it. No database access.
     """
-    results = [
-        (rule, _result(rule, arguments)) for rule in rules if rule_decides(rule, today)
-    ]
-
-    def first(effect: str | None, result: str) -> Rule | None:
-        for rule, outcome in results:
-            if outcome == result and effect in (None, rule.in_force.effect):
-                return rule
-        return None
-
-    refuse = first(Rule.Effect.REFUSE, _Result.MATCH)
-    if refuse is not None:
-        return RuleOutcome(CallStatus.REFUSED, refuse, "")
-    failed = first(None, _Result.FAILURE)
-    if failed is not None:
-        return RuleOutcome(CallStatus.PENDING, failed, RULE_EVALUATION_FAILED)
-    ask = first(Rule.Effect.ASK, _Result.MATCH)
-    if ask is not None:
-        return RuleOutcome(CallStatus.PENDING, ask, "")
-    accept = first(Rule.Effect.ACCEPT, _Result.MATCH)
+    results = _results(rules, arguments, today)
+    over_accept = _outcome_over_accept(results)
+    if over_accept is not None:
+        return over_accept
+    accept = _first(results, Rule.Effect.ACCEPT, _Result.MATCH)
     if accept is not None:
         used_up_rule = next(
             (
