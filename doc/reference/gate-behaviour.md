@@ -40,7 +40,7 @@ Each HTTP request of the agent first meets these checks, in this order:
 
 In key mode, a request with no key gets its refusal with no request to reststroke. Each refusal of step 2 writes one `WARNING` line that names the reason and never the key. The reasons are no key, a refused key, a disabled agent, an ended key, and no answer from reststroke.
 
-The check of step 2 has no cache, so a disable or a new key acts at once. Each HTTP request with a key costs one request to reststroke, and a tool call costs two: this check and the arrival.
+The check of step 2 has no cache, so a disable or a new key acts at once. Each HTTP request with a key costs one request to reststroke. A tool call costs more than the check of its own request: see [The requests that a call costs](#the-requests-that-a-call-costs).
 
 ### The checks of a call
 
@@ -75,6 +75,21 @@ A call that no handle can hold gives `no_answer` and a `WARNING` line with `code
 - The checks of a `tools/call`: `GateMiddleware.on_call_tool()` in `reststroke.gate.server`.
 - The handle: `_new_handle()` in `reststroke.gate.server`.
 :::
+
+### The requests that a call costs
+
+A host that sets a request limit on reststroke counts the requests of the agent like this. The table counts the requests that the gate sends to reststroke for one request of the agent, the check of the key included in key mode.
+
+| Request of the agent | Key mode | Sign-in mode |
+| --- | --- | --- |
+| The list of the tools | 1, plus 1 for each tool server | 1 for each tool server |
+| A call that is refused at its arrival, or that waits | 2 | 1 |
+| A call accepted at once | 4 | 3 |
+| The same, when the tool server gives no answer | 3 | 2 |
+| A come back while the call waits | 2 | 1 |
+| A come back of an accepted call | 4 | 3 |
+
+The requests are the check of the key, the arrival or the come back, the forward and the outcome. A call to a tool server whose list is not stored yet first sends that list: one more. A call that the gate refuses before the arrival (a missing field, for example) sends no arrival. The table does not list each request of an MCP session: each HTTP request with a key still costs one.
 
 ## The arrival in reststroke
 
