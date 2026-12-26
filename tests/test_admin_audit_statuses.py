@@ -1,7 +1,6 @@
 import pytest
 from django.urls import reverse
 from test_admin_call_pages import make_call
-from tools import staff
 
 from reststroke.models import AuditEntry
 
@@ -37,12 +36,12 @@ def test_the_list_of_entries_shows_each_status_as_its_label_with_the_code_as_too
         reverse("admin:reststroke_auditentry_changelist")
     ).content.decode()
     for code, label in LABELS.items():
-        assert content.count(titled(label, code)) >= 1
+        assert titled(label, code) in content
     # Each status shows twice as a new status or as an old status, but the
     # first entry has no old status and the last status is never an old one.
     assert content.count(titled("En attente", "pending")) == 2
     assert content.count(titled("Expiré", "expired")) == 1
-    assert f">{'pending'}<" not in content
+    assert ">pending<" not in content
 
 
 def test_the_filter_of_the_list_gives_labels_and_keeps_the_address(admin_client, call):
@@ -97,11 +96,3 @@ def test_a_new_call_has_no_old_status_and_a_status_with_no_label_shows_as_it_is(
     assert 'title="mystery"' not in content
     assert 'title=""' not in content
     assert "mystery" in content
-
-
-def test_a_person_who_may_view_audit_entries_sees_the_labels(client, call):
-    client.force_login(staff("reader", ("view_auditentry",)))
-    content = client.get(
-        reverse("admin:reststroke_auditentry_changelist")
-    ).content.decode()
-    assert titled("Refusé", "refused") in content

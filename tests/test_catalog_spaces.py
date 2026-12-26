@@ -8,7 +8,7 @@ import reststroke
 ORDINARY_SPACE = re.compile(r" [:;!?»]|« ")
 
 
-def test_french_texts_use_no_ordinary_space_at_the_signs_of_a_pair():
+def test_french_texts_use_no_ordinary_space_at_the_double_signs():
     mo = Path(reststroke.__file__).parent / "locale/fr/LC_MESSAGES/django.mo"
     with mo.open("rb") as catalog_file:
         catalog = gettext.GNUTranslations(catalog_file)._catalog
