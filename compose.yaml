@@ -194,9 +194,9 @@ services:
   agent:
     <<: *demo-image
     pull_policy: never
-    # Makes no call at start, because the demo data do not exist yet and a later
-    # start would add calls that the guide does not count: a command starts each
-    # run, so the guide names the calls of the run.
+    # Makes no call at start: the demo data do not exist yet, and a later start
+    # would add calls that the guide does not count. A command starts each run,
+    # because the guide names the calls of the run:
     # docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp
     # The LangGraph program of the same agent (assistant-support, same key, same
     # network) starts the same way:

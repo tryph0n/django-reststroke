@@ -81,7 +81,7 @@ class Command(BaseCommand):
         "nouvelle exécution ne crée aucun doublon. Elle remet dans leur état "
         "initial le mot de passe, les groupes, le statut et les permissions de "
         "chaque utilisateur, les permissions des groupes, les chargés de "
-        "clientèle, leurs adresses, les factures, les relances déjà envoyées, les agents (but, contact, demandeurs), les outils (avec leur type de travail, leur marque « envoie des "
+        "clientèle, leurs adresses, les factures, les relances déjà envoyées, les agents (but, contact, demandeurs), les types de travail (leur texte « à vérifier »), les outils (avec leur type de travail, leur texte « à vérifier », leur marque « envoie des "
         "données à l’extérieur », leurs arguments déclarés et leur définition "
         "examinée), leurs droits et leurs règles. Elle garde les "
         "appels, les décisions, l’historique et les avoirs. Une première "
