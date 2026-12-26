@@ -19,6 +19,9 @@
     {% if pending %}
     {% if call.deadline %}
     <p>{% if deadline_passed %}{% translate "deadline passed" %}{% else %}{% blocktranslate with time=call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}<br>{{ call.deadline }}</p>
+    {% if not deadline_passed %}
+    <p>{% translate "If the call is not accepted by then, it expires: it does not go to its tool." %}</p>
+    {% endif %}
     {% endif %}
     {% if accept_blocked %}
     <p>{{ accept_blocked }}</p>
@@ -31,7 +34,7 @@
       <p id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after a second person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p>
       {% endif %}
       <input type="submit" class="reststroke-button" data-reststroke-outcome="accepted" aria-describedby="reststroke-accept-help" value="{% translate "Accept this call" %}">
-      <p id="reststroke-accept-help">{% translate "The call goes as is, with the arguments of the comparison." %}</p>
+      {% include "reststroke/accept_help.html" %}
     </form>
     {% endif %}
     <form method="post" action="{{ refuse_url }}" id="reststroke-refuse-form">

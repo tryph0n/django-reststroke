@@ -297,6 +297,22 @@ def time_text(moment: datetime | None) -> str:
     return formats.date_format(timezone.localtime(moment), "DATETIME_FORMAT")
 
 
+def sends_data_out_mark(call: Call) -> bool:
+    """Return whether the call shows the mark "sends data out".
+
+    It is the mark of the tool as it is now. A call whose tool is gone counts as
+    marked, as the default of the field does.
+    """
+    return call.tool is None or call.tool.sends_data_out
+
+
+def above_rights_mark(call: Call) -> str:
+    """Return the mark of a call above the rights of its requester, or "" within them."""
+    if call.rights_class == Call.RightsClass.ABOVE:
+        return str(Call.RightsClass.ABOVE.label)
+    return ""
+
+
 def _shown(text: str) -> str:
     """Return the text with each hidden character as a visible escape.
 
@@ -787,15 +803,11 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     rules = rules_in_force([call.tool_id])[call.tool_id]
     requirements = requirements_now(call, rules)
     return DecisionView(
-        sends_data_out=call.tool is None or call.tool.sends_data_out,
+        sends_data_out=sends_data_out_mark(call),
         why_it_waits=_why_it_waits(entry),
         rule_citation=entry.rule if entry else "",
         offers_acceptance=pending,
-        above_rights=(
-            str(Call.RightsClass.ABOVE.label)
-            if call.rights_class == Call.RightsClass.ABOVE
-            else ""
-        ),
+        above_rights=above_rights_mark(call),
         identity_rows=_identity_rows(call),
         rows=_fingerprint_rows(call),
         requester_message=_shown(call.requester_message),
