@@ -16,7 +16,7 @@ def path_info_of(url: str) -> str:
     Args:
         url: A URL that ``reverse()`` gave.
     """
-    return "/" + unquote(url.removeprefix(get_script_prefix()))
+    return "/" + unquote(url).removeprefix(get_script_prefix())
 
 
 def view_at(url: str) -> ResolverMatch | None:
@@ -43,7 +43,7 @@ def request_at(request: HttpRequest, url: str, match: ResolverMatch) -> HttpRequ
         match: The match of the URL, from ``view_at()``.
     """
     asked = copy(request)
-    asked.path = url
+    asked.path = unquote(url)
     asked.path_info = path_info_of(url)
     asked.resolver_match = match
     return asked

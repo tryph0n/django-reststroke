@@ -564,7 +564,9 @@
 
 /* "anywhere" lets a column shrink below its word, so a usual name broke in the
    middle ("assistan / t"). "break-word" keeps a word whole, and the cap breaks a
-   word of no space at 32ch, so the table stays in its box. */
+   word of no space at 32ch, so the table stays in its box. CSS 2.1, section 10.4,
+   leaves the effect of max-width on a table cell undefined; Chromium and
+   Firefox give the same result. */
 .reststroke-inbox .reststroke-calls td {
   max-width: 32ch;
   overflow-wrap: break-word;
@@ -670,14 +672,14 @@
   text-transform: none;
 }
 
-.reststroke-inbox fieldset p {
+.reststroke-inbox p:has(> input[type="checkbox"]) {
   display: flex;
   align-items: baseline;
   gap: 8px;
   margin: 8px 0;
 }
 
-.reststroke-inbox fieldset input[type="checkbox"] {
+.reststroke-inbox p > input[type="checkbox"] {
   flex: none;
   margin: 0;
 }

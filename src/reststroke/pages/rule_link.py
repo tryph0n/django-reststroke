@@ -3,7 +3,6 @@
 from django.http import HttpRequest
 from django.urls import NoReverseMatch, reverse
 
-from reststroke.models import Rule
 from reststroke.utils.urls import request_at, view_at
 
 
@@ -14,7 +13,8 @@ def rule_url(request: HttpRequest, citation: str) -> str:
     for a person who may open it there: the person must pass
     ``AdminSite.has_permission()`` (active and staff) and may view the rule. A
     link that ends on a sign-in page or a refusal helps nobody. There is no URL
-    for a citation that is not a pk, a rule that a writer deleted, a host with
+    for a citation that is not a pk, a rule that a writer deleted or that the
+    admin hides (the rule is read through the admin that serves it), a host with
     no admin URL for the rules, or a URL that no admin view serves. The
     decision page shows without the link in each of these cases.
 
@@ -24,17 +24,18 @@ def rule_url(request: HttpRequest, citation: str) -> str:
     """
     if not (citation.isascii() and citation.isdecimal()):
         return ""
-    rule = Rule.objects.filter(pk=int(citation)).first()
-    if rule is None:
-        return ""
     try:
-        url = reverse("admin:reststroke_rule_change", args=[rule.pk])
+        url = reverse("admin:reststroke_rule_change", args=[int(citation)])
     except NoReverseMatch:
         return ""
     match = view_at(url)
     model_admin = getattr(match.func, "model_admin", None) if match else None
     if model_admin is None:
         return ""
-    if not model_admin.admin_site.has_permission(request_at(request, url, match)):
+    asked = request_at(request, url, match)
+    if not model_admin.admin_site.has_permission(asked):
         return ""
-    return url if model_admin.has_view_permission(request, rule) else ""
+    rule = model_admin.get_object(asked, str(int(citation)))
+    if rule is None:
+        return ""
+    return url if model_admin.has_view_permission(asked, rule) else ""
