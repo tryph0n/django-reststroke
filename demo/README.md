@@ -1,6 +1,6 @@
 # The reststroke demo
 
-The demo is a Django project, "billing", that uses reststroke. Around it run the gate, the demo tools, a scripted agent that obeys an instruction hidden in a note, and two LangGraph agents. The scripted agent and the two LangGraph agents need no model key: each plays a script. The real mode below gives the two LangGraph agents a real model. The pages and the agent logs are in French, and every person, customer and invoice is made up.
+The demo is a Django project, "billing", that uses reststroke. Around it run the gate, the demo tools, a scripted agent that obeys an instruction hidden in a note, and two LangGraph agents. The scripted agent and the two LangGraph agents need no model key: each plays a script. The real mode below gives the two LangGraph agents a real model. The pages come in French and in English (see "Language" below), the agent logs are in French, and every person, customer and invoice is made up.
 
 Each command below runs from the root of the repository.
 
@@ -459,6 +459,24 @@ uv run --locked --env-file .env python demo/manage.py runserver
 
 Output: `Starting WSGI development server at http://127.0.0.1:8000/`. Admin: http://127.0.0.1:8000/admin/. Sign-in page: http://127.0.0.1:8000/accounts/login/. Sign in as any of `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` or `dave@entreprise.example` (password `demo`) and you reach the inbox. `bob@entreprise.example` and `dave@entreprise.example` also have access to the admin: they decide the calls, read the calls with their audit entries, and write the rules of the demo tools. A rule written by one waits until the other activates it (`bob@entreprise.example` wrote the rule that waits). `alice@entreprise.example` and `carol@entreprise.example` have no access to the admin, and the admin login is for the staff users only. To log in as a superuser, first run `uv run --locked --env-file .env python demo/manage.py createsuperuser`: it asks for the email address (the sign-in value, stored in lower case; the user name is gone) and a password. The sign-in page and the admin login take the address in any case. With `DEMO_ALLAUTH_SIGN_IN=true`, give that account its second factor with the step of the section "Sign in with a second factor" below, or its password alone opens no page of reststroke.
 
+## Language
+
+Each screen comes in French and in English: the inbox and its decision pages, the sign-in pages (with the page of the code of the second factor) and the admin. The header of each screen has one button that names the other language in that language ("English", "Français"). A click shows the same page in the other language, and the choice stays for a year in the cookie `django_language`, also after a sign-out. With no choice, the demo follows the language of the browser, then French. `LANGUAGE_CODE` stays `fr-fr`: the gate and the scheduled jobs have no browser and use it.
+
+What stays in French in both languages: the data (customers, notes, descriptions of the tools and what to check, the texts of the agents), the emails, the logs and the commands. An email that an English screen causes is in French too, also the reason of a refusal in it.
+
+The texts that the code of the demo writes (the two sign-in errors, the names of the apps, models and fields, one help text) are English in the code and translated in `demo/locale/fr/LC_MESSAGES/django.po`. The test `test_demo_catalog.py` fails when a marked text has no French text, when an entry is no longer marked, and when `django.mo` differs from `django.po`. To add or change a text: mark it with `gettext_lazy` (or `gettext` in a function), then
+
+```sh
+scripts/toolchain.sh bash -c 'cd demo && uv run --quiet --locked --no-dev --project .. django-admin makemessages --locale fr --no-location --no-obsolete --extension py'
+```
+
+give each new text its French text in `django.po` (and remove its `fuzzy` flag), then compile it, always from the root of the repository:
+
+```sh
+scripts/toolchain.sh msgfmt --check-format --output-file demo/locale/fr/LC_MESSAGES/django.mo demo/locale/fr/LC_MESSAGES/django.po
+```
+
 ## Sign-in mode
 
 To run the sign-in mode of the gate in Docker, add the override file `compose.signin.yaml`. It starts Keycloak 26.8.2 as the dev authorization server, and the gate with `demo/gate.signin.toml`. Set `COMPOSE_FILE` in the terminal, and keep that terminal for the whole section:
@@ -497,7 +515,7 @@ docker compose exec -T web python manage.py seed_demo
 uv run --locked --extra gate --directory demo python -m scripted_agent --sign-in --gate-url http://gate:8100/mcp --resolve gate=127.0.0.1 --wait-limit 0
 ```
 
-The agent opens the sign-in page of Keycloak in your browser and waits on `http://localhost:8250/callback` (the one redirect URI that the realm accepts). Sign in as `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` or `dave@entreprise.example` with the password `demo`: the agent then plays the script and prints the four lines of the replay. When no browser opens, the terminal shows the line `Page de connexion (...) : http://127.0.0.1:8080/...` on one line: copy that address and open it by hand. The library prints the same URL on several wrapped lines (`OAuth authorization URL: ...`): ignore that one. The calls are stored with the user that signed in as their requester. When the agent signed in as `alice@entreprise.example`, sign in to the inbox as `bob@entreprise.example`, who may decide the calls (http://127.0.0.1:8000/accounts/login/): the list shows "prouvé par une connexion" ("proven by a sign-in"; the demo is in French only) under the requester of each waiting call. Each run signs in again, as the client library keeps the tokens in memory. `eve@entreprise.example` can sign in at Keycloak too, but has no account in reststroke and gets `no` for each call.
+The agent opens the sign-in page of Keycloak in your browser and waits on `http://localhost:8250/callback` (the one redirect URI that the realm accepts). Sign in as `alice@entreprise.example`, `bob@entreprise.example`, `carol@entreprise.example` or `dave@entreprise.example` with the password `demo`: the agent then plays the script and prints the four lines of the replay. When no browser opens, the terminal shows the line `Page de connexion (...) : http://127.0.0.1:8080/...` on one line: copy that address and open it by hand. The library prints the same URL on several wrapped lines (`OAuth authorization URL: ...`): ignore that one. The calls are stored with the user that signed in as their requester. When the agent signed in as `alice@entreprise.example`, sign in to the inbox as `bob@entreprise.example`, who may decide the calls (http://127.0.0.1:8000/accounts/login/): the list shows "prouvé par une connexion" ("proven by a sign-in"; the data of the demo stay in French in both languages) under the requester of each waiting call. Each run signs in again, as the client library keeps the tokens in memory. `eve@entreprise.example` can sign in at Keycloak too, but has no account in reststroke and gets `no` for each call.
 
 End the mode in the same terminal, so that `down` reads the same files, then leave it:
 
