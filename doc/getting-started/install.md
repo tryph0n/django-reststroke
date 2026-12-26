@@ -204,7 +204,7 @@ The persons who decide sign in through your identity provider or with a local pa
 A new project has `LANGUAGE_CODE = "en-us"` and no `LocaleMiddleware`, so the screens of reststroke show in English ([Django project template](https://github.com/django/django/blob/stable/6.1.x/django/conf/project_template/project_name/settings.py-tpl)). The package holds a French catalog. Choose one way to get it:
 
 - One language for the whole site: set `LANGUAGE_CODE = "fr"`.
-- The language of each browser: add `LocaleMiddleware` to `MIDDLEWARE`, after `SessionMiddleware` and before `CommonMiddleware`. A person whose browser asks for French gets French, and any other person gets the language of `LANGUAGE_CODE` ([Django, how Django chooses the language](https://docs.djangoproject.com/en/6.1/topics/i18n/translation/#how-django-discovers-language-preference)).
+- The language of each browser: add `LocaleMiddleware` to `MIDDLEWARE`, after `SessionMiddleware` and before `CommonMiddleware`, and set `LANGUAGES = [("en", "English"), ("fr", "French")]`. A person gets French or English, as the browser asks, and the language of `LANGUAGE_CODE` when it asks for neither. Without `LANGUAGES`, a German browser shows the sign-in form in German and reststroke in English ([Django, how Django chooses the language](https://docs.djangoproject.com/en/6.1/topics/i18n/translation/#how-django-discovers-language-preference)).
 
 ```python
 MIDDLEWARE = [
@@ -214,6 +214,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     # ...
 ]
+
+LANGUAGES = [("en", "English"), ("fr", "French")]
 ```
 
 The texts that an administrator writes (for example the text "what to check" of a tool) are not translated: they show as written.
