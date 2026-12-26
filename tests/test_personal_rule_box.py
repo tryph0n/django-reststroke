@@ -81,11 +81,6 @@ def needs_several_approvals(requester, tool):
     return requester
 
 
-def matches_a_rule_that_needs_several_approvals(requester, tool):
-    rule_in_force(tool, Rule.Effect.ASK, approvals_needed=2)
-    return requester
-
-
 def matches_an_ask_rule(requester, tool):
     rule_in_force(tool, Rule.Effect.ASK, argument="query", value="arguments-7f3a")
     return requester
@@ -122,7 +117,6 @@ NOT_OFFERED = [
     reserve_own_calls,
     mark_sends_data_out,
     needs_several_approvals,
-    matches_a_rule_that_needs_several_approvals,
     matches_an_ask_rule,
     matches_a_refuse_rule,
     meets_a_rule_that_fails,

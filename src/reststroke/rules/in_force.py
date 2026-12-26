@@ -70,6 +70,7 @@ def accept_rule_in_force(tool: Tool) -> bool:
         True when removing the mark "sends data out" would let such a rule
         accept calls that wait for a person.
     """
+    # The same test as ``has_ended()`` in ``utils/days.py``: the rule holds through its end date.
     today = day_of(timezone.now())
     return (
         Rule.objects.filter(

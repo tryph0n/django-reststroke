@@ -67,7 +67,7 @@ The admin page of the tool sets the fields below. A change needs the change perm
 
 | Field | What it sets | A change |
 | --- | --- | --- |
-| "sends data out" | Whether a person decides each call (above) | Is removed by a superuser only while an "accept" rule is in force; is recorded with its actor in a {py:class}`~reststroke.models.ToolMarkEntry` |
+| "sends data out" | Whether a person decides each call (above) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolMarkEntry`. While an "accept" rule is in force, only a superuser removes the mark |
 | "approvals needed" | The number of persons who must accept a call ([Ask for several approvals](#ask-for-several-approvals)) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolApprovalsEntry` |
 | "kind of work" | The kind that sorts the tool ([Give the tool a kind of work](#give-the-tool-a-kind-of-work)) | Does not make the tool "to review" |
 | "what to check" | The criteria for the person who decides ([Give the tool a kind of work](#give-the-tool-a-kind-of-work)) | Does not make the tool "to review" |

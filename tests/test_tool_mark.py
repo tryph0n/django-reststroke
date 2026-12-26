@@ -11,11 +11,6 @@ from tools import person, staff, superuser, tool_form_data
 from reststroke.models import Rule, Tool, ToolMarkEntry
 from reststroke.utils.days import day_of
 
-REFUSED = (
-    'Only a superuser can remove this mark while an "accept" rule is in force '
-    "on the tool."
-)
-
 
 @pytest.fixture
 def tool(db):
@@ -184,7 +179,8 @@ def test_a_writer_cannot_remove_the_mark_while_an_accept_rule_is_in_force(
     response = _post(client, marked, False)
 
     assert response.status_code == 200
-    assert response.context["adminform"].form.errors["sends_data_out"] == [REFUSED]
+    errors = response.context["adminform"].form.errors.as_data()["sends_data_out"]
+    assert [error.code for error in errors] == ["superuser_only"]
     marked.refresh_from_db()
     assert marked.sends_data_out is True
     assert not ToolMarkEntry.objects.exists()
