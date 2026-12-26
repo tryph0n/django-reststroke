@@ -4,6 +4,9 @@
   "sslRequired": "none",
   "editUsernameAllowed": false,
   "registrationAllowed": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
   "users": [
     {
       "username": "alice@entreprise.example",

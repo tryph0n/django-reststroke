@@ -39,11 +39,12 @@ class InvoiceQuerySet(models.QuerySet):
     def visible_to(self, user: AbstractUser | AnonymousUser) -> "InvoiceQuerySet":
         """Return the invoices that the user can see.
 
-        The read tools of the agent use this filter, so that the agent finds
-        only what the requester can see. A billing manager sees every invoice,
-        because they decide the credit notes. A support member sees the
-        invoices of the customers that they manage. The roles add up. An
-        inactive user sees none.
+        The target check (``billing.visibility``) and the tests use this filter.
+        The tool server has its own SQL for the same rule
+        (``demo_tools/server.py``), which must stay in step with it. A billing
+        manager sees every invoice, because they decide the credit notes. A
+        support member sees the invoices of the customers that they manage. The
+        roles add up. An inactive user sees none.
         """
         if not user.is_active:
             return self.none()
