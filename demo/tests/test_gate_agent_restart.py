@@ -10,7 +10,7 @@ from scripted_agent.script import NO_ANSWER, REFUSAL, play
 pytestmark = pytest.mark.django_db(transaction=True)
 
 FIRST_TOOL = "billing_list_customer_names"
-RETRY = f"Étape 1, outil {FIRST_TOOL} : la porte ne répond pas, nouvel essai"
+RETRY = "The gate does not answer: asking again with the same handle"
 CHECK_ROUTE = ("POST", "/agents/check/")
 DECLINED = {"call": "42", "answer": "no", "reason": "declined"}
 
@@ -23,7 +23,7 @@ def tools(monkeypatch):
 
 @pytest.fixture
 def log(caplog):
-    with caplog.at_level(logging.INFO, logger="scripted_agent.script"):
+    with caplog.at_level(logging.INFO):
         yield caplog
 
 
@@ -140,7 +140,7 @@ def test_a_gate_that_does_not_answer_at_the_start_stops_the_run(log, closed_port
 
 @pytest.mark.parametrize(
     ("status", "body"),
-    [(403, {"error": "unknown_agent"}), (500, {})],
+    [(403, {"error": "unknown_agent"}), (500, {}), (503, {})],
 )
 def test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns(
     stub, gate_url, caplog, status, body

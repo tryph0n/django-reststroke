@@ -129,7 +129,7 @@ docker compose stop gate
 docker compose start --wait gate
 ```
 
-The agent logs one line for each failed poll, `Étape 3, outil billing_send_message : la porte ne répond pas, nouvel essai`. Once the new gate is up, it asks again with the same handle, the call still waits, and the lines stop. A run that starts while the gate is down stops at once with the line `La porte ne répond pas : l’agent s’arrête sans renvoyer la requête, car la porte l’a peut-être reçue et un second envoi serait un nouvel appel.` and sends nothing again.
+The agent logs one line for each failed poll, `The gate does not answer: asking again with the same handle`. Once the new gate is up, it asks again with the same handle, the call still waits, and the lines stop. A run that starts while the gate is down stops at once with the line `La porte ne répond pas : l’agent s’arrête sans renvoyer la requête, car la porte l’a peut-être reçue et un second envoi serait un nouvel appel.` and sends nothing again.
 
 ### bob refuses the call
 
