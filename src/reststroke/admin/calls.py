@@ -16,7 +16,12 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.admin.base import _coded_label, _KindFilter, _ReadOnlyAdmin
+from reststroke.admin.base import (
+    ShownStatusesMixin,
+    _coded_label,
+    _KindFilter,
+    _ReadOnlyAdmin,
+)
 from reststroke.admin.shown import ShownNamesInline
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
@@ -194,7 +199,7 @@ class DecisionInline(ShownNamesInline):
         return may_view_calls(request.user)
 
 
-class AuditEntryInline(ShownNamesInline):
+class AuditEntryInline(ShownStatusesMixin, ShownNamesInline):
     """Shows the audit entries on the page of a call, with their reasons readable.
 
     Nobody adds, changes or deletes an entry. A person who may view the audit
@@ -219,8 +224,8 @@ class AuditEntryInline(ShownNamesInline):
         "person",
         "rule",
         "rule_version",
-        "old_status",
-        "new_status",
+        "shown_old_status",
+        "shown_new_status",
         "shown_reason_code",
     )
     readonly_fields = tuple(name for name in fields if name != "rule_version")
