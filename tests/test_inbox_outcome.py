@@ -69,7 +69,7 @@ def test_the_page_of_a_forwarded_call_tells_the_outcome_and_keeps_the_stamp(
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
-    assert f"Résultat de l’appel : {wording}." in page
+    assert f"Résultat de l’appel\u00a0: {wording}." in page
     assert 'reststroke-stamp reststroke-stamp-accepted">Accepté</p>' in page
     assert ("Vérifiez dans l’outil" in page) is advice
     assert ("reststroke-status-succeeded" in page) is green

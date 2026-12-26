@@ -22,37 +22,39 @@ WHY_HEADING = "Pourquoi l’appel attend"
 WHY_ASKED = "La règle 48213 demande qu’une personne décide."
 
 
-WHY_FAILED = "La règle 48213 n’a pas pu comparer son argument : une personne décide."
+WHY_FAILED = (
+    "La règle 48213 n’a pas pu comparer son argument\u00a0: une personne décide."
+)
 
 
 WHY_DATA_OUT = (
     "La règle 48213 accepte cet appel, mais son outil envoie des données "
-    "à l’extérieur : une personne décide."
+    "à l’extérieur\u00a0: une personne décide."
 )
 
 
 WHY_BUDGET = (
-    "La règle 48213 accepte cet appel, mais son budget du jour est épuisé : "
+    "La règle 48213 accepte cet appel, mais son budget du jour est épuisé\u00a0: "
     "une personne décide."
 )
 
 
 WHY_TO_REVIEW = (
     "La règle 48213 accepte cet appel, mais personne n’a examiné la définition "
-    "actuelle de son outil : une personne décide."
+    "actuelle de son outil\u00a0: une personne décide."
 )
 
 
 WHY_AGENT = (
     "La règle 48213 accepte cet appel, mais l’agent n’a pas le droit d’utiliser "
-    "cet outil : une personne décide."
+    "cet outil\u00a0: une personne décide."
 )
 
 
-WHY_NO_RULE = "Aucune règle ne décide cet appel : une personne décide."
+WHY_NO_RULE = "Aucune règle ne décide cet appel\u00a0: une personne décide."
 
 
-WHY_CHANGED = "L’appel a changé après son acceptation : il attend de nouveau."
+WHY_CHANGED = "L’appel a changé après son acceptation\u00a0: il attend de nouveau."
 
 
 @pytest.mark.parametrize(

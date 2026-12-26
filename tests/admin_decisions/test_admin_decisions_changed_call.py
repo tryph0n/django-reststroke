@@ -20,7 +20,7 @@ pytestmark = pytest.mark.django_db
 
 
 CHANGED_MESSAGE = (
-    "Cet appel a changé depuis son arrivée : il ne peut pas être accepté, "
+    "Cet appel a changé depuis son arrivée\u00a0: il ne peut pas être accepté, "
     "seulement refusé. Relisez-le avant de le refuser."
 )
 

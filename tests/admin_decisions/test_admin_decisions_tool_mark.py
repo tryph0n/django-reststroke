@@ -51,7 +51,7 @@ def test_the_view_shows_no_mark_when_it_is_removed_after_the_arrival(
 def test_the_page_shows_the_mark_first_and_next_to_the_mark_above_the_rights(
     call, decider
 ):
-    label = "Marqué « envoie des données à l’extérieur »"
+    label = "Marqué «\u00a0envoie des données à l’extérieur\u00a0»"
     above = "Au-delà des droits du demandeur"
     client = client_of(decider)
 

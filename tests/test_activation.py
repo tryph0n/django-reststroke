@@ -586,7 +586,7 @@ def test_the_message_of_an_activation_gives_the_state_of_the_rule(
     )
 
     assert page_messages(response) == [
-        f"Le texte est activé. État de la règle : {state}."
+        f"Le texte est activé. État de la règle\u00a0: {state}."
     ]
 
 

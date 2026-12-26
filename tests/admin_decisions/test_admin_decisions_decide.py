@@ -32,7 +32,7 @@ ACCEPTED_MESSAGE = (
 
 
 DEADLINE_MESSAGE = (
-    "La date limite de cet appel est passée : il ne peut pas être accepté, "
+    "La date limite de cet appel est passée\u00a0: il ne peut pas être accepté, "
     "seulement refusé."
 )
 
@@ -118,7 +118,7 @@ def test_a_refused_reason_gives_the_access_refusal_or_the_page_of_a_decided_call
 
 def test_the_refusal_form_warns_where_the_reason_goes(call, decider):
     page = client_of(decider).get(refuse_url(call)).content.decode()
-    assert "Attention : reststroke renvoie ce motif à l’agent" in page
+    assert "Attention\u00a0: reststroke renvoie ce motif à l’agent" in page
     assert re.search(r'<textarea[^>]*name="reason"[^>]*required', page)
     assert re.search(r'<p[^>]*id="id_reason_helptext"', page)
 

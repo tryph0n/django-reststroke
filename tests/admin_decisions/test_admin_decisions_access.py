@@ -28,7 +28,7 @@ pytestmark = pytest.mark.django_db
 
 
 NO_RIGHT_MESSAGE = (
-    "Vous ne pouvez pas décider cet appel : il vous faut un droit qui couvre son "
+    "Vous ne pouvez pas décider cet appel\u00a0: il vous faut un droit qui couvre son "
     "outil et son niveau de sensibilité."
 )
 
@@ -37,13 +37,13 @@ DECIDED_MESSAGE = "Cet appel n’attend plus de décision."
 
 
 OWN_CALL_RESERVED_MESSAGE = (
-    "L’outil de cet appel réserve la décision de son propre appel : "
+    "L’outil de cet appel réserve la décision de son propre appel\u00a0: "
     "une autre personne doit la prendre."
 )
 
 
 OWN_CALL_ABOVE_RIGHTS_MESSAGE = (
-    "Cet appel est arrivé au-delà des droits de son demandeur : "
+    "Cet appel est arrivé au-delà des droits de son demandeur\u00a0: "
     "une autre personne doit le décider."
 )
 
