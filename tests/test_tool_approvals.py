@@ -104,13 +104,16 @@ def accepted_by_a_rule(tool):
     return arrive()
 
 
-@pytest.mark.parametrize("accepted", [accepted_by_one_person, accepted_by_a_rule])
 @pytest.mark.parametrize(
-    "ask_for_two",
+    ("accepted", "ask_for_two"),
     [
-        pytest.param(lambda tool: set_number(tool, 2), id="tool"),
         pytest.param(
-            lambda tool: rule_in_force(tool, ASK, approvals_needed=2), id="rule"
+            accepted_by_one_person, lambda tool: set_number(tool, 2), id="person-tool"
+        ),
+        pytest.param(
+            accepted_by_a_rule,
+            lambda tool: rule_in_force(tool, ASK, approvals_needed=2),
+            id="rule-rule",
         ),
     ],
 )

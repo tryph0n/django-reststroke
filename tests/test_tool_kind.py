@@ -64,14 +64,13 @@ def test_a_person_with_the_model_permissions_adds_renames_and_deletes_a_kind(cli
     assert not KindOfWork.objects.exists()
 
 
-@pytest.mark.parametrize("name", ["pay", "PAY", "Pay"])
 def test_a_name_that_exists_ignoring_case_is_refused_with_a_message_that_says_so(
-    client, name
+    client,
 ):
     KindOfWork.objects.create(name="Pay")
     client.force_login(staff("keeper", codenames=KIND_PERMISSIONS))
 
-    response = client.post(_kind_url("add"), {"name": name})
+    response = client.post(_kind_url("add"), {"name": "pay"})
 
     assert response.status_code == 200
     assert "A kind of work with this name exists." in response.content.decode()

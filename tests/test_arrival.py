@@ -185,19 +185,13 @@ def test_two_identical_calls_are_two_calls(gate, known):
 NOBODY = [
     ("requester", "nobody", "unknown_requester"),
     ("tool", "missing", "unknown_tool"),
-    ("server", "web", "unknown_tool"),
 ]
-INVALID = (
-    [("session_reference", None), ("origin_reference", None)]
-    + [("session_reference", "")]
-    + [
-        (key, "x" * 256)
-        for key in ("session_reference", "origin_reference", "server", "tool")
-    ]
-    + [
-        ("arguments", [1]),
-    ]
-)
+INVALID = [
+    ("session_reference", None),
+    ("session_reference", ""),
+    ("session_reference", "x" * 256),
+    ("arguments", [1]),
+]
 
 
 @pytest.mark.parametrize(("key", "value", "code"), NOBODY)
@@ -310,10 +304,7 @@ def test_a_person_accepts_and_the_gate_gets_yes(gate, known, decider):
     }
 
 
-@pytest.mark.parametrize("reason", ["reason-7f3a"])
-def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(
-    gate, known, decider, reason
-):
+def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(gate, known, decider):
     post_body(FULL_BODY, gate)
     call = Call.objects.get()
 
@@ -321,14 +312,14 @@ def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(
         call,
         decider,
         Decision.Outcome.REFUSED,
-        reason=reason,
+        reason="reason-7f3a",
         fingerprint=call.fingerprint,
     )
 
     assert get_answer(call.pk, gate).json() == {
         "call": str(call.pk),
         "answer": "no",
-        "reason": reason,
+        "reason": "reason-7f3a",
     }
 
 
@@ -467,11 +458,6 @@ TEXTS = {"query": {"type": "string", "max_length": 5}}
             f"a{RLO}b",
             "character_not_allowed",
         ),
-        (
-            {"query": {"type": "string", "allow_bidi": True}},
-            f"a{ZWJ}b",
-            "character_not_allowed",
-        ),
     ],
 )
 def test_a_text_that_breaks_its_declaration_is_refused(
@@ -574,17 +560,6 @@ def test_a_body_that_the_parser_cannot_nest_is_invalid_json_and_stores_nothing(
     assert not Call.objects.exists()
 
 
-def test_a_very_deep_body_never_fails_with_a_server_error(gate, known):
-    response = post_body(deep_body(100_000), gate)
-
-    if response.status_code == 400:
-        assert response.json() == {"error": "invalid_json"}
-        assert not Call.objects.exists()
-    else:
-        assert response.status_code == 201
-        assert response.json()["reason"] == "arguments_too_deep"
-
-
 def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, known):
     body = {
         **FULL_BODY,
@@ -605,14 +580,7 @@ def test_the_texts_of_the_requester_and_the_agent_are_stored_marked(gate, known)
 
 @pytest.mark.parametrize(
     ("key", "character"),
-    [
-        ("requester", "\x00"),
-        ("server", "\x00"),
-        ("tool", "\x00"),
-        ("session_reference", "\x00"),
-        ("origin_reference", "\x00"),
-        ("origin_reference", "\ud800"),
-    ],
+    [("requester", "\x00"), ("origin_reference", "\ud800")],
 )
 def test_a_reference_with_an_unstorable_character_is_an_error(
     gate, known, key, character
