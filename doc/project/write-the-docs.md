@@ -4,6 +4,18 @@ This page gives the rules for each page of this site, with the reason for each, 
 
 The rules follow one fact: most readers scan. They look for the step or the value that they need, and they skip the rest.
 
+## The three parts
+
+The menu has three parts, one for each reader. Put a new page in the part of its reader, and name the part at the start of its caption.
+
+| Part | Reader | Pages |
+| --- | --- | --- |
+| Use | The persons who decide calls, or see calls in their name | The page of the inbox |
+| Install and connect | The team that installs and runs reststroke, and the developer who connects an agent | Getting started, how-to, explanation, reference, the changelog and the security policy |
+| Contribute | The maintainers of the code | How it is built, the guide to add a rule type, this page and the decision records |
+
+A part is a part of the menu, not a folder: no page changes its address, because the README, PyPI and the code of the gate link to it.
+
 The build fails on a broken link inside the site or a missing glossary term. The [developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md) gives its command.
 
 ## The rules
