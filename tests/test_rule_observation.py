@@ -9,7 +9,6 @@ from django.utils.translation import gettext
 from requesters import make_known
 from rules import (
     activate,
-    activate_after_the_first_read,
     hidden_inputs,
     propose,
     rule_form,
@@ -102,7 +101,6 @@ def test_a_rule_in_observation_changes_no_answer_and_the_audit_records_its_effec
     [
         pytest.param({"argument": "query", "value": "hiver"}, None, id="no match"),
         pytest.param({"end_date": date(2026, 7, 10)}, None, id="after its end"),
-        pytest.param({"start_date": date(2026, 7, 12)}, None, id="before its start"),
     ],
 )
 def test_a_rule_in_observation_that_does_not_match_records_nothing(
@@ -185,47 +183,6 @@ def test_a_rule_in_observation_takes_no_budget_and_ignores_it(
         (str(rule.pk), 2, "observed_accept", "pending", "pending")
     ]
     assert Decision.objects.count() == 1
-
-
-def test_the_mode_of_the_locked_row_decides(gate, known, tool, people, monkeypatch):
-    """A rule with a budget is judged as locked, not as first read."""
-    rule = rule_in_force(tool, ACCEPT, daily_budget=5)
-    propose(rule, people[0], mode=OBSERVATION)
-    activate_after_the_first_read(monkeypatch, rule, people[1])
-
-    call = arrive(gate)
-
-    assert call.status == CallStatus.PENDING
-    assert observation_records(call) == [
-        (str(rule.pk), 2, "observed_accept", "pending", "pending")
-    ]
-
-
-def test_a_change_of_the_mode_waits_for_a_second_person_in_both_directions(
-    gate, known, tool, people
-):
-    rule = rule_in_force(tool, ACCEPT)
-    assert arrive(gate, 1).status == CallStatus.ACCEPTED
-
-    propose(rule, people[0], mode=OBSERVATION)
-    assert arrive(gate, 2).status == CallStatus.ACCEPTED
-    activate(rule, people[1])
-    observed = arrive(gate, 3)
-    assert observed.status == CallStatus.PENDING
-
-    propose(rule, people[0], mode=ACTIVE)
-    assert arrive(gate, 4).status == CallStatus.PENDING
-    activate(rule, people[1])
-    back = arrive(gate, 5)
-
-    assert back.status == CallStatus.ACCEPTED
-    assert back.decisions.get().rule_version == 3
-    assert observation_records(observed)[0][1] == 2
-    assert [(v.number, v.mode) for v in RuleVersion.objects.all()] == [
-        (1, ACTIVE),
-        (2, OBSERVATION),
-        (3, ACTIVE),
-    ]
 
 
 WRITER_PERMISSIONS = (

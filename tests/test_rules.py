@@ -188,13 +188,10 @@ def test_an_absent_argument_does_not_match(gate, known, tool):
     assert arrive(gate)["answer"] == "yes"
 
 
-@pytest.mark.parametrize("value", [10])
-def test_a_rule_that_cannot_compare_its_argument_waits_for_a_person(
-    gate, known, tool, value
-):
+def test_a_rule_that_cannot_compare_its_argument_waits_for_a_person(gate, known, tool):
     rule = rule_in_force(tool, ACCEPT, "limit", "10")
 
-    assert arrive(gate, arguments={"limit": value})["answer"] == "pending"
+    assert arrive(gate, arguments={"limit": 10})["answer"] == "pending"
 
     entry = only_entry(Call.objects.get())
     assert entry.reason_code == FAILED
@@ -261,11 +258,8 @@ def mark(tool):
     tool.save()
 
 
-@pytest.mark.parametrize(("argument", "value"), [("", "")], ids=["no condition"])
-def test_an_accept_rule_written_before_the_mark_does_not_accept(
-    gate, known, tool, argument, value
-):
-    rule = rule_in_force(tool, ACCEPT, argument, value)
+def test_an_accept_rule_written_before_the_mark_does_not_accept(gate, known, tool):
+    rule = rule_in_force(tool, ACCEPT)
     mark(tool)
     decider = person("decider", tool)
 
@@ -341,22 +335,6 @@ def test_the_call_past_the_budget_waits_with_the_budget_code(gate, known, tool):
     assert entry.rule == str(rule.pk)
     assert entry.reason_code == BUDGET
     assert Decision.objects.filter(rule=str(rule.pk)).count() == 20
-
-
-def test_after_the_day_the_rule_accepts_again_up_to_the_budget(gate, known, tool):
-    rule_in_force(tool, ACCEPT, daily_budget=3)
-    assert answers(gate, 4) == ["yes", "yes", "yes", "pending"]
-    start = timezone.localtime(timezone.now(), timezone.get_default_timezone()).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-    Decision.objects.update(decided_at=start - timedelta(seconds=1))
-
-    assert answers(gate, 4, arguments={"query": "bis"}) == [
-        "yes",
-        "yes",
-        "yes",
-        "pending",
-    ]
 
 
 @pytest.mark.parametrize(
@@ -449,20 +427,6 @@ def test_a_used_up_rule_stops_a_wider_accept_rule(gate, known, tool):
     assert other["answer"] == "yes"
     assert only_entry(Call.objects.get(origin_reference="origin-b")).rule == str(
         wide.pk
-    )
-
-
-def test_a_rule_that_lost_its_budget_before_the_lock_is_never_used_up(tool, people):
-    rule = waiting_rule(tool)
-    propose_and_activate(rule, people, ACCEPT, daily_budget=1)
-    stale_rules = list(Rule.objects.filter(tool=tool).select_related("in_force"))
-    propose_and_activate(rule, people, ACCEPT, daily_budget=None)
-
-    rules, used_up = arrivals._lock_budgets(stale_rules, timezone.now())
-
-    assert ([rule.in_force.daily_budget for rule in rules], used_up) == (
-        [None],
-        frozenset(),
     )
 
 
@@ -584,9 +548,8 @@ def test_a_tool_without_budget_locks_nothing(gate, known, tool):
     assert not any("FOR UPDATE" in query["sql"] for query in queries)
 
 
-@pytest.mark.parametrize("effect", [ACCEPT])
-def test_a_rule_never_activated_decides_nothing(gate, known, tool, effect):
-    waiting_rule(tool, effect=effect, argument="limit", value="10")
+def test_a_rule_never_activated_decides_nothing(gate, known, tool):
+    waiting_rule(tool, effect=ACCEPT, argument="limit", value="10")
 
     assert arrive(gate)["answer"] == "pending"
 

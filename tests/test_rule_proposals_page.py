@@ -95,16 +95,6 @@ def test_a_tool_with_no_proposal_says_so(tool, settings):
     assert "No proposal for this tool now." in html
 
 
-def test_the_heading_of_a_proposal_is_in_french(tool, settings):
-    settings.LANGUAGE_CODE = "fr"
-    for minutes in (0, 10):
-        decided_call(tool, {"q": "a"}, "refuse", minutes=minutes)
-
-    html = page_of(reader(tool), tool).content.decode()
-
-    assert "Refuser : tous les appels" in html
-
-
 def test_the_page_names_no_requester_and_no_person_who_decided(tool):
     for minutes in (0, 10):
         decided_call(

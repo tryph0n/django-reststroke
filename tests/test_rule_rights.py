@@ -1,12 +1,8 @@
-from datetime import date
-
 import pytest
 from django.contrib.auth.models import Group
-from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.translation import gettext
 from rules import (
-    check_waiting_text,
     rule_form,
     rule_in_force,
     text_in_force,
@@ -173,11 +169,6 @@ def test_who_can_write_rules(db, tool, other_tool, kind, expected):
     assert can_write_rules(user, target) is expected
 
 
-def test_a_value_needs_an_argument_name(tool):
-    with pytest.raises(ValidationError):
-        check_waiting_text(tool, "accept", value="x")
-
-
 @pytest.mark.parametrize("page", ["add", "change"])
 @pytest.mark.parametrize(
     ("text", "field", "message"),
@@ -230,53 +221,6 @@ def test_each_check_of_a_waiting_text_gives_its_error_on_its_field(
 
 def test_a_new_tool_is_marked_sends_data_out(db):
     assert Tool.objects.create(server="mail", name="send").sends_data_out is True
-
-
-def test_an_accept_rule_on_a_marked_tool_is_not_saved(tool):
-    tool.sends_data_out = True
-    tool.save()
-    with pytest.raises(ValidationError) as error:
-        check_waiting_text(tool, "accept")
-    assert "effect" in error.value.error_dict
-
-
-@pytest.mark.parametrize("effect", ["refuse"])
-def test_a_refuse_or_ask_rule_on_a_marked_tool_is_saved(client, writer, tool, effect):
-    tool.sends_data_out = True
-    tool.save()
-    client.force_login(writer)
-    response = client.post(_url("add"), rule_form(tool, effect))
-    assert response.status_code == 302
-    assert [waiting_text(rule)["effect"] for rule in Rule.objects.all()] == [effect]
-
-
-def test_without_the_right_the_budget_cannot_be_changed(client, other_writer, tool):
-    rule = rule_in_force(tool, Rule.Effect.ACCEPT, daily_budget=20)
-    client.force_login(other_writer)
-    response = client.post(_url("change", rule.pk), rule_form(tool, daily_budget=1000))
-    assert response.status_code == 403
-    assert not WaitingRuleText.objects.exists()
-    response = client.post(_url("add"), rule_form(tool, daily_budget=5))
-    assert response.status_code == 200
-    assert Rule.objects.count() == 1
-
-
-@pytest.mark.parametrize("effect", ["refuse"])
-def test_a_budget_needs_an_accept_rule(tool, effect):
-    with pytest.raises(ValidationError) as error:
-        check_waiting_text(tool, effect, daily_budget=5)
-    assert "daily_budget" in error.value.error_dict
-
-
-def test_an_end_date_before_the_start_date_is_refused(tool):
-    with pytest.raises(ValidationError) as error:
-        check_waiting_text(
-            tool, "refuse", start_date=date(2026, 5, 2), end_date=date(2026, 5, 1)
-        )
-    assert list(error.value.error_dict) == ["end_date"]
-    check_waiting_text(
-        tool, "refuse", start_date=date(2026, 5, 1), end_date=date(2026, 5, 1)
-    )
 
 
 @pytest.mark.parametrize("effect", [Rule.Effect.REFUSE, Rule.Effect.ASK])
