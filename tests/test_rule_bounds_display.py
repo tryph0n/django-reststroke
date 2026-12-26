@@ -60,6 +60,8 @@ def test_the_lists_and_pages_of_rules_show_a_bound_with_no_zeros_at_the_end(
         assert has_cell(content, shown), url
         if padded(stored) != shown:
             assert padded(stored) not in content, url
+    assert content.count("Borne basse") == 1
+    assert content.count("Borne haute") == 1
 
 
 def test_the_waiting_text_that_the_person_cannot_edit_shows_the_same(client, tool):
@@ -97,10 +99,10 @@ def test_an_empty_bound_shows_as_today_and_the_columns_still_sort(admin_client, 
     position = list(admin_client.get(rules).context["cl"].list_display).index(
         "in_force_lower_bound"
     )
-    result = admin_client.get(rules, {"o": str(position + 1)}).context["cl"]
+    result = admin_client.get(rules, {"o": f"-{position}"}).context["cl"]
     numbers = [
         r.in_force.lower_bound
         for r in result.result_list
         if r.in_force.lower_bound is not None
     ]
-    assert numbers == [Decimal(3), Decimal(20)]
+    assert numbers == [Decimal(20), Decimal(3)]

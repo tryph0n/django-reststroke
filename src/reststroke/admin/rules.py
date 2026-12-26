@@ -791,6 +791,10 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         """Name the time zone in the help text of each field of a day."""
         kwargs["help_texts"] = {
             **_day_help_texts(""),
+            **{
+                f"shown_{name}": RuleVersion._meta.get_field(name).help_text
+                for name in _BOUNDS
+            },
             **kwargs.get("help_texts", {}),
         }
         return super().get_form(request, obj, **kwargs)
@@ -802,6 +806,7 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         return [
             f"shown_{name}" if name in _BOUNDS else name
             for name in super().get_fields(request, obj)
+            if name not in self.readonly_fields
         ]
 
     def get_ordering(self, request: HttpRequest) -> list[Any]:
