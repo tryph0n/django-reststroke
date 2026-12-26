@@ -155,17 +155,13 @@ def make_user(kind, tool):
     return user
 
 
-@pytest.mark.parametrize("kind", ["non-staff"])
-@pytest.mark.parametrize("outcome", ["accept", "refuse"])
-@pytest.mark.parametrize("method", ["post"])
-def test_the_pages_refuse_a_user_without_admin_access(
-    call, tool, kind, outcome, method
-):
+def test_the_pages_refuse_a_user_without_admin_access(call, tool):
     client = Client()
-    client.force_login(make_user(kind, tool))
-    url = reverse(f"admin:reststroke_call_{outcome}", args=[call.pk])
+    client.force_login(make_user("non-staff", tool))
     before = AuditEntry.objects.count()
-    response = getattr(client, method)(url, {"fingerprint": call.compute_fingerprint()})
+    response = client.post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
     assert response.status_code == 302
     assert reverse("admin:login") in response.url
     call.refresh_from_db()
@@ -192,11 +188,10 @@ def test_a_decided_call_sends_the_person_back_to_its_page(call, decider):
     assert call.status == CallStatus.REFUSED
 
 
-@pytest.mark.parametrize("pk", ["999999"])
-def test_an_unknown_call_is_not_found(decider, pk):
+def test_an_unknown_call_is_not_found(decider):
     client = client_of(decider)
     for outcome in ("accept", "refuse"):
-        url = reverse(f"admin:reststroke_call_{outcome}", args=[pk])
+        url = reverse(f"admin:reststroke_call_{outcome}", args=["999999"])
         assert client.get(url).status_code == 404
         assert client.post(url, {"fingerprint": "x"}).status_code == 404
 

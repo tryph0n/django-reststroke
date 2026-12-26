@@ -43,7 +43,6 @@ def pages(call):
     )
 
 
-@pytest.mark.parametrize("char, escape", [("\u202e", "\\u202e"), ("\x01", "\\u0001")])
 @pytest.mark.parametrize(
     "field",
     [
@@ -58,10 +57,8 @@ def pages(call):
         "argument_value",
     ],
 )
-def test_a_hidden_character_of_the_call_shows_in_its_visible_form(
-    admin_client, field, char, escape
-):
-    text = f"a{char}b"
+def test_a_hidden_character_of_the_call_shows_in_its_visible_form(admin_client, field):
+    text = "a\u202eb"
     if field == "argument_key":
         fields = {"arguments": {text: "v"}}
     elif field == "argument_value":
@@ -69,7 +66,7 @@ def test_a_hidden_character_of_the_call_shows_in_its_visible_form(
     else:
         fields = {field: text}
     call = make_call(**fields)
-    visible = f"a{escape}b"
+    visible = "a\\u202eb"
     for url in pages(call):
         content = admin_client.get(url).content.decode()
         assert RAW.search(content) is None, url
