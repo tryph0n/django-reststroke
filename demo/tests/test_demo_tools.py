@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import subprocess
 import sys
@@ -9,14 +8,19 @@ import psycopg
 import pytest
 from billing.models import CreditNote, Customer, Invoice, Reminder
 from billing.roles import BILLING_MANAGERS, SUPPORT
-from demo_servers import KEY, running_tools, tools_account
+from demo_servers import (
+    call,
+    late_invoices_for,
+    names_for,
+    running_tools,
+    text,
+    tools_account,
+)
 from demo_users import person, superuser
 from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
-from fastmcp import Client
-from fastmcp.client.transports import StreamableHttpTransport
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -43,25 +47,7 @@ def server(monkeypatch):
         yield server
 
 
-REQUESTER_KEY = "io.github.tryph0n.reststroke/requester"
 MAX_EMAIL = 254
-
-
-def call(server, tool, arguments, key=KEY, meta=None):
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-
-    async def run():
-        transport = StreamableHttpTransport(server.url, headers=headers)
-        async with Client(transport) as client:
-            return await client.call_tool(
-                tool, arguments, raise_on_error=False, meta=meta
-            )
-
-    return asyncio.run(run())
-
-
-def text(result):
-    return "".join(block.text for block in result.content)
 
 
 @pytest.mark.parametrize("key", [None, "wrong-key"])
@@ -76,13 +62,6 @@ def test_a_call_without_the_right_key_is_refused(server, invoice, key):
     assert result.is_error
     assert "non autorisé" in text(result)
     assert CreditNote.objects.count() == 0
-
-
-def names_for(server, requester):
-    meta = None if requester is None else {REQUESTER_KEY: requester}
-    result = call(server, "list_customer_names", {}, meta=meta)
-    assert not result.is_error
-    return result.data
 
 
 @pytest.fixture
@@ -166,13 +145,6 @@ def test_list_customer_names_follows_the_roles_at_each_call(server, staff):
         [],
         ["Alpha", "Client A"],
     )
-
-
-def late_invoices_for(server, requester):
-    meta = None if requester is None else {REQUESTER_KEY: requester}
-    result = call(server, "list_late_invoices", {}, meta=meta)
-    assert not result.is_error
-    return result.structured_content["result"]
 
 
 @pytest.fixture

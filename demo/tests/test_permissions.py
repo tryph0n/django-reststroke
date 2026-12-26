@@ -34,13 +34,23 @@ def user(username):
     ("username", "expected"),
     [
         ("alice@entreprise.example", INVOICES_OF_THE_REQUESTER),
-        ("bob@entreprise.example", ALL_INVOICES),
-        ("dave@entreprise.example", ALL_INVOICES),
     ],
 )
 def test_read_filter_returns_the_invoices_that_the_user_can_see(username, expected):
     visible = Invoice.objects.visible_to(user(username))
     assert set(visible.values_list("number", flat=True)) == expected
+
+
+@pytest.mark.parametrize(
+    "username", ["bob@entreprise.example", "dave@entreprise.example"]
+)
+def test_a_billing_manager_sees_every_invoice_of_the_load(username):
+    visible = set(
+        Invoice.objects.visible_to(user(username)).values_list("number", flat=True)
+    )
+
+    assert visible == set(Invoice.objects.values_list("number", flat=True))
+    assert visible > ALL_INVOICES
 
 
 def test_another_support_agent_sees_no_invoice_of_a_customer_of_the_requester():

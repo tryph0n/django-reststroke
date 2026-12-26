@@ -25,8 +25,9 @@ def test_with_the_setting_on_a_demo_user_needs_the_code_of_a_factor_set_up_after
     seed(DEMO_ALLAUTH_SIGN_IN=True)
 
     assert set(uris) == set(USERS)
-    for user in get_user_model().objects.all():
+    for user in get_user_model().objects.filter(email__in=USERS):
         assert Authenticator.objects.filter(user=user, type=TOTP).count() == 1
+    assert not Authenticator.objects.exclude(user__email__in=USERS).exists()
     email = "alice@entreprise.example"
     user = get_user_model().objects.get(email=email)
     client = Client()

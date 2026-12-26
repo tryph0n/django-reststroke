@@ -43,6 +43,7 @@ from billing.demo_data import (
     USERS,
 )
 from billing.demo_history import write_history
+from billing.generated_data import load_generated
 from billing.models import Customer, Invoice, Reminder
 from billing.notifications import muted
 from reststroke.agent_lists import one_change
@@ -74,7 +75,9 @@ async def _read_definitions() -> dict[str, dict[str, Any]]:
 
 class Command(BaseCommand):
     help = (
-        "Crée les utilisateurs, les groupes, les clients, les factures, les agents "
+        "Crée les utilisateurs, les groupes, les clients, les factures (les "
+        "fixes, puis des utilisateurs, des clients et des factures inventés, "
+        "les mêmes à chaque exécution, sans accès ni mot de passe), les agents "
         "assistant-support (les six outils) et assistant-relances (cinq "
         "outils sur six), leur but et leur groupe de contact, les droits des "
         "outils et leurs règles. Une "
@@ -172,6 +175,8 @@ class Command(BaseCommand):
                     "notes": notes,
                 },
             )
+
+        made_users, made_customers, made_invoices = load_generated()
 
         # A new run removes the reminders of an earlier run: each reminder of the
         # next run must be the first one of its invoice.
@@ -297,9 +302,11 @@ class Command(BaseCommand):
         if options["verbosity"]:
             self.stdout.write(
                 self.style.SUCCESS(
-                    f"Démo prête : {len(USERS)} utilisateurs (mot de passe : "
-                    f"{PASSWORD}), {len(CUSTOMERS)} clients, {len(INVOICES)} "
-                    f"factures, les agents {AGENT} et {SECOND_AGENT}, {len(TOOLS)} outils et "
+                    f"Démo prête : {len(USERS) + made_users} utilisateurs, dont "
+                    f"{len(USERS)} avec le mot de passe {PASSWORD}, "
+                    f"{len(CUSTOMERS) + made_customers} clients, "
+                    f"{len(INVOICES) + made_invoices} factures, les agents "
+                    f"{AGENT} et {SECOND_AGENT}, {len(TOOLS)} outils et "
                     f"{len(RULES)} règles. "
                     + (
                         f"Historique : {written} appels."

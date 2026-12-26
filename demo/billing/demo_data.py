@@ -266,6 +266,11 @@ KIND_WHAT_TO_CHECK = {
 # that does not end with it.
 COMPANY_DOMAIN = "@entreprise.example"
 
+# The seed of the made-up users, customers and invoices
+# (billing/generated_data.py): each load gives the same ones, but for the due
+# dates, which count from the day of the load.
+SEED = "demo-generated-data"
+
 
 # The group that decides the calls and writes the rules on each demo tool.
 RIGHTS_GROUP = BILLING_MANAGERS

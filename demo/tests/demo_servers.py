@@ -1,3 +1,4 @@
+import asyncio
 import secrets
 import threading
 import time
@@ -10,6 +11,8 @@ from demo_gate_process import bound_socket
 from demo_tools.server import build_server
 from django.core.management import call_command
 from django.db import connection
+from fastmcp import Client
+from fastmcp.client.transports import StreamableHttpTransport
 from psycopg.conninfo import make_conninfo
 
 from reststroke.gate.agent_key import http_middleware
@@ -17,6 +20,38 @@ from reststroke.gate.config import GateConfig, ToolServer
 from reststroke.gate.server import build_gate
 
 KEY = "demo-key-7f3a"
+REQUESTER_KEY = "io.github.tryph0n.reststroke/requester"
+
+
+def call(server, tool, arguments, key=KEY, meta=None):
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+
+    async def run():
+        transport = StreamableHttpTransport(server.url, headers=headers)
+        async with Client(transport) as client:
+            return await client.call_tool(
+                tool, arguments, raise_on_error=False, meta=meta
+            )
+
+    return asyncio.run(run())
+
+
+def text(result):
+    return "".join(block.text for block in result.content)
+
+
+def names_for(server, requester):
+    meta = None if requester is None else {REQUESTER_KEY: requester}
+    result = call(server, "list_customer_names", {}, meta=meta)
+    assert not result.is_error
+    return result.data
+
+
+def late_invoices_for(server, requester):
+    meta = None if requester is None else {REQUESTER_KEY: requester}
+    result = call(server, "list_late_invoices", {}, meta=meta)
+    assert not result.is_error
+    return result.structured_content["result"]
 
 
 class HttpServer:
