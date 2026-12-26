@@ -53,7 +53,7 @@ The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/djang
 | "Demo isolation and replay" | The demo in Docker Compose: the isolation of its containers, the replay of the scripted {term}`agent`, then a call through the MCP Inspector. |
 | "Demo sign-in mode" | The demo with Keycloak: its isolation, then the agent with the {term}`token` of a known user, of an unknown user, and with no token. |
 | "Sign-in mode over HTTPS" | The gate behind TLS and Keycloak over HTTPS, as a {term}`host` runs them, in six cases. |
-| "Demo real mode" | The demo with its egress proxy: the isolation of its containers, with a made-up value in place of the key of the model provider. |
+| "Demo real mode" | The demo with its egress proxy: the isolation of its containers, and the TLS handshake of each agent with the model provider, with a made-up value in place of the key of the model provider. |
 | "Start without Django" | The page [Start without a Django project](../getting-started/start-without-django.md) on a fresh copy of its folder: one call waits, a person accepts it in the inbox, and the agent gets the result of the tool. |
 
 :::{dropdown} The cells of the test matrix
@@ -80,7 +80,7 @@ The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/djang
   - a gate without the trust of the test authority gives 401 and the warning `keys_fetch_failed`.
 - The script fails when a case fails or a service does not answer in time, and it removes its containers also then.
 - "Demo real mode" starts the demo with the override `compose.real.yaml` and runs `scripts/demo_check.sh` on it. A file of a made-up value stands in place of the key.
-- There, each LangGraph agent reaches the egress proxy, and the proxy tunnels only `api.anthropic.com:443`. No agent reaches the provider without it, by name or by address. Only the two LangGraph agents read the key file.
+- There, each LangGraph agent reaches the egress proxy, and the proxy tunnels only `api.anthropic.com:443`. No agent reaches the provider without it, by name or by address. Only the two LangGraph agents read the key file. Each agent also makes the TLS handshake with `api.anthropic.com:443` through the proxy, with the certificate authorities that its Python reads (no request and no key is sent), so the job fails when the image has no certificate authorities.
 - "Start without Django" runs [`scripts/check_minimal_host.py`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/check_minimal_host.py). It copies `examples/minimal_host/` and installs reststroke from the commit in place of the release of the page. It then does the steps of the page, with the admin forms and the inbox as a person uses them, and fails when the tool server answers a request with no key with another status than 401, when the call does not wait, or when the final answer is not the result of the tool. It also fails when the pin of `requirements.txt` differs from the version of `pyproject.toml`.
 - The demo guide gives the commands and the output of each script: [Checks with no person](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md#checks-with-no-person), [Sign-in mode](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md#sign-in-mode) and [Real mode](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md#real-mode).
 :::

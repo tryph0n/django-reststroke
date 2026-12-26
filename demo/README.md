@@ -539,7 +539,7 @@ With the setting off (the default), no setting names the sign-in ways and every 
 
 ## Real mode
 
-To run the real mode in Docker, add the override file `compose.real.yaml`. The two LangGraph agents then reach the model provider, through an egress proxy, and nothing else outside Docker. The proxy (`demo/egress_proxy`) tunnels a `CONNECT` only to the targets of its allow list (`ALLOWED` in `demo/egress_proxy/proxy.py`, now `api.anthropic.com:443`) and answers 403 to any other host, port or method. Each agent reaches it on its own internal network, so the agents still share no network, and only the proxy is on the network that leaves Docker. Plain `docker compose up` does not read the override, so the agents have no route out. The override needs a key file, also for the checks, but a file with a made-up value is enough: the checks make no request to the provider.
+To run the real mode in Docker, add the override file `compose.real.yaml`. The two LangGraph agents then reach the model provider, through an egress proxy, and nothing else outside Docker. The proxy (`demo/egress_proxy`) tunnels a `CONNECT` only to the targets of its allow list (`ALLOWED` in `demo/egress_proxy/proxy.py`, now `api.anthropic.com:443`) and answers 403 to any other host, port or method. Each agent reaches it on its own internal network, so the agents still share no network, and only the proxy is on the network that leaves Docker. Plain `docker compose up` does not read the override, so the agents have no route out. The override needs a key file, also for the checks, but a file with a made-up value is enough: the checks make no request to the provider (they make the TLS handshake only).
 
 ```sh
 printf '%s\n' not-a-real-key > /tmp/anthropic.key
@@ -550,7 +550,7 @@ docker compose up -d --wait
 scripts/demo_check.sh
 ```
 
-Output: `ok` lines for the two agents and for the proxy (it tunnels `api.anthropic.com:443` and refuses `example.com:443`, `api.anthropic.com:80` and `api.anthropic.com.example.net:443`), and no `FAIL` line (the CI job "Demo real mode" runs them, with a file of a made-up value in place of the key).
+Output: `ok` lines for the two agents and for the proxy (it tunnels `api.anthropic.com:443` and refuses `example.com:443`, `api.anthropic.com:80` and `api.anthropic.com.example.net:443`), one `ok the agent trusts api.anthropic.com:443` line for each agent, and no `FAIL` line (the CI job "Demo real mode" runs them, with a file of a made-up value in place of the key). That line is a TLS handshake with the provider through the proxy, with the certificate authorities that the Python of the agent reads (the Debian package `ca-certificates` of the image); it sends no request and no key, and it fails on an image with no authorities, where each run would end with "Anthropic injoignable".
 
 To run the two LangGraph agents with a real model, Claude Haiku (`claude-haiku-5-5`), give the override a key file. Each request is paid on your API credit, so:
 
