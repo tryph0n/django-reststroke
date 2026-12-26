@@ -51,6 +51,7 @@ WORKING = {
         "serverInfo": {"name": "gate", "version": "1"},
     },
     "notifications/initialized": 202,
+    "notifications/cancelled": 202,
     "tools/list": {"tools": []},
 }
 

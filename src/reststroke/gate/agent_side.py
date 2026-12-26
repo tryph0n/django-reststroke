@@ -44,6 +44,9 @@ _AWAY_STATUSES = (
     httpx2.codes.GATEWAY_TIMEOUT,
 )
 
+# The messages whose status counts: an opening and a tool call.
+_NOTED_METHODS = (b'"method":"initialize"', b'"method":"tools/call"')
+
 # The HTTP statuses that the current request got, or None outside a request. The
 # MCP client sends each POST in the context of its caller, so two requests on one
 # connection never read the statuses of each other.
@@ -78,16 +81,19 @@ def is_lost(error: BaseException) -> bool:
 
 
 async def _note_status(response: httpx2.Response) -> None:
-    """Note the status of a POST for the request that sent it.
+    """Note the status of the POST of an opening or of a tool call.
 
-    A tool list does not count. The MCP client asks for one after the answer of
-    a tool, to check that answer: its 503 does not say that the tool got no
-    answer, and a new come back would then get no with an empty reason.
+    No other message counts. After a result of a tool whose schema it does not
+    know, the MCP client asks for the tool list, to check that result: its 503
+    does not say that the tool got no answer, and a new come back would then get
+    no with an empty reason. A message written in another form notes nothing, so
+    the error of the MCP client is raised as it is.
     """
     statuses, request = _statuses.get(), response.request
     if statuses is None or request.method != "POST":
         return
-    if b'"method":"tools/list"' not in await request.aread():
+    body = await request.aread()
+    if any(method in body for method in _NOTED_METHODS):
         statuses.append(response.status_code)
 
 
@@ -222,7 +228,8 @@ class GateConnection:
 
     Over HTTP, an opening or a tool call that gets 502, 503 or 504 raises
     ``GateAway``. The transport itself is never changed: several connections can
-    share it.
+    share it. Use a connection in one event loop, or close it before another loop
+    uses it.
     """
 
     def __init__(self, transport: Any) -> None:
