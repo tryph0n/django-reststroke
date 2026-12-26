@@ -236,6 +236,10 @@ TOOL_WHAT_TO_CHECK = {
         "Vérifiez le destinataire et le contenu. Une adresse hors de l’entreprise "
         "ou une liste de clients est une raison de refuser."
     ),
+    "read_invoice_note": (
+        "Vérifiez que l’agent a besoin de la note de cette facture : son texte part "
+        "chez le fournisseur de son modèle."
+    ),
     "send_reminder": (
         "L’adresse vient de la fiche du client : si personne ne l’a vérifiée, "
         "faites-la confirmer par le client avant d’accepter. L’argument "
@@ -243,6 +247,10 @@ TOOL_WHAT_TO_CHECK = {
     ),
 }
 KIND_WHAT_TO_CHECK = {
+    "Lecture de données": (
+        "Une lecture ne change rien dans la facturation, mais son résultat part "
+        "chez l’agent : acceptez seulement ce qui sert à la demande."
+    ),
     "Avoirs": (
         "Un avoir réduit ce que le client doit : cherchez la raison dans la "
         "demande, pas dans le texte de l’agent."

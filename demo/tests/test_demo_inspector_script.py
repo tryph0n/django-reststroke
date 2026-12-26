@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demo_inspector.sh"
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+SCRIPT = SCRIPTS / "demo_inspector.sh"
 
 # The fake docker plays the CLI of the Inspector (compose run), the decision of
 # bob (compose exec web python -m demo_checks.decide) and seed_demo. Each FAKE_*
@@ -69,7 +70,7 @@ HAPPY = {
 }
 
 
-def run_check(tmp_path, without_jq=False, **changes):
+def run_check(tmp_path, without_jq=False, script=SCRIPT, **changes):
     fake = tmp_path / "fake"
     fake.mkdir()
     bin_dir = tmp_path / "bin"
@@ -84,7 +85,7 @@ def run_check(tmp_path, without_jq=False, **changes):
             (bin_dir / tool).symlink_to(shutil.which(tool))
         path = str(bin_dir)
     result = subprocess.run(
-        [str(SCRIPT)],
+        [str(script)],
         env={
             **os.environ,
             "PATH": path,
@@ -111,8 +112,9 @@ def test_the_four_steps_pass_and_the_handle_goes_to_the_answer(tmp_path):
     assert any("--as bob@entreprise.example" in line for line in log)
 
 
-def test_a_missing_jq_is_named_before_any_step(tmp_path):
-    result, log = run_check(tmp_path, without_jq=True)
+@pytest.mark.parametrize("name", ["demo_inspector.sh", "demo_sign_in.sh"])
+def test_a_missing_jq_is_named_before_any_step(tmp_path, name):
+    result, log = run_check(tmp_path, without_jq=True, script=SCRIPTS / name)
 
     assert result.returncode == 1
     assert "jq is not installed" in result.stderr
