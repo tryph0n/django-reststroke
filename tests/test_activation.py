@@ -835,24 +835,29 @@ def test_the_change_page_shows_an_empty_value_in_force_as_a_dash_and_a_date_in_f
     )
 
 
-@pytest.mark.parametrize(
-    ("budget", "status", "stored", "form_error"),
-    [
-        ("2147483647", 302, 2147483647, False),
-        ("2147483648", 200, None, True),
-    ],
-    ids=["the integer limit", "past the integer limit"],
-)
-def test_a_waiting_daily_budget_is_saved_up_to_the_integer_limit(
-    tool, writer, budget, status, stored, form_error
-):
+def test_a_waiting_daily_budget_of_the_integer_limit_is_saved(tool, writer):
     login(writer).post(admin_url("add"), rule_form(tool, "accept"))
     rule = Rule.objects.get()
 
     response = login(writer).post(
-        admin_url("change", rule.pk), rule_form(tool, "accept", daily_budget=budget)
+        admin_url("change", rule.pk),
+        rule_form(tool, "accept", daily_budget="2147483647"),
     )
 
-    assert response.status_code == status
-    assert waiting_text(rule)["daily_budget"] == stored
-    assert (b'class="errorlist' in response.content) is form_error
+    assert response.status_code == 302
+    assert waiting_text(rule)["daily_budget"] == 2147483647
+
+
+def test_a_waiting_daily_budget_past_the_integer_limit_gives_a_form_error(tool, writer):
+    login(writer).post(admin_url("add"), rule_form(tool, "accept"))
+    rule = Rule.objects.get()
+    before = waiting_text(rule)
+
+    response = login(writer).post(
+        admin_url("change", rule.pk),
+        rule_form(tool, "accept", daily_budget="2147483648"),
+    )
+
+    assert response.status_code == 200
+    assert "waiting_daily_budget" in response.context["adminform"].form.errors
+    assert waiting_text(rule) == before
