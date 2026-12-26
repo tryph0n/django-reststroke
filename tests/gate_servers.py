@@ -390,12 +390,38 @@ class FakeToolServer:
             time.sleep(0.02)
         return self
 
-    def stop(self):
+    def request_stop(self):
+        """Ask the server to stop, without waiting for it."""
         self.server.should_exit = True
+
+    def stop(self):
+        self.request_stop()
         self.thread.join()
 
     def __exit__(self, *exc):
         self.stop()
+
+
+class ServerGroup:
+    """Tool servers of one test that stop together.
+
+    uvicorn takes about 0.2 s to see a stop request, so servers that stop one
+    after the other cost that time each; here every stop is requested first,
+    then every thread is joined.
+    """
+
+    def __init__(self):
+        self.servers = []
+
+    def start(self, server):
+        self.servers.append(server)
+        return server.__enter__()
+
+    def stop_all(self):
+        for server in self.servers:
+            server.request_stop()
+        for server in self.servers:
+            server.stop()
 
 
 EMPTY_SCHEMA = {"type": "object", "properties": {}}
