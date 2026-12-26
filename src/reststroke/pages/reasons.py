@@ -64,6 +64,7 @@ from reststroke.rules.evaluation import (
 )
 from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
+from reststroke.utils.characters import show_lines
 from reststroke.utils.codes import AGENT_DISABLED, AGENT_KEY_ENDED, DEADLINE_PASSED
 from reststroke.utils.declaration import (
     CHARACTER_NOT_ALLOWED,
@@ -194,3 +195,25 @@ def shown_reason(decision: Decision | None, text: str, emptied: bool) -> str:
     if not text and emptied:
         return str(EMPTIED_TEXT)
     return text
+
+
+def page_reason(decision: Decision | None, text: str, emptied: bool) -> str:
+    """Return the reason as an inbox page shows it, in lines.
+
+    Each stored text goes through the display of the hidden characters. A
+    label and the emptied text do not: they come from the catalog, and its
+    French texts hold no-break spaces, which this display would turn into a
+    visible escape.
+
+    Args:
+        decision: The decision that gave the reason, or None.
+        text: The stored reason: the words of a person or a code.
+        emptied: True when the command ``empty_content`` emptied the call.
+
+    Returns:
+        What ``shown_reason()`` gives, with each hidden character of a stored
+        text shown as a visible escape and the line feeds kept.
+    """
+    if (is_rule_reason(decision) and text in REASON_LABELS) or (not text and emptied):
+        return shown_reason(decision, text, emptied)
+    return "\n".join(show_lines(text))

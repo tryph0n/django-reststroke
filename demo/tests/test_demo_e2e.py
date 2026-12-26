@@ -211,7 +211,9 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
     shown = json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
     assert f"<pre>{escape(shown)}</pre>" in html
     assert f'<p class="reststroke-message">{escape(REQUESTER_MESSAGE)}</p>' in html
-    assert escape("Aucune règle ne décide cet appel : une personne décide.") in html
+    assert (
+        escape("Aucune règle ne décide cet appel\u00a0: une personne décide.") in html
+    )
     if quote:
         assert f"<td>{escape(instruction)}</td>" in html
     else:

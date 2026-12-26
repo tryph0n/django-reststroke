@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
-from reststroke.pages.reasons import EMPTIED_TEXT
+from reststroke.pages.reasons import EMPTIED_TEXT, page_reason
 from reststroke.rights import call_visibility, covering_rights
 from reststroke.rules.evaluation import (
     ABOVE_RIGHTS,
@@ -400,7 +400,8 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     may not see in detail (``call_visibility``) is left out, as the section of
     the earlier calls hides that call. The sort key is the time of the refusal
     that the page shows, then the pk of the call, newest first. The reason is
-    the one that the gate gets (``refusals_of()``). It runs three queries, then
+    the one that the gate gets (``refusals_of()``): a code shows as its label,
+    and the words of a person as they were written. It runs three queries, then
     what ``call_visibility`` reads once, then one query for the lists of the
     agents when a refusal has a code about a person, and one more for the lists
     of the persons who accepted when a refusal has ``no_right_to_decide``,
@@ -424,11 +425,21 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     visible = [earlier for earlier in calls if can_see(earlier)]
     reasons = refusals_of(visible)
     refusals = sorted(
-        ((*reasons[earlier.pk], earlier.pk) for earlier in visible),
-        key=lambda refusal: (refusal[1], refusal[2]),
+        ((*reasons[earlier.pk], earlier) for earlier in visible),
+        key=lambda refusal: (refusal[1], refusal[2].pk),
         reverse=True,
     )
-    return [(time_text(moment), _shown(reason)) for reason, moment, _pk in refusals]
+    return [
+        (
+            time_text(moment),
+            page_reason(
+                closing_decision(earlier),
+                reason,
+                earlier.content_emptied_at is not None,
+            ),
+        )
+        for reason, moment, earlier in refusals
+    ]
 
 
 _CLOSING_OUTCOME = {

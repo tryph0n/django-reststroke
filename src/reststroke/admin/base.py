@@ -19,9 +19,10 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.admin.shown import ShownNamesAdmin, ShownRelatedFilter
 from reststroke.agent_lists import one_change
-from reststroke.models import Rule, WaitingRuleText
+from reststroke.models import AuditEntry, Rule, WaitingRuleText
 from reststroke.pages.reasons import reason_label
 from reststroke.right_entries import acting_as
+from reststroke.statuses import CallStatus
 from reststroke.utils.fingerprint import canonical_digest
 
 _zone_name = lazy(timezone.get_default_timezone_name, str)
@@ -41,16 +42,57 @@ def with_zone_name(help_text: Any) -> Any:
     )
 
 
+def _with_code_tooltip(code: str, label: str) -> SafeString | str:
+    """Return a label with its code as the tooltip; a code with no label stays as is."""
+    if label == code:
+        return code
+    return format_html('<span title="{}">{}</span>', code, label)
+
+
 def _coded_label(code: str) -> SafeString | str:
-    """Return the label of a stored code, with the code as its tooltip.
+    """Return the label of a stored reason code, with the code as its tooltip.
 
     The tooltip lets a developer find the code that the log and the gate show.
     A code with no label shows as itself, with no tooltip.
     """
-    label = reason_label(code)
-    if label == code:
-        return code
-    return format_html('<span title="{}">{}</span>', code, label)
+    return _with_code_tooltip(code, reason_label(code))
+
+
+def status_label(status: str) -> str:
+    """Return the label of a stored call status; a value with no label stays as is."""
+    return str(CallStatus(status).label) if status in CallStatus.values else status
+
+
+def _coded_status(status: str) -> SafeString | str:
+    """Return the label of a stored call status, with the status as its tooltip.
+
+    The old status of a new call is empty and shows empty.
+    """
+    return _with_code_tooltip(status, status_label(status))
+
+
+class ShownStatusesMixin:
+    """Shows the two statuses of an audit entry as labels, with the status as tooltip.
+
+    The two fields have no ``choices``, because that needs a migration, so the
+    admin does the work. Both columns still sort on the stored value.
+    """
+
+    @admin.display(
+        description=AuditEntry._meta.get_field("old_status").verbose_name,
+        ordering="old_status",
+    )
+    def shown_old_status(self, entry: AuditEntry) -> SafeString | str:
+        """Return the label of the old status of the entry."""
+        return _coded_status(entry.old_status)
+
+    @admin.display(
+        description=AuditEntry._meta.get_field("new_status").verbose_name,
+        ordering="new_status",
+    )
+    def shown_new_status(self, entry: AuditEntry) -> SafeString | str:
+        """Return the label of the new status of the entry."""
+        return _coded_status(entry.new_status)
 
 
 class LockedChangeAdmin(ShownNamesAdmin):

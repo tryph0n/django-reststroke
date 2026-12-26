@@ -42,9 +42,11 @@ def test_the_decision_page_of_an_emptied_call_says_it_was_emptied(world):
     view, html = page()
     assert view.content_emptied
     assert "Contenu vidé" in html
-    assert "<p>Vidé : le contenu a été vidé, il n’a pas été envoyé vide.</p>" in html
+    assert (
+        "<p>Vidé\u00a0: le contenu a été vidé, il n’a pas été envoyé vide.</p>" in html
+    )
     assert "<p>Aucun argument.</p>" not in html
     assert (
         view.agent_rows[1][1]
-        == "Vidé : le contenu a été vidé, il n’a pas été envoyé vide."
+        == "Vidé\u00a0: le contenu a été vidé, il n’a pas été envoyé vide."
     )

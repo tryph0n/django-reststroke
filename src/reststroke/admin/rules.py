@@ -15,7 +15,7 @@ from django.forms import ModelChoiceField, ModelForm
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.text import format_lazy, normalize_newlines
@@ -109,6 +109,24 @@ def _plain(value: object) -> object:
         text = format(value, "f")
         return text.rstrip("0").rstrip(".") if "." in text else text
     return value
+
+
+_BOUNDS = ("lower_bound", "upper_bound")
+
+
+def _display_value(field: Any, value: Any, empty: str) -> Any:
+    """Return a value as the admin shows it; a bound has no zeros at the end.
+
+    ``display_for_field()`` writes a bound with the 10 decimals of its column.
+    The digits come from ``_plain()``, because ``Decimal.normalize()`` rounds at
+    28 digits and a bound holds 30; the number format of the language is kept.
+    """
+    if field.name in _BOUNDS and isinstance(value, Decimal):
+        plain = Decimal(str(_plain(value)))
+        return formats.number_format(
+            plain, decimal_pos=max(0, -plain.as_tuple().exponent)
+        )
+    return display_for_field(value, field, empty)
 
 
 _TYPED_BY_A_PERSON = ("argument", "value", "kind")
@@ -628,9 +646,9 @@ def _waiting_display(name: str) -> Callable[[RuleAdmin, Rule], str]:
             return ""
         return _shown(
             name,
-            display_for_field(
-                getattr(waiting, name),
+            _display_value(
                 RuleText._meta.get_field(name),
+                getattr(waiting, name),
                 self.get_empty_value_display(),
             ),
         )
@@ -659,9 +677,7 @@ def _in_force_display(name: str) -> Callable[[RuleAdmin, Rule], object]:
             return ""
         return _shown(
             name,
-            display_for_field(
-                getattr(text, name), field, self.get_empty_value_display()
-            ),
+            _display_value(field, getattr(text, name), self.get_empty_value_display()),
         )
 
     return display
@@ -759,9 +775,13 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         "created_at",
         "shown_rule",
         "number",
-        *RuleText.text_field_names(),
+        *(
+            f"shown_{name}" if name in _BOUNDS else name
+            for name in RuleText.text_field_names()
+        ),
         "author",
     )
+    readonly_fields = tuple(f"shown_{name}" for name in _BOUNDS)
     list_filter = (_RuleFilter, "effect", "mode", ("kind", _KindFilter), "created_at")
     list_select_related = ("author", "kind")
 
@@ -771,9 +791,23 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
         """Name the time zone in the help text of each field of a day."""
         kwargs["help_texts"] = {
             **_day_help_texts(""),
+            **{
+                f"shown_{name}": RuleVersion._meta.get_field(name).help_text
+                for name in _BOUNDS
+            },
             **kwargs.get("help_texts", {}),
         }
         return super().get_form(request, obj, **kwargs)
+
+    def get_fields(
+        self, request: HttpRequest, obj: RuleVersion | None = None
+    ) -> list[Any]:
+        """Put the shown bounds where the stored bounds were."""
+        return [
+            f"shown_{name}" if name in _BOUNDS else name
+            for name in super().get_fields(request, obj)
+            if name not in self.readonly_fields
+        ]
 
     def get_ordering(self, request: HttpRequest) -> list[Any]:
         """Sort by the number of the rule, then the number of the version."""
@@ -786,6 +820,23 @@ class RuleVersionAdmin(_ReadOnlyAdmin):
     def shown_rule(self, version: RuleVersion) -> str:
         """Show the rule of the version, sorted by number."""
         return version.rule
+
+
+def _shown_bound(name: str) -> Callable[[RuleVersionAdmin, RuleVersion], object]:
+    """Return the display of a bound of a version, with no zeros at the end."""
+    field = RuleVersion._meta.get_field(name)
+
+    @admin.display(description=field.verbose_name, ordering=name)
+    def display(self: RuleVersionAdmin, version: RuleVersion) -> object:
+        return _display_value(
+            field, getattr(version, name), self.get_empty_value_display()
+        )
+
+    return display
+
+
+for _name in _BOUNDS:
+    setattr(RuleVersionAdmin, f"shown_{_name}", _shown_bound(_name))
 
 
 @admin.register(RuleRemoval)

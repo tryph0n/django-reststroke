@@ -54,7 +54,7 @@ from reststroke.pages.decision_view import (
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
-from reststroke.pages.reasons import shown_reason
+from reststroke.pages.reasons import page_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.rule_link import rule_url
 from reststroke.pages.sign_in_bound import (
@@ -340,8 +340,7 @@ def closing_of(
     reason = None
     if call.status == CallStatus.REFUSED:
         text, _moment = refusals[call.pk]
-        shown = shown_reason(last, text, call.content_emptied_at is not None)
-        reason = "\n".join(show_lines(shown))
+        reason = page_reason(last, text, call.content_emptied_at is not None)
     if last is None:
         return Closing(outcome="", by="", at=None, reason=reason)
     return Closing(
@@ -712,14 +711,10 @@ def decided_list(request: HttpRequest) -> HttpResponse:
             tool=show_hidden(f"{decision.call.server_name}/{decision.call.tool_name}"),
             status=status_text(decision.call),
             reason=(
-                "\n".join(
-                    show_lines(
-                        shown_reason(
-                            decision,
-                            decision.reason,
-                            decision.call.content_emptied_at is not None,
-                        )
-                    )
+                page_reason(
+                    decision,
+                    decision.reason,
+                    decision.call.content_emptied_at is not None,
                 )
                 if decision.outcome == REFUSED
                 else ""

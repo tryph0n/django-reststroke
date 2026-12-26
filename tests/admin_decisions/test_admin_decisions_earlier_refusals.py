@@ -61,6 +61,14 @@ REFUSALS = {
     "entry": refuse_at_entry,
     "outside-the-list": refuse_outside_the_list,
 }
+# What the page shows for the reason that the gate got: the words of a person
+# as written, the label of a code, a code with no label as it is.
+SHOWN = {
+    "person": "reason-of-a-person",
+    "rule": "Refusé par une règle",
+    "entry": "Le demandeur est un utilisateur inactif",
+    "outside-the-list": "not_allowed",
+}
 
 
 def refusal_time(call):
@@ -77,11 +85,26 @@ def test_a_new_call_shows_the_earlier_refusal_as_the_agent_got_it(kind, known, d
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert "Refus précédents de cet outil dans cette session" in page
-    assert f"<td>{reason}</td>" in page
+    assert f"<td>{SHOWN[kind]}</td>" in page
     moment = formats.date_format(
         timezone.localtime(refusal_time(refused)), "DATETIME_FORMAT"
     )
     assert f"<td>{moment}</td>" in page
+
+
+def test_the_words_of_a_person_that_equal_a_code_show_as_typed(known, decider):
+    refused = arrive()
+    decide(
+        refused,
+        decider,
+        Decision.Outcome.REFUSED,
+        "inactive_requester",
+        fingerprint=refused.fingerprint,
+    )
+
+    page = client_of(decider).get(refuse_url(arrive())).content.decode()
+
+    assert "<td>inactive_requester</td>" in page
 
 
 def test_the_reason_of_a_person_shows_its_hidden_characters(known, decider):

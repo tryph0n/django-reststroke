@@ -41,7 +41,7 @@ REFUSAL_EN = (
     "Nothing is saved. Copy your text, then open the page again."
 )
 REFUSAL_FR = (
-    "Cette page n’est plus à jour : ses valeurs ont peut-être changé depuis que "
+    "Cette page n’est plus à jour\u00a0: ses valeurs ont peut-être changé depuis que "
     "vous l’avez ouverte. Rien n’est enregistré. Copiez votre texte, puis "
     "rouvrez la page."
 )

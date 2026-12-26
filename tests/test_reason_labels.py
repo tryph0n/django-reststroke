@@ -16,7 +16,7 @@ from reststroke.models import (
     Decision,
     Tool,
 )
-from reststroke.pages.reasons import REASON_LABELS
+from reststroke.pages.reasons import REASON_LABELS, page_reason
 from reststroke.rules import evaluation
 from reststroke.statuses import CallStatus
 from reststroke.utils import declaration
@@ -176,3 +176,28 @@ def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(
 
     assert b"wrong_type" not in without
     assert b'title="wrong_type"' in with_permission
+
+
+@pytest.mark.parametrize(
+    ("decision_of", "text", "shown"),
+    [
+        (
+            None,
+            "approval_recorded",
+            "Une acceptation avant la dernière\u00a0: l’appel reste en attente",
+        ),
+        (
+            lambda: Decision(decided_by=person("decider")),
+            "a\u00a0b\u202ec",
+            "a\\u00a0b\\u202ec",
+        ),
+    ],
+    ids=["a-code-keeps-the-no-break-space-of-its-label", "a-person-words-are-shown"],
+)
+def test_the_reason_of_a_page_shows_a_label_whole_and_words_with_their_escapes(
+    decision_of, text, shown
+):
+    decision = decision_of() if decision_of else None
+
+    with translation.override("fr"):
+        assert page_reason(decision, text, emptied=False) == shown
