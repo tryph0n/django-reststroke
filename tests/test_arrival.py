@@ -462,6 +462,11 @@ TEXTS = {"query": {"type": "string", "max_length": 5}}
             f"a{RLO}b",
             "character_not_allowed",
         ),
+        (
+            {"query": {"type": "string", "allow_bidi": True}},
+            f"a{ZWJ}b",
+            "character_not_allowed",
+        ),
     ],
 )
 def test_a_text_that_breaks_its_declaration_is_refused(
