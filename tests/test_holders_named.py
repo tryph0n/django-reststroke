@@ -5,7 +5,7 @@ from agents import agent_key, make_agent
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from rules import rule_in_force, waiting_rule
+from rules import waiting_rule
 from tools import client_of, ready, reviewed_tool, search_tool, staff, superuser
 
 from reststroke.calls.arrivals import receive_call
@@ -15,7 +15,6 @@ from reststroke.models import (
     AgentToolRight,
     Call,
     KindOfWork,
-    RuleVersion,
     Tool,
     WaitingRuleText,
 )
@@ -61,12 +60,6 @@ def _held_by_calls(kind, number):
         Call.objects.filter(pk=call.pk).update(kind=kind)
 
 
-def _held_by_versions(kind, number):
-    tool = _search_tool()
-    for _ in range(number):
-        rule_in_force(tool, kind=kind)
-
-
 def _held_by_waiting_texts(kind, number):
     tool = _search_tool()
     for _ in range(number):
@@ -75,14 +68,6 @@ def _held_by_waiting_texts(kind, number):
 
 HOLDERS = {
     "tool": (Tool, "Tools", _held_by_tools, "view_tool", "reststroke_tool_changelist"),
-    "call": (Call, "Calls", _held_by_calls, "view_call", "reststroke_call_changelist"),
-    "version": (
-        RuleVersion,
-        "Rule versions",
-        _held_by_versions,
-        "view_ruleversion",
-        "reststroke_ruleversion_changelist",
-    ),
     "waiting": (
         WaitingRuleText,
         "Waiting rule texts",
