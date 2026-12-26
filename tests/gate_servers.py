@@ -492,7 +492,11 @@ class RawToolServer:
     that names the tool server), ``list_result`` (a result whose structured
     content is a list), ``null_result`` (a result whose structured content is
     null) and ``any_shape`` (an output schema that is not an object, and a
-    result that is one).
+    result that is one). Three tools take ``taking`` seconds: ``mute`` (no byte
+    until its result), ``quiet`` (the headers of a stream and one ping, then no
+    byte until its result) and ``lines`` (a ping each ``ping_every`` seconds,
+    then its result). ``acts_as`` maps a tool name to the tool that it
+    imitates, so a test can make the come-back tool slow.
 
     ``speaks`` lists the revisions that the server answers; a request of another
     revision gets HTTP 400 with an empty body, or, with ``names_other``, the error
@@ -531,6 +535,9 @@ class RawToolServer:
         self.hidden = set()
         self.list_delay = 0
         self.list_status = 200
+        self.taking = 1.0
+        self.ping_every = 0.1
+        self.acts_as = {}
         raw = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -648,6 +655,33 @@ class RawToolServer:
                 tools = [tool for tool in tools if tool["name"] not in raw.hidden]
                 self.result(message, {"tools": tools, **page, **final})
 
+            def slow(self, message, name, result):
+                """Answer after ``taking`` seconds, with the bytes of ``name``."""
+                answer = {"jsonrpc": "2.0", "id": message["id"], "result": result}
+                try:
+                    if name == "mute":
+                        time.sleep(raw.taking)
+                        self.reply(answer)
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+                    if name == "quiet":
+                        time.sleep(raw.taking)
+                    else:
+                        for _ in range(round(raw.taking / raw.ping_every)):
+                            time.sleep(raw.ping_every)
+                            self.wfile.write(b": ping\n\n")
+                            self.wfile.flush()
+                    self.wfile.write(f"data: {json.dumps(answer)}\n\n".encode())
+                    self.wfile.flush()
+                except OSError:
+                    pass
+                self.close_connection = True
+
             def call(self, message, final, headers):
                 params = message["params"]
                 raw.calls.append(
@@ -661,6 +695,7 @@ class RawToolServer:
                 )
                 name = params["name"]
                 text = {"content": [{"type": "text", "text": f"ran {name}"}]}
+                name = raw.acts_as.get(name, name)
                 if (
                     name == "marked"
                     and final
@@ -679,6 +714,8 @@ class RawToolServer:
                     self.result(message, {**text, "resultType": "made-up-7f3a"})
                 elif name == "no_type":
                     self.result(message, text)
+                elif name in ("mute", "quiet", "lines"):
+                    self.slow(message, name, {**text, **final})
                 elif name == "drop":
                     self.close_connection = True
                     self.connection.close()

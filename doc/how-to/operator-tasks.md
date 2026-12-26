@@ -192,10 +192,10 @@ Decision record: [ADR-004, "The handle of the gate"](../adr/004-gate-interface.m
 ### What the agent sees after a crash
 
 - Django stops after it committed the call as `forwarded` and before its `yes` reached the gate. The tool got no call, and this call never runs.
-  - At a come back, the gate cannot tell the cause, so the agent gets `pending` with the same handle. While Django is down, see [Django is down](#django-is-down). When Django is back, a come back with the same handle gets `no` with an empty `reason`, or `call_expired` past the deadline.
+  - At a come back, the gate cannot tell the cause, so the agent gets `pending` with the same handle. While Django is down, see [Django is down](#django-is-down). When Django is back, a come back with the same handle gets `no` with an empty `reason` (the helper `reststroke.gate.agent_side` gives `may_have_run` instead), or `call_expired` past the deadline.
   - When a rule accepted the call at its first send, the agent gets `no_answer` and no handle.
 - The gate stops after the `yes` of the forward, before or while the tool runs. The tool may have got the call or not, and may have run to its end or not: only the tool can tell. The request of the agent fails, and the gate reports no outcome.
-  - Once the gate is back with the same handle secret, a come back gets `no` with an empty `reason`, or `call_expired` past the deadline. The tool gets no second call.
+  - Once the gate is back with the same handle secret, a come back gets `no` with an empty `reason` (the helper `reststroke.gate.agent_side` gives `may_have_run` instead), or `call_expired` past the deadline. The tool gets no second call.
   - When a rule accepted the call at its first send, the agent has no handle.
 - An agent that has no handle, or whose handle a new secret made unknown (it gets `unknown_handle`), can only send the call again. This is a new call: a person or a rule decides it as any call. The first call stays `forwarded`.
 

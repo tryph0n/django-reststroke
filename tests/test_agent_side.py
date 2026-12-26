@@ -12,13 +12,21 @@ import httpx2
 import pytest
 from fastmcp import FastMCP
 from fastmcp.client.transports import StreamableHttpTransport
-from gate_helpers import PENDING
-from gate_servers import StubReststroke, worker_port
+from gate_helpers import DOCS_KEY, PENDING, WEB_KEY, YES, accepted
+from gate_process import running_gate
+from gate_servers import (
+    FakeToolServer,
+    RawToolServer,
+    ServerGroup,
+    StubReststroke,
+    worker_port,
+)
 from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED, INTERNAL_ERROR
 from polling import wait_until, wait_until_async
 from waiting_gate import waiting_gate
 
+from reststroke.gate import agent_side
 from reststroke.gate.agent_side import (
     POLL_INTERVAL_MAX,
     WAIT_LIMIT_MAX,
@@ -34,6 +42,10 @@ from reststroke.gate.names import ANSWER_TOOL
 from reststroke.gate.revisions import SESSION_REVISION
 
 TOOL = "docs_search"
+RAN = {
+    "content": [{"type": "text", "text": '"the result of the tool"'}],
+    "isError": False,
+}
 DECLINED = {"call": "42", "answer": "no", "reason": "declined"}
 LOST = "The gate does not answer: asking again with the same handle"
 SENDING = {
@@ -94,6 +106,26 @@ class Held:
         self._given.set()
 
 
+class Silent(httpx2.AsyncByteStream):
+    """The body of an answer that sends a first byte, waits, then reads out.
+
+    The first byte is a ping of an event stream, or a space in front of a JSON
+    answer.
+    """
+
+    def __init__(self, wait=0.0, as_json=False):
+        self.wait = wait
+        self.as_json = as_json
+
+    async def __aiter__(self):
+        yield b" " if self.as_json else b": ping\n\n"
+        await asyncio.sleep(self.wait)
+        raise httpx2.ReadTimeout("silent")
+
+    async def aclose(self):
+        pass
+
+
 class HttpGate:
     """A gate over HTTP with no server, for the real MCP client.
 
@@ -101,20 +133,26 @@ class HttpGate:
     requests get, in order: an HTTP status, an exception (the connection is
     cut), None (only this request loses its answer), an MCP result, or an async
     function that takes the arguments of the call and returns one of these, such
-    as a ``Held``. A request with no outcome left gets the one of
-    ``WORKING``. ``requests`` holds the name of each request, and ``clients``
-    each HTTP client that ``transport`` opened.
+    as a ``Held``. A ``httpx2.ReadTimeout`` is the silence of a gate before its
+    answer, a ``Silent`` the silence after its start. A request with no outcome
+    left gets the one of ``WORKING``. ``requests`` holds the name of each
+    request, ``read_limits`` the limit of each POST on the wait for a byte, and
+    ``clients`` each HTTP client that ``transport`` opened. ``read_limit`` is the
+    limit that the client of the caller gives.
     """
 
-    def __init__(self, outcomes):
+    def __init__(self, outcomes, read_limit=None):
         self.outcomes = {name: list(values) for name, values in outcomes.items()}
         self.requests = []
+        self.read_limits = []
+        self.read_limit = read_limit
         self.clients = []
         self.transport = StreamableHttpTransport(
             "http://gate.example/mcp", auth="key", httpx_client_factory=self._open
         )
 
     def _open(self, **options):
+        options["timeout"] = httpx2.Timeout(30.0, read=self.read_limit)
         mock = httpx2.MockTransport(self._answer)
         self.clients.append(httpx2.AsyncClient(transport=mock, **options))
         return self.clients[-1]
@@ -122,6 +160,7 @@ class HttpGate:
     async def _answer(self, request):
         if request.method != "POST":
             return httpx2.Response(405)
+        self.read_limits.append(request.extensions["timeout"]["read"])
         message = json.loads(request.content)
         name, params = message["method"], message.get("params", {})
         if name == "tools/call":
@@ -135,6 +174,9 @@ class HttpGate:
             raise outcome
         if isinstance(outcome, int):
             return httpx2.Response(outcome, json={"error": "no_answer"})
+        if isinstance(outcome, Silent):
+            kind = "application/json" if outcome.as_json else "text/event-stream"
+            return httpx2.Response(200, headers={"Content-Type": kind}, stream=outcome)
         if outcome is None:
             return httpx2.Response(200, headers={"Content-Type": "text/event-stream"})
         body = {"jsonrpc": "2.0", "id": message["id"], "result": outcome}
@@ -218,11 +260,11 @@ def posts(stub):
     ]
 
 
-async def send_through(url, **options):
+async def send_through(url, tool=TOOL, arguments=None, **options):
     connection = GateConnection(StreamableHttpTransport(url, auth="key"))
     try:
         return await send_call(
-            connection, TOOL, {"query": "leave"}, **SENDING, **options
+            connection, tool, arguments or {"query": "leave"}, **SENDING, **options
         )
     finally:
         await connection.close()
@@ -240,6 +282,36 @@ def test_the_agent_side_loads_no_agent_framework_and_no_gate_server():
     )
 
     assert result.stdout.strip() == "[]"
+
+
+async def first_and_second_client(url, arguments):
+    """Give the gate a tool list to another client, then call with a new one."""
+    first = GateConnection(StreamableHttpTransport(url, auth="key"))
+    try:
+        await first.list_tools()
+        return await send_through(url, "docs_marked", arguments)
+    finally:
+        await first.close()
+
+
+def test_a_call_with_a_marked_argument_passes_as_the_first_call_of_a_new_client(
+    tmp_path,
+):
+    arguments = {"region": "été"}
+    group = ServerGroup()
+    try:
+        with StubReststroke() as stub, RawToolServer("docs", DOCS_KEY) as docs:
+            web = group.start(FakeToolServer("web", WEB_KEY))
+            stub.set_route("POST", "/agents/check/", 200, {"answer": "yes"})
+            stub.set_route("POST", "/calls/", 201, YES)
+            stub.set_route("GET", "/calls/42/", 200, accepted("docs_marked", arguments))
+            stub.set_route("POST", "/calls/42/forward/", 200, YES)
+            with running_gate(tmp_path, stub.url, docs, web) as url:
+                final = asyncio.run(first_and_second_client(url, arguments))
+    finally:
+        group.stop_all()
+
+    assert (final.text, final.is_error) == ("ran marked", False)
 
 
 def test_a_wait_past_the_wait_limit_ends_with_a_result_that_says_so(waiting):
@@ -403,6 +475,7 @@ def test_another_status_ends_a_wait_at_the_first_try(status):
     [
         pytest.param({TOOL: [503]}, [TOOL], id="at-the-call"),
         pytest.param({"initialize": [503]}, [], id="at-the-opening"),
+        pytest.param({"tools/list": [503]}, [], id="at-the-list"),
     ],
 )
 def test_a_first_send_that_gets_a_503_is_not_sent_again(outcomes, calls):
@@ -430,14 +503,197 @@ def test_a_503_that_lasts_past_the_wait_limit_ends_with_a_result_that_says_so():
     assert gate.calls().count(ANSWER_TOOL) > 1
 
 
-def test_a_503_after_the_answer_of_a_come_back_does_not_ask_again():
-    ran = said("the result of the tool", is_error=False)
-    gate = HttpGate({TOOL: [said(PENDING)], ANSWER_TOOL: [ran], "tools/list": [503]})
+MAY_HAVE_RUN = {
+    "answer": "no",
+    "error": "may_have_run",
+    "next": (
+        "This is not a refusal. The call may have run. Do not send it again "
+        "before a person has checked in the tool whether it ran."
+    ),
+}
 
-    with pytest.raises(MCPError):
-        send_on(gate.transport)
 
+def test_a_wait_asks_again_when_the_gate_is_silent_before_its_answer(log):
+    gate = HttpGate(
+        {
+            TOOL: [said(PENDING)],
+            ANSWER_TOOL: [httpx2.ReadTimeout("silent"), said(DECLINED)],
+        }
+    )
+
+    final = send_on(gate.transport)
+
+    assert json.loads(final.text) == DECLINED
+    assert gate.calls() == [TOOL, ANSWER_TOOL, ANSWER_TOOL]
+    assert log.messages.count(LOST) == 1
+
+
+def test_a_wait_asks_again_when_its_new_connection_goes_silent_while_it_opens():
+    gate = HttpGate(
+        {
+            TOOL: [said(PENDING)],
+            ANSWER_TOOL: [httpx2.ReadError("cut"), said(DECLINED)],
+            "initialize": [WORKING["initialize"], Silent()],
+        }
+    )
+
+    final = send_on(gate.transport)
+
+    assert json.loads(final.text) == DECLINED
+    assert gate.calls() == [TOOL, ANSWER_TOOL, ANSWER_TOOL]
+
+
+def test_a_wait_that_goes_silent_in_the_answer_says_that_the_call_may_have_run():
+    gate = HttpGate({TOOL: [said(PENDING)], ANSWER_TOOL: [Silent(), said(DECLINED)]})
+
+    final = send_on(gate.transport)
+
+    assert json.loads(final.text) == MAY_HAVE_RUN
+    assert (final.is_error, final.waited) == (True, True)
     assert gate.calls() == [TOOL, ANSWER_TOOL]
+
+
+def test_a_silence_past_the_wait_limit_ends_with_the_handle_not_with_may_have_run():
+    pending = {**PENDING, "handle": "h"}
+    gate = HttpGate({TOOL: [said(pending)], ANSWER_TOOL: [Silent(wait=0.3)]})
+
+    final = send_on(gate.transport, wait_limit=0.1)
+
+    assert json.loads(final.text) == {
+        "answer": "pending",
+        "stopped": "wait_limit",
+        "handle": "h",
+    }
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        pytest.param(
+            {"call": "42", "answer": "no", "reason": ""},
+            MAY_HAVE_RUN,
+            id="empty-reason",
+        ),
+        pytest.param(DECLINED, DECLINED, id="a-reason"),
+        pytest.param(
+            {"answer": "no", "error": "no_answer"},
+            {"answer": "no", "error": "no_answer"},
+            id="no-answer",
+        ),
+    ],
+)
+def test_a_wait_never_gives_a_no_with_an_empty_reason(body, expected):
+    gate = HttpGate({TOOL: [said(PENDING)], ANSWER_TOOL: [said(body)]})
+
+    final = send_on(gate.transport)
+
+    assert json.loads(final.text) == expected
+    assert final.is_error
+
+
+@pytest.mark.parametrize(
+    ("read_limit", "expected"),
+    [
+        pytest.param(None, 7.5, id="none-given"),
+        pytest.param(11.0, 11.0, id="of-the-caller"),
+    ],
+)
+def test_a_post_gets_the_silence_limit_unless_the_caller_gave_one(
+    monkeypatch, read_limit, expected
+):
+    monkeypatch.setattr(agent_side, "SILENCE_LIMIT", 7.5)
+    gate = HttpGate({TOOL: [said(PENDING)], ANSWER_TOOL: [said(DECLINED)]}, read_limit)
+
+    send_on(gate.transport)
+
+    assert set(gate.read_limits) == {expected}
+
+
+@pytest.mark.parametrize(
+    "silence",
+    [
+        pytest.param(httpx2.ReadTimeout("silent"), id="before-the-answer"),
+        pytest.param(Silent(as_json=True), id="in-a-json-answer"),
+    ],
+)
+def test_a_request_that_goes_silent_leaves_the_others_on_its_client_alone(silence):
+    gate = HttpGate({TOOL: [silence, RAN]})
+
+    async def two_sends(connection):
+        meta = {"agent_key": "key"}
+        return await asyncio.gather(
+            connection.call_tool(TOOL, {}, meta),
+            connection.call_tool(TOOL, {}, meta),
+            return_exceptions=True,
+        )
+
+    first, second = run_on(gate.transport, two_sends)
+
+    assert is_lost(first)
+    assert second.content[0].text == '"the result of the tool"'
+    assert len(gate.clients) == 1
+
+
+@pytest.mark.parametrize(
+    "outcomes",
+    [
+        pytest.param({TOOL: [RAN]}, id="first-send"),
+        pytest.param({TOOL: [said(PENDING)], ANSWER_TOOL: [RAN]}, id="come-back"),
+    ],
+)
+def test_a_result_reaches_the_program_when_the_gate_answers_no_request_after_it(
+    outcomes,
+):
+    gate = HttpGate({**outcomes, "tools/list": [WORKING["tools/list"], 503, 503]})
+
+    final = send_on(gate.transport)
+
+    assert (final.text, final.is_error) == ('"the result of the tool"', False)
+    assert gate.requests.count("tools/list") == 1
+
+
+def test_a_result_that_breaks_its_output_schema_reaches_the_program():
+    tool = {
+        "name": TOOL,
+        "inputSchema": {"type": "object"},
+        "outputSchema": {
+            "type": "object",
+            "properties": {"n": {"type": "integer"}},
+            "required": ["n"],
+        },
+    }
+    gate = HttpGate({TOOL: [RAN], "tools/list": [{"tools": [tool]}]})
+
+    final = send_on(gate.transport)
+
+    assert (final.text, final.is_error) == ('"the result of the tool"', False)
+
+
+@pytest.mark.parametrize(
+    ("lists_first", "outcomes"),
+    [
+        pytest.param(True, {TOOL: [RAN]}, id="the-program-listed"),
+        pytest.param(
+            False,
+            {TOOL: [said(PENDING)], ANSWER_TOOL: [said(DECLINED)]},
+            id="a-call-and-its-come-back",
+        ),
+    ],
+)
+def test_a_client_lists_the_tools_once_and_before_its_first_call(lists_first, outcomes):
+    gate = HttpGate(outcomes)
+
+    async def send(connection):
+        if lists_first:
+            await connection.list_tools()
+        return await send_call(
+            connection, TOOL, {}, poll_interval=0.01, wait_limit=10, **SENDING
+        )
+
+    run_on(gate.transport, send)
+
+    assert gate.requests.count("tools/list") == 1
+    assert gate.requests.index("tools/list") < gate.requests.index(TOOL)
 
 
 def test_two_waits_on_one_connection_each_end_with_their_own_decision():
@@ -635,7 +891,7 @@ def test_a_wait_leaves_the_transport_of_the_caller_unchanged():
     assert vars(gate.transport) == before
 
 
-def test_a_transport_with_no_factory_keeps_its_auth_and_no_read_limit():
+def test_a_transport_with_no_factory_keeps_its_auth_and_gets_the_silence_limit():
     read_limits = []
 
     class Auth(httpx2.Auth):
@@ -652,7 +908,7 @@ def test_a_transport_with_no_factory_keeps_its_auth_and_no_read_limit():
 
     sent = [request["headers"]["authorization"] for request in stub.requests]
     assert set(sent) == {"Bearer of-the-run"}
-    assert set(read_limits) == {None}
+    assert set(read_limits) == {agent_side.SILENCE_LIMIT}
 
 
 def test_a_transport_with_no_factory_keeps_its_verify():
@@ -714,3 +970,69 @@ def test_a_wait_ends_at_the_deadline_of_the_handle_with_a_result_that_says_so(
     }
     assert connection.requests[0] == TOOL
     assert (len(connection.requests) > 1) == bool(come_backs)
+
+
+@pytest.fixture
+def slow_server(monkeypatch):
+    """A tool server that is slow, and a silence limit shorter than its delay."""
+    monkeypatch.setattr(agent_side, "SILENCE_LIMIT", 0.3)
+    with RawToolServer("slow", DOCS_KEY) as server:
+        server.taking = 1.0
+        yield server
+
+
+async def send_to(server, tool, **options):
+    connection = GateConnection(StreamableHttpTransport(server.url, auth="key"))
+    try:
+        async with asyncio.timeout(15):
+            return await send_call(
+                connection, tool, {}, **SENDING, poll_interval=0.01, **options
+            )
+    finally:
+        await connection.close()
+
+
+@pytest.mark.parametrize("tool", ["mute", "quiet"])
+def test_a_gate_that_says_nothing_ends_the_first_send_with_a_lost_connection(
+    slow_server, tool
+):
+    with pytest.raises(MCPError) as caught:
+        asyncio.run(send_to(slow_server, tool))
+
+    assert is_lost(caught.value)
+    assert [call["tool"] for call in slow_server.calls] == [tool]
+
+
+def test_a_tool_that_sends_its_lines_gives_its_result_past_the_silence_limit(
+    slow_server,
+):
+    final = asyncio.run(send_to(slow_server, "lines"))
+
+    assert (final.text, final.is_error) == ("ran lines", False)
+
+
+def test_a_come_back_that_sends_its_lines_past_both_limits_gives_its_result(
+    slow_server,
+):
+    slow_server.acts_as = {ANSWER_TOOL: "lines"}
+    pending = {"answer": "pending", "handle": "h"}
+
+    async def wait():
+        connection = GateConnection(
+            StreamableHttpTransport(slow_server.url, auth="key")
+        )
+        try:
+            async with asyncio.timeout(15):
+                return await wait_for_decision(
+                    connection,
+                    pending,
+                    agent_key="key",
+                    poll_interval=0.01,
+                    wait_limit=0.5,
+                )
+        finally:
+            await connection.close()
+
+    final = asyncio.run(wait())
+
+    assert final.text == "ran reststroke-answer"

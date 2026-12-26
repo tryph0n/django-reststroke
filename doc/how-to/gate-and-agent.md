@@ -219,12 +219,12 @@ The stored codes and their labels are in [Reason codes](../reference/reason-code
 | The deadline has passed | `call_expired`. A call that a person accepted before it is not forwarded, and keeps the status "accepted" ([Scheduled command](../explanation/security-model.md#scheduled-command)) |
 | Another agent key, or in sign-in mode the token of another user (another `iss` and `sub`) | `unknown_handle`, and nothing changes. A refreshed token of the same user gets the call |
 | The call was refused | `no` with the reason |
-| The gate already forwarded the call | `no` with an empty reason |
+| The gate already forwarded the call | `no` with an empty reason (the helper `reststroke.gate.agent_side` gives `may_have_run` instead) |
 | The server, the tool, the arguments or the requester changed after the {term}`arrival`, a rename of the requester included | `call_changed`, and the call does not run ([The check of the content](../reference/gate-behaviour.md#the-check-of-the-content)) |
 | The gate has a new handle secret | `unknown_handle`: the agent program sends the call again |
 
 :::{warning}
-A `no` with an empty reason does not say that the call ran. The forward may have failed, or been cancelled before the call reached its tool. Do not send the call again before a person has checked whether it ran.
+A `no` with an empty reason (the helper `reststroke.gate.agent_side` gives `may_have_run` instead) does not say that the call ran. The forward may have failed, or been cancelled before the call reached its tool. Do not send the call again before a person has checked whether it ran.
 :::
 
 A restart of the gate keeps the handles, when the gate reads the same handle secret. The MCP session ends with the restart. After a request that failed then, the agent program opens a new connection and comes back with the same handle ([A restart of the gate](operator-tasks.md#a-restart-of-the-gate)).
