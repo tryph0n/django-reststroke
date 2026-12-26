@@ -572,6 +572,14 @@
   overflow-wrap: break-word;
 }
 
+.reststroke-inbox .reststroke-calls td .reststroke-alert {
+  margin: 0;
+}
+
+.reststroke-inbox .reststroke-calls td .reststroke-alert + .reststroke-alert {
+  margin-top: 8px;
+}
+
 .reststroke-inbox .reststroke-earlier-calls,
 .reststroke-admin .reststroke-earlier-calls {
   min-width: 600px;

@@ -19,7 +19,7 @@ The list groups the calls by {term}`kind of work`, with "No kind" first, and the
 - `tool / Request`, the server and the tool, and under them the message of the requester after the label "Request";
 - `agent`, `requester` and `arrived at`;
 - `deadline`, with the time left;
-- `mark`: "Above the rights of the requester" when the requester has no right to make this call ({term}`above the rights`). Who may decide it is in [Give the rights](add-a-tool.md#6-give-the-rights).
+- `mark`: "Marked "sends data out"" when the tool has that mark, and "Above the rights of the requester" when the requester has no right to make this call ({term}`above the rights`), each as its own mark, in this order. Who may decide it is in [Give the rights](add-a-tool.md#6-give-the-rights).
 
 A call can need several approvals, because its tool or a rule asks for them ({term}`approvals needed`): it waits for each acceptance. When you accepted such a call and it still waits for others, it leaves your list. You cannot accept it again, and your page of the call stays open for the refusal ([When you cannot accept](#when-you-cannot-accept)).
 
@@ -34,7 +34,7 @@ The page has the sections below, in this order. Read them all before you decide:
 ### The top of the page
 
 1. Alerts at the top, when they apply:
-   - "Marked "sends data out"";
+   - "Marked "sends data out"", with the sentence "This tool may send data outside your organization. Check which data, and who receives them." (a new tool has the mark by default, so it can show for a tool that only reads);
    - "Above the rights of the requester";
    - "Outside the tool list of the agent";
    - "Content emptied": an empty text or no argument does not mean that the agent sent none.
@@ -46,7 +46,7 @@ The page has the sections below, in this order. Read them all before you decide:
 
 ### The request, the call and the session
 
-4. "Compare the request and the call". On the left, "Message of the requester, sent by the agent", tagged "Not verified". On the right, "Call of the agent" with the arguments, tagged "What goes out if you accept" when it applies.
+4. "Compare the request and the call". First come the texts "what to check for the tool" and "what to check for the kind of work", tagged "Written by an administrator", when they are written: they say how to read the comparison, and a text that is not written shows nothing. Then "Both sides below come from the agent." On the left, "Message of the requester, sent by the agent", tagged "Not verified". On the right, "Call of the agent" with the arguments, tagged "What goes out if you accept" when it applies.
    - Compare the two: the message is what the requester asked, and the arguments are what the agent will send.
    - The folded block "Arguments as indented JSON" shows the same arguments as JSON.
 5. "Earlier calls in this session": the calls that the same agent sent under the same {term}`session` reference, with `time`, `tool`, `status` and `decided by`. The status of a forwarded call also says what the tool did, as [step 4](#4-after-the-decision) explains. A call that you may not see shows as "A call that you may not see."
@@ -58,12 +58,11 @@ The arguments are the exact call that goes out. reststroke keeps a {term}`finger
 
 7. "The agent and who may decide":
    - the purpose of the agent and its contact group;
-   - the texts "what to check for the tool" and "what to check for the kind of work";
    - the {term}`tool list of the agent <tool list of an agent>`;
    - the {term}`sensitivity level` of the call, with the rule and the version that gave it when it is above 0;
    - the groups that may decide. Only the groups whose right covers that level are named; when none does, the page says "Only a superuser may decide."
 
-   The purpose and these two texts carry the tag "Written by an administrator": your administrators wrote them.
+   The purpose carries the tag "Written by an administrator": your administrators wrote it. The two texts "what to check" are in the comparison (step 4).
 8. "Details of the call": the number, the agent, the session, the origin reference, the kind, and the other fields of the call.
 9. "Earlier refusals of this tool in this session", when there are some, with the reason of each. The reasons that are codes show as their label: see [Reason codes](../reference/reason-codes.md).
 
@@ -73,9 +72,9 @@ The arguments are the exact call that goes out. reststroke keeps a {term}`finger
 The reason of a refusal goes to the agent as you write it. Through the agent, it can reach the requester and the provider of the model of the agent. Write nothing in it that you want to keep from them.
 :::
 
-The box "Your decision" is on the right of the page. While the call waits, it shows the {term}`deadline`: "deadline passed", or the time that is left ("5 hours left"), and the date.
+The box "Your decision" is on the right of the page. While the call waits, it shows the {term}`deadline`: "deadline passed", or the time that is left ("5 hours left"), and the date. While the call waits and its deadline has not passed, a sentence says "If the call is not accepted by then, it expires: it does not go to its tool." It says "not accepted", because a call that has only a part of its approvals at the deadline expires too.
 
-To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. The page then says "The call is accepted. It goes to its tool when the agent comes back for the answer.", or "Your acceptance is recorded. The call waits for the acceptance of other persons." when the call needs more approvals.
+To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. The page then says "The call is accepted. It goes to its tool when the agent comes back for the answer.", or "Your acceptance is recorded. The call waits for the acceptance of other persons." when the call needs more approvals. Once the call is accepted, you cannot withdraw your acceptance. Until its forward, a stop of the agent or a check of the forward can still refuse it.
 
 The gate sends an accepted call to its tool when the agent {term}`comes back <come back>` for the answer ([Gate interface](../reference/gate-interface.md#the-forward)).
 
@@ -187,7 +186,7 @@ The inbox has no restart: an administrator enables the agent again.
   - It also gives the {term}`rules in observation <rule in observation>` of the tools whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). The page of a tool has the link to the observation of its rules.
   - The number of a call above your right links to a page that answers as if the call did not exist.
   - When you may both decide the calls to a tool and write its rules, the list links to its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule that waits for a second person ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
-- "Calls in my name": the calls that name you as the requester, with their request (the message of the requester), their status and outcome, the time left of a call that waits (or "deadline passed"), who decided, and the reason of a refusal. The rows have no link.
+- "Calls in my name": the calls that name you as the requester, with their request (the message of the requester), their status and outcome, the time left of a call that waits (or "deadline passed"), who decided, and the reason of a refusal. Under the name of the agent, a row names its contact group. If you did not ask for one of these calls, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call on this page. While a call waits, a person who may decide it can refuse it. The rows have no link.
 - "Notifications": the events that send you a message, and nothing else (no call, no right, no deadline).
   - Tick "Every event, also a later one", or "Or only these events", and press "Save the choice". The events of a refused call have their own group, "A refused call, by reason", with one box for each reason.
   - A person who may set the choice of other persons sees their list under "Other persons".
@@ -214,6 +213,7 @@ The inbox shows these labels in French when the language of the person is French
 | named by the agent | nommé par l’agent |
 | proven by a sign-in | prouvé par une connexion |
 | Marked "sends data out" | Marqué « envoie des données à l’extérieur » |
+| This tool may send data outside your organization. Check which data, and who receives them. | Cet outil peut envoyer des données hors de votre organisation. Vérifiez lesquelles, et qui les reçoit. |
 | Outside the tool list of the agent | Hors de la liste d’outils de l’agent |
 | Content emptied | Contenu vidé |
 | Approvals | Approbations |
@@ -236,6 +236,7 @@ The inbox shows these labels in French when the language of the person is French
 | Text of the agent | Texte de l’agent |
 | Written by the agent · not verified | Écrit par l’agent · non vérifié |
 | The agent and who may decide | L’agent et qui peut décider |
+| Both sides below come from the agent. | Les deux côtés ci-dessous viennent de l’agent. |
 | what to check for the tool | à vérifier pour l’outil |
 | what to check for the kind of work | à vérifier pour le type de travail |
 | Only a superuser may decide. | Seul un superutilisateur peut décider. |
@@ -246,6 +247,9 @@ The inbox shows these labels in French when the language of the person is French
 | deadline passed | date limite passée |
 | 5 hours left | reste 5 heures |
 | Accept this call | Accepter cet appel |
+| Once the call is accepted, you cannot withdraw your acceptance. | Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation. |
+| If the call is not accepted by then, it expires: it does not go to its tool. | Si l’appel n’est pas accepté d’ici là, il expire : il ne part pas vers son outil. |
+| contact group ... | groupe de contact ... |
 | The call is accepted. It goes to its tool when the agent comes back for the answer. | L’appel est accepté. Il part vers son outil quand l’agent revient chercher la réponse. |
 | Your acceptance is recorded. The call waits for the acceptance of other persons. | Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres personnes. |
 | Reason (sent back to the agent with the refusal) | Motif (renvoyé à l’agent avec le refus) |

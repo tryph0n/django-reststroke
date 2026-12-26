@@ -5,6 +5,7 @@
 <h1 id="mine-title">{% translate "Calls in my name" %}</h1>
 <p>{% translate "The calls that name you as the requester, newest first, and what was decided." %}</p>
 {% if rows %}
+<p>{% translate "If you did not ask for one of these calls, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call on this page. While a call waits, a person who may decide it can refuse it." %}</p>
 <div class="reststroke-table-box" role="region" aria-labelledby="mine-title" tabindex="0">
 <table class="reststroke-calls">
   <thead>
@@ -23,7 +24,7 @@
     <tr>
       <td>{{ row.call.pk }}</td>
       <td>{{ row.tool }}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
-      <td>{{ row.call.agent.name|visible }}</td>
+      <td>{{ row.call.agent.name|visible }}{% if row.contact %}<br>{% blocktranslate with group=row.contact %}contact group {{ group }}{% endblocktranslate %}{% endif %}</td>
       <td>{{ row.status }}{% if row.waits and row.call.deadline %}<br>{% if row.call.deadline_passed %}{% translate "deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}{% endif %}</td>
       <td>{% if row.decided_by %}{{ row.decided_by }}{% else %}—{% endif %}</td>
       <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}</td>

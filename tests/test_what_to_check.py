@@ -21,8 +21,6 @@ pytestmark = pytest.mark.django_db
 
 RLO = chr(0x202E)
 TAG = "Écrit par un administrateur</span>"
-NO_TOOL_TEXT = "Aucun texte ne dit quoi vérifier pour cet outil."
-NO_KIND_TEXT = "Aucun texte ne dit quoi vérifier pour ce type de travail."
 
 
 @pytest.fixture
@@ -44,7 +42,8 @@ def reader():
 def page(call, reader, name):
     url = {
         "inbox": reverse("reststroke_inbox:decision", args=[call.pk]),
-        "admin": reverse("admin:reststroke_call_refuse", args=[call.pk]),
+        "admin refuse": reverse("admin:reststroke_call_refuse", args=[call.pk]),
+        "admin accept": reverse("admin:reststroke_call_accept", args=[call.pk]),
     }[name]
     response = client_of(reader).get(url)
     assert response.status_code == 200
@@ -62,7 +61,10 @@ def set_kinds(call, tool, call_kind, tool_kind):
     Tool.objects.filter(pk=tool.pk).update(kind=kinds.get(tool_kind))
 
 
-@pytest.mark.parametrize("name", ["inbox", "admin"])
+PAGES = ["inbox", "admin refuse", "admin accept"]
+
+
+@pytest.mark.parametrize("name", PAGES)
 def test_the_page_shows_the_text_of_the_tool_and_the_text_of_the_kind_of_the_call(
     call, tool, reader, name
 ):
@@ -71,26 +73,53 @@ def test_the_page_shows_the_text_of_the_tool_and_the_text_of_the_kind_of_the_cal
 
     html = page(call, reader, name)
 
-    assert f"{TAG} read the<br>query\\u202e" in html
-    assert f"{TAG} check Pay" in html
+    assert html.count(f"{TAG} read the<br>query\\u202e") == 1
+    assert html.count(f"{TAG} check Pay") == 1
     assert "check Fetch" not in html
     assert RLO not in html
 
 
+@pytest.mark.parametrize("name", PAGES)
+def test_the_texts_come_after_the_heading_of_the_comparison_and_before_its_two_sides(
+    call, tool, reader, name
+):
+    Tool.objects.filter(pk=tool.pk).update(what_to_check="read the query")
+    set_kinds(call, tool, call_kind="Pay", tool_kind=None)
+
+    html = page(call, reader, name)
+
+    assert (
+        html.index("Comparez la demande et l’appel")
+        < html.index("read the query")
+        < html.index("check Pay")
+        < html.index("Les deux côtés ci-dessous viennent de l’agent.")
+        < html.index("Message du demandeur, transmis par l’agent")
+    )
+
+
+@pytest.mark.parametrize("name", PAGES)
 @pytest.mark.parametrize(
-    ("name", "case"), [("inbox", "nothing written"), ("admin", "no kind")]
+    ("tool_text", "kind_text", "shown", "hidden"),
+    [
+        ("", None, [], ["à vérifier pour"]),
+        ("written", "", ["à vérifier pour l’outil"], ["à vérifier pour le type"]),
+        ("", "Pay it", ["à vérifier pour le type"], ["à vérifier pour l’outil"]),
+    ],
+    ids=["nothing-written", "tool-only", "kind-only"],
 )
-def test_the_page_says_when_no_text_applies(call, tool, reader, name, case):
-    if case == "no kind":
-        Tool.objects.filter(pk=tool.pk).update(what_to_check="written")
-    else:
-        kind = KindOfWork.objects.create(name="Fetch")
+def test_a_text_that_is_not_written_gives_no_label_and_no_line(
+    call, tool, reader, name, tool_text, kind_text, shown, hidden
+):
+    Tool.objects.filter(pk=tool.pk).update(what_to_check=tool_text)
+    if kind_text is not None:
+        kind = KindOfWork.objects.create(name="Pay", what_to_check=kind_text)
         Call.objects.filter(pk=call.pk).update(kind=kind)
 
     html = page(call, reader, name)
 
-    assert NO_KIND_TEXT in html
-    assert (NO_TOOL_TEXT in html) == (case == "nothing written")
+    assert all(label in html for label in shown)
+    assert not any(label in html for label in hidden)
+    assert "Aucun texte ne dit quoi vérifier" not in html
 
 
 def test_a_call_whose_tool_was_removed_has_no_text_of_the_tool_and_keeps_its_kind(

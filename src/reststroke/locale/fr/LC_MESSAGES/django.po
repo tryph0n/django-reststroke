@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:13+0000\n"
+"POT-Creation-Date: 2026-12-26 18:48+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1731,6 +1731,13 @@ msgstr "Retour à l’outil"
 msgid "I read the definition: mark the tool reviewed"
 msgstr "J’ai lu la définition : marquer l’outil comme revu"
 
+msgid "The call goes as is, with the arguments of the comparison."
+msgstr "L’appel part tel quel, avec les arguments de la comparaison."
+
+msgid "Once the call is accepted, you cannot withdraw your acceptance."
+msgstr ""
+"Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation."
+
 msgid "Skip to the content"
 msgstr "Aller au contenu"
 
@@ -1746,6 +1753,13 @@ msgstr "Se déconnecter"
 
 msgid "Marked \"sends data out\""
 msgstr "Marqué « envoie des données à l’extérieur »"
+
+msgid ""
+"This tool may send data outside your organization. Check which data, and who "
+"receives them."
+msgstr ""
+"Cet outil peut envoyer des données hors de votre organisation. Vérifiez "
+"lesquelles, et qui les reçoit."
 
 msgid "The requester has no right to call this tool themselves."
 msgstr "Le demandeur n’a pas le droit d’appeler cet outil lui-même."
@@ -1779,8 +1793,17 @@ msgstr "Ouvrir la règle %(rule)s"
 msgid "Compare the request and the call"
 msgstr "Comparez la demande et l’appel"
 
-msgid "Both come from the agent."
-msgstr "Les deux viennent de l’agent."
+msgid "what to check for the tool"
+msgstr "à vérifier pour l’outil"
+
+msgid "Written by an administrator"
+msgstr "Écrit par un administrateur"
+
+msgid "what to check for the kind of work"
+msgstr "à vérifier pour le type de travail"
+
+msgid "Both sides below come from the agent."
+msgstr "Les deux côtés ci-dessous viennent de l’agent."
 
 msgid "Message of the requester, sent by the agent"
 msgstr "Message du demandeur, transmis par l’agent"
@@ -1842,26 +1865,11 @@ msgstr "L’agent affirme ce qui suit. Ce texte peut être faux ou vide."
 msgid "The agent and who may decide"
 msgstr "L’agent et qui peut décider"
 
-msgid "Written by an administrator"
-msgstr "Écrit par un administrateur"
-
 msgid "No purpose is written for this agent."
 msgstr "Aucun rôle n’est écrit pour cet agent."
 
 msgid "This agent has no contact group."
 msgstr "Cet agent n’a pas de groupe de contact."
-
-msgid "what to check for the tool"
-msgstr "à vérifier pour l’outil"
-
-msgid "No text says what to check for this tool."
-msgstr "Aucun texte ne dit quoi vérifier pour cet outil."
-
-msgid "what to check for the kind of work"
-msgstr "à vérifier pour le type de travail"
-
-msgid "No text says what to check for this kind of work."
-msgstr "Aucun texte ne dit quoi vérifier pour ce type de travail."
 
 msgid "Tool list of the agent"
 msgstr "Liste d’outils de l’agent"
@@ -1915,8 +1923,11 @@ msgstr "date limite passée"
 msgid "%(time)s left"
 msgstr "reste %(time)s"
 
-msgid "The call goes as is, with the arguments of the comparison."
-msgstr "L’appel part tel quel, avec les arguments de la comparaison."
+msgid ""
+"If the call is not accepted by then, it expires: it does not go to its tool."
+msgstr ""
+"Si l’appel n’est pas accepté d’ici là, il expire : il ne part pas vers son "
+"outil."
 
 msgid "Next call"
 msgstr "Appel suivant"
@@ -2092,8 +2103,22 @@ msgstr ""
 "Les appels qui vous désignent comme demandeur, du plus récent au plus "
 "ancien, et ce qui en a été décidé."
 
+msgid ""
+"If you did not ask for one of these calls, tell the contact group of its "
+"agent, or an administrator if it has none. You cannot cancel a call on this "
+"page. While a call waits, a person who may decide it can refuse it."
+msgstr ""
+"Si vous n’avez pas demandé l’un de ces appels, prévenez le groupe de contact "
+"de son agent, ou un administrateur si l’agent n’en a pas. Vous ne pouvez pas "
+"annuler un appel sur cette page. Tant qu’un appel attend, une personne qui "
+"peut en décider peut le refuser."
+
 msgid "reason for the refusal"
 msgstr "motif du refus"
+
+#, python-format
+msgid "contact group %(group)s"
+msgstr "groupe de contact %(group)s"
 
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous désigne comme demandeur."

@@ -29,7 +29,7 @@
       <td>{{ row.call.requester.get_username|visible }}<br>{{ row.call.get_requester_proof_display }}</td>
       <td>{{ row.call.created_at }}</td>
       <td>{% if row.call.deadline %}{{ row.call.deadline }}<br>{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</td>
-      <td>{% if row.above_rights %}<strong class="reststroke-alert">{{ row.above_rights }}</strong>{% endif %}</td>
+      <td>{% if row.sends_data_out %}<p class="reststroke-alert"><strong>{% translate 'Marked "sends data out"' %}</strong></p>{% endif %}{% if row.above_rights %}<p class="reststroke-alert"><strong>{{ row.above_rights }}</strong></p>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>

@@ -45,12 +45,14 @@ from reststroke.pages.decision_messages import (
 from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,
     RefusalForm,
+    above_rights_mark,
     build_decision_view,
     closing_decision,
     deciders_text,
     decisions_with_persons,
     outcome_line,
     refusal_form_again,
+    sends_data_out_mark,
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
@@ -438,6 +440,8 @@ class ListedCall:
             shown as a visible escape.
         message: The message of the requester, with each hidden character shown
             as a visible escape; its line feeds stay.
+        sends_data_out: Whether the call shows the mark "sends data out"
+            (``sends_data_out_mark()``).
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         url: The decision page of the call.
@@ -446,6 +450,7 @@ class ListedCall:
     call: Call
     tool: str
     message: str
+    sends_data_out: bool
     above_rights: str
     url: str
 
@@ -640,11 +645,8 @@ def call_list(request: HttpRequest) -> HttpResponse:
             call=call,
             tool=show_hidden(f"{call.server_name}/{call.tool_name}"),
             message="\n".join(show_lines(call.requester_message)),
-            above_rights=(
-                str(Call.RightsClass.ABOVE.label)
-                if call.rights_class == Call.RightsClass.ABOVE
-                else ""
-            ),
+            sends_data_out=sends_data_out_mark(call),
+            above_rights=above_rights_mark(call),
             url=reverse("reststroke_inbox:decision", args=[call.pk]),
         )
         for call in calls
@@ -750,6 +752,8 @@ class NamedCall:
             form; "" for any other call.
         message: The message of the requester, in its visible form, with its
             line breaks; "" when there is none.
+        contact: The name of the contact group of the agent, in its visible
+            form; "" when the agent has none.
         waits: Whether the call waits for a decision, so that its deadline shows.
     """
 
@@ -759,6 +763,7 @@ class NamedCall:
     decided_by: str
     reason: str
     message: str
+    contact: str
     waits: bool
 
 
@@ -781,7 +786,7 @@ def named_list(request: HttpRequest) -> HttpResponse:
     """
     calls = (
         Call.objects.filter(requester=request.user)
-        .select_related("tool", "agent")
+        .select_related("tool", "agent__contact")
         .prefetch_related(decisions_with_persons(), "audit_entries")
         .order_by("-created_at", "-pk")
     )
@@ -802,6 +807,9 @@ def named_list(request: HttpRequest) -> HttpResponse:
                 decided_by=closing.by if closing else "",
                 reason=(closing.reason or "") if closing else "",
                 message="\n".join(show_lines(call.requester_message)),
+                contact=(
+                    show_hidden(call.agent.contact.name) if call.agent.contact else ""
+                ),
                 waits=call.status == CallStatus.PENDING,
             )
         )

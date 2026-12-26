@@ -1,6 +1,6 @@
 {% load i18n %}
 {% if decision_view.sends_data_out %}
-<p class="reststroke-alert"><strong>{% translate 'Marked "sends data out"' %}</strong></p>
+<p class="reststroke-alert"><strong>{% translate 'Marked "sends data out"' %}</strong> {% translate "This tool may send data outside your organization. Check which data, and who receives them." %}</p>
 {% endif %}
 {% if decision_view.above_rights %}
 <p class="reststroke-alert"><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester has no right to call this tool themselves." %}</p>
@@ -29,7 +29,19 @@
   {% endif %}
   <li>
     <h2>{% translate "Compare the request and the call" %}</h2>
-    <p>{% translate "Both come from the agent." %}</p>
+    {% if decision_view.tool_what_to_check or decision_view.kind_what_to_check %}
+    <table class="reststroke-decision reststroke-facts">
+      <tbody>
+        {% if decision_view.tool_what_to_check %}
+        <tr><th>{% translate "what to check for the tool" %}</th><td><span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.tool_what_to_check|linebreaksbr }}</td></tr>
+        {% endif %}
+        {% if decision_view.kind_what_to_check %}
+        <tr><th>{% translate "what to check for the kind of work" %}</th><td><span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.kind_what_to_check|linebreaksbr }}</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+    {% endif %}
+    <p>{% translate "Both sides below come from the agent." %}</p>
     <div class="reststroke-compare">
       <section class="reststroke-compare-side">
         <h3>{% translate "Message of the requester, sent by the agent" %} <span class="reststroke-tag">{% translate "Not verified" %}</span></h3>
@@ -107,8 +119,6 @@
       <tbody>
         <tr><th>{% translate "purpose" %}</th><td>{% if decision_view.agent_purpose %}<span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.agent_purpose|linebreaksbr }}{% else %}{% translate "No purpose is written for this agent." %}{% endif %}</td></tr>
         <tr><th>{% translate "contact group" %}</th><td>{% if decision_view.agent_contact %}{{ decision_view.agent_contact|linebreaksbr }}{% else %}{% translate "This agent has no contact group." %}{% endif %}</td></tr>
-        <tr><th>{% translate "what to check for the tool" %}</th><td>{% if decision_view.tool_what_to_check %}<span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.tool_what_to_check|linebreaksbr }}{% else %}{% translate "No text says what to check for this tool." %}{% endif %}</td></tr>
-        <tr><th>{% translate "what to check for the kind of work" %}</th><td>{% if decision_view.kind_what_to_check %}<span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.kind_what_to_check|linebreaksbr }}{% else %}{% translate "No text says what to check for this kind of work." %}{% endif %}</td></tr>
         <tr><th>{% translate "Tool list of the agent" %}</th><td>{% if decision_view.agent_tools %}{% for name in decision_view.agent_tools %}{{ name|linebreaksbr }}<br>{% endfor %}{% else %}{% translate "The tool list of this agent is empty." %}{% endif %}</td></tr>
         <tr><th>{% translate "sensitivity level" %}</th><td>{{ decision_view.level_text }}</td></tr>
         <tr><th>{% translate "Groups that may decide" %}</th><td>{% if decision_view.tool_removed %}{% translate "The tool was removed, so nobody may decide this call." %}{% else %}{% if decision_view.deciding_groups %}{% for name in decision_view.deciding_groups %}{{ name|linebreaksbr }}<br>{% endfor %}{% translate "An active superuser may also decide." %}{% else %}{% translate "Only a superuser may decide." %}{% endif %}{% endif %}</td></tr>
