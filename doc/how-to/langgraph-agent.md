@@ -199,6 +199,7 @@ The wait ends at the first of these:
 | The answer is final: the decision, or a refusal such as `{"answer": "no", "reason": "..."}` | Its text |
 | The {term}`deadline` of the handle passes; the `pending` answer holds it as `deadline` | `{"answer": "pending", "stopped": "deadline", "handle": "..."}` |
 | `--wait-limit` seconds pass | `{"answer": "pending", "stopped": "wait_limit", "handle": "..."}` |
+| The gate says nothing for 300 seconds while it runs the call, and the wait limit and the deadline have not passed | The tool error `{"answer": "no", "error": "may_have_run", "next": "..."}`, which says that the call may have run |
 
 In the last two cases, the run goes on: there is no `GraphRecursionError`, because a wait is one step of the graph. Outside the ranges of step 2, `run_agent` raises `ValueError` for `poll_interval` and `wait_limit`, and the command line refuses the options.
 
@@ -219,7 +220,9 @@ The next poll asks with the same handle. After a lost connection, `GateConnectio
 
 Any other HTTP status, such as 401, 403 or 500, ends the wait at once with an error.
 
-A proxy can answer 502 or 504 after the gate ran the tool. The next poll then gets `no` with an empty reason, which does not say that the call ran, as after a connection cut at that moment ([The handle](../reference/gate-behaviour.md#the-handle)).
+A gate that says nothing does not hold the wait. A poll gives up after 300 seconds without a byte (while a tool runs, the gate sends a ping each 15 seconds, so a tool that takes longer is not cut as long as the pings come). When the gate sent nothing before its answer started, the next poll asks again, as after a lost connection. When it went silent after it took the call, the wait ends with the tool error `{"answer": "no", "error": "may_have_run", "next": "..."}`: the call may have run, and a person has to check in the tool before the call is sent again. After the wait limit or the deadline, the wait ends with the `stopped` answer and the handle instead. The first send, on the same silence, raises a lost connection.
+
+A proxy can answer 502 or 504 after the gate ran the tool. The next poll then gets `no` with an empty reason from the gate. The wait does not give it to the model, because a model reads it as a refusal: it gives the same `may_have_run` error ([The handle](../reference/gate-behaviour.md#the-handle)).
 
 The helper never repeats the first send of a call, whatever the HTTP status, also after a lost connection: the error ends the run. The gate may have got the request, and a second send would be a new call.
 
