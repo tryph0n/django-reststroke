@@ -6,17 +6,18 @@ import os
 import secrets
 import sys
 
-from langgraph_agent.agent import run_agent
-from mcp.shared.exceptions import MCPError
-
-from langgraph_demo.models import explain_error, model_for
-from langgraph_demo.outcomes import (
+from gate_outcomes import (
     GATE_REFUSAL,
     STOPPED,
     AgentStopped,
     is_stop,
+    quiet_http_clients,
     step_line,
 )
+from langgraph_agent.agent import run_agent
+from mcp.shared.exceptions import MCPError
+
+from langgraph_demo.models import explain_error, model_for
 from langgraph_demo.profiles import PROFILES
 from langgraph_demo.providers import ModelUnavailable
 from reststroke.gate.agent_side import (
@@ -122,9 +123,7 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
 def main() -> None:
     """Run one demo agent once against the gate and log the outcome of each step."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    # The HTTP clients log each request in English; the demo log is in French.
-    for name in ("httpx", "httpx2", "httpcore"):
-        logging.getLogger(name).setLevel(logging.WARNING)
+    quiet_http_clients()
     options = build_parser().parse_args()
     if not asyncio.run(run_and_log(options.gate_url, options)):
         sys.exit(1)

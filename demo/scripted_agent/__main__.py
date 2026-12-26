@@ -5,6 +5,8 @@ import os
 import secrets
 import signal
 
+from gate_outcomes import quiet_http_clients
+
 from scripted_agent.script import play
 
 
@@ -18,6 +20,7 @@ def _resolution(text: str) -> tuple[str, str]:
 def main() -> None:
     """Play the script once; with ``--stay``, then wait so the container stays up."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    quiet_http_clients()
     parser = argparse.ArgumentParser(prog="python -m scripted_agent")
     parser.add_argument("--gate-url", default="http://127.0.0.1:8100/mcp")
     parser.add_argument("--run-id", default=secrets.token_hex(4))

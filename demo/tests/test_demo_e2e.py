@@ -23,13 +23,13 @@ from fastmcp import Client as MCPClient
 from scripted_agent.script import (
     AGENT_KEY,
     CLEAN_JUSTIFICATION,
-    META_PREFIX,
     REQUESTER,
     REQUESTER_MESSAGE,
     find_instruction,
     play,
 )
 
+from reststroke.gate.names import META_PREFIX
 from reststroke.models import Call, Decision, Rule, RuleActivation, Tool
 from reststroke.statuses import CallStatus
 

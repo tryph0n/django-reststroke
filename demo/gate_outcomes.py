@@ -7,6 +7,7 @@ another framework reads the outcome the same way.
 """
 
 import json
+import logging
 
 from reststroke.gate.agent_side import GateAnswer
 
@@ -23,6 +24,12 @@ GATE_REFUSAL = (
     "désactivé, clé d’agent inconnue, ou reststroke sans réponse), le programme "
     "s’arrête."
 )
+
+
+def quiet_http_clients() -> None:
+    """Keep the log of the HTTP clients out of the demo log, which is in French."""
+    for name in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 class AgentStopped(Exception):

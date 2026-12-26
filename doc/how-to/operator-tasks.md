@@ -160,7 +160,7 @@ What the agent sees:
   - when Django answers the key check and fails later, the gate refuses the call and sends nothing to the tool.
 - When Django answers too late, it can commit the call after the gate stops waiting, and the persons who decide may see it. The gate gives a handle only with a `pending` answer, so such a call has no handle. It does not run through the gate, even if a person accepts it.
 - A come back for a call that waits:
-  - In key mode, the gate asks reststroke to check the agent key first, as for each HTTP request. While Django does not answer that check, the gate refuses the come back with `no_answer` ([The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)).
+  - In key mode, the gate asks reststroke to check the agent key first, as for each HTTP request. While Django does not answer that check, the gate refuses the come back with the HTTP status 503 and `no_answer` ([The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)). An agent program that uses the helper `reststroke.gate.agent_side` asks again with the same handle on 502, 503 and 504, until its wait limit or the deadline. The helper never repeats the first send of a call ([A lost connection](langgraph-agent.md#a-lost-connection)).
   - In sign-in mode, there is no such check.
   - When the check passes, or in sign-in mode, and Django fails later, the gate gives `pending` with the same handle and deadline. The agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
 
