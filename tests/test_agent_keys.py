@@ -7,6 +7,7 @@ import sys
 from datetime import date
 
 import pytest
+from admin_pages import post_page
 from agents import agent_key, make_agent
 from arrival_requests import (
     arrival_body,
@@ -187,9 +188,9 @@ def test_an_administrator_adds_disables_and_enables_an_agent_again(tool, admin_c
     enabled = list(Agent.objects.values())
 
     keep = {"name": "helper", "purpose": "Helps", "requesters": listed}
-    admin_client.post(change_url, keep)
+    post_page(admin_client, change_url, keep)
     disabled = post_arrival(agent_key=key).json()
-    admin_client.post(change_url, {**keep, "is_active": "on"})
+    post_page(admin_client, change_url, {**keep, "is_active": "on"})
     again = post_arrival(agent_key=key, origin_reference="origin-2").json()
 
     assert (disabled["answer"], disabled["reason"]) == ("no", "agent_disabled")
@@ -301,14 +302,17 @@ def test_an_error_report_holds_no_agent_key(admin_client, monkeypatch, failure):
 
 
 def disable(client, agent):
-    client.post(
-        reverse("admin:reststroke_agent_change", args=[agent.pk]), {"name": agent.name}
+    post_page(
+        client,
+        reverse("admin:reststroke_agent_change", args=[agent.pk]),
+        {"name": agent.name},
     )
 
 
 def disable_then_enable(client, agent):
     disable(client, agent)
-    client.post(
+    post_page(
+        client,
         reverse("admin:reststroke_agent_change", args=[agent.pk]),
         {"name": agent.name, "is_active": "on"},
     )

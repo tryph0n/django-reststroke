@@ -63,7 +63,7 @@ A new tool has the mark "sends data out" ({py:attr}`~reststroke.models.Tool.send
 
 Setting the mark is free, because it only adds a check. Removing it is the step that lets an "accept" rule pass calls, so the admin page checks the rules at the save. While an "accept" rule is in force on the tool, only a superuser removes the mark. "In force" means that the text in force has the effect "accept", is active and has not ended. A rule that starts later counts, because it then accepts calls with no other action, and so does a rule for one person only. A rule in observation does not count, because it accepts no call. With no such rule, a person who may change the tool and write its rules removes the mark alone: no call passes until two persons put an "accept" rule in force. So the migration that adds a tool that only reads can set `sends_data_out=False`, and its tool needs no superuser. The page refuses the removal with the message "Only a superuser can remove this mark while an "accept" rule is in force on the tool."
 
-The admin page of the tool sets the fields below. A change needs the change permission on tools and the right to write rules on that tool ({py:meth}`~reststroke.admin.ToolAdmin.has_change_permission`, {py:func}`~reststroke.rights.can_write_rules`).
+The admin page of the tool sets the fields below. A change needs the change permission on tools and the right to write rules on that tool ({py:meth}`~reststroke.admin.ToolAdmin.has_change_permission`, {py:func}`~reststroke.rights.can_write_rules`). A page that is out of date is refused: when another person changed a value of the tool after you opened the page, the save stores nothing and the page asks you to open it again.
 
 | Field | What it sets | A change |
 | --- | --- | --- |

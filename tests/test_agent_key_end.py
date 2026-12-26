@@ -4,6 +4,7 @@ import re
 from datetime import date
 
 import pytest
+from admin_pages import post_page
 from agents import agent_key, make_agent
 from arrival_requests import (
     arrival_answer,
@@ -256,7 +257,7 @@ def test_a_person_sets_and_clears_the_end_date_on_the_page_of_an_agent():
     form = {"name": agent.name, "is_active": "on"}
 
     for value in ("2026-06-15", ""):
-        response = client.post(url, {**form, "key_end_date": value})
+        response = post_page(client, url, {**form, "key_end_date": value})
         assert response.status_code == 302
         agent.refresh_from_db()
         state = (agent.key_end_date, agent.is_active, agent.name)

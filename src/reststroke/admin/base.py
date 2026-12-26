@@ -1,7 +1,12 @@
+from datetime import date, datetime
 from typing import Any
 
+from django import forms
 from django.contrib import admin
-from django.db import models
+from django.contrib.admin.options import TO_FIELD_VAR
+from django.contrib.admin.utils import flatten_fieldsets, unquote
+from django.core.exceptions import ValidationError
+from django.db import models, router, transaction
 from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
 from django.utils import timezone
@@ -17,6 +22,7 @@ from reststroke.agent_lists import one_change
 from reststroke.models import Rule, WaitingRuleText
 from reststroke.pages.reasons import reason_label
 from reststroke.right_entries import acting_as
+from reststroke.utils.fingerprint import canonical_digest
 
 _zone_name = lazy(timezone.get_default_timezone_name, str)
 
@@ -81,9 +87,172 @@ class LockedChangeAdmin(ShownNamesAdmin):
         try:
             return super().changeform_view(request, object_id, form_url, extra_context)
         except self.model.DoesNotExist:
-            return self._get_obj_does_not_exist_redirect(
-                request, self.model._meta, object_id
-            )
+            return self._row_is_gone(request, object_id)
+
+    def _row_is_gone(self, request: HttpRequest, object_id: str | None) -> HttpResponse:
+        """Return the answer of Django for an object that does not exist."""
+        return self._get_obj_does_not_exist_redirect(
+            request, self.model._meta, object_id
+        )
+
+
+PAGE_FINGERPRINT = "page_fingerprint"
+
+_OUT_OF_DATE = _(
+    "This page is out of date: its values may have changed since you opened it. "
+    "Nothing is saved. Copy your text, then open the page again."
+)
+
+
+class _PageFingerprintForm(forms.Form):
+    """Carry the fingerprint of the values that the page showed, and check it.
+
+    The hidden field holds the digest of the model fields of the form, as
+    ``form.initial`` shows them. A form built on a POST reads the row under the
+    lock of ``FreshPageAdmin``, so a different digest means that a change
+    committed after the page was shown. The refusal is the only error: another
+    message, such as "Only a superuser can lower the number of approvals.",
+    would blame a field that the person did not touch.
+    """
+
+    page_fingerprint = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.initial[PAGE_FINGERPRINT] = self._shown_digest()
+
+    def _shown_digest(self) -> str:
+        """Return the digest of the values of the model fields that the form shows.
+
+        The digest takes only the model fields, because a host can add other
+        fields to the form.
+        """
+        opts = self._meta.model._meta
+        lists = {field.name for field in opts.many_to_many}
+        columns = lists | {field.name for field in opts.concrete_fields}
+        shown: dict[str, object] = {}
+        for name in self.fields:
+            if name not in columns:
+                continue
+            value = self.initial.get(name)
+            if name in lists:
+                value = sorted(str(getattr(item, "pk", item)) for item in value or ())
+            elif isinstance(value, date) and not isinstance(value, datetime):
+                value = value.isoformat()
+            shown[name] = value
+        return canonical_digest(shown).hex()
+
+    def full_clean(self) -> None:
+        """Replace each error by the refusal when the page is out of date."""
+        super().full_clean()
+        sent = self.data.get(self.add_prefix(PAGE_FINGERPRINT))
+        if self.is_bound and sent != self.initial[PAGE_FINGERPRINT]:
+            self._errors.clear()
+            self.add_error(None, _OUT_OF_DATE)
+
+
+class FreshPageAdmin(LockedChangeAdmin):
+    """Refuse a save from a page that shows values that are no longer the stored ones.
+
+    ``save_model()`` writes every field of the page back, so a save from a page
+    opened before another change would undo that change, and nobody would see
+    it. The page carries a fingerprint of the values that it can change (a
+    hidden field of the form, ``_PageFingerprintForm``). A POST first locks the
+    row, in the transaction of the page and before the form reads it, so that a
+    change cannot commit between the read and the save; the form then compares
+    the fingerprint with the stored values, and the page answers that it is out
+    of date when they differ, or when the fingerprint is missing. Nothing is
+    stored and nothing is recorded. HTTP gives the same answer to the same
+    problem: a condition on the state that the client read (RFC 9110, section
+    13.1.1). The other pages that use ``LockedChangeAdmin`` write no mark, no
+    key and no stop, and do not need this.
+
+    Only the form of a change gets the fingerprint, and only for a person who
+    may change the object: the page of a person with the view permission shows
+    each field as read-only text. The input is added to the last fieldset when
+    the page renders, so the fieldsets of a host need no change.
+
+    Attributes:
+        lock_no_key: Whether the lock lets a row that refers to the object be
+            added meanwhile (``FOR NO KEY UPDATE``). The page of an agent sets
+            it to False: a requester that code adds between the check and the
+            write of the lists would be removed again.
+    """
+
+    lock_no_key = True
+
+    def _shows_fingerprint(self, request: HttpRequest, obj: Any) -> bool:
+        return obj is not None and self.has_change_permission(request, obj)
+
+    def render_change_form(
+        self, request: HttpRequest, context: dict[str, Any], *args: Any, **kwargs: Any
+    ) -> HttpResponse:
+        """Add the hidden fingerprint as a last line of the form of a change.
+
+        The line is added here, not in ``get_fieldsets()``, so that a host
+        subclass with its own ``get_fieldsets()`` or ``fields`` still shows the
+        input once.
+        """
+        page = context["adminform"]
+        if PAGE_FINGERPRINT in page.form.fields and (
+            PAGE_FINGERPRINT not in flatten_fieldsets(page.fieldsets)
+        ):
+            *rest, (title, options) = page.fieldsets
+            fields = [*options["fields"], PAGE_FINGERPRINT]
+            page.fieldsets = [*rest, (title, {**options, "fields": fields})]
+        return super().render_change_form(request, context, *args, **kwargs)
+
+    def get_form(self, request: HttpRequest, obj: Any = None, **kwargs: Any) -> Any:
+        """Give the form of a change the field of the fingerprint."""
+        if self._shows_fingerprint(request, obj):
+            base = kwargs.get("form", self.form)
+            kwargs["form"] = type(base.__name__, (_PageFingerprintForm, base), {})
+        return super().get_form(request, obj, **kwargs)
+
+    def changeform_view(
+        self,
+        request: HttpRequest,
+        object_id: str | None = None,
+        form_url: str = "",
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
+        """Lock the row at the start of a POST, then show or save the page."""
+        to_field = request.POST.get(TO_FIELD_VAR, request.GET.get(TO_FIELD_VAR))
+        if (
+            request.method != "POST"
+            or object_id is None
+            or not self.has_change_permission(request)
+            or (to_field and not self.to_field_allowed(request, to_field))
+        ):
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        try:
+            with transaction.atomic(using=router.db_for_write(self.model)):
+                try:
+                    self._lock_row(object_id, to_field)
+                except (ValidationError, ValueError):
+                    return self._row_is_gone(request, object_id)
+                return super().changeform_view(
+                    request, object_id, form_url, extra_context
+                )
+        except self.model.DoesNotExist:
+            return self._row_is_gone(request, object_id)
+
+    def _lock_row(self, object_id: str, to_field: str | None) -> None:
+        """Lock the row by its key, on the base manager.
+
+        A host can annotate ``get_queryset()``, and PostgreSQL refuses a lock on
+        a query with ``GROUP BY``.
+
+        Raises:
+            DoesNotExist: When no row is left.
+            ValidationError: When ``object_id`` is no value of the key; so can
+                ``ValueError``. Only this call is caught for them, not the page.
+        """
+        opts = self.model._meta
+        field = opts.pk if to_field is None else opts.get_field(to_field)
+        self.model._base_manager.select_for_update(no_key=self.lock_no_key).get(
+            **{field.name: field.to_python(unquote(object_id))}
+        )
 
 
 class OneListChangeAdmin(admin.ModelAdmin):

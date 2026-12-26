@@ -3,6 +3,7 @@
 import threading
 
 import pytest
+from admin_pages import post_page
 from agents import agent_key, make_agent
 from arrival_requests import post_arrival
 from django.contrib import messages
@@ -28,7 +29,7 @@ def page_post(agent, client):
         "is_active": "on",
         "requesters": list(agent.requesters.values_list("pk", flat=True)),
     }
-    return client.post(url, data, follow=True)
+    return post_page(client, url, data, follow=True)
 
 
 def check_the_agent_is_gone(pk):
