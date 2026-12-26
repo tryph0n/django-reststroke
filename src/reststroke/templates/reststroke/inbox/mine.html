@@ -10,7 +10,7 @@
   <thead>
     <tr>
       <th>{% translate "number" %}</th>
-      <th>{% translate "tool" %}</th>
+      <th>{% translate "tool / Request" %}</th>
       <th>{% translate "agent" %}</th>
       <th>{% translate "status" %}</th>
       <th>{% translate "decided by" %}</th>
@@ -22,9 +22,9 @@
     {% for row in rows %}
     <tr>
       <td>{{ row.call.pk }}</td>
-      <td>{{ row.tool }}</td>
+      <td>{{ row.tool }}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
       <td>{{ row.call.agent.name|visible }}</td>
-      <td>{{ row.status }}</td>
+      <td>{{ row.status }}{% if row.waits and row.call.deadline %}<br>{% if row.call.deadline_passed %}{% translate "deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}{% endif %}</td>
       <td>{% if row.decided_by %}{{ row.decided_by }}{% else %}—{% endif %}</td>
       <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}</td>
       <td>{{ row.call.created_at }}</td>
