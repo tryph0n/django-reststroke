@@ -74,7 +74,7 @@ The reason of a refusal goes to the agent as you write it. Through the agent, it
 
 The box "Your decision" is on the right of the page. While the call waits, it shows the {term}`deadline`: "deadline passed", or the time that is left ("5 hours left"), and the date. While the call waits and its deadline has not passed, a sentence says "If the call is not accepted by then, it expires: it does not go to its tool." It says "not accepted", because a call that has only a part of its approvals at the deadline expires too.
 
-To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. Once the call is accepted, you cannot withdraw your acceptance. Until its forward, a stop of the agent or a check of the forward can still refuse it. The page then says "The call is accepted. It goes to its tool when the agent comes back for the answer.", or "Your acceptance is recorded. The call waits for the acceptance of other persons." when the call needs more approvals.
+To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. The page then says "The call is accepted. It goes to its tool when the agent comes back for the answer.", or "Your acceptance is recorded. The call waits for the acceptance of other persons." when the call needs more approvals. Once the call is accepted, you cannot withdraw your acceptance. Until its forward, a stop of the agent or a check of the forward can still refuse it.
 
 The gate sends an accepted call to its tool when the agent {term}`comes back <come back>` for the answer ([Gate interface](../reference/gate-interface.md#the-forward)).
 

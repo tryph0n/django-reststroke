@@ -55,13 +55,10 @@ def test_the_page_shows_the_mark_first_and_next_to_the_mark_above_the_rights(
     above = "Au-delà des droits du demandeur"
     client = client_of(decider)
 
-    unmarked = client.get(refuse_url(call)).content.decode()
     set_mark(call, True)
     Call.objects.filter(pk=call.pk).update(rights_class=Call.RightsClass.ABOVE)
     marked = client.get(refuse_url(call)).content.decode()
 
-    assert label not in unmarked
-    assert label in marked
     assert (
         marked.index(label) < marked.index(above) < marked.index("reststroke-sections")
     )

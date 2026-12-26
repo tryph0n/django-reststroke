@@ -91,68 +91,87 @@ def test_the_accept_button_names_the_help_that_says_the_acceptance_stays(
     assert ACCEPT_HELP in page
 
 
-@pytest.mark.parametrize("state", ["refuse page", "accept changed", "decided"])
+def refused_call(call, decider):
+    decide(
+        call,
+        decider,
+        Decision.Outcome.REFUSED,
+        "No",
+        fingerprint=call.compute_fingerprint(),
+    )
+
+
+def changed_call(call, decider):
+    Call.objects.filter(pk=call.pk).update(justification="changed")
+
+
+@pytest.mark.parametrize(
+    ("name", "prepare"),
+    [
+        ("admin refuse", lambda call, decider: None),
+        ("inbox", changed_call),
+        ("inbox", refused_call),
+    ],
+    ids=["refuse page", "accept changed", "decided"],
+)
 def test_a_page_that_offers_no_accept_does_not_show_the_help(
-    known, decider, admin_reader, state
+    known, decider, admin_reader, name, prepare
 ):
     call = arrive()
-    if state == "refuse page":
-        page = decision_page("admin refuse", call, admin_reader)
-    else:
-        if state == "accept changed":
-            Call.objects.filter(pk=call.pk).update(justification="changed")
-        else:
-            decide(
-                call,
-                decider,
-                Decision.Outcome.REFUSED,
-                "No",
-                fingerprint=call.compute_fingerprint(),
-            )
-        page = decision_page("inbox", call, decider)
+    prepare(call, decider)
+
+    page = decision_page(
+        name, call, admin_reader if name == "admin refuse" else decider
+    )
 
     assert ACCEPT_HELP not in page
     assert "reststroke-accept-help" not in page
 
 
+def accepted_by_the_reader(call, decider):
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+    decide(
+        call,
+        decider,
+        Decision.Outcome.ACCEPTED,
+        "",
+        fingerprint=call.compute_fingerprint(),
+    )
+
+
+def deadline_passed(call, decider):
+    Call.objects.filter(pk=call.pk).update(
+        deadline=timezone.now() - timedelta(seconds=1)
+    )
+
+
+def no_deadline(call, decider):
+    Call.objects.filter(pk=call.pk).update(deadline=None)
+
+
 @pytest.mark.parametrize(
-    ("state", "shown"),
+    ("prepare", "shown"),
     [
-        ("waiting", True),
-        ("already accepted by the reader", True),
-        ("deadline passed", False),
-        ("no deadline", False),
-        ("not waiting", False),
+        (lambda call, decider: None, True),
+        (accepted_by_the_reader, True),
+        (deadline_passed, False),
+        (no_deadline, False),
+        (refused_call, False),
+    ],
+    ids=[
+        "waiting",
+        "already accepted by the reader",
+        "deadline passed",
+        "no deadline",
+        "not waiting",
     ],
 )
 def test_the_sentence_on_the_deadline_shows_only_while_the_call_waits_for_it(
-    known, decider, settings, state, shown
+    known, decider, settings, prepare, shown
 ):
     settings.RESTSTROKE_DEADLINE_SECONDS = 3600
     call = arrive()
-    if state == "already accepted by the reader":
-        Call.objects.filter(pk=call.pk).update(approvals_needed=2)
-        decide(
-            call,
-            decider,
-            Decision.Outcome.ACCEPTED,
-            "",
-            fingerprint=call.compute_fingerprint(),
-        )
-    if state == "deadline passed":
-        Call.objects.filter(pk=call.pk).update(
-            deadline=timezone.now() - timedelta(seconds=1)
-        )
-    if state == "no deadline":
-        Call.objects.filter(pk=call.pk).update(deadline=None)
-    if state == "not waiting":
-        decide(
-            call,
-            decider,
-            Decision.Outcome.REFUSED,
-            "No",
-            fingerprint=call.compute_fingerprint(),
-        )
+    prepare(call, decider)
 
     page = decision_page("inbox", call, decider)
 
@@ -188,14 +207,15 @@ def test_a_row_of_the_list_shows_each_mark_as_its_own_mark(
 
 
 def test_calls_in_my_name_says_what_to_do_and_names_the_contact_group(known, tool):
-    group = Group.objects.create(name="support")
+    group = Group.objects.create(name="sup" + chr(0x202E) + "port")
     arrive()
     Agent.objects.update(contact=group)
 
     page = client_of(known).get(reverse("reststroke_inbox:mine")).content.decode()
 
     assert MINE_SENTENCE in page
-    assert "<br>groupe de contact support" in page
+    assert "<br>groupe de contact sup\\u202eport" in page
+    assert chr(0x202E) not in page
 
 
 def test_a_call_of_an_agent_with_no_contact_group_shows_no_label(known):

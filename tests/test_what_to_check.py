@@ -101,7 +101,7 @@ def test_the_texts_come_after_the_heading_of_the_comparison_and_before_its_two_s
 @pytest.mark.parametrize(
     ("tool_text", "kind_text", "shown", "hidden"),
     [
-        ("", "", [], ["à vérifier pour"]),
+        ("", None, [], ["à vérifier pour"]),
         ("written", "", ["à vérifier pour l’outil"], ["à vérifier pour le type"]),
         ("", "Pay it", ["à vérifier pour le type"], ["à vérifier pour l’outil"]),
     ],
@@ -111,7 +111,7 @@ def test_a_text_that_is_not_written_gives_no_label_and_no_line(
     call, tool, reader, name, tool_text, kind_text, shown, hidden
 ):
     Tool.objects.filter(pk=tool.pk).update(what_to_check=tool_text)
-    if kind_text:
+    if kind_text is not None:
         kind = KindOfWork.objects.create(name="Pay", what_to_check=kind_text)
         Call.objects.filter(pk=call.pk).update(kind=kind)
 
