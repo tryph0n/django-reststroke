@@ -272,3 +272,20 @@ def test_the_number_of_queries_of_a_call_page_does_not_grow_with_its_rows(
             admin_client.get(url)
         counts.append(len(queries))
     assert counts[0] == counts[1]
+
+
+def test_the_page_of_a_call_shows_a_hidden_character_of_a_reason_as_an_escape(
+    admin_client,
+):
+    call = make_call()
+    Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        decided_by=call.requester,
+        reason="fine\u202eevil",
+    )
+
+    content = admin_client.get(pages(call)[1]).content.decode()
+
+    assert "fine\\u202eevil" in content
+    assert "\u202e" not in content

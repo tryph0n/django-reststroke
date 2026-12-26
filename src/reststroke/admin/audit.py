@@ -91,6 +91,9 @@ class AuditEntryAdmin(ShownStatusesMixin, _ReadOnlyAdmin):
         "__str__",
         "created_at",
         "call",
+        "shown_old_status",
+        "shown_new_status",
+        "shown_reason_code",
         "requester",
         "origin_reference",
         "rights_class",
@@ -98,9 +101,6 @@ class AuditEntryAdmin(ShownStatusesMixin, _ReadOnlyAdmin):
         "person",
         "rule",
         "rule_version",
-        "shown_old_status",
-        "shown_new_status",
-        "shown_reason_code",
     )
     list_filter = (NewStatusFilter, ReasonCodeFilter, "rights_class", "created_at")
     list_select_related = ("call", "requester", "actor", "person")

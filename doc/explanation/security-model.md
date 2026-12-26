@@ -116,7 +116,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | The decision view, the call | The message of the requester, the justification, the evidence, the arguments, the names of the server, the tool and the kind of work |
 | The decision view, the rest | The session and origin references; the purpose, contact group, tool list and deciding groups of the agent; the texts "What to check" |
 | The inbox pages and the decide page | Also the agent name and the user names |
-| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, and the session and origin references |
+| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, the session and origin references, and the reason that a person wrote for a decision on the page of a call |
 
 A line feed shows as a line break. A text input of the admin keeps the raw text, so that a person can remove the character.
 

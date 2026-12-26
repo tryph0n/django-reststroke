@@ -20,6 +20,8 @@ def test_the_admin_page_of_an_emptied_call_says_it_was_emptied(world, admin_clie
     assert "a@b.example" in before
     assert after.count("il n’a pas été envoyé vide") == 5
     assert "a@b.example" not in after
+    assert "Vidé\u00a0: le contenu a été vidé" in after
+    assert "\\u00a0" not in after
 
 
 def test_the_decision_page_of_an_emptied_call_says_it_was_emptied(world):
