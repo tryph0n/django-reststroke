@@ -4,7 +4,7 @@ from typing import Any
 from django import forms
 from django.contrib import admin
 from django.contrib.admin.options import TO_FIELD_VAR
-from django.contrib.admin.utils import unquote
+from django.contrib.admin.utils import flatten_fieldsets, unquote
 from django.core.exceptions import ValidationError
 from django.db import models, router, transaction
 from django.http import HttpRequest, HttpResponse
@@ -136,7 +136,7 @@ class _PageFingerprintForm(forms.Form):
                 continue
             value = self.initial.get(name)
             if name in lists:
-                value = sorted(getattr(item, "pk", item) for item in value or ())
+                value = sorted(str(getattr(item, "pk", item)) for item in value or ())
             elif isinstance(value, date) and not isinstance(value, datetime):
                 value = value.isoformat()
             shown[name] = value
@@ -169,7 +169,8 @@ class FreshPageAdmin(LockedChangeAdmin):
 
     Only the form of a change gets the fingerprint, and only for a person who
     may change the object: the page of a person with the view permission shows
-    each field as read-only text.
+    each field as read-only text. The input is added to the last fieldset when
+    the page renders, so the fieldsets of a host need no change.
 
     Attributes:
         lock_no_key: Whether the lock lets a row that refers to the object be
@@ -183,14 +184,23 @@ class FreshPageAdmin(LockedChangeAdmin):
     def _shows_fingerprint(self, request: HttpRequest, obj: Any) -> bool:
         return obj is not None and self.has_change_permission(request, obj)
 
-    def get_fieldsets(self, request: HttpRequest, obj: Any = None) -> list[Any]:
-        """Add the hidden fingerprint as a last line of the form of a change."""
-        fieldsets = super().get_fieldsets(request, obj)
-        if not self._shows_fingerprint(request, obj):
-            return fieldsets
-        *rest, (title, options) = fieldsets
-        fields = [*options["fields"], PAGE_FINGERPRINT]
-        return [*rest, (title, {**options, "fields": fields})]
+    def render_change_form(
+        self, request: HttpRequest, context: dict[str, Any], *args: Any, **kwargs: Any
+    ) -> HttpResponse:
+        """Add the hidden fingerprint as a last line of the form of a change.
+
+        The line is added here, not in ``get_fieldsets()``, so that a host
+        subclass with its own ``get_fieldsets()`` or ``fields`` still shows the
+        input once.
+        """
+        page = context["adminform"]
+        if PAGE_FINGERPRINT in page.form.fields and (
+            PAGE_FINGERPRINT not in flatten_fieldsets(page.fieldsets)
+        ):
+            *rest, (title, options) = page.fieldsets
+            fields = [*options["fields"], PAGE_FINGERPRINT]
+            page.fieldsets = [*rest, (title, {**options, "fields": fields})]
+        return super().render_change_form(request, context, *args, **kwargs)
 
     def get_form(self, request: HttpRequest, obj: Any = None, **kwargs: Any) -> Any:
         """Give the form of a change the field of the fingerprint."""
@@ -207,7 +217,7 @@ class FreshPageAdmin(LockedChangeAdmin):
         extra_context: dict[str, Any] | None = None,
     ) -> HttpResponse:
         """Lock the row at the start of a POST, then show or save the page."""
-        to_field = request.GET.get(TO_FIELD_VAR)
+        to_field = request.POST.get(TO_FIELD_VAR, request.GET.get(TO_FIELD_VAR))
         if (
             request.method != "POST"
             or object_id is None
@@ -217,11 +227,14 @@ class FreshPageAdmin(LockedChangeAdmin):
             return super().changeform_view(request, object_id, form_url, extra_context)
         try:
             with transaction.atomic(using=router.db_for_write(self.model)):
-                self._lock_row(object_id, to_field)
+                try:
+                    self._lock_row(object_id, to_field)
+                except (ValidationError, ValueError):
+                    return self._row_is_gone(request, object_id)
                 return super().changeform_view(
                     request, object_id, form_url, extra_context
                 )
-        except (self.model.DoesNotExist, ValidationError, ValueError):
+        except self.model.DoesNotExist:
             return self._row_is_gone(request, object_id)
 
     def _lock_row(self, object_id: str, to_field: str | None) -> None:
@@ -231,8 +244,9 @@ class FreshPageAdmin(LockedChangeAdmin):
         a query with ``GROUP BY``.
 
         Raises:
-            DoesNotExist: When no row is left; ``ValidationError`` or
-                ``ValueError`` when ``object_id`` is no value of the key.
+            DoesNotExist: When no row is left.
+            ValidationError: When ``object_id`` is no value of the key; so can
+                ``ValueError``. Only this call is caught for them, not the page.
         """
         opts = self.model._meta
         field = opts.pk if to_field is None else opts.get_field(to_field)

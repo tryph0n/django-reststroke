@@ -1,13 +1,18 @@
 """The change pages of a tool and of an agent refuse a save from an old page."""
 
+import threading
+import uuid
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from admin_pages import page_fingerprint, post_page
 from agents import agent_key, make_agent
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.auth.models import Group
-from django.db import transaction
+from django.db import connection, transaction
+from django.db.models.signals import post_save
+from django.forms import ModelForm
 from django.urls import reverse
 from race_threads import a_connection_waits_for_a_lock, start_threads
 from tools import (
@@ -19,6 +24,7 @@ from tools import (
     tool_form_data,
 )
 
+from reststroke.admin.base import PAGE_FINGERPRINT, _PageFingerprintForm
 from reststroke.models import (
     Agent,
     AgentStateEntry,
@@ -226,13 +232,18 @@ def test_a_save_of_a_row_that_a_delete_removed_stores_nothing_and_says_it_is_gon
     assert [m.level for m in response.context["messages"]] == [messages.WARNING]
 
 
-def test_the_refusal_is_the_only_error_and_the_typed_text_stays(tool, settings):
+def stale_page_of_a_writer(tool):
+    """Return the client of a non-superuser and the fingerprint of an old page."""
     tool.approvals_needed = 2
     tool.save()
-    writer = staff("writer", right_on=tool)
-    client = client_of(writer)
+    client = client_of(staff("writer", right_on=tool))
     shown = page_fingerprint(client, tool_url(tool))
     Tool.objects.filter(pk=tool.pk).update(approvals_needed=3)
+    return client, shown
+
+
+def test_the_refusal_is_the_only_error_and_the_typed_text_stays(tool):
+    client, shown = stale_page_of_a_writer(tool)
 
     response = post_page(
         client,
@@ -244,14 +255,20 @@ def test_the_refusal_is_the_only_error_and_the_typed_text_stays(tool, settings):
     form = response.context["adminform"].form
     assert dict(form.errors) == {"__all__": [REFUSAL_EN]}
     assert "Typed words" in response.content.decode()
+
+
+def test_the_refusal_is_shown_in_french(tool, settings):
+    client, shown = stale_page_of_a_writer(tool)
     settings.LANGUAGE_CODE = "fr"
-    in_french = post_page(
+
+    response = post_page(
         client,
         tool_url(tool),
         tool_save(tool, what_to_check="Typed words"),
         fingerprint=shown,
     )
-    assert REFUSAL_FR in in_french.content.decode()
+
+    assert REFUSAL_FR in response.content.decode()
 
 
 def test_a_second_press_is_refused_again_and_the_page_opened_again_saves(tool):
@@ -276,19 +293,24 @@ def test_a_second_press_is_refused_again_and_the_page_opened_again_saves(tool):
 
 
 @pytest.mark.parametrize("sent", [None, "0" * 64], ids=["absent", "wrong"])
-def test_a_save_with_no_fingerprint_or_a_wrong_one_is_refused(tool, agent, sent):
+@pytest.mark.parametrize(
+    ("url", "save", "model", "field", "before"),
+    [
+        pytest.param(tool_url, tool_save, Tool, "what_to_check", "", id="tool"),
+        pytest.param(agent_url, agent_save, Agent, "purpose", "Answers", id="agent"),
+    ],
+)
+def test_a_save_with_no_fingerprint_or_a_wrong_one_is_refused(
+    tool, agent, url, save, model, field, before, sent
+):
+    row = {Tool: tool, Agent: agent}[model]
     client = client_of(superuser("saver"))
-    for url, data in (
-        (tool_url(tool), tool_save(tool, what_to_check="Typed")),
-        (agent_url(agent), agent_save(agent, purpose="Typed")),
-    ):
-        extra = {} if sent is None else {"page_fingerprint": sent}
+    extra = {} if sent is None else {"page_fingerprint": sent}
 
-        response = client.post(url, {**data, **extra})
+    response = client.post(url(row), {**save(row, **{field: "Typed"}), **extra})
 
-        assert response.status_code == 200
-    assert Tool.objects.get().what_to_check == ""
-    assert Agent.objects.get().purpose == "Answers"
+    assert response.status_code == 200
+    assert getattr(model.objects.get(), field) == before
 
 
 def test_a_save_that_commits_while_the_post_waits_for_the_lock_is_refused(tool):
@@ -330,3 +352,119 @@ def test_two_saves_from_the_same_page_at_the_same_moment_store_one_of_them(tool)
 
     assert sorted(results) == [200, 302]
     assert ToolApprovalsEntry.objects.count() == 1
+
+
+def test_a_save_of_a_tool_whose_error_comes_from_the_host_is_not_shown_as_missing(tool):
+    def broken(sender, **kwargs):
+        raise ValueError("error of the host")
+
+    client = client_of(superuser("saver"))
+    post_save.connect(broken, sender=Tool)
+    try:
+        with pytest.raises(ValueError, match="error of the host"):
+            post_page(client, tool_url(tool), tool_save(tool, what_to_check="Text"))
+    finally:
+        post_save.disconnect(broken, sender=Tool)
+
+
+def test_the_fingerprint_of_a_list_of_items_with_a_uuid_key_is_a_digest():
+    class Form(_PageFingerprintForm, ModelForm):
+        class Meta:
+            model = Agent
+            fields = ("requesters",)
+
+    items = [SimpleNamespace(pk=uuid.UUID(int=2)), SimpleNamespace(pk=uuid.UUID(int=1))]
+
+    form = Form(initial={"requesters": items})
+
+    assert len(form.initial[PAGE_FINGERPRINT]) == 64
+
+
+def test_a_host_tool_page_with_its_own_fieldsets_still_saves(tool, monkeypatch):
+    host = admin.site._registry[Tool]
+    monkeypatch.setattr(
+        host,
+        "get_fieldsets",
+        lambda request, obj=None: [(None, {"fields": ["what_to_check"]})],
+    )
+    client = client_of(superuser("saver"))
+
+    response = post_page(client, tool_url(tool), tool_save(tool, what_to_check="Text"))
+
+    assert response.status_code == 302
+    assert Tool.objects.get().what_to_check == "Text"
+
+
+@pytest.mark.parametrize("change", AGENT_CHANGES)
+def test_a_change_of_the_agent_that_commits_while_the_post_waits_is_refused(
+    agent, change
+):
+    agent.requesters.set([person("first")])
+    client = client_of(superuser("saver"))
+    shown = page_fingerprint(client, agent_url(agent))
+    data = agent_save(agent, purpose="New text")
+
+    with transaction.atomic():
+        Agent.objects.select_for_update().get(pk=agent.pk)
+        saving = start_threads(
+            lambda: post_page(client, agent_url(agent), data, fingerprint=shown),
+            timeout=30,
+        )
+        assert a_connection_waits_for_a_lock()
+        AGENT_CHANGES[change](agent)
+    [response] = saving.join()
+
+    assert response.status_code == 200
+    assert Agent.objects.get().purpose == "Answers"
+    assert not AgentStateEntry.objects.exists()
+
+
+def test_a_new_key_made_while_the_post_waits_stays_the_key(agent):
+    client = client_of(superuser("saver"))
+    shown = page_fingerprint(client, agent_url(agent))
+    data = agent_save(agent, purpose="New text")
+
+    with transaction.atomic():
+        Agent.objects.select_for_update().get(pk=agent.pk)
+        saving = start_threads(
+            lambda: post_page(client, agent_url(agent), data, fingerprint=shown),
+            timeout=30,
+        )
+        assert a_connection_waits_for_a_lock()
+        agent.make_key()
+    [response] = saving.join()
+
+    agent.refresh_from_db()
+    assert response.status_code == 302
+    assert agent.purpose == "New text"
+    assert not Agent.objects.filter(key_hash=key_hash(agent_key("assistant"))).exists()
+
+
+def test_a_requester_that_code_adds_after_the_check_of_the_page_stays(agent):
+    added = person("added")
+    client = client_of(superuser("saver"))
+    shown = page_fingerprint(client, agent_url(agent))
+    data = agent_save(agent, purpose="New text")
+    locked, go_on = threading.Event(), threading.Event()
+
+    def pause_after_the_first_lock(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        if " FOR " in sql and not locked.is_set():
+            locked.set()
+            assert go_on.wait(timeout=10)
+        return result
+
+    def save():
+        with connection.execute_wrapper(pause_after_the_first_lock):
+            return post_page(client, agent_url(agent), data, fingerprint=shown)
+
+    saving = start_threads(save, timeout=30)
+    assert locked.wait(timeout=10)
+    adding = start_threads(lambda: agent.requesters.add(added), timeout=30)
+    a_connection_waits_for_a_lock()
+    go_on.set()
+    [response] = saving.join()
+    adding.join()
+
+    assert response.status_code == 302
+    assert agent.requesters.filter(pk=added.pk).exists()
