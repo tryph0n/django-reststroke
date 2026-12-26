@@ -3,6 +3,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: reststroke demo\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:49+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -113,4 +115,3 @@ msgstr "relances"
 #, python-format
 msgid "Reminder of invoice %(invoice)s"
 msgstr "Relance de la facture %(invoice)s"
-
