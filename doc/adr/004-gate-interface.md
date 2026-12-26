@@ -1,10 +1,9 @@
 # ADR-004: The gate asks reststroke before each call
 
 | Field | Value |
-| --- | --- |
+| --- |
 | Status | Accepted |
 | Date | 2026-11-25 |
-| Issue | #147 |
 | The facts are on | [Gate behaviour](../reference/gate-behaviour.md) and [Gate interface](../reference/gate-interface.md) |
 
 In short:
@@ -119,7 +118,7 @@ The steps, the locks and the limits: [The changes of an agent and its list](../r
 Fourteen cycles of locks remain. In each, PostgreSQL ends one of the two requests with a deadlock error, and that request stores nothing. A rename stands for a rename or another change of a unique field.
 
 | Cycle | The two requests | How the locks cross | PostgreSQL ends |
-| --- | --- | --- | --- |
+| --- | --- | --- |
 | 1 | An arrival whose requester loses a right between its two reads; a change that holds that person, then locks the agent | The arrival locks the requester after the agent | The arrival or the change |
 | 2 | A rename on a user page; an arrival within the rights, the decision of an {term}`own call` of that user, or an agent page that adds that user | The check of the new row (`FOR KEY SHARE` on the user row) waits for the page | The page or the other request |
 | 3 | Code that locks an agent, then changes the groups of a person; an arrival above the rights of that person | The arrival holds the person and waits for the agent | The code or the arrival |
@@ -403,7 +402,7 @@ The steps: [The arrival in reststroke](../reference/gate-behaviour.md#the-arriva
 ## Options not chosen
 
 | Option | Why not |
-| --- | --- |
+| --- |
 | The shape of AuthZEN 1.0 | Its evaluation answers true or false, with no "pending", and creates nothing. A call is a stored row, decided alone. |
 | The pending answer of the AuthZEN approval profile | A draft. If a host needs AuthZEN later, it is a second view in front of the arrival (hinge rule). |
 | agentgateway with AuthZEN, as it is | It sends the user, the tool and the agent, but no arguments, session or origin reference. |
@@ -475,10 +474,9 @@ Only a known gate reaches the routes, so a party without a gate key does not lea
 
 ## Evidence
 
-:::{dropdown} The code, the tests, the issues and the sources
+:::{dropdown} The code, the tests and the sources
 - Code: `src/reststroke/admin/agents.py` (`AgentAdmin`, the page of a new key), `src/reststroke/models/agents.py` (`Agent`), `src/reststroke/calls/arrivals.py`, `src/reststroke/agent_lists.py`, `src/reststroke/agent_entries.py`, `src/reststroke/membership_entries.py`, `src/reststroke/tools/definitions.py`, `src/reststroke/calls/expiries.py`, `src/reststroke/calls/forwards.py`, `src/reststroke/calls/outcomes.py`, `src/reststroke/rights.py`, `src/reststroke/rules/evaluation.py`, `src/reststroke/views.py` (`gate_only`, the tool routes, `answer` and the content of an accepted call), `src/reststroke/urls.py`, `src/reststroke/utils/codes.py`, `src/reststroke/utils/days.py`, `src/reststroke/utils/keys.py`, `src/reststroke/management/commands/new_gate_key.py`, `src/reststroke/gate/config.py` (the key file and the handle secret file of the gate), `src/reststroke/gate/new_handle_secret.py` (the command that makes the handle secret), `src/reststroke/gate/server.py` (the report of the outcome, the come back and the check of the content, the check of the requester at the forward, the tool report, the state of each tool server and the list before a call), `src/reststroke/gate/client.py` (the deadline of a `pending` answer, the content of the later answer, the key of the gate, the tool report, its outcome and the notice), `src/reststroke/gate/handle.py` (the seal, the owner and content digests, the rounding of the deadline), `src/reststroke/gate/revisions.py` (the revisions that the gate accepts from an agent).
 - Tests: `tests/test_agent_keys.py` (the identity of the agent, the admin of the agents and of their keys), `tests/test_agent_requesters.py` (the list of requesters of an agent, and the same answer for an unknown requester), `tests/test_gate_identity.py` (the identity of the gate on each route, the list of hashes, `new_gate_key`), `tests/test_gate_config.py` (the key file and the handle secret file of the gate), `tests/test_new_handle_secret.py`, `tests/test_gate_handle.py` (the seal, the digests, the cipher at start), `tests/test_daily_limit.py`, `tests/test_coarse_reasons.py` (`arrivals.public_reason` and the codes about a person, `arrivals.refusals_of`), `tests/test_target_visibility.py` (`rights.target_refusal`; the public answer for a tool with no host function), `tests/test_target_version.py` (the version of each target at the arrival and at the forward), `tests/test_arrival.py`, `tests/test_expiry.py`, `tests/test_several_approvals.py` (the forward checks each person who accepted), `tests/test_forward.py` (the review check of the forward), `tests/test_outcome.py`, `tests/gate/` (the report of the outcome, the lifetime of a handle, the come back and the check of the content in `test_gate_come_back.py`, the cancels and the requester at the forward in `test_gate_forward.py`, the tool report, the state of each tool server and the notice, the forget end to end), `tests/test_tool_report.py` (the forget after a refused report, the notice), `tests/test_tool_review_admin.py` (the review page after a refused report), `demo/tests/test_demo_e2e.py` (the tool report of the demo gate), `tests/test_gate_client.py` (the deadline of a `pending` answer), `demo/tests/test_demo_data.py` (the rights checked again before the forward, in the demo), `tests/test_rules.py`, `tests/test_tool_review.py`, `tests/test_decisions.py` (the audit test), `tests/test_days.py`.
-- Issues: #18, #27, #28, #30, #32, #39, #44, #46, #84, #124, #128, #129, #131, #132, #133, #137, #147, #148, #152, #177, #178, #179, #180, #181, #182, #183, #184, #185, #186, #187, #189, #190, #191, #192, #193, #194, #203, #206, #209, #211, #216, #220, #221, #222, #223, #224, #226, #243, #266, #267, #268, #269, #273, #274, #283, #291, #292, #355, #356, #373, #442, #468, #470, #471, #472, #494, #497, #500, #501, #502, #510, #518, #519, #527, #528, #529, #530, #531, #535, #558.
 - Sources:
   - MCP, tools, stateful tools: https://modelcontextprotocol.io/specification/2026-07-28/server/tools#stateful-tools
     - A handle is "generated with sufficient entropy (e.g., a UUIDv4) and given a bounded lifetime"

@@ -1,10 +1,9 @@
 # ADR-003: reststroke stores each call, its decisions and an append-only audit
 
 | Field | Value |
-| --- | --- |
+| --- |
 | Status | Accepted |
 | Date | 2026-11-25 |
-| Issue | #14 |
 | The facts are on | The docstrings of {py:mod}`reststroke.models`, [Reason codes](../reference/reason-codes.md), [Personal data](../how-to/personal-data.md) and [Gate behaviour](../reference/gate-behaviour.md) |
 
 In short:
@@ -63,7 +62,7 @@ Why:
 `CALL_TRANSITIONS`, in `reststroke.statuses`, holds the allowed changes:
 
 | From | To |
-| --- | --- |
+| --- |
 | a new call | `pending`, `accepted`, `refused` |
 | `pending` | `accepted`, `refused`, `expired` |
 | `accepted` | `forwarded`, `pending`, `refused` |
@@ -89,18 +88,18 @@ Why:
 
 ### A change that cites no call has its own append-only record
 
-| Record | What it keeps | Issue |
-| --- | --- | --- |
-| `ToolMarkEntry` | The mark "sends data out" of a tool | #132 |
-| `ToolApprovalsEntry` | The {term}`number of approvals` of a tool | #599 |
-| `ToolReview` | The definition of a tool that a person reviewed | #188 |
-| `DecisionRightEntry` | A {term}`right to decide` granted or removed | #470 |
-| `AgentStateEntry` | A stop or a restart of an agent | #471 |
-| `GroupMembershipEntry` | A person added to a group or removed | #472 |
-| `PersonStatusEntry` | The {term}`superuser` or active flag of a person | #473 |
-| `TeamManagerEntry` | A {term}`team manager` named or removed | #535 |
-| `RuleActivation` | The activation of a {term}`waiting text` | #133 |
-| `RuleRemoval` | The removal of a rule | #558 |
+| Record | What it keeps |
+| --- | --- |
+| `ToolMarkEntry` | The mark "sends data out" of a tool |
+| `ToolApprovalsEntry` | The {term}`number of approvals` of a tool |
+| `ToolReview` | The definition of a tool that a person reviewed |
+| `DecisionRightEntry` | A {term}`right to decide` granted or removed |
+| `AgentStateEntry` | A stop or a restart of an agent |
+| `GroupMembershipEntry` | A person added to a group or removed |
+| `PersonStatusEntry` | The {term}`superuser` or active flag of a person |
+| `TeamManagerEntry` | A {term}`team manager` named or removed |
+| `RuleActivation` | The activation of a {term}`waiting text` |
+| `RuleRemoval` | The removal of a rule |
 
 Each record holds its time and its actor, and is {term}`append-only`. It cites a user by a `PROTECT` key. A record that cites a tool, an agent or a group copies its name, so it stays readable after a delete.
 
@@ -164,7 +163,7 @@ Why:
 ## Options not chosen
 
 | Option | Why not |
-| --- | --- |
+| --- |
 | The `LogEntry` of Django for the records | Its user key cascades, so a delete of the user removes the proof. |
 | The row number as the identifier that a tool keeps | A restore gives the row numbers again, so a tool would drop a new call. |
 | The values of the {term}`targets <target>` in `Call.target_versions` | They can name a person, and this copy would stay after `empty_content`. |
@@ -183,8 +182,7 @@ A call stores no result of a tool and no error trace, only an outcome code (`Cal
 
 ## Evidence
 
-:::{dropdown} The code, the tests and the issues
+:::{dropdown} The code and the tests
 - Code: `src/reststroke/models/`, `src/reststroke/statuses.py`, `src/reststroke/utils/fingerprint.py`, `src/reststroke/utils/text.py`, `src/reststroke/utils/declaration.py`, `src/reststroke/utils/characters.py`, the folder `src/reststroke/migrations/`.
 - Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint). `tests/test_admin.py` (a call whose tool is removed stays readable). `tests/test_fingerprint.py` (the canonical form). `tests/test_arrival.py` (a text that PostgreSQL cannot store refuses the call and gets its marks). `tests/test_text_arguments.py` and `tests/test_tool_declaration.py` (the declaration). `tests/test_content_emptying.py` (the emptied fields). `tests/test_call_stable_id.py` and `tests/test_call_kind.py` (the values fixed at arrival). `tests/test_tool_mark.py`, `tests/test_tool_approvals_admin.py`, `tests/test_tool_review_admin.py`, `tests/test_decision_right_entries.py`, `tests/test_agent_state_entries.py`, `tests/test_group_membership_entries.py`, `tests/test_person_status_entries.py`, `tests/test_team_manager_entries.py`, `tests/test_audit_protection.py`, `tests/test_rule_removals.py` and `tests/test_rule_removal_races.py` (the records of the changes that cite no call). `tests/test_rule_versions.py`, `tests/test_rule_dates.py` and `tests/test_rule_observation.py` (the versions of a rule). `tests/gate/` (what the tool gets: `test_the_tool_gets_the_exact_call`, `test_after_an_acceptance_the_come_back_forwards_the_exact_call` and `test_the_tool_server_gets_the_requester_the_identifier_and_the_keys_of_the_link_only`).
-- Issues: #14, #18, #24, #25, #28, #29, #30, #31, #32, #39, #43, #44, #47, #83, #132, #133, #177, #178, #184, #185, #188, #192, #193, #194, #203, #328, #390, #443, #446, #448, #467, #470, #471, #472, #473, #493, #529, #530, #535, #558, #559, #599, #601, #602, #667, #668, #674, #757.
 :::

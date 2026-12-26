@@ -57,7 +57,7 @@ Each rule gives its reason after it. Cite a rule by its number.
 
     All stay draw.io. A tall diagram fills more than one screen.
 17. The text names the product "reststroke", on every page and in the README, and no other name. The reader meets one name, the name of the package.
-18. The text of a page cites no issue number. A number tells the reader nothing, and the changelog holds the history.
+18. A page, a docstring and a comment cite no issue, pull request or ticket number, and no link to one of this repository. A number tells the reader nothing, and git and the tracker hold the history. Only the changelog keeps its links to the pull requests. A test checks it.
 19. A Python role uses the short form (`` {py:class}`~reststroke.models.CallRight` ``), with at most one role for each fact. The full dotted path makes long lines, and the link stays.
 20. The text gives the English label of a button or a field. When the French label helps, it goes in one table at the end of the page. A label in brackets doubles the length of each sentence.
 
@@ -113,5 +113,5 @@ Each kind of page has one layout, with its parts in this order.
 - How-to: The parts of rule 4, in that order.
 - Explanation: A lead, the overview diagram, one section for each question, "See also".
 - Reference: A lead, then tables, one entry for each item with its own anchor. No steps.
-- Decision record: A title that states the decision, a status table (Status, Date, Issue, The facts are on), and an "In short" list. Then Context, and Decision with one H3 for each decision and its "Why" bullets. Then "Options not chosen" as a table, Consequences as bullets, and the Evidence in a dropdown.
+- Decision record: A title that states the decision, a status table (Status, Date, The facts are on), and an "In short" list. Then Context, and Decision with one H3 for each decision and its "Why" bullets. Then "Options not chosen" as a table, Consequences as bullets, and the Evidence in a dropdown.
 - Project page: A lead, the pipeline diagram, then the sections.

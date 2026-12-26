@@ -4,7 +4,6 @@
 | --- | --- |
 | Status | Accepted |
 | Date | 2026-12-08 |
-| Issue | #378 (T6.52.9, docs of the sign-in mode), on the decisions of #368 (T6.52, the end user signs in at the gate) |
 | The facts are on | [The config file of the gate](../reference/gate-config.md#the-sign-in-mode), [Run the gate and add an agent](../how-to/gate-and-agent.md#12-connect-an-authorization-server) and [Security model](../explanation/security-model.md#sign-in-mode) |
 
 In short:
@@ -156,7 +155,6 @@ Why:
 - Code: `src/reststroke/gate/config.py` (`SignInConfig`, `_sign_in`), `src/reststroke/gate/sign_in.py` (`SignInVerifier`, `signed_in`, `sign_in_provider`), `src/reststroke/gate/agent_key.py` (`http_middleware`), `src/reststroke/gate/server.py` (`GateMiddleware`, `reststroke_answer`), `src/reststroke/gate/handle.py` (`owner_digest`), `src/reststroke/calls/arrivals.py` (`requester_proven`).
 - Tests: `tests/gate/test_gate_sign_in.py` (each refused token, the failed fetch of the keys, the metadata), `tests/gate/test_gate_sign_in_identity.py` (the requester from the token, the handle bound to the user), `tests/test_gate_config.py` (the table, `scopes`, `resource_url`), `tests/test_requester_proof.py` (the proof on the call and the screens).
 - Runs: `scripts/demo_sign_in.sh` and the CI job "Demo sign-in mode" (a token with a user that has an account, one with a user that has none, and no token); `docker/idp-https/check.sh` and the CI job "Sign-in mode over HTTPS" (the gate with `https` URLs behind a TLS proxy, against Keycloak in production mode: the listed client, another client, no token, the metadata, and the keys of a server that the gate does not trust).
-- Issues: #368, #369, #370, #371, #372, #373, #374, #378, #380, #438.
 - Sources:
   - MCP 2025-11-25, Authorization: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
   - RFC 9728, OAuth 2.0 Protected Resource Metadata: https://www.rfc-editor.org/rfc/rfc9728

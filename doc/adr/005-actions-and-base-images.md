@@ -4,7 +4,6 @@
 | --- | --- |
 | Status | Accepted |
 | Date | 2026-12-01 |
-| Issue | #287 (T3.5, repository files for the opening) |
 | The facts are on | [How it is built and checked](../project/how-it-is-built.md#before-a-release) and [section 9 of the developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#9-publish-a-version) |
 
 In short:
