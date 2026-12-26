@@ -7,8 +7,10 @@ here have no role in a scenario:
 - the made-up users manage only made-up customers, so each fixed user sees the
   same customers and invoices as before, except the billing managers, who see
   every customer;
-- a made-up open invoice is not past due, so ``list_late_invoices`` gives each
-  fixed user the same late invoices as before.
+- a made-up open invoice is due 30 to 60 days after the load, so for 30 days
+  ``list_late_invoices`` gives each fixed user the same late invoices as before.
+  The due dates count from the day of the load: they are the only values that
+  change from one load to the next.
 """
 
 import factory.random
@@ -40,10 +42,12 @@ def _distinct(build, key, count):
 
 
 def load_generated() -> tuple[int, int, int]:
-    """Write the made-up records, the same ones at each call.
+    """Write the made-up records, the same ones at each call but for the due dates.
 
     A second call updates the rows in place and adds none. The seed is loaded
-    first, so the values do not depend on what the process generated before.
+    first, so the values do not depend on what the process generated before;
+    only the due dates follow the day of the call. A made-up user keeps an
+    unusable password, and a password that somebody gave one is taken away.
     Return the numbers of users, customers and invoices.
     """
     factory.random.reseed_random(SEED)
@@ -52,27 +56,33 @@ def load_generated() -> tuple[int, int, int]:
     support = Group.objects.get(name=SUPPORT)
     users = []
     for made in _distinct(UserFactory.build, "email", USER_COUNT):
+        fields = {
+            "first_name": made.first_name,
+            "last_name": made.last_name,
+            "is_active": made.is_active,
+            "is_staff": made.is_staff,
+            "is_superuser": made.is_superuser,
+        }
         user, _ = get_user_model().objects.update_or_create(
             email=made.email,
-            defaults={
-                "first_name": made.first_name,
-                "last_name": made.last_name,
-                "password": made.password,
-                "is_active": made.is_active,
-                "is_staff": made.is_staff,
-                "is_superuser": made.is_superuser,
-            },
+            defaults=fields,
+            create_defaults={**fields, "password": made.password},
         )
+        if user.has_usable_password():
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
         user.groups.set([support])
         user.user_permissions.clear()
         users.append(user)
 
     customers = []
-    for made in _distinct(CustomerFactory.build, "name", CUSTOMER_COUNT):
+    for index, made in enumerate(
+        _distinct(CustomerFactory.build, "name", CUSTOMER_COUNT)
+    ):
         customer, _ = Customer.objects.update_or_create(
             name=made.name,
             defaults={
-                "account_manager": factory.random.randgen.choice(users),
+                "account_manager": users[index % len(users)],
                 "billing_email": made.billing_email,
             },
         )
@@ -80,7 +90,7 @@ def load_generated() -> tuple[int, int, int]:
 
     for index in range(INVOICE_COUNT):
         made = InvoiceFactory.build(
-            customer=factory.random.randgen.choice(customers), today=today
+            customer=customers[index % len(customers)], today=today
         )
         Invoice.objects.update_or_create(
             number=f"F-2026-{FIRST_INVOICE + index:03d}",
