@@ -26,6 +26,7 @@ from reststroke.rights import (
 from reststroke.rules.activations import (
     NO_RIGHT_TO_WRITE_RULES,
 )
+from reststroke.rules.in_force import accept_rule_in_force
 from reststroke.tools.reviews import (
     DEFINITION_CHANGED,
     DEFINITION_UNKNOWN,
@@ -74,7 +75,29 @@ class KindOfWorkAdmin(_NamesHoldersAdmin):
 
 
 class _RaiseOnlyToolForm(ModelForm):
-    """Refuses a number of approvals below the one that the tool holds."""
+    """Refuses what only a superuser may do on a tool.
+
+    Two changes weaken the check of the later calls: a number of approvals
+    below the one that the tool holds, and the removal of the mark "sends data
+    out" while an "accept" rule is in force on the tool. The rules are read at
+    the save, so a rule activated after the page was shown counts.
+    """
+
+    def clean_sends_data_out(self) -> bool:
+        marked = self.cleaned_data["sends_data_out"]
+        if (
+            not marked
+            and self.instance.sends_data_out
+            and accept_rule_in_force(self.instance)
+        ):
+            raise ValidationError(
+                _(
+                    'Only a superuser can remove this mark while an "accept" rule '
+                    "is in force on the tool."
+                ),
+                code="superuser_only",
+            )
+        return marked
 
     def clean_approvals_needed(self) -> int:
         number = self.cleaned_data["approvals_needed"]
@@ -100,9 +123,11 @@ class ToolAdmin(ShownNamesAdmin):
     on the same page under the same right, and has the same rules. The number
     of approvals is on the same page under the same right; only a
     superuser can lower it (``get_form()``), and each change of it is recorded
-    with its actor in a ``ToolApprovalsEntry``. No tool is added or deleted
-    here, and each change of the mark is recorded with its actor. No bulk
-    action.
+    with its actor in a ``ToolApprovalsEntry``. Only a superuser removes the
+    mark while an "accept" rule is in force on the tool (``get_form()``). No
+    tool is added or deleted here, and each change of the mark is recorded with
+    its actor. No bulk action and no editable column: the form of the change
+    page is the only way to change the mark.
     """
 
     shown_fields = (
@@ -236,11 +261,13 @@ class ToolAdmin(ShownNamesAdmin):
     def get_form(
         self, request: HttpRequest, obj: Tool | None = None, **kwargs: Any
     ) -> type[ModelForm]:
-        """Give the number of approvals the lower bound that the person may set.
+        """Give a person who is not a superuser a form that weakens nothing.
 
-        A superuser may set any number from 1. Any other person may only raise
-        it: a lower number weakens the check of the later calls, and a person who
-        can change the tool and decide its calls could set 1 and decide alone.
+        A superuser may set any number of approvals from 1 and remove the mark
+        at any time. Any other person may only raise the number: a lower number
+        weakens the check of the later calls, and a person who can change the
+        tool and decide its calls could set 1 and decide alone. Such a person
+        removes the mark only while no "accept" rule is in force on the tool.
         """
         if obj is not None and not request.user.is_superuser:
             kwargs["form"] = _RaiseOnlyToolForm

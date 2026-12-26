@@ -5,7 +5,11 @@
 {% if not second_person_needed %}
 <p>{% blocktranslate with author=author %}This text was written by {{ author }}. It decides no call until you activate it.{% endblocktranslate %}</p>
 {% endif %}
+{% if rule.person %}
+<p>{% blocktranslate with person=rule.person.get_username|visible server=rule.tool.server|visible name=rule.tool.name|visible %}This rule decides only the calls of {{ person }} to the tool {{ name }} of the server {{ server }}.{% endblocktranslate %}</p>
+{% else %}
 <p>{% blocktranslate with server=rule.tool.server|visible name=rule.tool.name|visible %}This rule decides the calls to the tool {{ name }} of the server {{ server }}.{% endblocktranslate %}</p>
+{% endif %}
 {% if alone %}
 <p>{% translate "You activate this rule alone; the audit records it." %}</p>
 {% elif second_person_needed %}

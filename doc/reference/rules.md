@@ -80,7 +80,7 @@ A person makes a personal rule with the box "Do not ask me again for this tool",
 | Text | The effect "accept", no argument, no {term}`daily budget` and no level; the rule admin refuses a text that changes them |
 | Author | The person. A second person activates it, as any rule text; until then, the calls of the person wait |
 | Calls that it leaves waiting | The same calls as any "accept" rule ([Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights)) |
-| When the box is offered | The person is the requester within their rights and may decide their own call. The tool does not send data out, and the call needs one approval |
+| When the box is offered | The person is the requester within their rights and may decide their own call. The tool does not send data out, and the call needs one approval. No "refuse" rule, no rule that fails and no "ask" rule decides the call today, because they win over "accept" |
 | A second request | It makes no second rule: it gives back the rule of that person and tool with that text, waiting or in force |
 
 The rules that a writer adds in the admin have no person and cover every requester. Who may remove a personal rule is in [Remove a rule](../how-to/write-and-activate-rules.md#remove-a-rule).
