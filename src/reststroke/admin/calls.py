@@ -1,4 +1,5 @@
 import json
+import uuid
 from typing import Any
 
 from django.contrib import admin, messages
@@ -378,6 +379,37 @@ class CallAdmin(_ReadOnlyAdmin):
         "origin_reference",
         "session__reference",
     )
+    search_help_text = _(
+        "Tool, server, requester, origin reference, session, call number or "
+        "stable identifier."
+    )
+
+    def get_search_results(
+        self, request: HttpRequest, queryset: models.QuerySet, search_term: str
+    ) -> tuple[models.QuerySet, bool]:
+        """Add the call number and the stable identifier to the text search.
+
+        A search text that is only digits also finds the call of that number.
+        A text that reads as a UUID, in upper case, with no hyphens or with
+        spaces around it, also finds the call of that stable identifier. The
+        rows come from the queryset that the list gives, so a person finds only
+        the calls that the list shows. Any other text searches as before.
+        """
+        found, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        text = search_term.strip()
+        by_value = models.Q()
+        if text.isascii() and text.isdigit():
+            by_value |= models.Q(pk=int(text))
+        try:
+            by_value |= models.Q(stable_id=uuid.UUID(text))
+        except ValueError:
+            pass
+        if not by_value:
+            return found, may_have_duplicates
+        return queryset.filter(models.Q(pk__in=found.values("pk")) | by_value), False
+
     fieldsets = (
         (
             _("Call"),
@@ -422,6 +454,7 @@ class CallAdmin(_ReadOnlyAdmin):
                     "created_at",
                     "deadline",
                     "fingerprint",
+                    "stable_id",
                     "content_emptied_at",
                 )
             },
