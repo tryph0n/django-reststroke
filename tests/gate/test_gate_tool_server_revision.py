@@ -16,7 +16,7 @@ from gate_helpers import (
     texts,
     tool_calls,
 )
-from gate_servers import RawToolServer, closed_port
+from gate_servers import RawToolServer
 
 from reststroke.gate.revisions import MODERN_REVISION, SESSION_REVISION
 
@@ -133,7 +133,7 @@ def test_a_wrong_revision_gives_unknown_tool_no_call_and_one_line_for_each_list(
     assert raw.url not in caplog.text
 
 
-def test_a_tool_server_that_is_down_gives_the_same_line(stub, web, caplog):
+def test_a_tool_server_that_is_down_gives_the_same_line(stub, web, caplog, closed_port):
     down = SimpleNamespace(url=f"http://127.0.0.1:{closed_port()}/mcp")
     caplog.set_level(logging.WARNING)
 

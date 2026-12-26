@@ -20,6 +20,7 @@ from demo_gate_process import (
     WEB_KEY,
     FakeToolServer,
     StubReststroke,
+    bound_socket,
     running_gate,
 )
 
@@ -28,6 +29,24 @@ from demo_gate_process import (
 def gate():
     """A client of the routes of reststroke, with the key of the demo gate."""
     return gate_client(enforce_csrf_checks=True)
+
+
+@pytest.fixture
+def closed_port():
+    """Give a function that returns a local port that nothing listens on.
+
+    A socket of the test holds each port, bound and not listening, until the
+    test ends: no other process can take it, and a connection is refused.
+    """
+    held = []
+
+    def take():
+        held.append(bound_socket())
+        return held[-1].getsockname()[1]
+
+    yield take
+    for sock in held:
+        sock.close()
 
 
 @pytest.fixture

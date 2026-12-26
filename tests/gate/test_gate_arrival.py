@@ -31,7 +31,7 @@ from gate_helpers import (
     tool_calls,
 )
 from gate_keys import GATE_KEY, HANDLE_SECRET_FILE
-from gate_servers import closed_port
+from gate_servers import require_free_port, worker_port
 from tools import person
 
 from reststroke.gate.server import META_PREFIX, PENDING_NEXT, build_gate
@@ -136,7 +136,7 @@ def test_a_yes_on_the_forward_without_a_requester_or_an_id_is_refused(
     assert tool_calls(docs, web) == []
 
 
-def test_no_tool_key_leaves_the_gate(stub, docs, web):
+def test_no_tool_key_leaves_the_gate(stub, docs, web, closed_port):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
     config = make_config(stub.url, docs, web)
@@ -232,7 +232,8 @@ def test_an_unknown_requester_looks_like_a_requester_outside_the_list(
 def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    port = closed_port()
+    port = worker_port()
+    require_free_port(port)
     (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
     (tmp_path / "web_key").write_text(WEB_KEY + "\n")
     (tmp_path / "gate_key").write_text(GATE_KEY + "\n")

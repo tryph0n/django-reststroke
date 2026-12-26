@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from gate_helpers import YES, logged_fields
 from gate_keys import GATE_KEY, HANDLE_SECRET
-from gate_servers import StubReststroke, closed_port
+from gate_servers import StubReststroke
 
 from reststroke.gate.client import KEY_NO_ANSWER, check_agent_key, send_call
 from reststroke.gate.config import GateConfig
@@ -188,14 +188,16 @@ def test_a_missing_file_refuses_the_call_and_reaches_nothing(
     assert _error_types(caplog) == ["FileNotFoundError"]
 
 
-def test_the_https_proxy_of_the_environment_stays_off(https_stub, monkeypatch):
+def test_the_https_proxy_of_the_environment_stays_off(
+    https_stub, monkeypatch, closed_port
+):
     monkeypatch.setenv("SSL_CERT_FILE", str(https_stub.ca_file))
     monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{closed_port()}")
 
     assert _send(https_stub).answer == "yes"
 
 
-def test_the_http_proxy_of_the_environment_stays_off(stub, monkeypatch):
+def test_the_http_proxy_of_the_environment_stays_off(stub, monkeypatch, closed_port):
     monkeypatch.setenv("HTTP_PROXY", f"http://127.0.0.1:{closed_port()}")
     stub.set_route("POST", "/calls/", 201, YES)
 

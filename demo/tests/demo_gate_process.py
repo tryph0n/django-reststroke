@@ -7,13 +7,16 @@ leave this repository with the demo. The tool server is cut down to the one
 tool that these tests need: the gate only has to reach ``docs`` and ``web``.
 """
 
+import itertools
 import json
+import os
 import socket
 import subprocess
 import sys
 import threading
 import time
 from contextlib import contextmanager
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import uvicorn
@@ -124,11 +127,57 @@ class StubReststroke:
         self.thread.join()
 
 
-def closed_port():
-    """Return a local port that nothing listens on."""
+PORTS_PER_WORKER = 400
+FIRST_WORKER_PORT = 10000
+_issued = itertools.count()
+
+
+def bound_socket():
+    """Return a socket bound to a free port of 127.0.0.1 that nothing listens on.
+
+    The socket stays open and holds the port: no other process can take it. A
+    server that runs in this process listens on it (``Server.run(sockets=[...])``);
+    a test of a server that is down keeps it open until the test ends, and a
+    connection to its port is refused.
+    """
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    return sock
+
+
+def port_is_free(port):
+    """Tell whether nothing listens on or holds ``port`` of 127.0.0.1."""
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def require_free_port(port):
+    """Raise ``RuntimeError`` that names ``port`` when something holds it."""
+    if not port_is_free(port):
+        raise RuntimeError(f"port {port} is taken before the start of the process")
+
+
+def worker_port():
+    """Return a free port for a process that reads its port from its config.
+
+    The port comes from a range of the pytest-xdist worker (``PYTEST_XDIST_WORKER``;
+    worker 0 in a serial run), below the range of the ports that the system gives
+    to outgoing connections. Each call takes the next port of the range, so that
+    two processes of one test get two ports; a port that something holds is
+    skipped, for example the port of another test session on the machine.
+    """
+    worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
+    first = FIRST_WORKER_PORT + worker * PORTS_PER_WORKER
+    for _ in range(PORTS_PER_WORKER):
+        port = first + next(_issued) % PORTS_PER_WORKER
+        if port_is_free(port):
+            return port
+    raise RuntimeError(f"no free port from {first} to {first + PORTS_PER_WORKER - 1}")
 
 
 class FakeToolServer:
@@ -156,13 +205,16 @@ class FakeToolServer:
         def search(query: str) -> str:
             return f"found {query} on {name}"
 
-        port = closed_port()
+        self.socket = bound_socket()
+        port = self.socket.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}/mcp"
         config = uvicorn.Config(
             mcp.http_app(), host="127.0.0.1", port=port, log_level="error"
         )
         self.server = uvicorn.Server(config)
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread = threading.Thread(
+            target=partial(self.server.run, sockets=[self.socket]), daemon=True
+        )
 
     def __enter__(self):
         self.thread.start()
@@ -184,13 +236,18 @@ def running_gate(
 ):
     """Run the gate as a process; yield its URL; stop the process at the end.
 
+    Without ``port``, it takes a free port of the range of the pytest-xdist worker.
+    It raises ``RuntimeError`` that names the port when something holds the port
+    before the start, or when the process stops at the start.
+
     The config and the log of the process are ``<name>.toml`` and ``<name>.log``
     in ``folder``. With ``port``, the process listens there, so that a second
     process takes the place of the first at the same URL. With ``extra_servers``
     (a dict from a name to a tool server with ``url`` and ``key``), the gate
     also serves each of them.
     """
-    port = port or closed_port()
+    port = port or worker_port()
+    require_free_port(port)
     (folder / "docs_key").write_text(DOCS_KEY + "\n")
     (folder / "web_key").write_text(WEB_KEY + "\n")
     (folder / "gate_key").write_text(GATE_KEY + "\n")
@@ -224,6 +281,11 @@ def running_gate(
                     if sock.connect_ex(("127.0.0.1", port)) == 0:
                         break
                 time.sleep(0.1)
+            if process.poll() is not None:
+                raise RuntimeError(
+                    f"the gate process stopped at the start on port {port}, "
+                    f"see {name}.log"
+                )
             yield f"http://127.0.0.1:{port}/mcp"
         finally:
             process.terminate()

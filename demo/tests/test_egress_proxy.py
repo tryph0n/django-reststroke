@@ -1,5 +1,4 @@
 import asyncio
-import socket
 
 import pytest
 from demo_checks.egress import main as egress_check
@@ -216,10 +215,7 @@ def test_the_check_module_reads_the_status_of_the_proxy(capsys):
     assert "FAIL the proxy tunnels example.com:443" in capsys.readouterr().out
 
 
-def test_a_closed_proxy_fails_the_check():
-    sock = socket.socket()
-    sock.bind(("127.0.0.1", 0))
-    port = sock.getsockname()[1]
-    sock.close()
+def test_a_closed_proxy_fails_the_check(closed_port):
+    port = closed_port()
 
     assert egress_check(["--proxy", f"127.0.0.1:{port}", "--deny", "x:1"]) == 1

@@ -13,7 +13,7 @@ from agents import agent_key
 from gate_helpers import DOCS_KEY, WEB_KEY, served_definition
 from gate_keys import GATE_KEY, HANDLE_SECRET
 from gate_process import running_gate
-from gate_servers import FakeToolServer, closed_port
+from gate_servers import FakeToolServer, require_free_port, worker_port
 from polling import wait_until
 from rules import rule_in_force
 from tools import ready, reviewed_tool, superuser
@@ -71,7 +71,8 @@ def office_url(tmp_path):
     """The URL of the tool server of the example, which its command runs."""
     key_file = tmp_path / "office.key"
     key_file.write_text(OFFICE_KEY + "\n")
-    port = closed_port()
+    port = worker_port()
+    require_free_port(port)
     command = [sys.executable, "-m", "langgraph_agent.tool_server"]
     process = subprocess.Popen(
         [*command, "--key-file", key_file, "--port", str(port)],
