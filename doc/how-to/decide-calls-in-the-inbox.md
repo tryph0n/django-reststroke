@@ -75,7 +75,7 @@ The reason of a refusal goes to the agent as you write it. Through the agent, it
 
 The box "Your decision" is on the right of the page. While the call waits, it shows the {term}`deadline`: "deadline passed", or the time that is left ("5 hours left"), and the date.
 
-To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. The page then says "The call is accepted.", or "Your acceptance is recorded. The call waits for the acceptance of other persons." when the call needs more approvals.
+To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. The page then says "The call is accepted. It goes to its tool when the agent comes back for the answer.", or "Your acceptance is recorded. The call waits for the acceptance of other persons." when the call needs more approvals.
 
 The gate sends an accepted call to its tool when the agent {term}`comes back <come back>` for the answer ([Gate interface](../reference/gate-interface.md#the-forward)).
 
@@ -245,7 +245,7 @@ The inbox shows these labels in French when the language of the person is French
 | deadline passed | date limite passée |
 | 5 hours left | reste 5 heures |
 | Accept this call | Accepter cet appel |
-| The call is accepted. | L’appel est accepté. |
+| The call is accepted. It goes to its tool when the agent comes back for the answer. | L’appel est accepté. Il part vers son outil quand l’agent revient chercher la réponse. |
 | Your acceptance is recorded. The call waits for the acceptance of other persons. | Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres personnes. |
 | Reason (sent back to the agent with the refusal) | Motif (renvoyé à l’agent avec le refus) |
 | Refuse this call | Refuser cet appel |

@@ -25,7 +25,10 @@ from reststroke.utils.codes import DEADLINE_PASSED
 pytestmark = pytest.mark.django_db
 
 
-ACCEPTED_MESSAGE = "L’appel est accepté."
+ACCEPTED_MESSAGE = (
+    "L’appel est accepté. Il part vers son outil quand l’agent revient chercher "
+    "la réponse."
+)
 
 
 DEADLINE_MESSAGE = (

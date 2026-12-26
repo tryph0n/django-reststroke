@@ -160,7 +160,7 @@ The sign-in of the inbox is set in [The sign-in page](../getting-started/install
 
 ## Check that it works
 
-After the accept, the page says "The call is accepted.". When the call needs more approvals, it says "Your acceptance is recorded. The call waits for the acceptance of other persons." instead.
+After the accept, the page says "The call is accepted. It goes to its tool when the agent comes back for the answer.". When the call needs more approvals, it says "Your acceptance is recorded. The call waits for the acceptance of other persons." instead.
 
 Once the call is accepted, the agent program {term}`comes back <come back>` with the handle and gets the result ([Read what the agent gets back](gate-and-agent.md#10-read-what-the-agent-gets-back)).
 
