@@ -27,6 +27,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from django.views.decorators.http import require_GET
+from django.views.generic import RedirectView
 
 admin.site.login_form = AdminSignInForm
 # The demo signs in with User.email; the addresses of django-allauth are not used.
@@ -52,7 +53,8 @@ def build_urlpatterns(allauth_sign_in):
     takes no password: it sends a person who is not signed in to the sign-in of
     django-allauth, and ``require_GET`` refuses a post from a staff member who
     is already signed in. The route is before ``admin.site.urls``, so that
-    ``admin.site`` itself stays as it is for the other mode.
+    ``admin.site`` itself stays as it is for the other mode. In each mode, ``/``
+    leads to the inbox, which asks for the sign-in itself.
     """
     if allauth_sign_in:
         sign_in = [
@@ -75,6 +77,7 @@ def build_urlpatterns(allauth_sign_in):
             path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
         ]
     return [
+        path("", RedirectView.as_view(pattern_name="reststroke_inbox:list")),
         *sign_in,
         path("admin/", admin.site.urls),
         path("reststroke/", include("reststroke.urls")),

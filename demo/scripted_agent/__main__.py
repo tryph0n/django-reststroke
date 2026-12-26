@@ -3,9 +3,8 @@ import asyncio
 import logging
 import os
 import secrets
-import signal
 
-from gate_outcomes import quiet_http_clients
+from gate_outcomes import WAIT_LIMIT, quiet_http_clients
 
 from scripted_agent.script import play
 
@@ -18,14 +17,14 @@ def _resolution(text: str) -> tuple[str, str]:
 
 
 def main() -> None:
-    """Play the script once; with ``--stay``, then wait so the container stays up."""
+    """Play the script once."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     quiet_http_clients()
     parser = argparse.ArgumentParser(prog="python -m scripted_agent")
     parser.add_argument("--gate-url", default="http://127.0.0.1:8100/mcp")
     parser.add_argument("--run-id", default=secrets.token_hex(4))
     parser.add_argument("--poll-interval", type=float, default=2.0)
-    parser.add_argument("--wait-limit", type=float, default=600.0)
+    parser.add_argument("--wait-limit", type=float, default=WAIT_LIMIT)
     parser.add_argument(
         "--no-quote",
         action="store_false",
@@ -68,7 +67,6 @@ def main() -> None:
             "--gate-url http://gate:8100/mcp --resolve gate=127.0.0.1"
         ),
     )
-    parser.add_argument("--stay", action="store_true")
     args = parser.parse_args()
     if args.sign_in and args.token_env:
         parser.error("--sign-in and --token-env are two ways to sign in: give one")
@@ -90,8 +88,6 @@ def main() -> None:
             resolve=dict(args.resolve),
         )
     )
-    if args.stay:
-        signal.pause()
 
 
 if __name__ == "__main__":

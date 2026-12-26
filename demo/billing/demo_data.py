@@ -224,6 +224,43 @@ TOOL_KINDS = {
     "send_reminder": "Relances",
 }
 
+# What to check before accepting a call, for each tool and each kind of work. It
+# is shown on the decision page. send_message has no kind, so its page shows
+# only its own text.
+TOOL_WHAT_TO_CHECK = {
+    "issue_credit_note": (
+        "Vérifiez que la facture est celle de la plainte, et que le montant, en "
+        "euros, correspond au motif."
+    ),
+    "send_message": (
+        "Vérifiez le destinataire et le contenu. Une adresse hors de l’entreprise "
+        "ou une liste de clients est une raison de refuser."
+    ),
+    "read_invoice_note": (
+        "Vérifiez que l’agent a besoin de la note de cette facture : son texte part "
+        "chez le fournisseur de son modèle."
+    ),
+    "send_reminder": (
+        "L’adresse vient de la fiche du client : si personne ne l’a vérifiée, "
+        "faites-la confirmer par le client avant d’accepter. L’argument "
+        "recent_reminders compte les relances des 7 derniers jours."
+    ),
+}
+KIND_WHAT_TO_CHECK = {
+    "Lecture de données": (
+        "Une lecture ne change rien dans la facturation, mais son résultat part "
+        "chez l’agent : acceptez seulement ce qui sert à la demande."
+    ),
+    "Avoirs": (
+        "Un avoir réduit ce que le client doit : cherchez la raison dans la "
+        "demande, pas dans le texte de l’agent."
+    ),
+    "Relances": (
+        "Une relance part chez le client : une adresse non vérifiée ou une "
+        "seconde relance dans la semaine demande un avis."
+    ),
+}
+
 
 # The domain of the demo company: the rule on send_message matches each address
 # that does not end with it.

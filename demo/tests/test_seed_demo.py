@@ -593,6 +593,29 @@ def test_a_seed_gives_each_demo_tool_its_kind_again_and_makes_no_second_kind():
     assert kinds["issue_credit_note"] == "avoirs"
 
 
+def test_a_seed_gives_each_tool_and_kind_its_text_also_on_kinds_that_exist():
+    seed()
+
+    tools = {t.name: t.what_to_check for t in Tool.objects.filter(server="billing")}
+    for name in (
+        "issue_credit_note",
+        "send_message",
+        "send_reminder",
+        "read_invoice_note",
+    ):
+        assert tools[name]
+    assert tools["list_late_invoices"] == ""
+    texts = {k.name: k.what_to_check for k in KindOfWork.objects.all()}
+    assert texts["Avoirs"]
+    assert texts["Relances"]
+    assert texts["Lecture de données"]
+
+    KindOfWork.objects.update(what_to_check="Ancien texte.")
+    seed()
+
+    assert {k.name: k.what_to_check for k in KindOfWork.objects.all()} == texts
+
+
 def test_a_seed_keeps_the_other_rows_and_the_history():
     seed()
     admin = superuser("admin", password="x")

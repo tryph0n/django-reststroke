@@ -11,9 +11,10 @@
 #      no other exit code and no other payload is;
 #   3. bob accepts the call through its decision page (demo_checks.decide);
 #   4. reststroke-answer with the handle gives the result of the tool.
-# A step that fails prints one line that names it, and the script exits 1. Each
-# run sends a new origin_reference, so a second run on the same demo makes a
-# second call. It runs seed_demo first, as demo_replay.sh does.
+# A step that fails prints one line that names it, then up to five lines of the
+# error, and the script exits 1. Each run sends a new origin_reference, so a
+# second run on the same demo makes a second call. It runs seed_demo first, as
+# demo_replay.sh does.
 # Start the demo first: docker compose up -d --wait
 # Usage: scripts/demo_inspector.sh
 set -euo pipefail
@@ -51,6 +52,10 @@ not_in_time() {
   [ "$run_status" -eq 124 ] || [ "$run_status" -eq 137 ]
 }
 
+if ! command -v jq >/dev/null 2>&1; then
+  echo "jq is not installed: this script needs it to read the answers of the Inspector" >&2
+  exit 1
+fi
 if [ -z "$(docker compose ps --status running -q inspector)" ]; then
   echo "The inspector service is not running: start the demo with docker compose up -d --wait" >&2
   exit 1
