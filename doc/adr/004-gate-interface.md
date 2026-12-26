@@ -1,7 +1,7 @@
 # ADR-004: The gate asks reststroke before each call
 
 | Field | Value |
-| --- |
+| --- | --- |
 | Status | Accepted |
 | Date | 2026-11-25 |
 | The facts are on | [Gate behaviour](../reference/gate-behaviour.md) and [Gate interface](../reference/gate-interface.md) |
@@ -118,7 +118,7 @@ The steps, the locks and the limits: [The changes of an agent and its list](../r
 Fourteen cycles of locks remain. In each, PostgreSQL ends one of the two requests with a deadlock error, and that request stores nothing. A rename stands for a rename or another change of a unique field.
 
 | Cycle | The two requests | How the locks cross | PostgreSQL ends |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | 1 | An arrival whose requester loses a right between its two reads; a change that holds that person, then locks the agent | The arrival locks the requester after the agent | The arrival or the change |
 | 2 | A rename on a user page; an arrival within the rights, the decision of an {term}`own call` of that user, or an agent page that adds that user | The check of the new row (`FOR KEY SHARE` on the user row) waits for the page | The page or the other request |
 | 3 | Code that locks an agent, then changes the groups of a person; an arrival above the rights of that person | The arrival holds the person and waits for the agent | The code or the arrival |
@@ -402,7 +402,7 @@ The steps: [The arrival in reststroke](../reference/gate-behaviour.md#the-arriva
 ## Options not chosen
 
 | Option | Why not |
-| --- |
+| --- | --- |
 | The shape of AuthZEN 1.0 | Its evaluation answers true or false, with no "pending", and creates nothing. A call is a stored row, decided alone. |
 | The pending answer of the AuthZEN approval profile | A draft. If a host needs AuthZEN later, it is a second view in front of the arrival (hinge rule). |
 | agentgateway with AuthZEN, as it is | It sends the user, the tool and the agent, but no arguments, session or origin reference. |

@@ -1,7 +1,7 @@
 # ADR-003: reststroke stores each call, its decisions and an append-only audit
 
 | Field | Value |
-| --- |
+| --- | --- |
 | Status | Accepted |
 | Date | 2026-11-25 |
 | The facts are on | The docstrings of {py:mod}`reststroke.models`, [Reason codes](../reference/reason-codes.md), [Personal data](../how-to/personal-data.md) and [Gate behaviour](../reference/gate-behaviour.md) |
@@ -62,7 +62,7 @@ Why:
 `CALL_TRANSITIONS`, in `reststroke.statuses`, holds the allowed changes:
 
 | From | To |
-| --- |
+| --- | --- |
 | a new call | `pending`, `accepted`, `refused` |
 | `pending` | `accepted`, `refused`, `expired` |
 | `accepted` | `forwarded`, `pending`, `refused` |
@@ -163,7 +163,7 @@ Why:
 ## Options not chosen
 
 | Option | Why not |
-| --- |
+| --- | --- |
 | The `LogEntry` of Django for the records | Its user key cascades, so a delete of the user removes the proof. |
 | The row number as the identifier that a tool keeps | A restore gives the row numbers again, so a tool would drop a new call. |
 | The values of the {term}`targets <target>` in `Call.target_versions` | They can name a person, and this copy would stay after `empty_content`. |
