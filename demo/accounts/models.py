@@ -3,9 +3,10 @@ from typing import Any, ClassVar
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.db.models.functions import Length, Lower, Trim
+from django.utils.translation import gettext_lazy as _
 
-TAKEN = "Un compte porte déjà cette adresse e-mail."
-BLANK = "L’adresse e-mail ne peut pas être vide."
+TAKEN = _("An account already has this email address.")
+BLANK = _("The email address cannot be empty.")
 
 
 class AccountManager(BaseUserManager["User"]):
@@ -50,10 +51,12 @@ class User(AbstractUser):
 
     username = None
     email = models.EmailField(
-        "adresse e-mail",
+        _("email address"),
         max_length=254,
         unique=True,
-        help_text="Obligatoire. L’adresse e-mail du compte, qui sert aussi de nom.",
+        help_text=_(
+            "Required. The email address of the account, which is also its name."
+        ),
         error_messages={"unique": TAKEN},
     )
 
