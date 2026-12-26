@@ -8,11 +8,13 @@ program, not in the gate.
 """
 
 import asyncio
+import copy
 import json
 import logging
 import time
-from collections.abc import Awaitable, Callable
-from contextlib import AsyncExitStack
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import AsyncExitStack, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -20,6 +22,7 @@ from typing import Any
 import httpx2
 from fastmcp import Client
 from fastmcp.client.client import CallToolResult
+from fastmcp.client.transports import StreamableHttpTransport, infer_transport
 from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED, Tool
 
@@ -31,14 +34,40 @@ logger = logging.getLogger(__name__)
 POLL_INTERVAL_MAX = 60.0
 WAIT_LIMIT_MAX = 86400.0
 
+# The statuses that say to ask again later, of a proxy or of a gate that gets no
+# answer from reststroke. RFC 9110, section 15.6.4: the condition of a 503 "will
+# likely be alleviated after some delay". A 502 or a 504 comes from a proxy whose
+# server is away (sections 15.6.3 and 15.6.5).
+_AWAY_STATUSES = (
+    httpx2.codes.BAD_GATEWAY,
+    httpx2.codes.SERVICE_UNAVAILABLE,
+    httpx2.codes.GATEWAY_TIMEOUT,
+)
+
+# The HTTP statuses that the current request got, or None outside a request. The
+# MCP client sends each POST in the context of its caller, so two requests on one
+# connection never read the statuses of each other.
+_statuses: ContextVar[list[int] | None] = ContextVar("_statuses", default=None)
+
+
+class GateAway(MCPError):
+    """The gate, or a proxy in front of it, answered 502, 503 or 504.
+
+    It is the ``MCPError`` of the MCP client, with its code and its message,
+    which are the same for each HTTP status. A wait asks again on it; the first
+    send of a call raises it.
+    """
+
 
 def is_lost(error: BaseException) -> bool:
     """Tell a lost connection from a refusal of the gate.
 
-    A refusal is an ``MCPError`` with the code ``INTERNAL_ERROR``. A lost
-    connection is an ``MCPError`` ``CONNECTION_CLOSED``, an ``MCPError`` with
-    the HTTP code 408 (FastMCP turns a connect timeout into it), a transport
-    error, or the ``RuntimeError`` of a new connection that failed to open.
+    A refusal is an ``MCPError`` with the code ``INTERNAL_ERROR``, also when it
+    is a ``GateAway``: the gate or a proxy answered, and the connection stays
+    usable. A lost connection is an ``MCPError`` ``CONNECTION_CLOSED``, an
+    ``MCPError`` with the HTTP code 408 (FastMCP turns a connect timeout into
+    it), a transport error, or the ``RuntimeError`` of a new connection that
+    failed to open.
     """
     if isinstance(error, MCPError):
         return error.code in (CONNECTION_CLOSED, httpx2.codes.REQUEST_TIMEOUT)
@@ -48,6 +77,65 @@ def is_lost(error: BaseException) -> bool:
     )
 
 
+async def _note_status(response: httpx2.Response) -> None:
+    """Note the status of a POST for the request that sent it.
+
+    A tool list does not count. The MCP client asks for one after the answer of
+    a tool, to check that answer: its 503 does not say that the tool got no
+    answer, and a new come back would then get no with an empty reason.
+    """
+    statuses, request = _statuses.get(), response.request
+    if statuses is None or request.method != "POST":
+        return
+    if b'"method":"tools/list"' not in await request.aread():
+        statuses.append(response.status_code)
+
+
+@contextmanager
+def _telling_away() -> Iterator[None]:
+    """Raise ``GateAway`` for an ``MCPError`` whose last status is 502, 503 or 504."""
+    statuses: list[int] = []
+    token = _statuses.set(statuses)
+    try:
+        yield
+    except MCPError as error:
+        if statuses and statuses[-1] in _AWAY_STATUSES:
+            raise GateAway(error.code, error.message, error.data) from error
+        raise
+    finally:
+        _statuses.reset(token)
+
+
+def _noting(transport: Any) -> Any:
+    """Return a copy of ``transport`` that notes the status of each POST.
+
+    Several connections can share the transport of the caller, so it stays as it
+    is. The copy keeps its auth object, its headers and its HTTP client: the one
+    of its own factory, else the one that FastMCP makes, with its ``verify`` and
+    no limit on the wait for an answer. Only the Streamable HTTP transport gives
+    a status; another one is returned as it is.
+    """
+    transport = infer_transport(transport)
+    if not isinstance(transport, StreamableHttpTransport):
+        return transport
+    given_factory, verify = transport.httpx_client_factory, transport.verify
+
+    def factory(**options: Any) -> httpx2.AsyncClient:
+        if given_factory is not None:
+            client = given_factory(**options)
+        else:
+            options.setdefault("timeout", httpx2.Timeout(30.0, read=None))
+            if verify is not None:
+                options["verify"] = verify
+            client = httpx2.AsyncClient(**options)
+        client.event_hooks.setdefault("response", []).append(_note_status)
+        return client
+
+    noting = copy.copy(transport)
+    noting.httpx_client_factory = factory
+    return noting
+
+
 class GateConnection:
     """A FastMCP client on one transport, opened when a request needs it.
 
@@ -55,6 +143,10 @@ class GateConnection:
     again. The request that finds the connection lost drops the client and
     raises the error; the next request opens a new client on the same
     transport, so the auth object of the run, and its tokens, stay.
+
+    Over HTTP, an opening or a tool call that gets 502, 503 or 504 raises
+    ``GateAway``. The transport itself is never changed: several connections can
+    share it.
     """
 
     def __init__(self, transport: Any) -> None:
@@ -66,9 +158,12 @@ class GateConnection:
         try:
             if self._client is None:
                 stack = AsyncExitStack()
-                self._client = await stack.enter_async_context(Client(self._transport))
+                client = Client(_noting(self._transport))
+                with _telling_away():
+                    self._client = await stack.enter_async_context(client)
                 self._stack = stack
-            return await action(self._client)
+            with _telling_away():
+                return await action(self._client)
         except Exception as error:
             if is_lost(error):
                 await self.close()
@@ -193,9 +288,11 @@ async def wait_for_decision(
 ) -> GateAnswer:
     """Come back to a call that waits for a person, with no model turn.
 
-    The program asks with the handle each ``poll_interval`` seconds, on a new
-    connection when the last one is lost, until the answer is final, the
-    deadline of the handle passes, or ``wait_limit`` seconds pass.
+    The program asks with the handle each ``poll_interval`` seconds, until the
+    answer is final, the deadline of the handle passes, or ``wait_limit``
+    seconds pass. It also asks again when the connection is lost, on a new one,
+    and when the gate or a proxy answers 502, 503 or 504. Any other error ends
+    the wait. The handle names the call, so asking again never runs it twice.
 
     Returns:
         The final answer, or an answer in error whose text is the JSON text
@@ -219,7 +316,7 @@ async def wait_for_decision(
                 {META_PREFIX + "agent_key": agent_key},
             )
         except Exception as error:
-            if not is_lost(error):
+            if not (isinstance(error, GateAway) or is_lost(error)):
                 raise
             logger.info(
                 "The gate does not answer: asking again with the same handle",
@@ -254,6 +351,10 @@ async def send_call(
     The gate reads the fields below only from ``_meta``, so they are not
     arguments of the tool. A call that waits for a person is asked again with
     its handle by ``wait_for_decision``, with no model turn.
+
+    The call itself is sent once. An error of this send is raised, whatever the
+    HTTP status: the gate may have got the call, and a second send would be a
+    new call.
 
     Args:
         connection: The connection to the gate.
