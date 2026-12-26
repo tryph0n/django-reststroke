@@ -25,8 +25,8 @@ def running_gate(
     """Run the gate as a process; yield its URL; stop the process at the end.
 
     Without ``port``, it takes a free port of the range of the pytest-xdist worker.
-    It raises ``RuntimeError`` that names the port when something holds the port
-    before the start, or when the process stops at the start.
+    With ``port``, it raises ``RuntimeError`` that names the port when something
+    holds it before the start. It also raises when the process stops at the start.
 
     The config and the log of the process are ``<name>.toml`` and ``<name>.log``
     in ``folder``. Two processes of one test use two names and may share
@@ -38,8 +38,10 @@ def running_gate(
     kills the process (SIGKILL) and does not let it stop by itself, as a crash
     of the host does.
     """
-    port = port or worker_port()
-    require_free_port(port)
+    if port is None:
+        port = worker_port()
+    else:
+        require_free_port(port)
     (folder / "docs_key").write_text(DOCS_KEY + "\n")
     (folder / "web_key").write_text(WEB_KEY + "\n")
     (folder / "gate_key").write_text(GATE_KEY + "\n")

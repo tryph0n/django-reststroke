@@ -10,6 +10,7 @@ tool that these tests need: the gate only has to reach ``docs`` and ``web``.
 import itertools
 import json
 import os
+import random
 import socket
 import subprocess
 import sys
@@ -129,7 +130,8 @@ class StubReststroke:
 
 PORTS_PER_WORKER = 400
 FIRST_WORKER_PORT = 10000
-_issued = itertools.count()
+_issued = itertools.count(random.randrange(PORTS_PER_WORKER))
+LAST_PORT_BELOW_SYSTEM_RANGE = 32767
 
 
 def bound_socket():
@@ -169,10 +171,18 @@ def worker_port():
     worker 0 in a serial run), below the range of the ports that the system gives
     to outgoing connections. Each call takes the next port of the range, so that
     two processes of one test get two ports; a port that something holds is
-    skipped, for example the port of another test session on the machine.
+    skipped, for example the port of another test session on the machine. The
+    sequence starts at a random place of the range, so that two sessions on one
+    machine do not walk the same ports in the same order.
     """
     worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
     first = FIRST_WORKER_PORT + worker * PORTS_PER_WORKER
+    if first + PORTS_PER_WORKER - 1 > LAST_PORT_BELOW_SYSTEM_RANGE:
+        raise RuntimeError(
+            f"the range of the worker gw{worker} starts at {first} and passes the "
+            f"port {LAST_PORT_BELOW_SYSTEM_RANGE}, where the ports of outgoing "
+            "connections begin: run fewer workers"
+        )
     for _ in range(PORTS_PER_WORKER):
         port = first + next(_issued) % PORTS_PER_WORKER
         if port_is_free(port):
@@ -237,8 +247,8 @@ def running_gate(
     """Run the gate as a process; yield its URL; stop the process at the end.
 
     Without ``port``, it takes a free port of the range of the pytest-xdist worker.
-    It raises ``RuntimeError`` that names the port when something holds the port
-    before the start, or when the process stops at the start.
+    With ``port``, it raises ``RuntimeError`` that names the port when something
+    holds it before the start. It also raises when the process stops at the start.
 
     The config and the log of the process are ``<name>.toml`` and ``<name>.log``
     in ``folder``. With ``port``, the process listens there, so that a second
@@ -246,8 +256,10 @@ def running_gate(
     (a dict from a name to a tool server with ``url`` and ``key``), the gate
     also serves each of them.
     """
-    port = port or worker_port()
-    require_free_port(port)
+    if port is None:
+        port = worker_port()
+    else:
+        require_free_port(port)
     (folder / "docs_key").write_text(DOCS_KEY + "\n")
     (folder / "web_key").write_text(WEB_KEY + "\n")
     (folder / "gate_key").write_text(GATE_KEY + "\n")

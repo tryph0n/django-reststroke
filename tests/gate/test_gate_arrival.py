@@ -1,7 +1,5 @@
 import asyncio
 import json
-import subprocess
-import sys
 import time
 
 import pytest
@@ -30,8 +28,8 @@ from gate_helpers import (
     texts,
     tool_calls,
 )
-from gate_keys import GATE_KEY, HANDLE_SECRET_FILE
-from gate_servers import require_free_port, worker_port
+from gate_keys import GATE_KEY
+from gate_process import running_gate
 from tools import person
 
 from reststroke.gate.server import META_PREFIX, PENDING_NEXT, build_gate
@@ -232,57 +230,26 @@ def test_an_unknown_requester_looks_like_a_requester_outside_the_list(
 def test_the_gate_runs_as_a_process(stub, docs, web, tmp_path):
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    port = worker_port()
-    require_free_port(port)
-    (tmp_path / "docs_key").write_text(DOCS_KEY + "\n")
-    (tmp_path / "web_key").write_text(WEB_KEY + "\n")
-    (tmp_path / "gate_key").write_text(GATE_KEY + "\n")
-    (tmp_path / "gate.toml").write_text(
-        f'reststroke_url = "{stub.url}"\n'
-        'reststroke_key_file = "gate_key"\n'
-        f'handle_secret_file = "{HANDLE_SECRET_FILE}"\n'
-        f"port = {port}\n"
-        f'[servers.docs]\nurl = "{docs.url}"\nkey_file = "docs_key"\n'
-        f'[servers.web]\nurl = "{web.url}"\nkey_file = "web_key"\n'
-    )
-    log = (tmp_path / "gate.log").open("w")
-    process = subprocess.Popen(
-        [sys.executable, "-m", "reststroke.gate", str(tmp_path / "gate.toml")],
-        stdout=log,
-        stderr=subprocess.STDOUT,
-    )
 
-    async def run():
+    with running_gate(tmp_path, stub.url, docs, web) as url:
         transport = StreamableHttpTransport(
-            f"http://127.0.0.1:{port}/mcp",
-            headers={"X-Probe": "agent"},
-            auth=FIELDS["agent_key"],
+            url, headers={"X-Probe": "agent"}, auth=FIELDS["agent_key"]
         )
-        deadline = time.monotonic() + 30
-        while True:
-            try:
-                async with Client(transport) as client:
-                    return await client.call_tool(
-                        "docs_search", ARGUMENTS, meta=META, raise_on_error=False
-                    )
-            except Exception:
-                if time.monotonic() > deadline or process.poll() is not None:
-                    raise
-                await asyncio.sleep(0.2)
 
-    try:
-        result = asyncio.run(run())
-    finally:
-        process.terminate()
-        process.wait(timeout=15)
-        log.close()
+        async def call():
+            async with Client(transport) as client:
+                return await client.call_tool(
+                    "docs_search", ARGUMENTS, meta=META, raise_on_error=False
+                )
+
+        result = asyncio.run(call())
 
     assert not result.is_error
     headers = docs.calls[0]["headers"]
     assert headers["authorization"] == f"Bearer {DOCS_KEY}"
     assert "x-probe" not in headers
     assert (
-        f"INFO:reststroke.gate.__main__:gate starting on http://127.0.0.1:{port}/mcp in key mode"
+        f"INFO:reststroke.gate.__main__:gate starting on {url} in key mode"
         in (tmp_path / "gate.log").read_text()
     )
 

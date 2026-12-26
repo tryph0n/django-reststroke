@@ -2,6 +2,7 @@ import asyncio
 import itertools
 import json
 import os
+import random
 import socket
 import threading
 import time
@@ -155,7 +156,8 @@ class StubReststroke:
 
 PORTS_PER_WORKER = 400
 FIRST_WORKER_PORT = 10000
-_issued = itertools.count()
+_issued = itertools.count(random.randrange(PORTS_PER_WORKER))
+LAST_PORT_BELOW_SYSTEM_RANGE = 32767
 
 
 def bound_socket():
@@ -195,10 +197,18 @@ def worker_port():
     worker 0 in a serial run), below the range of the ports that the system gives
     to outgoing connections. Each call takes the next port of the range, so that
     two processes of one test get two ports; a port that something holds is
-    skipped, for example the port of another test session on the machine.
+    skipped, for example the port of another test session on the machine. The
+    sequence starts at a random place of the range, so that two sessions on one
+    machine do not walk the same ports in the same order.
     """
     worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
     first = FIRST_WORKER_PORT + worker * PORTS_PER_WORKER
+    if first + PORTS_PER_WORKER - 1 > LAST_PORT_BELOW_SYSTEM_RANGE:
+        raise RuntimeError(
+            f"the range of the worker gw{worker} starts at {first} and passes the "
+            f"port {LAST_PORT_BELOW_SYSTEM_RANGE}, where the ports of outgoing "
+            "connections begin: run fewer workers"
+        )
     for _ in range(PORTS_PER_WORKER):
         port = first + next(_issued) % PORTS_PER_WORKER
         if port_is_free(port):
