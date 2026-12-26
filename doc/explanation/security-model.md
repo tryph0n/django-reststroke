@@ -1,6 +1,6 @@
 # Security model
 
-This page lists what reststroke does not protect: read it before you use reststroke in a {term}`host` project. Each limit gives the risk, what reststroke does and what the host does, in one of these groups:
+This page lists what reststroke does not protect: read it before you use reststroke in a {term}`host` project. [How it works](how-it-works.md) gives what reststroke does, [the guarantees map](guarantees-map.md) maps it to the guidance, and the [security policy](../project/security.md) tells how to report a vulnerability. Each limit gives the risk, what reststroke does and what the host does, in one of these groups:
 
 | Group | What it covers |
 |---|---|
@@ -444,9 +444,7 @@ The gate fetches the keys at the first request after a start, for an unknown `ki
 
 ## Regulatory position
 
-reststroke is a component and makes no claim about a legal text. The host that builds an agent with it is the provider or the deployer in the sense of the AI Act.
-
-A chat that talks to people falls under [article 50](https://artificialintelligenceact.eu/article/50/)(1). A use listed in Annex III adds [article 14](https://artificialintelligenceact.eu/article/14/) and [article 26](https://artificialintelligenceact.eu/article/26/) from 2 December 2027 ([regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj)).
+reststroke is a component and makes no claim about a legal text: [the guarantees map](guarantees-map.md#regulatory-position) gives the dates and the articles.
 
 ## Sources
 

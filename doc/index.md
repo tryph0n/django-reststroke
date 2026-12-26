@@ -90,6 +90,7 @@ how-to/send-the-logs
 
 explanation/how-it-works
 explanation/security-model
+explanation/guarantees-map
 ```
 
 ```{toctree}
