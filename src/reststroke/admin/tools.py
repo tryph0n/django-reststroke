@@ -11,8 +11,13 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.admin.base import _KindFilter, _NamesHoldersAdmin, _ReadOnlyAdmin
-from reststroke.admin.shown import ShownNamesAdmin, shown_label
+from reststroke.admin.base import (
+    FreshPageAdmin,
+    _KindFilter,
+    _NamesHoldersAdmin,
+    _ReadOnlyAdmin,
+)
+from reststroke.admin.shown import shown_label
 from reststroke.models import (
     KindOfWork,
     Tool,
@@ -110,7 +115,7 @@ class _RaiseOnlyToolForm(ModelForm):
 
 
 @admin.register(Tool)
-class ToolAdmin(ShownNamesAdmin):
+class ToolAdmin(FreshPageAdmin):
     """Sets the mark "sends data out", the declaration and the kind of work.
 
     The model permissions are not enough: a person also needs the right to
@@ -127,7 +132,8 @@ class ToolAdmin(ShownNamesAdmin):
     mark while an "accept" rule is in force on the tool (``get_form()``). No
     tool is added or deleted here, and each change of the mark is recorded with
     its actor. No bulk action and no editable column: the form of the change
-    page is the only way to change the mark.
+    page is the only way to change the mark. A save from a page that is out of
+    date is refused (``FreshPageAdmin``).
     """
 
     shown_fields = (
