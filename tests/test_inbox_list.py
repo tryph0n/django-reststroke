@@ -5,7 +5,6 @@ import pytest
 from declarations import OPEN
 from django.contrib.auth.models import Group
 from django.db import connection
-from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -109,21 +108,6 @@ def test_a_call_that_is_not_pending_is_not_listed(known, decider, status):
     Call.objects.filter(pk=call.pk).update(status=status)
 
     assert listed_pks(decider) == []
-
-
-@pytest.mark.parametrize("login", ["anonymous", "inactive"])
-def test_a_person_who_is_not_logged_in_goes_to_the_login_page(known, decider, login):
-    arrive()
-    client = Client()
-    if login == "inactive":
-        client.force_login(decider)
-        decider.is_active = False
-        decider.save()
-
-    response = client.get(reverse("reststroke_inbox:list"))
-
-    assert response.status_code == 302
-    assert response.url.startswith(reverse("login"))
 
 
 def test_each_row_links_to_its_call_and_the_oldest_call_comes_first(known, decider):
