@@ -299,7 +299,7 @@
 
 .reststroke-inbox .reststroke-compare-side,
 .reststroke-admin .reststroke-compare-side {
-  flex: 1 1 24rem;
+  flex: 1 1 20rem;
   min-width: 0;
 }
 
@@ -370,7 +370,7 @@
 }
 
 .reststroke-inbox .reststroke-arguments th {
-  min-width: 10ch;
+  min-width: 15ch;
 }
 
 .reststroke-inbox .reststroke-breadcrumb {
