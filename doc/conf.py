@@ -120,7 +120,6 @@ class FrenchLabels(SphinxDirective):
                 found.add(text)
             elif message.id == label[:1].lower() + label[1:]:
                 found.add(text[:1].upper() + text[1:])
-        found.discard("")
         if len(found) != 1:
             reason = "has no French text" if not found else "has two French texts"
             raise self.error(f'French labels: "{line.strip()}" {reason} in the catalog')

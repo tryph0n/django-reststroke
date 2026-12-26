@@ -31,7 +31,7 @@ Open a call with its number. The {term}`decision page` shows the exact arguments
   - "Above the rights of the requester".
   - "Outside the tool list of the agent": the {term}`tool list of the agent <tool list of an agent>` does not hold this tool.
   - "Content emptied": an empty text or no argument does not mean that the agent sent none.
-- **Compare the request and the call**: the request and the call. On the left, the message of the requester, sent by the agent and "Not verified". On the right, the arguments, which are what the agent will send. The texts "what to check", tagged "Written by an administrator", come first when they are written, and say how to read the comparison.
+- **Compare the request and the call**: on the left, the message of the requester, sent by the agent and "Not verified". On the right, the arguments, which are what the agent will send. The texts "what to check", tagged "Written by an administrator", come first when they are written, and say how to read the comparison.
 - **Text of the agent**: the {term}`justification` and the {term}`evidence`, tagged "Written by the agent · not verified". The agent claims them; they can be false or empty.
 - **Earlier calls in this session**: the calls before this one in the same {term}`session`. The status of a forwarded call also says what the tool did ([step 4](#4-after-the-decision)).
 
@@ -80,7 +80,7 @@ When you open a call that no longer waits, the box shows its status. A call that
 
 An expired call shows only its status. A call refused at the arrival or before the forward shows its status and the reason, with no stamp, no person and no time. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
 
-The decision and the {term}`outcome` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Outcome of the call: ...", which says what the tool did. An accepted call refused before its forward shows "Refused". The stamp "Accepted" stays in each other case, because the call was accepted:
+The decision and the {term}`outcome` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Outcome of the call: ...", which says what the tool did. The stamp "Accepted" stays in each case, because the call was accepted:
 
 | Outcome | Meaning | What to do |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 ## 8. The other tabs
 
-- "Decided": the calls that you decided, with their status and outcome. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist.
+- "Decided": the calls that you decided, with their status and outcome. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist. An accepted call refused before its forward shows the status "Refused".
 - "History": the calls to each tool that you decide, and the {term}`rules in observation <rule in observation>` of the tools whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). If you also write the rules of a tool, you see its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
 - "Calls in my name": the calls that name you as the requester. If you did not ask for one, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call here: a person who may decide it can refuse it.
 - "Notifications": choose the events that send you a message and press "Save the choice". The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
@@ -147,6 +147,7 @@ proven by a sign-in
 Marked "sends data out"
 Outside the tool list of the agent
 Compare the request and the call
+what to check
 Text of the agent
 Earlier calls in this session
 Content emptied
@@ -185,5 +186,6 @@ Back to the call
 Decided
 History
 Notifications
+Save the choice
 Decision counts
 ```
