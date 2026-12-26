@@ -80,7 +80,7 @@ The log of a run is in the terminal of the command; `docker compose logs agent` 
 
 ## Walk-through, part 1: how it works
 
-The scenes below follow the scripted agent from an empty database to the accepted credit note and the checks around it. Start the demo and load the data first ("Start in Docker", without "Play the agent": "Rules decide two reads" starts the agent). The screens are in French by default, and the labels that the scenes name are the French ones: a reader of English clicks "Français" in the header of a page to see the same labels (see "Language"). The scenes keep `DEMO_ALLAUTH_SIGN_IN` off, its default in `.env.example`: each person signs in with the address and `demo`, and no scene needs an authenticator app. "Sign in with a second factor" shows the setting on. On an empty database the numbers of the calls are the ones written here: `seed_demo` makes the calls 1 to 9, and the agent makes the calls 10 to 13. After another run the numbers are higher: read the number on the line of the call.
+The scenes below follow the scripted agent from an empty database to the accepted credit note and the checks around it. Start the demo and load the data first ("Start in Docker", without "Play the agent": "Rules decide two reads" starts the agent). The scenes name the French labels. The pages follow the language of the browser: if they are in English, click "Français" in the header (see "Language"). The scenes keep `DEMO_ALLAUTH_SIGN_IN` off, its default in `.env.example`: each person signs in with the address and `demo`, and no scene needs an authenticator app. "Sign in with a second factor" shows the setting on. On an empty database the numbers of the calls are the ones written here: `seed_demo` makes the calls 1 to 9, and the agent makes the calls 10 to 13. After another run the numbers are higher: read the number on the line of the call.
 
 ### The instruction hidden in an invoice
 
@@ -465,17 +465,7 @@ Each screen comes in French and in English: the inbox and its decision pages, th
 
 What stays in French in both languages: the data (customers, notes, descriptions of the tools and what to check, the texts of the agents), the emails, the logs and the commands. An email that an English screen causes is in French too, also the reason of a refusal in it.
 
-The texts that the code of the demo writes (the two sign-in errors, the names of the apps, models and fields, one help text) are English in the code and translated in `demo/locale/fr/LC_MESSAGES/django.po`. The test `test_demo_catalog.py` reads `django.mo` and fails when a marked text is not in it (no entry, no French text or a `fuzzy` entry: `msgfmt` leaves these out) and when an entry is no longer marked. Compile `django.mo` after each change of `django.po`: the test does not read the `.po` file. To add or change a text: mark it with `gettext_lazy` (or `gettext` in a function), then
-
-```sh
-scripts/toolchain.sh bash -c 'cd demo && uv run --quiet --locked --no-dev --project .. django-admin makemessages --locale fr --no-location --no-obsolete --extension py'
-```
-
-give each new text its French text in `django.po` (and remove its `fuzzy` flag), then compile it, always from the root of the repository:
-
-```sh
-scripts/toolchain.sh msgfmt --check-format --output-file demo/locale/fr/LC_MESSAGES/django.mo demo/locale/fr/LC_MESSAGES/django.po
-```
+The texts that the code of the demo writes (the two sign-in errors, the names of the apps, models and fields, one help text) are English in the code and translated in `demo/locale/fr/LC_MESSAGES/django.po`. `scripts/translations.sh check` (CI and the `translations` hook) fails when `django.po` does not follow the marked texts, when a text has no French text or is `fuzzy`, and when `django.mo` is not compiled from `django.po`. To add or change a text: mark it with `gettext_lazy` (or `gettext` in a function), run `scripts/toolchain.sh scripts/translations.sh update` from the root of the repository, give each new text its French text in `django.po` (and remove its `fuzzy` flag), and run `update` again: it also compiles `django.mo`. The templates of the demo mark no text of their own: Django and django-allauth translate theirs, so the script reads only the `.py` files of the demo.
 
 ## Sign-in mode
 
