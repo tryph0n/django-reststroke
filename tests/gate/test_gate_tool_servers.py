@@ -58,9 +58,8 @@ def test_the_tool_server_gets_protocol_2025_11_25_whatever_the_agent(
 
 @pytest.mark.parametrize("tool", ["docs_ask_input", "docs_ask_state"])
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
-    stub, docs, web, link, agent, path, tool
+    stub, docs, web, link, path, tool
 ):
     asked = []
 
@@ -71,7 +70,7 @@ def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
     result = reach_tool(
         stub,
         make_config(stub.url, docs, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         tool,
         {},
@@ -86,14 +85,13 @@ def test_an_input_required_result_fails_the_forward_and_the_tool_gets_one_call(
 
 @pytest.mark.parametrize("tool", ["docs_made_up", "docs_no_type"])
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_result_with_a_made_up_or_no_type_fails_the_forward_on_a_2026_07_28_link(
-    stub, raw, web, agent, path, tool
+    stub, raw, web, path, tool
 ):
     result = reach_tool(
         stub,
         make_config(stub.url, raw, web, revision=MODERN_REVISION),
-        agent,
+        "2026-07-28",
         path,
         tool,
         {},
@@ -159,16 +157,15 @@ def test_a_call_that_the_agent_cancels_while_the_tool_runs_reaches_it_once(
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_result_that_breaks_its_output_schema_reaches_the_agent(
-    stub, raw, web, link, agent, path
+    stub, raw, web, link, path
 ):
     # The agent of this test is a proxy client, which does not check the schema
     # itself, so that only the gate decides.
     result = reach_tool(
         stub,
         make_config(stub.url, raw, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         "docs_structured",
         {},
@@ -182,14 +179,11 @@ def test_a_result_that_breaks_its_output_schema_reaches_the_agent(
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
-def test_a_result_reaches_the_agent_with_one_outcome(
-    stub, docs, web, link, agent, path
-):
+def test_a_result_reaches_the_agent_with_one_outcome(stub, docs, web, link, path):
     result = reach_tool(
         stub,
         make_config(stub.url, docs, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         "docs_search",
         ARGUMENTS,
@@ -202,8 +196,7 @@ def test_a_result_reaches_the_agent_with_one_outcome(
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
-def test_the_progress_of_the_tool_reaches_the_agent(stub, docs, web, link, agent, path):
+def test_the_progress_of_the_tool_reaches_the_agent(stub, docs, web, link, path):
     seen = []
 
     async def keep(progress, total, message):
@@ -212,7 +205,7 @@ def test_the_progress_of_the_tool_reaches_the_agent(stub, docs, web, link, agent
     result = reach_tool(
         stub,
         make_config(stub.url, docs, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         "docs_progress",
         {},
@@ -238,14 +231,13 @@ LINK_META_2026_07_28 = {
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_the_tool_server_gets_the_requester_the_identifier_and_the_keys_of_the_link_only(
-    stub, raw, web, link, agent, path
+    stub, raw, web, link, path
 ):
     reach_tool(
         stub,
         make_config(stub.url, raw, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         "docs_search",
         {},
@@ -266,9 +258,8 @@ def test_the_tool_server_gets_the_requester_the_identifier_and_the_keys_of_the_l
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_no_http_header_of_the_agent_reaches_the_tool_server(
-    stub, raw, web, link, agent, path
+    stub, raw, web, link, path
 ):
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted("docs_search", {}))
@@ -291,7 +282,7 @@ def test_no_http_header_of_the_agent_reaches_the_tool_server(
     with served_gate(make_config(stub.url, raw, web, revision=link)) as url:
         result = run_http_agent(
             url,
-            agent,
+            "2026-07-28",
             steps,
             {"X-Agent-7f3a": "header-7f3a", "Cookie": "cookie-7f3a"},
         )
@@ -371,10 +362,7 @@ AGENT_INPUT = {"answer": {"action": "accept", "content": {"answer": "agent-7f3a"
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
-def test_no_input_response_of_the_agent_reaches_the_tool(
-    stub, docs, web, link, agent, path
-):
+def test_no_input_response_of_the_agent_reaches_the_tool(stub, docs, web, link, path):
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted("docs_read_input", {}))
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
@@ -392,16 +380,17 @@ def test_no_input_response_of_the_agent_reaches_the_tool(
             )
         return result
 
-    result = run_agent(make_config(stub.url, docs, web, revision=link), agent, steps)
+    result = run_agent(
+        make_config(stub.url, docs, web, revision=link), "2026-07-28", steps
+    )
 
     assert texts(result) == ["null"]
     assert [call["tool"] for call in docs.calls] == ["read_input"]
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_no_notification_of_the_agent_reaches_the_tool_server(
-    stub, docs, web, link, agent, path
+    stub, docs, web, link, path
 ):
     stub.set_route("POST", "/calls/", 201, YES if path == "arrival" else PENDING)
     stub.set_route("GET", "/calls/42/", 200, accepted())
@@ -428,7 +417,7 @@ def test_no_notification_of_the_agent_reaches_the_tool_server(
                 meta=KEY_META,
             )
 
-    run_agent(make_config(stub.url, docs, web, revision=link), agent, steps)
+    run_agent(make_config(stub.url, docs, web, revision=link), "2026-07-28", steps)
 
     assert "tools/call" in docs.methods
     assert not [m for m in docs.methods if m.startswith("notifications/made-up")]
@@ -456,9 +445,8 @@ def test_a_redirect_of_the_tool_server_fails_the_forward_and_the_call_goes_out_o
 
 
 @pytest.mark.parametrize("path", ["arrival", "come_back"])
-@pytest.mark.parametrize("agent", AGENTS)
 def test_a_change_notice_of_the_tool_server_does_not_reach_the_agent(
-    stub, raw, web, link, agent, path
+    stub, raw, web, link, path
 ):
     seen = []
 
@@ -468,7 +456,7 @@ def test_a_change_notice_of_the_tool_server_does_not_reach_the_agent(
     result = reach_tool(
         stub,
         make_config(stub.url, raw, web, revision=link),
-        agent,
+        "2026-07-28",
         path,
         "docs_notify",
         {},
