@@ -215,3 +215,16 @@ def test_the_rule_list_filters_on_the_kind_of_the_waiting_text_and_offers_no_emp
 
     assert "kind of work waiting" in page
     assert "No kind" not in page
+
+
+def test_in_french_the_lines_of_the_delete_page_have_a_no_break_space_before_the_colon(
+    client, settings
+):
+    settings.LANGUAGE_CODE = "fr"
+    kind = KindOfWork.objects.create(name="Pay")
+    _held_by_tools(kind, 2)
+    client.force_login(superuser("boss"))
+
+    page = client.get(_delete_url("kindofwork", kind.pk)).content.decode()
+
+    assert "Outils\u00a0: 2" in page
