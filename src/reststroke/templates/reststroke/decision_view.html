@@ -30,7 +30,7 @@
   <li>
     <h2>{% translate "Compare the request and the call" %}</h2>
     {% if decision_view.tool_what_to_check or decision_view.kind_what_to_check %}
-    <table class="reststroke-decision reststroke-facts reststroke-what-to-check">
+    <table class="reststroke-decision reststroke-facts">
       <tbody>
         {% if decision_view.tool_what_to_check %}
         <tr><th>{% translate "what to check for the tool" %}</th><td><span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.tool_what_to_check|linebreaksbr }}</td></tr>
