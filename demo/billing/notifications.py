@@ -7,8 +7,9 @@ call expired at its deadline, and each other refusal), connected in
 call sends only to those who want the event
 (``reststroke.signals.persons_wanting()``). An email leaves the system, so each
 message holds only data of reststroke (the server, the tool, the deadline) and
-the link to the decision view of the call: no argument value and no text of the agent. The demo
-uses the console backend, so the email appears in the terminal of the server.
+the link to the decision view of the call: no argument value and no text of
+the agent. The demo uses the console backend, so the email appears in the
+terminal of the server.
 """
 
 from collections.abc import Iterator
@@ -21,6 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from reststroke.models import Call
+from reststroke.pages.reasons import reason_label
 from reststroke.rights import deciders_of
 from reststroke.signals import (
     EVENT_CALL_WAITING,
@@ -148,7 +150,7 @@ def tell_of_the_expiry(
     call = Call.objects.get(pk=call_id)
     local = timezone.localtime(call.deadline)
     text = (
-        f"Un appel à l’outil {server}/{tool} a été refusé : personne n’a décidé "
+        f"Un appel à l’outil {server}/{tool} a expiré : personne n’a décidé "
         f"avant le {local:%d/%m/%Y à %H:%M}.\n"
         f"Page de décision : {link}\n"
     )
@@ -172,16 +174,18 @@ def tell_of_the_refusal(
 
     The refusal at the deadline has its own receiver. A refusal with no call or
     no tool has no decider, so it sends none. The text holds the server, the
-    tool, the code and the link, and no argument value and no text of the agent.
+    tool, the reason as the pages show it (``reason_label()``, not the raw code)
+    and the link, and no argument value and no text of the agent.
     """
     if code == DEADLINE_PASSED:
         return
     link = settings.DEMO_SITE_URL + reverse("reststroke_inbox:decision", args=[call_id])
     text = (
-        f"Un appel à l’outil {server}/{tool} a été refusé (code : {code}).\n"
+        f"Un appel à l’outil {server}/{tool} a été refusé. Motif : "
+        f"{reason_label(code)}.\n"
         f"Page de décision : {link}\n"
     )
-    subject = f"L’appel à {server}/{tool} a été refusé ({code})"
+    subject = f"L’appel à {server}/{tool} a été refusé"
     for user in persons_wanting(deciders_of(call_id), refused_event(code)):
         send_mail(subject, text, None, [user.email])
 
