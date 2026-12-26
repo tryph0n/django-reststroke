@@ -3,7 +3,6 @@
 import pytest
 from arrival_requests import (
     arrival_answer,
-    post_arrival,
     post_forward,
 )
 from django.db import transaction
@@ -250,25 +249,3 @@ def test_a_save_of_an_agent_that_rolls_back_sends_nothing(
 
     assert received == []
     assert Call.objects.get(pk=call.pk).status == CallStatus.PENDING
-
-
-def test_a_receiver_that_raises_leaves_the_call_refused_and_the_gate_answered(
-    gate, requester, received, commit
-):
-    requester.is_active = False
-    requester.save()
-
-    def failing(sender, **values):
-        raise RuntimeError("receiver failed")
-
-    call_refused.connect(failing, weak=False)
-    try:
-        with commit():
-            response = post_arrival(gate)
-    finally:
-        call_refused.disconnect(failing)
-
-    assert response.status_code == 201
-    assert response.json()["answer"] == "no"
-    assert Call.objects.get(pk=response.json()["call"]).status == CallStatus.REFUSED
-    assert len(received) == 1

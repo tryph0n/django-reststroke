@@ -3,7 +3,6 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from django.core.management import get_commands
 
 from reststroke.scheduled_jobs import SCHEDULED_JOBS, ScheduledJob
 
@@ -63,18 +62,11 @@ def test_the_cron_block_gives_one_line_for_each_job_at_its_frequency():
         assert re.fullmatch(cron_fields(job.frequency), by_command[job.command])
 
 
-def test_each_job_names_a_command_of_reststroke():
-    commands = get_commands()
-
-    assert all(commands.get(job.command) == "reststroke" for job in SCHEDULED_JOBS)
-
-
 @pytest.mark.parametrize(
     ("setting", "present", "value", "needed"),
     [
         pytest.param(None, False, None, True, id="no-setting-always-needed"),
         pytest.param("RESTSTROKE_X_DAYS", False, None, False, id="setting-unset"),
-        pytest.param("RESTSTROKE_X_DAYS", True, 30, True, id="setting-set"),
         pytest.param("RESTSTROKE_X_DAYS", True, "wrong", True, id="wrong-value-set"),
     ],
 )

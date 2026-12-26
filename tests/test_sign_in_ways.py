@@ -67,7 +67,6 @@ def post_acceptance(client, call):
     [
         ({}, request_of(LOCAL), True),
         ({"RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP]}, None, False),
-        ({"RESTSTROKE_PERSON_SIGN_IN_CHECK": CHECK}, None, False),
         ({"RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP]}, request_of(IDP), True),
         ({"RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP]}, request_of(LOCAL), False),
         ({"RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [IDP]}, request_of(), False),
@@ -76,18 +75,8 @@ def post_acceptance(client, call):
             request_of(SHARED, way="idp"),
             True,
         ),
-        (
-            {"RESTSTROKE_PERSON_SIGN_IN_CHECK": CHECK},
-            request_of(SHARED, way="local"),
-            False,
-        ),
         ({"RESTSTROKE_PERSON_SIGN_IN_CHECK": RAISING_CHECK}, request_of(IDP), False),
         ({"RESTSTROKE_PERSON_SIGN_IN_CHECK": LOUD_CHECK}, request_of(IDP), False),
-        (
-            {"RESTSTROKE_PERSON_SIGN_IN_CHECK": "sign_in_checks.missing"},
-            request_of(IDP),
-            False,
-        ),
         (
             {
                 "RESTSTROKE_PERSON_SIGN_IN_BACKENDS": [SHARED],

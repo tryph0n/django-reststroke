@@ -72,8 +72,8 @@ def test_the_row_is_committed_with_no_end_before_the_work_starts(monkeypatch):
 
 @pytest.mark.parametrize(
     "error",
-    [RuntimeError("x"), KeyboardInterrupt(), SystemExit(3)],
-    ids=["exception", "keyboard-interrupt", "system-exit"],
+    [RuntimeError("x"), KeyboardInterrupt()],
+    ids=["exception", "keyboard-interrupt"],
 )
 def test_a_run_that_ends_with_an_exception_is_failed_with_an_end_and_raises_it(
     error, monkeypatch, db

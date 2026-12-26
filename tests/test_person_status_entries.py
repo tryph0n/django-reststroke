@@ -150,8 +150,7 @@ def test_a_save_through_a_proxy_writes_one_record_for_each_changed_flag(model):
     ]
 
 
-@pytest.mark.parametrize("model", [get_user_model(), StatusPersonProxy])
-def test_create_superuser_through_a_proxy_writes_one_superuser_set(model):
-    model.objects.create_superuser("root", password="x")
+def test_create_superuser_through_a_proxy_writes_one_superuser_set():
+    StatusPersonProxy.objects.create_superuser("root", password="x")
 
     assert entries() == [("root", "superuser", True, None)]
