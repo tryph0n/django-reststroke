@@ -72,12 +72,11 @@ class FrenchLabels(SphinxDirective):
 
     Each line of the content is a label as the catalog has it, or the same with
     its first letter in capital (Django shows a field name in capital). When
-    the catalog has two
-    French texts for a label, a line ``label :: context`` picks one by its
-    context or by the msgid that it names (a field name has a lower-case
-    msgid). A variable shows as "...". The
-    directive fails, and names the label, when the catalog holds no French text
-    for it, or two and the line does not pick one.
+    the catalog has two French texts for a label, a line ``label :: context``
+    picks one by its context or by the msgid that it names (a field name has a
+    lower-case msgid). A variable shows as "...". The directive fails, and
+    names the line, when the catalog holds no French text for it, or two and
+    the line does not pick one.
     """
 
     has_content = True
@@ -116,11 +115,7 @@ class FrenchLabels(SphinxDirective):
         for message in french_catalog():
             if pick and pick not in (message.context, message.id):
                 continue
-            text = (
-                message.string[0]
-                if isinstance(message.string, tuple)
-                else message.string
-            )
+            text = message.string
             if message.id == label:
                 found.add(text)
             elif message.id == label[:1].lower() + label[1:]:
@@ -128,7 +123,7 @@ class FrenchLabels(SphinxDirective):
         found.discard("")
         if len(found) != 1:
             reason = "has no French text" if not found else "has two French texts"
-            raise self.error(f'French labels: "{label}" {reason} in the catalog')
+            raise self.error(f'French labels: "{line.strip()}" {reason} in the catalog')
         return (
             VARIABLE.sub("...", label),
             VARIABLE.sub("...", found.pop()),
