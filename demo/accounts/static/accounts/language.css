@@ -1,0 +1,25 @@
+/* The language control in the header of the admin: a button that looks like
+   the links of the user tools. */
+.demo-language {
+  display: inline;
+  margin-inline-start: 1.5rem;
+}
+
+.demo-language-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: var(--header-link-color);
+  font: inherit;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04rem;
+  text-transform: uppercase;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.demo-language-button:hover,
+.demo-language-button:focus-visible {
+  color: var(--header-color);
+}
