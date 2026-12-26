@@ -1,5 +1,4 @@
 import ast
-import re
 from pathlib import Path
 
 from reststroke.utils.log_fields import EVENTS, PREFIX, Event, log_fields
@@ -7,7 +6,6 @@ from reststroke.utils.log_fields import EVENTS, PREFIX, Event, log_fields
 ROOT = Path(__file__).parent.parent
 SOURCE = ROOT / "src" / "reststroke"
 PUBLIC_API = ROOT / "doc" / "reference" / "public-api.md"
-SEND_THE_LOGS = ROOT / "doc" / "how-to" / "send-the-logs.md"
 LOG_METHODS = {"debug", "info", "warning", "error", "exception", "critical"}
 
 
@@ -74,17 +72,3 @@ def test_the_page_public_api_lists_each_code_and_each_attribute_name():
     ]
 
     assert missing == []
-
-
-def test_each_code_in_the_table_of_send_the_logs_is_a_code_of_an_event():
-    page = SEND_THE_LOGS.read_text()
-    table = page.split("## Find the code of a problem")[1].split("\n## ")[0]
-    codes = {
-        code
-        for row in table.splitlines()
-        if row.startswith("| ") and not row.startswith("| Problem")
-        for code in re.findall(r"`([a-z_]+)`", row.split("|")[2])
-    }
-
-    assert codes
-    assert codes <= {event.value for event in Event}

@@ -1,6 +1,6 @@
 # Send the logs
 
-This page says where the lines of reststroke are with no setup, and how to give each line its date, level and event code. It then goes from a problem to its code. reststroke ships no log handler, collector or exporter: the {term}`host` chooses its tool.
+This page says where the lines of reststroke are with no setup, and how to give each line its date, level and event code. It then goes from a problem to its code. reststroke ships no log handler, collector or exporter: the {term}`host` chooses its tool. In an incident, go to [Find the code of a problem](#find-the-code-of-a-problem) or [Follow one call](#follow-one-call).
 
 ## Where the lines are with no setup
 
@@ -134,7 +134,7 @@ The `atexit` stop sends the lines only when the process ends through Python. An 
 
 Each line of reststroke and of the gate gives the code of its kind of event in the attribute `reststroke_event` of its log record. The format of steps 1 and 2 prints it, with a default for the lines of Django, uvicorn and FastMCP, which carry no code. For a format of your own, add `%(reststroke_event)s` and the key `defaults`, as in the example.
 
-A log tool that reads JSON needs every attribute (`reststroke_call_id`, `reststroke_stable_id`, `reststroke_http_status`, and the others of [Public API](../reference/public-api.md#log-record-fields)). This formatter uses the standard library only. Save it as `jsonlog.py` in the folder of the project and of the gate config, which Python finds first:
+A log tool that reads JSON needs every attribute (`reststroke_call_id`, `reststroke_stable_id`, `reststroke_http_status`, and the others of [Public API](../reference/public-api.md#log-record-fields)). This formatter uses the standard library only. Save it as `jsonlog.py` in the folder of `manage.py`, and in the folder where you start the gate:
 
 ```python
 import json
@@ -156,10 +156,10 @@ class JsonFormatter(logging.Formatter):
                 line[name] = value
         if record.exc_info:
             line["traceback"] = self.formatException(record.exc_info)
-        return json.dumps(line)
+        return json.dumps(line, default=str)
 ```
 
-Name it in place of the format: `"formatters": {"json": {"()": "jsonlog.JsonFormatter"}}` in `LOGGING`, and `[logging.formatters.json]` with `"()" = "jsonlog.JsonFormatter"` in the gate. Set the `formatter` of the handler to `json`. The formatter leaves out the other attributes, because `django.request` adds the request object, which JSON cannot hold.
+Name it in place of the format: `"formatters": {"json": {"()": "jsonlog.JsonFormatter"}}` in `LOGGING`, and `[logging.formatters.json]` with `"()" = "jsonlog.JsonFormatter"` in the gate. Set the `formatter` of the handler to `json`. The formatter leaves out the other attributes, because `django.request` adds the request object, which JSON cannot hold. An app server such as uvicorn keeps its own format for its own lines.
 
 ## Find the code of a problem
 
@@ -168,9 +168,9 @@ The text of a line can change in a release; its code stays. Search the output fo
 | Problem | Codes, for example | What to do |
 | --- | --- | --- |
 | The agent gets 401 | `key_missing`, `key_refused`, `agent_check_no_agent`; in sign-in mode `keys_fetch_failed` | [Make the key of the agent](gate-and-agent.md#6-make-the-key-of-the-agent); for the keys, [How the gate trusts a private authority](sign-in-production.md#how-the-gate-trusts-a-private-authority) |
-| The agent gets 503 | `key_no_answer`, `no_usable_answer` | [Django is down](operator-tasks.md#django-is-down) |
+| The agent gets 503 | `key_no_answer`, `no_usable_answer` | [Django is down](operator-tasks.md#django-is-down); if it runs, [Check that the gate works](gate-and-agent.md#check-that-it-works) |
 | The calls of a tool do not arrive | `tool_list_failed`, `tool_server_closed` | [Check that the gate works](gate-and-agent.md#check-that-it-works) |
-| An accepted call did not run, or has no outcome | `call_changed`, `forward_failed`, `outcome_not_stored` | [A changed call stays accepted](../explanation/security-model.md#a-changed-call-stays-accepted); [A crash while a call is forwarded](operator-tasks.md#a-crash-while-a-call-is-forwarded) |
+| An accepted call did not run, or has no outcome | `call_changed`, `forward_failed`, `outcome_not_stored` | `forward_failed`: start the tool server again, and check in the tool if the call ran before a new call; [A changed call stays accepted](../explanation/security-model.md#a-changed-call-stays-accepted); [A crash while a call is forwarded](operator-tasks.md#a-crash-while-a-call-is-forwarded) |
 | No reminder comes | `reminder_pass_failed` | [`expire_calls`](scheduled-jobs.md#expire_calls) |
 
 An alert uses the codes, not the level: FastMCP writes an ERROR `Error calling tool` for each call that starts to wait.
@@ -184,6 +184,8 @@ Take the number of the call in the inbox, here 3. Each command runs where the lo
    ```sh
    grep -hw 'call=3' app.log gate.log
    ```
+
+   In JSON lines, search `"reststroke_call_id": "3"`.
 
 2. The lines of the tool server, by the {term}`stable identifier` of the call. The tool gets it in the `_meta` key `io.github.tryph0n.reststroke/stable_id`; read it in the project:
 
