@@ -1,7 +1,7 @@
 import pytest
 from gate_helpers import DOCS_KEY, WEB_KEY
 from gate_process import running_gate
-from gate_servers import FakeToolServer, RawToolServer, StubReststroke
+from gate_servers import FakeToolServer, RawToolServer, ServerGroup, StubReststroke
 
 from reststroke.gate.revisions import ACCEPTED_REVISIONS
 
@@ -15,15 +15,21 @@ def stub():
 
 
 @pytest.fixture
-def docs():
-    with FakeToolServer("docs", DOCS_KEY) as server:
-        yield server
+def tool_servers():
+    """Stop the tool servers of a test together, after the fixtures that use them."""
+    group = ServerGroup()
+    yield group
+    group.stop_all()
 
 
 @pytest.fixture
-def web():
-    with FakeToolServer("web", WEB_KEY) as server:
-        yield server
+def docs(tool_servers):
+    return tool_servers.start(FakeToolServer("docs", DOCS_KEY))
+
+
+@pytest.fixture
+def web(tool_servers):
+    return tool_servers.start(FakeToolServer("web", WEB_KEY))
 
 
 @pytest.fixture

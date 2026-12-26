@@ -2,10 +2,11 @@ import secrets
 import threading
 import time
 from contextlib import contextmanager
+from functools import partial
 
 import uvicorn
 from demo_gate_keys import GATE_KEY, HANDLE_SECRET
-from demo_gate_process import closed_port
+from demo_gate_process import bound_socket
 from demo_tools.server import build_server
 from django.core.management import call_command
 from django.db import connection
@@ -22,11 +23,14 @@ class HttpServer:
     """An ASGI app over HTTP on 127.0.0.1 in a thread; its MCP URL is ``url``."""
 
     def __init__(self, app):
-        port = closed_port()
+        self.socket = bound_socket()
+        port = self.socket.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}/mcp"
         config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
         self.server = uvicorn.Server(config)
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread = threading.Thread(
+            target=partial(self.server.run, sockets=[self.socket]), daemon=True
+        )
 
     def __enter__(self):
         self.thread.start()

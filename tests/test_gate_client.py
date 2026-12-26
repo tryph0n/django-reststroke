@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pytest
 from gate_helpers import logged_fields
 from gate_keys import HANDLE_SECRET
-from gate_servers import StubReststroke, closed_port
+from gate_servers import StubReststroke
 
 import reststroke.gate
 from reststroke.gate.client import Answer, ask_answer, ask_forward, send_call
@@ -135,7 +135,9 @@ def test_a_late_answer_is_a_refusal(stub):
     assert time.monotonic() - start < 1.5
 
 
-def test_a_stopped_reststroke_is_a_refusal_that_names_the_class_of_the_error(caplog):
+def test_a_stopped_reststroke_is_a_refusal_that_names_the_class_of_the_error(
+    caplog, closed_port
+):
     config = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/")
     assert asyncio.run(send_call(config, BODY)) == REFUSAL
     [fields] = logged_fields(caplog, "no_usable_answer")

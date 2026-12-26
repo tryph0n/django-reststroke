@@ -6,9 +6,10 @@ of the demo gate, and the tool servers and the stub of reststroke come from
 
 The autouse fixture ``_agents_act_for_everyone`` of ``tests/conftest.py`` is
 copied: the demo tests that make an agent or a requester by hand rely on it.
-The other autouse fixture, ``_fast_password_hasher``, is left out: it only
-speeds up the hashing of test passwords, and no demo test checks a hash, so its
-absence changes no result. The fixtures ``admin_user`` and ``world`` are left
+The autouse fixture ``_fast_password_hasher`` of ``tests/conftest.py`` is
+copied too, with one change: the fast hasher goes first and the hashers of the
+demo settings stay after it, so a hash made with a default hasher of the demo
+settings still verifies. The fixtures ``admin_user`` and ``world`` are left
 out: the demo tests use the default ``admin_user`` of pytest-django, and none
 uses ``world``.
 """
@@ -20,6 +21,7 @@ from demo_gate_process import (
     WEB_KEY,
     FakeToolServer,
     StubReststroke,
+    bound_socket,
     running_gate,
 )
 
@@ -28,6 +30,24 @@ from demo_gate_process import (
 def gate():
     """A client of the routes of reststroke, with the key of the demo gate."""
     return gate_client(enforce_csrf_checks=True)
+
+
+@pytest.fixture
+def closed_port():
+    """Give a function that returns a local port that nothing listens on.
+
+    A socket of the test holds each port, bound and not listening, until the
+    test ends: no other process can take it, and a connection is refused.
+    """
+    held = []
+
+    def take():
+        held.append(bound_socket())
+        return held[-1].getsockname()[1]
+
+    yield take
+    for sock in held:
+        sock.close()
 
 
 @pytest.fixture
@@ -54,6 +74,20 @@ def web():
 def gate_url(stub, docs, web, tmp_path):
     with running_gate(tmp_path, stub.url, docs, web) as url:
         yield url
+
+
+@pytest.fixture(autouse=True)
+def _fast_password_hasher(settings):
+    """Hash test passwords with MD5 first, not with the slow default hasher.
+
+    The hashers of the demo settings stay after it, so a hash that one of them
+    made still verifies. The ``settings`` fixture undoes the change after each
+    test.
+    """
+    settings.PASSWORD_HASHERS = [
+        "django.contrib.auth.hashers.MD5PasswordHasher",
+        *settings.PASSWORD_HASHERS,
+    ]
 
 
 @pytest.fixture(autouse=True)

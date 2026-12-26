@@ -3,6 +3,7 @@ from audit_purge_rows import world  # noqa: F401
 from clocks import paris
 from django.utils import timezone
 from gate_keys import gate_client
+from gate_servers import bound_socket
 from tools import superuser
 
 
@@ -14,6 +15,24 @@ def admin_user(db):
     the user manager, and keeps its name, email and password.
     """
     return superuser("admin", email="admin@example.com", password="password")
+
+
+@pytest.fixture
+def closed_port():
+    """Give a function that returns a local port that nothing listens on.
+
+    A socket of the test holds each port, bound and not listening, until the
+    test ends: no other process can take it, and a connection is refused.
+    """
+    held = []
+
+    def take():
+        held.append(bound_socket())
+        return held[-1].getsockname()[1]
+
+    yield take
+    for sock in held:
+        sock.close()
 
 
 @pytest.fixture

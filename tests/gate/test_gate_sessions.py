@@ -24,7 +24,7 @@ from gate_helpers import (
     tool_calls,
 )
 from gate_keys import GATE_KEY
-from gate_servers import FakeToolServer, closed_port
+from gate_servers import FakeToolServer
 from requesters import make_requester
 from rules import rule_in_force
 from tools import reviewed_tool
@@ -190,7 +190,7 @@ REPORT_ENDS = {
 
 @pytest.mark.parametrize("case", REPORT_ENDS)
 def test_a_report_not_stored_refuses_the_call_and_a_refusal_sends_a_notice(
-    stub, docs, web, case
+    stub, docs, web, case, closed_port
 ):
     status, body, delay, code = REPORT_ENDS[case]
     only_docs = lambda sent: status if sent["server"] == "docs" else 200

@@ -1,7 +1,6 @@
 import socket
 
 from demo_checks.isolation import main
-from demo_gate_process import closed_port
 
 
 def run(*args):
@@ -15,7 +14,7 @@ def listening():
     return sock, f"127.0.0.1:{sock.getsockname()[1]}"
 
 
-def test_reach_and_no_reach_follow_the_port(capsys):
+def test_reach_and_no_reach_follow_the_port(capsys, closed_port):
     sock, open_address = listening()
     with sock:
         shut = f"127.0.0.1:{closed_port()}"

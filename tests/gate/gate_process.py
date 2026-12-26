@@ -6,7 +6,7 @@ from contextlib import contextmanager
 
 from gate_helpers import DOCS_KEY, WEB_KEY
 from gate_keys import GATE_KEY, HANDLE_SECRET_FILE
-from gate_servers import closed_port
+from gate_servers import require_free_port, worker_port
 
 
 @contextmanager
@@ -24,6 +24,10 @@ def running_gate(
 ):
     """Run the gate as a process; yield its URL; stop the process at the end.
 
+    Without ``port``, it takes a free port of the range of the pytest-xdist worker.
+    With ``port``, it raises ``RuntimeError`` that names the port when something
+    holds it before the start. It also raises when the process stops at the start.
+
     The config and the log of the process are ``<name>.toml`` and ``<name>.log``
     in ``folder``. Two processes of one test use two names and may share
     ``secret_file``. With ``port``, the process listens there, so that a second
@@ -34,7 +38,10 @@ def running_gate(
     kills the process (SIGKILL) and does not let it stop by itself, as a crash
     of the host does.
     """
-    port = port or closed_port()
+    if port is None:
+        port = worker_port()
+    else:
+        require_free_port(port)
     (folder / "docs_key").write_text(DOCS_KEY + "\n")
     (folder / "web_key").write_text(WEB_KEY + "\n")
     (folder / "gate_key").write_text(GATE_KEY + "\n")
@@ -69,6 +76,11 @@ def running_gate(
                     if sock.connect_ex(("127.0.0.1", port)) == 0:
                         break
                 time.sleep(0.1)
+            if process.poll() is not None:
+                raise RuntimeError(
+                    f"the gate process stopped at the start on port {port}, "
+                    f"see {name}.log"
+                )
             yield f"http://127.0.0.1:{port}/mcp"
         finally:
             if crash:
