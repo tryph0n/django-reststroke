@@ -5,12 +5,15 @@ from collections.abc import Sequence
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 
 from reststroke.models import Call, Rule, RuleText, Tool, WaitingRuleText
 from reststroke.right_entries import acting_as
 from reststroke.rights import can_write_rules, decision_refusal
+from reststroke.rules.evaluation import accept_is_overridden
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.rules.new_rule import save_new_rule
+from reststroke.utils.days import day_of
 
 
 def offers_personal_rule(
@@ -23,7 +26,11 @@ def offers_personal_rule(
     (``decision_refusal()`` gives None), and the tool must not be marked "sends
     data out", which no "accept" rule may cover. The call must need one approval
     (``requirements_now()``): a rule is not a person, so an "accept" rule passes
-    no call for which the tool or an "ask" rule asks for several.
+    no call for which the tool or an "ask" rule asks for several. No rule that
+    wins over "accept" decides the call today (``accept_is_overridden()``: a
+    "refuse" rule, a rule that fails, an "ask" rule that matches), because the
+    personal rule would not pass the next calls like it. The daily budget, the
+    review of the tool and the right of the agent do not count: they clear.
     The database is read at each call: no cache.
 
     Args:
@@ -40,6 +47,9 @@ def offers_personal_rule(
     return (
         decision_refusal(person, call, rules) is None
         and requirements_now(call, rules).approvals == 1
+        and not accept_is_overridden(
+            rules, call.arguments or {}, day_of(timezone.now())
+        )
     )
 
 

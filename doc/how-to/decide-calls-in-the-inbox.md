@@ -144,7 +144,8 @@ When you accept a call of your own, the accept form can offer the box "Do not as
 - the call is within your rights: it did not arrive above them;
 - the tool does not reserve the decision of your own calls to a right that you lack ({py:class}`~reststroke.models.OwnCallRight`, see [Give the rights](add-a-tool.md#6-give-the-rights));
 - the tool is not marked {term}`"sends data out"`;
-- the call needs one approval, from its tool and from its rules.
+- the call needs one approval, from its tool and from its rules;
+- no "refuse" rule, no rule that fails and no "ask" rule decides this call today, because they win over "accept" and your later calls like it would wait all the same. An "ask" rule with a condition hides the box only on the calls that it matches. A rule in observation or outside its dates decides nothing and does not count. The box stays on a call that waits only for the daily budget of an "accept" rule, for the review of its tool or for the right of its agent, because those clear.
 
 The box is never ticked in advance. The rule acts only after a second person activates it ({term}`two-person activation`): until then, your calls wait.
 
