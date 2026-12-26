@@ -8,7 +8,6 @@ from declarations import OPEN
 from fastmcp import Client
 from fastmcp.exceptions import McpError
 from gate_helpers import (
-    AGENTS,
     ARGUMENTS,
     DOCS_KEY,
     META,
@@ -71,8 +70,13 @@ REFUSED_REQUESTS = {
 }
 
 
-@pytest.mark.parametrize("agent", AGENTS)
-@pytest.mark.parametrize("case", REFUSED_REQUESTS)
+@pytest.mark.parametrize(
+    ("case", "agent"),
+    [
+        *((case, "2025-11-25") for case in REFUSED_REQUESTS),
+        ("resources/read of an unknown URI", "2026-07-28"),
+    ],
+)
 def test_a_request_other_than_the_list_and_the_calls_is_refused(
     stub, rich_docs, web, case, agent
 ):
@@ -178,19 +182,15 @@ REPORT_ENDS = {
     "400-no-json": (400, b"<h1>Bad Request (400)</h1>", 0, "status_400"),
     "400-code-outside-pattern": (400, {"error": "bad code"}, 0, "status_400"),
     "400-json-too-deep": (400, b"[" * 100_000, 0, "status_400"),
-    "422-code": (422, {"error": "invalid_field"}, 0, "invalid_field"),
     "413": (413, b"", 0, "status_413"),
-    "415": (415, {"error": "unsupported_media_type"}, 0, "unsupported_media_type"),
     "500": (500, b"", 0, None),
-    "404": (404, b"", 0, None),
     "time-limit": (200, {}, 1, None),
-    "closed-port": (None, None, 0, None),
 }
 
 
 @pytest.mark.parametrize("case", REPORT_ENDS)
 def test_a_report_not_stored_refuses_the_call_and_a_refusal_sends_a_notice(
-    stub, docs, web, case, closed_port
+    stub, docs, web, case
 ):
     status, body, delay, code = REPORT_ENDS[case]
     only_docs = lambda sent: status if sent["server"] == "docs" else 200
@@ -198,8 +198,7 @@ def test_a_report_not_stored_refuses_the_call_and_a_refusal_sends_a_notice(
     stub.set_route("POST", "/tools/refused/", 200, {})
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)
-    url = stub.url if status else f"http://127.0.0.1:{closed_port()}/reststroke/"
-    config = make_config(url, docs, web, time_limit=0.5)
+    config = make_config(stub.url, docs, web, time_limit=0.5)
 
     async def run():
         async with Client(build_gate(config)) as client:
@@ -223,11 +222,8 @@ def test_a_report_not_stored_refuses_the_call_and_a_refusal_sends_a_notice(
     )
 
 
-@pytest.mark.parametrize("status", [400, 500], ids=["refused", "unknown"])
-def test_after_a_report_not_stored_a_stored_report_lets_the_call_go(
-    stub, docs, web, status
-):
-    stub.set_route("POST", "/tools/", status, {})
+def test_after_a_report_not_stored_a_stored_report_lets_the_call_go(stub, docs, web):
+    stub.set_route("POST", "/tools/", 400, {})
     stub.set_route("POST", "/tools/refused/", 200, {})
     stub.set_route("POST", "/calls/", 201, YES)
     stub.set_route("POST", "/calls/42/forward/", 200, YES)

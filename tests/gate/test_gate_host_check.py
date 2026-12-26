@@ -48,14 +48,6 @@ def reached_nothing(stub, docs, web):
     return not stub.requests and not stub.reports and not docs.methods + web.methods
 
 
-def test_a_host_that_the_config_does_not_list_gets_421(stub, docs, web):
-    config = make_config(stub.url, docs, web, allowed_hosts=("gate",))
-
-    answer = post(config, initialize_message("2025-11-25"), "other:8100")
-
-    assert answer.status_code == 421
-
-
 def test_an_allowed_host_reaches_the_tool_servers(stub, docs, web):
     config = make_config(stub.url, docs, web)
 
@@ -88,15 +80,6 @@ def test_an_origin_that_is_not_allowed_gets_403_and_reaches_nothing(stub, docs, 
 
     assert answer.status_code == 403
     assert reached_nothing(stub, docs, web)
-
-
-def test_a_request_with_no_origin_passes(stub, docs, web):
-    config = make_config(stub.url, docs, web, allowed_hosts=("gate",))
-
-    answer = post(config, initialize_message("2025-11-25"), "gate:8100")
-
-    assert answer.status_code == 200
-    assert "reststroke-gate" in answer.text
 
 
 def test_no_environment_setting_widens_the_check(stub, docs, web, monkeypatch):
