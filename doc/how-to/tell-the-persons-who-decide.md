@@ -74,7 +74,7 @@ A receiver of {py:data}`~reststroke.signals.call_refused` can tell the persons w
 
 ## 3. Keep the persons who want the event
 
-Each person chooses the events that send them a message, their {term}`notification choice`: "every event", or a list of events, which can be empty. The events are a call that starts to wait, the reminder, and each refusal code that {py:data}`~reststroke.signals.call_refused` can give. A person who stored no choice wants those of {py:data}`~reststroke.signals.DEFAULT_EVENTS`.
+Each person chooses the events for which they want a message, their {term}`notification choice`: "every event", or a list of events, which can be empty. The events are a call that starts to wait, the reminder, and each refusal code that {py:data}`~reststroke.signals.call_refused` can give. A person who stored no choice wants those of {py:data}`~reststroke.signals.DEFAULT_EVENTS`.
 
 Before the receiver sends, it passes the persons and the event to {py:func}`~reststroke.signals.persons_wanting`, and sends only to those that it gives. A receiver that does not ask it sends to each person, whatever their choice.
 
