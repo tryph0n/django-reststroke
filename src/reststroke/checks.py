@@ -42,8 +42,8 @@ def check_installation(**kwargs: Any) -> list[CheckMessage]:
                 "USE_TZ is False.",
                 hint=(
                     "reststroke needs timezone-aware datetimes: with naive ones "
-                    "the arrival of a call raises ValueError and the agent gets "
-                    "an HTTP 500. Set USE_TZ = True."
+                    "the arrival of a call raises ValueError, the gate gets an "
+                    "HTTP 500 and the agent gets no_answer. Set USE_TZ = True."
                 ),
                 id="reststroke.W002",
             )
