@@ -1,6 +1,6 @@
 /* The language control in the header of the admin. It is the first of the user
-   links, and the button takes the look of the log out button
-   (#logout-form button in admin/base.css). */
+   links (on the login page, next to the title), and the button takes the look
+   of the log out button (#logout-form button in admin/base.css). */
 .demo-language {
   display: inline;
 }

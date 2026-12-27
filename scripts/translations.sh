@@ -5,16 +5,17 @@
 #   scripts/toolchain.sh scripts/translations.sh update
 #   scripts/toolchain.sh scripts/translations.sh check
 #
-# update: writes the marked texts of src/reststroke/ into django.po, then
-# compiles django.mo from it. Then give each new or changed text its French
-# text (msgstr) in django.po, remove its "fuzzy" flag, and run update again.
-# django.mo is in git, so that each build ships it with no compile step.
+# update: writes the marked texts of src/reststroke/ and of demo/, each into
+# its django.po, then compiles django.mo from it. Then give each new or changed
+# text its French text (msgstr) in django.po, remove its "fuzzy" flag, and run
+# update again. django.mo is in git, so that each build ships it with no compile
+# step.
 #
-# check, before the commit and in the CI: django.po follows the marked texts,
-# each text has a French text, and the wheel contains the django.mo compiled
-# from django.po. It compares the texts and their translations, not the file
-# layout, so that most differences between gettext versions do not change its
-# result.
+# check, before the commit and in the CI: each django.po follows the marked
+# texts, each text has a French text, and the django.mo of the wheel and the
+# one of the demo are compiled from their django.po. It compares the texts and
+# their translations, not the file layout, so that most differences between
+# gettext versions do not change its result.
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -64,24 +65,24 @@ check_po() {
   new_po="$work/$name/locale/fr/LC_MESSAGES/django.po"
   if [ ! -f "$work/$name/locale/django.pot" ] &&
     [ -n "$(entries "$catalog/django.po" | without_header)" ]; then
-    echo "The code has no marked text, but django.po has texts: remove them from django.po by hand (update does not), then run update." >&2
+    echo "The code has no marked text, but $catalog/django.po has texts: remove them from it by hand (update does not), then run update." >&2
     status=1
   fi
   if ! diff -u --label "$catalog/django.po" --label "from the marked texts" \
     <(entries "$catalog/django.po") <(entries "$new_po") >&2; then
-    echo "django.po does not follow the marked texts of the code." >&2
+    echo "$catalog/django.po does not follow the marked texts of the code." >&2
     status=1
   fi
   missing="$(untranslated "$new_po")"
   if [ -n "$missing" ]; then
     printf '%s\n\n' "$missing" >&2
-    echo "These texts have no French text." >&2
+    echo "These texts of $catalog/django.po have no French text." >&2
     status=1
   fi
   fuzzy="$(msgattrib --only-fuzzy "$new_po")"
   if [ -n "$fuzzy" ]; then
     without_header <<<"$fuzzy" >&2
-    echo "These French texts are fuzzy: check each one, then remove its fuzzy flag." >&2
+    echo "These French texts of $catalog/django.po are fuzzy: check each one, then remove its fuzzy flag." >&2
     status=1
   fi
 }
@@ -105,7 +106,7 @@ case "${1:-}" in
     # Each failure, an unexpected one (set -e) too, ends with the hint.
     trap 'if [ "$?" -ne 0 ]; then
         echo "To update the catalog: scripts/toolchain.sh scripts/translations.sh update" >&2
-        echo "Then give each new text its French text in $catalog/django.po, and run update again." >&2
+        echo "Then give each new text its French text in the django.po named above, and run update again." >&2
       fi
       rm -rf -- "$work"' EXIT
     check_po src/reststroke "$catalog"
@@ -132,7 +133,7 @@ case "${1:-}" in
     msgfmt --check-format --output-file "$work/demo.mo" "$demo_catalog/django.po"
     if ! diff -u --label "compiled from the demo django.po" --label "the demo django.mo" \
       <(msgunfmt "$work/demo.mo") <(msgunfmt "$demo_catalog/django.mo") >&2; then
-      echo "The demo django.mo is not compiled from its django.po." >&2
+      echo "$demo_catalog/django.mo is not compiled from its django.po." >&2
       status=1
     fi
     exit "$status"

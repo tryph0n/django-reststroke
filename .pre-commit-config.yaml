@@ -114,7 +114,7 @@ repos:
           exec scripts/toolchain.sh scripts/translations.sh check'
         language: system
         pass_filenames: false
-        files: ^(src/.*\.(py|html|txt|po|mo)$|scripts/(toolchain|translations)\.sh$|docker/toolchain/|\.github/uv-version\.txt$|\.python-version$|pyproject\.toml$|uv\.lock$|\.pre-commit-config\.yaml$)
+        files: ^(src/.*\.(py|html|txt|po|mo)$|demo/.*\.(py|po|mo)$|scripts/(toolchain|translations)\.sh$|docker/toolchain/|\.github/uv-version\.txt$|\.python-version$|pyproject\.toml$|uv\.lock$|\.pre-commit-config\.yaml$)
 
       # Compares each PNG of doc/diagrams/ with its source, with no draw.io.
       # The check reads the working tree, so the hook refuses the files of
