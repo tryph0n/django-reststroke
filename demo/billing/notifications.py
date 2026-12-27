@@ -19,7 +19,7 @@ from datetime import datetime
 from django.conf import settings
 from django.core.mail import send_mail
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from reststroke.models import Call
 from reststroke.pages.reasons import reason_label
@@ -174,15 +174,18 @@ def tell_of_the_refusal(
 
     The refusal at the deadline has its own receiver. A refusal with no call or
     no tool has no decider, so it sends none. The text holds the server, the
-    tool, the reason as the pages show it (``reason_label()``, not the raw code)
-    and the link, and no argument value and no text of the agent.
+    tool, the reason as the pages show it in French (``reason_label()``, not the
+    raw code) and the link, and no argument value and no text of the agent.
     """
     if code == DEADLINE_PASSED:
         return
     link = settings.DEMO_SITE_URL + reverse("reststroke_inbox:decision", args=[call_id])
+    # The mail is in French, whatever the language of the screen that refused.
+    with translation.override(settings.LANGUAGE_CODE):
+        reason = reason_label(code)
     text = (
         f"Un appel à l’outil {server}/{tool} a été refusé. Motif\u00a0: "
-        f"{reason_label(code)}.\n"
+        f"{reason}.\n"
         f"Page de décision\u00a0: {link}\n"
     )
     subject = f"L’appel à {server}/{tool} a été refusé"

@@ -8,11 +8,14 @@ Reference: https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+from pathlib import Path
 
 import django
 from django.core.exceptions import ImproperlyConfigured
 
 from config.utils.env import env_bool, env_list
+
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEBUG = env_bool("DJANGO_DEBUG")
 
@@ -55,6 +58,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -90,7 +94,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -177,9 +181,22 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-# The demo is for France and shows only French: its own texts are written in
-# French, and reststroke ships the French translation of its texts.
+# The screens come in French and in English: reststroke, Django and
+# django-allauth ship both, and the demo has its own catalog in locale/ (French
+# translation of its English texts). LANGUAGE_CODE is the last choice of
+# LocaleMiddleware and the language of what has no browser: the gate, the
+# scheduled jobs and the emails, so it stays French.
 LANGUAGE_CODE = "fr-fr"
+
+# Each language is named in itself: the control that switches to it is read by a
+# person who may not read the present page.
+LANGUAGES = [("fr", "Français"), ("en", "English")]
+
+LOCALE_PATHS = [BASE_DIR / "locale"]
+
+# One year. A session cookie would end with the browser, and the choice has to
+# stay for the next visits.
+LANGUAGE_COOKIE_AGE = 60 * 60 * 24 * 365
 
 TIME_ZONE = "Europe/Paris"
 

@@ -1,0 +1,6 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'accounts/language.css' %}">{% endblock %}
+{# Signed in: first in the user links. Django replaces the userlinks block on the password pages, so the control is in welcome-msg, which they keep. Not signed in: next to the title, because the login page of the admin empties the usertools block. #}
+{% block welcome-msg %}{{ block.super }}{% include "demo/language_switch.html" with button_class="demo-language-button" %} /{% endblock %}
+{% block branding %}{{ block.super }}{% if not has_permission %}{% include "demo/language_switch.html" with button_class="demo-language-button" %}{% endif %}{% endblock %}

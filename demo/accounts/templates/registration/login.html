@@ -1,11 +1,11 @@
 {% extends "reststroke/base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Log in" %}{% endblock %}
-{% block account %}{% endblock %}
+{% block account %}{% include "demo/language_switch.html" %}{% endblock %}
 {% block content %}
 <h1>{% translate "Log in" %}</h1>
 <div class="reststroke-panel">
-  <form method="post" action="{% block action %}{% url 'login' %}{% endblock %}">
+  <form method="post" action="{{ request.get_full_path }}">
     {% csrf_token %}
     {{ form.non_field_errors }}
     {% for field in form %}

@@ -79,6 +79,8 @@ def build_urlpatterns(allauth_sign_in):
     return [
         path("", RedirectView.as_view(pattern_name="reststroke_inbox:list")),
         *sign_in,
+        # The control of the language posts to the view set_language.
+        path("i18n/", include("django.conf.urls.i18n")),
         path("admin/", admin.site.urls),
         path("reststroke/", include("reststroke.urls")),
         path("inbox/", include("reststroke.inbox_urls")),

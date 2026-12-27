@@ -1,0 +1,117 @@
+# French translation of the texts of the demo (demo/locale).
+# Update: see "Language" in demo/README.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: reststroke demo\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:49+0000\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % "
+"1000000 == 0 ? 1 : 2;\n"
+
+msgid "Accounts"
+msgstr "Comptes"
+
+msgid "Enter a valid email address and password."
+msgstr "Saisissez une adresse e-mail et un mot de passe valides."
+
+msgid "Enter the email address and password of an authorised account."
+msgstr "Saisissez l’adresse e-mail et le mot de passe d’un compte autorisé."
+
+msgid "An account already has this email address."
+msgstr "Un compte porte déjà cette adresse e-mail."
+
+msgid "The email address cannot be empty."
+msgstr "L’adresse e-mail ne peut pas être vide."
+
+msgid "email address"
+msgstr "adresse e-mail"
+
+msgid "Required. The email address of the account, which is also its name."
+msgstr "Obligatoire. L’adresse e-mail du compte, qui sert aussi de nom."
+
+msgid "Billing"
+msgstr "Facturation"
+
+msgid "name"
+msgstr "nom"
+
+msgid "account manager"
+msgstr "chargé de clientèle"
+
+msgid "billing address"
+msgstr "adresse de facturation"
+
+msgid "customer"
+msgstr "client"
+
+msgid "customers"
+msgstr "clients"
+
+msgid "Open"
+msgstr "Ouverte"
+
+msgid "Paid"
+msgstr "Payée"
+
+msgid "Cancelled"
+msgstr "Annulée"
+
+msgid "number"
+msgstr "numéro"
+
+msgid "amount (€)"
+msgstr "montant (€)"
+
+msgid "status"
+msgstr "statut"
+
+msgid "due date"
+msgstr "échéance"
+
+msgid "notes"
+msgstr "notes"
+
+msgid "modified on"
+msgstr "modifiée le"
+
+msgid "invoice"
+msgstr "facture"
+
+msgid "invoices"
+msgstr "factures"
+
+msgid "reason"
+msgstr "motif"
+
+msgid "created by"
+msgstr "créé par"
+
+msgid "created on"
+msgstr "créé le"
+
+msgid "credit note"
+msgstr "avoir"
+
+msgid "credit notes"
+msgstr "avoirs"
+
+#, python-format
+msgid "Credit note no. %(number)s on invoice %(invoice)s"
+msgstr "Avoir n° %(number)s sur la facture %(invoice)s"
+
+msgid "sent on"
+msgstr "envoyée le"
+
+msgid "reminder"
+msgstr "relance"
+
+msgid "reminders"
+msgstr "relances"
+
+#, python-format
+msgid "Reminder of invoice %(invoice)s"
+msgstr "Relance de la facture %(invoice)s"

@@ -1,7 +1,7 @@
 {% extends "reststroke/base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Two-Factor Authentication" %}{% endblock %}
-{% block account %}{% endblock %}
+{% block account %}{% include "demo/language_switch.html" %}{% endblock %}
 {% block content %}
 <h1>{% translate "Two-Factor Authentication" %}</h1>
 <div class="reststroke-panel">

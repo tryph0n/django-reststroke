@@ -1,0 +1,29 @@
+/* The language control in the header of the admin. It is the first of the user
+   links (on the login page, next to the title), and the button takes the look
+   of the log out button (#logout-form button in admin/base.css). */
+.demo-language {
+  display: inline;
+}
+
+#branding .demo-language {
+  margin-inline-start: 1.5rem;
+}
+
+.demo-language-button {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 0;
+  cursor: pointer;
+  color: var(--header-link-color);
+  font-family: var(--font-family-primary);
+  font-weight: 300;
+  font-size: 0.6875rem;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.demo-language-button:hover,
+.demo-language-button:focus-visible {
+  border-bottom-color: transparent;
+}

@@ -6,6 +6,7 @@ from django.contrib.auth.forms import (
     AuthenticationForm,
     UserChangeForm,
 )
+from django.utils.translation import gettext_lazy as _
 
 from accounts.models import User
 
@@ -26,11 +27,11 @@ class AccountChangeForm(UserChangeForm):
 
 
 class SignInForm(AuthenticationForm):
-    """The form of the sign-in page: its error is in French and names the address."""
+    """The form of the sign-in page: its error names the address."""
 
     error_messages: ClassVar[dict[str, str]] = {
         **AuthenticationForm.error_messages,
-        "invalid_login": "Saisissez une adresse e-mail et un mot de passe valides.",
+        "invalid_login": _("Enter a valid email address and password."),
     }
 
 
@@ -40,7 +41,7 @@ class AdminSignInForm(AdminAuthenticationForm):
 
     error_messages: ClassVar[dict[str, str]] = {
         **AdminAuthenticationForm.error_messages,
-        "invalid_login": (
-            "Saisissez l’adresse e-mail et le mot de passe d’un compte autorisé."
+        "invalid_login": _(
+            "Enter the email address and password of an authorised account."
         ),
     }

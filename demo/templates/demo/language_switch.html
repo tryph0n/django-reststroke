@@ -1,0 +1,8 @@
+{% load i18n %}{% get_available_languages as languages %}{% get_current_language as current %}{% for code, _ in languages %}{% if code != current %}{% get_language_info for code as info %}
+<form method="post" action="{% url 'set_language' %}" class="demo-language">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <input type="hidden" name="language" value="{{ code }}">
+  <button type="submit" lang="{{ code }}" class="{{ button_class|default:"reststroke-button reststroke-button-quiet" }}">{{ info.name_local|capfirst }}</button>
+</form>
+{% endif %}{% endfor %}
