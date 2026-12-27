@@ -40,7 +40,7 @@ The arguments are the exact call that goes out: a decision carries the {term}`fi
 ## 3. Accept or refuse
 
 :::{warning}
-The reason of a refusal goes to the agent as you write it. Through the agent, it can reach the requester and the provider of the model of the agent. Write nothing in it that you want to keep from them.
+The reason of a refusal goes to the agent as you write it, and can reach the provider of its model. The requester reads it in "Calls in my name", with your name. Write nothing in it that you want to keep from them.
 :::
 
 The box "Your decision" is on the right of the page. While the call waits, it shows the {term}`deadline`. A call that is not accepted by its deadline expires and does not go to its tool, also when it has only a part of its approvals.
@@ -122,9 +122,9 @@ The agent stops at once. All its open calls are refused for good, also the calls
 ## 8. The other tabs
 
 - "Decided": the calls that you decided, with their status and outcome. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist. An accepted call refused before its forward shows the status "Refused".
-- "History": the calls to each tool that you decide, and the {term}`rules in observation <rule in observation>` of the tools whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). If you also write the rules of a tool, you see its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
+- "History": the calls to each tool that you decide, and the {term}`rules in observation <rule in observation>` of each tool whose calls you decide or whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). If you also write the rules of a tool, you see its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
 - "Calls in my name": the calls that name you as the requester. If you did not ask for one, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call here: a person who may decide it can refuse it.
-- "Notifications": choose the events that send you a message and press "Save the choice". The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
+- "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
 - "Decision counts": shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
 
 ## What you can ask
