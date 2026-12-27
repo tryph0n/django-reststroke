@@ -1,3 +1,4 @@
+import argparse
 import logging
 import sys
 
@@ -19,15 +20,19 @@ logger = logging.getLogger("reststroke.gate.__main__")
 
 def main() -> None:
     """Start the gate with the config file named on the command line."""
+    parser = argparse.ArgumentParser(
+        prog="python -m reststroke.gate",
+        description="Start the gate with a config file.",
+    )
+    parser.add_argument("config", help="the config file of the gate (TOML)")
+    config_path = parser.parse_args().config
     logging.basicConfig(level=logging.INFO)
-    if len(sys.argv) != 2:
-        sys.exit("usage: python -m reststroke.gate <config.toml>")
     try:
         check_cipher()
     except UnsupportedAlgorithm:
         sys.exit("gate not started: the installed OpenSSL has no AES-GCM-SIV")
     try:
-        config = load_config(sys.argv[1])
+        config = load_config(config_path)
         if config.logging is not None:
             apply_logging_setup(config.logging)
     except ConfigError as error:
