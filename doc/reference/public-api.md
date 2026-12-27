@@ -276,7 +276,7 @@ Each code of a kind of event, with its line and its attributes. The attributes a
 | `agent_check_disabled` | The check of an agent key is refused: the agent is disabled. | `agent` |
 | `agent_check_key_ended` | The check of an agent key is refused: the key is past its end date. | `agent` |
 | `reminder_pass_failed` | The reminder pass of `expire_calls` failed (with the traceback). | `error_type` |
-| `target_function_failed` | The target function of the host raised for the requester without the {term}`superuser` status. | `call_id`, `stable_id` (at the forward only), `tool`, `error_type`, `code` |
+| `target_function_failed` | The target function of the host raised for the requester without the {term}`superuser` status. | `tool`, `error_type`, `code`; at the forward also `call_id` and `stable_id` |
 | `target_version_unreadable` | At the forward, a target version cannot be compared: the version function raised or gave no text, or none was stored. The call is refused with `target_changed`. | `call_id`, `stable_id`, `tool`, `error_type` (`MissingVersion` when no version was stored), `code` |
 | `sign_in_check_failed` | The [sign-in check of the host](settings.md#reststroke_person_sign_in_check) raised or did not import. The page answers 403, and a decision is refused with `sign_in_way_not_allowed`. | `error_type`, `code` |
 | `tool_report_refused` | The report of the tools of a server is refused, and its tools wait for a review. | `server`, `code` |

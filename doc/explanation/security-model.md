@@ -143,7 +143,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Data that leave reststroke
 
-**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the evidence can quote data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the requester and the AI provider.
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the evidence can quote data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the AI provider. The requester also reads it in "Calls in my name", with the name of the person who refused.
 
 **reststroke.** It sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) details these flows.
 
