@@ -7,6 +7,7 @@ The model runs at its provider. The agent program and the gate run in their own 
 ## Before you start
 
 - Steps 1 to 7 of [Run the gate and add an agent](gate-and-agent.md): the gate, an agent with its {term}`agent key`, and its {term}`requesters <requester>`.
+- The tool that the agent calls, added to reststroke ([Add a tool](add-a-tool.md)): else the call gets `no_answer`, and no call is stored.
 - `django-reststroke[gate]` in the environment of the agent program, and the framework of the recipe (`fastmcp` comes with the extra `gate`; the SDK is the package `openai-agents`, 0.30 or later; Pydantic AI is `pydantic-ai-slim`, 2.68 or later).
 
 ## The FastMCP client

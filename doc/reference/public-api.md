@@ -36,7 +36,7 @@ The pages of the inbox extend `reststroke/base.html`. A host overrides one of th
 - `extra_head`: the elements that a host adds to `<head>`, such as its own style sheet.
 - `header`: the whole header.
 - `nav`: the tabs, inside the header.
-- `help`: the link "Help", between the tabs and the account zone. It shows only to a signed-in person, and only where the site includes the pages of the inbox. A host with its own guide puts its link here.
+- `help`: the link "Help", between the tabs and the account zone. It shows only to a signed-in person, and only where the site includes the pages of the inbox. A host with its own guide adds its link here, after `{{ block.super }}`. A block without it removes the link to the help page of reststroke.
 - `account`: the name of the person and the "Sign out" button, inside the header.
 - `messages`: the list of the Django messages.
 - `content`: the content of the page.
@@ -93,11 +93,12 @@ A host that writes an admin page for the agents or the tools builds on these nam
 
 ### Models and fields
 
-A host reads these models and fields, and its data migration that adds a tool writes a `Tool`.
+A host reads these models and fields. Its data migration that adds a tool writes a `Tool`, and its code that stops an agent saves an `Agent`.
 
 | Name | Module | Public part |
 | --- | --- | --- |
-| {py:class}`~reststroke.models.Tool` | `reststroke.models` | The fields `server`, `name`, `arguments` and `sends_data_out`, and the property `to_review` (a {term}`tool to review`). See [Add a tool](../how-to/add-a-tool.md). |
+| {py:class}`~reststroke.models.Tool` | `reststroke.models` | The fields `server`, `name`, `arguments` and `sends_data_out`, and the property `to_review` (a {term}`tool to review`). See [Add a tool](../how-to/add-a-tool.md). For a page that reviews a tool: `definition_view()`, what the person reads, and `definition_fingerprint()`, its fingerprint. The page sends back the fingerprint of the definition that it showed, and gives that value to `review_tool()`. |
+| {py:class}`~reststroke.models.Agent` | `reststroke.models` | The field `is_active` and `save()`, which refuses the open calls of an agent that it disables. See [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent). |
 | The declaration of arguments | `reststroke.utils.declaration` | The shape of `Tool.arguments`: see {doc}`its docstring </api/reststroke/utils/declaration/index>`. |
 | The migration `0001_release_schema` | `reststroke.migrations` | A data migration of a host that adds a `Tool` names it in its `dependencies` ([Add a tool](../how-to/add-a-tool.md#1-add-the-tool-in-code)). |
 | {py:class}`~reststroke.models.AuditEntry` | `reststroke.models` | The fields `created_at`, `call`, `requester`, `origin_reference`, `rights_class`, `actor`, `person`, `rule`, `rule_version`, `old_status`, `new_status`, `reason_code` and `fingerprint`. |
@@ -122,8 +123,8 @@ The recipe of [Bind the whole admin](../how-to/person-sign-in-ways.md#6-optional
 
 A page of the host that reviews a tool or activates a rule calls these functions.
 
-- {py:func}`~reststroke.tools.reviews.review_tool` (`reststroke.tools.reviews`): the review of a tool to review, which marks reviewed the definition that the person saw.
-- {py:func}`~reststroke.rules.activations.activate_rule` (`reststroke.rules.activations`): the {term}`two-person activation` of a rule, which makes its {term}`waiting text` the {term}`text in force`.
+- {py:func}`~reststroke.tools.reviews.review_tool` (`reststroke.tools.reviews`): the review of a tool to review, which marks reviewed the definition that the person saw. A refusal raises `ReviewRefused` (same module), whose `reason_code` holds the code.
+- {py:func}`~reststroke.rules.activations.activate_rule` (`reststroke.rules.activations`): the {term}`two-person activation` of a rule, which makes its {term}`waiting text` the {term}`text in force`. A refusal raises `ActivationRefused` (same module), whose `reason_code` holds the code.
 
 ### Gate constants
 
@@ -313,7 +314,7 @@ The routes of the gate interface, their URL names, paths, bodies and answers are
 
 ## The agent side of the gate
 
-The helper of an agent program is in `reststroke.gate.agent_side`. It needs the extra `gate` (FastMCP and httpx2), imports no Django, no agent framework and not the gate server, and logs as `reststroke.gate.agent_side` ([Logger names](#logger-names)). That logger runs in the agent program, not in the gate. [Connect a LangGraph agent to the gate](../how-to/langgraph-agent.md#6-wait-for-a-person-and-send-the-call-once) uses it, and [Connect an agent framework to the gate](../how-to/agent-frameworks.md) shows it with three other stacks.
+The helper of an agent program is in `reststroke.gate.agent_side`. It needs the extra `gate` (FastMCP and httpx2), imports no Django, no agent framework and not the gate server, and logs as `reststroke.gate.agent_side` ([Logger names](#logger-names)). That logger runs in the agent program, not in the gate. [Connect a LangGraph agent to the gate](../how-to/langgraph-agent.md#6-wait-for-a-person-and-send-the-call-once) uses it, and [Connect an agent framework to the gate](../how-to/agent-frameworks.md) shows it with the FastMCP client and Pydantic AI.
 
 | Name | Use |
 | --- | --- |

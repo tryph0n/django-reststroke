@@ -308,6 +308,7 @@ A server that is down, that refuses the tool key or that redirects gives the sam
 
 ## Next steps
 
+- [Add a tool](add-a-tool.md): reststroke refuses a call to a tool that it does not know. Until the host adds the tool, a call for a requester of the agent gets `no_answer` and is not stored.
 - [Run the gate across machines](gate-on-other-machines.md): the proxy with TLS, the hybrid key exchange, and HTTPS toward reststroke and the tool servers.
 - [Send the logs](send-the-logs.md): the logs of the app and of the gate, sent to a tool of the host.
 - [Connect a LangGraph agent](langgraph-agent.md): an agent program that calls a tool through the gate and waits for a person.
