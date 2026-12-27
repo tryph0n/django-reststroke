@@ -104,7 +104,7 @@ notification choice
   The events for which a person wants a message from the receivers of the host. It is "every event", or a list that can be empty; see [Tell the persons who decide](../how-to/tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event).
 
 open call
-  A call that waits, or that a person accepted and the gate did not forward yet. A new agent key, a disabled agent or a requester who leaves the list refuses it for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).
+  A call that waits, or that a person accepted and the gate did not forward yet. A new agent key, the end of the key, a disabled agent or a requester who leaves the list refuses it for good; see [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent).
 
 origin reference
   The reference, of 1 to 255 characters, that finds the request again in the AI tool that sent the call; the audit keeps it; see [The arrival](gate-interface.md#the-arrival).
