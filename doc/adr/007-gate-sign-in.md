@@ -55,7 +55,7 @@ On each HTTP request, `SignInVerifier` passes a token only when each of these ch
 | --- | --- |
 | The signature | A key of `jwks_url`, with the algorithm `RS256` only |
 | `iss` and `aud` | `iss` equals `issuer`, and `aud` holds `audience`. Both are given, because the library skips an empty one |
-| `exp` and `nbf` | `exp` is present and not past, and `nbf` is not ahead, with 30 s of clock skew |
+| `exp` and `nbf` | `exp` is present and not past, with no tolerance, and `nbf` is at most 30 s ahead |
 | `sub` and the claim `requester_claim` | Both are non-empty strings |
 | `client_id`, else `azp` | It is in `client_ids` |
 

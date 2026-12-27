@@ -40,6 +40,7 @@ The base images below are not watched. Each row is one image in one file.
 | `postgres` | `.github/workflows/ci.yml` | The service `postgres` of the job `test` |
 | `postgres` | `.github/workflows/newest.yml` | The service `postgres` of the job `test`, tag `postgres:16` |
 | `postgres` | `compose.yaml` | The service `db` |
+| `postgres` | `examples/minimal_host/compose.yaml`, the folder of "Start without a Django project" | The service `db` |
 | The MCP Inspector image, `ghcr.io/modelcontextprotocol/inspector` | `compose.yaml` | The service `inspector` |
 | `alpine/socat` | `compose.yaml` | The service `inspector-relay` |
 | The Keycloak image | `compose.signin.yaml`, the demo of the {term}`sign-in mode` | The service `keycloak` |
@@ -69,7 +70,7 @@ Why:
 ## Evidence
 
 :::{dropdown} The code and the sources
-- Code: the stage `base` of `docker/toolchain/Dockerfile`; the service `postgres` of `.github/workflows/ci.yml` and of `.github/workflows/newest.yml`, each with `zizmor: ignore[unpinned-images]`; `compose.yaml`, `compose.signin.yaml` and `docker/idp-https/compose.yaml`; the job `publish` of `.github/workflows/release.yml` (the environment `pypi` and `id-token: write`); the header of `.pre-commit-config.yaml` (the token of zizmor).
+- Code: the stage `base` of `docker/toolchain/Dockerfile`; the service `postgres` of `.github/workflows/ci.yml` and of `.github/workflows/newest.yml`, each with `zizmor: ignore[unpinned-images]`; `compose.yaml`, `examples/minimal_host/compose.yaml`, `compose.signin.yaml` and `docker/idp-https/compose.yaml`; the job `publish` of `.github/workflows/release.yml` (the environment `pypi` and `id-token: write`); the header of `.pre-commit-config.yaml` (the token of zizmor).
 - The command: step 3 of section 9 of `CONTRIBUTING.md`.
 - Sources:
   - GitHub, Dependabot alerts, limitations: https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts#limitations

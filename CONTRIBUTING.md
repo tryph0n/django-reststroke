@@ -101,13 +101,13 @@ The release steps, including the online audits of zizmor, are in section 9.
 
 The owner of the repository runs the steps marked "(owner)", because they publish the package.
 
-1. The release pull request, with the title `chore: release v<version>` (the check "PR" accepts a description with no `Closes #N` line only for this title). It names the passing run of "Newest versions" on its branch (step 2) and the result of the online audit of zizmor (step 3), because the release waits until both pass. It sets the version in `pyproject.toml`, in `uv.lock` (run `uv lock`: `uv.lock` holds the version of the project, and a change of `pyproject.toml` alone fails the hook `uv-lock` and the step `uv sync --locked` of the CI) and in the pin of `examples/minimal_host/requirements.txt` (the job "Start without Django" fails when the pin is not that version), and holds the section of the new version of `CHANGELOG.md`, generated from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). Other PRs do not edit `CHANGELOG.md`:
+1. The release pull request, with the title `chore: release v<version>` (the check "PR" accepts a description with no `Closes #N` line only for this title). It names the passing run of "Newest versions" on its branch (step 2) and the result of the online audit of zizmor (step 3), because the release waits until both pass. It sets the version in `pyproject.toml`, in `uv.lock` (run `uv lock`: `uv.lock` holds the version of the project, and a change of `pyproject.toml` alone fails the hook `uv-lock` and the step `uv sync --locked` of the CI) and in the pin of `examples/minimal_host/requirements.txt` (the job "Start without Django" fails when the pin is not that version), and holds the section of the new version of `CHANGELOG.md`, generated from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). It also points each image of `README.md` to the file at the tag `v<version>`. The page of a version on PyPI then keeps the images of that version. Other PRs do not edit `CHANGELOG.md`:
 
    ```sh
    uv run --locked --only-group release git-cliff --unreleased --tag v<version> --prepend CHANGELOG.md
    ```
 
-   Output: the new section goes under the heading of `CHANGELOG.md`; the older sections do not change. Each line is the title of one PR with the full URL of that PR, because GitHub does not link `#N` in a file. Only `feat`, `fix`, `perf`, `revert` and each breaking change (`!`) give a line, and the scope `demo` gives none. The command reads the title that each PR had at the merge. Edit the section by hand if needed (for example, remove the line of a PR that a later PR replaced). To preview the section without a change to the file, leave out `--prepend CHANGELOG.md`.
+   Output: the new section goes under the heading of `CHANGELOG.md`; the older sections do not change. Run it once: a second run adds a second section. If `main` moved after the first run, remove the section first, run the command again, then make the hand edits again. Each line is the title of one PR with the full URL of that PR, because GitHub does not link `#N` in a file. Only `feat`, `fix`, `perf`, `revert` and each breaking change (`!`) give a line, and the scope `demo` gives none. The command reads the title that each PR had at the merge. Edit the section by hand if needed (for example, remove the line of a PR that a later PR replaced). To preview the section without a change to the file, leave out `--prepend CHANGELOG.md`.
 2. The run "Newest versions" on the branch of the release pull request, because the pull request names a run of the commit that it releases:
 
    ```sh
@@ -131,6 +131,8 @@ The owner of the repository runs the steps marked "(owner)", because they publis
      ```
 
    - On the web page of the repository (Releases, "Draft a new release"), with a tag that already points to the merge commit.
+
+   For an alpha, a beta or a release candidate, add `--prerelease` to the command, or select "This is a pre-release" on the web page, so that GitHub does not show it as the latest version.
 
    The text of the release is the section of the version in `CHANGELOG.md`, with the edits of the review of the release pull request: copy it into `<file>` or into the description. Do not let the tool create the tag from a branch: a new tag goes on the newest commit of the branch, and if `main` moved after the merge, the checks of `release.yml` still pass (the commit is on `main`, and the version stays the same until the next release pull request), but PyPI gets a commit that the release pull request did not hold.
 
