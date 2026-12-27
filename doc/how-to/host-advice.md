@@ -8,6 +8,10 @@ Each row is one piece of advice, with what to do and where it is.
 
 | Advice | Do | Section |
 | --- | --- | --- |
+| Django | Turn `DEBUG` off, set `ALLOWED_HOSTS`, use an application server and HTTPS cookies, and run `manage.py check --deploy`. | [Django, deployment checklist](https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/) |
+| Static files | Run `collectstatic`, also after each upgrade. | [The static files](../getting-started/install.md#the-static-files) |
+| Scheduled jobs | Run `expire_calls` every minute. | [Run the scheduled jobs](scheduled-jobs.md) |
+| Sign-in | Name the sign-in ways that open reststroke. | [Choose the sign-in ways](person-sign-in-ways.md) |
 | Admin | Keep the admin for the technical team. | [The admin](#the-admin-is-for-the-technical-team) |
 | Data out | Put each tool with an effect behind the gate, and keep secrets and access rules out of the system prompt. | [Tools that send data out](#tools-that-send-data-out-and-the-system-prompt) |
 | Read size | Give each read tool a limit on the size of its reply. | [A bounded size](#a-read-tool-returns-a-bounded-size) |

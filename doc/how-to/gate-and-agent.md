@@ -103,7 +103,7 @@ Then update the gate too: an older gate reads the errors of reststroke in the ol
 
 ## 5. Add an agent
 
-In the admin, under "Agents", add the agent with its name and its purpose, then save. The page of the agent then shows "No key yet." and the link "Make a new key": the agent cannot call before step 6.
+In the admin, under "Agents", add the agent with its name and its purpose, then click "Save and continue editing". The page of the agent then shows "No key yet." and the link "Make a new key": the agent cannot call before step 6.
 
 The purpose says what the agent is for. The {term}`person who decides` a call reads it, so the form of a new agent requires it. The optional contact group is the team to ask about the agent; it gives no right.
 
@@ -290,7 +290,13 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer no-such-key" 
 
 It prints `401`: the gate reached reststroke with its key, and reststroke knows no agent with this key. `503` means that the gate got no usable answer, for example because reststroke is down or the hash of `gate.key` is not in `RESTSTROKE_GATE_KEY_HASHES`. The agent program can send the request again later.
 
-When the tool list of a server fails, its tools are missing. A call to one of them gives the agent `Unknown tool`, or `forward_failed` when an earlier list passed. The gate logs one line for each failed list, which names the server, its revision and the value of [`mcp_revision`](../reference/gate-config.md#mcp_revision) to try.
+When the tool list of a server fails, its tools are missing. A call to one of them then gives the agent one of these answers:
+
+- `Unknown tool`, when the gate does not have the tool in its cache of 300 seconds; no call is stored.
+- `no_answer`, when the last list failed and the gate still has the tool in that cache; no call is stored.
+- `forward_failed`, when the last list passed, the server failed after it and the gate still has the tool in that cache, or when the agent comes back for an accepted call: the call is stored, and fails once the gate forwards it.
+
+The gate logs one line for each failed list, which names the server, its revision and the value of [`mcp_revision`](../reference/gate-config.md#mcp_revision) to try.
 
 A server that is down, that refuses the tool key or that redirects gives the same line. Next to it, FastMCP logs its error at WARNING, which can hold the text of the tool server or the address of a redirect.
 
@@ -302,6 +308,7 @@ A server that is down, that refuses the tool key or that redirects gives the sam
 
 ## Next steps
 
+- [Add a tool](add-a-tool.md): reststroke refuses a call to a tool that it does not know. Until the host adds the tool, a call for a requester of the agent gets `no_answer` and is not stored.
 - [Run the gate across machines](gate-on-other-machines.md): the proxy with TLS, the hybrid key exchange, and HTTPS toward reststroke and the tool servers.
 - [Send the logs](send-the-logs.md): the logs of the app and of the gate, sent to a tool of the host.
 - [Connect a LangGraph agent](langgraph-agent.md): an agent program that calls a tool through the gate and waits for a person.

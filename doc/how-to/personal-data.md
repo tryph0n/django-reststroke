@@ -33,14 +33,14 @@ Most readers in the column "Who reads it" fall in three groups: the persons who 
 | `AuditEntry.requester` | reststroke, copied from the call when the entry is added | admin users, audit readers | No. | Anonymize the user. The audit keeps the link to prove who requested. |
 | `Call.arguments` | the agent; can name any person | persons who decide, admin users, the tool server, and the gate in the later answer of an accepted call | Yes. The arguments of an accepted call go to the tool. | Empty it. |
 | `Call.requester_message`, `Call.justification`, `Call.evidence` | the requester, the agent | persons who decide, admin users | No. | Empty them. |
-| `Decision.reason` | the person who refused | persons who decide, admin users, the agent | Yes. It goes back to the requester and the AI provider through the agent. | Empty it. |
+| `Decision.reason` | the person who refused | persons who decide, admin users, the agent, the requester (in the inbox) | Yes. It goes back to the agent, and can reach the AI provider through it. | Empty it. |
 | `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | admin users, audit readers | No. | The audit keeps them. |
 | `Agent.requesters` | an administrator, in the admin of the agent | admin users | No. | Remove the user from the list, or anonymize the user. |
 | `TeamManager.person` | an administrator, in the admin of the team managers | admin users | No. | Remove the manager, or anonymize the user. The records of the namings keep the person after the removal: see the next row. |
 | `TeamManagerEntry.person`, `TeamManagerEntry.actor` | reststroke, when a person is named manager of a team or removed | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who named or removed a manager, also after the removal. |
 | `NotificationChoice.person`, `NotificationChoice.every_event`, `NotificationChoice.events` | the person, a manager of their team or an active superuser, in the inbox or the admin | the person, the managers of their teams, active superusers, and a receiver of the host through `reststroke.signals.persons_wanting()` | No. | Remove the user: the row goes with them (`CASCADE`), and no record cites it. |
 | `Rule.person` | reststroke, when a personal rule is made for a requester | admin users, and the person in the tab "My rules" of the inbox | No. | Anonymize the user. The rule keeps covering that row. |
-| `WaitingRuleText.value`, `WaitingRuleText.texts`, `RuleVersion.value`, `RuleVersion.texts` | the person who writes the rule, in the admin; the text can name a person, for example a rule on one address | admin users, audit readers | No. | Not erasable on request: a version cannot be changed, and only the command `purge_audit` deletes it ([Remove the old audit records](#remove-the-old-audit-records)). |
+| `WaitingRuleText.value`, `WaitingRuleText.texts`, `RuleVersion.value`, `RuleVersion.texts` | the person who writes the rule, in the admin; the text can name a person, for example a rule on one address | admin users, audit readers | No. | A waiting text: change it, or remove the rule. A version: not erasable on request, only `purge_audit` deletes it ([Remove the old audit records](#remove-the-old-audit-records)). |
 | `WaitingRuleText.author` | reststroke, when a person writes the text of a rule | admin users | No. | Anonymize the user. The version that the activation makes keeps the author. |
 | `Decision.decided_by`, `AuditEntry.actor`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `ToolApprovalsEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.actor`, `PersonStatusEntry.actor` | reststroke, when a person acts | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 | `AuditEntry.person`, `GroupMembershipEntry.person`, `PersonStatusEntry.person`, `RuleRemoval.person` | reststroke: the person whom the step is about, such as the person added to a group | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove whom each step was about. |
@@ -50,6 +50,8 @@ The agent gets only the refusal reason. The tool server of a call gets its argum
 The later answer of an accepted call gives the gate the arguments and the requester, because the gate keeps no copy of a waiting call. No other answer gives the arguments. The gate sends the arguments to the tool only when they match the {term}`handle` of the call ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate) in ADR-004).
 
 The `_meta` values of the agent do not reach the tool, so the requester message, the justification, the evidence and the references stay out of it. `Tool` holds no personal data.
+
+The [line of each transition](../reference/public-api.md#the-line-of-each-transition) holds the user id of the person who acted, never a name or a content. It goes where you [send the logs](send-the-logs.md), so set a retention there too.
 
 ## Erase a user
 

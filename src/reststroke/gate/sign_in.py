@@ -47,8 +47,8 @@ class SignInVerifier(JWTVerifier):
     The library checks the signature with a key of ``jwks_url`` and the
     algorithm ``RS256`` only (RFC 8725: the token does not choose how the gate
     checks it), the issuer and the audience (both given, because the library
-    skips an empty one), ``exp`` when it is present and ``nbf`` with 30 s of
-    clock skew. The gate adds what the library does not check.
+    skips an empty one), ``exp`` when it is present, with no tolerance, and ``nbf``, at most 30 s
+    ahead. The gate adds what the library does not check.
 
     When the fetch of the keys fails, the library logs it at DEBUG only and
     refuses the token; the gate logs one WARNING line with the reason. The

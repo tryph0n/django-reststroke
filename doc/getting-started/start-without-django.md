@@ -16,6 +16,8 @@ You need Python 3.12 or later, Git, and Docker for PostgreSQL. Run the commands 
    docker compose up -d --wait
    ```
 
+   If port 5432 is taken, run `export POSTGRES_PORT=5433`, then the last command again. Run this `export` line in the terminal of Django too (step 6).
+
 2. Install reststroke with the extra `gate`, and the PostgreSQL driver:
 
    ```sh
@@ -53,7 +55,7 @@ You need Python 3.12 or later, Git, and Docker for PostgreSQL. Run the commands 
    python -m reststroke.gate gate.toml
    ```
 
-7. Sign in at `http://127.0.0.1:8000/admin/` with the superuser. Add an agent with a name, a purpose and your user under "Requesters". Save it, click "Make a new key", confirm, and copy the key into the file `agent.key`.
+7. Sign in at `http://127.0.0.1:8000/admin/` with the superuser. Add an agent with a name, a purpose and your user under "Requesters". Click "Save and continue editing", then "Make a new key", confirm, and copy the key into the file `agent.key`.
 
 8. Run the agent program. It sends one call and waits:
 
@@ -73,7 +75,9 @@ You need Python 3.12 or later, Git, and Docker for PostgreSQL. Run the commands 
 
 ## Limits
 
-The folder runs on one machine: the Django development server, `DEBUG` on and the database on 127.0.0.1. It is not a deploy: the password of the database is a fixed example value. For a production host, follow [Host advice](../how-to/host-advice.md) and [Run the gate across machines](../how-to/gate-on-other-machines.md).
+The folder runs on one machine: the Django development server, `DEBUG` on and the database on 127.0.0.1. It is not a deploy: the password of the database is a fixed example value.
+
+For a production host, start with the [deployment checklist of Django](https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/). Then follow the checklist of [Host advice](../how-to/host-advice.md#checklist) and [Run the gate across machines](../how-to/gate-on-other-machines.md).
 
 A CI job runs these steps on a fresh copy of the folder of each commit, with `scripts/check_minimal_host.py`. The job takes the folder and reststroke from the commit, so it does not test the download of the tag or the install from PyPI.
 

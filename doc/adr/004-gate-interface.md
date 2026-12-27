@@ -319,7 +319,7 @@ Limit: a tool server cannot give resources or prompts to the agent through the g
 The steps: [The forward](../reference/gate-behaviour.md#the-forward), [What a tool server gets](../reference/gate-behaviour.md#what-a-tool-server-gets) and [What the gate serves over MCP](../reference/gate-behaviour.md#what-the-gate-serves-over-mcp).
 
 :::{dropdown} Where in the code
-{py:func}`~reststroke.calls.forwards.forward_call` runs the checks, and `decision_refusal()`, `requirements_now()` and `target_refusal()` in `reststroke.rights` give their codes. `Call.stable_id` is a UUID version 4, and `ACCEPTED_REVISIONS` in `reststroke.gate.revisions` holds the revisions.
+{py:func}`~reststroke.calls.forwards.forward_call` runs the checks. `decision_refusal()` and `target_refusal()` in `reststroke.rights` give their codes, and `requirements_now()` in `reststroke.rules.in_force` gives the level and the number of approvals that the call needs now. `Call.stable_id` is a UUID version 4, and `ACCEPTED_REVISIONS` in `reststroke.gate.revisions` holds the revisions.
 :::
 
 ### The outcome

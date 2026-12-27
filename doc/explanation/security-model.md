@@ -143,7 +143,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Data that leave reststroke
 
-**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the evidence can quote data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the requester and the AI provider.
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the evidence can quote data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the AI provider. The requester also reads it in "Calls in my name", with the name of the person who refused.
 
 **reststroke.** It sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) details these flows.
 
@@ -278,7 +278,7 @@ The bounds read the argument as a number ([The reading of a number](../reference
 
 **Risk.** A datum on which the rights rest can change between the last check and the run ([CWE-367](https://cwe.mitre.org/data/definitions/367.html)). So can a rule that raises the sensitivity level or the {term}`number of approvals` of the call.
 
-**reststroke.** It checks the rights again just before the gate forwards a call, so the window is short.
+**reststroke.** It checks the rights again just before the gate forwards a call, so the window is short. A "refuse" rule activated after the arrival does not stop the call. A person refuses it while it waits, and a stop of the agent refuses it until its forward.
 
 **Host.** Its tool checks [what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-that-the-requester-cannot-see) when it runs the call. No setting shortens the window.
 
@@ -344,7 +344,9 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **Risk.** The content of a call can hold personal data: its arguments, justification, evidence, message of the requester and refusal reason. reststroke sets no duration and deletes nothing by itself.
 
-**reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete. The call keeps its {term}`origin reference`, who requested it, who accepted it, and when.
+**reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete.
+
+An emptied call keeps its {term}`origin reference`, who requested it, who accepted it, and when. A call that stays accepted because it never ran keeps its content until `purge_audit` removes the call.
 
 **Host.** It sets the {term}`retention`, runs `empty_content` on a schedule, and removes the old audit records with [`purge_audit`](../how-to/scheduled-jobs.md#purge_audit). See [GDPR, article 5(1)(e)](https://gdpr-info.eu/art-5-gdpr/) and [article 25(2)](https://gdpr-info.eu/art-25-gdpr/).
 

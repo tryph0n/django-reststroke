@@ -15,6 +15,7 @@ Each type keeps these rules, and each has its reason.
   - A value that the type cannot read gives "failure", not "no match": a guess could let a rule accept a call that it should not.
 - **Each new field goes into `RuleText`.** The activation compares the fields of `RuleText.text_field_names()` between what the second person saw and the waiting text. A field kept elsewhere can change after the second person checked it.
   - On a rule that gives a level or a number of approvals, a change of a new field counts as weaker. It then needs a superuser, unless `weaker_fields()` in `rules/weakening.py` says otherwise ([What a new text changes](write-and-activate-rules.md#what-a-new-text-changes)).
+- **The second person sees each character of a text field.** A hidden character can make two different texts look the same. For a new free-text field, refuse it at save with `is_plain_text()` in `models/rules.py`, as `texts` does. Or add the field to `_TYPED_BY_A_PERSON` in `admin/rules.py`, so that the pages show it as a visible escape.
 - **A new type reads only a top-level argument** of the call, never a nested one.
 - **Each field belongs to one comparison, and the check of the rule text refuses a field that the comparison does not use.** A field with no effect misleads the second person who reads the text at the activation.
   - The check of "exact" returns early, so a check of your fields placed after that return misses the "exact" rules. For this reason, `_comparison_errors` runs `_bound_errors` before it.
@@ -30,11 +31,19 @@ Change these places in this order.
 | Step | File | Change |
 | --- | --- | --- |
 | 1. Declare the comparison and its fields | `models/rules.py` | A value of `RuleText.Comparison`, its text marked `pgettext_lazy("rule", ...)`, and the new fields of `RuleText`, each with a `help_text` that names its comparisons |
-| 2. Add the migration | A new file in `migrations/` | Each new field on `WaitingRuleText` and `RuleVersion`, since `RuleText` is abstract. Empty by default, so that an existing rule keeps its text |
+| 2. Add the migration | A new file in `migrations/` | Each new field on `WaitingRuleText` and `RuleVersion`, since `RuleText` is abstract. Empty by default, so that an existing rule keeps its text. A new comparison also changes the choices of the field `comparison` on both models |
 | 3. Check the rule text | `models/rules.py`, `RuleText._comparison_errors` | Refuse what the type needs and what it does not use. The admin form runs `WaitingRuleText.clean()`, so no other check is needed |
 | 4. Evaluate the comparison | `rules/evaluation.py` | `_result` returns "match", "no match" or "failure" for a rule and the arguments of a call; `_matches` holds the comparison of a text |
-| 5. Look at the admin pages | `admin/rules.py` | Check how the page writes the type of your field. A new field shows with no change: the form and the activation page read `RuleText.text_field_names()` |
+| 5. Look at the admin pages | `admin/rules.py` | Check how the page writes the type of your field. A new field shows with no change: the form and the activation page read `RuleText.text_field_names()`. A free-text field also needs a guard against hidden characters (section 1) |
 | 6. Add the tests | `tests/` | Tests at the lowest level that fails for a bug, and the new fields in `TEXT_FIELDS` of `tests/rules.py` |
+
+Write the migration with the settings of the tests. It needs no database:
+
+```sh
+POSTGRES_HOST=/nonexistent uv run --locked --no-env-file django-admin makemigrations reststroke --name <name> --pythonpath tests --settings testproject.settings
+```
+
+A warning on the migration history is normal without a database.
 
 Run `uv run --locked ruff format` once on a new migration. The example changed these places:
 

@@ -65,8 +65,9 @@ What the agent sees: the same as for a [restart of the gate](#a-restart-of-the-g
 
 Between steps 1 and 3, the tool server refuses the old key that the gate still holds. So the gate cannot list the tools of that server, and a call to that server gets one of these:
 
-- `no_answer`, when the tool server is closed in the gate; no call is stored.
-- `forward_failed`, when the tool server is open. The call is stored, and fails once the gate forwards it ([A tool that leaves a tool server](#a-tool-that-leaves-a-tool-server)).
+- `Unknown tool`, when the gate does not have the tool in its cache of 300 seconds; no call is stored.
+- `no_answer`, when the tool server is closed in the gate and the gate still has the tool in that cache; no call is stored.
+- `forward_failed`, when the tool server is open and the gate still has the tool in that cache, or when the agent comes back for an accepted call. The call is stored, and fails once the gate forwards it ([A tool that leaves a tool server](#a-tool-that-leaves-a-tool-server)).
 
 The persons who decide see no change.
 
@@ -247,11 +248,16 @@ This guide is the only guard: a host that skips step 3 lets an old handle run a 
 At each restore, whatever the changes after the backup point:
 
 1. Stop each gate of the host. A gate that runs between the restore and step 3 can run an old handle.
-2. Restore the database. Then apply again the changes made after the backup point, because the restore takes them back:
-   - each change of an {py:class}`~reststroke.models.Agent`: a new key hash, a disabled agent (the flag "active"), a removed requester or requester group;
-   - a rule change;
-   - a tool review;
-   - a change of the mark {term}`"sends data out"`.
+2. Restore the database. If you applied a migration after the backup point, run `manage.py migrate`.
+
+   The restore brings back each right, account, key and rule taken away after the backup point, and undoes each change that made reststroke stricter. Apply all these changes again. Check at least:
+   - each {py:class}`~reststroke.models.Agent`: a replaced key, the end date of the key, a disabled agent (the flag "active"), a deleted agent, a removed requester or requester group. For a replaced key, make another one and give it to the agent program, because reststroke keeps only the hash;
+   - each person: a deactivated or deleted account, a changed password (set a new one, because Django keeps only the hash), a removed superuser or staff status, a group or a permission that the person lost;
+   - each group: a permission that it lost, a removed team manager, a deleted group;
+   - each right ([Give the rights](add-a-tool.md#6-give-the-rights)): a removed right, a lowered level, a new right to decide one's own calls, because it reserves them to its groups;
+   - each rule: a new text, an activation, a removal;
+   - each tool: its declaration of arguments, a review, the mark {term}`"sends data out"`, the approvals needed, a deleted tool;
+   - each user that you [erased](personal-data.md#erase-a-user), and what `empty_content` and `purge_audit` removed: run both commands again if you use them.
 3. Put a new handle secret on each gate, the same on all the gates of the host. Make it as in [a leaked handle secret](#a-leaked-handle-secret): the command `python -m reststroke.gate.new_handle_secret <new file>`, then `handle_secret_file` of each gate.
 4. Start the gates. They read the new secret at start.
 
@@ -278,7 +284,7 @@ A restore takes back each change made after the backup point, and the gate keeps
 - A call made after the backup point is gone, and a new call takes its id. Once a person accepts the new call, the agent of the lost call can come back with its key and its old handle:
   - the new call runs if its tool, arguments and requester are those of the lost call, whatever agent sent it;
   - else the agent gets `call_changed`, and the tool gets nothing.
-- The rules, the reviews of tools and the marks "sends data out" are as at the backup point.
+- The rules, the rights, the groups, the accounts, and the declarations, reviews, marks and approvals of the tools are as at the backup point.
 - The audit entries made after the backup point are gone.
 
 The hashes of the gate keys are in the setting `RESTSTROKE_GATE_KEY_HASHES`, not in the database ([The identity of the gate](../adr/004-gate-interface.md#the-identity-of-the-gate)). So a restore does not change them.
