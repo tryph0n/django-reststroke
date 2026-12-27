@@ -1,5 +1,6 @@
 import json
 import uuid
+from contextlib import suppress
 from typing import Any
 
 from django.contrib import admin, messages
@@ -401,11 +402,11 @@ class CallAdmin(_ReadOnlyAdmin):
         text = search_term.strip()
         by_value = models.Q()
         if text.isascii() and text.isdigit():
-            by_value |= models.Q(pk=int(text))
-        try:
+            # int() refuses a text of more than 4300 digits.
+            with suppress(ValueError):
+                by_value |= models.Q(pk=int(text))
+        with suppress(ValueError):
             by_value |= models.Q(stable_id=uuid.UUID(text))
-        except ValueError:
-            pass
         if not by_value:
             return found, may_have_duplicates
         return queryset.filter(models.Q(pk__in=found.values("pk")) | by_value), False

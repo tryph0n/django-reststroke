@@ -47,6 +47,7 @@ def test_a_search_of_the_number_or_the_identifier_finds_only_that_call(
         ("tool 2", ["tool-2"]),
         ("2 tool-2", ["tool-2"]),
         ("99999999999999999999999", []),
+        pytest.param("9" * 4301, [], id="more digits than int() reads"),
         ("12345678-1234-1234-1234-12345678901", []),
         ("", ["tool-1", "tool-2"]),
     ],
