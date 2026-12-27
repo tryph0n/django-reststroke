@@ -83,3 +83,25 @@ def test_a_billing_manager_changes_the_address_of_a_customer_and_no_other_field(
     assert posted.status_code == 302
     assert customer.billing_email == "new@client-c.example"
     assert (customer.name, customer.account_manager_id) == before
+
+
+def test_a_superuser_adds_a_customer_with_a_name_and_an_account_manager():
+    manager = user("alice@entreprise.example")
+    client = Client()
+    client.force_login(
+        get_user_model().objects.create_superuser("root@entreprise.example", "x")
+    )
+    url = reverse("admin:billing_customer_add")
+
+    posted = client.post(
+        url,
+        {
+            "name": "Client Z",
+            "account_manager": manager.pk,
+            "billing_email": "z@client-z.example",
+        },
+    )
+
+    customer = Customer.objects.get(name="Client Z")
+    assert posted.status_code == 302
+    assert customer.account_manager == manager
