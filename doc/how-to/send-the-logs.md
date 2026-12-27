@@ -187,11 +187,11 @@ Take the number of the call in the inbox, here 3. Each command runs where the lo
 
    In JSON lines, search `"reststroke_call_id": "3"`.
 
-2. The lines of the tool server, by the {term}`stable identifier` of the call. The tool gets it in the `_meta` key `io.github.tryph0n.reststroke/stable_id`; read it in the project:
+2. The lines of the tool server, by the {term}`stable identifier` of the call. The tool gets it in the `_meta` key `io.github.tryph0n.reststroke/stable_id`. In the admin, under "Calls", search the number and open the call: "Time and integrity" shows its stable identifier. Search the logs of the tool for it.
 
-   ```sh
-   python manage.py shell -c "from reststroke.models import Call; print(Call.objects.get(pk=3).stable_id)"
-   ```
+   The search also gives the calls that hold the number in another field, such as the session. The title of a call gives its tool and its number.
+
+   The other way, from a line of the tool: paste its stable identifier in the same search box. Upper case, missing hyphens or spaces around it change nothing.
 
 3. The {term}`audit entries <audit entry>`: open the call in the admin, under "Calls" (its title gives the tool and the number), and read "Audit entries". No log line gives a refused decision, a fact or the outcome: only the audit does.
 
