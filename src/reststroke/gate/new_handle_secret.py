@@ -7,6 +7,7 @@ only by its owner, and prints nothing: the secret goes to no one else. It refuse
 a file that exists, so that a mistake does not replace a secret in use.
 """
 
+import argparse
 import base64
 import os
 import secrets
@@ -18,9 +19,12 @@ from reststroke.gate.handle import SECRET_SIZE
 
 def main() -> None:
     """Write a new handle secret to the file named on the command line."""
-    if len(sys.argv) != 2:
-        sys.exit("usage: python -m reststroke.gate.new_handle_secret <file>")
-    path = sys.argv[1]
+    parser = argparse.ArgumentParser(
+        prog="python -m reststroke.gate.new_handle_secret",
+        description="Write a new handle secret to a new file, readable only by its owner.",
+    )
+    parser.add_argument("file", help="the file to create; it must not exist")
+    path = parser.parse_args().file
     body = base64.urlsafe_b64encode(secrets.token_bytes(SECRET_SIZE))
     text = HANDLE_SECRET_PREFIX + body.decode().rstrip("=") + "\n"
     try:

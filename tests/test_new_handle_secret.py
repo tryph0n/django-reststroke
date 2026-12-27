@@ -5,6 +5,8 @@ import stat
 import subprocess
 import sys
 
+import pytest
+
 from reststroke.gate.config import read_handle_secret
 
 
@@ -36,3 +38,22 @@ def test_the_command_does_not_replace_a_file(tmp_path):
     assert result.returncode != 0
     assert str(path) in result.stderr
     assert path.read_text() == "kept\n"
+
+
+@pytest.mark.parametrize(
+    ("option", "exit_code"), [("--help", 0), ("-h", 0), ("--force", 2)]
+)
+def test_an_option_is_not_a_file_name(tmp_path, option, exit_code):
+    result = subprocess.run(
+        [sys.executable, "-m", "reststroke.gate.new_handle_secret", option],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=tmp_path,
+    )
+
+    assert result.returncode == exit_code
+    assert "usage: python -m reststroke.gate.new_handle_secret" in (
+        result.stdout + result.stderr
+    )
+    assert list(tmp_path.iterdir()) == []

@@ -80,8 +80,9 @@ class RefusalForm(forms.Form):
         label=_("Reason (sent back to the agent with the refusal)"),
         help_text=_(
             "Warning: reststroke sends this reason back to the agent with the "
-            "refusal. It can reach the requester and the AI provider through "
-            "the agent, and stay in the conversation of the agent."
+            "refusal, and the requester can read it with your name. It can "
+            "reach the AI provider through the agent, and stay in the "
+            "conversation of the agent."
         ),
         widget=forms.Textarea(attrs={"rows": 4, "cols": 60}),
         strip=False,
