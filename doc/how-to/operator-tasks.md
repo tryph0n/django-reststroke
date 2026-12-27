@@ -65,8 +65,9 @@ What the agent sees: the same as for a [restart of the gate](#a-restart-of-the-g
 
 Between steps 1 and 3, the tool server refuses the old key that the gate still holds. So the gate cannot list the tools of that server, and a call to that server gets one of these:
 
-- `no_answer`, when the tool server is closed in the gate; no call is stored.
-- `forward_failed`, when the tool server is open. The call is stored, and fails once the gate forwards it ([A tool that leaves a tool server](#a-tool-that-leaves-a-tool-server)).
+- `Unknown tool`, when the gate does not have the tool in its cache of 300 seconds; no call is stored.
+- `no_answer`, when the tool server is closed in the gate and the gate still has the tool in that cache; no call is stored.
+- `forward_failed`, when the tool server is open and the gate still has the tool in that cache, or when the agent comes back for an accepted call. The call is stored, and fails once the gate forwards it ([A tool that leaves a tool server](#a-tool-that-leaves-a-tool-server)).
 
 The persons who decide see no change.
 

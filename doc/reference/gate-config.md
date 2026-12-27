@@ -96,7 +96,11 @@ The error names the file and never shows the secret. The gate has one secret: wh
 
 `time_limit` and `tool_time_limit` are numbers of seconds: a finite number above 0, with no ceiling. `nan`, `inf`, 0, a negative number, a boolean, a text and an integer too large for a float stop the gate at start.
 
-At the end of `time_limit`, a request about a call (the {term}`arrival`, the later answer, the {term}`forward`) ends as a refusal with `no_answer`. In key mode, the key check ends as HTTP 503 with `no_answer`, as any other failure of these requests.
+At the end of `time_limit`, what the agent gets depends on the request:
+
+- The {term}`arrival`, or the {term}`forward` that follows it at once: a refusal with `no_answer`.
+- The later answer or the forward at the {term}`come back`: `pending` again with the same handle, or `call_expired` once the deadline has passed ([The come back](gate-behaviour.md#the-come-back)).
+- The check of the key, in key mode: HTTP 503 with `no_answer`, as for any other failure of that check.
 
 A report of the tools that runs out leaves the tools of that server out of the list. A report of an {term}`outcome` that runs out is only logged.
 
@@ -149,7 +153,7 @@ On a 2026-07-28 link, the gate puts the value of each argument that a tool marks
 
 The gate never changes the revision by itself, and does not try the other one after an error. A server can describe a tool differently in each revision, and the tool then becomes a {term}`tool to review`, so a person decides when. Another value stops the gate at start, with `server 'docs': 'mcp_revision' must be one of "2025-11-25" or "2026-07-28"`.
 
-A tool server that agrees on another revision, an older one such as 2025-06-18 included, is refused: the gate closes the connection. Its tool list is then empty, with one log line for each list. A call gives the agent `Unknown tool`, or `forward_failed` when an earlier list passed, and the tool server gets no call.
+A tool server that agrees on another revision, an older one such as 2025-06-18 included, is refused: the gate closes the connection. Its tool list is then empty, with one log line for each list. A call gives the agent `Unknown tool` when the gate does not have the tool in its cache of 300 seconds. When it has it, the call gets `no_answer` if the last list failed, or `forward_failed`, once the gate forwards it, if the last list passed before the server changed its revision. The come back for an accepted call gets `forward_failed` too. The tool server gets no call.
 
 ### `tool_time_limit`
 
