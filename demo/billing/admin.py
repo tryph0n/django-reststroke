@@ -9,10 +9,15 @@ class CustomerAdmin(admin.ModelAdmin):
     list_display = ("name", "account_manager", "billing_email")
     list_select_related = ("account_manager",)
     search_fields = ("name",)
-    # A billing manager puts a checked address back after they took a reminder
-    # over, and the account manager decides which invoices a support member
-    # sees: the page changes the address and no other field.
-    readonly_fields = ("name", "account_manager")
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Customer | None = None
+    ) -> tuple[str, ...]:
+        # A billing manager puts a checked address back after they took a
+        # reminder over, and the account manager decides which invoices a
+        # support member sees: the page of a customer changes the address and
+        # no other field.
+        return () if obj is None else ("name", "account_manager")
 
 
 @admin.register(Invoice)
