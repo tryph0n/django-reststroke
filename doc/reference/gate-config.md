@@ -153,7 +153,9 @@ On a 2026-07-28 link, the gate puts the value of each argument that a tool marks
 
 The gate never changes the revision by itself, and does not try the other one after an error. A server can describe a tool differently in each revision, and the tool then becomes a {term}`tool to review`, so a person decides when. Another value stops the gate at start, with `server 'docs': 'mcp_revision' must be one of "2025-11-25" or "2026-07-28"`.
 
-A tool server that agrees on another revision, an older one such as 2025-06-18 included, is refused: the gate closes the connection. Its tool list is then empty, with one log line for each list. A call gives the agent `Unknown tool` when the gate does not have the tool in its cache of 300 seconds. When it has it, the call gets `no_answer` if the last list failed, or `forward_failed`, once the gate forwards it, if the last list passed before the server changed its revision. The come back for an accepted call gets `forward_failed` too. The tool server gets no call.
+A tool server that agrees on another revision, an older one such as 2025-06-18 included, is refused: the gate closes the connection. Its tool list is then empty, with one log line for each list.
+
+A call gives the agent `Unknown tool` when the gate does not have the tool in its cache of 300 seconds. When it has it, the call gets `no_answer` if the last list failed, or `forward_failed`, once the gate forwards it, if the last list passed before the server changed its revision. The come back for an accepted call gets `forward_failed` too. The tool server gets no call.
 
 ### `tool_time_limit`
 

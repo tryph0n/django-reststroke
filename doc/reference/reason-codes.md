@@ -152,7 +152,7 @@ The status stays `forwarded`; each {term}`outcome` adds an entry with one of the
 
 ## The refusal of a review or an activation
 
-A refused review of a tool, or a refused activation of the {term}`waiting text` of a rule, stores nothing and has no audit entry. The code only picks the message that the admin shows.
+A refused review of a tool, or a refused activation of the {term}`waiting text` of a rule, stores nothing and has no audit entry. The code picks the message that the admin shows, and a page of the host reads it in `reason_code` ([Reviews and activations](public-api.md#reviews-and-activations)).
 
 | Code | Refuses | Message | Constant |
 |---|---|---|---|

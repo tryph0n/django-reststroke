@@ -167,7 +167,7 @@ The text of a line can change in a release; its code stays. Search the output fo
 
 | Problem | Codes, for example | What to do |
 | --- | --- | --- |
-| The agent gets 401 | `key_missing`, `key_refused`, `agent_check_no_agent`; in sign-in mode `token_checks_failed`, `token_refused`, `keys_fetch_failed` | [Make the key of the agent](gate-and-agent.md#6-make-the-key-of-the-agent); for the keys, [How the gate trusts a private authority](sign-in-production.md#how-the-gate-trusts-a-private-authority) |
+| The agent gets 401 | `key_missing`, `key_refused`, `agent_check_no_agent`; in sign-in mode `token_checks_failed`, `token_refused`, `keys_fetch_failed` | [Make the key of the agent](gate-and-agent.md#6-make-the-key-of-the-agent); for a token, [What the authorization server must give the gate](sign-in-production.md#what-the-authorization-server-must-give-the-gate); for the keys, [How the gate trusts a private authority](sign-in-production.md#how-the-gate-trusts-a-private-authority) |
 | The agent gets 403 (key mode) | `key_agent_disabled`, `key_ended`, `agent_check_disabled`, `agent_check_key_ended` | On the page of the agent in the admin, read the flag "active" and the key end date |
 | The agent gets 503 | `key_no_answer`, `no_usable_answer` | [Django is down](operator-tasks.md#django-is-down); if it runs, [Check that the gate works](gate-and-agent.md#check-that-it-works) |
 | The calls of a tool do not arrive | `tool_list_failed`, `tool_server_closed` | [Check that the gate works](gate-and-agent.md#check-that-it-works) |
