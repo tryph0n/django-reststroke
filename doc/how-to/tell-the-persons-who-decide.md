@@ -18,6 +18,7 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.dispatch import receiver
 from django.urls import reverse
+from django.utils import timezone
 
 from reststroke.rights import deciders_of
 from reststroke.signals import EVENT_CALL_WAITING, call_waiting, persons_wanting
@@ -31,11 +32,13 @@ def tell_the_deciders(sender, call_id, server, tool, deadline, **kwargs):
     if addresses:
         send_mail(
             f"A call to {server}/{tool} waits for a decision",
-            f"Decide it before {deadline:%Y-%m-%d %H:%M}: {link}",
+            f"Decide it before {timezone.localtime(deadline):%Y-%m-%d %H:%M}: {link}",
             None,
             addresses,
         )
 ```
+
+The signal gives the deadline in UTC. `timezone.localtime()` gives the hour in the time zone of the project, as the inbox shows it.
 
 Then import the module in the `ready()` method of your app config, so that Django connects the receiver when the project starts:
 
@@ -118,7 +121,9 @@ reststroke cannot know these, so write them for your persons, as a short list:
 - how fast to answer a call;
 - whom to call in doubt or in an incident.
 
-Put the list in the message, or behind the link "Help" of the inbox: a template of your project overrides the block `help` of `reststroke/base.html` and puts your own link there ([Blocks of `reststroke/base.html`](../reference/public-api.md#blocks-of-reststrokebasehtml)). Keep it a list that you own, not a copy of this page, because a copy goes false after an upgrade.
+Put the list in the message, or behind the link "Help" of the inbox: a template of your project overrides the block `help` of `reststroke/base.html` and puts your own link there ([Blocks of `reststroke/base.html`](../reference/public-api.md#blocks-of-reststrokebasehtml)). Start the block with `{{ block.super }}`: it keeps the link to the help page of reststroke, which says how to judge a call. Give your link another name than "Help".
+
+Write your own list, not a copy of this page, because a copy goes false after an upgrade.
 
 ## Check that it works
 
