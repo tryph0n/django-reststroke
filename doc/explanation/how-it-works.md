@@ -70,7 +70,9 @@ A waiting call needs persons whose right covers its sensitivity level, as many a
 | At the decision and the forward | The same larger value, under the lock of the call; the forward checks each person who accepted |
 | After the decision | The value of the arrival, on the admin page of the call |
 
-So a stricter rule also covers the waiting calls from its activation, and a weaker or deleted rule never takes them below the arrival values. One function computes both values for each check ({py:func}`~reststroke.rules.evaluation.call_requirements`). The page of the {term}`rules in observation <rule in observation>` shows the values that each "ask" rule would give.
+So an "ask" rule with a higher level or number also covers the waiting calls from its activation. A weaker or deleted rule never takes them below the arrival values. A "refuse" rule decides only the calls that arrive after its activation: a person refuses the calls that already wait.
+
+One function computes both values for each check ({py:func}`~reststroke.rules.evaluation.call_requirements`). The page of the {term}`rules in observation <rule in observation>` shows the values that each "ask" rule would give.
 
 ### The rights of the requester
 
