@@ -378,8 +378,43 @@
   margin-top: 8px;
 }
 
+.reststroke-inbox .reststroke-compare-side {
+  container-type: inline-size;
+}
+
+/* "anywhere" lets a column shrink below its word, so a usual name broke in the
+   middle ("payment_referenc / e") when a long value took the room. "break-word"
+   keeps a word whole, and the cap breaks a name of no space at 20ch, so the
+   values keep their room. CSS 2.1, section 10.4, leaves the effect of max-width
+   on a table cell undefined; Chromium and Firefox give the same result. */
 .reststroke-inbox .reststroke-arguments th {
   min-width: 15ch;
+  max-width: 20ch;
+  overflow-wrap: break-word;
+}
+
+/* Below 32rem, two columns leave no room for a value of 27 characters. */
+@container (max-width: 32rem) {
+  .reststroke-inbox .reststroke-arguments,
+  .reststroke-inbox .reststroke-arguments tbody,
+  .reststroke-inbox .reststroke-arguments tr,
+  .reststroke-inbox .reststroke-arguments th,
+  .reststroke-inbox .reststroke-arguments td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .reststroke-inbox .reststroke-arguments th {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  /* The indent keeps a line inside a value from lining up with the names of
+     the arguments. */
+  .reststroke-inbox .reststroke-arguments td {
+    padding-left: 24px;
+  }
 }
 
 .reststroke-inbox .reststroke-breadcrumb {
