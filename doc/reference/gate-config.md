@@ -96,7 +96,7 @@ The error names the file and never shows the secret. The gate has one secret: wh
 
 `time_limit` and `tool_time_limit` are numbers of seconds: a finite number above 0, with no ceiling. `nan`, `inf`, 0, a negative number, a boolean, a text and an integer too large for a float stop the gate at start.
 
-At the end of `time_limit`, what the agent gets depends on the request:
+`time_limit` is the only limit of a request of the gate to reststroke. At its end, what the agent gets depends on the request:
 
 - The {term}`arrival`, or the {term}`forward` that follows it at once: a refusal with `no_answer`.
 - The later answer or the forward at the {term}`come back`: `pending` again with the same handle, or `call_expired` once the deadline has passed ([The come back](gate-behaviour.md#the-come-back)).
