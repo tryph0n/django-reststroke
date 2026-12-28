@@ -154,7 +154,7 @@ The check of the token (`JWTVerifier` of FastMCP) opens a new HTTP client for ea
 
 This fetch needs HTTPS but not the hybrid key exchange, because the signing keys are public. The checks of reststroke run it with `SSL_CERT_FILE`, not with `SSL_CERT_DIR` or the system store.
 
-A gate that does not trust the authority gives 401 to each request, and writes a WARNING `keys_fetch_failed`. To alert on this event or on `plain_http`, put the event code in the log format ([Send the logs](send-the-logs.md#5-optional-add-the-code-of-the-event-to-each-line)).
+A gate that does not trust the authority gives 401 to each request, and writes a WARNING `signing_keys_fetch_failed`. To alert on this event or on `plain_http`, put the event code in the log format ([Send the logs](send-the-logs.md#5-optional-add-the-code-of-the-event-to-each-line)).
 
 ### When a person or an agent program must lose access at once
 

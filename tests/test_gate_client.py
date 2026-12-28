@@ -140,9 +140,9 @@ def test_a_stopped_reststroke_is_a_refusal_that_names_the_class_of_the_error(
 ):
     config = make_config(f"http://127.0.0.1:{closed_port()}/reststroke/")
     assert asyncio.run(send_call(config, BODY)) == REFUSAL
-    [fields] = logged_fields(caplog, "no_usable_answer")
+    [fields] = logged_fields(caplog, "reststroke_no_usable_answer")
     assert fields["reststroke_error_type"] == "ConnectError"
-    assert "reststroke_code" not in fields
+    assert "reststroke_reason_code" not in fields
 
 
 def test_the_forward_request_names_the_call(stub):
@@ -216,16 +216,16 @@ def test_a_refusal_after_a_question_about_a_call_names_that_call(
     stub.set_route(*route, 422, {"error": "unknown_requester"})
     assert asyncio.run(ask(make_config(stub.url), "42")).reason == "not_allowed"
 
-    assert logged_fields(caplog, "no_usable_answer") == [
+    assert logged_fields(caplog, "reststroke_no_usable_answer") == [
         {
-            "reststroke_event": "no_usable_answer",
+            "reststroke_event": "reststroke_no_usable_answer",
             "reststroke_call_id": "42",
             "reststroke_http_status": 500,
-            "reststroke_code": "boom",
+            "reststroke_reason_code": "boom",
         }
     ]
     assert logged_fields(caplog, "unknown_requester") == [
-        {"reststroke_event": "unknown_requester", "reststroke_call_id": "42"}
+        {"reststroke_event": "unknown_requester"}
     ]
 
 
@@ -233,10 +233,10 @@ def test_a_refusal_of_the_arrival_names_no_call(stub, caplog):
     stub.set_route("POST", "/calls/", 500, {"error": "boom"})
     assert asyncio.run(send_call(make_config(stub.url), BODY)) == REFUSAL
 
-    assert logged_fields(caplog, "no_usable_answer") == [
+    assert logged_fields(caplog, "reststroke_no_usable_answer") == [
         {
-            "reststroke_event": "no_usable_answer",
+            "reststroke_event": "reststroke_no_usable_answer",
             "reststroke_http_status": 500,
-            "reststroke_code": "boom",
+            "reststroke_reason_code": "boom",
         }
     ]

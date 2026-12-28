@@ -346,7 +346,7 @@ def _log_unreadable_version(call: Call, tool: Tool, error_type: str) -> None:
             stable_id=str(call.stable_id),
             tool=str(tool),
             error_type=error_type,
-            code=TARGET_CHANGED,
+            reason_code=TARGET_CHANGED,
         ),
     )
 
@@ -387,7 +387,7 @@ def target_fact(
                 stable_id=None if call is None else str(call.stable_id),
                 tool=str(tool),
                 error_type=type(error).__name__,
-                code=SUPERUSER_ONLY_TARGET,
+                reason_code=SUPERUSER_ONLY_TARGET,
             ),
         )
         return SUPERUSER_ONLY_TARGET

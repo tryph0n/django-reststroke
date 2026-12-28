@@ -166,8 +166,8 @@ pass "the log holds the start line in sign-in mode and no plain_http warning"
 stop_gate
 start_gate no-trust
 expect_initialize "$agent_token" 401 "without the trust of the test authority, the token is not 401"
-grep -q "^WARNING .* keys_fetch_failed " "$log" || fail "no keys_fetch_failed warning in the log"
-pass "without the trust of the test authority: 401 and the warning keys_fetch_failed"
+grep -q "^WARNING .* signing_keys_fetch_failed " "$log" || fail "no signing_keys_fetch_failed warning in the log"
+pass "without the trust of the test authority: 401 and the warning signing_keys_fetch_failed"
 
 ((passed == total_cases)) || fail "${passed} cases passed of ${total_cases}"
 echo "All ${total_cases} cases passed."

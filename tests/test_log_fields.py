@@ -51,8 +51,8 @@ def test_each_log_line_gives_the_code_of_its_event_and_each_attribute_of_it():
 
 
 def test_a_value_of_none_is_left_out_and_each_name_has_the_prefix():
-    assert log_fields(Event.NO_HANDLE, call_id="7", stable_id=None) == {
-        "reststroke_event": "no_handle",
+    assert log_fields(Event.HANDLE_NOT_MADE, call_id="7", stable_id=None) == {
+        "reststroke_event": "handle_not_made",
         "reststroke_call_id": "7",
     }
 

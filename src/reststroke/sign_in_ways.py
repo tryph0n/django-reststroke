@@ -153,9 +153,9 @@ def _host_allows(path: str, request: HttpRequest) -> bool:
             type(error).__name__,
             SIGN_IN_WAY_NOT_ALLOWED,
             extra=log_fields(
-                Event.SIGN_IN_CHECK_FAILED,
+                Event.SIGN_IN_FUNCTION_FAILED,
                 error_type=type(error).__name__,
-                code=SIGN_IN_WAY_NOT_ALLOWED,
+                reason_code=SIGN_IN_WAY_NOT_ALLOWED,
             ),
         )
         return False

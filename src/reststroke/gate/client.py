@@ -133,10 +133,10 @@ def _refusal(
         status,
         code,
         extra=log_fields(
-            Event.NO_USABLE_ANSWER,
+            Event.RESTSTROKE_NO_USABLE_ANSWER,
             call_id=call_id or None,
             http_status=status,
-            code=None if is_error_type else code or None,
+            reason_code=None if is_error_type else code or None,
             error_type=code if is_error_type else None,
         ),
     )
@@ -161,7 +161,7 @@ def _read_answer(
         ):
             logger.warning(
                 "reststroke refused the call: unknown requester",
-                extra=log_fields(Event.UNKNOWN_REQUESTER, call_id=call_id or None),
+                extra=log_fields(Event.UNKNOWN_REQUESTER),
             )
             return Answer("no", reason=NOT_ALLOWED)
         return _refusal(
@@ -450,7 +450,7 @@ def _key_verdict(response: httpx2.Response) -> str:
     """Return the verdict of the answer of reststroke to a key check.
 
     Only the documented answers count; any other answer is ``KEY_NO_ANSWER``,
-    and a ``no_usable_answer`` line gives its status and its code first.
+    and a ``reststroke_no_usable_answer`` line gives its status and its code first.
     """
     status = response.status_code
     try:

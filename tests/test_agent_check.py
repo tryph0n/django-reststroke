@@ -181,12 +181,12 @@ def test_a_body_that_is_not_json_or_a_media_type_is_refused(
 @pytest.mark.parametrize(
     ("key", "agent_fields", "expected", "event", "agent"),
     [
-        ("key-of-nobody", {}, "no agent has the key", "agent_check_no_agent", None),
+        ("key-of-nobody", {}, "no agent has the key", "agent_check_key_unknown", None),
         (
             KEY,
             {"is_active": False},
             "'assistant' is disabled",
-            "agent_check_disabled",
+            "agent_check_agent_disabled",
             "assistant",
         ),
         (

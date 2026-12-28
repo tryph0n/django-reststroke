@@ -314,7 +314,7 @@ A broken-into reststroke then cannot change the requester that the tools trust.
 
 **reststroke.** The agent gets `call_changed`, the tool gets nothing, and a WARNING line of the gate names the call.
 
-**Host.** A person sees such a call as accepted, so the host [reads the WARNING lines](../how-to/send-the-logs.md#find-the-code-of-a-problem) `call_changed`.
+**Host.** A person sees such a call as accepted, so the host [reads the WARNING lines](../how-to/send-the-logs.md#find-the-code-of-a-problem) `call_content_changed`.
 
 :::{dropdown} Why the call keeps its status
 The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) before it asks the forward, so reststroke records nothing for a call that this check stops. The call never expires, because only a `pending` call expires.

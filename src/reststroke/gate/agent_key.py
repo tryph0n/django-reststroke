@@ -87,7 +87,7 @@ class AgentKeyMiddleware:
         if not key:
             logger.warning(
                 "request refused: no agent key",
-                extra=log_fields(Event.KEY_MISSING),
+                extra=log_fields(Event.AGENT_KEY_MISSING),
             )
             await refuse(send, 401, UNAUTHORIZED, challenge=True)
             return
@@ -97,25 +97,25 @@ class AgentKeyMiddleware:
         elif verdict == KEY_UNKNOWN:
             logger.warning(
                 "request refused: reststroke refused the agent key",
-                extra=log_fields(Event.KEY_REFUSED),
+                extra=log_fields(Event.AGENT_KEY_UNKNOWN),
             )
             await refuse(send, 401, UNAUTHORIZED, challenge=True)
         elif verdict == KEY_DISABLED:
             logger.warning(
                 "request refused: the agent of the key is disabled",
-                extra=log_fields(Event.KEY_AGENT_DISABLED),
+                extra=log_fields(Event.AGENT_KEY_AGENT_DISABLED),
             )
             await refuse(send, 403, AGENT_DISABLED, challenge=False)
         elif verdict == KEY_ENDED:
             logger.warning(
                 "request refused: the key of the agent has ended",
-                extra=log_fields(Event.KEY_ENDED),
+                extra=log_fields(Event.AGENT_KEY_ENDED),
             )
             await refuse(send, 403, AGENT_KEY_ENDED, challenge=False)
         else:
             logger.warning(
                 "request refused: no answer from reststroke",
-                extra=log_fields(Event.KEY_NO_ANSWER),
+                extra=log_fields(Event.AGENT_KEY_NOT_CHECKED),
             )
             await refuse(send, 503, NO_ANSWER, challenge=False)
 

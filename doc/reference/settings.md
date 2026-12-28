@@ -260,7 +260,7 @@ The function of your project that tells whether the sign-in of a request opens t
 | the dotted path of `function(request)` | unset: every sign-in opens the pages | at the start | `reststroke.sign_in_ways` |
 
 - The function returns `True` when the sign-in of the request opens the pages. It is for the hosts whose sign-in ways share one backend, such as django-allauth.
-- Any other result than `True` refuses the page, and so does an error of the function. The check fails closed, and the log line [`sign_in_check_failed`](public-api.md#the-codes-of-the-events) gives the type of the error, with no message.
+- Any other result than `True` refuses the page, and so does an error of the function. The check fails closed, and the log line [`sign_in_function_failed`](public-api.md#the-codes-of-the-events) gives the type of the error, with no message.
 - A value that is not a text, or a path that does not import, stops the start.
 
 ### `RESTSTROKE_DECISION_COUNTS`

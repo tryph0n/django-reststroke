@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 import pytest
-from gate_helpers import make_config
+from gate_helpers import logged_fields, make_config
 from gate_servers import StubReststroke
 from joserfc import jwt
 from joserfc.jwk import RSAKey
@@ -229,6 +229,41 @@ def test_a_refused_token_gets_401_and_reaches_nothing(
         credential = value.partition(" ")[2]
         assert credential not in caplog.text
         assert credential.rpartition(".")[2] not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("case", "code", "text"),
+    [
+        ("no-exp", "no_exp", "the token has no exp"),
+        ("no-sub", "no_sub", "the token has no sub"),
+        ("no-requester", "no_requester_claim", "the token has no requester claim"),
+        (
+            "other-client-id",
+            "client_id_not_allowed",
+            "the token has a client ID that is not allowed",
+        ),
+    ],
+)
+def test_a_refused_claim_gives_its_short_code_and_its_text(
+    case, code, text, keys, idp, stub, docs, web, caplog
+):
+    config = sign_in_config(idp, stub, docs, web)
+
+    with caplog.at_level(logging.DEBUG):
+        send(config, TOOL_LIST, bearer(keys.token(REFUSED_CLAIMS[case])))
+
+    [record] = [
+        r
+        for r in caplog.records
+        if getattr(r, "reststroke_event", None) == "token_claims_refused"
+    ]
+    assert record.getMessage() == f"request refused: {text}"
+    assert logged_fields(caplog, "token_claims_refused") == [
+        {
+            "reststroke_event": "token_claims_refused",
+            "reststroke_reason_code": code,
+        }
+    ]
 
 
 def test_a_request_with_no_token_and_another_revision_gets_400_before_the_token_check(
