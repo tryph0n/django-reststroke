@@ -1,6 +1,7 @@
 import re
 import threading
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from arrival_requests import arrival_answer
@@ -16,7 +17,6 @@ from django.utils.translation import gettext
 from race_threads import a_connection_waits_for_a_lock, run_threads, start_threads
 from requesters import make_known
 from rules import (
-    MISSING,
     activate,
     hidden_fields,
     propose,
@@ -25,6 +25,7 @@ from rules import (
     rule_text,
     text_in_force,
     waiting_author,
+    waiting_fingerprint,
     waiting_rule,
     waiting_text,
 )
@@ -33,6 +34,7 @@ from tools import RULE_PERMISSIONS, search_tool, staff
 from reststroke.admin.rules import _ACTIVATION_MESSAGES, RuleAdmin
 from reststroke.models import (
     Call,
+    KindOfWork,
     Rule,
     RuleActivation,
     RuleRight,
@@ -176,14 +178,18 @@ def test_a_save_with_no_change_keeps_the_author(tool, writer, second_writer):
     assert waiting_author(active) is None
 
 
-def assert_refused(rule, user, code, **seen):
+def assert_refused(rule, user, code, **given):
     before = text_in_force(rule)
     author = waiting_author(rule)
+    waiting = waiting_text(rule) if author else None
+    versions = list(RuleVersion.objects.values_list("pk", flat=True))
     with pytest.raises(ActivationRefused) as refused:
-        activate(rule, user, **seen)
+        activate(rule, user, **given)
     assert refused.value.reason_code == code
     assert text_in_force(rule) == before
     assert waiting_author(rule) == author
+    assert (waiting_text(rule) if author else None) == waiting
+    assert list(RuleVersion.objects.values_list("pk", flat=True)) == versions
     assert not RuleActivation.objects.exists()
 
 
@@ -240,18 +246,19 @@ def test_an_activation_with_nothing_waiting_is_refused(tool, writer, second_writ
     assert RuleActivation.objects.count() == count
 
 
-@pytest.mark.parametrize(
-    "seen",
-    [
-        pytest.param({"effect": REFUSE}, id="effect"),
-        pytest.param({"start_date": date(2026, 7, 11)}, id="start_date"),
-        pytest.param({"mode": MISSING}, id="a missing field"),
-        pytest.param({"colour": "red"}, id="an unknown field"),
-    ],
-)
-def test_an_activation_of_a_text_that_changed_is_refused(
-    tool, writer, second_writer, seen
+@pytest.mark.parametrize("fingerprint", ["", "0" * 64], ids=["empty", "unknown"])
+def test_an_activation_with_an_empty_or_an_unknown_fingerprint_is_refused(
+    tool, writer, second_writer, fingerprint
 ):
+    rule = waiting_rule(tool, writer)
+    assert_refused(rule, second_writer, TEXT_CHANGED, fingerprint=fingerprint)
+
+
+@pytest.mark.parametrize("name", RuleText.text_field_names())
+def test_an_activation_after_a_change_of_any_field_is_refused(
+    tool, writer, second_writer, name
+):
+    pay, fetch = (KindOfWork.objects.create(name=n) for n in ("Pay", "Fetch"))
     rule = waiting_rule(
         tool,
         writer,
@@ -260,21 +267,79 @@ def test_an_activation_of_a_text_that_changed_is_refused(
         daily_budget=5,
         start_date=date(2026, 7, 10),
         end_date=date(2026, 7, 12),
+        kind=pay,
+        lower_bound=Decimal("1.5"),
+        upper_bound=Decimal("2.5"),
     )
-    assert_refused(rule, second_writer, TEXT_CHANGED, **seen)
+    shown = waiting_fingerprint(rule)
+    changed = {
+        "effect": REFUSE,
+        "argument": "other",
+        "value": "été ",
+        "daily_budget": 6,
+        "start_date": date(2026, 7, 11),
+        "end_date": date(2026, 7, 13),
+        "mode": Rule.Mode.OBSERVATION,
+        "comparison": Rule.Comparison.BETWEEN,
+        "negated": True,
+        "texts": "a",
+        "kind": fetch,
+        "lower_bound": Decimal("1.5000000001"),
+        "upper_bound": Decimal("2.4"),
+        "level": 1,
+        "approvals_needed": 2,
+    }[name]
+    propose(rule, writer, **{name: changed})
+
+    assert_refused(rule, second_writer, TEXT_CHANGED, fingerprint=shown)
 
 
-def test_the_activation_page_shows_a_row_and_a_hidden_input_for_each_field(
+def test_the_activation_page_shows_a_row_for_each_field_and_a_hidden_fingerprint(
     tool, writer, admin_user
 ):
     rule = waiting_rule(tool, writer)
 
     page = login(admin_user).get(admin_url("activate", rule.pk)).content.decode()
 
+    assert '<input type="hidden" name="fingerprint"' in page
     for name in RuleText.text_field_names():
-        assert f'<input type="hidden" name="{name}"' in page
         label = RuleText._meta.get_field(name).verbose_name
         assert f"<th>{escape(label)}</th>" in page
+
+
+def test_a_confirmation_with_no_fingerprint_shows_the_message_of_text_changed(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer)
+
+    response = login(second_writer).post(admin_url("activate", rule.pk), {})
+
+    assert response.status_code == 302
+    assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        str(_ACTIVATION_MESSAGES[TEXT_CHANGED])
+    ]
+    assert waiting_author(rule) == writer
+    assert not RuleActivation.objects.exists()
+
+
+def test_a_second_person_activates_with_the_fingerprint_that_the_page_sends(
+    tool, writer, second_writer
+):
+    rule = waiting_rule(tool, writer, argument="query", value="été")
+    client = login(second_writer)
+    page = client.get(admin_url("activate", rule.pk)).content.decode()
+
+    response = client.post(
+        admin_url("activate", rule.pk), {"fingerprint": hidden_fingerprint(page)}
+    )
+
+    assert response.status_code == 302
+    assert text_in_force(rule) == rule_text(ACCEPT, "query", "été")
+    assert RuleActivation.objects.get().actor == second_writer
+
+
+def hidden_fingerprint(page):
+    return re.search(r'name="fingerprint" value="([0-9a-f]{64})"', page).group(1)
 
 
 def test_a_superuser_activates_their_own_rule_alone(tool, admin_user):
@@ -437,6 +502,7 @@ def test_an_edit_of_the_waiting_text_waits_for_an_activation_of_the_same_rule(
     activator = staff("activator", RULE_PERMISSIONS, right_on=tool)
     editor = staff("editor", RULE_PERMISSIONS, right_on=tool)
     rule = waiting_rule(tool, writer, ACCEPT)
+    shown = waiting_fingerprint(rule)
     compared = threading.Event()
     release = threading.Event()
     activating = []
@@ -455,7 +521,7 @@ def test_an_edit_of_the_waiting_text_waits_for_an_activation_of_the_same_rule(
 
     def activation():
         try:
-            activate(rule, activator)
+            activate(rule, activator, shown)
         finally:
             connection.close()
 
@@ -626,17 +692,6 @@ def test_the_activation_page_refuses_a_text_that_changed_after_it_opened(
     assert waiting_text(rule)["effect"] == REFUSE
     assert waiting_author(rule) == writer
     assert text_in_force(rule)["effect"] == ""
-    assert not RuleActivation.objects.exists()
-
-
-def test_the_activation_page_refuses_a_post_that_is_not_the_text(
-    tool, writer, second_writer
-):
-    rule = waiting_rule(tool, writer)
-    response = login(second_writer).post(
-        admin_url("activate", rule.pk), {"effect": "accept", "daily_budget": "x"}
-    )
-    assert page_messages(response) == [str(_ACTIVATION_MESSAGES[TEXT_CHANGED])]
     assert not RuleActivation.objects.exists()
 
 

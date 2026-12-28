@@ -36,8 +36,6 @@ def test_the_bounds_go_through_the_form_the_pages_and_the_activation_and_a_chang
     url = reverse("admin:reststroke_rule_activate", args=[rule.pk])
 
     sent = hidden_inputs(other.get(url).text)
-    assert sent["lower_bound"] == "1"
-    assert sent["upper_bound"] == BIG
     assert other.post(url, sent).status_code == 302
 
     assert text_in_force(rule)["lower_bound"] == ONE

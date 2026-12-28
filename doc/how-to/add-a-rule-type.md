@@ -13,9 +13,10 @@ Each type keeps these rules, and each has its reason.
 - **`_result` gives the answer for an absent argument and for a value that the type cannot read.** Evaluation, observation and `call_requirements()` all read it, so they agree ([The result of a rule on a call](../reference/rules.md#the-result-of-a-rule-on-a-call)).
   - An absent argument gives a match only on a rule text that gives requirements (`RuleText.gives_requirements()`). It thus holds a call for which a rule asks for more: it fails closed.
   - A value that the type cannot read gives "failure", not "no match": a guess could let a rule accept a call that it should not.
-- **Each new field goes into `RuleText`.** The activation compares the fields of `RuleText.text_field_names()` between what the second person saw and the waiting text. A field kept elsewhere can change after the second person checked it.
+- **Each new field goes into `RuleText`.** The activation compares the fingerprint of the waiting text that the second person saw with the one of the waiting text now (`WaitingRuleText.text_fingerprint()`). The fingerprint covers each field of `RuleText.text_field_names()`, so a new field is covered with no change. A field kept elsewhere can change after the second person checked it.
+  - A field of a type that `_canonical()` in `utils/fingerprint.py` cannot hold raises `TypeError`: the fingerprint never leaves a field out. Convert such a value in `RuleText._stored_values()`, before `_canonical()`, as it does for a `DecimalField` (plain digits, with `plain_decimal()`) and a `DateField` (its ISO text). Do not change `_canonical()`: the calls and the tools use it too. Write the value so that a text just saved and the same text read from the database give one text.
   - On a rule that gives a level or a number of approvals, a change of a new field counts as weaker. It then needs a superuser, unless `weaker_fields()` in `rules/weakening.py` says otherwise ([What a new text changes](write-and-activate-rules.md#what-a-new-text-changes)).
-- **The second person sees each character of a text field.** A hidden character can make two different texts look the same. For a new free-text field, refuse it at save with `is_plain_text()` in `models/rules.py`, as `texts` does. Or add the field to `_TYPED_BY_A_PERSON` in `admin/rules.py`, so that the pages show it as a visible escape.
+- **The second person sees each character of a text field.** A hidden character can make two different texts look the same. For a new free-text field, refuse it at save with `is_plain_text()` in `models/rules.py`, as `texts` does. Or add the field to `TYPED_BY_A_PERSON` in `models/rules.py`, so that `text_view()` and the admin pages show it as a visible escape.
 - **A new type reads only a top-level argument** of the call, never a nested one.
 - **Each field belongs to one comparison, and the check of the rule text refuses a field that the comparison does not use.** A field with no effect misleads the second person who reads the text at the activation.
   - The check of "exact" returns early, so a check of your fields placed after that return misses the "exact" rules. For this reason, `_comparison_errors` runs `_bound_errors` before it.
@@ -34,7 +35,7 @@ Change these places in this order.
 | 2. Add the migration | A new file in `migrations/` | Each new field on `WaitingRuleText` and `RuleVersion`, since `RuleText` is abstract. Empty by default, so that an existing rule keeps its text. A new comparison also changes the choices of the field `comparison` on both models |
 | 3. Check the rule text | `models/rules.py`, `RuleText._comparison_errors` | Refuse what the type needs and what it does not use. The admin form runs `WaitingRuleText.clean()`, so no other check is needed |
 | 4. Evaluate the comparison | `rules/evaluation.py` | `_result` returns "match", "no match" or "failure" for a rule and the arguments of a call; `_matches` holds the comparison of a text |
-| 5. Look at the admin pages | `admin/rules.py` | Check how the page writes the type of your field. A new field shows with no change: the form and the activation page read `RuleText.text_field_names()`. A free-text field also needs a guard against hidden characters (section 1) |
+| 5. Look at the admin pages | `admin/rules.py` | Check how the page writes the type of your field. A new field shows with no change: the form and the activation page read `RuleText.text_field_names()`, and the fingerprint covers it. A free-text field also needs a guard against hidden characters (section 1) |
 | 6. Add the tests | `tests/` | Tests at the lowest level that fails for a bug, and the new fields in `TEXT_FIELDS` of `tests/rules.py` |
 
 Write the migration with the settings of the tests. It needs no database:
@@ -51,7 +52,7 @@ Run `uv run --locked ruff format` once on a new migration. The example changed t
 2. It adds the two fields to both models.
 3. `_number_errors` asks for an argument name and the bounds that the comparison uses, with a lower bound not above the upper one. It refuses a value, texts and "does not match", and `_bound_errors` refuses a bound that the comparison does not use.
 4. It reads the argument with `_number`, gives "failure" when it is not a number, and `_in_bounds` decides.
-5. A `DecimalField` was written with the decimal comma of the language on a French page, and the form could not read it back. So `_plain` in `admin/rules.py` writes a number as plain digits; another type of field may need the same care.
+5. A `DecimalField` was written with the decimal comma of the language on a French page, and the form could not read it back. So `plain_decimal()` in `utils/decimals.py` writes a number as plain digits, for the pages and for the fingerprint; another type of field may need the same care.
 6. `tests/test_rule_bounds.py` checks the text and the result for each value, through `evaluate_rules`. `tests/test_rule_bounds_admin.py` takes the bounds through the form, the pages and the activation, and checks the error of a bound that is not a number.
 
 ## 3. Decide if the type may have the effect "accept"

@@ -7,6 +7,7 @@ from django.utils.translation import gettext
 from requesters import make_known
 from rules import (
     check_waiting_text,
+    hidden_inputs,
     rule_form,
     rule_in_force,
     rule_text,
@@ -166,12 +167,11 @@ def test_the_type_the_choice_and_the_texts_go_through_the_form_the_pages_and_the
 
     page = client.get(reverse("admin:reststroke_rule_activate", args=[rule.pk]))
     waiting = waiting_text(rule)
-    browser = {name: "" if value is None else value for name, value in waiting.items()}
-    browser["texts"] = browser["texts"].replace("\n", "\r\n")
     sent = Client()
     sent.force_login(second)
     response = sent.post(
-        reverse("admin:reststroke_rule_activate", args=[rule.pk]), browser
+        reverse("admin:reststroke_rule_activate", args=[rule.pk]),
+        hidden_inputs(page.content.decode()),
     )
 
     assert response.status_code == 302

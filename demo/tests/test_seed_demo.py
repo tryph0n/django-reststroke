@@ -550,13 +550,7 @@ def test_a_seed_after_a_demo_session_gives_the_first_state():
     WaitingRuleText.objects.create(
         rule=rule_1, author=manager, **rule_text("accept", daily_budget=1000)
     )
-    activate(
-        rule_of("read_invoice_note", 1),
-        other_manager,
-        effect="refuse",
-        argument="invoice",
-        value="F-2026-004",
-    )
+    activate(rule_of("read_invoice_note", 1), other_manager)
     rule_of("read_invoice_note", 0).delete()
     Rule.objects.filter(pk=rule_of("list_customer_names", 1).pk).update(in_force=None)
     rule_in_force(credit, "accept")
@@ -636,13 +630,7 @@ def test_a_seed_keeps_the_other_rows_and_the_history():
     call = ask_names("origin-1")
     assert call.status == CallStatus.ACCEPTED
     other_manager = get_user_model().objects.get(email="dave@entreprise.example")
-    activate(
-        rule_of("read_invoice_note", 1),
-        other_manager,
-        effect="refuse",
-        argument="invoice",
-        value="F-2026-004",
-    )
+    activate(rule_of("read_invoice_note", 1), other_manager)
     send = Tool.objects.get(name="send_message")
     ToolMarkEntry.objects.create(
         tool=send,

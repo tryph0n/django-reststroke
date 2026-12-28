@@ -240,7 +240,7 @@ def test_a_post_of_a_rule_writer_to_the_page_of_a_weaker_text_shows_the_message_
     [
         pytest.param("writer", {}, AUTHOR_CANNOT_ACTIVATE, id="author"),
         pytest.param(
-            "second_writer", {"value": "other"}, TEXT_CHANGED, id="text-changed"
+            "second_writer", {"fingerprint": "0" * 64}, TEXT_CHANGED, id="text-changed"
         ),
     ],
 )

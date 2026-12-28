@@ -1,8 +1,5 @@
 """The activation of the waiting text of a rule by a second person."""
 
-from collections.abc import Mapping
-from typing import Any
-
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Max
@@ -41,20 +38,21 @@ class ActivationRefused(Exception):
 def activate_rule(
     rule: Rule,
     user: AbstractUser,
-    seen: Mapping[str, Any],
+    fingerprint: str,
 ) -> RuleActivation:
     """Make the waiting text of the rule the text in force, and return the record.
 
     The rule is read again under a row lock, so of two activations at the same
     time only one counts. The right is checked first, then that a text waits,
     then that the user is not its author (a superuser may be), then that the
-    waiting text is the one that the user saw (CWE-367): ``seen`` is that text
-    as one mapping, with a key for each field of ``RuleText`` and no other. A
-    difference, a missing field or an unknown field gives ``text_changed``,
-    because a field that the person did not see is never activated. The waiting
-    row is locked until the commit, so an edit cannot commit between the
-    compare and the delete. The change of the rule and its record are in one
-    transaction. A refusal writes nothing and raises ``ActivationRefused``. The
+    waiting text is the one that the user saw (CWE-367): ``fingerprint`` is
+    ``WaitingRuleText.text_fingerprint()`` of the text that the page showed,
+    and the page sends it back as it read it, never computed again. A different
+    or an empty fingerprint gives ``text_changed``, because a text that the
+    person did not see is never activated. The waiting row is locked until the
+    commit, so an edit cannot commit between the compare and the delete. The
+    change of the rule and its record are in one transaction. A refusal writes
+    nothing and raises ``ActivationRefused``. The
     waiting text becomes the next version of the rule, kept in a
     ``RuleVersion``, ``Rule.in_force`` points to it, and the waiting row is
     deleted. The number is the highest number of the versions of the rule plus
@@ -77,14 +75,11 @@ def activate_rule(
             raise ActivationRefused(NOTHING_WAITS)
         if user.pk == waiting.author_id and not user.is_superuser:
             raise ActivationRefused(AUTHOR_CANNOT_ACTIVATE)
-        names = RuleText.text_field_names()
-        if set(seen) != set(names) or any(
-            seen[name] != getattr(waiting, name) for name in names
-        ):
+        if fingerprint != waiting.text_fingerprint():
             raise ActivationRefused(TEXT_CHANGED)
         if weaker_fields(locked.in_force, waiting) and not user.is_superuser:
             raise ActivationRefused(WEAKER_TEXT_NEEDS_SUPERUSER)
-        text = {name: getattr(waiting, name) for name in names}
+        text = {name: getattr(waiting, name) for name in RuleText.text_field_names()}
         highest = RuleVersion.objects.filter(rule=str(locked.pk)).aggregate(
             highest=Max("number")
         )["highest"]
