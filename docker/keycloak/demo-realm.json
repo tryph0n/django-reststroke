@@ -9,52 +9,52 @@
   "defaultLocale": "fr",
   "users": [
     {
-      "username": "alice@entreprise.example",
+      "username": "alice@acme.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Alice",
       "lastName": "Demo",
-      "email": "alice@entreprise.example",
+      "email": "alice@acme.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     },
     {
-      "username": "bob@entreprise.example",
+      "username": "bob@acme.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Bob",
       "lastName": "Demo",
-      "email": "bob@entreprise.example",
+      "email": "bob@acme.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     },
     {
-      "username": "carol@entreprise.example",
+      "username": "carol@acme.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Carol",
       "lastName": "Demo",
-      "email": "carol@entreprise.example",
+      "email": "carol@acme.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     },
     {
-      "username": "dave@entreprise.example",
+      "username": "dave@acme.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Dave",
       "lastName": "Demo",
-      "email": "dave@entreprise.example",
+      "email": "dave@acme.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     },
     {
-      "username": "eve@entreprise.example",
+      "username": "eve@acme.example",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Eve",
       "lastName": "Demo",
-      "email": "eve@entreprise.example",
+      "email": "eve@acme.example",
       "credentials": [{"type": "password", "value": "demo", "temporary": false}],
       "realmRoles": ["default-roles-demo"]
     }

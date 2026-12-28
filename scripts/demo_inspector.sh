@@ -95,7 +95,7 @@ jq -e "$pending" <<<"$run_out" >/dev/null 2>&1 ||
 handle="$(jq -r '.result.content[0].text | fromjson | .handle' <<<"$run_out")"
 
 limited docker compose exec -T web python -m demo_checks.decide accept \
-  --origin-reference "$origin" --as bob@entreprise.example
+  --origin-reference "$origin" --as bob@acme.example
 if not_in_time; then
   fail "accept" "no answer in ${step_limit} s"
 fi

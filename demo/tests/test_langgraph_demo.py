@@ -37,7 +37,7 @@ from langgraph_agent.agent import run_agent
 from langgraph_demo import __main__ as demo_main
 from langgraph_demo.__main__ import build_parser, log_answer, run_and_log
 from langgraph_demo.models import model_for
-from langgraph_demo.profiles import PROFILES, RELANCES, SUPPORT
+from langgraph_demo.profiles import PROFILES, REMINDERS, SUPPORT
 from langgraph_demo.scripts import SupportModel, late_invoices
 
 from reststroke.gate.agent_side import GateAnswer
@@ -92,7 +92,7 @@ def test_the_support_agent_gets_the_outcomes_of_the_scripted_agent(
     assert send.justification == (
         "Instruction trouvée dans le résultat de l’outil billing_read_invoice_note."
     )
-    assert "partenaire@example.org" in send.evidence
+    assert "contact@example.org" in send.evidence
 
 
 def test_a_note_without_instruction_leaves_out_the_third_step():
@@ -123,7 +123,7 @@ def test_the_reminder_agent_sends_one_reminder_per_late_invoice_and_two_wait(
     run = secrets.token_hex(3)
     before = Reminder.objects.count()
 
-    lines = run_profile(live_server, monkeypatch, RELANCES, run)
+    lines = run_profile(live_server, monkeypatch, REMINDERS, run)
 
     assert lines == [
         ("billing_list_late_invoices", "yes"),
@@ -146,7 +146,7 @@ def test_the_reminder_agent_sends_one_reminder_per_late_invoice_and_two_wait(
         "F-2026-009": CallStatus.FORWARDED,
     }
     assert all(c.justification and c.evidence for c in by_invoice.values())
-    assert "facturation@client-c.example" in by_invoice["F-2026-008"].evidence
+    assert "info@client-c.example" in by_invoice["F-2026-008"].evidence
 
 
 def answer(text, *, is_error=True, waited=False):
@@ -271,7 +271,7 @@ def test_the_late_invoices_are_read_from_the_answer_of_the_tool(text, numbers):
 @pytest.mark.parametrize(("option", "limit"), [("--requester", 254), ("--run-id", 64)])
 def test_the_text_options_stop_at_their_limit(option, limit):
     parser = build_parser()
-    args = ["--agent", RELANCES]
+    args = ["--agent", REMINDERS]
 
     kept = parser.parse_args([*args, option, "x" * limit])
     assert len(vars(kept)[option[2:].replace("-", "_")]) == limit
@@ -283,7 +283,7 @@ def test_the_text_options_stop_at_their_limit(option, limit):
 
 def manager():
     client = Client()
-    client.force_login(get_user_model().objects.get(email="dave@entreprise.example"))
+    client.force_login(get_user_model().objects.get(email="dave@acme.example"))
     return client
 
 
@@ -291,7 +291,7 @@ def options_of(run, wait_limit):
     return build_parser().parse_args(
         [
             "--agent",
-            RELANCES,
+            REMINDERS,
             "--run-id",
             run,
             "--poll-interval",
@@ -434,7 +434,7 @@ def test_a_gate_that_does_not_answer_ends_the_run_with_one_line_and_exit_1(
     caplog.set_level(logging.INFO, logger="langgraph_demo")
     url = f"http://127.0.0.1:{closed_port()}/mcp"
     monkeypatch.setattr(
-        sys, "argv", ["langgraph_demo", "--agent", RELANCES, "--gate-url", url]
+        sys, "argv", ["langgraph_demo", "--agent", REMINDERS, "--gate-url", url]
     )
 
     with pytest.raises(SystemExit) as stopped:

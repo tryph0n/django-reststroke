@@ -29,7 +29,7 @@ DEMO_DIR = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def invoice():
-    user = person("alice@entreprise.example", password="x")
+    user = person("alice@acme.example", password="x")
     customer = Customer.objects.create(name="Client A", account_manager=user)
     Customer.objects.create(name="Alpha", account_manager=user)
     return Invoice.objects.create(
@@ -72,18 +72,18 @@ def staff(db):
         for name in (SUPPORT, BILLING_MANAGERS, "it_service")
     }
     users = {
-        "alice": person("alice@entreprise.example", groups=[groups[SUPPORT]]),
-        "bob": person("bob@entreprise.example", groups=[groups[SUPPORT]]),
-        "dave": person("dave@entreprise.example", groups=[groups[BILLING_MANAGERS]]),
+        "alice": person("alice@acme.example", groups=[groups[SUPPORT]]),
+        "bob": person("bob@acme.example", groups=[groups[SUPPORT]]),
+        "dave": person("dave@acme.example", groups=[groups[BILLING_MANAGERS]]),
         "both": person(
-            "both@entreprise.example",
+            "both@acme.example",
             groups=[groups[SUPPORT], groups[BILLING_MANAGERS]],
         ),
-        "root": superuser("root@entreprise.example"),
-        "nobody": person("nobody@entreprise.example"),
-        "it": person("it@entreprise.example", groups=[groups["it_service"]]),
+        "root": superuser("root@acme.example"),
+        "nobody": person("nobody@acme.example"),
+        "it": person("it@acme.example", groups=[groups["it_service"]]),
         "gone": person(
-            "gone@entreprise.example",
+            "gone@acme.example",
             groups=[groups[SUPPORT], groups[BILLING_MANAGERS]],
             is_active=False,
         ),
@@ -115,7 +115,7 @@ def test_list_customer_names_gives_the_customers_that_the_requester_sees(
     assert names_for(server, staff[who].email) == names
 
 
-@pytest.mark.parametrize("requester", [None, "", "ghost@entreprise.example"])
+@pytest.mark.parametrize("requester", [None, "", "ghost@acme.example"])
 def test_list_customer_names_gives_nothing_for_an_unusable_requester(
     server, staff, requester
 ):
@@ -123,7 +123,7 @@ def test_list_customer_names_gives_nothing_for_an_unusable_requester(
 
 
 def test_the_longest_address_is_accepted(server, staff):
-    address = "a" * (MAX_EMAIL - len("@entreprise.example")) + "@entreprise.example"
+    address = "a" * (MAX_EMAIL - len("@acme.example")) + "@acme.example"
     top = superuser(address)
 
     assert len(address) == MAX_EMAIL
@@ -406,7 +406,7 @@ def test_a_too_large_amount_names_the_bound(server, invoice, amount):
 
 
 def test_an_invoice_number_of_20_characters_gets_its_credit_note(server):
-    user = person("alice@entreprise.example", password="x")
+    user = person("alice@acme.example", password="x")
     customer = Customer.objects.create(name="Client A", account_manager=user)
     number = "F" * 20
     Invoice.objects.create(

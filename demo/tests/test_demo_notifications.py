@@ -25,7 +25,7 @@ def send_credit_note(commit):
     with commit():
         receive_call(
             agent_key=script.AGENT_KEY,
-            requester="alice@entreprise.example",
+            requester="alice@acme.example",
             server="billing",
             tool="issue_credit_note",
             session_reference="session-notify",
@@ -54,8 +54,8 @@ def test_a_call_that_waits_sends_an_email_with_the_link_to_each_decider(
 
     assert call.status == CallStatus.PENDING
     assert sorted(mail.to for mail in mailoutbox) == [
-        ["bob@entreprise.example"],
-        ["dave@entreprise.example"],
+        ["bob@acme.example"],
+        ["dave@acme.example"],
     ]
     link = "http://127.0.0.1:8000" + reverse(
         "reststroke_inbox:decision", args=[call.pk]
@@ -92,9 +92,7 @@ def test_with_no_person_the_recipients_of_the_demo_get_a_notice_and_no_one_else(
 
     call = send_credit_note(commit)
 
-    assert [mail.to for mail in mailoutbox] == [
-        ["support-technique@entreprise.example"]
-    ]
+    assert [mail.to for mail in mailoutbox] == [["support@acme.example"]]
     notice = mailoutbox[0]
     assert "seul un superutilisateur" in notice.body
     assert str(call.pk) in notice.body

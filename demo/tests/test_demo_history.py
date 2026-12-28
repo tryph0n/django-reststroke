@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 def ask(tool, arguments, reference):
     return receive_call(
         agent_key=script.AGENT_KEY,
-        requester="alice@entreprise.example",
+        requester="alice@acme.example",
         server="billing",
         tool=tool,
         session_reference="session-1",
@@ -61,7 +61,7 @@ def test_each_history_call_has_its_fingerprint_and_an_audit_entry_for_its_status
 def test_a_send_to_the_company_domain_records_no_observation(loaded):
     call = ask(
         "send_message",
-        {"to": "alice@entreprise.example", "subject": "Liste", "body": "Bonjour"},
+        {"to": "alice@acme.example", "subject": "Liste", "body": "Bonjour"},
         "origin-1",
     )
 
@@ -70,7 +70,7 @@ def test_a_send_to_the_company_domain_records_no_observation(loaded):
 
 @pytest.fixture
 def waiting_call(loaded):
-    return Call.objects.get(agent=Agent.objects.get(name="assistant-relances"))
+    return Call.objects.get(agent=Agent.objects.get(name="assistant-reminders"))
 
 
 def test_the_call_of_the_second_agent_waits_because_its_tool_is_not_in_its_list(
@@ -84,7 +84,7 @@ def test_the_decision_page_of_that_call_shows_the_wait_text_and_the_alert(
     waiting_call,
 ):
     client = Client()
-    client.login(username="dave@entreprise.example", password="demo")
+    client.login(username="dave@acme.example", password="demo")
 
     page = client.get(
         reverse("reststroke_inbox:decision", args=[waiting_call.pk])
@@ -98,7 +98,7 @@ def test_the_manager_sorted_by_kind_sees_the_send_with_no_kind_then_the_credit_n
     loaded,
 ):
     client = Client(headers={"Accept-Language": "fr"})
-    client.login(username="bob@entreprise.example", password="demo")
+    client.login(username="bob@acme.example", password="demo")
 
     page = client.get(reverse("reststroke_inbox:list") + "?sort=kind").content.decode()
 
@@ -127,5 +127,5 @@ def test_each_credit_note_of_the_history_keeps_its_outcome(loaded):
     }
     assert outcomes["15.00"][1].decided_by is None
     assert outcomes["15.00"][1].rule != ""
-    assert outcomes["80.00"][1].decided_by.email == "dave@entreprise.example"
-    assert outcomes["50.00"][1].decided_by.email == "dave@entreprise.example"
+    assert outcomes["80.00"][1].decided_by.email == "dave@acme.example"
+    assert outcomes["50.00"][1].decided_by.email == "dave@acme.example"

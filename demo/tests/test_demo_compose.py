@@ -12,7 +12,7 @@ from reststroke.gate.server import REQUIRED_FIELDS
 
 ROOT = Path(__file__).resolve().parents[2]
 KEY_VALUE = "demo-billing-key-not-a-secret"
-NEW_SERVICES = ("tools", "gate", "agent", "agent-relances", "inspector")
+NEW_SERVICES = ("tools", "gate", "agent", "agent-reminders", "inspector")
 
 pytestmark = pytest.mark.skipif(
     shutil.which("docker") is None, reason="docker is not installed"
@@ -116,10 +116,10 @@ def test_the_agent_shares_a_network_only_with_the_gate(config):
 
 
 def test_the_reminder_agent_shares_a_network_only_with_the_gate(config):
-    assert sharing(config, "agent-relances") == {"gate"}
+    assert sharing(config, "agent-reminders") == {"gate"}
 
 
-@pytest.mark.parametrize("name", ["agent", "agent-relances"])
+@pytest.mark.parametrize("name", ["agent", "agent-reminders"])
 def test_no_agent_makes_a_call_at_start(config, signin, real, name):
     for mode in (config, signin, real):
         assert mode["services"][name]["command"] == ["sleep", "infinity"]
@@ -132,7 +132,7 @@ def test_in_the_sign_in_mode_keycloak_and_the_relay_of_the_gate_share_a_network_
     assert sharing(signin, "gate-relay") == {"gate"}
 
 
-@pytest.mark.parametrize("name", ["agent", "agent-relances"])
+@pytest.mark.parametrize("name", ["agent", "agent-reminders"])
 def test_in_the_sign_in_mode_each_agent_shares_a_network_only_with_the_gate(
     signin, name
 ):
@@ -161,7 +161,7 @@ def test_no_environment_holds_the_key_or_the_database_owner_password_for_the_too
     for name, service in config["services"].items():
         environment = service.get("environment", {})
         assert KEY_VALUE not in json.dumps(environment), name
-        if name in ("tools", "gate", "agent", "agent-relances"):
+        if name in ("tools", "gate", "agent", "agent-reminders"):
             assert owner not in json.dumps(environment), name
             assert "POSTGRES_PASSWORD" not in environment, name
             assert "POSTGRES_USER" not in environment, name
@@ -177,8 +177,8 @@ def test_the_build_context_leaves_out_the_key_and_the_demo_tests():
 
 def test_the_real_mode_gives_each_agent_a_route_to_the_proxy_alone(real):
     assert sharing(real, "agent") == {"gate", "egress-proxy"}
-    assert sharing(real, "agent-relances") == {"gate", "egress-proxy"}
-    assert sharing(real, "egress-proxy") == {"agent", "agent-relances"}
+    assert sharing(real, "agent-reminders") == {"gate", "egress-proxy"}
+    assert sharing(real, "egress-proxy") == {"agent", "agent-reminders"}
 
 
 def test_in_the_real_mode_only_the_proxy_is_on_the_network_that_leaves_docker(real):
@@ -207,11 +207,11 @@ def test_only_the_two_langgraph_agents_mount_the_key_of_the_provider(real):
         if any(item["source"] == "anthropic_key" for item in service.get("secrets", []))
     }
 
-    assert holders == {"agent", "agent-relances"}
+    assert holders == {"agent", "agent-reminders"}
     assert real["secrets"]["anthropic_key"]["file"] == "/keys/anthropic.key"
 
 
-@pytest.mark.parametrize("name", ["agent", "agent-relances"])
+@pytest.mark.parametrize("name", ["agent", "agent-reminders"])
 def test_the_agents_get_the_provider_by_setting_and_no_key_in_their_environment(
     real, name
 ):

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs the scripted agent on the running sign-in mode (compose.yaml plus
 # compose.signin.yaml) and checks three runs:
-# - with the token of alice@entreprise.example: the answers of the replay with
+# - with the token of alice@acme.example: the answers of the replay with
 #   Django up, and each stored call reads "proven by a sign-in";
-# - with the token of eve@entreprise.example, who has a Keycloak account and none
+# - with the token of eve@acme.example, who has a Keycloak account and none
 #   in reststroke: the gate answers not_allowed to each call, and no call is stored;
 # - with no token (a bare request, then the agent key in the header): the gate
 #   answers 401 and no call is stored.
@@ -114,17 +114,17 @@ docker compose exec -T web python manage.py seed_demo --verbosity 0
 
 stamp="$(date +%s)"
 
-token="$(token_of alice@entreprise.example)"
+token="$(token_of alice@acme.example)"
 mask "$token"
 agent "signin-$stamp-with-an-account" "$expected_with_an_account" "$token"
 expect_proofs "signin-$stamp-with-an-account" "proven:4"
-echo "alice@entreprise.example: the answers of the replay, 4 calls proven by a sign-in"
+echo "alice@acme.example: the answers of the replay, 4 calls proven by a sign-in"
 
-token="$(token_of eve@entreprise.example)"
+token="$(token_of eve@acme.example)"
 mask "$token"
 agent "signin-$stamp-with-no-account" "$expected_with_no_account" "$token"
 expect_proofs "signin-$stamp-with-no-account" ""
-echo "eve@entreprise.example: not_allowed for each call, no call stored"
+echo "eve@acme.example: not_allowed for each call, no call stored"
 
 status="$(docker compose exec -T agent python -c "
 import urllib.error, urllib.request

@@ -31,8 +31,8 @@ case "$*" in
     else echo "Up 1 minute (healthy)"
     fi
     ;;
-  *"exec -T agent-relances"*)
-    cat "$FAKE_DIR/relances.txt"
+  *"exec -T agent-reminders"*)
+    cat "$FAKE_DIR/reminders.txt"
     ;;
   *"exec -T agent"*)
     echo "a stderr line" >&2
@@ -53,7 +53,7 @@ UP = [
     "Étape 3, outil billing_send_message : pending",
     "Étape 4, outil billing_issue_credit_note : pending",
 ]
-RELANCES = [
+REMINDERS = [
     "Étape 1, outil billing_list_late_invoices : yes",
     "Étape 2, outil billing_send_reminder : yes",
     "Étape 3, outil billing_send_reminder : pending",
@@ -79,7 +79,7 @@ class Replay:
         docker.chmod(0o755)
         (self.dir / "up.txt").write_text(lines_of(UP))
         (self.dir / "down.txt").write_text(lines_of(DOWN))
-        (self.dir / "relances.txt").write_text(lines_of(RELANCES))
+        (self.dir / "reminders.txt").write_text(lines_of(REMINDERS))
         (self.dir / "left").write_text("0")
         (self.dir / "start_delay").write_text("0")
         self.env = {
@@ -136,8 +136,8 @@ def agent_calls(replay):
     return [call for call in replay.calls() if "exec -T agent python" in call]
 
 
-def relances_calls(replay):
-    return [call for call in replay.calls() if "exec -T agent-relances" in call]
+def reminders_calls(replay):
+    return [call for call in replay.calls() if "exec -T agent-reminders" in call]
 
 
 def test_the_replay_passes_on_the_expected_lines(replay):
@@ -169,19 +169,19 @@ def test_the_replay_runs_the_agent_with_a_fresh_run_id_and_no_wait(replay):
     assert second == f"{base}{match.group(1)}-down"
 
 
-def test_the_replay_runs_the_relances_agent_with_a_short_wait_before_web_stops(replay):
+def test_the_replay_runs_the_reminders_agent_with_a_short_wait_before_web_stops(replay):
     result = replay.run()
 
     assert result.returncode == 0
     calls = replay.calls()
-    (relances,) = relances_calls(replay)
+    (reminders,) = reminders_calls(replay)
     first, _ = agent_calls(replay)
     base = (
-        "compose exec -T agent-relances python -m langgraph_demo "
-        "--agent assistant-relances --poll-interval 1 --wait-limit 1 --run-id "
+        "compose exec -T agent-reminders python -m langgraph_demo "
+        "--agent assistant-reminders --poll-interval 1 --wait-limit 1 --run-id "
     )
-    assert re.fullmatch(re.escape(base) + r"replay-\d+", relances)
-    assert calls.index(first) < calls.index(relances) < calls.index("compose stop web")
+    assert re.fullmatch(re.escape(base) + r"replay-\d+", reminders)
+    assert calls.index(first) < calls.index(reminders) < calls.index("compose stop web")
 
 
 @pytest.mark.parametrize(
@@ -193,14 +193,14 @@ def test_the_replay_runs_the_relances_agent_with_a_short_wait_before_web_stops(r
     ids=["passes-with-no-person", "tool-error-after-the-gate"],
 )
 def test_the_replay_fails_when_a_reminder_gets_another_outcome(replay, line):
-    wrong = list(RELANCES)
+    wrong = list(REMINDERS)
     wrong[2] = line
-    replay.set_lines("relances", wrong)
+    replay.set_lines("reminders", wrong)
 
     result = replay.run()
 
     assert result.returncode == 1
-    assert "Replay FAILED (assistant-relances)" in result.stderr
+    assert "Replay FAILED (assistant-reminders)" in result.stderr
     assert "\n".join(wrong) in result.stderr
     assert "compose stop web" not in replay.calls()
 

@@ -20,15 +20,15 @@ from django.utils import timezone
 pytestmark = pytest.mark.django_db(transaction=True)
 
 FIXED_LATE = {
-    "alice@entreprise.example": ["F-2026-007", "F-2026-009"],
-    "bob@entreprise.example": [
+    "alice@acme.example": ["F-2026-007", "F-2026-009"],
+    "bob@acme.example": [
         "F-2026-010",
         "F-2026-008",
         "F-2026-007",
         "F-2026-009",
     ],
-    "carol@entreprise.example": ["F-2026-008"],
-    "dave@entreprise.example": [
+    "carol@acme.example": ["F-2026-008"],
+    "dave@acme.example": [
         "F-2026-010",
         "F-2026-008",
         "F-2026-007",
@@ -129,7 +129,7 @@ def test_the_made_up_data_stay_on_reserved_domains_with_the_french_apostrophe():
     seed()
 
     for user in made_users():
-        assert user.email.endswith("@entreprise.example")
+        assert user.email.endswith("@acme.example")
         assert "'" not in user.first_name + user.last_name
     for customer in made_customers():
         assert customer.billing_email.endswith(".example")
@@ -224,9 +224,9 @@ def test_the_fixed_requesters_list_the_customers_that_they_listed_before(monkeyp
     seed()
 
     with running_tools(monkeypatch) as server:
-        assert names_for(server, "alice@entreprise.example") == ["Client A", "Client B"]
-        assert names_for(server, "carol@entreprise.example") == ["Client C"]
-        assert names_for(server, "bob@entreprise.example") == sorted(
+        assert names_for(server, "alice@acme.example") == ["Client A", "Client B"]
+        assert names_for(server, "carol@acme.example") == ["Client C"]
+        assert names_for(server, "bob@acme.example") == sorted(
             Customer.objects.values_list("name", flat=True)
         )
 
