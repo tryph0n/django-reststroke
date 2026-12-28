@@ -13,7 +13,7 @@ from test_demo_allauth_sign_in import ALLAUTH_ON
 
 pytestmark = pytest.mark.django_db
 
-EMAIL = "alice@entreprise.example"
+EMAIL = "alice@acme.example"
 
 
 class Forms(HTMLParser):

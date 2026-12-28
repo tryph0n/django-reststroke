@@ -14,7 +14,7 @@
 # the demo image, so no image from outside the project is added.
 #
 # Networks: each agent reaches the proxy on its own internal network
-# (agent-egress, relances-egress), so the agents still share no network. Only the
+# (agent-egress, reminders-egress), so the agents still share no network. Only the
 # proxy is on egress-out, the one network that is not internal and so has a
 # route out of Docker. It publishes no port, and it is not on a network of the
 # gate, the web app, the tools or the database.
@@ -44,7 +44,7 @@ services:
     command: python -m egress_proxy --host 0.0.0.0 --port 3128
     networks:
       - agent-egress
-      - relances-egress
+      - reminders-egress
       - egress-out
     depends_on:
       web:
@@ -66,13 +66,13 @@ services:
       egress-proxy:
         condition: service_healthy
 
-  agent-relances:
+  agent-reminders:
     environment: *egress-env
     secrets:
       - anthropic_key
     networks:
-      - relances-gate
-      - relances-egress
+      - reminders-gate
+      - reminders-egress
     depends_on:
       egress-proxy:
         condition: service_healthy
@@ -80,7 +80,7 @@ services:
 networks:
   agent-egress:
     internal: true
-  relances-egress:
+  reminders-egress:
     internal: true
   egress-out: {}
 

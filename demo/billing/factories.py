@@ -99,7 +99,7 @@ class CustomerFactory(factory.django.DjangoModelFactory):
 
     name = factory.LazyAttribute(lambda customer: typographic(customer.company))
     billing_email = factory.LazyAttribute(
-        lambda customer: f"compta@{slugify(customer.company)}.example"
+        lambda customer: f"contact@{slugify(customer.company)}.example"
     )
 
 

@@ -109,7 +109,7 @@ def test_the_four_steps_pass_and_the_handle_goes_to_the_answer(tmp_path):
     assert result.returncode == 0
     assert "Inspector check OK" in result.stdout
     assert any("handle=H-1" in line for line in log)
-    assert any("--as bob@entreprise.example" in line for line in log)
+    assert any("--as bob@acme.example" in line for line in log)
 
 
 @pytest.mark.parametrize("name", ["demo_inspector.sh", "demo_sign_in.sh"])

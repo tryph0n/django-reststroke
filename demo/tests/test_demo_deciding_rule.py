@@ -28,7 +28,7 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 CHECK = "accounts.sign_in.may_sign_in"
-EMAIL = "decider@entreprise.example"
+EMAIL = "decider@acme.example"
 
 
 @pytest.fixture

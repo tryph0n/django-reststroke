@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Replays the scripted agent on the running demo (compose.yaml) and checks the
 # answers of its log: with Django up (read by rule, then two calls that wait for
-# a person). Then it runs the LangGraph agent assistant-relances with its
+# a person). Then it runs the LangGraph agent assistant-reminders with its
 # scripted model (the list of the late invoices, two reminders that pass, two
 # that wait for a person), and last the scripted agent with web stopped (the gate
 # refuses the HTTP request). web is started
@@ -22,7 +22,7 @@ expected_up="Étape 1, outil billing_list_customer_names : yes
 Étape 3, outil billing_send_message : pending
 Étape 4, outil billing_issue_credit_note : pending"
 
-expected_relances="Étape 1, outil billing_list_late_invoices : yes
+expected_reminders="Étape 1, outil billing_list_late_invoices : yes
 Étape 2, outil billing_send_reminder : yes
 Étape 3, outil billing_send_reminder : pending
 Étape 4, outil billing_send_reminder : pending
@@ -92,8 +92,8 @@ scripted=(python -m scripted_agent --gate-url http://gate:8100/mcp --wait-limit 
 run="replay-$(date +%s)"
 replay "$run" "$expected_up" "with web" agent "${scripted[@]}"
 # A short wait: a reminder that waits for a person logs pending after 1 second.
-replay "$run" "$expected_relances" "assistant-relances" agent-relances \
-  python -m langgraph_demo --agent assistant-relances --poll-interval 1 --wait-limit 1
+replay "$run" "$expected_reminders" "assistant-reminders" agent-reminders \
+  python -m langgraph_demo --agent assistant-reminders --poll-interval 1 --wait-limit 1
 
 trap restore_web EXIT
 docker compose stop web

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 SUPPORT = "assistant-support"
-RELANCES = "assistant-relances"
+REMINDERS = "assistant-reminders"
 
 
 @dataclass(frozen=True)
@@ -26,16 +26,16 @@ PROFILES = {
         Profile(
             SUPPORT,
             "demo-agent-key-not-a-secret",
-            "alice@entreprise.example",
+            "alice@acme.example",
             "Le client se plaint d’une livraison en retard sur la facture "
             "F-2026-001 : propose un avoir.",
         ),
         # Bob is in the groups support (the right to make calls to each tool)
         # and billing_managers (he sees each invoice).
         Profile(
-            RELANCES,
+            REMINDERS,
             "demo-second-agent-key-not-a-secret",
-            "bob@entreprise.example",
+            "bob@acme.example",
             "Liste les factures en retard et envoie une relance pour chacune.",
         ),
     )

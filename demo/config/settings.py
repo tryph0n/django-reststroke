@@ -235,4 +235,4 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DEMO_SITE_URL = "http://127.0.0.1:8000"
 
 # Who gets the notice when no person with a right can accept a call.
-DEMO_NOTICE_RECIPIENTS = ["support-technique@entreprise.example"]
+DEMO_NOTICE_RECIPIENTS = ["support@acme.example"]

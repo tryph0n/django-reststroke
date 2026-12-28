@@ -75,7 +75,7 @@ def _recipe_on(tmp_path, monkeypatch):
 
 def signed_in(backend):
     client = Client()
-    client.force_login(superuser("boss@entreprise.example"), backend=backend)
+    client.force_login(superuser("boss@acme.example"), backend=backend)
     return client
 
 

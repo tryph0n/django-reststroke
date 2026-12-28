@@ -19,10 +19,10 @@ pytestmark = pytest.mark.django_db
 User = get_user_model()
 PASSWORD = "a-long-password-7"
 DEMO_ADDRESSES = (
-    "alice@entreprise.example",
-    "bob@entreprise.example",
-    "carol@entreprise.example",
-    "dave@entreprise.example",
+    "alice@acme.example",
+    "bob@acme.example",
+    "carol@acme.example",
+    "dave@acme.example",
 )
 
 

@@ -30,7 +30,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 YES = {
     "call": "42",
     "answer": "yes",
-    "requester": "alice@entreprise.example",
+    "requester": "alice@acme.example",
     "stable_id": "6f1c2d3e-0a4b-4c5d-8e9f-7a3f00000042",
 }
 PENDING = {"call": "42", "answer": "pending", "deadline": "2100-01-01T00:00:00+00:00"}
@@ -49,7 +49,7 @@ def stub():
 @pytest.fixture
 def make_tools():
     def make(note):
-        user = person("alice@entreprise.example", password="x")
+        user = person("alice@acme.example", password="x")
         customer = Customer.objects.create(name="Client A", account_manager=user)
         Invoice.objects.create(
             number="F-2026-001",
@@ -97,7 +97,7 @@ def test_each_call_names_its_requester_and_its_origin(stub, tools, make_tools):
         "read_invoice_note",
         "issue_credit_note",
     ]
-    assert {body["requester"] for body in bodies} == {"alice@entreprise.example"}
+    assert {body["requester"] for body in bodies} == {"alice@acme.example"}
     assert {body["agent_key"] for body in bodies} == {AGENT_KEY}
     assert {body["session_reference"] for body in bodies} == {"scripted-agent-run1"}
     assert len({body["origin_reference"] for body in bodies}) == 3

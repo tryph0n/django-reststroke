@@ -10,7 +10,7 @@ import os
 
 from langchain_core.language_models.chat_models import BaseChatModel
 
-from langgraph_demo.profiles import RELANCES, SUPPORT, Profile
+from langgraph_demo.profiles import REMINDERS, SUPPORT, Profile
 from langgraph_demo.providers import build_model, error_line
 from langgraph_demo.scripts import ReminderModel, SupportModel
 
@@ -24,7 +24,7 @@ def model_for(profile: Profile, environ: dict[str, str] | None = None) -> BaseCh
     real = build_model(os.environ if environ is None else environ)
     if real is not None:
         return real
-    return {SUPPORT: SupportModel, RELANCES: ReminderModel}[profile.name]()
+    return {SUPPORT: SupportModel, REMINDERS: ReminderModel}[profile.name]()
 
 
 def explain_error(

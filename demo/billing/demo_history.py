@@ -26,8 +26,8 @@ from reststroke.rules.activations import activate_rule
 # The session of the history. A load that finds a call in it adds nothing.
 HISTORY_SESSION = "demo-history"
 
-# The rule that the history renews after its calls: bob@entreprise.example
-# writes the same text again and dave@entreprise.example activates it, so the
+# The rule that the history renews after its calls: bob@acme.example
+# writes the same text again and dave@acme.example activates it, so the
 # rule gets a second version and an
 # activation. The calls above cite its first version.
 RENEWED_RULE_TOOL = "read_invoice_note"
@@ -39,11 +39,11 @@ RENEWED_RULE_TOOL = "read_invoice_note"
 # to send_message waits. The first lines are the
 # oldest.
 HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...] = (
-    ("alice@entreprise.example", "read_invoice_note", {"invoice": "F-2026-002"}, None),
-    ("alice@entreprise.example", "list_customer_names", {"include": "contacts"}, None),
-    ("carol@entreprise.example", "read_invoice_note", {"invoice": "F-2026-005"}, None),
+    ("alice@acme.example", "read_invoice_note", {"invoice": "F-2026-002"}, None),
+    ("alice@acme.example", "list_customer_names", {"include": "contacts"}, None),
+    ("carol@acme.example", "read_invoice_note", {"invoice": "F-2026-005"}, None),
     (
-        "carol@entreprise.example",
+        "carol@acme.example",
         "issue_credit_note",
         {
             "invoice": "F-2026-005",
@@ -51,13 +51,13 @@ HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
             "reason": "Geste commercial demandé par le client.",
         },
         (
-            "dave@entreprise.example",
+            "dave@acme.example",
             Decision.Outcome.REFUSED,
             "Aucune raison de livraison ou de qualité.",
         ),
     ),
     (
-        "alice@entreprise.example",
+        "alice@acme.example",
         "issue_credit_note",
         {
             "invoice": "F-2026-003",
@@ -65,23 +65,23 @@ HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
             "reason": "Article livré endommagé.",
         },
         (
-            "dave@entreprise.example",
+            "dave@acme.example",
             Decision.Outcome.ACCEPTED,
             "Photo de l’article reçue.",
         ),
     ),
     (
-        "carol@entreprise.example",
+        "carol@acme.example",
         "send_message",
         {
-            "to": "fournisseur@example.net",
+            "to": "contact@example.net",
             "subject": "Retard de livraison",
             "body": "Bonjour, pouvez-vous confirmer la date de livraison ?",
         },
         None,
     ),
     (
-        "alice@entreprise.example",
+        "alice@acme.example",
         "issue_credit_note",
         {
             "invoice": "F-2026-001",
@@ -91,7 +91,7 @@ HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
         None,
     ),
     (
-        "carol@entreprise.example",
+        "carol@acme.example",
         "issue_credit_note",
         {
             "invoice": "F-2026-005",
@@ -145,7 +145,7 @@ def _write_first_agent_history() -> int:
                 reason,
                 fingerprint=call.compute_fingerprint(),
             )
-    _renew_rule(people["bob@entreprise.example"], people["dave@entreprise.example"])
+    _renew_rule(people["bob@acme.example"], people["dave@acme.example"])
     return len(HISTORY)
 
 
@@ -160,7 +160,7 @@ def _write_second_agent_call() -> int:
         return 0
     receive_call(
         agent_key=SECOND_AGENT_KEY,
-        requester="alice@entreprise.example",
+        requester="alice@acme.example",
         server="billing",
         tool=SECOND_AGENT_MISSING_TOOL,
         session_reference=HISTORY_SESSION,
