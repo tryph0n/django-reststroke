@@ -13,6 +13,7 @@ from rules import (
     rule_form,
     rule_in_force,
     text_in_force,
+    waiting_fingerprint,
     waiting_rule,
     waiting_text,
 )
@@ -152,7 +153,7 @@ def test_the_activation_page_activates_a_text_with_a_kind_and_a_text_with_none(
     assert RuleActivation.objects.count() == 2
 
 
-def test_the_activation_page_shows_the_name_of_the_kind_and_sends_its_pk(
+def test_the_activation_page_shows_the_name_of_the_kind_and_sends_the_fingerprint(
     tool, writer, second_writer, pay
 ):
     rule = waiting_rule(tool, writer, kind=pay)
@@ -160,7 +161,7 @@ def test_the_activation_page_shows_the_name_of_the_kind_and_sends_its_pk(
     page = _login(second_writer).get(_url("activate", rule.pk)).content.decode()
 
     assert "<th>kind of work</th><td></td><td>Pay</td>" in page
-    assert hidden_inputs(page)["kind"] == str(pay.pk)
+    assert hidden_inputs(page)["fingerprint"] == waiting_fingerprint(rule)
 
 
 def test_the_activation_is_refused_when_the_kind_changed_after_the_page_opened(

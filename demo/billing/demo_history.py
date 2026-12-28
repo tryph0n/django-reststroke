@@ -183,5 +183,5 @@ def _renew_rule(author: Any, activator: Any) -> None:
         tool__name=RENEWED_RULE_TOOL, in_force__effect=Rule.Effect.ACCEPT
     )
     text = {name: getattr(rule.in_force, name) for name in RuleText.text_field_names()}
-    WaitingRuleText.objects.create(rule=rule, author=author, **text)
-    activate_rule(rule, activator, text)
+    waiting = WaitingRuleText.objects.create(rule=rule, author=author, **text)
+    activate_rule(rule, activator, waiting.text_fingerprint())

@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -37,6 +36,7 @@ from reststroke.models import (
     Tool,
     WaitingRuleText,
 )
+from reststroke.models.rules import show_typed
 from reststroke.right_entries import acting_as
 from reststroke.rights import (
     can_write_rules,
@@ -55,8 +55,8 @@ from reststroke.rules.activations import (
 )
 from reststroke.rules.personal import may_remove_personal_rule
 from reststroke.rules.weakening import weaker_fields
-from reststroke.utils.characters import show_hidden
 from reststroke.utils.days import day_of
+from reststroke.utils.decimals import plain_decimal
 
 _ACTIVATION_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on the tool of this rule."),
@@ -70,45 +70,19 @@ _ACTIVATION_MESSAGES = {
 }
 
 
-def _activation_field(name: str) -> forms.Field:
-    """Return the form field of a field of the text; a free text keeps its spaces."""
-    field = RuleText._meta.get_field(name).formfield()
-    if isinstance(field, forms.CharField):
-        field.strip = False
-    return field
-
-
 class _ActivationForm(forms.Form):
-    """The waiting text that the activation page showed, sent back."""
+    """The fingerprint of the waiting text that the activation page showed."""
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        for name in RuleText.text_field_names():
-            self.fields[name] = _activation_field(name)
-
-    def clean_texts(self) -> str:
-        """Return the texts with an LF for each line break, as a browser sends them.
-
-        A browser turns each line break of a form field into CR LF, also in a
-        hidden input, while the stored text has LF only. The compare with the
-        stored text then reads the same text on both sides; the stored text is
-        never changed.
-        """
-        return normalize_newlines(self.cleaned_data["texts"])
+    fingerprint = forms.CharField(strip=False)
 
 
 def _plain(value: object) -> object:
     """Return a number as plain digits: the template would localize it.
 
-    A French page would write the comma of the language in the hidden input,
-    and the form of the activation reads a point only. The change page also
-    starts from plain digits: a stored bound would show as ``0E-10`` or
-    ``100.0000000000``.
+    The change page starts from plain digits: a stored bound would show as
+    ``0E-10`` or ``100.0000000000``.
     """
-    if isinstance(value, Decimal):
-        text = format(value, "f")
-        return text.rstrip("0").rstrip(".") if "." in text else text
-    return value
+    return plain_decimal(value) if isinstance(value, Decimal) else value
 
 
 _BOUNDS = ("lower_bound", "upper_bound")
@@ -129,46 +103,24 @@ def _display_value(field: Any, value: Any, empty: str) -> Any:
     return display_for_field(value, field, empty)
 
 
-_TYPED_BY_A_PERSON = ("argument", "value", "kind")
-
-
-def _shown(name: str, value: Any) -> Any:
-    """Return the value of a field of the text, in visible form for a typed text.
-
-    The argument name and the value of a rule, and the name of a kind of work,
-    are free text that no check keeps from a hidden character, so a page that
-    shows them shows each such character as a visible escape. Only the inputs
-    of a form hold them raw.
-    """
-    return show_hidden(str(value)) if name in _TYPED_BY_A_PERSON and value else value
-
-
 def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
-    """Return a row for each field of the text: label, both texts, hidden value."""
+    """Return a row for each field of the text: label and both texts."""
     rows = []
     for name in RuleText.text_field_names():
         field = RuleText._meta.get_field(name)
-        waiting = getattr(rule.waiting, name)
         shown = []
-        for value in (getattr(rule.in_force, name, None), waiting):
+        for value in (getattr(rule.in_force, name, None), getattr(rule.waiting, name)):
             if field.choices and value:
                 value = dict(field.flatchoices).get(value, value)
             elif isinstance(value, bool):
                 value = _("Yes") if value else _("No")
-            shown.append("" if value is None else _shown(name, _plain(value)))
-        if isinstance(waiting, date):
-            waiting = waiting.isoformat()
-        elif isinstance(field, ForeignKey):
-            waiting = field.value_from_object(rule.waiting)
-        else:
-            waiting = _plain(waiting)
+            shown.append("" if value is None else show_typed(name, _plain(value)))
         rows.append(
             {
                 "name": name,
                 "label": field.verbose_name,
                 "in_force": shown[0],
                 "waiting": shown[1],
-                "hidden": "" if waiting is None else waiting,
             }
         )
     return rows
@@ -487,9 +439,9 @@ class RuleAdmin(ShownNamesAdmin):
         A rule with no waiting text shows no page: the person goes back to the
         change page with the refusal message.
 
-        The POST carries the text that the page showed. The service refuses it
-        when the waiting text changed since. A rule that is gone gives the
-        usual not-found page.
+        The POST carries the fingerprint of the text that the page showed. The
+        service refuses it when the waiting text changed since. A rule that is
+        gone gives the usual not-found page.
         """
         rule = self.get_object(request, unquote(object_id))
         if rule is None:
@@ -502,7 +454,7 @@ class RuleAdmin(ShownNamesAdmin):
             try:
                 if not form.is_valid():
                     raise ActivationRefused(TEXT_CHANGED)
-                activate_rule(rule, request.user, form.cleaned_data)
+                activate_rule(rule, request.user, form.cleaned_data["fingerprint"])
             except ActivationRefused as refused:
                 self.message_user(
                     request,
@@ -539,6 +491,7 @@ class RuleAdmin(ShownNamesAdmin):
             "original": rule,
             "rule": rule,
             "rows": _activation_rows(rule),
+            "fingerprint": waiting.text_fingerprint(),
             "author": shown_label(waiting.author),
             "alone": is_author and request.user.is_superuser,
             "second_person_needed": is_author and not request.user.is_superuser,
@@ -644,7 +597,7 @@ def _waiting_display(name: str) -> Callable[[RuleAdmin, Rule], str]:
         waiting = getattr(obj, "waiting", None)
         if waiting is None:
             return ""
-        return _shown(
+        return show_typed(
             name,
             _display_value(
                 RuleText._meta.get_field(name),
@@ -675,7 +628,7 @@ def _in_force_display(name: str) -> Callable[[RuleAdmin, Rule], object]:
         text = obj.in_force
         if text is None:
             return ""
-        return _shown(
+        return show_typed(
             name,
             _display_value(field, getattr(text, name), self.get_empty_value_display()),
         )

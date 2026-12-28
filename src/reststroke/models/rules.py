@@ -12,8 +12,22 @@ from django.utils.translation import pgettext_lazy
 
 from reststroke.models.base import _AppendOnlyModel
 from reststroke.models.tools import KindOfWork, Tool
-from reststroke.utils.characters import is_hidden
+from reststroke.utils.characters import is_hidden, show_hidden
 from reststroke.utils.days import day_of, has_ended
+from reststroke.utils.decimals import plain_decimal
+from reststroke.utils.fingerprint import rule_text_fingerprint
+
+TYPED_BY_A_PERSON = ("argument", "value", "kind")
+
+
+def show_typed(name: str, value: Any) -> Any:
+    """Return the value of a field of the text, in visible form for a typed text.
+
+    The argument name and the value of a rule, and the name of a kind of work,
+    are free text that no check keeps from a hidden character, so a page that
+    shows them shows each such character as a visible escape.
+    """
+    return show_hidden(str(value)) if name in TYPED_BY_A_PERSON and value else value
 
 
 def is_plain_text(text: str) -> bool:
@@ -272,6 +286,53 @@ class RuleText(models.Model):
     def text_field_names(cls) -> tuple[str, ...]:
         """Return the names of the fields of the text, in the order of the class."""
         return tuple(field.name for field in cls._meta.get_fields())
+
+    def _stored_values(self) -> dict[str, Any]:
+        """Return each field of the text as stored, in a form with one spelling.
+
+        A bound is plain digits (``Decimal("100")`` just saved and
+        ``100.0000000000`` read from the database give ``"100"``), a date is
+        its ISO text and the kind is its pk. Each value goes through
+        ``to_python()`` of its field first, so ``"5"`` and ``5`` agree.
+        A bound with more than 10 decimals still differs after a read: the
+        database rounds it, and the activation then fails closed.
+        """
+        values: dict[str, Any] = {}
+        for name in RuleText.text_field_names():
+            field = self._meta.get_field(name)
+            value = field.value_from_object(self)
+            if value is not None:
+                value = field.to_python(value)
+                if isinstance(value, Decimal):
+                    value = plain_decimal(value)
+                elif type(value) is date:
+                    value = value.isoformat()
+            values[name] = value
+        return values
+
+    def text_view(self) -> dict[str, Any]:
+        """Return what a person reads of the text: each field, by name.
+
+        The argument name, the value and the name of the kind of work show each
+        hidden character as a visible escape, because a hidden character can
+        make two different texts look the same. The other values are as the
+        fingerprint reads them (see ``text_fingerprint()``), except the kind,
+        which is its name and not its pk.
+        """
+        view = self._stored_values()
+        if self.kind is not None:
+            view["kind"] = self.kind.name
+        return {name: show_typed(name, value) for name, value in view.items()}
+
+    def text_fingerprint(self) -> str:
+        """Return the fingerprint of the text, which covers each of its fields.
+
+        A field added later is covered because the fields come from
+        ``text_field_names()``. A field of a type that has no fingerprint raises
+        ``TypeError``. The kind counts by its pk, so a rename of the kind does
+        not change the fingerprint.
+        """
+        return rule_text_fingerprint(self._stored_values())
 
     def clean(self) -> None:
         """Refuse a value with no argument name, and a budget on a rule that does not accept.

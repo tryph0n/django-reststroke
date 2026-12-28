@@ -211,7 +211,6 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
     assert gettext("mode") in page
     assert "Observation" in page
     sent = hidden_inputs(page)
-    assert sent["mode"] == "observation"
     assert second.post(url, sent).status_code == 302
 
     rule.refresh_from_db()

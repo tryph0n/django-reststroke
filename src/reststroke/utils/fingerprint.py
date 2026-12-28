@@ -1,4 +1,4 @@
-"""Fingerprints of a call and of a tool, from a canonical form of what a person reads."""
+"""Fingerprints of a call, of a tool and of a rule text, from a canonical form of what a person reads."""
 
 import hashlib
 import json
@@ -93,6 +93,22 @@ def tool_fingerprint(
             "server": server,
         }
     )
+
+
+def rule_text_fingerprint(values: dict[str, object]) -> str:
+    """Return the SHA-256 hex digest of the canonical form of a rule text.
+
+    Args:
+        values: The value of each field of the text, by name. The caller turns a
+            value that ``_canonical()`` cannot hold (a date, a decimal, a model
+            object) into a str or an int first, so that one text gives one
+            fingerprint. A value of another type raises ``TypeError``: a field
+            is never left out.
+
+    Returns:
+        64 hexadecimal digits that change when any value changes.
+    """
+    return _digest({"text": _canonical(values)})
 
 
 def canonical_digest(envelope: dict[str, object]) -> bytes:

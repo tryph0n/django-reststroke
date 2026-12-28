@@ -106,9 +106,7 @@ def last_call():
 
 
 def activate_as(rule, name):
-    return activate(
-        rule, user(name), effect=REFUSE, argument="invoice", value="F-2026-004"
-    )
+    return activate(rule, user(name))
 
 
 def test_a_call_that_reads_names_passes_by_rule(arrive):

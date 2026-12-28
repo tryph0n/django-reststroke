@@ -37,9 +37,7 @@
 {% if not second_person_needed and not superuser_needed %}
 <form method="post">
   {% csrf_token %}
-  {% for row in rows %}
-  <input type="hidden" name="{{ row.name }}" value="{{ row.hidden }}">
-  {% endfor %}
+  <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
   <input type="submit" class="default" value="{% translate 'Activate' %}">
 </form>
 {% endif %}
