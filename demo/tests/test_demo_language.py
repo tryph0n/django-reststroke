@@ -168,24 +168,45 @@ def test_the_choice_stays_after_a_sign_out_and_for_a_year(inbox):
     sign_in = client.get(reverse("login"))
 
     assert page_lang(sign_in) == "en"
-    assert client.cookies["django_language"]["max-age"] == 31536000
+    assert client.cookies["django_language_fr"]["max-age"] == 31536000
+
+
+ENGLISH_START = override_settings(
+    DEMO_LANGUAGE="en", LANGUAGE_CODE="en", LANGUAGE_COOKIE_NAME="django_language_en"
+)
 
 
 @pytest.mark.parametrize(
-    ("accept", "expected"),
+    ("start", "accept", "expected"),
     [
-        pytest.param("en-GB,en;q=0.8", "en", id="english-browser"),
-        pytest.param("fr-FR,fr;q=0.9", "fr", id="french-browser"),
-        pytest.param("de-DE,de;q=0.9", "fr", id="other-language"),
-        pytest.param(None, "fr", id="no-language"),
+        pytest.param("fr", "en-GB,en;q=0.8", "fr", id="french-start-english-browser"),
+        pytest.param("en", "fr-FR,fr;q=0.9", "en", id="english-start-french-browser"),
+        pytest.param("fr", "de-DE,de;q=0.9", "fr", id="french-start-other-browser"),
+        pytest.param("fr", None, "fr", id="french-start-no-language"),
     ],
 )
-def test_without_a_choice_the_browser_decides_then_french(accept, expected):
+def test_without_a_click_the_screens_are_in_the_language_of_the_start(
+    start, accept, expected
+):
     headers = {} if accept is None else {"headers": {"Accept-Language": accept}}
 
-    response = Client().get(reverse("login"), **headers)
+    with ENGLISH_START if start == "en" else override_settings():
+        response = Client().get(reverse("login"), **headers)
 
     assert page_lang(response) == expected
+
+
+def test_a_click_made_in_a_demo_of_the_other_language_has_no_effect():
+    french_demo_click = Client()
+    french_demo_click.cookies["django_language_fr"] = "fr"
+    english_demo_click = Client()
+    english_demo_click.cookies["django_language_en"] = "fr"
+
+    with ENGLISH_START:
+        ignored = french_demo_click.get(reverse("login"))
+        counted = english_demo_click.get(reverse("login"))
+
+    assert (page_lang(ignored), page_lang(counted)) == ("en", "fr")
 
 
 @pytest.mark.parametrize(
@@ -214,7 +235,7 @@ def test_the_admin_texts_of_the_demo_are_in_the_language_of_the_screen(
 ):
     client = Client()
     client.force_login(superuser(EMAIL))
-    client.cookies["django_language"] = language
+    client.cookies["django_language_fr"] = language
 
     home = client.get(reverse("admin:index")).content.decode()
     invoice = client.get(reverse("admin:billing_invoice_add")).content.decode()
@@ -242,7 +263,7 @@ def test_the_admin_texts_of_the_demo_are_in_the_language_of_the_screen(
 def test_the_sign_in_errors_are_in_english_on_an_english_screen(route, error):
     # The French texts are proved by test_demo_email_sign_in.py.
     client = Client()
-    client.cookies["django_language"] = "en"
+    client.cookies["django_language_fr"] = "en"
 
     with override_settings(ROOT_URLCONF="config.urls"):
         response = client.post(

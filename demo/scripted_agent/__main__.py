@@ -4,6 +4,7 @@ import logging
 import os
 import secrets
 
+from demo_language import language_or_exit
 from gate_outcomes import WAIT_LIMIT, quiet_http_clients
 
 from scripted_agent.script import play
@@ -19,6 +20,7 @@ def _resolution(text: str) -> tuple[str, str]:
 def main() -> None:
     """Play the script once."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    language_or_exit()
     quiet_http_clients()
     parser = argparse.ArgumentParser(prog="python -m scripted_agent")
     parser.add_argument("--gate-url", default="http://127.0.0.1:8100/mcp")

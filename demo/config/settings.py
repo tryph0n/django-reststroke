@@ -11,6 +11,8 @@ import os
 from pathlib import Path
 
 import django
+from demo_language import UnknownLanguage
+from demo_language import language as demo_language
 from django.core.exceptions import ImproperlyConfigured
 
 from config.utils.env import env_bool, env_list
@@ -58,7 +60,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.middleware.locale.LocaleMiddleware",
+    "config.middleware.StartLanguageMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -181,18 +183,31 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# The language of the start: DEMO_LANGUAGE, "fr" or "en", French when absent or
+# empty (demo_language.py). The screens, the emails, the data and the programs
+# of the demo all follow it, so that a demo is in one language.
+try:
+    DEMO_LANGUAGE = demo_language()
+except UnknownLanguage as error:
+    raise ImproperlyConfigured(str(error)) from None
+
 # The screens come in French and in English: reststroke, Django and
 # django-allauth ship both, and the demo has its own catalog in locale/ (French
-# translation of its English texts). LANGUAGE_CODE is the last choice of
-# LocaleMiddleware and the language of what has no browser: the gate, the
-# scheduled jobs and the emails, so it stays French.
-LANGUAGE_CODE = "fr-fr"
+# translation of its English texts). A person who has not clicked the control
+# gets the language of the start, not the one of the browser
+# (config.middleware.StartLanguageMiddleware).
+LANGUAGE_CODE = DEMO_LANGUAGE
 
 # Each language is named in itself: the control that switches to it is read by a
 # person who may not read the present page.
 LANGUAGES = [("fr", "Français"), ("en", "English")]
 
 LOCALE_PATHS = [BASE_DIR / "locale"]
+
+# One cookie for each language of the start. The cookie lives for a year on the
+# same address, so a click made in a French demo must not reach an English one
+# (and the other way round): their data are in one language.
+LANGUAGE_COOKIE_NAME = f"django_language_{DEMO_LANGUAGE}"
 
 # One year. A session cookie would end with the browser, and the choice has to
 # stay for the next visits.

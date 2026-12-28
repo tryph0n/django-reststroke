@@ -219,6 +219,7 @@ def test_the_agents_get_the_provider_by_setting_and_no_key_in_their_environment(
         "HTTPS_PROXY": "http://egress-proxy:3128",
         "DEMO_MODEL_PROVIDER": "anthropic",
         "DEMO_MODEL": None,
+        "DEMO_LANGUAGE": "fr",
     }
 
 

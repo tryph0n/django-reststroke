@@ -3,6 +3,7 @@ import logging
 import os
 from pathlib import Path
 
+from demo_language import language_or_exit
 from psycopg.conninfo import make_conninfo
 
 from demo_tools import DB_ROLE
@@ -13,6 +14,7 @@ from reststroke.gate.config import ConfigError, read_key
 def main() -> None:
     """Start the tool server; the key comes from the file in DEMO_TOOLS_KEY_FILE."""
     logging.basicConfig(level=logging.INFO)
+    language_or_exit()
     parser = argparse.ArgumentParser(prog="python -m demo_tools")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=9001)

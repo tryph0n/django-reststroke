@@ -6,6 +6,7 @@ import os
 import secrets
 import sys
 
+from demo_language import language_or_exit
 from gate_outcomes import (
     GATE_REFUSAL,
     NO_ANSWER,
@@ -128,6 +129,7 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
 def main() -> None:
     """Run one demo agent once against the gate and log the outcome of each step."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    language_or_exit()
     quiet_http_clients()
     options = build_parser().parse_args()
     if not asyncio.run(run_and_log(options.gate_url, options)):
