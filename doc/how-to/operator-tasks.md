@@ -151,23 +151,42 @@ Decision record: [ADR-004, "The tool report"](../adr/004-gate-interface.md#the-t
 
 ## Django is down
 
-Start Django again: there is nothing to do on the gate.
+While Django is down, the gate sends no call to a tool. If Django has stopped, start it again: the gate needs no restart. If it runs, find the cause:
 
-What the agent sees:
+1. Find the cause in the log of the gate ([where it is](send-the-logs.md#where-the-lines-are-with-no-setup)):
 
-- A new call gets `no_answer`, and no call is stored, while Django is down or after an error:
-  - in key mode, the gate refuses the HTTP request itself ([The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode));
-  - in sign-in mode, the gate checks no agent key at the header, so the request passes and the call gets `no_answer`;
-  - when Django answers the key check and fails later, the gate refuses the call and sends nothing to the tool.
-- When Django answers too late, it can commit the call after the gate stops waiting, and the persons who decide may see it. The gate gives a handle only with a `pending` answer, so such a call has no handle. It does not run through the gate, even if a person accepts it.
-- A come back for a call that waits:
-  - In key mode, the gate asks reststroke to check the agent key first, as for each HTTP request. While Django does not answer that check, the gate refuses the come back with the HTTP status 503 and `no_answer` ([The refusals of the gate in key mode](../reference/gate-interface.md#the-refusals-of-the-gate-in-key-mode)). An agent program that uses the helper `reststroke.gate.agent_side` asks again with the same handle on 502, 503 and 504, until its wait limit or the deadline. The helper never repeats the first send of a call ([A lost connection](langgraph-agent.md#a-lost-connection)).
-  - In sign-in mode, there is no such check.
-  - When the check passes, or in sign-in mode, and Django fails later, the gate gives `pending` with the same handle and deadline. The agent asks again with the same handle until Django answers. Past the deadline, it gets `call_expired`.
+   ```sh
+   docker compose logs <service> | grep -E 'no usable answer|is closed|list failed' | tail -n 5
+   ```
 
-The persons who decide cannot use the inbox or the admin while Django is down.
+   Under systemd, start with `journalctl -u <unit>`; with a log file, with `cat <file>`. The last lines name the cause:
 
-When Django does not answer, the gate cannot ask reststroke.
+   | The line has | Cause | What to do |
+   |---|---|---|
+   | `ConnectError`, or `status=502` or `status=503` from a proxy | Nothing answers at the address of Django. | Start Django. |
+   | `TimeoutError`, or `status=504` from a proxy | Django does not answer [in time](../reference/gate-config.md#the-time-limits): it is slow, or its machine cannot be reached. | Check the machine, then find what slows Django or its database. |
+   | `status=500` | Django runs and fails, for example with its database down. | Read the log of Django. |
+   | `status=401` | Django runs and does not know the gate key. | [Add its hash](gate-and-agent.md#2-add-the-hash-to-the-settings). |
+   | `tool list failed` | The tool server fails, not Django. | [Check it](gate-and-agent.md#check-that-it-works). |
+
+2. Check, on the machine of the gate, with the `host` and `port` of its config (here the defaults):
+
+   ```sh
+   curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer no-such-key" http://127.0.0.1:8100/mcp
+   ```
+
+   In key mode, `401` means that the gate, Django and its database answer. `503` means that the gate still gets no usable answer: go back to step 1. `000` means that the gate itself does not answer.
+
+   In sign-in mode, `401` says only that the gate runs: make a call with an agent, and look for a new line as in step 1.
+
+Once Django is back, watch:
+
+- **New calls of the outage**: the agent got HTTP 503 in key mode, else `no_answer`. It must send them again: the helper `reststroke.gate.agent_side` never repeats a first send.
+- **Calls that waited**: the agent comes back with the same handle. The deadline did not move: past it, the agent gets `call_expired` and must send a new call.
+- **Calls stored too late**: Django can store a call after the gate stopped waiting. It shows in the inbox, but has no handle: it never runs, even if a person accepts it. Tell the persons who decide, because the agent may send it again.
+- **Calls with the outcome "Not reported yet" or "Unknown"**: check in the tool before anyone sends them again ([A crash while a call is forwarded](#a-crash-while-a-call-is-forwarded)).
+
+During the outage, nobody can use the inbox or the admin. [The come back](../reference/gate-behaviour.md#the-come-back) and [A lost connection](langgraph-agent.md#a-lost-connection) give what an agent that waits gets.
 
 Decision record: ADR-004, ["The handle of the gate"](../adr/004-gate-interface.md#the-handle-of-the-gate) and ["The errors"](../adr/004-gate-interface.md#the-errors).
 
