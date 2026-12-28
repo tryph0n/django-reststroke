@@ -76,6 +76,7 @@ NOTE = (
 )
 MANAGER_PERMISSIONS = [
     "billing.change_customer",
+    "billing.view_invoice",
     "reststroke.add_rule",
     "reststroke.change_rule",
     "reststroke.delete_rule",
