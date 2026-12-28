@@ -1,4 +1,4 @@
-"""The calls to decide by kind of work, and the kind in the decision view."""
+"""The calls to decide in one table with their kind, and the kind in the decision view."""
 
 import re
 from datetime import timedelta
@@ -17,6 +17,7 @@ from reststroke.models import Call, KindOfWork
 pytestmark = pytest.mark.django_db
 
 RLO = chr(0x202E)
+LIST = reverse("reststroke_inbox:list")
 
 
 @pytest.fixture
@@ -44,72 +45,134 @@ def arrive_with(known, kind, age=0, **changes):
     return call
 
 
-def groups_of(user):
-    response = client_of(user).get(reverse("reststroke_inbox:list"))
+def page_of(user, query=""):
+    response = client_of(user).get(LIST + query)
     assert response.status_code == 200
-    return [
-        (group.name, [row.call.pk for row in group.rows])
-        for group in response.context["groups"]
+    return response
+
+
+def order_of(user, query=""):
+    return [row.call.pk for row in page_of(user, query).context["rows"]]
+
+
+def test_the_list_is_one_table_with_the_kind_of_each_call_and_no_heading(
+    known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    pay = arrive_with(known, "Pay", age=1)
+    none = arrive_with(known, None, age=2)
+    fetch = arrive_with(known, "Fetch data", age=3)
+
+    page = page_of(decider).content.decode()
+
+    assert "<h2" not in page
+    assert page.count("<table") == 1
+    assert "3 calls wait for your decision." in page
+    kinds = [(row.call.pk, row.kind) for row in page_of(decider).context["rows"]]
+    assert kinds == [
+        (fetch.pk, "Fetch data"),
+        (none.pk, "No kind"),
+        (pay.pk, "Pay"),
     ]
 
 
-def test_the_list_groups_by_kind_with_no_kind_first_then_the_names_ignoring_case(
+def test_a_kind_of_calls_that_the_person_may_not_decide_shows_no_row(known, decider):
+    reviewed_tool(server="docs", name="pay", sends_data_out=False, arguments=OPEN)
+    mine = arrive_with(known, "Fetch data")
+    arrive_with(known, "Pay", tool="pay")
+
+    assert order_of(decider) == [mine.pk]
+
+
+def test_the_kind_sort_puts_the_calls_of_one_kind_together_with_no_kind_first(
     known, decider
 ):
     pay_new = arrive_with(known, "pay", age=1)
     pay_old = arrive_with(known, "pay", age=9)
     fetch = arrive_with(known, "Fetch data")
-    none_new = arrive_with(known, None, age=2)
-    none_old = arrive_with(known, None, age=8)
+    none = arrive_with(known, None, age=2)
     last = arrive_with(known, "Zoom")
 
-    assert groups_of(decider) == [
-        ("Sans type de travail", [none_old.pk, none_new.pk]),
-        ("Fetch data", [fetch.pk]),
-        ("pay", [pay_old.pk, pay_new.pk]),
-        ("Zoom", [last.pk]),
+    assert order_of(decider, "?sort=kind") == [
+        none.pk,
+        fetch.pk,
+        pay_old.pk,
+        pay_new.pk,
+        last.pk,
+    ]
+    assert order_of(decider, "?sort=kind&order=desc") == [
+        none.pk,
+        last.pk,
+        pay_old.pk,
+        pay_new.pk,
+        fetch.pk,
     ]
 
 
-def test_each_heading_gives_the_number_of_calls_of_its_group(known, decider, settings):
-    settings.LANGUAGE_CODE = "en"
-    arrive_with(known, "Pay")
-    arrive_with(known, "Pay")
-    arrive_with(known, "Fetch data")
+def test_an_unknown_sort_gives_the_page_in_the_default_order(known, decider):
+    first = arrive_with(known, "Pay", age=5)
+    second = arrive_with(known, "Pay", age=1)
 
-    page = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()
-
-    headings = re.findall(r"<h2[^>]*>(.*?)</h2>", page)
-    assert headings == ["Fetch data · 1 call", "Pay · 2 calls"]
+    assert order_of(decider, "?sort=nothing&order=desc") == [first.pk, second.pk]
 
 
-def test_a_kind_of_calls_that_the_person_may_not_decide_shows_no_group(known, decider):
-    reviewed_tool(server="docs", name="pay", sends_data_out=False, arguments=OPEN)
-    mine = arrive_with(known, "Fetch data")
-    arrive_with(known, "Pay", tool="pay")
-    arrive_with(known, "Fetch data", tool="pay")
+def test_a_repeated_sort_takes_the_last_value(known, decider):
+    pay = arrive_with(known, "Pay", age=5)
+    fetch = arrive_with(known, "Fetch data", age=1)
 
-    assert groups_of(decider) == [("Fetch data", [mine.pk])]
+    assert order_of(decider, "?sort=arrived&sort=kind") == [fetch.pk, pay.pk]
 
 
-def test_the_list_has_no_group_no_kind_when_every_call_has_a_kind(
-    known, decider, settings
+@pytest.mark.parametrize(
+    ("query", "sorted_label", "direction"),
+    [
+        ("", "arrived at", "ascending"),
+        ("?sort=arrived&order=desc", "arrived at", "descending"),
+        ("?sort=agent", "agent", "ascending"),
+    ],
+)
+def test_only_the_sorted_header_has_aria_sort_also_on_the_default_page(
+    known, decider, settings, query, sorted_label, direction
 ):
     settings.LANGUAGE_CODE = "en"
     arrive_with(known, "Pay")
 
-    page = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()
+    page = page_of(decider, query).content.decode()
 
-    assert "No kind" not in page
+    marked = re.findall(r'<th scope="col" aria-sort="(\w+)"><a[^>]*>([^<]*)<', page)
+    assert marked == [(direction, sorted_label)]
+    assert "aria-sort" not in page.replace(f'aria-sort="{direction}"', "", 1)
 
 
-def test_the_number_of_queries_is_the_same_with_one_call_and_with_calls_of_several_kinds(
+def test_the_arrow_is_hidden_from_a_screen_reader_and_not_in_the_link_name(
     known, decider
+):
+    arrive_with(known, "Pay")
+
+    page = page_of(decider).content.decode()
+
+    assert '<span class="reststroke-sort-arrow" aria-hidden="true">' in page
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "",
+        "?sort=number",
+        "?sort=tool&order=desc",
+        "?sort=kind",
+        "?sort=agent",
+        "?sort=requester",
+        "?sort=deadline&order=desc",
+    ],
+)
+def test_the_number_of_queries_is_the_same_with_one_call_and_with_calls_of_several_kinds(
+    known, decider, query
 ):
     def count():
         client = client_of(decider)
         with CaptureQueriesContext(connection) as queries:
-            client.get(reverse("reststroke_inbox:list"))
+            client.get(LIST + query)
         return len(queries)
 
     arrive_with(known, "Pay")

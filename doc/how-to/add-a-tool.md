@@ -59,7 +59,7 @@ A record can change between the {term}`arrival` and the {term}`forward`. To refu
 
 ## 4. Know the mark "sends data out"
 
-A new tool has the mark "sends data out" ({py:attr}`~reststroke.models.Tool.sends_data_out`, true by default). No "accept" {term}`rule` applies to a marked tool: a person decides its calls, unless a "refuse" rule refuses them.
+A new tool has the mark "sends data out" ({py:attr}`~reststroke.models.Tool.sends_data_out`, true by default). No "accept" {term}`rule` applies to a marked tool: a person decides its calls, unless a "refuse" rule refuses them. What the person sees, and what reststroke does not check, is in [The marks of a call](decide-calls-in-the-inbox.md#the-marks-of-a-call).
 
 Setting the mark is free, because it only adds a check. Removing it is the step that lets an "accept" rule pass calls, so the admin page checks the rules at the save. While an "accept" rule is in force on the tool, only a superuser removes the mark. "In force" means that the text in force has the effect "accept", is active and has not ended. A rule that starts later counts, because it then accepts calls with no other action, and so does a rule for one person only. A rule in observation does not count, because it accepts no call. With no such rule, a person who may change the tool and write its rules removes the mark alone: no call passes until two persons put an "accept" rule in force. So the migration that adds a tool that only reads can set `sends_data_out=False`, and its tool needs no superuser. The page refuses the removal with the message "Only a superuser can remove this mark while an "accept" rule is in force on the tool."
 

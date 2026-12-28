@@ -2,40 +2,33 @@
 {% load i18n reststroke_text %}
 {% block title %}{% translate "Calls to decide" %}{% endblock %}
 {% block content %}
-<h1>{% translate "Calls to decide" %}</h1>
-<p>{% if rows %}{% blocktranslate count counter=rows|length %}{{ counter }} call waits for your decision, by kind of work, oldest first in each.{% plural %}{{ counter }} calls wait for your decision, by kind of work, oldest first in each.{% endblocktranslate %}{% else %}{% translate "The pending calls that you may decide." %}{% endif %}</p>
+<h1 id="calls-title">{% translate "Calls to decide" %}</h1>
+<p>{% if rows %}{% blocktranslate count counter=rows|length %}{{ counter }} call waits for your decision.{% plural %}{{ counter }} calls wait for your decision.{% endblocktranslate %}{% else %}{% translate "The pending calls that you may decide." %}{% endif %}</p>
 {% if rows %}
-{% for group in groups %}
-<h2 id="kind-{{ forloop.counter }}">{% blocktranslate count counter=group.rows|length with name=group.name %}{{ name }} · {{ counter }} call{% plural %}{{ name }} · {{ counter }} calls{% endblocktranslate %}</h2>
-<div class="reststroke-table-box" role="region" aria-labelledby="kind-{{ forloop.counter }}" tabindex="0">
+<div class="reststroke-table-box" role="region" aria-labelledby="calls-title" tabindex="0">
 <table class="reststroke-calls">
+  <caption class="reststroke-sr-only">{% translate "The headers that are links sort the table. A second click reverses the order." %}</caption>
   <thead>
     <tr>
-      <th>{% translate "number" %}</th>
-      <th>{% translate "tool / Request" %}</th>
-      <th>{% translate "agent" %}</th>
-      <th>{% translate "requester" %}</th>
-      <th>{% translate "arrived at" %}</th>
-      <th>{% translate "deadline" %}</th>
-      <th>{% translate "mark" %}</th>
+      {% for header in headers %}{% include "reststroke/inbox/_sort_header.html" %}
+      {% endfor %}
     </tr>
   </thead>
   <tbody>
-    {% for row in group.rows %}
+    {% for row in rows %}
     <tr>
       <td><a href="{{ row.url }}">{{ row.call.pk }}</a></td>
-      <td>{{ row.tool }}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
-      <td>{{ row.call.agent.name|visible }}</td>
-      <td>{{ row.call.requester.get_username|visible }}<br>{{ row.call.get_requester_proof_display }}</td>
-      <td>{{ row.call.created_at }}</td>
-      <td>{% if row.call.deadline %}{{ row.call.deadline }}<br>{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</td>
-      <td>{% if row.sends_data_out %}<p class="reststroke-alert"><strong>{% translate 'Marked "sends data out"' %}</strong></p>{% endif %}{% if row.above_rights %}<p class="reststroke-alert"><strong>{{ row.above_rights }}</strong></p>{% endif %}</td>
+      <td>{{ row.tool }}{% if row.sends_data_out %}<p class="reststroke-alert"><strong>{% translate 'Marked "sends data out"' %}</strong></p>{% endif %}{% if row.above_rights %}<p class="reststroke-alert"><strong>{{ row.above_rights }}</strong></p>{% endif %}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
+      <td class="reststroke-compact">{{ row.kind }}</td>
+      <td class="reststroke-compact">{{ row.agent }}</td>
+      <td class="reststroke-compact">{{ row.requester }}<br>{{ row.call.get_requester_proof_display }}</td>
+      <td class="reststroke-compact">{{ row.call.created_at }}</td>
+      <td class="reststroke-compact">{% if row.call.deadline %}{{ row.call.deadline }}<br>{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
 </div>
-{% endfor %}
 {% else %}
 <p>{% translate "No call waits for your decision." %}</p>
 {% endif %}

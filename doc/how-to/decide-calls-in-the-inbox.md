@@ -13,10 +13,7 @@ Sign in and open the {term}`inbox` at the prefix that your host chose (for examp
 
 The tab "Calls to decide" shows the number of calls that wait for you, for example "Calls to decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
 
-The list groups the calls by {term}`kind of work`, with "No kind" first, and the oldest call first in each group. A row can carry two marks, each its own, in this order:
-
-- "Marked "sends data out"": the tool may send data outside your organization ({term}`"sends data out"`).
-- "Above the rights of the requester": the requester has no right to make this call ({term}`above the rights`). Who may decide it is in [Give the rights](add-a-tool.md#6-give-the-rights).
+The list is one table of all the calls that you may decide, and the sentence above it gives their number. The column "kind of work" ({term}`kind of work`) shows the kind of each call, or "No kind". With no choice, the oldest call comes first. To sort, click the header of a column; a second click reverses the order. The number sorts by number, the tool, the kind, the agent and the requester by text (without case and accents), and "arrived at" and "deadline" by date. The marks show in the cell of the tool, under its name and before the request, so a narrow screen shows them before any sideways scroll; they have no sort. Calls with equal values stay oldest first in both directions; a call with no deadline comes last, and a call with no kind comes first, in both directions. The sort is in the address of the page, so "Back to the calls to decide" gives the default order. A row can carry two red marks, "Marked "sends data out"" and "Above the rights of the requester". [The marks of a call](#the-marks-of-a-call) says when each shows and what to check.
 
 A call can need several approvals, because its tool or a rule asks for them ({term}`approvals needed`): it waits for each acceptance. When you accepted such a call and it still waits for others, it leaves your list. You cannot accept it again, and your page of the call stays open for the refusal ([When you cannot accept](#when-you-cannot-accept)).
 
@@ -26,11 +23,7 @@ The list shows the calls as they were when the page loaded.
 
 Open a call with its number. The {term}`decision page` shows the exact arguments of the call, the reason why it waits, the requester and the agent. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The title gives the tool and the {term}`status <status of a call>`, and the line under it says if the requester is "named by the agent" or "proven by a sign-in".
 
-- **Alerts** at the top, when they apply:
-  - "Marked "sends data out"": the tool may send data outside your organization. A new tool has the mark by default, so it can show for a tool that only reads.
-  - "Above the rights of the requester".
-  - "Outside the tool list of the agent": the {term}`tool list of the agent <tool list of an agent>` does not hold this tool.
-  - "Content emptied": an empty text or no argument does not mean that the agent sent none.
+- **Alerts** at the top, when they apply: the four marks of [The marks of a call](#the-marks-of-a-call).
 - **Compare the request and the call**: on the left, the message of the requester, sent by the agent and "Not verified". On the right, the arguments, which are what the agent will send. The texts "what to check", tagged "Written by an administrator", come first when they are written, and say how to read the comparison.
 - **Text of the agent**: the {term}`justification` and the {term}`evidence`, tagged "Written by the agent · not verified". The agent claims them; they can be false or empty.
 - **Earlier calls in this session**: the calls before this one in the same {term}`session`. The status of a forwarded call also says what the tool did ([step 4](#4-after-the-decision)).
@@ -126,6 +119,24 @@ The agent stops at once. All its open calls are refused for good, also the calls
 - "Calls in my name": the calls that name you as the requester. If you did not ask for one, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call here: a person who may decide it can refuse it.
 - "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
 - "Decision counts": shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
+
+## The marks of a call
+
+A red mark tells a person who reads a call to look at one point. There are four. They are part of reststroke, so they show on each site that uses it, not only in the demo.
+
+| Mark | Shows when | Where |
+| --- | --- | --- |
+| Marked "sends data out" | The tool has this setting now, or the tool was removed. It is on by default for a new tool | List and page of the call |
+| Above the rights of the requester | The requester had no right to call this tool when the call arrived. It does not change later | List and page of the call |
+| Outside the tool list of the agent | The tool is not in the list of the agent now | Page of the call only |
+| Content emptied | The command `empty_content` emptied a closed call. A call that waits never has it | Page of the call only |
+
+- **Marked "sends data out"** ({term}`"sends data out"`): the tool may send data outside your organization. It is a setting of the tool, on by default, that an administrator sets or removes ([Know the mark "sends data out"](add-a-tool.md#4-know-the-mark-sends-data-out)). reststroke does not read the arguments of a call to set it, so the mark shows on each call to the tool, also a harmless one, for example a tool that only reads. A call with no mark is not a proof that nothing goes out: read the arguments. Check what the call sends, and to whom.
+- **Above the rights of the requester** ({term}`above the rights`): the requester was not allowed to make this call when it arrived, and reststroke kept the call for a person to decide. Check why the requester needs it. Who may decide it is in [Give the rights](add-a-tool.md#6-give-the-rights).
+- **Outside the tool list of the agent**: the {term}`tool list of the agent <tool list of an agent>` does not hold this tool now, for example because nobody gave it to the agent, or because an administrator took it out after the call arrived. Check that the agent should still call it.
+- **Content emptied**: the command `empty_content` of your host emptied the arguments and the texts of this closed call, so an empty text or no argument does not mean that the agent sent none. There is nothing left to decide.
+
+The demo (`demo/README.md`) uses these marks as they are, and sets the one thing of its own: only the tool `send_message` has the setting "sends data out".
 
 ## What you can ask
 

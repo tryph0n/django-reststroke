@@ -59,7 +59,7 @@ def test_each_inbox_page_shows_the_agent_and_user_names_in_their_visible_form(
     pages["mine"] = page_of(requester, "reststroke_inbox:mine")
 
     expected = {
-        "list": [f"<td>agent {shown}</td>", f"<td>requester {shown}<br>"],
+        "list": [f">agent {shown}</td>", f">requester {shown}<br>"],
         "decision": [
             f"Agent agent {shown} · requester requester {shown} (",
             f"<br>requester requester {shown} · ",

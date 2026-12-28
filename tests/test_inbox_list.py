@@ -77,6 +77,18 @@ def test_a_person_sees_their_own_call_when_they_may_decide_it(
     assert (page.status_code == 200) is shown
 
 
+def test_the_marks_show_in_the_cell_of_the_tool_before_the_request(
+    known, decider, settings
+):
+    call = arrive()
+    Call.objects.filter(pk=call.pk).update(requester_message="please help")
+
+    page = page_of(decider, settings)
+
+    cell = re.search(r"<td>[^<]*/[^<]*<p.*?</td>", page, re.DOTALL).group(0)
+    assert cell.index("reststroke-alert") < cell.index("please help")
+
+
 def test_the_mark_is_on_a_call_above_the_rights_of_its_requester(known, tool, decider):
     CallRight.objects.create(tool=tool, group=Group.objects.create(name="callers"))
     known.groups.set(Group.objects.filter(name="callers"))
@@ -201,8 +213,8 @@ def test_the_time_left_shows_under_the_deadline_of_a_call_that_has_one(
     ("count", "summary"),
     [
         (0, "The pending calls that you may decide."),
-        (1, "1 call waits for your decision, by kind of work, oldest first in each."),
-        (3, "3 calls wait for your decision, by kind of work, oldest first in each."),
+        (1, "1 call waits for your decision."),
+        (3, "3 calls wait for your decision."),
     ],
 )
 def test_the_summary_gives_the_number_of_calls_and_the_empty_state(
