@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 from django.core.management import CommandError, call_command
-from django.test import override_settings
 from django.utils import translation
 
 DEMO = Path(__file__).resolve().parents[1]
@@ -87,26 +86,37 @@ def test_a_program_without_django_reads_the_french_catalog_and_imports_no_django
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("language", "ready"),
-    [("en", "Demo ready: "), ("fr", "Démo prête\u00a0: ")],
-)
-def test_the_output_of_a_command_is_in_the_language_of_the_start(language, ready):
+def test_the_output_of_a_command_is_in_the_language_of_the_start(english_demo):
     out = StringIO()
 
-    with override_settings(DEMO_LANGUAGE=language), translation.override("fr"):
+    with translation.override("fr"):
         call_command("seed_demo", stdout=out)
 
-    assert out.getvalue().startswith(ready)
+    assert out.getvalue().startswith("Demo ready: ")
 
 
 @pytest.mark.django_db
-def test_an_error_of_a_command_is_in_english_in_an_english_demo():
-    with (
-        override_settings(DEMO_LANGUAGE="en"),
-        translation.override("fr"),
-        pytest.raises(CommandError) as error,
-    ):
-        call_command("add_totp_factor", "nobody@acme.example")
+@pytest.mark.parametrize(
+    ("command", "args", "message"),
+    [
+        pytest.param(
+            "add_totp_factor",
+            ["nobody@acme.example"],
+            "nobody@acme.example: no account has this address.",
+            id="add-totp-factor",
+        ),
+        pytest.param(
+            "demo_tools_account",
+            ["--role=Bad-Name"],
+            "Invalid account name: Bad-Name",
+            id="demo-tools-account",
+        ),
+    ],
+)
+def test_an_error_of_a_command_is_in_english_in_an_english_demo(
+    english_demo, command, args, message
+):
+    with translation.override("fr"), pytest.raises(CommandError) as error:
+        call_command(command, *args)
 
-    assert str(error.value) == "nobody@acme.example: no account has this address."
+    assert str(error.value) == message

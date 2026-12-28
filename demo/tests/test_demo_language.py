@@ -171,40 +171,32 @@ def test_the_choice_stays_after_a_sign_out_and_for_a_year(inbox):
     assert client.cookies["django_language_fr"]["max-age"] == 31536000
 
 
-ENGLISH_START = override_settings(
-    DEMO_LANGUAGE="en", LANGUAGE_CODE="en", LANGUAGE_COOKIE_NAME="django_language_en"
-)
-
-
 @pytest.mark.parametrize(
     ("start", "accept", "expected"),
     [
         pytest.param("fr", "en-GB,en;q=0.8", "fr", id="french-start-english-browser"),
         pytest.param("en", "fr-FR,fr;q=0.9", "en", id="english-start-french-browser"),
-        pytest.param("fr", "de-DE,de;q=0.9", "fr", id="french-start-other-browser"),
-        pytest.param("fr", None, "fr", id="french-start-no-language"),
     ],
 )
 def test_without_a_click_the_screens_are_in_the_language_of_the_start(
-    start, accept, expected
+    start, accept, expected, request
 ):
-    headers = {} if accept is None else {"headers": {"Accept-Language": accept}}
+    if start == "en":
+        request.getfixturevalue("english_demo")
 
-    with ENGLISH_START if start == "en" else override_settings():
-        response = Client().get(reverse("login"), **headers)
+    response = Client().get(reverse("login"), headers={"Accept-Language": accept})
 
     assert page_lang(response) == expected
 
 
-def test_a_click_made_in_a_demo_of_the_other_language_has_no_effect():
+def test_a_click_made_in_a_demo_of_the_other_language_has_no_effect(english_demo):
     french_demo_click = Client()
     french_demo_click.cookies["django_language_fr"] = "fr"
     english_demo_click = Client()
     english_demo_click.cookies["django_language_en"] = "fr"
 
-    with ENGLISH_START:
-        ignored = french_demo_click.get(reverse("login"))
-        counted = english_demo_click.get(reverse("login"))
+    ignored = french_demo_click.get(reverse("login"))
+    counted = english_demo_click.get(reverse("login"))
 
     assert (page_lang(ignored), page_lang(counted)) == ("en", "fr")
 

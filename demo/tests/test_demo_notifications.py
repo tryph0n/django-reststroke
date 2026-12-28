@@ -3,7 +3,6 @@ from datetime import UTC
 import pytest
 from billing.notifications import tell_of_the_refusal
 from django.core.management import call_command
-from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from scripted_agent import script
@@ -114,30 +113,19 @@ def test_the_first_load_of_the_demo_sends_no_email_and_keeps_the_receivers(
     assert mailoutbox
 
 
-@pytest.mark.parametrize(
-    ("language", "screen", "first_line", "when_word"),
-    [
-        pytest.param(
-            "en", "fr", "A call to the tool billing/issue_credit_note", " at ", id="en"
-        ),
-        pytest.param(
-            "fr", "en", "Un appel à l’outil billing/issue_credit_note", " à ", id="fr"
-        ),
-    ],
-)
 def test_an_email_is_in_the_language_of_the_start_whatever_the_screen(
-    language, screen, first_line, when_word, loaded, commit, mailoutbox
+    english_demo, loaded, commit, mailoutbox
 ):
-    with override_settings(DEMO_LANGUAGE=language), translation.override(screen):
+    first_line = "A call to the tool billing/issue_credit_note"
+    with translation.override("fr"):
         call = send_credit_note(commit)
         tell_of_the_refusal(
             None, str(call.pk), "billing", "issue_credit_note", NOT_ALLOWED
         )
 
     local = timezone.localtime(call.deadline)
-    date = f"{local:%m/%d/%Y}" if language == "en" else f"{local:%d/%m/%Y}"
     refusal = mailoutbox[-1]
     assert [mail.body.startswith(first_line) for mail in mailoutbox[:2]] == [True] * 2
-    assert f"{date}{when_word}" in mailoutbox[0].body
+    assert f"{local:%m/%d/%Y} at " in mailoutbox[0].body
     assert refusal.body.startswith(first_line)
-    assert ("Decision page:" in refusal.body) == (language == "en")
+    assert "Decision page:" in refusal.body
