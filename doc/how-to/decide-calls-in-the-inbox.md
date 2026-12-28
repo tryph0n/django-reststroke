@@ -2,6 +2,12 @@
 
 For a {term}`person who decides`: read a call, compare what the {term}`requester` asked with what the agent sends, then accept or refuse it. This page gives the steps, what a mark or a status means, and what to do in each case. [The labels in French](#the-labels-in-french) are at the end of the page. To judge a call or to word a refusal, open the link "Help" of the inbox.
 
+```{clip} accept-a-call
+a person accepts a call that does what was asked.
+```
+
+What the clip shows: three calls wait for Bob, and in one an agent wants to issue a credit note of 120.00. Alice asked for one because of a late delivery, and the call names the same invoice and the same reason. Bob accepts the call, and the agent may make it once.
+
 ## Before you start
 
 - A right to decide the calls to the tool. Who may decide which call is in [Give the rights](add-a-tool.md#6-give-the-rights).
@@ -24,7 +30,8 @@ The list shows the calls as they were when the page loaded.
 Open a call with its number. The {term}`decision page` shows the exact arguments of the call, the reason why it waits, the requester and the agent. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The title gives the tool and the {term}`status <status of a call>`, and the line under it says if the requester is "named by the agent" or "proven by a sign-in".
 
 - **Alerts** at the top, when they apply: the four marks of [The marks of a call](#the-marks-of-a-call).
-- **Compare the request and the call**: on the left, the message of the requester, sent by the agent and "Not verified". On the right, the arguments, which are what the agent will send. The texts "what to check", tagged "Written by an administrator", come first when they are written, and say how to read the comparison.
+- **Why the call waits**: the reason why a person must decide this call.
+- **Compare the request and the call**: first "Message of the requester, sent by the agent", tagged "Not verified". Then "Call of the agent", tagged "What goes out if you accept" while the call waits: the arguments, which are what the agent will send. On a wide screen, the two are side by side. The texts "what to check", tagged "Written by an administrator", come before both when they are written, and say how to read the comparison.
 - **Text of the agent**: the {term}`justification` and the {term}`evidence`, tagged "Written by the agent · not verified". The agent claims them; they can be false or empty.
 - **Earlier calls in this session**: the calls before this one in the same {term}`session`. The status of a forwarded call also says what the tool did ([step 4](#4-after-the-decision)).
 
@@ -36,7 +43,7 @@ The arguments are the exact call that goes out: a decision carries the {term}`fi
 The reason of a refusal goes to the agent as you write it, and can reach the provider of its model. The requester reads it in "Calls in my name", with your name. Write nothing in it that you want to keep from them.
 :::
 
-The box "Your decision" is on the right of the page. While the call waits, it shows the {term}`deadline`. A call that is not accepted by its deadline expires and does not go to its tool, also when it has only a part of its approvals.
+The box "Your decision" is on the right of the page, or under the text on a narrow screen. While the call waits, it shows the {term}`deadline`. A call that is not accepted by its deadline expires and does not go to its tool, also when it has only a part of its approvals.
 
 To accept, press "Accept this call". The call goes as it is, with the arguments of the comparison. When the call needs more approvals, it waits for the others. Once the call is accepted, you cannot withdraw your acceptance.
 
@@ -157,7 +164,11 @@ named by the agent
 proven by a sign-in
 Marked "sends data out"
 Outside the tool list of the agent
+Why the call waits
 Compare the request and the call
+Message of the requester, sent by the agent
+Call of the agent · %(tool)s
+What goes out if you accept
 what to check
 Text of the agent
 Earlier calls in this session

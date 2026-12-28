@@ -87,7 +87,17 @@ A press reads your rights and the proposals again before it writes. When the pro
 
 ## 3. Activate the waiting text
 
-The second person activates the text:
+A second person puts the text in force.
+
+```{clip} second-person
+a second person activates the text that the first one wrote.
+```
+
+What the clip shows: a rule accepts small credit notes, and Bob wrote a new limit: 50, not 20. The state is "Active, a change waits", and his page asks for a second person.
+
+Dave signs in, reads the two limits and activates the text. The state is "Active", and the limit is 50.
+
+The steps of the second person:
 
 1. In the admin, open the change page of the rule.
 2. In the field "activation", follow the link "Activate the waiting text".
