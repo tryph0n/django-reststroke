@@ -15,12 +15,16 @@
 # error, and the script exits 1. Each run sends a new origin_reference, so a
 # second run on the same demo makes a second call. It runs seed_demo first, as
 # demo_replay.sh does.
+# The reason sent and the start of the answer are in the language of the demo
+# (DEMO_LANGUAGE, read from the web service: scripts/demo_texts.sh).
 # Start the demo first: docker compose up -d --wait
 # Usage: scripts/demo_inspector.sh
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
+# shellcheck source=scripts/demo_texts.sh
+source "$root/scripts/demo_texts.sh"
 
 step_limit="${INSPECTOR_STEP_LIMIT:-60}"
 meta_prefix="io.github.tryph0n.reststroke"
@@ -63,6 +67,8 @@ fi
 limited docker compose exec -T web python manage.py seed_demo --verbosity 0
 [ "$run_status" -eq 0 ] || fail "seed_demo" "the demo data did not load (exit ${run_status})"
 
+load_demo_texts || exit 1
+
 cli --method tools/list
 if not_in_time; then
   fail "tools/list" "no answer in ${step_limit} s"
@@ -78,7 +84,7 @@ done
 origin="inspector-check-$(date +%s)-$$"
 cli --method tools/call --tool-name billing_issue_credit_note \
   --tool-arg invoice=F-2026-001 --tool-arg amount=120.00 \
-  --tool-arg "reason=Retard de livraison de dix jours." \
+  --tool-arg "reason=${credit_reason}" \
   --metadata "${meta_prefix}/origin_reference=${origin}"
 if not_in_time; then
   fail "tools/call" "no answer in ${step_limit} s"
@@ -108,8 +114,8 @@ if not_in_time; then
 fi
 [ "$run_status" -eq 0 ] ||
   fail "reststroke-answer" "the Inspector exited ${run_status}: ${run_out}"
-jq -e '.result.isError == false
-  and (.result.content[0].text | startswith("Avoir n°"))' \
+jq -e --arg start "$credit_note" '.result.isError == false
+  and (.result.content[0].text | startswith($start))' \
   <<<"$run_out" >/dev/null 2>&1 ||
   fail "reststroke-answer" "not the result of the tool: ${run_out}"
 

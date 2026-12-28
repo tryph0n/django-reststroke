@@ -191,6 +191,19 @@ jobs:
         run: scripts/demo_replay.sh
       - name: Call the gate with the Inspector
         run: scripts/demo_inspector.sh
+      # The data keep the language of the first seed_demo run, so the English
+      # demo starts on a new database. The same job, not a matrix: a matrix
+      # renames the required check.
+      - name: Start the demo in English on a new database
+        env:
+          DEMO_LANGUAGE: en
+        run: |
+          docker compose down -v
+          docker compose up -d --wait --wait-timeout 300
+      - name: Replay the demo points in English
+        run: scripts/demo_replay.sh
+      - name: Call the gate with the Inspector in English
+        run: scripts/demo_inspector.sh
       - name: Logs
         if: failure()
         run: docker compose logs
