@@ -31,6 +31,9 @@ myst_enable_extensions = ["colon_fence"]
 # output lines.
 copybutton_exclude = ".linenos, .gp, .go"
 html_theme = "furo"
+# The home page plays a clip from here. Sphinx copies no file that only a
+# <video> element names.
+html_static_path = ["clips"]
 
 # The reference reads src/reststroke without importing it, so the build needs
 # neither Django nor its settings. The default of autoapi_ignore skips the

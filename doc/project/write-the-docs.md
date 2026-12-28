@@ -72,6 +72,18 @@ Each rule gives its reason after it. Cite a rule by its number.
 18. A page, a docstring and a comment cite no issue, pull request or ticket number, and no link to one of this repository. A number tells the reader nothing, and git and the tracker hold the history. Only the changelog keeps its links to the pull requests. A test checks it.
 19. A Python role uses the short form (`` {py:class}`~reststroke.models.CallRight` ``), with at most one role for each fact. The full dotted path makes long lines, and the link stays.
 20. The text gives the English label of a button or a field. When the French label helps, it goes in one table at the end of the page, written with the directive `french-labels` of `doc/conf.py`: one English label on each line, as the catalog `src/reststroke/locale/fr/LC_MESSAGES/django.po` has it, and the build writes the French text from the catalog. To add a label, add its line; the build fails and names a label that the catalog lacks, or that has two French texts. A line `label :: context` picks one of two, by its context or by its msgid. Write a variable as the catalog does (`%(status)s`); it shows as `...`. The first letter may be a capital. A label in brackets doubles the length of each sentence.
+### Clips
+
+21. A clip is a short video of the running demo, with one idea and the screens of one role. It shows real pages and real output, and each cut is visible. Its files are in `doc/clips/`. The maintainer keeps the script that films it outside this repository.
+    - Pages: the README and the home page of this site have the same clip, the whole story. A how-to page has at most one, next to the steps that it shows. No other page has one, because a reader cannot scan a clip.
+    - Length: 30 seconds at most, because people stop a longer video before its end.
+    - Picture: a narrow browser window, in one scale from start to end, with no zoom and no crop, because many people watch on a phone. A number on the page ("3 calls wait") agrees with what the picture shows.
+    - Labels: about five short ones, on the page, each next to what it names. A band of subtitles takes room, and the eye must choose between it and the page. No label repeats what the page says, and no label hides what the scene is about.
+    - Language: English screens, labels and typed text, as in the page around the clip. The data of the demo stay in French, and a label says what they mean.
+    - Agent: the clip says "the agent". It names no AI model and does not claim that one plays. `demo/README.md` says who plays each scene.
+    - Controls: on this site, a clip is a `<video controls>` that does not start alone. A moving picture of more than 5 seconds needs a way to stop it ([WCAG 2.2, 2.2.2](https://www.w3.org/TR/WCAG22/#pause-stop-hide)). The README shows a GIF, because PyPI removes a `<video>`, and a link under it opens the video. The GIF is smaller than 5 MB, because it loads with the page, also on a phone.
+    - Text: the text next to the clip says the same thing as the clip, for a person who cannot see it ([WCAG 2.2, 1.2.1](https://www.w3.org/TR/WCAG22/#audio-only-and-video-only-prerecorded)).
+    - Change: a pull request that changes a screen, a label or a demo text of a clip says so in its description. The maintainer films the clip again before the next release, and checks its text. If the clip shows an action that no longer exists, the same pull request removes the clip. An old screen makes the reader doubt the rest. The PyPI page of a published version keeps its clip, because the release points each image of its README to the tag.
 
 ## The forms, as the reader sees them
 
