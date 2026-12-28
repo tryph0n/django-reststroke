@@ -94,18 +94,18 @@ def test_the_decision_page_of_that_call_shows_the_wait_text_and_the_alert(
     assert "Hors de la liste d’outils de l’agent" in page
 
 
-def test_the_manager_sees_no_kind_first_with_the_send_then_the_credit_note_in_french(
+def test_the_manager_sorted_by_kind_sees_the_send_with_no_kind_then_the_credit_note_in_french(
     loaded,
 ):
     client = Client(headers={"Accept-Language": "fr"})
     client.login(username="bob@entreprise.example", password="demo")
 
-    page = client.get(reverse("reststroke_inbox:list")).content.decode()
+    page = client.get(reverse("reststroke_inbox:list") + "?sort=kind").content.decode()
 
+    assert "<h2" not in page
     assert "Sans type de travail" in page
-    assert page.index("Sans type de travail") < page.index("Avoirs")
-    assert page.index("send_message") < page.index("Avoirs")
-    assert page.index("Avoirs") < page.index("issue_credit_note")
+    assert "Avoirs" in page
+    assert page.index("send_message") < page.index("issue_credit_note")
 
 
 def test_the_held_call_has_the_kind_of_its_tool(waiting_call):
