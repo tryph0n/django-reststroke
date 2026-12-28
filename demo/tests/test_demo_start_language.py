@@ -1,12 +1,16 @@
-"""The variable DEMO_LANGUAGE: its error, its default and its catalog."""
+"""The variable DEMO_LANGUAGE: its error, and the texts of the commands."""
 
 import os
 import subprocess
 import sys
 from importlib.util import find_spec
+from io import StringIO
 from pathlib import Path
 
 import pytest
+from django.core.management import CommandError, call_command
+from django.test import override_settings
+from django.utils import translation
 
 DEMO = Path(__file__).resolve().parents[1]
 ERROR = "DEMO_LANGUAGE must be 'fr' or 'en'"
@@ -80,3 +84,29 @@ def test_a_program_without_django_reads_the_french_catalog_and_imports_no_django
     )
 
     assert done.stdout.strip() == "Compte %(role)s prêt. False"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("language", "ready"),
+    [("en", "Demo ready: "), ("fr", "Démo prête\u00a0: ")],
+)
+def test_the_output_of_a_command_is_in_the_language_of_the_start(language, ready):
+    out = StringIO()
+
+    with override_settings(DEMO_LANGUAGE=language), translation.override("fr"):
+        call_command("seed_demo", stdout=out)
+
+    assert out.getvalue().startswith(ready)
+
+
+@pytest.mark.django_db
+def test_an_error_of_a_command_is_in_english_in_an_english_demo():
+    with (
+        override_settings(DEMO_LANGUAGE="en"),
+        translation.override("fr"),
+        pytest.raises(CommandError) as error,
+    ):
+        call_command("add_totp_factor", "nobody@acme.example")
+
+    assert str(error.value) == "nobody@acme.example: no account has this address."

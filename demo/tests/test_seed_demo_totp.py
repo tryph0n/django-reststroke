@@ -16,7 +16,7 @@ TOTP = Authenticator.Type.TOTP
 
 
 def uris_of(output):
-    return dict(re.findall(r"^(\S+@\S+) : (otpauth://\S+)$", output, re.MULTILINE))
+    return dict(re.findall(r"^(\S+@[^\s:]+)\s: (otpauth://\S+)$", output, re.MULTILINE))
 
 
 @pytest.mark.usefixtures("sign_in_on")

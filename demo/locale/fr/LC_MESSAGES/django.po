@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reststroke demo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 21:49+0000\n"
+"POT-Creation-Date: 2026-12-28 17:03+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -21,6 +21,26 @@ msgstr "Saisissez une adresse e-mail et un mot de passe valides."
 msgid "Enter the email address and password of an authorised account."
 msgstr "Saisissez l’adresse e-mail et le mot de passe d’un compte autorisé."
 
+#, python-format
+msgid "%(email)s: no account has this address."
+msgstr "%(email)s : aucun compte ne correspond à cette adresse."
+
+#, python-format
+msgid "%(email)s: this account already has a TOTP second factor."
+msgstr "%(email)s : ce compte a déjà un second facteur TOTP."
+
+#, python-format
+msgid "Second factor added for %(email)s."
+msgstr "Second facteur ajouté pour %(email)s."
+
+#, python-format
+msgid "Key: %(secret)s"
+msgstr "Clé : %(secret)s"
+
+#, python-format
+msgid "Address for the app: %(uri)s"
+msgstr "Adresse pour l’application : %(uri)s"
+
 msgid "An account already has this email address."
 msgstr "Un compte porte déjà cette adresse e-mail."
 
@@ -35,6 +55,43 @@ msgstr "Obligatoire. L’adresse e-mail du compte, qui sert aussi de nom."
 
 msgid "Billing"
 msgstr "Facturation"
+
+#, python-format
+msgid "Invalid account name: %(role)s"
+msgstr "Nom de compte invalide : %(role)s"
+
+msgid "DEMO_TOOLS_DB_PASSWORD is empty or not set."
+msgstr "DEMO_TOOLS_DB_PASSWORD est vide ou absente."
+
+#, python-format
+msgid "Account %(role)s ready."
+msgstr "Compte %(role)s prêt."
+
+msgid "Second factor (authenticator app), one address per user:"
+msgstr ""
+"Second facteur (application d’authentification), une adresse par "
+"utilisateur :"
+
+#, python-format
+msgid "%(email)s: %(uri)s"
+msgstr "%(email)s : %(uri)s"
+
+#, python-format
+msgid ""
+"Demo ready: %(users)d users, %(with_password)d of them with the password "
+"%(password)s, %(customers)d customers, %(invoices)d invoices, the agents "
+"%(agent)s and %(second_agent)s, %(tools)d tools and %(rules)d rules. "
+msgstr ""
+"Démo prête : %(users)d utilisateurs, dont %(with_password)d avec le mot de "
+"passe %(password)s, %(customers)d clients, %(invoices)d factures, les agents "
+"%(agent)s et %(second_agent)s, %(tools)d outils et %(rules)d règles. "
+
+#, python-format
+msgid "History: %(count)d calls."
+msgstr "Historique : %(count)d appels."
+
+msgid "History already there: nothing is added."
+msgstr "Historique déjà présent : rien n’est ajouté."
 
 msgid "name"
 msgstr "nom"
@@ -115,3 +172,72 @@ msgstr "relances"
 #, python-format
 msgid "Reminder of invoice %(invoice)s"
 msgstr "Relance de la facture %(invoice)s"
+
+#, python-format
+msgid "A call to %(tool)s is waiting for a decision"
+msgstr "Un appel à %(tool)s attend une décision"
+
+#, python-format
+msgid "Nobody can accept the call to %(tool)s"
+msgstr "Aucune personne ne peut accepter l’appel à %(tool)s"
+
+msgid ""
+"Nobody who has the right to decide this tool can accept this call: only a "
+"superuser can decide it."
+msgstr ""
+"Aucune personne qui a le droit de décider cet outil ne peut accepter cet "
+"appel : seul un superutilisateur peut le décider."
+
+#, python-format
+msgid "Reminder: the call to %(tool)s is still waiting for a decision"
+msgstr "Rappel : l’appel à %(tool)s attend toujours une décision"
+
+#, python-format
+msgid ""
+"Nobody decided the call to the tool %(tool)s before %(when)s, so it "
+"expired.\n"
+"Decision page: %(link)s\n"
+msgstr ""
+"Un appel à l’outil %(tool)s a expiré : personne n’a décidé avant le "
+"%(when)s.\n"
+"Page de décision : %(link)s\n"
+
+#, python-format
+msgid "The call to %(tool)s expired with no decision"
+msgstr "L’appel à %(tool)s a expiré sans décision"
+
+#, python-format
+msgid ""
+"A call to the tool %(tool)s was refused. Reason: %(reason)s.\n"
+"Decision page: %(link)s\n"
+msgstr ""
+"Un appel à l’outil %(tool)s a été refusé. Motif : %(reason)s.\n"
+"Page de décision : %(link)s\n"
+
+#, python-format
+msgid "The call to %(tool)s was refused"
+msgstr "L’appel à %(tool)s a été refusé"
+
+#, python-format
+msgid "%(date)s at %(time)s"
+msgstr "%(date)s à %(time)s"
+
+#, python-format
+msgid ""
+"Reminder: a call to the tool %(tool)s is waiting for a decision.\n"
+"Without a decision before %(when)s, it will be refused.\n"
+"Decision page: %(link)s\n"
+msgstr ""
+"Rappel : un appel à l’outil %(tool)s attend une décision.\n"
+"Sans décision avant le %(when)s, il sera refusé.\n"
+"Page de décision : %(link)s\n"
+
+#, python-format
+msgid ""
+"A call to the tool %(tool)s is waiting for a decision.\n"
+"Without a decision before %(when)s, it will be refused.\n"
+"Decision page: %(link)s\n"
+msgstr ""
+"Un appel à l’outil %(tool)s attend une décision.\n"
+"Sans décision avant le %(when)s, il sera refusé.\n"
+"Page de décision : %(link)s\n"
