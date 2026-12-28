@@ -6,12 +6,14 @@ from pathlib import Path
 import django.utils.timezone
 import pytest
 from billing.demo_data import (
-    AGENT_PURPOSE,
     CUSTOMERS,
-    INVOICES,
     SECOND_AGENT_KEY,
-    SECOND_AGENT_PURPOSE,
     USERS,
+    agent_purpose,
+    second_agent_purpose,
+)
+from billing.demo_data import (
+    invoices as fixed_invoices,
 )
 from billing.models import CreditNote, Customer, Invoice, Reminder
 from demo_rules import activate, rule_in_force, rule_text, text_in_force
@@ -142,14 +144,14 @@ EXPECTED = {
             "assistant-reminders",
             key_hash(SECOND_AGENT_KEY),
             True,
-            SECOND_AGENT_PURPOSE,
+            second_agent_purpose(),
             "it_service",
         ),
         (
             "assistant-support",
             key_hash(script.AGENT_KEY),
             True,
-            AGENT_PURPOSE,
+            agent_purpose(),
             "billing_managers",
         ),
     ],
@@ -287,7 +289,7 @@ def demo_state():
             invoice.notes,
         )
         for invoice in Invoice.objects.filter(
-            number__in=[row[0] for row in INVOICES]
+            number__in=[row[0] for row in fixed_invoices()]
         ).select_related("customer")
     }
     rules = {}

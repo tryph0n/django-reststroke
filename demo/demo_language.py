@@ -70,3 +70,13 @@ def gettext(text: str) -> str:
     call, as it does for the Django functions.
     """
     return _translations(language()).gettext(text)
+
+
+def pgettext(context: str, text: str) -> str:
+    """Return ``text`` (English) of a ``context`` in the language of the start.
+
+    Same as ``gettext()``, for a text with a context. The data that the seed
+    stores use the context ``"stored text"``, which the check of the typography
+    of the catalog reads (a stored text keeps its ordinary spaces).
+    """
+    return _translations(language()).pgettext(context, text)

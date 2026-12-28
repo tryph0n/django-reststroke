@@ -19,7 +19,7 @@ from django.contrib.auth.models import Group
 from django.utils import timezone
 
 from billing.demo_data import SEED
-from billing.factories import CustomerFactory, InvoiceFactory, UserFactory
+from billing.factories import CustomerFactory, InvoiceFactory, UserFactory, locale
 from billing.models import Customer, Invoice
 from billing.roles import SUPPORT
 
@@ -48,8 +48,14 @@ def load_generated() -> tuple[int, int, int]:
     first, so the values do not depend on what the process generated before;
     only the due dates follow the day of the call. A made-up user keeps an
     unusable password, and a password that somebody gave one is taken away.
-    Return the numbers of users, customers and invoices.
+    The names and the notes follow the language of the start. Return the
+    numbers of users, customers and invoices, the same in each language.
     """
+    with factory.Faker.override_default_locale(locale()):
+        return _load()
+
+
+def _load() -> tuple[int, int, int]:
     factory.random.reseed_random(SEED)
     today = timezone.localdate()
 

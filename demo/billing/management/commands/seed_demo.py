@@ -19,13 +19,10 @@ from billing.demo_data import (
     AGENT,
     AGENT_CONTACT,
     AGENT_KEY,
-    AGENT_PURPOSE,
     CALLERS_GROUP,
     CUSTOMERS,
     GROUP_PERMISSIONS,
     GROUPS,
-    INVOICES,
-    KIND_WHAT_TO_CHECK,
     PASSWORD,
     REMINDERS,
     REQUESTER_GROUPS,
@@ -35,14 +32,17 @@ from billing.demo_data import (
     SECOND_AGENT_CONTACT,
     SECOND_AGENT_KEY,
     SECOND_AGENT_MISSING_TOOL,
-    SECOND_AGENT_PURPOSE,
     SERVER,
     STAFF,
     TOOL_KINDS,
-    TOOL_WHAT_TO_CHECK,
     TOOLS,
     TOTP_SECRETS,
     USERS,
+    agent_purpose,
+    invoices,
+    kinds,
+    second_agent_purpose,
+    tool_what_to_check,
 )
 from billing.demo_history import write_history
 from billing.generated_data import load_generated
@@ -167,7 +167,8 @@ class Command(BaseCommand):
             )
 
         today = timezone.localdate()
-        for number, customer, amount, status, due_in, notes in INVOICES:
+        fixed_invoices = invoices()
+        for number, customer, amount, status, due_in, notes in fixed_invoices:
             Invoice.objects.update_or_create(
                 number=number,
                 defaults={
@@ -192,11 +193,11 @@ class Command(BaseCommand):
 
         agents = {}
         for name, key, purpose, contact in (
-            (AGENT, AGENT_KEY, AGENT_PURPOSE, AGENT_CONTACT),
+            (AGENT, AGENT_KEY, agent_purpose(), AGENT_CONTACT),
             (
                 SECOND_AGENT,
                 SECOND_AGENT_KEY,
-                SECOND_AGENT_PURPOSE,
+                second_agent_purpose(),
                 SECOND_AGENT_CONTACT,
             ),
         ):
@@ -216,15 +217,16 @@ class Command(BaseCommand):
         # reviewed with no review by a person: it is data loading, not a
         # decision of a person. A reviewed tool lets its "accept" rule apply.
         # A demo kind is found by its name, ignoring case, like the unique name.
-        kinds = {}
-        for kind_name in dict.fromkeys(TOOL_KINDS.values()):
+        kind_of = {}
+        for key, (kind_name, kind_check) in kinds().items():
             kind = KindOfWork.objects.filter(
                 name__iexact=kind_name
             ).first() or KindOfWork(name=kind_name)
-            kind.what_to_check = KIND_WHAT_TO_CHECK.get(kind_name, "")
+            kind.what_to_check = kind_check
             kind.save()
-            kinds[kind_name] = kind
+            kind_of[key] = kind
 
+        what_to_check = tool_what_to_check()
         tools = {}
         for name, (sends_data_out, arguments) in TOOLS.items():
             definition = definitions[name]
@@ -237,8 +239,8 @@ class Command(BaseCommand):
                 defaults={
                     "arguments": arguments,
                     "sends_data_out": sends_data_out,
-                    "kind": kinds[TOOL_KINDS[name]] if name in TOOL_KINDS else None,
-                    "what_to_check": TOOL_WHAT_TO_CHECK.get(name, ""),
+                    "kind": kind_of[TOOL_KINDS[name]] if name in TOOL_KINDS else None,
+                    "what_to_check": what_to_check.get(name, ""),
                     "definition": definition,
                     "reviewed_fingerprint": reviewed,
                 },
@@ -315,7 +317,7 @@ class Command(BaseCommand):
                 "with_password": len(USERS),
                 "password": PASSWORD,
                 "customers": len(CUSTOMERS) + made_customers,
-                "invoices": len(INVOICES) + made_invoices,
+                "invoices": len(fixed_invoices) + made_invoices,
                 "agent": AGENT,
                 "second_agent": SECOND_AGENT,
                 "tools": len(TOOLS),
