@@ -1,8 +1,8 @@
 """The billing back office of the demo.
 
-Its texts are written in English and translated in ``locale/``; the data stay in
-French. The tests of
-reststroke use two kinds of target: ``Customer`` has an integer primary key,
+Its texts are written in English and translated in ``locale/``, and the data
+follow the language of the demo. The tests of reststroke use two kinds of
+target: ``Customer`` has an integer primary key,
 and ``Invoice`` has its number as primary key.
 """
 
