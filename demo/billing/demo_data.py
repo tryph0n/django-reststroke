@@ -25,8 +25,7 @@ REQUESTER_GROUPS = (SUPPORT, BILLING_MANAGERS)
 # and the history of the scheduled jobs in the admin. They stop an agent from the inbox, because they decide
 # the calls of each demo tool, and they change the address of a customer in the
 # admin (the admin page limits the change to that address) to put a checked
-# address back after they took a reminder over. They read an invoice in the
-# admin and cannot change it: its note is what an agent reads.
+# address back after they took a reminder over.
 GROUP_PERMISSIONS = {
     SUPPORT: (),
     IT_SERVICE: (),
@@ -42,7 +41,6 @@ GROUP_PERMISSIONS = {
         "reststroke.view_scheduledjobrun",
         "reststroke.stop_agent",
         "billing.change_customer",
-        "billing.view_invoice",
     ),
 }
 
