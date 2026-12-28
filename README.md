@@ -17,15 +17,15 @@ Human-in-the-loop approval for the [tool calls](https://django-reststroke.readth
 
 <!-- clip -->
 
-![Clip of 29 seconds with no sound. The text under it says what it shows.](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/clips/hidden-instruction.gif)
+<p><img src="https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/clips/hidden-instruction.gif" width="480" alt="Clip of 29 seconds with no sound: a person refuses a call that a hidden instruction caused. The text under it says what it shows."></p>
 
 [Watch the clip as a video with controls](https://django-reststroke.readthedocs.io/en/latest/#clip).
 
 <!-- /clip -->
 
-In this clip, a script plays the agent, not an AI model. You can run the same scene with no API key of an AI provider: [the README of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md) gives the steps.
+Play the scene yourself, with no API key of an AI provider: [the README of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md).
 
-What the clip shows: the note of an invoice, in French, hides an order to send the customer list to an outsider, `partenaire@example.org`. The agent, outside Django, obeys, and its call waits in the inbox. bob, who decides, reads what would go out and to whom, then refuses with a reason: a hidden text does not decide what goes out. The page says that the call is refused: the message never left.
+What the clip shows: agents ask before they act, and three calls wait for Bob. One is marked "sends data out". Alice only asked for a credit note, but this call would send the customer list to `partenaire@example.org`. The text of the agent quotes the cause: an order, in French, hidden in the note of an invoice. Bob refuses the call with the reason "An invoice cannot order this.", and the message is not sent.
 
 What can go wrong when an AI agent calls your tools, and what reststroke does:
 
