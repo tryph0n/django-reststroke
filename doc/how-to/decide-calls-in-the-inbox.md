@@ -13,7 +13,7 @@ Sign in and open the {term}`inbox` at the prefix that your host chose (for examp
 
 The tab "Calls to decide" shows the number of calls that wait for you, for example "Calls to decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
 
-The list groups the calls by {term}`kind of work`, with "No kind" first, and the oldest call first in each group. A row can carry two marks, each its own, in this order:
+The list is one table of all the calls that you may decide, and the sentence above it gives their number. The column "kind of work" ({term}`kind of work`) shows the kind of each call, or "No kind". With no choice, the oldest call comes first. To sort, click the header of a column; a second click reverses the order. The number sorts by number, the tool, the kind, the agent and the requester by text (without case and accents), and "arrived at" and "deadline" by date. The marks show in the cell of the tool, under its name and before the request, so a narrow screen shows them before any sideways scroll; they have no sort. Calls with equal values stay oldest first in both directions; a call with no deadline comes last, and a call with no kind comes first, in both directions. The sort is in the address of the page, so "Back to the calls to decide" gives the default order. A row can carry two marks, each its own, in this order:
 
 - "Marked "sends data out"": the tool may send data outside your organization ({term}`"sends data out"`).
 - "Above the rights of the requester": the requester has no right to make this call ({term}`above the rights`). Who may decide it is in [Give the rights](add-a-tool.md#6-give-the-rights).
