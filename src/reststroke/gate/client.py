@@ -217,6 +217,9 @@ async def _send(
             trust_env=False,
             verify=httpx2.create_ssl_context(trust_env=True),
             headers=identity,
+            # No limit of httpx2 (5 seconds without activity by default): the
+            # asyncio.timeout above is the only limit of the request.
+            timeout=None,
         ) as client:
             return await client.request(method, url, **options)
 
