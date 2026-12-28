@@ -274,7 +274,7 @@ def arrival(request: HttpRequest) -> JsonResponse:
         if invalid.field == "agent_key":
             logger.warning(
                 "arrival refused: the call has no agent key",
-                extra=log_fields(Event.ARRIVAL_NO_AGENT_KEY),
+                extra=log_fields(Event.ARRIVAL_AGENT_KEY_MISSING),
             )
         return _refused_request(INVALID_FIELD, field=invalid.field)
     try:
@@ -316,14 +316,14 @@ def agent_check(request: HttpRequest) -> JsonResponse:
     if agent is None:
         logger.warning(
             "agent check refused: no agent has the key",
-            extra=log_fields(Event.AGENT_CHECK_NO_AGENT),
+            extra=log_fields(Event.AGENT_CHECK_KEY_UNKNOWN),
         )
         return _error(UNKNOWN_AGENT)
     if not agent.is_active:
         logger.warning(
             "agent check refused: the agent %r is disabled",
             agent.name,
-            extra=log_fields(Event.AGENT_CHECK_DISABLED, agent=agent.name),
+            extra=log_fields(Event.AGENT_CHECK_AGENT_DISABLED, agent=agent.name),
         )
         return JsonResponse({"answer": "no", "reason": AGENT_DISABLED})
     if has_ended(agent.key_end_date, day_of(timezone.now())):

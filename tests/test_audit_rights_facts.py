@@ -154,7 +154,7 @@ def test_a_target_function_that_fails_at_the_forward_names_the_call_in_its_log_l
         "reststroke_stable_id": str(call.stable_id),
         "reststroke_tool": "docs/read",
         "reststroke_error_type": "ProgrammingError",
-        "reststroke_code": "superuser_only_target",
+        "reststroke_reason_code": "superuser_only_target",
     }
 
 

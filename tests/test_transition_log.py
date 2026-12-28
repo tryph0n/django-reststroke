@@ -110,6 +110,23 @@ def test_a_call_that_a_rule_decides_writes_the_rule_in_its_line(gate, tool, line
     assert f"rule={rule.pk} rule_version={rule.in_force.number}" in line
 
 
+def test_a_call_that_waits_for_a_used_up_budget_gives_its_rule_and_its_reason_code(
+    gate, tool, caplog, django_capture_on_commit_callbacks
+):
+    rule = rule_in_force(tool, Rule.Effect.ACCEPT, daily_budget=0)
+
+    with (
+        caplog.at_level(logging.INFO, logger=LOGGER),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        arrive(gate)
+
+    [fields] = logged_fields(caplog, "call_transition")
+    assert fields["reststroke_rule_id"] == str(rule.pk)
+    assert fields["reststroke_rule_version"] == rule.in_force.number
+    assert fields["reststroke_reason_code"] == "daily_budget_used_up"
+
+
 def test_the_expiry_and_the_stop_of_an_agent_write_a_line_each(
     gate, tool, settings, lines
 ):

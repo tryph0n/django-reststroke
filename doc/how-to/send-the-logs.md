@@ -167,11 +167,11 @@ The text of a line can change in a release; its code stays. Search the output fo
 
 | Problem | Codes, for example | What to do |
 | --- | --- | --- |
-| The agent gets 401 | `key_missing`, `key_refused`, `agent_check_no_agent`; in sign-in mode `token_checks_failed`, `token_refused`, `keys_fetch_failed` | [Make the key of the agent](gate-and-agent.md#6-make-the-key-of-the-agent); for a token, [What the authorization server must give the gate](sign-in-production.md#what-the-authorization-server-must-give-the-gate); for the keys, [How the gate trusts a private authority](sign-in-production.md#how-the-gate-trusts-a-private-authority) |
-| The agent gets 403 (key mode) | `key_agent_disabled`, `key_ended`, `agent_check_disabled`, `agent_check_key_ended` | On the page of the agent in the admin, read the flag "active" and the key end date |
-| The agent gets 503 | `key_no_answer`, `no_usable_answer` | [Django is down](operator-tasks.md#django-is-down); if it runs, [Check that the gate works](gate-and-agent.md#check-that-it-works) |
-| The calls of a tool do not arrive | `tool_list_failed`, `tool_server_closed` | [Check that the gate works](gate-and-agent.md#check-that-it-works) |
-| An accepted call did not run, or has no outcome | `call_changed`, `forward_failed`, `outcome_not_stored` | `forward_failed`: start the tool server again, and check in the tool if the call ran before a new call; [A changed call stays accepted](../explanation/security-model.md#a-changed-call-stays-accepted); [A crash while a call is forwarded](operator-tasks.md#a-crash-while-a-call-is-forwarded) |
+| The agent gets 401 | `agent_key_missing`, `agent_key_unknown`, `agent_check_key_unknown`; in sign-in mode `token_checks_failed`, `token_exp_not_finite`, `token_claims_refused`, `signing_keys_fetch_failed` | [Make the key of the agent](gate-and-agent.md#6-make-the-key-of-the-agent); for a token, [What the authorization server must give the gate](sign-in-production.md#what-the-authorization-server-must-give-the-gate); for the keys, [How the gate trusts a private authority](sign-in-production.md#how-the-gate-trusts-a-private-authority) |
+| The agent gets 403 (key mode) | `agent_key_agent_disabled`, `agent_key_ended`, `agent_check_agent_disabled`, `agent_check_key_ended` | On the page of the agent in the admin, read the flag "active" and the key end date |
+| The agent gets 503 | `agent_key_not_checked`, `reststroke_no_usable_answer` | [Django is down](operator-tasks.md#django-is-down); if it runs, [Check that the gate works](gate-and-agent.md#check-that-it-works) |
+| The calls of a tool do not arrive | `tool_list_failed`, `tool_server_held_closed` | [Check that the gate works](gate-and-agent.md#check-that-it-works) |
+| An accepted call did not run, or has no outcome | `call_content_changed`, `call_content_unusable`, `requester_changed`, `unknown_tool_server`, `forward_failed`, `outcome_not_stored` | `forward_failed`: start the tool server again, and check in the tool if the call ran before a new call; [A changed call stays accepted](../explanation/security-model.md#a-changed-call-stays-accepted); [A crash while a call is forwarded](operator-tasks.md#a-crash-while-a-call-is-forwarded) |
 | No reminder comes | `reminder_pass_failed` | [`expire_calls`](scheduled-jobs.md#expire_calls) |
 
 An alert uses the codes, not the level: FastMCP writes an ERROR `Error calling tool` for each call that starts to wait.
@@ -204,7 +204,7 @@ With the gate in key mode, send it a request with a key that no agent has:
 curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer no-such-key" http://127.0.0.1:8100/mcp
 ```
 
-The command prints `401`. The gate writes a line with `event=key_refused` and the app one with `event=agent_check_no_agent`. To check the errors of Django, open a URL that raises an error with `DEBUG = False`: its traceback is in the output of the app.
+The command prints `401`. The gate writes a line with `event=agent_key_unknown` and the app one with `event=agent_check_key_unknown`. To check the errors of Django, open a URL that raises an error with `DEBUG = False`: its traceback is in the output of the app.
 
 ## Limits
 

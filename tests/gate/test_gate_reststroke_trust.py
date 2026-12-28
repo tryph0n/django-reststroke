@@ -135,7 +135,7 @@ def _send(stub):
 def _error_types(caplog):
     return [
         fields["reststroke_error_type"]
-        for fields in logged_fields(caplog, Event.NO_USABLE_ANSWER)
+        for fields in logged_fields(caplog, Event.RESTSTROKE_NO_USABLE_ANSWER)
     ]
 
 

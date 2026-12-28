@@ -301,7 +301,7 @@ def log_plain_http(sign_in: SignInConfig) -> None:
                 "[sign_in] %s uses plain http: MCP requires HTTPS for the "
                 "authorization server; use http on one machine only",
                 name,
-                extra=log_fields(Event.PLAIN_HTTP, field=name),
+                extra=log_fields(Event.PLAIN_HTTP, config_field=name),
             )
 
 
