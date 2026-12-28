@@ -4,9 +4,7 @@ That the catalog follows the marked texts is checked by
 scripts/translations.sh, in the CI and in a hook.
 """
 
-from demo_catalog import compiled_catalog
-from test_demo_apostrophe import STRAIGHT_ELISION
-from test_demo_spaces import ORDINARY_SPACE
+from demo_catalog import ORDINARY_SPACE, STRAIGHT_ELISION, compiled_catalog
 
 # The key of a text with a context is "<context>\x04<text>". These texts keep
 # their ordinary spaces: a page shows a no-break space of stored text as \u00a0,

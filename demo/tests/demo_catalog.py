@@ -12,6 +12,14 @@ from reststroke.models import Agent, Call, Decision, KindOfWork, Tool
 # A letter with an accent, or the French apostrophe: a sign of a French text.
 ACCENT = re.compile(r"[à-öø-ÿœ’]", re.IGNORECASE)
 
+# A French elision with the straight apostrophe: l'adresse, qu'une, jusqu'à.
+STRAIGHT_ELISION = re.compile(
+    r"(?<![\w])(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu)'(?=[^\W\d_])", re.IGNORECASE
+)
+
+# An ordinary space before one of these signs, or after the opening quote.
+ORDINARY_SPACE = re.compile(r" [:;!?»]|« ")
+
 STORED_TEXT = "stored text\x04"
 
 MO = Path(__file__).resolve().parents[1] / "locale/fr/LC_MESSAGES/django.mo"

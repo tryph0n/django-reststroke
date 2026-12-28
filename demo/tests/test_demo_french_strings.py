@@ -3,16 +3,20 @@ import re
 from pathlib import Path
 
 import pytest
+from demo_catalog import ACCENT, STRAIGHT_ELISION
 
 DEMO = Path(__file__).resolve().parents[1]
 
-# A letter with an accent, or the French apostrophe, or one of the short French
-# words that carry no accent. A French text with none of these signs passes: a
-# full language check costs more than it finds.
+# A letter with an accent, the French apostrophe, a French elision with the
+# straight apostrophe, or one of the short French words that carry no accent.
+# A French text with none of these signs passes: a full language check costs
+# more than it finds.
+WORDS = (
+    r"\b(?:le|les|des|de|du|la|une|est|factures?|relances?|montants?"
+    r"|inconnu|retard|outil|avoirs?)\b"
+)
 FRENCH_SIGN = re.compile(
-    r"[à-öø-ÿœ’]"
-    r"|\b(?:le|les|des|de|du|la|une|est|factures?|relances?|montants?|inconnu|retard|outil|avoirs?)\b",
-    re.IGNORECASE,
+    f"{ACCENT.pattern}|{STRAIGHT_ELISION.pattern}|{WORDS}", re.IGNORECASE
 )
 
 # The strings of the code are English: French lives in the catalog. These stay.
@@ -59,7 +63,9 @@ def french_texts(source: str) -> list[tuple[int, str]]:
         pytest.param('x = "Facture introuvable"', [1], id="word-with-no-accent"),
         pytest.param('x = 1\ny = "Étape suivante"', [2], id="accent"),
         pytest.param('x = f"{y} : l’outil"', [1], id="fstring"),
+        pytest.param('x = "L\'appel attend"', [1], id="straight-elision"),
         pytest.param('x = "Unknown invoice"', [], id="english"),
+        pytest.param("x = \"Couldn't, the provider's\"", [], id="english-apostrophe"),
         pytest.param('"""Quotes: avoir."""\nx = 1', [], id="module-docstring"),
         pytest.param('def f():\n    """Le texte."""\n    return 1', [], id="docstring"),
         pytest.param("# Facture introuvable\nx = 1", [], id="comment"),
