@@ -124,27 +124,20 @@ def text_in_force(rule):
     return {name: getattr(stored, name) for name in TEXT_FIELDS}
 
 
-def waiting_text(rule):
-    """Return the waiting text of ``rule``, as stored."""
-    stored = WaitingRuleText.objects.get(rule=rule)
-    return {name: getattr(stored, name) for name in TEXT_FIELDS}
-
-
 def waiting_author(rule):
     """Return the author of the waiting text of ``rule``, or None if none waits."""
     row = WaitingRuleText.objects.filter(rule=rule).select_related("author").first()
     return row.author if row else None
 
 
-def activate(rule, user, **seen):
+def activate(rule, user):
     """Activate the waiting text of ``rule`` as ``user``, and return the record.
 
-    The person saw the waiting text as stored, or the text in force when none
-    waits. ``seen`` gives the fields of the text that the activation page
-    showed, when they differ from it.
+    The person saw the waiting text as stored, so the fingerprint is its one;
+    when nothing waits it is empty.
     """
-    shown = waiting_text if waiting_author(rule) else text_in_force
-    return activate_rule(rule, user, {**shown(rule), **seen})
+    stored = WaitingRuleText.objects.filter(rule=rule).first()
+    return activate_rule(rule, user, stored.text_fingerprint() if stored else "")
 
 
 def get_rule_in_force(effect, **where):

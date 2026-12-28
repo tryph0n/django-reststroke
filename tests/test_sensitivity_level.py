@@ -62,7 +62,6 @@ def test_what_a_rule_asks_for_goes_through_the_form_the_activation_and_the_versi
     url = reverse("admin:reststroke_rule_activate", args=[rule.pk])
 
     sent = hidden_inputs(other.get(url).text)
-    assert sent[name] == "2"
     assert other.post(url, sent).status_code == 302
 
     assert text_in_force(rule)[name] == 2

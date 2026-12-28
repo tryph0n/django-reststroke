@@ -176,22 +176,21 @@ def rule_form(
     return data
 
 
-MISSING = object()
+def waiting_fingerprint(rule):
+    """Return the fingerprint of the waiting text of ``rule`` as stored, or ``""``."""
+    stored = WaitingRuleText.objects.filter(rule=rule).first()
+    return stored.text_fingerprint() if stored else ""
 
 
-def activate(rule, user, **seen):
+def activate(rule, user, fingerprint=None):
     """Activate the waiting text of ``rule`` as ``user``, and return the record.
 
-    The person saw the waiting text as stored, or the text in force when none
-    waits. ``seen`` gives the fields of the text that the activation page
-    showed, when they differ from it; a field whose value is ``MISSING`` is
-    left out of the mapping that the activation gets.
+    The person saw the waiting text as stored, so ``fingerprint`` is that of
+    the stored text unless the test gives another.
     """
-    shown = waiting_text if waiting_author(rule) else text_in_force
-    text = {**shown(rule), **seen}
-    return activate_rule(
-        rule, user, {name: v for name, v in text.items() if v is not MISSING}
-    )
+    if fingerprint is None:
+        fingerprint = waiting_fingerprint(rule)
+    return activate_rule(rule, user, fingerprint)
 
 
 def propose_and_activate(rule, people, effect, **text):
@@ -222,9 +221,8 @@ def waiting_text(rule):
 
 
 def hidden_fields(rule):
-    """Return the POST data of the activation page of ``rule``: its waiting text."""
-    text = waiting_text(rule)
-    return {name: "" if value is None else value for name, value in text.items()}
+    """Return the POST data of the activation page of ``rule``: its fingerprint."""
+    return {"fingerprint": waiting_fingerprint(rule)}
 
 
 def waiting_author(rule):

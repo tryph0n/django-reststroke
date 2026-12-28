@@ -373,18 +373,7 @@ def test_a_new_rule_does_nothing_until_another_manager_activates_it(agent):
     assert text_in_force(rule)["effect"] == ""
     assert rule.waiting.author.email == "bob@entreprise.example"
     activate = reverse("admin:reststroke_rule_activate", args=[rule.pk])
-    fields = {
-        "effect": "refuse",
-        "argument": "",
-        "value": "",
-        "daily_budget": "",
-        "level": "0",
-        "approvals_needed": "1",
-        "mode": "active",
-        "comparison": "exact",
-        "negated": "",
-        "texts": "",
-    }
+    fields = {"fingerprint": rule.waiting.text_fingerprint()}
 
     first = agent(run_id("rule-before"), wait_limit=0).result(timeout=30)
     assert first[0].answer == "yes"
