@@ -22,41 +22,41 @@ PREFIX = "reststroke_"
 class Event(StrEnum):
     """The kinds of event; the value is the code that the record carries."""
 
-    ARRIVAL_NO_AGENT = "arrival_no_agent"
-    ARRIVAL_NO_AGENT_KEY = "arrival_no_agent_key"
-    AGENT_CHECK_NO_AGENT = "agent_check_no_agent"
-    AGENT_CHECK_DISABLED = "agent_check_disabled"
+    ARRIVAL_AGENT_KEY_UNKNOWN = "arrival_agent_key_unknown"
+    ARRIVAL_AGENT_KEY_MISSING = "arrival_agent_key_missing"
+    AGENT_CHECK_KEY_UNKNOWN = "agent_check_key_unknown"
+    AGENT_CHECK_AGENT_DISABLED = "agent_check_agent_disabled"
     AGENT_CHECK_KEY_ENDED = "agent_check_key_ended"
     CALL_TRANSITION = "call_transition"
     REMINDER_PASS_FAILED = "reminder_pass_failed"
     TARGET_FUNCTION_FAILED = "target_function_failed"
     TARGET_VERSION_UNREADABLE = "target_version_unreadable"
-    SIGN_IN_CHECK_FAILED = "sign_in_check_failed"
+    SIGN_IN_FUNCTION_FAILED = "sign_in_function_failed"
     TOOL_REPORT_REFUSED = "tool_report_refused"
     GATE_STARTING = "gate_starting"
-    KEY_MISSING = "key_missing"
-    KEY_REFUSED = "key_refused"
-    KEY_AGENT_DISABLED = "key_agent_disabled"
-    KEY_ENDED = "key_ended"
-    KEY_NO_ANSWER = "key_no_answer"
-    NO_USABLE_ANSWER = "no_usable_answer"
+    AGENT_KEY_MISSING = "agent_key_missing"
+    AGENT_KEY_UNKNOWN = "agent_key_unknown"
+    AGENT_KEY_AGENT_DISABLED = "agent_key_agent_disabled"
+    AGENT_KEY_ENDED = "agent_key_ended"
+    AGENT_KEY_NOT_CHECKED = "agent_key_not_checked"
+    RESTSTROKE_NO_USABLE_ANSWER = "reststroke_no_usable_answer"
     UNKNOWN_REQUESTER = "unknown_requester"
     TOOL_REPORT_NOTICE_FAILED = "tool_report_notice_failed"
     OUTCOME_NOT_STORED = "outcome_not_stored"
     PLAIN_HTTP = "plain_http"
-    NO_HANDLE = "no_handle"
+    HANDLE_NOT_MADE = "handle_not_made"
     FORWARD_FAILED = "forward_failed"
-    ENTRANCE_UNREADABLE = "entrance_unreadable"
+    REQUEST_UNREADABLE = "request_unreadable"
     TOOL_LIST_FAILED = "tool_list_failed"
-    TOOL_SERVER_CLOSED = "tool_server_closed"
+    TOOL_SERVER_HELD_CLOSED = "tool_server_held_closed"
     REQUESTER_CHANGED = "requester_changed"
-    CONTENT_UNUSABLE = "content_unusable"
-    CALL_CHANGED = "call_changed"
+    CALL_CONTENT_UNUSABLE = "call_content_unusable"
+    CALL_CONTENT_CHANGED = "call_content_changed"
     UNKNOWN_TOOL_SERVER = "unknown_tool_server"
-    KEYS_FETCH_FAILED = "keys_fetch_failed"
+    SIGNING_KEYS_FETCH_FAILED = "signing_keys_fetch_failed"
     TOKEN_EXP_NOT_FINITE = "token_exp_not_finite"
     TOKEN_CHECKS_FAILED = "token_checks_failed"
-    TOKEN_REFUSED = "token_refused"
+    TOKEN_CLAIMS_REFUSED = "token_claims_refused"
     GATE_NOT_ANSWERING = "gate_not_answering"
     CONNECTION_CLOSE_FAILED = "connection_close_failed"
 
@@ -65,19 +65,19 @@ class Event(StrEnum):
 # (without the prefix). ``test_log_fields`` checks each line against this table
 # and the page "Public API" against it.
 EVENTS: dict[Event, tuple[str, ...]] = {
-    Event.ARRIVAL_NO_AGENT: (),
-    Event.ARRIVAL_NO_AGENT_KEY: (),
-    Event.AGENT_CHECK_NO_AGENT: (),
-    Event.AGENT_CHECK_DISABLED: ("agent",),
+    Event.ARRIVAL_AGENT_KEY_UNKNOWN: (),
+    Event.ARRIVAL_AGENT_KEY_MISSING: (),
+    Event.AGENT_CHECK_KEY_UNKNOWN: (),
+    Event.AGENT_CHECK_AGENT_DISABLED: ("agent",),
     Event.AGENT_CHECK_KEY_ENDED: ("agent",),
     Event.CALL_TRANSITION: (
         "call_id",
         "stable_id",
         "old_status",
         "new_status",
-        "code",
+        "reason_code",
         "actor_id",
-        "rule",
+        "rule_id",
         "rule_version",
     ),
     Event.REMINDER_PASS_FAILED: ("error_type",),
@@ -86,41 +86,46 @@ EVENTS: dict[Event, tuple[str, ...]] = {
         "stable_id",
         "tool",
         "error_type",
-        "code",
+        "reason_code",
     ),
     Event.TARGET_VERSION_UNREADABLE: (
         "call_id",
         "stable_id",
         "tool",
         "error_type",
-        "code",
+        "reason_code",
     ),
-    Event.SIGN_IN_CHECK_FAILED: ("error_type", "code"),
-    Event.TOOL_REPORT_REFUSED: ("server", "code"),
+    Event.SIGN_IN_FUNCTION_FAILED: ("error_type", "reason_code"),
+    Event.TOOL_REPORT_REFUSED: ("server", "reason_code"),
     Event.GATE_STARTING: ("host", "port", "mode"),
-    Event.KEY_MISSING: (),
-    Event.KEY_REFUSED: (),
-    Event.KEY_AGENT_DISABLED: (),
-    Event.KEY_ENDED: (),
-    Event.KEY_NO_ANSWER: (),
-    Event.NO_USABLE_ANSWER: ("call_id", "http_status", "code", "error_type"),
-    Event.UNKNOWN_REQUESTER: ("call_id",),
+    Event.AGENT_KEY_MISSING: (),
+    Event.AGENT_KEY_UNKNOWN: (),
+    Event.AGENT_KEY_AGENT_DISABLED: (),
+    Event.AGENT_KEY_ENDED: (),
+    Event.AGENT_KEY_NOT_CHECKED: (),
+    Event.RESTSTROKE_NO_USABLE_ANSWER: (
+        "call_id",
+        "http_status",
+        "reason_code",
+        "error_type",
+    ),
+    Event.UNKNOWN_REQUESTER: (),
     Event.TOOL_REPORT_NOTICE_FAILED: ("server", "http_status", "error_type"),
     Event.OUTCOME_NOT_STORED: ("call_id", "stable_id", "http_status", "error_type"),
-    Event.PLAIN_HTTP: ("field",),
-    Event.NO_HANDLE: ("call_id", "code"),
+    Event.PLAIN_HTTP: ("config_field",),
+    Event.HANDLE_NOT_MADE: ("call_id", "reason_code"),
     Event.FORWARD_FAILED: ("call_id", "stable_id", "server", "error_type"),
-    Event.ENTRANCE_UNREADABLE: (),
-    Event.TOOL_LIST_FAILED: ("server", "revision"),
-    Event.TOOL_SERVER_CLOSED: ("server", "error_type", "code"),
-    Event.REQUESTER_CHANGED: ("call_id", "stable_id", "code"),
-    Event.CONTENT_UNUSABLE: ("call_id", "code"),
-    Event.CALL_CHANGED: ("call_id", "code"),
-    Event.UNKNOWN_TOOL_SERVER: ("call_id", "code"),
-    Event.KEYS_FETCH_FAILED: ("error_type",),
+    Event.REQUEST_UNREADABLE: (),
+    Event.TOOL_LIST_FAILED: ("server", "mcp_revision"),
+    Event.TOOL_SERVER_HELD_CLOSED: ("server", "error_type", "reason_code"),
+    Event.REQUESTER_CHANGED: ("call_id", "stable_id", "reason_code"),
+    Event.CALL_CONTENT_UNUSABLE: ("call_id", "reason_code"),
+    Event.CALL_CONTENT_CHANGED: ("call_id", "reason_code"),
+    Event.UNKNOWN_TOOL_SERVER: ("call_id", "reason_code"),
+    Event.SIGNING_KEYS_FETCH_FAILED: ("error_type",),
     Event.TOKEN_EXP_NOT_FINITE: (),
     Event.TOKEN_CHECKS_FAILED: ("error_type",),
-    Event.TOKEN_REFUSED: ("reason",),
+    Event.TOKEN_CLAIMS_REFUSED: ("reason_code",),
     Event.GATE_NOT_ANSWERING: ("error_type",),
     Event.CONNECTION_CLOSE_FAILED: ("error_type",),
 }

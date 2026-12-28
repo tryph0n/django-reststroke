@@ -66,7 +66,7 @@ An answer of reststroke that the gate cannot use gives `no_answer` and a `WARNIN
 
 On "pending", the gate seals a handle for the call ([The handle](#the-handle)). It takes the {term}`deadline` only from the key `deadline` of that answer, at the arrival or at the forward of a call that waits again.
 
-A deadline that is absent, not a text, not ISO 8601 or with no UTC offset gives `no_answer` and the log code `bad_deadline`. A deadline that has passed gives `call_expired`.
+A deadline that is absent, not a text, not ISO 8601 or with no UTC offset gives `no_answer` and the `reststroke_reason_code` `bad_deadline`. A deadline that has passed gives `call_expired`.
 
 A call that no handle can hold gives `no_answer` and a `WARNING` line with `code=bad_call`. A handle holds a call id of 1 to 32 bytes with no U+0000, and a deadline on or before 9999-12-31 in UTC. In these three cases, the gate makes no handle.
 

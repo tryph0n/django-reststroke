@@ -450,7 +450,9 @@ def _new_handle(
         logger.warning(
             "the gate made no handle: code=bad_call (%s)",
             error,
-            extra=log_fields(Event.NO_HANDLE, call_id=call_id, code="bad_call"),
+            extra=log_fields(
+                Event.HANDLE_NOT_MADE, call_id=call_id, reason_code="bad_call"
+            ),
         )
         return _refuse(error=NO_ANSWER)
     return _pending(handle, deadline)
@@ -519,7 +521,7 @@ class EntranceMiddleware:
         except Exception:
             logger.exception(
                 "the entrance could not read a request, refused",
-                extra=log_fields(Event.ENTRANCE_UNREADABLE),
+                extra=log_fields(Event.REQUEST_UNREADABLE),
             )
             raise McpError(
                 code=METHOD_NOT_FOUND, message=REQUEST_REFUSED_TEXT
@@ -668,7 +670,7 @@ class GateMiddleware(Middleware):
             other,
             self.server_name,
             extra=log_fields(
-                Event.TOOL_LIST_FAILED, server=self.server_name, revision=revision
+                Event.TOOL_LIST_FAILED, server=self.server_name, mcp_revision=revision
             ),
         )
 
@@ -692,10 +694,10 @@ class GateMiddleware(Middleware):
                     if isinstance(error, ToolsNotStored)
                     else type(error).__name__,
                     extra=log_fields(
-                        Event.TOOL_SERVER_CLOSED,
+                        Event.TOOL_SERVER_HELD_CLOSED,
                         server=self.server_name,
                         error_type=type(error).__name__,
-                        code=error.code or None
+                        reason_code=error.code or None
                         if isinstance(error, ToolsNotStored)
                         else None,
                     ),
@@ -795,7 +797,7 @@ def _check_requester(call_id: str, checked: str, given: str, *, stable_id: str) 
                 Event.REQUESTER_CHANGED,
                 call_id=call_id,
                 stable_id=stable_id,
-                code=CALL_CHANGED,
+                reason_code=CALL_CHANGED,
             ),
         )
         raise _refuse(error=CALL_CHANGED)
@@ -1033,7 +1035,9 @@ def build_gate(config: GateConfig) -> FastMCP:
                 "the later answer of call %s has no usable content: code=bad_content",
                 opened.call_id,
                 extra=log_fields(
-                    Event.CONTENT_UNUSABLE, call_id=opened.call_id, code="bad_content"
+                    Event.CALL_CONTENT_UNUSABLE,
+                    call_id=opened.call_id,
+                    reason_code="bad_content",
                 ),
             )
             raise _still_pending(handle, opened)
@@ -1043,7 +1047,9 @@ def build_gate(config: GateConfig) -> FastMCP:
                 opened.call_id,
                 CALL_CHANGED,
                 extra=log_fields(
-                    Event.CALL_CHANGED, call_id=opened.call_id, code=CALL_CHANGED
+                    Event.CALL_CONTENT_CHANGED,
+                    call_id=opened.call_id,
+                    reason_code=CALL_CHANGED,
                 ),
             )
             raise _refuse(error=CALL_CHANGED)
@@ -1057,7 +1063,7 @@ def build_gate(config: GateConfig) -> FastMCP:
                 extra=log_fields(
                     Event.UNKNOWN_TOOL_SERVER,
                     call_id=opened.call_id,
-                    code="unknown_server",
+                    reason_code="unknown_server",
                 ),
             )
             raise _refuse(error=NO_ANSWER)

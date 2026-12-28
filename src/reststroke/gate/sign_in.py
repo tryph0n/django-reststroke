@@ -106,7 +106,7 @@ class SignInVerifier(JWTVerifier):
             "request refused: the signing keys could not be fetched: %s",
             self._last_fetch_failure,
             extra=log_fields(
-                Event.KEYS_FETCH_FAILED, error_type=self._last_fetch_error_type
+                Event.SIGNING_KEYS_FETCH_FAILED, error_type=self._last_fetch_error_type
             ),
         )
         return self._last_fetch_failure
@@ -135,12 +135,13 @@ class SignInVerifier(JWTVerifier):
                 ),
             )
             return None
-        reason = self._refusal(access.claims)
-        if reason:
+        refusal = self._refusal(access.claims)
+        if refusal:
+            reason_code, reason = refusal
             logger.warning(
                 "request refused: the token has %s",
                 reason,
-                extra=log_fields(Event.TOKEN_REFUSED, reason=reason),
+                extra=log_fields(Event.TOKEN_CLAIMS_REFUSED, reason_code=reason_code),
             )
             return None
         return access
@@ -153,19 +154,23 @@ class SignInVerifier(JWTVerifier):
             f" (the last fetch of the signing keys failed: {self._last_fetch_failure})"
         )
 
-    def _refusal(self, claims: dict[str, Any]) -> str:
-        """Return what is wrong with the claims, or "" when the gate accepts them."""
+    def _refusal(self, claims: dict[str, Any]) -> tuple[str, str] | None:
+        """Return the short code and the text of what is wrong with the claims.
+
+        The code is the value of ``reststroke_reason_code`` and the text is the
+        text of the log line; the result is None when the gate accepts the claims.
+        """
         if claims.get("exp") is None:
-            return "no exp"
+            return "no_exp", "no exp"
         if not _text(claims.get("sub")):
-            return "no sub"
+            return "no_sub", "no sub"
         if not _text(claims.get(self.sign_in.requester_claim)):
-            return "no requester claim"
+            return "no_requester_claim", "no requester claim"
         # The client ID is read from the claims: the library falls back to sub.
         client_id = claims["client_id"] if "client_id" in claims else claims.get("azp")
         if _text(client_id) not in self.sign_in.client_ids:
-            return "a client ID that is not allowed"
-        return ""
+            return "client_id_not_allowed", "a client ID that is not allowed"
+        return None
 
 
 @dataclass(frozen=True)

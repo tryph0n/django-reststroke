@@ -356,7 +356,8 @@ def test_each_http_url_writes_one_warning_when_plain_http_is_allowed(tmp_path, c
     with caplog.at_level(logging.WARNING):
         log_plain_http(load_config(path).sign_in)
     assert [
-        (record.reststroke_event, record.reststroke_field) for record in caplog.records
+        (record.reststroke_event, record.reststroke_config_field)
+        for record in caplog.records
     ] == [("plain_http", key) for key in HTTP_URLS]
 
 

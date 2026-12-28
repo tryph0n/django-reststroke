@@ -84,5 +84,5 @@ def forget_definitions(server: str, code: str) -> None:
         "server=%r code=%s",
         server,
         code,
-        extra=log_fields(Event.TOOL_REPORT_REFUSED, server=server, code=code),
+        extra=log_fields(Event.TOOL_REPORT_REFUSED, server=server, reason_code=code),
     )

@@ -77,7 +77,7 @@ The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/djang
   - a request with no token gets 401, with the pointer to the protected resource metadata;
   - that metadata gives the `https` `resource_url` and issuer;
   - the log holds the start line in {term}`sign-in mode` and no `plain_http` warning;
-  - a gate without the trust of the test authority gives 401 and the warning `keys_fetch_failed`.
+  - a gate without the trust of the test authority gives 401 and the warning `signing_keys_fetch_failed`.
 - The script fails when a case fails or a service does not answer in time, and it removes its containers also then.
 - "Demo real mode" starts the demo with the override `compose.real.yaml` and runs `scripts/demo_check.sh` on it. A file of a made-up value stands in place of the key.
 - There, each LangGraph agent reaches the egress proxy, and the proxy tunnels only `api.anthropic.com:443`. No agent reaches the provider without it, by name or by address. Only the two LangGraph agents read the key file. Each agent also makes the TLS handshake with `api.anthropic.com:443` through the proxy, with the certificate authorities that its client of the model reads (no request and no key is sent), so the job fails when the image has no certificate authorities.

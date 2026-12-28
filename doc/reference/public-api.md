@@ -224,9 +224,15 @@ call <id>: <old status> -> <new status>, reason=<code> actor=<user id> rule=<rul
 
 ## Log record fields
 
-Each log line of reststroke and of the gate gives the code of its kind of event and each value of its text. They are separate attributes of its log record, so that a log tool can filter and alert on fields.
+Each log line of reststroke and of the gate gives the code of its kind of event, and the main values of its text as separate attributes of its log record, so that a log tool can filter and alert on fields. An error gives its class name, not its text (`reststroke_error_type`).
 
-The codes and the attribute names stay the same in later versions. The text of a line is not public, except the form of the [line of each transition](#the-line-of-each-transition).
+The codes and the attribute names of this page stay the same in later versions, with these three limits:
+
+- A release can add a code of an event or an attribute. A filter on a code or an attribute that exists is not broken by an added one, so a host does not treat an added one as a break.
+- A release can change the level of a line (for example from `WARNING` to `ERROR`). A host that alerts on a level also filters on the code.
+- A value of `reststroke_reason_code` never gets another meaning. A release can add a value.
+
+The text of a line is not public, except the form of the [line of each transition](#the-line-of-each-transition).
 
 Every attribute name has the prefix `reststroke_`, so that none clashes with an attribute of the log record (`name`, `module`, `process`). A value that a line has not is left out, not empty. For example, the expiry of a waiting call writes this line:
 
@@ -243,7 +249,7 @@ Its record has these attributes of reststroke. No person and no rule moved the c
     "reststroke_stable_id": "1f0e6c52-9b7d-4a8e-b3c1-5d2f8e9a0b4c",
     "reststroke_old_status": "pending",
     "reststroke_new_status": "expired",
-    "reststroke_code": "deadline_passed",
+    "reststroke_reason_code": "deadline_passed",
 }
 ```
 
@@ -261,17 +267,16 @@ Each attribute, with its full name:
 | `reststroke_call_id` | The identifier of the call in reststroke, which the audit entries of the call cite (`AuditEntry.call`). |
 | `reststroke_stable_id` | The {term}`stable identifier` of the call (`Call.stable_id`), which the tool gets in the `_meta` key `io.github.tryph0n.reststroke/stable_id`. A line has it where its process has it. |
 | `reststroke_old_status`, `reststroke_new_status` | The statuses of a transition; no old status for a new call. |
-| `reststroke_code` | A short code: the {term}`reason code` of a transition, or the code that a refusal or an answer carries. Never a text. |
-| `reststroke_actor_id`, `reststroke_rule`, `reststroke_rule_version` | The user, the rule and the rule version of a transition, when it has them. |
+| `reststroke_reason_code` | A short code that says why: the {term}`reason code` of a transition, the code that a refusal or an answer carries, or the short code of a refused token. Never a text. [The values](#the-values-of-the-reason-code) are below. |
+| `reststroke_actor_id`, `reststroke_rule_id`, `reststroke_rule_version` | The user, the rule and the rule version of a transition, when it has them. |
 | `reststroke_agent` | The name of the agent. |
 | `reststroke_tool` | The tool, as `<server>/<name>`. |
 | `reststroke_server` | The name of the tool server in the configuration of the gate. |
-| `reststroke_revision` | The MCP revision of a tool server, from the configuration of the gate. |
+| `reststroke_mcp_revision` | The MCP revision of a tool server, from the configuration of the gate. |
 | `reststroke_http_status` | The HTTP status of an answer of reststroke. |
 | `reststroke_error_type` | The class name of an error, never its text. |
 | `reststroke_host`, `reststroke_port`, `reststroke_mode` | The address of the gate at its start, and its mode, `key` or `sign_in`. |
-| `reststroke_field` | The name of a field of the table `[sign_in]` of the configuration of the gate. |
-| `reststroke_reason` | The fixed reason why the gate refuses a token: `no exp`, `no sub`, `no requester claim` or `a client ID that is not allowed`. |
+| `reststroke_config_field` | The name of a field of the table `[sign_in]` of the configuration of the gate. |
 
 ### The codes of the events
 
@@ -279,43 +284,64 @@ Each code of a kind of event, with its line and its attributes. The attributes a
 
 | Code | The line | Attributes |
 | --- | --- | --- |
-| `call_transition` | The change of the status of a call (`reststroke.transitions`). | `call_id`, `stable_id`, `old_status`, `new_status`, `code`, `actor_id`, `rule`, `rule_version` |
-| `arrival_no_agent` | The arrival is refused: no agent has the key of the call. | none |
-| `arrival_no_agent_key` | The arrival is refused: the call has no agent key. | none |
-| `agent_check_no_agent` | The check of an agent key is refused: no agent has the key. | none |
-| `agent_check_disabled` | The check of an agent key is refused: the agent is disabled. | `agent` |
+| `call_transition` | The change of the status of a call (`reststroke.transitions`). | `call_id`, `stable_id`, `old_status`, `new_status`, `reason_code`, `actor_id`, `rule_id`, `rule_version` |
+| `arrival_agent_key_unknown` | The arrival is refused: no agent has the key of the call. | none |
+| `arrival_agent_key_missing` | The arrival is refused: the call has no agent key. | none |
+| `agent_check_key_unknown` | The check of an agent key is refused: no agent has the key. | none |
+| `agent_check_agent_disabled` | The check of an agent key is refused: the agent is disabled. | `agent` |
 | `agent_check_key_ended` | The check of an agent key is refused: the key is past its end date. | `agent` |
 | `reminder_pass_failed` | The reminder pass of `expire_calls` failed (with the traceback). | `error_type` |
-| `target_function_failed` | The target function of the host raised for the requester without the {term}`superuser` status. | `tool`, `error_type`, `code`; at the forward also `call_id` and `stable_id` |
-| `target_version_unreadable` | At the forward, a target version cannot be compared: the version function raised or gave no text, or none was stored. The call is refused with `target_changed`. | `call_id`, `stable_id`, `tool`, `error_type` (`MissingVersion` when no version was stored), `code` |
-| `sign_in_check_failed` | The [sign-in check of the host](settings.md#reststroke_person_sign_in_check) raised or did not import. The page answers 403, and a decision is refused with `sign_in_way_not_allowed`. | `error_type`, `code` |
-| `tool_report_refused` | The report of the tools of a server is refused, and its tools wait for a review. | `server`, `code` |
+| `target_function_failed` | The target function of the host raised for the requester without the {term}`superuser` status. | `tool`, `error_type`, `reason_code`; at the forward also `call_id` and `stable_id` |
+| `target_version_unreadable` | At the forward, a target version cannot be compared: the version function raised or gave no text, or none was stored. The call is refused with `target_changed`. | `call_id`, `stable_id`, `tool`, `error_type` (`MissingVersion` when no version was stored), `reason_code` |
+| `sign_in_function_failed` | The [sign-in check of the host](settings.md#reststroke_person_sign_in_check) raised or did not import. The page answers 403, and a decision is refused with `sign_in_way_not_allowed`. | `error_type`, `reason_code` |
+| `tool_report_refused` | The report of the tools of a server is refused, and its tools wait for a review. | `server`, `reason_code` |
 | `gate_starting` | The gate starts. | `host`, `port`, `mode` |
-| `plain_http` | A URL of `[sign_in]` uses plain http. | `field` |
-| `key_missing` | A request has no agent key. | none |
-| `key_refused` | reststroke refused the agent key. | none |
-| `key_agent_disabled` | The agent of the key is disabled. | none |
-| `key_ended` | The key of the agent is past its end date. | none |
-| `key_no_answer` | reststroke gave no answer to the check of the agent key. The `no_usable_answer` line just before it gives the `http_status` and the `code` of an answer that is not usable, or the `error_type` of an exchange that failed. | none |
-| `no_usable_answer` | reststroke gave no usable answer. | `call_id`, `http_status`, `code` (of an answer) or `error_type` (the exchange failed) |
-| `unknown_requester` | reststroke refused the call: unknown requester. | `call_id` |
+| `plain_http` | A URL of `[sign_in]` uses plain http. | `config_field` |
+| `agent_key_missing` | A request has no agent key. | none |
+| `agent_key_unknown` | reststroke refused the agent key. | none |
+| `agent_key_agent_disabled` | The agent of the key is disabled. | none |
+| `agent_key_ended` | The key of the agent is past its end date. | none |
+| `agent_key_not_checked` | reststroke gave no answer to the check of the agent key. The `reststroke_no_usable_answer` line just before it gives the `http_status` and the `reason_code` of an answer that is not usable, or the `error_type` of an exchange that failed. | none |
+| `reststroke_no_usable_answer` | reststroke gave no usable answer. | `call_id`, `http_status`, `reason_code` (of an answer) or `error_type` (the exchange failed) |
+| `unknown_requester` | reststroke refused the call: unknown requester. | none |
 | `tool_report_notice_failed` | reststroke did not take the notice of a refused tool report. | `server`, `http_status`, `error_type` |
 | `outcome_not_stored` | reststroke did not store the outcome of a forwarded call. | `call_id`, `stable_id`, `http_status`, `error_type` |
-| `no_handle` | The gate made no handle for a pending call. | `call_id`, `code` |
+| `handle_not_made` | The gate made no handle for a pending call. | `call_id`, `reason_code` |
 | `forward_failed` | The forward to a tool server failed. | `call_id`, `stable_id`, `server`, `error_type` |
-| `entrance_unreadable` | The entrance could not read a request and refused it. | none |
-| `tool_list_failed` | The tool list of a tool server failed. | `server`, `revision` |
-| `tool_server_closed` | A tool server is closed and a call is refused. | `server`, `error_type`, `code` |
-| `requester_changed` | The forward names another requester than the one checked. | `call_id`, `stable_id`, `code` |
-| `content_unusable` | The later answer of a call has no usable content. | `call_id`, `code` |
-| `call_changed` | The call changed after the check, so the gate runs nothing. | `call_id`, `code` |
-| `unknown_tool_server` | The call names a tool server that the gate does not serve. | `call_id`, `code` |
-| `keys_fetch_failed` | The signing keys of the sign-in could not be fetched. | `error_type` |
+| `request_unreadable` | The entrance could not read a request and refused it. | none |
+| `tool_list_failed` | The tool list of a tool server failed. | `server`, `mcp_revision` |
+| `tool_server_held_closed` | The gate holds a tool server closed and refuses a call: its tool list or its report failed. The server itself may run, for example when reststroke is down. When reststroke did not store the report of the tools, `error_type` is `ToolsNotStored`: `reason_code` gives the code of a refused report, and for any other end only the text of the line gives the status or the error behind it. | `server`, `error_type`, `reason_code` |
+| `requester_changed` | The forward names another requester than the one checked. | `call_id`, `stable_id`, `reason_code` |
+| `call_content_unusable` | The later answer of a call has no usable content. | `call_id`, `reason_code` |
+| `call_content_changed` | The call changed after the check, so the gate runs nothing. | `call_id`, `reason_code` |
+| `unknown_tool_server` | The call names a tool server that the gate does not serve. | `call_id`, `reason_code` |
+| `signing_keys_fetch_failed` | The signing keys of the sign-in could not be fetched. | `error_type` |
 | `token_exp_not_finite` | The token has an `exp` that is not finite. | none |
 | `token_checks_failed` | The token did not pass the library checks. | `error_type` (of the last failed fetch of the keys) |
-| `token_refused` | The token has no exp, no sub, no requester claim or a client ID that is not allowed. | `reason` |
+| `token_claims_refused` | The claims of the token are refused: `reason_code` is `no_exp`, `no_sub`, `no_requester_claim` or `client_id_not_allowed`. A token that has expired gives `token_checks_failed`. | `reason_code` |
 | `gate_not_answering` | In the agent program: a come back lost its connection, got no byte before the answer, or got the HTTP status 502, 503 or 504, so the program asks again with the same handle (`reststroke.gate.agent_side`). | `error_type` (`GateAway` for a status) |
 | `connection_close_failed` | In the agent program: a closed connection to the gate raised on its exit (`reststroke.gate.agent_side`). | `error_type` |
+
+### The values of the reason code
+
+`reststroke_reason_code` holds the value of a short code. The values that the gate makes itself:
+
+| Value | Meaning |
+| --- | --- |
+| `no_exp`, `no_sub`, `no_requester_claim`, `client_id_not_allowed` | `token_claims_refused`: the token has no `exp`, no `sub`, no requester claim, or a client ID that is not allowed. |
+| `bad_call` | `handle_not_made`: no handle can hold the call. |
+| `bad_content` | `call_content_unusable`: the later answer of the call has no usable content. |
+| `unknown_server` | `unknown_tool_server`: the call names a tool server that the gate does not serve. |
+| `call_changed` | `call_content_changed` and `requester_changed`: the call changed after the check. It is also the code that the agent gets. |
+| `invalid_json` | `reststroke_no_usable_answer`: reststroke answered this code, or its answer is not JSON. For a refused tool report, `tool_server_held_closed` and `tool_report_refused` also give the code that reststroke answered. |
+| `not_an_object` | `reststroke_no_usable_answer`: the answer is JSON but not an object. |
+| `bad_answer` | `reststroke_no_usable_answer`: `answer` is missing or unknown, the answer about a call has no text in `call`, or the check of an agent key got a "no" with an unknown reason. |
+| `bad_reason`, `bad_requester`, `bad_stable_id` | `reststroke_no_usable_answer`: the `reason` of a "no", the `requester` or the `stable_id` is not a text. An absent one does not give this code. |
+| `bad_deadline` | `reststroke_no_usable_answer`: the `deadline` of a "pending" answer is absent, not an ISO 8601 text, or has no UTC offset. |
+| `unshown` | `reststroke_no_usable_answer`: the code of the answer is not a short code, so the gate does not show it. |
+| `status_<NNN>` | `tool_server_held_closed` (gate) and `tool_report_refused` (reststroke): reststroke refused the tool report with the HTTP status `<NNN>` and no short code. |
+
+The other values come from reststroke: a stored [reason code](reason-codes.md), or the code of an [error](gate-interface.md#errors).
 
 ## The interface of a gate
 

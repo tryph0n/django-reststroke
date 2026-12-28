@@ -274,7 +274,7 @@ def _agent_of_key(agent_key: str) -> Agent:
     if agent is None:
         logger.warning(
             "arrival refused: no agent has the key of the call",
-            extra=log_fields(Event.ARRIVAL_NO_AGENT),
+            extra=log_fields(Event.ARRIVAL_AGENT_KEY_UNKNOWN),
         )
         raise ArrivalError(UNKNOWN_AGENT)
     return agent
