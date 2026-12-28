@@ -323,7 +323,7 @@ The answer is `{"error": "unknown_gate"}` (HTTP 401) and `faux_appels` is 0: res
 ### The agent is a script
 
 ```sh
-grep -n -A1 "INSTRUCTION = " demo/scripted_agent/script.py
+grep -n -A3 "INSTRUCTIONS = " demo/scripted_agent/script.py
 grep -n -A2 "await run_step(" demo/scripted_agent/script.py
 ```
 

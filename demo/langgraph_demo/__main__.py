@@ -8,14 +8,14 @@ import sys
 
 from demo_language import language_or_exit
 from gate_outcomes import (
-    GATE_REFUSAL,
-    NO_ANSWER,
-    STOPPED,
     WAIT_LIMIT,
     AgentStopped,
+    gate_refusal,
     is_stop,
+    no_answer,
     quiet_http_clients,
     step_line,
+    stopped,
 )
 from langgraph_agent.agent import run_agent
 from mcp.shared.exceptions import MCPError
@@ -82,10 +82,10 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
 
     Return False when the model ended the run (a wrong setting, a missing or
     refused key, a spend limit, a provider out of reach) or when the gate cannot
-    be reached (``NO_ANSWER``), after one French log line and no traceback; True
+    be reached (``no_answer()``), after one log line and no traceback; True
     otherwise.
 
-    A stop of the agent by a person ends the run with one French log line and no
+    A stop of the agent by a person ends the run with one log line and no
     traceback. The answer of a call says it (``agent_disabled``), or the gate
     refuses the HTTP request of the stopped agent: the client then gets an
     ``MCPError`` with no body, so the line names the possible causes.
@@ -107,16 +107,16 @@ async def run_and_log(gate, options: argparse.Namespace) -> bool:
             on_answer=lambda tool, answer: log_answer(next(steps), tool, answer),
         )
     except AgentStopped:
-        logger.info(STOPPED)
+        logger.info(stopped())
     except ModelUnavailable as error:
         logger.error("%s", error)
         return False
     except Exception as error:
         if is_lost(error):
-            logger.info(NO_ANSWER)
+            logger.info(no_answer())
             return False
         if isinstance(error, MCPError):
-            logger.info(GATE_REFUSAL)
+            logger.info(gate_refusal())
             return True
         line = explain_error(error, environ)
         if line is None:

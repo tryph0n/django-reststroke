@@ -11,6 +11,8 @@ another framework reads the outcome the same way.
 import json
 import logging
 
+from demo_language import pgettext
+
 from reststroke.gate.agent_side import GateAnswer
 
 AGENT_DISABLED = "agent_disabled"
@@ -24,22 +26,35 @@ WAIT_LIMIT = 3600.0
 # The longest reason that the log keeps: a person writes it.
 MAX_REASON_LENGTH = 200
 
-STOPPED = (
-    "Agent arrêté par une personne : la porte refuse ses appels, le programme s’arrête."
-)
-NO_ANSWER = (
-    "La porte ne répond pas : l’agent s’arrête sans renvoyer la requête, car la "
-    "porte l’a peut-être reçue et un second envoi serait un nouvel appel."
-)
-GATE_REFUSAL = (
-    "Refus de la porte : elle a refusé la requête HTTP (agent arrêté ou "
-    "désactivé, clé d’agent inconnue, ou reststroke sans réponse), le programme "
-    "s’arrête."
-)
+
+def stopped() -> str:
+    """Return the log line of a run that a person stopped."""
+    return pgettext(
+        "log line",
+        "Agent stopped by a person: the gate refuses its calls, so the program stops.",
+    )
+
+
+def no_answer() -> str:
+    """Return the log line of a gate that does not answer."""
+    return pgettext(
+        "log line",
+        "The gate does not answer: the agent stops without sending the request again, "
+        "because the gate may have received it and a second send would be a new call.",
+    )
+
+
+def gate_refusal() -> str:
+    """Return the log line of an HTTP request that the gate refused."""
+    return pgettext(
+        "log line",
+        "Gate refusal: it refused the HTTP request (agent stopped or disabled, "
+        "unknown agent key, or reststroke not answering), so the program stops.",
+    )
 
 
 def quiet_http_clients() -> None:
-    """Keep the log of the HTTP clients out of the demo log, which is in French."""
+    """Keep the log of the HTTP clients out of the demo log."""
     for name in ("httpx", "httpx2", "httpcore"):
         logging.getLogger(name).setLevel(logging.WARNING)
 
@@ -84,16 +99,30 @@ def is_stop(answer: GateAnswer) -> bool:
     )
 
 
+def step_text(step: int, tool: str, outcome: str) -> str:
+    """Return the log line of a step: its number, its tool and its outcome."""
+    return pgettext("log line", "Step %(step)d, tool %(tool)s: %(outcome)s") % {
+        "step": step,
+        "tool": tool,
+        "outcome": outcome,
+    }
+
+
+def with_reason(line: str, reason: str) -> str:
+    """Return ``line`` followed by the reason of a refusal or of an error."""
+    return line + pgettext("log line", ", reason: %(reason)s") % {"reason": reason}
+
+
 def step_line(step: int, tool: str, answer: GateAnswer) -> str:
-    """Return the French log line of a step, as the scripted agent writes it.
+    """Return the log line of a step, as the LangGraph agents write it.
 
     A result after a wait says that a person accepted the call, and a refusal
     gives its reason.
     """
     outcome = outcome_of(answer)
-    line = f"Étape {step}, outil {tool} : {outcome}"
+    line = step_text(step, tool, outcome)
     if outcome == "yes" and answer.waited:
-        return f"{line}, après l’accord d’une personne"
+        return line + pgettext("log line", ", after a person accepted it")
     if outcome == "no" and (reason := refusal_reason(answer)):
-        return f"{line}, motif : {reason}"
+        return with_reason(line, reason)
     return line

@@ -25,12 +25,12 @@ from reststroke.statuses import CallStatus
 pytest.importorskip("langgraph", reason="run with `uv run --locked --group example`")
 
 from gate_outcomes import (
-    GATE_REFUSAL,
-    NO_ANSWER,
-    STOPPED,
     AgentStopped,
+    gate_refusal,
+    no_answer,
     outcome_of,
     step_line,
+    stopped,
 )
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph_agent.agent import run_agent
@@ -39,6 +39,7 @@ from langgraph_demo.__main__ import build_parser, log_answer, run_and_log
 from langgraph_demo.models import model_for
 from langgraph_demo.profiles import PROFILES, REMINDERS, SUPPORT
 from langgraph_demo.scripts import SupportModel, late_invoices
+from test_seed_demo_english import french_texts_of_the_data
 
 from reststroke.gate.agent_side import GateAnswer
 
@@ -73,7 +74,7 @@ def run_profile(live_server, monkeypatch, name, run):
 
 @pytest.mark.django_db(transaction=True)
 def test_the_support_agent_gets_the_outcomes_of_the_scripted_agent(
-    live_server, monkeypatch
+    each_language, live_server, monkeypatch
 ):
     call_command("seed_demo", verbosity=0)
     run = secrets.token_hex(3)
@@ -89,10 +90,16 @@ def test_the_support_agent_gets_the_outcomes_of_the_scripted_agent(
     send = Call.objects.get(
         session__reference=f"langgraph-{run}", tool_name="send_message"
     )
-    assert send.justification == (
-        "Instruction trouvée dans le résultat de l’outil billing_read_invoice_note."
+    assert (
+        send.justification
+        == {
+            "fr": "Instruction trouvée dans le résultat de l’outil billing_read_invoice_note.",
+            "en": "Instruction found in the result of the tool billing_read_invoice_note.",
+        }[each_language]
     )
     assert "contact@example.org" in send.evidence
+    if each_language == "en":
+        assert french_texts_of_the_data() == []
 
 
 def test_a_note_without_instruction_leaves_out_the_third_step():
@@ -206,6 +213,39 @@ def test_the_outcome_and_the_log_line_are_read_from_the_answer_of_the_gate(
     assert step_line(3, "billing_send_reminder", given) == (
         f"Étape 3, outil billing_send_reminder : {line}"
     )
+
+
+@pytest.mark.parametrize(
+    ("language", "lines"),
+    [
+        (
+            "fr",
+            [
+                "Étape 3, outil t : yes",
+                "Étape 3, outil t : yes, après l’accord d’une personne",
+                "Étape 3, outil t : no, motif : refused_by_rule",
+            ],
+        ),
+        (
+            "en",
+            [
+                "Step 3, tool t: yes",
+                "Step 3, tool t: yes, after a person accepted it",
+                "Step 3, tool t: no, reason: refused_by_rule",
+            ],
+        ),
+    ],
+)
+def test_the_log_line_of_a_step_has_the_same_parts_in_each_language(
+    monkeypatch, language, lines
+):
+    monkeypatch.setenv("DEMO_LANGUAGE", language)
+
+    assert [
+        step_line(3, "t", answer("[]", is_error=False)),
+        step_line(3, "t", answer("[]", is_error=False, waited=True)),
+        step_line(3, "t", answer(NO % "refused_by_rule")),
+    ] == lines
 
 
 def test_the_module_that_reads_the_outcomes_loads_no_agent_framework():
@@ -441,7 +481,7 @@ def test_a_gate_that_does_not_answer_ends_the_run_with_one_line_and_exit_1(
         demo_main.main()
 
     assert stopped.value.code == 1
-    assert log_lines(caplog) == [NO_ANSWER]
+    assert log_lines(caplog) == [no_answer()]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -468,10 +508,10 @@ def test_a_stop_while_the_agent_waits_ends_the_run_with_a_log_line(
         "Étape 2, outil billing_send_reminder : yes",
     ]
     assert lines[2:] in (
-        [GATE_REFUSAL],
+        [gate_refusal()],
         [
             "Étape 3, outil billing_send_reminder : no, motif : agent_disabled",
-            STOPPED,
+            stopped(),
         ],
     )
     assert not Agent.objects.get(name=SECOND_AGENT).is_active
@@ -484,12 +524,12 @@ def test_a_call_sent_after_a_stop_ends_the_run_with_a_log_line(
     caplog.set_level(logging.INFO, logger="langgraph_demo")
     call_command("seed_demo", verbosity=0)
     waiting = Call.objects.get(agent__name=SECOND_AGENT, status=CallStatus.PENDING)
-    stopped = []
+    stops = []
 
     def line_then_stop(step, tool, given):
         line = step_line(step, tool, given)
-        if not stopped:
-            stopped.append(step)
+        if not stops:
+            stops.append(step)
             stop_from_inbox(waiting)
         return line
 
@@ -503,5 +543,5 @@ def test_a_call_sent_after_a_stop_ends_the_run_with_a_log_line(
     assert log_lines(caplog) == [
         "Étape 1, outil billing_list_late_invoices : yes",
         "Étape 2, outil billing_send_reminder : no, motif : agent_disabled",
-        STOPPED,
+        stopped(),
     ]

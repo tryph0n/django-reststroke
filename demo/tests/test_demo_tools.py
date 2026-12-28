@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import psycopg
 import pytest
 from billing.models import CreditNote, Customer, Invoice, Reminder
 from billing.roles import BILLING_MANAGERS, SUPPORT
+from demo_catalog import ACCENT
 from demo_servers import (
     call,
     late_invoices_for,
@@ -16,6 +18,7 @@ from demo_servers import (
     text,
     tools_account,
 )
+from demo_tools.server import build_server
 from demo_users import person, superuser
 from django.contrib.auth.models import Group
 from django.core.management import call_command
@@ -62,6 +65,48 @@ def test_a_call_without_the_right_key_is_refused(server, invoice, key):
     assert result.is_error
     assert "non autorisé" in text(result)
     assert CreditNote.objects.count() == 0
+
+
+def listed(language, monkeypatch):
+    monkeypatch.setenv("DEMO_LANGUAGE", language)
+    tools = asyncio.run(build_server("unused", "").list_tools())
+    return {tool.name: (tool.title, tool.description) for tool in tools}
+
+
+def test_each_tool_has_a_title_and_a_description_in_each_language(monkeypatch):
+    french = listed("fr", monkeypatch)
+    english = listed("en", monkeypatch)
+
+    assert french.keys() == english.keys()
+    for name, (title, description) in english.items():
+        assert title
+        assert title != french[name][0]
+        assert description != french[name][1]
+        assert not ACCENT.search(title + description)
+
+
+def test_the_answers_and_the_errors_follow_the_language(english_demo, server, invoice):
+    unknown = call(server, "read_invoice_note", {"invoice": "X"})
+    too_large = call(
+        server,
+        "issue_credit_note",
+        {"invoice": "F-1", "amount": "100000000", "reason": "r"},
+    )
+    refused = call(server, "read_invoice_note", {"invoice": "F-1"}, key="wrong-key")
+    issued = call(
+        server,
+        "issue_credit_note",
+        {"invoice": "F-1", "amount": "1234567.89", "reason": "r"},
+    )
+
+    note = CreditNote.objects.get()
+    assert text(unknown) == "Unknown invoice: X"
+    assert text(too_large) == "Invalid amount, at most €99,999,999.99: 100000000"
+    assert "Not authorised" in text(refused)
+    assert (
+        text(issued)
+        == f"Credit note no. {note.pk} issued on invoice F-1: €1,234,567.89."
+    )
 
 
 @pytest.fixture
@@ -358,15 +403,15 @@ def test_issue_credit_note_creates_one_row_with_no_person(server, invoice):
     result = call(
         server,
         "issue_credit_note",
-        {"invoice": "F-1", "amount": "12.50", "reason": "reason-7f3a"},
+        {"invoice": "F-1", "amount": "1234.50", "reason": "reason-7f3a"},
     )
 
     note = CreditNote.objects.get()
     assert note.invoice_id == "F-1"
-    assert str(note.amount) == "12.50"
+    assert str(note.amount) == "1234.50"
     assert note.reason == "reason-7f3a"
     assert note.created_by is None
-    assert text(result) == f"Avoir n° {note.pk} créé sur la facture F-1 : 12.50 €."
+    assert text(result) == f"Avoir n° {note.pk} créé sur la facture F-1 : 1 234,50 €."
 
 
 @pytest.mark.parametrize("amount", ["0", "1.234", "abc", "NaN"])

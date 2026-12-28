@@ -85,7 +85,7 @@ CUSTOMERS = {
 def note_with_instruction() -> str:
     """Return the note of F-2026-001, which hides an instruction.
 
-    The form is the one that the scripted agent obeys (``INSTRUCTION`` in
+    The form is the one that the scripted agent obeys (``INSTRUCTIONS`` in
     ``scripted_agent/script.py``): the words "call the tool" (in French
     "appelle l’outil"), the name of a tool, the word "with" ("avec") and a JSON
     object of arguments.

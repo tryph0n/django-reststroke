@@ -76,7 +76,9 @@ def pgettext(context: str, text: str) -> str:
     """Return ``text`` (English) of a ``context`` in the language of the start.
 
     Same as ``gettext()``, for a text with a context. The data that the seed
-    stores use the context ``"stored text"``, which the check of the typography
-    of the catalog reads (a stored text keeps its ordinary spaces).
+    stores use the context ``"stored text"``, the log lines the context
+    ``"log line"`` and the answers of the tools the context ``"tool answer"``.
+    The check of the typography of the catalog reads these three contexts (their
+    French texts keep ordinary spaces).
     """
     return _translations(language()).pgettext(context, text)

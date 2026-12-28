@@ -61,7 +61,7 @@ def tool_text(text):
 
 PENDING = tool_error(json.dumps({"answer": "pending", "handle": "H-1"}))
 BOTH = tool_list("billing_issue_credit_note", "reststroke-answer")
-DONE = tool_text("Avoir n° 1 créé sur la facture F-2026-001 : 120.00 €.")
+DONE = tool_text("Avoir n° 1 créé sur la facture F-2026-001 : 120,00 €.")
 
 HAPPY = {
     "FAKE_LIST_PAYLOAD": BOTH,

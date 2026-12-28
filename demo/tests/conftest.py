@@ -137,3 +137,11 @@ def english_demo(settings, monkeypatch):
     monkeypatch.setenv("DEMO_LANGUAGE", "en")
     settings.DEMO_LANGUAGE = settings.LANGUAGE_CODE = "en"
     settings.LANGUAGE_COOKIE_NAME = "django_language_en"
+
+
+@pytest.fixture(params=["fr", "en"])
+def each_language(request):
+    """Run a test once in French and once in English, and give the language."""
+    if request.param == "en":
+        request.getfixturevalue("english_demo")
+    return request.param

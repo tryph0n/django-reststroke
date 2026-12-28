@@ -5,11 +5,11 @@ import threading
 import pytest
 from demo_gate_process import PENDING, running_gate, wait_until, worker_port
 from demo_servers import running_tools
-from gate_outcomes import NO_ANSWER
+from gate_outcomes import no_answer
 from mcp.shared.exceptions import MCPError
 from mcp.types import CONNECTION_CLOSED
 from scripted_agent import script
-from scripted_agent.script import REFUSAL, play
+from scripted_agent.script import play, refusal
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -111,7 +111,7 @@ def test_the_agent_asks_again_on_a_new_connection_after_a_restart_of_the_gate(
     origins = [body["origin_reference"] for body in post_arrivals(stub)]
     assert origins == [f"scripted-agent-run1-{step}" for step in (1, 2, 4)]
     assert f"Étape 1, outil {FIRST_TOOL} : no" in log.messages
-    assert REFUSAL not in log.messages
+    assert refusal() not in log.messages
 
 
 def test_a_gate_down_past_the_wait_limit_ends_the_step_pending_then_the_run(
@@ -129,7 +129,7 @@ def test_a_gate_down_past_the_wait_limit_ends_the_step_pending_then_the_run(
     assert outcomes == []
     assert RETRY in log.messages
     assert f"Étape 1, outil {FIRST_TOOL} : pending" in log.messages
-    assert REFUSAL not in log.messages
+    assert refusal() not in log.messages
     assert len(post_arrivals(stub)) == 1
 
 
@@ -139,7 +139,7 @@ def test_a_gate_that_does_not_answer_at_the_start_stops_the_run(log, closed_port
     outcomes = asyncio.run(play(url, "run1", 0.1, 1))
 
     assert outcomes == []
-    assert log.messages == [NO_ANSWER]
+    assert log.messages == [no_answer()]
 
 
 def test_a_lost_connection_that_is_an_mcp_error_is_not_logged_as_a_refusal(
@@ -153,7 +153,7 @@ def test_a_lost_connection_that_is_an_mcp_error_is_not_logged_as_a_refusal(
     outcomes = asyncio.run(play("http://gate.test/mcp", "run1"))
 
     assert outcomes == []
-    assert log.messages == [NO_ANSWER]
+    assert log.messages == [no_answer()]
 
 
 @pytest.mark.parametrize(
