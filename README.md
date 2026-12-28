@@ -15,6 +15,18 @@ Human-in-the-loop approval for the [tool calls](https://django-reststroke.readth
 
 **Status:** alpha. The API, the settings and the database schema can change between releases, and the [changelog](https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md) lists each breaking change. Not for production use yet.
 
+<!-- clip -->
+
+![Clip of 29 seconds with no sound. The text under it says what it shows.](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/clips/hidden-instruction.gif)
+
+[Watch the clip as a video with controls](https://django-reststroke.readthedocs.io/en/latest/#clip).
+
+<!-- /clip -->
+
+In this clip, a script plays the agent, not an AI model. You can run the same scene with no API key of an AI provider: [the README of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md) gives the steps.
+
+What the clip shows: the note of an invoice, in French, hides an order to send the customer list to an outsider, `partenaire@example.org`. The agent, outside Django, obeys, and its call waits in the inbox. bob, who decides, reads what would go out and to whom, then refuses with a reason: a hidden text does not decide what goes out. The page says that the call is refused: the message never left.
+
 What can go wrong when an AI agent calls your tools, and what reststroke does:
 
 | Your problem | Who has it | What reststroke does |

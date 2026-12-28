@@ -34,6 +34,22 @@ For the maintainers of the code.
 ```{include} ../README.md
 :relative-images:
 :start-after: <!-- home-cards -->
+:end-before: <!-- clip -->
+```
+
+% The browser draws its controls over the bottom of a video. The band of 80 px
+% under the picture, in the colour of its paper, holds them off the subtitle.
+
+<div style="container-type: inline-size; max-width: 960px">
+<video id="clip" controls preload="metadata" style="display: block; width: 100%; height: calc(56.25cqw + 80px); object-position: top; background: oklch(0.988 0.006 85)" aria-label="Clip of 29 seconds with no sound. The text under it says what it shows.">
+<source src="_static/hidden-instruction.mp4" type="video/mp4">
+<a href="_static/hidden-instruction.mp4">Download the clip (MP4)</a>
+</video>
+</div>
+
+```{include} ../README.md
+:relative-images:
+:start-after: <!-- /clip -->
 ```
 
 ```{toctree}
