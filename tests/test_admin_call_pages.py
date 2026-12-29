@@ -39,7 +39,6 @@ def pages(call):
     return (
         reverse("admin:reststroke_call_changelist"),
         reverse("admin:reststroke_call_change", args=[call.pk]),
-        reverse("admin:reststroke_call_history", args=[call.pk]),
     )
 
 
@@ -81,14 +80,10 @@ def test_the_title_and_the_breadcrumb_of_a_call_show_its_name_in_visible_form(
 ):
     call = make_call(server_name="a\u202eb")
     name = "a\\u202eb/tool-1 #"
-    change, history = pages(call)[1:]
+    change = pages(call)[1]
     page = admin_client.get(change).content.decode()
     assert f"<title>{name}" in page
     assert f'<li aria-current="page">{name}' in page
-    page = admin_client.get(history).content.decode()
-    assert f"<title>Historique des changements\xa0: {name}" in page
-    assert f"<h1>Historique des changements\xa0: {name}" in page
-    assert f'/change/">{name}' in page
 
 
 def test_the_page_of_a_call_groups_its_fields_then_shows_the_decisions(admin_client):
@@ -234,14 +229,12 @@ def test_a_period_that_ends_by_the_year_9999_gives_the_filtered_list(
     assert list(response.context["cl"].result_list) == []
 
 
-@pytest.mark.parametrize("page", ["change", "history"])
-def test_the_breadcrumbs_of_each_call_page_load_the_sheet_that_styles_them(
-    admin_client, page
+def test_the_breadcrumbs_of_the_call_page_load_the_sheet_that_styles_them(
+    admin_client,
 ):
     call = make_call()
-    url = pages(call)[1 if page == "change" else 2]
 
-    content = admin_client.get(url).content.decode()
+    content = admin_client.get(pages(call)[1]).content.decode()
 
     assert '<ol class="breadcrumbs reststroke-breadcrumbs">' in content
     assert re.search(r'<body class="[^"]*\breststroke-admin\b', content)
@@ -289,3 +282,63 @@ def test_the_page_of_a_call_shows_a_hidden_character_of_a_reason_as_an_escape(
 
     assert "fine\\u202eevil" in content
     assert "\u202e" not in content
+
+
+def test_the_history_button_of_a_call_leads_to_its_decisions_and_its_audit_entries(
+    admin_client,
+):
+    call = make_call()
+    Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        decided_by=call.requester,
+        reason="the decision reason",
+    )
+    AuditEntry.objects.create(
+        call=call,
+        new_status="refused",
+        actor=call.requester,
+        person=call.requester,
+        requester=call.requester,
+        reason_code="the_audit_code",
+    )
+    history = reverse("admin:reststroke_call_history", args=[call.pk])
+
+    response = admin_client.get(history, follow=True)
+
+    assert response.redirect_chain == [(pages(call)[1] + "#decisions-group", 302)]
+    content = response.content.decode()
+    assert 'id="decisions-group"' in content
+    assert "the decision reason" in content
+    assert 'id="audit_entries-group"' in content
+    assert "the_audit_code" in content
+
+
+def test_a_person_who_may_not_view_the_audit_entries_reaches_the_decisions_only(
+    client,
+):
+    call = make_call()
+    Decision.objects.create(
+        call=call,
+        outcome=Decision.Outcome.REFUSED,
+        decided_by=call.requester,
+        reason="the decision reason",
+    )
+    client.force_login(staff("viewer", ("view_call",)))
+
+    response = client.get(
+        reverse("admin:reststroke_call_history", args=[call.pk]), follow=True
+    )
+
+    content = response.content.decode()
+    assert "the decision reason" in content
+    assert 'id="audit_entries-group"' not in content
+
+
+def test_a_person_without_the_view_permission_gets_no_redirect_to_the_call(client):
+    call = make_call()
+    client.force_login(staff("nobody", ()))
+
+    response = client.get(reverse("admin:reststroke_call_history", args=[call.pk]))
+
+    assert response.status_code == 403

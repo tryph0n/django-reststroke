@@ -209,7 +209,7 @@ def test_no_page_of_the_admin_writes_a_hidden_character_of_a_name_raw(admin_clie
     activate = reverse("admin:reststroke_rule_activate", args=[rows["waiting"].pk])
     seen = 0
     for url in [*page_urls(rows), activate]:
-        response = admin_client.get(url)
+        response = admin_client.get(url, follow=True)
         assert response.status_code in (200, 403, 404), url
         content = without_name_input(url, response.content.decode())
         assert RAW.search(content) is None, (url, raw_near(content))

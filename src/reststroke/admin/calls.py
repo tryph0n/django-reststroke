@@ -328,6 +328,11 @@ class _SafeDateChangeList(ChangeList):
             raise IncorrectLookupParameters(error) from error
 
 
+_DECISIONS_GROUP = (
+    f"{Decision._meta.get_field('call').remote_field.get_accessor_name()}-group"
+)
+
+
 @admin.register(Call)
 class CallAdmin(_ReadOnlyAdmin):
     """Shows the calls.
@@ -548,6 +553,27 @@ class CallAdmin(_ReadOnlyAdmin):
             return ""
         text = json.dumps(call.arguments, indent=2, ensure_ascii=False, sort_keys=True)
         return format_html("<pre>{}</pre>", "\n".join(show_lines(text)))
+
+    def history_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
+        """Send a reader who may view the call to its decisions and audit entries.
+
+        The page of Django lists only the changes made with the admin forms,
+        and a call has none: it says that the object has no change history,
+        while reststroke stores the decisions and the audit entries of the call
+        and shows them on its page. The decisions come first on that page, and
+        the audit entries follow for a person who may view them. Any other
+        request goes to the standard view, which refuses it.
+        """
+        obj = self.get_object(request, unquote(object_id))
+        if obj is None or not self.has_view_or_change_permission(request, obj):
+            return super().history_view(request, object_id, extra_context)
+        change = reverse("admin:reststroke_call_change", args=[obj.pk])
+        return HttpResponseRedirect(f"{change}#{_DECISIONS_GROUP}")
 
     def get_urls(self) -> list[URLPattern]:
         """Put the decision pages before the patterns of Django.
