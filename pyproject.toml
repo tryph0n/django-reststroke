@@ -6,7 +6,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [
-    { name = "tryph0n" }
+    { name = "Samy SAAD" }
 ]
 requires-python = ">=3.12"
 keywords = ["django", "ai-agents", "human-in-the-loop", "approval", "audit"]
@@ -36,7 +36,7 @@ gate = [
 ]
 
 [project.urls]
-Documentation = "https://django-reststroke.readthedocs.io/"
+Documentation = "https://django-reststroke.readthedocs.io/en/latest/"
 Source = "https://github.com/tryph0n/django-reststroke"
 Issues = "https://github.com/tryph0n/django-reststroke/issues"
 Changelog = "https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md"

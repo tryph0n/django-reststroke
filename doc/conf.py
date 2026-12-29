@@ -9,8 +9,8 @@ from docutils import nodes
 from sphinx.util.docutils import SphinxDirective
 
 project = "django-reststroke"
-author = "tryph0n"
-copyright = "tryph0n"
+author = "Samy SAAD"
+copyright = "Samy SAAD"
 
 extensions = [
     "myst_parser",

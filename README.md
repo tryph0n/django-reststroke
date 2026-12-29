@@ -9,7 +9,7 @@ Human-in-the-loop approval for the [tool calls](https://django-reststroke.readth
 [![PyPI version](https://img.shields.io/pypi/v/django-reststroke)](https://pypi.org/project/django-reststroke/)
 [![Python versions](https://img.shields.io/pypi/pyversions/django-reststroke)](https://pypi.org/project/django-reststroke/)
 [![Django versions](https://img.shields.io/pypi/frameworkversions/django/django-reststroke)](https://pypi.org/project/django-reststroke/)
-[![Documentation status](https://app.readthedocs.org/projects/django-reststroke/badge/?version=latest)](https://django-reststroke.readthedocs.io/)
+[![Documentation status](https://app.readthedocs.org/projects/django-reststroke/badge/?version=latest)](https://django-reststroke.readthedocs.io/en/latest/)
 [![CI](https://github.com/tryph0n/django-reststroke/actions/workflows/ci.yml/badge.svg)](https://github.com/tryph0n/django-reststroke/actions/workflows/ci.yml)
 [![License](https://img.shields.io/pypi/l/django-reststroke)](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE)
 
@@ -108,7 +108,7 @@ The agent program can use the FastMCP client, the OpenAI Agents SDK, Pydantic AI
 
 ## Links
 
-- Documentation: <https://django-reststroke.readthedocs.io/>
+- Documentation: <https://django-reststroke.readthedocs.io/en/latest/>
 - Package: [django-reststroke on PyPI](https://pypi.org/project/django-reststroke/)
 - Changelog: [CHANGELOG.md](https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md)
 - Roadmap: the [milestones](https://github.com/tryph0n/django-reststroke/milestones) of the repository show what comes before and after 0.1.0.
