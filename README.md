@@ -17,7 +17,7 @@ Human-in-the-loop approval for the [tool calls](https://django-reststroke.readth
 
 <!-- clip -->
 
-<p><img src="https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/clips/hidden-instruction.gif" width="480" alt="Clip of 29 seconds with no sound: a person refuses a call that a hidden instruction caused. The text under it says what it shows."></p>
+<p><img src="https://raw.githubusercontent.com/tryph0n/django-reststroke/v0.1.0a5/doc/clips/hidden-instruction.gif" width="480" alt="Clip of 29 seconds with no sound: a person refuses a call that a hidden instruction caused. The text under it says what it shows."></p>
 
 [Watch the clip as a video with controls](https://django-reststroke.readthedocs.io/en/latest/#clip).
 
@@ -57,7 +57,7 @@ The agent sends each tool call to the gate, an MCP gateway that runs apart from 
 <details>
 <summary><strong>Diagram:</strong> the path of one tool call, in key mode: a rule decides at once, or the call waits for a person; the key that each part holds</summary>
 
-![Sequence diagram of the path of one tool call in key mode, with five lifelines (the agent program, the gate, reststroke, the person who decides, the tool server), the key that each part holds (the gate holds the gate key, the tool keys and the handle secret; only the gate reaches the tool server, a requirement of the host), a call that a rule accepts at once and a call that waits for a person (the answer pending with a deadline, the handle that the gate gives the agent, the come back that opens the handle, asks the later answer and checks the content against the handle), then, on both paths, the forward with its requester, the call to the tool with the tool key, the report of the outcome and the result](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-readme.drawio.png)
+![Sequence diagram of the path of one tool call in key mode, with five lifelines (the agent program, the gate, reststroke, the person who decides, the tool server), the key that each part holds (the gate holds the gate key, the tool keys and the handle secret; only the gate reaches the tool server, a requirement of the host), a call that a rule accepts at once and a call that waits for a person (the answer pending with a deadline, the handle that the gate gives the agent, the come back that opens the handle, asks the later answer and checks the content against the handle), then, on both paths, the forward with its requester, the call to the tool with the tool key, the report of the outcome and the result](https://raw.githubusercontent.com/tryph0n/django-reststroke/v0.1.0a5/doc/diagrams/call-path-readme.drawio.png)
 
 The [full diagram](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html), with each choice, the main error cases and sign-in mode, is on the page "How it works".
 
@@ -74,7 +74,7 @@ Read the [security model](https://django-reststroke.readthedocs.io/en/latest/exp
 
 The maintainer sets the plan and shapes each issue with an AI agent, which writes it. The maintainer reads each issue, and each pull request before its merge. One agent builds each issue, a separate agent checks each commit against its issue, and the CI runs the tests and the checks before each merge.
 
-![Activity diagram of the workflow, with one lane for each actor: the maintainer, the agent that writes the issues, the agent that builds, the agent that checks each commit and the CI, and the loops when a check or the CI fails](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/workflow.drawio.png)
+![Activity diagram of the workflow, with one lane for each actor: the maintainer, the agent that writes the issues, the agent that builds, the agent that checks each commit and the CI, and the loops when a check or the CI fails](https://raw.githubusercontent.com/tryph0n/django-reststroke/v0.1.0a5/doc/diagrams/workflow.drawio.png)
 
 </details>
 
