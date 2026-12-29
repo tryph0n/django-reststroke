@@ -47,6 +47,9 @@ services:
     environment:
       KC_HOSTNAME: http://127.0.0.1:8080
       KC_HEALTH_ENABLED: "true"
+      # The realm file reads it (defaultLocale): the page of Keycloak starts in
+      # the language of the demo. Keycloak may still follow the browser.
+      DEMO_LANGUAGE: ${DEMO_LANGUAGE:-fr}
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set it in .env}
     volumes:

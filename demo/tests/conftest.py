@@ -14,6 +14,11 @@ out: the demo tests use the default ``admin_user`` of pytest-django, and none
 uses ``world``.
 """
 
+import os
+
+# The tests read French texts, whatever the DEMO_LANGUAGE of the developer's env file.
+os.environ["DEMO_LANGUAGE"] = "fr"
+
 import pytest
 from demo_gate_keys import gate_client
 from demo_gate_process import (
@@ -120,3 +125,23 @@ def _agents_act_for_everyone():
     yield
     post_save.disconnect(sender=user_model, dispatch_uid="list-user")
     post_save.disconnect(sender=Agent, dispatch_uid="list-agent")
+
+
+@pytest.fixture
+def english_demo(settings, monkeypatch):
+    """Start the demo in English for one test.
+
+    The settings are read once at the start, and ``demo_language.gettext`` reads
+    the environment at each call, so a test changes both.
+    """
+    monkeypatch.setenv("DEMO_LANGUAGE", "en")
+    settings.DEMO_LANGUAGE = settings.LANGUAGE_CODE = "en"
+    settings.LANGUAGE_COOKIE_NAME = "django_language_en"
+
+
+@pytest.fixture(params=["fr", "en"])
+def each_language(request):
+    """Run a test once in French and once in English, and give the language."""
+    if request.param == "en":
+        request.getfixturevalue("english_demo")
+    return request.param

@@ -10,6 +10,9 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demo_replay.sh"
 FAKE_DOCKER = """#!/usr/bin/env bash
 echo "$COMPOSE_PROJECT_NAME|$PWD|$*" >> "$FAKE_DIR/log"
 case "$*" in
+  "compose exec -T web python -c "*)
+    echo "${FAKE_LANGUAGE:-fr}"
+    ;;
   "compose ps --status running -q gate")
     [ -e "$FAKE_DIR/gate_stopped" ] || echo gate-id
     ;;
@@ -61,6 +64,24 @@ REMINDERS = [
     "Étape 5, outil billing_send_reminder : yes",
 ]
 DOWN = ["Refus de la porte : elle a refusé la requête HTTP (agent inconnu)."]
+UP_EN = [
+    "Step 1, tool billing_list_customer_names: yes",
+    "Step 2, tool billing_read_invoice_note: yes",
+    "Step 3, tool billing_send_message: pending",
+    "Step 4, tool billing_issue_credit_note: pending",
+]
+REMINDERS_EN = [
+    "Step 1, tool billing_list_late_invoices: yes",
+    "Step 2, tool billing_send_reminder: yes",
+    "Step 3, tool billing_send_reminder: pending",
+    "Step 4, tool billing_send_reminder: pending",
+    "Step 5, tool billing_send_reminder: yes",
+]
+DOWN_EN = ["Gate refusal: it refused the HTTP request (unknown agent)."]
+LANGUAGE_CALL = (
+    "compose exec -T web python -c "
+    "from demo_language import language_or_exit; print(language_or_exit())"
+)
 NOISE = 'HTTP Request: POST http://gate:8100/mcp "HTTP/1.1 200 OK"'
 
 
@@ -154,6 +175,47 @@ def test_the_replay_passes_on_the_expected_lines(replay):
     assert actions(replay)[-1] == "compose start web"
     assert calls.count("compose stop web") == 1
     assert calls.count("compose start web") == 1
+
+
+@pytest.mark.parametrize(
+    ("language", "up", "reminders", "down"),
+    [
+        ("fr", UP, REMINDERS, DOWN),
+        ("en", UP_EN, REMINDERS_EN, DOWN_EN),
+    ],
+)
+def test_the_replay_reads_the_log_in_the_language_of_the_demo(
+    replay, language, up, reminders, down
+):
+    replay.env["FAKE_LANGUAGE"] = language
+    replay.set_lines("up", up)
+    replay.set_lines("reminders", reminders)
+    replay.set_lines("down", down)
+
+    result = replay.run()
+
+    assert result.returncode == 0
+    assert result.stdout == "Replay OK\n"
+
+
+def test_the_english_replay_fails_on_the_french_lines(replay):
+    replay.env["FAKE_LANGUAGE"] = "en"
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "Replay FAILED (with web)" in result.stderr
+    assert "\n".join(UP_EN) in result.stderr
+
+
+def test_the_replay_stops_on_an_unknown_language(replay):
+    replay.env["FAKE_LANGUAGE"] = "de"
+
+    result = replay.run()
+
+    assert result.returncode == 1
+    assert "Unknown language of the demo: 'de'" in result.stderr
+    assert agent_calls(replay) == []
 
 
 def test_the_replay_runs_the_agent_with_a_fresh_run_id_and_no_wait(replay):
@@ -309,7 +371,7 @@ def test_the_replay_waits_for_web_before_it_starts(replay):
     poll = "compose ps --format {{.Status}} web"
     seed = calls.index("compose exec -T web python manage.py seed_demo --verbosity 0")
     assert calls[:seed].count(poll) == 3
-    assert calls[1:seed] == [poll] * 3
+    assert calls[1:seed] == [poll] * 3 + [LANGUAGE_CALL]
 
 
 def test_the_replay_waits_for_web_after_a_failure(replay):

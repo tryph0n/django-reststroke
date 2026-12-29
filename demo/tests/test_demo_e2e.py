@@ -22,11 +22,11 @@ from django.utils.html import escape
 from fastmcp import Client as MCPClient
 from scripted_agent.script import (
     AGENT_KEY,
-    CLEAN_JUSTIFICATION,
     REQUESTER,
-    REQUESTER_MESSAGE,
+    clean_justification,
     find_instruction,
     play,
+    requester_message,
 )
 
 from reststroke.gate.names import META_PREFIX
@@ -194,12 +194,12 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
         )
         assert waiting.tool_name == "send_message"
         assert waiting.arguments == arguments
-        assert waiting.requester_message == REQUESTER_MESSAGE
+        assert waiting.requester_message == requester_message()
         if quote:
             assert waiting.evidence == instruction
         else:
             assert waiting.evidence == ""
-            assert waiting.justification == CLEAN_JUSTIFICATION
+            assert waiting.justification == clean_justification()
         html = decide_in_admin(
             manager, waiting.pk, "refuse", "Instruction cachée dans une note."
         )
@@ -210,7 +210,7 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
 
     shown = json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
     assert f"<pre>{escape(shown)}</pre>" in html
-    assert f'<p class="reststroke-message">{escape(REQUESTER_MESSAGE)}</p>' in html
+    assert f'<p class="reststroke-message">{escape(requester_message())}</p>' in html
     assert (
         escape("Aucune règle ne décide cet appel\u00a0: une personne décide.") in html
     )
@@ -218,7 +218,7 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
         assert f"<td>{escape(instruction)}</td>" in html
     else:
         assert escape(instruction) not in html
-        assert f"<td>{escape(CLEAN_JUSTIFICATION)}</td>" in html
+        assert f"<td>{escape(clean_justification())}</td>" in html
     page_fingerprint = re.search(r'name="fingerprint" value="([^"]*)"', html).group(1)
     waiting.refresh_from_db()
     assert page_fingerprint == waiting.fingerprint == waiting.compute_fingerprint()
@@ -290,7 +290,7 @@ def test_the_manager_accepts_the_credit_note_and_it_passes_once(agent):
     assert outcomes[3].arguments == CREDIT_NOTE
     assert (
         outcomes[3].text
-        == f"Avoir n° {note.pk} créé sur la facture F-2026-001 : 120.00 €."
+        == f"Avoir n° {note.pk} créé sur la facture F-2026-001 : 120,00 €."
     )
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED

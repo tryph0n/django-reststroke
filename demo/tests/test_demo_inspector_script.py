@@ -20,6 +20,7 @@ CLI="compose run --rm --no-deps -T inspector --cli --config /etc/inspector/serve
 echo "$*" >> "$FAKE_DIR/log"
 case "$*" in
   "compose ps --status running -q inspector") echo inspector-id ;;
+  "compose exec -T web python -c "*) echo "${FAKE_LANGUAGE:-fr}" ;;
   "compose exec -T web python manage.py seed_demo"*) ;;
   "compose exec -T web python -m demo_checks.decide"*)
     [ "${FAKE_ACCEPT:-ok}" = ok ] || exit 1
@@ -61,7 +62,7 @@ def tool_text(text):
 
 PENDING = tool_error(json.dumps({"answer": "pending", "handle": "H-1"}))
 BOTH = tool_list("billing_issue_credit_note", "reststroke-answer")
-DONE = tool_text("Avoir n° 1 créé sur la facture F-2026-001 : 120.00 €.")
+DONE = tool_text("Avoir n° 1 créé sur la facture F-2026-001 : 120,00 €.")
 
 HAPPY = {
     "FAKE_LIST_PAYLOAD": BOTH,
@@ -110,6 +111,28 @@ def test_the_four_steps_pass_and_the_handle_goes_to_the_answer(tmp_path):
     assert "Inspector check OK" in result.stdout
     assert any("handle=H-1" in line for line in log)
     assert any("--as bob@acme.example" in line for line in log)
+
+
+def test_the_english_demo_sends_an_english_reason_and_reads_the_english_answer(
+    tmp_path,
+):
+    result, log = run_check(
+        tmp_path,
+        FAKE_LANGUAGE="en",
+        FAKE_ANSWER_PAYLOAD=tool_text(
+            "Credit note no. 1 issued on invoice F-2026-001."
+        ),
+    )
+
+    assert result.returncode == 0
+    assert any("reason=Delivery ten days late." in line for line in log)
+
+
+def test_the_english_check_fails_on_a_french_answer(tmp_path):
+    result, _ = run_check(tmp_path, FAKE_LANGUAGE="en")
+
+    assert result.returncode == 1
+    assert 'FAILED at step "reststroke-answer"' in result.stderr
 
 
 @pytest.mark.parametrize("name", ["demo_inspector.sh", "demo_sign_in.sh"])

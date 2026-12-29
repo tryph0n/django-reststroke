@@ -80,7 +80,7 @@ The maintainer sets the plan and shapes each issue with an AI agent, which write
 
 ## Try the demo
 
-The demo runs in Docker with no model key: a Django project with reststroke, the gate, demo tools and a scripted agent that obeys an instruction hidden in a note. Its steps and its walk-through are in [the README of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md). Its screens come in French and in English; its data stay in French.
+The demo runs in Docker with no model key: a Django project with reststroke, the gate, demo tools and a scripted agent that obeys an instruction hidden in a note. Its steps and its walk-through are in [the README of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md). Its screens, data, emails and logs come in French and in English, in the language of the start.
 
 ## Requirements
 

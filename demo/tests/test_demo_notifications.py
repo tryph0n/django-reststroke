@@ -1,14 +1,16 @@
 from datetime import UTC
 
 import pytest
+from billing.notifications import tell_of_the_refusal
 from django.core.management import call_command
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from scripted_agent import script
 
 from reststroke.calls.arrivals import receive_call
 from reststroke.models import Call, DecisionRight
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 
@@ -109,3 +111,21 @@ def test_the_first_load_of_the_demo_sends_no_email_and_keeps_the_receivers(
 
     send_credit_note(commit)
     assert mailoutbox
+
+
+def test_an_email_is_in_the_language_of_the_start_whatever_the_screen(
+    english_demo, loaded, commit, mailoutbox
+):
+    first_line = "A call to the tool billing/issue_credit_note"
+    with translation.override("fr"):
+        call = send_credit_note(commit)
+        tell_of_the_refusal(
+            None, str(call.pk), "billing", "issue_credit_note", NOT_ALLOWED
+        )
+
+    local = timezone.localtime(call.deadline)
+    refusal = mailoutbox[-1]
+    assert [mail.body.startswith(first_line) for mail in mailoutbox[:2]] == [True] * 2
+    assert f"{local:%m/%d/%Y} at " in mailoutbox[0].body
+    assert refusal.body.startswith(first_line)
+    assert "Decision page:" in refusal.body

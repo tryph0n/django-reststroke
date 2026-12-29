@@ -30,5 +30,5 @@ def model_for(profile: Profile, environ: dict[str, str] | None = None) -> BaseCh
 def explain_error(
     error: Exception, environ: dict[str, str] | None = None
 ) -> str | None:
-    """Return the French log line of an error of a model request, or None."""
+    """Return the log line of an error of a model request, or None."""
     return error_line(error, os.environ if environ is None else environ)

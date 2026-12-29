@@ -45,6 +45,10 @@
 # The key files are committed: the demo data are fictitious, and the point is
 # which container can read each file, not the value.
 #
+# DEMO_LANGUAGE (fr or en, French when absent) reaches the web app, the
+# scheduler, the tool server and the two agents: a demo is in one language
+# (demo/README.md, "Language").
+#
 # Each service gets only the variables of .env that it needs. A variable with
 # no value here takes its value from the shell, else from .env; when neither
 # sets it, it stays absent, so the default of demo/config/settings.py applies.
@@ -61,6 +65,7 @@ x-django-env: &django-env
   DJANGO_DEBUG:
   DJANGO_SECRET_KEY:
   DEMO_ALLAUTH_SIGN_IN:
+  DEMO_LANGUAGE:
   POSTGRES_HOST: db
   POSTGRES_DB:
   POSTGRES_USER:
@@ -147,6 +152,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_DB:
       DEMO_TOOLS_DB_PASSWORD: ${DEMO_TOOLS_DB_PASSWORD:?set it in .env}
+      DEMO_LANGUAGE:
       DEMO_TOOLS_KEY_FILE: /run/secrets/billing_key
     secrets:
       - billing_key
@@ -202,6 +208,8 @@ services:
     # network) starts the same way:
     # docker compose exec agent python -m langgraph_demo --agent assistant-support
     command: sleep infinity
+    environment:
+      DEMO_LANGUAGE:
     networks:
       - agent-gate
     depends_on:
@@ -216,6 +224,8 @@ services:
     <<: *demo-image
     pull_policy: never
     command: sleep infinity
+    environment:
+      DEMO_LANGUAGE:
     networks:
       - reminders-gate
     depends_on:

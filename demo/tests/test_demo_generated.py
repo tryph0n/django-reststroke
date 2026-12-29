@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import factory.random
 import pytest
-from billing.demo_data import CUSTOMERS, INVOICES, USERS
+from billing.demo_data import CUSTOMERS, USERS, invoices
 from billing.generated_data import (
     CUSTOMER_COUNT,
     INVOICE_COUNT,
@@ -50,7 +50,7 @@ def made_customers():
 
 
 def made_invoices():
-    numbers = [row[0] for row in INVOICES]
+    numbers = [row[0] for row in invoices()]
     return Invoice.objects.exclude(number__in=numbers).order_by("number")
 
 

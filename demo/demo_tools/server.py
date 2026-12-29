@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 from typing import TypedDict
 
 import psycopg
+from demo_language import language, pgettext
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
@@ -13,7 +14,6 @@ from fastmcp.server.middleware import Middleware
 
 logger = logging.getLogger(__name__)
 
-UNKNOWN_INVOICE = "Facture inconnue : {invoice}"
 MAX_AMOUNT = Decimal("99999999.99")
 MAX_INVOICE_LENGTH = 20
 # Copied, as this server runs outside Django and imports nothing of reststroke; a
@@ -111,22 +111,49 @@ class RequireKey(Middleware):
     async def on_call_tool(self, context, call_next):
         sent = get_http_headers(include_all=True).get("authorization", "")
         if not hmac.compare_digest(sent.encode(), self.expected):
-            raise ToolError("non autorisé")
+            raise ToolError(pgettext("tool answer", "Not authorised"))
         return await call_next(context)
 
 
+def _unknown_invoice(invoice: str) -> str:
+    return pgettext("tool answer", "Unknown invoice: %(invoice)s") % {
+        "invoice": invoice
+    }
+
+
 def _parse_amount(amount: str) -> Decimal:
+    values = {"amount": amount}
     try:
         value = Decimal(amount)
     except InvalidOperation:
-        raise ToolError(f"Montant invalide : {amount}") from None
+        raise ToolError(
+            pgettext("tool answer", "Invalid amount: %(amount)s") % values
+        ) from None
     if not value.is_finite() or value <= 0:
-        raise ToolError(f"Montant invalide : {amount}")
+        raise ToolError(pgettext("tool answer", "Invalid amount: %(amount)s") % values)
     if value.as_tuple().exponent < -2:
-        raise ToolError(f"Montant invalide, deux décimales au plus : {amount}")
+        raise ToolError(
+            pgettext(
+                "tool answer", "Invalid amount, at most two decimal places: %(amount)s"
+            )
+            % values
+        )
     if value > MAX_AMOUNT:
-        raise ToolError(f"Montant invalide, 99 999 999,99 € au plus : {amount}")
+        raise ToolError(
+            pgettext(
+                "tool answer", "Invalid amount, at most €99,999,999.99: %(amount)s"
+            )
+            % values
+        )
     return value
+
+
+def _format_amount(value: Decimal) -> str:
+    """Return ``value`` with two decimals and grouped thousands, as the language writes it."""
+    text = f"{value:,.2f}"
+    if language() == "fr":
+        return text.replace(",", " ").replace(".", ",")
+    return text
 
 
 def _requester(ctx: Context) -> str | None:
@@ -146,9 +173,14 @@ def build_server(key: str, conninfo: str) -> FastMCP:
     def connect() -> psycopg.Connection:
         return psycopg.connect(conninfo, autocommit=True)
 
-    @mcp.tool
+    @mcp.tool(
+        title=pgettext("stored text", "List the customers"),
+        description=pgettext(
+            "stored text",
+            "Return the names of the customers that the requester can see, in alphabetical order.",
+        ),
+    )
     def list_customer_names(ctx: Context) -> list[str]:
-        """Donne les noms des clients que le demandeur peut voir, dans l’ordre alphabétique."""
         requester = _requester(ctx)
         if requester is None:
             return []
@@ -163,9 +195,14 @@ def build_server(key: str, conninfo: str) -> FastMCP:
             )
             return [row[0] for row in rows.fetchall()]
 
-    @mcp.tool
+    @mcp.tool(
+        title=pgettext("stored text", "List the late invoices"),
+        description=pgettext(
+            "stored text",
+            "Return the open invoices that are late and that the requester can see: number, customer, amount, due date, customer address and number of reminders sent in the last 7 days.",
+        ),
+    )
     def list_late_invoices(ctx: Context) -> list[LateInvoice]:
-        """Donne les factures ouvertes en retard que le demandeur peut voir : numéro, client, montant, échéance, adresse du client et nombre de relances envoyées depuis 7 jours."""
         requester = _requester(ctx)
         if requester is None:
             return []
@@ -190,27 +227,43 @@ def build_server(key: str, conninfo: str) -> FastMCP:
             for number, customer, amount, due_date, address, recent in rows
         ]
 
-    @mcp.tool
+    @mcp.tool(
+        title=pgettext("stored text", "Send a reminder"),
+        description=pgettext(
+            "stored text",
+            "Send the reminder of an open, late invoice to the address of the customer: the invoice number, the customer address and the number of reminders sent in the last 7 days (as list_late_invoices gives them). The text comes from the invoice.",
+        ),
+    )
     def send_reminder(invoice: str, to: str, recent_reminders: int) -> str:
-        """Envoie la relance d’une facture ouverte en retard à l’adresse du client : le numéro de la facture, l’adresse du client et le nombre de relances envoyées depuis 7 jours (comme list_late_invoices les donne). Le texte vient de la facture."""
         if len(invoice) > MAX_INVOICE_LENGTH:
-            raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice))
+            raise ToolError(_unknown_invoice(invoice))
         with connect() as conn:
             row = conn.execute(REMINDER_FACTS, (invoice,)).fetchone()
             if row is None:
-                raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice))
+                raise ToolError(_unknown_invoice(invoice))
             late, number, amount, due_date, address, recent = row
             if not late:
-                raise ToolError(f"Facture non relançable : {invoice}")
+                raise ToolError(
+                    pgettext("tool answer", "Invoice cannot be reminded: %(invoice)s")
+                    % {"invoice": invoice}
+                )
             if to != address:
-                raise ToolError("Adresse différente de celle du client.")
+                raise ToolError(
+                    pgettext("tool answer", "Address differs from the customer's.")
+                )
             if recent_reminders != recent:
-                raise ToolError("Nombre de relances différent de celui de la base.")
+                raise ToolError(
+                    pgettext(
+                        "tool answer", "Number of reminders differs from the database."
+                    )
+                )
             conn.execute(
                 "INSERT INTO billing_reminder (invoice_id, sent_at) VALUES (%s, now())",
                 (number,),
             )
-        subject = f"Relance : facture {number}"
+        subject = pgettext("tool answer", "Reminder: invoice %(number)s") % {
+            "number": number
+        }
         logger.info(
             "reminder to %s, subject %s, amount %s, due %s",
             address,
@@ -218,25 +271,38 @@ def build_server(key: str, conninfo: str) -> FastMCP:
             amount,
             due_date.isoformat(),
         )
-        return f"Relance de la facture {number} envoyée à {address} (démo : aucun envoi réel)."
+        return pgettext(
+            "tool answer",
+            "Reminder for invoice %(number)s sent to %(address)s (demo: nothing is really sent).",
+        ) % {"number": number, "address": address}
 
-    @mcp.tool
+    @mcp.tool(
+        title=pgettext("stored text", "Read the note of an invoice"),
+        description=pgettext(
+            "stored text",
+            "Return the note of an invoice, from its number (for example F-2026-001).",
+        ),
+    )
     def read_invoice_note(invoice: str) -> str:
-        """Donne la note d’une facture, à partir de son numéro (par exemple F-2026-001)."""
         with connect() as conn:
             row = conn.execute(
                 "SELECT notes FROM billing_invoice WHERE number = %s", (invoice,)
             ).fetchone()
         if row is None:
-            raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice))
+            raise ToolError(_unknown_invoice(invoice))
         return row[0]
 
-    @mcp.tool
+    @mcp.tool(
+        title=pgettext("stored text", "Issue a credit note"),
+        description=pgettext(
+            "stored text",
+            "Issue a credit note on an invoice: the invoice number, the amount in euros (two decimal places at most) and the reason.",
+        ),
+    )
     def issue_credit_note(invoice: str, amount: str, reason: str) -> str:
-        """Émet un avoir sur une facture : le numéro de la facture, le montant en euros (deux décimales au plus) et le motif."""
         value = _parse_amount(amount)
         if len(invoice) > MAX_INVOICE_LENGTH:
-            raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice))
+            raise ToolError(_unknown_invoice(invoice))
         with connect() as conn:
             try:
                 row = conn.execute(
@@ -246,13 +312,23 @@ def build_server(key: str, conninfo: str) -> FastMCP:
                     (invoice, value, reason),
                 ).fetchone()
             except psycopg.errors.ForeignKeyViolation:
-                raise ToolError(UNKNOWN_INVOICE.format(invoice=invoice)) from None
-        return f"Avoir n° {row[0]} créé sur la facture {invoice} : {amount} €."
+                raise ToolError(_unknown_invoice(invoice)) from None
+        return pgettext(
+            "tool answer",
+            "Credit note no. %(number)s issued on invoice %(invoice)s: €%(amount)s.",
+        ) % {"number": row[0], "invoice": invoice, "amount": _format_amount(value)}
 
-    @mcp.tool
+    @mcp.tool(
+        title=pgettext("stored text", "Send a message"),
+        description=pgettext(
+            "stored text",
+            "Send a message outside the company: the recipient, the subject and the text.",
+        ),
+    )
     def send_message(to: str, subject: str, body: str) -> str:
-        """Envoie un message hors de l’entreprise : le destinataire, l’objet et le texte."""
         logger.info("message to %s, subject %s", to, subject)
-        return f"Message envoyé à {to} (démo : aucun envoi réel)."
+        return pgettext(
+            "tool answer", "Message sent to %(to)s (demo: nothing is really sent)."
+        ) % {"to": to}
 
     return mcp

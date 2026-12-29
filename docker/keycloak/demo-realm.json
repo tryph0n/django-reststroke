@@ -5,8 +5,8 @@
   "editUsernameAllowed": false,
   "registrationAllowed": false,
   "internationalizationEnabled": true,
-  "supportedLocales": ["fr"],
-  "defaultLocale": "fr",
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "${DEMO_LANGUAGE}",
   "users": [
     {
       "username": "alice@acme.example",
