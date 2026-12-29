@@ -1584,10 +1584,11 @@ msgstr ""
 "suivant sans le lire."
 
 #, python-format
-msgid "The scheduled job %(command)s has had no successful run since %(time)s."
+msgid ""
+"Since %(time)s, the scheduled job %(command)s has had no successful run."
 msgstr ""
-"La tâche planifiée %(command)s n’a eu aucun passage réussi depuis le "
-"%(time)s."
+"Depuis le %(time)s, la tâche planifiée %(command)s n’a eu aucun passage "
+"réussi."
 
 #, python-format
 msgid "The scheduled job %(command)s has had no successful run yet."

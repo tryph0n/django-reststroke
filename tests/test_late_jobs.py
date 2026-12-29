@@ -3,7 +3,9 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import translation
 from tools import staff
 
 from reststroke import scheduled_jobs
@@ -16,7 +18,7 @@ pytestmark = pytest.mark.django_db
 Result = ScheduledJobRun.RunResult
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 LIMIT = timedelta(minutes=11)
-SINCE_TEXT = "La tâche planifiée expire_calls n’a eu aucun passage réussi depuis le"
+SINCE_TEXT = "la tâche planifiée expire_calls n’a eu aucun passage réussi."
 YET_TEXT = "La tâche planifiée expire_calls n’a encore eu aucun passage réussi."
 NO_END_TEXT = "en cours, ou arrêté avant sa fin"
 
@@ -169,7 +171,20 @@ def test_the_warning_gives_the_start_of_the_last_success_in_the_project_zone(
 
     page = admin_client.get(reverse("admin:app_list", args=["reststroke"]))
 
-    assert f"{SINCE_TEXT} 1 décembre 2026 11:30." in page.content.decode()
+    assert f"Depuis le 1 décembre 2026 11:30, {SINCE_TEXT}" in page.content.decode()
+
+
+@pytest.mark.parametrize("hour", [15, 12], ids=["p.m.", "noon"])
+def test_the_english_notice_of_a_late_job_ends_with_one_period(hour):
+    job = LateJob("expire_calls", datetime(2026, 12, 1, hour, 30, tzinfo=UTC))
+
+    with translation.override("en"):
+        text = render_to_string(
+            "admin/reststroke/late_jobs.html", {"jobs": [job], "history_url": "/runs/"}
+        )
+
+    assert "has had no successful run." in text
+    assert ".." not in text
 
 
 def test_a_job_with_no_successful_run_gets_the_text_for_no_run_yet(admin_client):
