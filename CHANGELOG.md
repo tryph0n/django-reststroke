@@ -15,16 +15,16 @@ Do these steps in this order. Try them first on a copy of your database.
 
 1. Let the open calls finish, then stop the agent programs, the gate, the web server and the `expire_calls` job. A call that still waits is lost.
 2. Write down the agents, the rules and the rights, to set them up again. If you must keep the audit, back up the tables: `pg_dump -t 'reststroke_*' <database>`. 0.1.0a5 cannot import this backup.
-3. With 0.1.0a4 **still installed**, run `python manage.py migrate reststroke zero --plan` and read the list. It also names each migration of your project that depends on reststroke, for example the one that adds a tool, and the later ones that depend on it. If one of them holds tables or data of your own, or has a `RunPython` with no reverse, take its reststroke operations and its reststroke dependency out of it first, and add the tool in a new migration after the upgrade.
+3. With 0.1.0a4 **still installed**, run `python manage.py migrate reststroke zero --plan` and read the list. It also names each migration of your project that depends on reststroke, for example the one that adds a tool, and the later ones that depend on it. If one of them holds tables or data of your own, or has a `RunPython` with no reverse, first change each migration that depends on reststroke directly: take its reststroke operations and its reststroke dependency out of it, and add the tool in a new migration after the upgrade. Then run the plan again: go on only when it names none of the migrations that you want to keep.
 4. Run `python manage.py migrate reststroke zero`.
 5. Install 0.1.0a5. In each migration of your project that depends on reststroke, change the dependency to `("reststroke", "0001_release_schema")`. Then run `python manage.py migrate` and `python manage.py collectstatic`. Do not use `--fake` or `--fake-initial`. If you skipped step 4, `migrate` stops with an error and changes nothing: go back to 0.1.0a4 and to the old dependency, and do steps 3 and 4.
-6. Set up the agents with new keys, the rights and the rules again, and review the tools. Add each tool of an agent to the tools of that agent: without it, an "accept" rule no longer runs the call, which waits for a person ([#453](https://github.com/tryph0n/django-reststroke/pull/453)).
-7. Change the config of the gate ([The config file of the gate](https://django-reststroke.readthedocs.io/en/latest/reference/gate-config.html)):
+6. Change the config of the gate ([The config file of the gate](https://django-reststroke.readthedocs.io/en/latest/reference/gate-config.html)):
    - Run `python -m reststroke.gate.new_handle_secret <file>` and name the file in `handle_secret_file`. Without it the gate does not start ([#565](https://github.com/tryph0n/django-reststroke/pull/565)).
    - Add `allowed_hosts` if the agents reach the gate by another name than `localhost` or `127.0.0.1`. Else they get HTTP 421 ([#432](https://github.com/tryph0n/django-reststroke/pull/432)).
-   - Give the final `url` of each tool server: the gate follows no redirect, not even one that adds the last `/`. Set `mcp_revision = "2026-07-28"` for a server that speaks only that revision ([#700](https://github.com/tryph0n/django-reststroke/pull/700)).
-8. Change the agent programs: they send `Authorization: Bearer <agent key>` in each HTTP request, the tool list included, and still give the key in `_meta` ([#432](https://github.com/tryph0n/django-reststroke/pull/432)).
-9. Start Django and the `expire_calls` job, then the gate, all on 0.1.0a5. A gate and a Django project on two different versions do not work together.
+   - Give the final `url` of each tool server: the gate follows no redirect, not even one that adds the last `/`. Set `mcp_revision = "2026-07-28"` for a server that speaks only that revision. A tool server that speaks only a revision older than 2025-11-25, such as 2025-06-18, is now refused: upgrade it first ([#700](https://github.com/tryph0n/django-reststroke/pull/700)).
+7. Change the agent programs: they send `Authorization: Bearer <agent key>` in each HTTP request, the tool list included, and still give the key in `_meta` ([#432](https://github.com/tryph0n/django-reststroke/pull/432)).
+8. Start Django and the `expire_calls` job on 0.1.0a5. In the admin, set up the agents with new keys, the rights and the rules again. Add each tool of an agent to the tools of that agent: without it, an "accept" rule no longer runs the call, which waits for a person ([#453](https://github.com/tryph0n/django-reststroke/pull/453)).
+9. Start the gate, also on 0.1.0a5, then the agent programs with their new keys. A gate and a Django project on two different versions do not work together. When an agent has listed the tools once, review each tool in the admin: before that, reststroke does not know its definition and refuses the review.
 
 Also check these points, if they concern you:
 
@@ -58,8 +58,8 @@ Security and audit:
 
 - `RESTSTROKE_PERSON_SIGN_IN_BACKENDS` and `RESTSTROKE_PERSON_SIGN_IN_CHECK` name the sign-in ways that may open the pages of reststroke and decide, for example only your identity provider ([#735](https://github.com/tryph0n/django-reststroke/pull/735), [#758](https://github.com/tryph0n/django-reststroke/pull/758))
 - An agent key can have an end date. After it, the gate refuses the key, and `expire_calls` refuses the open calls of the agent ([#725](https://github.com/tryph0n/django-reststroke/pull/725), [#727](https://github.com/tryph0n/django-reststroke/pull/727), [#746](https://github.com/tryph0n/django-reststroke/pull/746))
-- With `RESTSTROKE_TARGET_VERSION`, an accepted call does not run if its record changed since the call arrived ([#731](https://github.com/tryph0n/django-reststroke/pull/731))
-- The audit has an entry for each step of a call, and records of the changes to decision rights, agents, groups, persons and team managers, and of each removed rule ([#514](https://github.com/tryph0n/django-reststroke/pull/514), [#522](https://github.com/tryph0n/django-reststroke/pull/522), [#543](https://github.com/tryph0n/django-reststroke/pull/543), [#564](https://github.com/tryph0n/django-reststroke/pull/564))
+- With `RESTSTROKE_TARGET_VERSION`, an accepted call to a tool that you name there is refused when its record changed between the arrival of the call and the check just before the run ([#731](https://github.com/tryph0n/django-reststroke/pull/731))
+- The audit has an entry for each step of a call. It also records who grants or removes a right to decide, stops or restarts an agent, changes the members of a group, the superuser or active status of a person or the managers of a team, and removes a rule ([#514](https://github.com/tryph0n/django-reststroke/pull/514), [#522](https://github.com/tryph0n/django-reststroke/pull/522), [#543](https://github.com/tryph0n/django-reststroke/pull/543), [#564](https://github.com/tryph0n/django-reststroke/pull/564))
 - The command `purge_audit` removes the audit records past `RESTSTROKE_AUDIT_RETENTION_DAYS`, and `empty_content` empties the content of finished calls past `RESTSTROKE_CONTENT_RETENTION_DAYS` ([#705](https://github.com/tryph0n/django-reststroke/pull/705), [#728](https://github.com/tryph0n/django-reststroke/pull/728))
 - New guides: a database role that cannot change the audit, and a map of the guarantees to OWASP, NIST, the AI Act and the GDPR ([#741](https://github.com/tryph0n/django-reststroke/pull/741), [#788](https://github.com/tryph0n/django-reststroke/pull/788))
 
@@ -79,9 +79,9 @@ Operate:
 
 ### Changed
 
-- Django 5.2 LTS is supported again, besides Django 6.1; 0.1.0a4 needed Django 6.1 ([#574](https://github.com/tryph0n/django-reststroke/pull/574))
+- Django 5.2 LTS is now supported, besides Django 6.1; 0.1.0a4 needed Django 6.1 ([#574](https://github.com/tryph0n/django-reststroke/pull/574))
 - **Breaking:** The migrations start again from one initial migration, `0001_release_schema`: a database of 0.1.0a4 must be emptied of reststroke first ([#459](https://github.com/tryph0n/django-reststroke/pull/459), [#761](https://github.com/tryph0n/django-reststroke/pull/761))
-- **Breaking:** An "accept" rule runs a call only if the tool is in the tools of the agent; else the call waits for a person ([#453](https://github.com/tryph0n/django-reststroke/pull/453))
+- **Breaking:** An "accept" rule runs a call only if the tool is in the tools of the agent; else the call waits for a person. The audit code `agent_without_right` now marks such a waiting call; in 0.1.0a4 it marked a call that the rule had accepted ([#453](https://github.com/tryph0n/django-reststroke/pull/453))
 - **Breaking:** The gate checks the agent key in the `Authorization` header of each request, and refuses a Host or an Origin that is not allowed ([#432](https://github.com/tryph0n/django-reststroke/pull/432))
 - **Breaking:** The gate keeps no waiting call in memory, so a restart loses none. It needs the new key `handle_secret_file` ([#565](https://github.com/tryph0n/django-reststroke/pull/565))
 - **Breaking:** The gate can speak MCP 2026-07-28 to a tool server, with `mcp_revision`. It follows no redirect and refuses a server that answers with another revision ([#700](https://github.com/tryph0n/django-reststroke/pull/700))
@@ -96,7 +96,7 @@ Operate:
 
 - The gate waits for a slow answer of reststroke until `time_limit` ends; before, it stopped after 5 seconds ([#844](https://github.com/tryph0n/django-reststroke/pull/844))
 - The link from the gate to reststroke uses `SSL_CERT_FILE` and `SSL_CERT_DIR` ([#747](https://github.com/tryph0n/django-reststroke/pull/747))
-- The agent gets the tool definitions and the results as the tool server sent them ([#708](https://github.com/tryph0n/django-reststroke/pull/708))
+- The agent gets the tool definitions and the results as the tool server sent them, except an output schema that is not an object, for an agent on MCP 2025-11-25 ([#708](https://github.com/tryph0n/django-reststroke/pull/708))
 - A mistake in the config of the gate stops the start with a clear message: a bad number, an unknown key, a server name that MCP does not allow, or a tool server `url` that is not valid or holds a password ([#456](https://github.com/tryph0n/django-reststroke/pull/456), [#561](https://github.com/tryph0n/django-reststroke/pull/561), [#711](https://github.com/tryph0n/django-reststroke/pull/711))
 - `python -m reststroke.gate --help` prints the usage ([#830](https://github.com/tryph0n/django-reststroke/pull/830))
 - A call that a rule accepted does not run when its tool became a tool to review ([#523](https://github.com/tryph0n/django-reststroke/pull/523))
