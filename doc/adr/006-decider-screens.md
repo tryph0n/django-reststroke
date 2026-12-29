@@ -21,7 +21,7 @@ The screens of the {term}`person who decides` show text that a model wrote, and 
 ### The contract of the templates and the sheet
 
 - The inbox pages extend `reststroke/base.html`. It has the blocks `title`, `extra_head`, `header`, `nav`, `help`, `account`, `messages` and `content`. A host that overrides a template overrides one of these blocks.
-- One style sheet, `reststroke/reststroke.css`, holds all the rules. Each class starts with `reststroke-` and each custom property with `--reststroke-`. Each selector has one of two scopes: `.reststroke-inbox` for the inbox pages and `.reststroke-admin` for the admin pages that use reststroke markup (the pages of a call, its history and its decision, and the pages of the tool review). The rules of `.reststroke-admin` set no colour of their own, only the colours of the admin, so the admin keeps its look in light and dark mode.
+- One style sheet, `reststroke/reststroke.css`, holds all the rules. Each class starts with `reststroke-` and each custom property with `--reststroke-`. Each selector has one of two scopes: `.reststroke-inbox` for the inbox pages and `.reststroke-admin` for the admin pages that use reststroke markup (the page of a call, its decision page, and the pages of the tool review). The rules of `.reststroke-admin` set no colour of their own, only the colours of the admin, so the admin keeps its look in light and dark mode.
 
 Why:
 

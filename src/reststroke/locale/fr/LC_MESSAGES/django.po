@@ -1584,10 +1584,11 @@ msgstr ""
 "suivant sans le lire."
 
 #, python-format
-msgid "The scheduled job %(command)s has had no successful run since %(time)s."
+msgid ""
+"Since %(time)s, the scheduled job %(command)s has had no successful run."
 msgstr ""
-"La tâche planifiée %(command)s n’a eu aucun passage réussi depuis le "
-"%(time)s."
+"Depuis le %(time)s, la tâche planifiée %(command)s n’a eu aucun passage "
+"réussi."
 
 #, python-format
 msgid "The scheduled job %(command)s has had no successful run yet."
@@ -1694,6 +1695,9 @@ msgstr "En vigueur"
 msgid "Waiting"
 msgstr "En attente"
 
+msgid "This line changes."
+msgstr "Cette ligne change."
+
 msgid "Activate"
 msgstr "Activer"
 
@@ -1734,6 +1738,18 @@ msgstr ""
 "Cet outil est marqué « envoie des données vers l’extérieur » : après la "
 "revue, aucune règle « accepter » ne s’applique tant qu’une personne n’a pas "
 "retiré la marque."
+
+msgid ""
+"This tool is not marked as sending data out: after the review, an \"accept\" "
+"rule can pass its calls with no person, unless a call needs more than one "
+"approval. If the definition shows that the tool can send data out, set the "
+"mark before you mark the tool reviewed."
+msgstr ""
+"Cet outil n’est pas marqué « envoie des données vers l’extérieur » : après "
+"la revue, une règle « accepter » peut laisser passer ses appels sans "
+"personne, sauf si un appel demande plus d’une approbation. Si la définition "
+"montre que l’outil peut envoyer des données vers l’extérieur, posez la "
+"marque avant de marquer l’outil comme revu."
 
 msgid "Back to the tool"
 msgstr "Retour à l’outil"

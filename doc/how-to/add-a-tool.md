@@ -120,6 +120,8 @@ On each `tools/list`, the gate reports the definition of each tool to reststroke
 
 A person who may change the tool (step 4) reviews it with the link "Review the tool" on its admin page ({py:func}`~reststroke.tools.reviews.review_tool`). That person needs the change permission on tools and the right to write rules on the tool. The right comes from a group with the {py:class}`~reststroke.models.RuleRight` of the tool (step 6); an active superuser has both.
 
+The review page also speaks of the mark "sends data out". A tool with the mark gets the sentence that no "accept" rule applies until a person removes it. A tool with no mark gets a sentence that says it is not marked, that after the review an "accept" rule can pass its calls with no person (unless a call needs more than one approval), and that the mark must be set first if the definition shows that the tool can send data out.
+
 ## 6. Give the rights
 
 Each right is one row for a tool and a group, except the right of an agent. Add them in the admin:

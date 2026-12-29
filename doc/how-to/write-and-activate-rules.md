@@ -91,7 +91,7 @@ The second person activates the text:
 
 1. In the admin, open the change page of the rule.
 2. In the field "activation", follow the link "Activate the waiting text".
-3. Read the notices, then the table "In force" and "Waiting".
+3. Read the notices, then the table "In force" and "Waiting". Each line whose waiting value differs from the value in force ends with the words "This line changes."; all the lines stay, because you activate the whole text. A rule with no text in force marks no line.
 4. Press "Activate".
 
 The page says "The text is activated." and gives the state of the rule after the activation ("Active", "In observation", "Not yet in force" or "Ended"): the activation keeps the mode and the dates of the text. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
