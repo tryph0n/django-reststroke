@@ -85,6 +85,12 @@ Each rule gives its reason after it. Cite a rule by its number.
     - Text: the text next to the clip says the same thing as the clip, for a person who cannot see it ([WCAG 2.2, 1.2.1](https://www.w3.org/TR/WCAG22/#audio-only-and-video-only-prerecorded)).
     - Change: a pull request that changes a screen, a label or a demo text of a clip says so in its description. The maintainer films the clip again before the next release, and checks its text. If the clip shows an action that no longer exists, the same pull request removes the clip. An old screen makes the reader doubt the rest. The PyPI page of a published version keeps its clip, because the release points each image of its README to the tag.
 
+### The share image
+
+22. `doc/clips/preview.png` is the picture that other sites show for a link to this project. Its file name and its address, `https://django-reststroke.readthedocs.io/en/latest/_static/preview.png`, never change, because pages outside this repository use them. The front matter of `doc/index.md` declares it.
+    - Picture: 1200 x 630 pixels, smaller than 1 MB, on a solid background. No text is under 42 pixels high, and the 60 pixels on the left and on the right stay empty: many sites show it about 400 pixels wide, and some crop it.
+    - Change: a pull request that changes a label, a colour or a demo text of the image says so in its description. The maintainer makes the image again before the next release, under the same name, and checks its `og:image:alt`. The maintainer keeps its source outside this repository.
+
 ## The forms, as the reader sees them
 
 Each form below is one that the rules allow. Copy its source from this page.
