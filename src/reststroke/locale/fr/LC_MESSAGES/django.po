@@ -1694,6 +1694,9 @@ msgstr "En vigueur"
 msgid "Waiting"
 msgstr "En attente"
 
+msgid "This line changes."
+msgstr "Cette ligne change."
+
 msgid "Activate"
 msgstr "Activer"
 

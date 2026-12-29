@@ -104,7 +104,11 @@ def _display_value(field: Any, value: Any, empty: str) -> Any:
 
 
 def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
-    """Return a row for each field of the text: label and both texts."""
+    """Return a row for each field of the text: label, both texts, and a change flag.
+
+    ``changes`` is true when a text is in force and the two shown values
+    differ; with no text in force, each line is new and none is flagged.
+    """
     rows = []
     for name in RuleText.text_field_names():
         field = RuleText._meta.get_field(name)
@@ -121,6 +125,7 @@ def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
                 "label": field.verbose_name,
                 "in_force": shown[0],
                 "waiting": shown[1],
+                "changes": rule.in_force is not None and shown[0] != shown[1],
             }
         )
     return rows

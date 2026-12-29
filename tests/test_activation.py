@@ -865,7 +865,7 @@ def test_the_activation_page_shows_the_text_in_force_next_to_the_waiting_text(
 
     page = activation_page(second_writer, rule)
 
-    assert "<td>needle-in-force</td><td>needle-waiting</td>" in page
+    assert "<td>needle-in-force</td><td>needle-waiting" in page
 
 
 def test_the_change_page_shows_an_empty_value_in_force_as_a_dash_and_a_date_in_french(
