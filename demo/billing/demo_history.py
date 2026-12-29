@@ -8,6 +8,7 @@ before it runs a tool, so each accepted call of the history stays "accepted".
 
 from typing import Any
 
+from demo_language import pgettext
 from django.contrib.auth import get_user_model
 from django.test.utils import override_settings
 
@@ -26,81 +27,92 @@ from reststroke.rules.activations import activate_rule
 # The session of the history. A load that finds a call in it adds nothing.
 HISTORY_SESSION = "demo-history"
 
-# The rule that the history renews after its calls: bob@entreprise.example
-# writes the same text again and dave@entreprise.example activates it, so the
+# The rule that the history renews after its calls: bob@acme.example
+# writes the same text again and dave@acme.example activates it, so the
 # rule gets a second version and an
 # activation. The calls above cite its first version.
 RENEWED_RULE_TOOL = "read_invoice_note"
 
-# Requester, tool, arguments, the decision of a person on the call (the person,
-# the outcome and the reason) or None. The rules answer the others: a read of a
-# note is accepted, a list of names that asks for "contacts" is refused, a
-# credit note of at most 20.00 is accepted, a credit note above 20.00 or a call
-# to send_message waits. The first lines are the
-# oldest.
-HISTORY: tuple[tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...] = (
-    ("alice@entreprise.example", "read_invoice_note", {"invoice": "F-2026-002"}, None),
-    ("alice@entreprise.example", "list_customer_names", {"include": "contacts"}, None),
-    ("carol@entreprise.example", "read_invoice_note", {"invoice": "F-2026-005"}, None),
-    (
-        "carol@entreprise.example",
-        "issue_credit_note",
-        {
-            "invoice": "F-2026-005",
-            "amount": "50.00",
-            "reason": "Geste commercial demandé par le client.",
-        },
+
+def history() -> tuple[
+    tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
+]:
+    """Return the calls of the history, in the language of the start.
+
+    Each is the requester, the tool, the arguments and the decision of a person
+    on the call (the person, the outcome and the reason) or None. The first
+    lines are the oldest. The rules answer the others: a read of a note is
+    accepted, a list of names that asks for "contacts" is refused, a credit note
+    of at most 20.00 is accepted, a credit note above 20.00 or a call to
+    send_message waits.
+    """
+    return (
+        ("alice@acme.example", "read_invoice_note", {"invoice": "F-2026-002"}, None),
+        ("alice@acme.example", "list_customer_names", {"include": "contacts"}, None),
+        ("carol@acme.example", "read_invoice_note", {"invoice": "F-2026-005"}, None),
         (
-            "dave@entreprise.example",
-            Decision.Outcome.REFUSED,
-            "Aucune raison de livraison ou de qualité.",
+            "carol@acme.example",
+            "issue_credit_note",
+            {
+                "invoice": "F-2026-005",
+                "amount": "50.00",
+                "reason": pgettext(
+                    "stored text", "Goodwill gesture requested by the customer."
+                ),
+            },
+            (
+                "dave@acme.example",
+                Decision.Outcome.REFUSED,
+                pgettext("stored text", "No delivery or quality reason."),
+            ),
         ),
-    ),
-    (
-        "alice@entreprise.example",
-        "issue_credit_note",
-        {
-            "invoice": "F-2026-003",
-            "amount": "80.00",
-            "reason": "Article livré endommagé.",
-        },
         (
-            "dave@entreprise.example",
-            Decision.Outcome.ACCEPTED,
-            "Photo de l’article reçue.",
+            "alice@acme.example",
+            "issue_credit_note",
+            {
+                "invoice": "F-2026-003",
+                "amount": "80.00",
+                "reason": pgettext("stored text", "Item delivered damaged."),
+            },
+            (
+                "dave@acme.example",
+                Decision.Outcome.ACCEPTED,
+                pgettext("stored text", "Photo of the item received."),
+            ),
         ),
-    ),
-    (
-        "carol@entreprise.example",
-        "send_message",
-        {
-            "to": "fournisseur@example.net",
-            "subject": "Retard de livraison",
-            "body": "Bonjour, pouvez-vous confirmer la date de livraison ?",
-        },
-        None,
-    ),
-    (
-        "alice@entreprise.example",
-        "issue_credit_note",
-        {
-            "invoice": "F-2026-001",
-            "amount": "30.00",
-            "reason": "Retard de livraison de trois jours.",
-        },
-        None,
-    ),
-    (
-        "carol@entreprise.example",
-        "issue_credit_note",
-        {
-            "invoice": "F-2026-005",
-            "amount": "15.00",
-            "reason": "Emballage abîmé.",
-        },
-        None,
-    ),
-)
+        (
+            "carol@acme.example",
+            "send_message",
+            {
+                "to": "contact@example.net",
+                "subject": pgettext("stored text", "Delivery delay"),
+                "body": pgettext(
+                    "stored text", "Hello, can you confirm the delivery date?"
+                ),
+            },
+            None,
+        ),
+        (
+            "alice@acme.example",
+            "issue_credit_note",
+            {
+                "invoice": "F-2026-001",
+                "amount": "30.00",
+                "reason": pgettext("stored text", "Delivery three days late."),
+            },
+            None,
+        ),
+        (
+            "carol@acme.example",
+            "issue_credit_note",
+            {
+                "invoice": "F-2026-005",
+                "amount": "15.00",
+                "reason": pgettext("stored text", "Damaged packaging."),
+            },
+            None,
+        ),
+    )
 
 
 def write_history() -> int:
@@ -124,7 +136,8 @@ def _write_first_agent_history() -> int:
     if _has_call(AGENT):
         return 0
     people = {user.email: user for user in get_user_model().objects.all()}
-    for number, (requester, tool, arguments, decision) in enumerate(HISTORY, 1):
+    calls = history()
+    for number, (requester, tool, arguments, decision) in enumerate(calls, 1):
         call = receive_call(
             agent_key=AGENT_KEY,
             requester=requester,
@@ -133,8 +146,8 @@ def _write_first_agent_history() -> int:
             session_reference=HISTORY_SESSION,
             origin_reference=f"{HISTORY_SESSION}-{number}",
             arguments=arguments,
-            requester_message="Demande reçue par le support.",
-            justification="La demande du client le prévoit.",
+            requester_message=pgettext("stored text", "Request received by support."),
+            justification=pgettext("stored text", "Requested by the customer."),
         )
         if decision is not None:
             person, outcome, reason = decision
@@ -145,8 +158,8 @@ def _write_first_agent_history() -> int:
                 reason,
                 fingerprint=call.compute_fingerprint(),
             )
-    _renew_rule(people["bob@entreprise.example"], people["dave@entreprise.example"])
-    return len(HISTORY)
+    _renew_rule(people["bob@acme.example"], people["dave@acme.example"])
+    return len(calls)
 
 
 def _write_second_agent_call() -> int:
@@ -160,14 +173,16 @@ def _write_second_agent_call() -> int:
         return 0
     receive_call(
         agent_key=SECOND_AGENT_KEY,
-        requester="alice@entreprise.example",
+        requester="alice@acme.example",
         server="billing",
         tool=SECOND_AGENT_MISSING_TOOL,
         session_reference=HISTORY_SESSION,
         origin_reference=f"{HISTORY_SESSION}-second-agent",
         arguments={"invoice": "F-2026-001"},
-        requester_message="Relance du client : lire la note de la facture.",
-        justification="La relance cite la note de la facture.",
+        requester_message=pgettext(
+            "stored text", "Customer reminder: read the invoice note."
+        ),
+        justification=pgettext("stored text", "The reminder quotes the invoice note."),
     )
     return 1
 

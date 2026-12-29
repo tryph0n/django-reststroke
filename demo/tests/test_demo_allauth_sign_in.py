@@ -77,9 +77,9 @@ def import_settings(env_value):
 
 
 def test_an_account_with_no_factor_signs_in_with_its_address_and_password():
-    person("alice@entreprise.example", password=PASSWORD)
+    person("alice@acme.example", password=PASSWORD)
 
-    response = sign_in(Client(), "Alice@Entreprise.example")
+    response = sign_in(Client(), "Alice@Acme.example")
 
     assert response.status_code == 302
     assert response.url == reverse("reststroke_inbox:list")
@@ -88,13 +88,13 @@ def test_an_account_with_no_factor_signs_in_with_its_address_and_password():
 @pytest.mark.parametrize(
     ("email", "password"),
     [
-        ("alice@entreprise.example", "wrong"),
-        ("nobody@entreprise.example", PASSWORD),
+        ("alice@acme.example", "wrong"),
+        ("nobody@acme.example", PASSWORD),
     ],
     ids=["wrong password", "unknown address"],
 )
 def test_a_wrong_password_or_an_unknown_address_signs_nobody_in(email, password):
-    person("alice@entreprise.example", password=PASSWORD)
+    person("alice@acme.example", password=PASSWORD)
     client = Client()
 
     response = sign_in(client, email, password)
@@ -104,10 +104,10 @@ def test_a_wrong_password_or_an_unknown_address_signs_nobody_in(email, password)
 
 
 def test_the_next_page_is_kept_by_the_sign_in():
-    person("alice@entreprise.example", password=PASSWORD)
+    person("alice@acme.example", password=PASSWORD)
     target = reverse("reststroke_inbox:mine")
 
-    response = sign_in(Client(), "alice@entreprise.example", next=target)
+    response = sign_in(Client(), "alice@acme.example", next=target)
 
     assert response.url == target
 
@@ -123,29 +123,29 @@ def test_a_person_who_is_not_signed_in_and_opens_the_admin_goes_to_the_sign_in()
 
 
 def test_a_password_posted_to_the_admin_login_changes_no_session():
-    person("alice@entreprise.example", password=PASSWORD)
-    superuser("root@entreprise.example", password=PASSWORD)
+    person("alice@acme.example", password=PASSWORD)
+    superuser("root@acme.example", password=PASSWORD)
     client = Client()
-    sign_in(client, "root@entreprise.example")
+    sign_in(client, "root@acme.example")
 
     response = client.post(
         reverse("admin:login"),
-        {"username": "alice@entreprise.example", "password": PASSWORD},
+        {"username": "alice@acme.example", "password": PASSWORD},
     )
 
     assert response.status_code == 405
-    alice = get_user_model().objects.get(email="alice@entreprise.example")
-    root = get_user_model().objects.get(email="root@entreprise.example")
+    alice = get_user_model().objects.get(email="alice@acme.example")
+    root = get_user_model().objects.get(email="root@acme.example")
     assert client.session["_auth_user_id"] == str(root.pk) != str(alice.pk)
 
 
 def test_the_admin_login_signs_nobody_in_when_nobody_is_signed_in():
-    person("root@entreprise.example", password=PASSWORD, is_staff=True)
+    person("root@acme.example", password=PASSWORD, is_staff=True)
     client = Client()
 
     response = client.post(
         reverse("admin:login"),
-        {"username": "root@entreprise.example", "password": PASSWORD},
+        {"username": "root@acme.example", "password": PASSWORD},
     )
 
     assert response.status_code == 302
@@ -158,9 +158,9 @@ def test_the_sign_in_route_is_the_view_of_django_allauth():
 
 
 def test_sign_out_ends_the_session_and_goes_to_the_sign_in_page():
-    person("alice@entreprise.example", password=PASSWORD)
+    person("alice@acme.example", password=PASSWORD)
     client = Client()
-    sign_in(client, "alice@entreprise.example")
+    sign_in(client, "alice@acme.example")
     inbox = client.get(reverse("reststroke_inbox:mine"))
     assert re.search(r'action="/accounts/logout/"', inbox.content.decode())
 
@@ -274,9 +274,9 @@ def test_no_route_of_the_demo_is_a_django_login_view():
 def test_the_pages_of_django_allauth_that_change_an_address_a_password_or_a_factor_do_not_exist(
     path,
 ):
-    person("alice@entreprise.example", password=PASSWORD)
+    person("alice@acme.example", password=PASSWORD)
     client = Client()
-    sign_in(client, "alice@entreprise.example")
+    sign_in(client, "alice@acme.example")
 
     assert client.get(path).status_code == 404
     assert client.post(path, {}).status_code == 404

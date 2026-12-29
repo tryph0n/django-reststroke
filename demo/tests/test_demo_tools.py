@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import psycopg
 import pytest
 from billing.models import CreditNote, Customer, Invoice, Reminder
 from billing.roles import BILLING_MANAGERS, SUPPORT
+from demo_catalog import ACCENT
 from demo_servers import (
     call,
     late_invoices_for,
@@ -16,6 +18,7 @@ from demo_servers import (
     text,
     tools_account,
 )
+from demo_tools.server import build_server
 from demo_users import person, superuser
 from django.contrib.auth.models import Group
 from django.core.management import call_command
@@ -29,7 +32,7 @@ DEMO_DIR = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def invoice():
-    user = person("alice@entreprise.example", password="x")
+    user = person("alice@acme.example", password="x")
     customer = Customer.objects.create(name="Client A", account_manager=user)
     Customer.objects.create(name="Alpha", account_manager=user)
     return Invoice.objects.create(
@@ -64,6 +67,48 @@ def test_a_call_without_the_right_key_is_refused(server, invoice, key):
     assert CreditNote.objects.count() == 0
 
 
+def listed(language, monkeypatch):
+    monkeypatch.setenv("DEMO_LANGUAGE", language)
+    tools = asyncio.run(build_server("unused", "").list_tools())
+    return {tool.name: (tool.title, tool.description) for tool in tools}
+
+
+def test_each_tool_has_a_title_and_a_description_in_each_language(monkeypatch):
+    french = listed("fr", monkeypatch)
+    english = listed("en", monkeypatch)
+
+    assert french.keys() == english.keys()
+    for name, (title, description) in english.items():
+        assert title
+        assert title != french[name][0]
+        assert description != french[name][1]
+        assert not ACCENT.search(title + description)
+
+
+def test_the_answers_and_the_errors_follow_the_language(english_demo, server, invoice):
+    unknown = call(server, "read_invoice_note", {"invoice": "X"})
+    too_large = call(
+        server,
+        "issue_credit_note",
+        {"invoice": "F-1", "amount": "100000000", "reason": "r"},
+    )
+    refused = call(server, "read_invoice_note", {"invoice": "F-1"}, key="wrong-key")
+    issued = call(
+        server,
+        "issue_credit_note",
+        {"invoice": "F-1", "amount": "1234567.89", "reason": "r"},
+    )
+
+    note = CreditNote.objects.get()
+    assert text(unknown) == "Unknown invoice: X"
+    assert text(too_large) == "Invalid amount, at most €99,999,999.99: 100000000"
+    assert "Not authorised" in text(refused)
+    assert (
+        text(issued)
+        == f"Credit note no. {note.pk} issued on invoice F-1: €1,234,567.89."
+    )
+
+
 @pytest.fixture
 def staff(db):
     """Make the users of each case; customers: Alpha and Client A of alice, Zed of bob."""
@@ -72,18 +117,18 @@ def staff(db):
         for name in (SUPPORT, BILLING_MANAGERS, "it_service")
     }
     users = {
-        "alice": person("alice@entreprise.example", groups=[groups[SUPPORT]]),
-        "bob": person("bob@entreprise.example", groups=[groups[SUPPORT]]),
-        "dave": person("dave@entreprise.example", groups=[groups[BILLING_MANAGERS]]),
+        "alice": person("alice@acme.example", groups=[groups[SUPPORT]]),
+        "bob": person("bob@acme.example", groups=[groups[SUPPORT]]),
+        "dave": person("dave@acme.example", groups=[groups[BILLING_MANAGERS]]),
         "both": person(
-            "both@entreprise.example",
+            "both@acme.example",
             groups=[groups[SUPPORT], groups[BILLING_MANAGERS]],
         ),
-        "root": superuser("root@entreprise.example"),
-        "nobody": person("nobody@entreprise.example"),
-        "it": person("it@entreprise.example", groups=[groups["it_service"]]),
+        "root": superuser("root@acme.example"),
+        "nobody": person("nobody@acme.example"),
+        "it": person("it@acme.example", groups=[groups["it_service"]]),
         "gone": person(
-            "gone@entreprise.example",
+            "gone@acme.example",
             groups=[groups[SUPPORT], groups[BILLING_MANAGERS]],
             is_active=False,
         ),
@@ -115,7 +160,7 @@ def test_list_customer_names_gives_the_customers_that_the_requester_sees(
     assert names_for(server, staff[who].email) == names
 
 
-@pytest.mark.parametrize("requester", [None, "", "ghost@entreprise.example"])
+@pytest.mark.parametrize("requester", [None, "", "ghost@acme.example"])
 def test_list_customer_names_gives_nothing_for_an_unusable_requester(
     server, staff, requester
 ):
@@ -123,7 +168,7 @@ def test_list_customer_names_gives_nothing_for_an_unusable_requester(
 
 
 def test_the_longest_address_is_accepted(server, staff):
-    address = "a" * (MAX_EMAIL - len("@entreprise.example")) + "@entreprise.example"
+    address = "a" * (MAX_EMAIL - len("@acme.example")) + "@acme.example"
     top = superuser(address)
 
     assert len(address) == MAX_EMAIL
@@ -358,15 +403,15 @@ def test_issue_credit_note_creates_one_row_with_no_person(server, invoice):
     result = call(
         server,
         "issue_credit_note",
-        {"invoice": "F-1", "amount": "12.50", "reason": "reason-7f3a"},
+        {"invoice": "F-1", "amount": "1234.50", "reason": "reason-7f3a"},
     )
 
     note = CreditNote.objects.get()
     assert note.invoice_id == "F-1"
-    assert str(note.amount) == "12.50"
+    assert str(note.amount) == "1234.50"
     assert note.reason == "reason-7f3a"
     assert note.created_by is None
-    assert text(result) == f"Avoir n° {note.pk} créé sur la facture F-1 : 12.50 €."
+    assert text(result) == f"Avoir n° {note.pk} créé sur la facture F-1 : 1 234,50 €."
 
 
 @pytest.mark.parametrize("amount", ["0", "1.234", "abc", "NaN"])
@@ -406,7 +451,7 @@ def test_a_too_large_amount_names_the_bound(server, invoice, amount):
 
 
 def test_an_invoice_number_of_20_characters_gets_its_credit_note(server):
-    user = person("alice@entreprise.example", password="x")
+    user = person("alice@acme.example", password="x")
     customer = Customer.objects.create(name="Client A", account_manager=user)
     number = "F" * 20
     Invoice.objects.create(

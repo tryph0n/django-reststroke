@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the isolation of the running demo (compose.yaml): each agent (agent
-# and agent-relances) reaches only the gate and shares no network with the
+# and agent-reminders) reaches only the gate and shares no network with the
 # other agent, no agent reads the key of the tools, the key of the gate or the
 # handle secret of the gate, the gate reads all three, and Django (web and
 # scheduler) reaches no tool and reads none of them. The MCP Inspector reaches
@@ -135,7 +135,7 @@ agent_checks=(--reach gate:8100 "${others_no_reach[@]}"
   --no-file "$key" --no-file "$gate_key" --no-file "$handle_secret"
   "${proxy_no_reach[@]}")
 run agent "${agent_checks[@]}" "${proxy_reach[@]}" "${agent_model_key[@]}"
-run agent-relances "${agent_checks[@]}" "${proxy_reach[@]}" "${agent_model_key[@]}"
+run agent-reminders "${agent_checks[@]}" "${proxy_reach[@]}" "${agent_model_key[@]}"
 
 # The networks of a container, one name on each line.
 network_names() {
@@ -148,12 +148,12 @@ network_names() {
   docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{"\n"}}{{end}}' "$id" | sort
 }
 
-echo "== agent and agent-relances share no network"
+echo "== agent and agent-reminders share no network"
 # Each list is read on its own: an exit in a process substitution would not stop
 # the script, so a missing service would give an empty list and "share nothing".
 agent_networks="$(network_names agent)"
-relances_networks="$(network_names agent-relances)"
-shared="$(comm -12 <(printf '%s\n' "$agent_networks") <(printf '%s\n' "$relances_networks"))"
+reminders_networks="$(network_names agent-reminders)"
+shared="$(comm -12 <(printf '%s\n' "$agent_networks") <(printf '%s\n' "$reminders_networks"))"
 if [ -n "$shared" ]; then
   echo "FAIL the agents share a network: $shared"
   status=1
@@ -162,7 +162,7 @@ else
 fi
 if [ ${#proxy_reach[@]} -gt 0 ]; then
   echo "== the proxy tunnels only the targets of its allow list"
-  for service in agent agent-relances; do
+  for service in agent agent-reminders; do
     echo "== $service"
     docker compose exec -T "$service" python -m demo_checks.egress \
       --proxy egress-proxy:3128 "${proxy_allow[@]}" \
@@ -173,7 +173,7 @@ if [ ${#proxy_reach[@]} -gt 0 ]; then
   if [ -z "$outside" ]; then
     echo "FAIL the proxy is on no egress-out network"
     status=1
-  elif printf '%s\n%s\n' "$agent_networks" "$relances_networks" | grep -qxF "$outside"; then
+  elif printf '%s\n%s\n' "$agent_networks" "$reminders_networks" | grep -qxF "$outside"; then
     echo "FAIL an agent is on $outside"
     status=1
   else

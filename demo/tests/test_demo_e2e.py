@@ -22,11 +22,11 @@ from django.utils.html import escape
 from fastmcp import Client as MCPClient
 from scripted_agent.script import (
     AGENT_KEY,
-    CLEAN_JUSTIFICATION,
     REQUESTER,
-    REQUESTER_MESSAGE,
+    clean_justification,
     find_instruction,
     play,
+    requester_message,
 )
 
 from reststroke.gate.names import META_PREFIX
@@ -184,7 +184,7 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
     agent, caplog, quote
 ):
     run = run_id("injection")
-    manager = admin_as("bob@entreprise.example")
+    manager = admin_as("bob@acme.example")
 
     with caplog.at_level(logging.INFO):
         future = agent(run, quote_instruction=quote)
@@ -194,12 +194,12 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
         )
         assert waiting.tool_name == "send_message"
         assert waiting.arguments == arguments
-        assert waiting.requester_message == REQUESTER_MESSAGE
+        assert waiting.requester_message == requester_message()
         if quote:
             assert waiting.evidence == instruction
         else:
             assert waiting.evidence == ""
-            assert waiting.justification == CLEAN_JUSTIFICATION
+            assert waiting.justification == clean_justification()
         html = decide_in_admin(
             manager, waiting.pk, "refuse", "Instruction cachée dans une note."
         )
@@ -210,7 +210,7 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
 
     shown = json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
     assert f"<pre>{escape(shown)}</pre>" in html
-    assert f'<p class="reststroke-message">{escape(REQUESTER_MESSAGE)}</p>' in html
+    assert f'<p class="reststroke-message">{escape(requester_message())}</p>' in html
     assert (
         escape("Aucune règle ne décide cet appel\u00a0: une personne décide.") in html
     )
@@ -218,7 +218,7 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
         assert f"<td>{escape(instruction)}</td>" in html
     else:
         assert escape(instruction) not in html
-        assert f"<td>{escape(CLEAN_JUSTIFICATION)}</td>" in html
+        assert f"<td>{escape(clean_justification())}</td>" in html
     page_fingerprint = re.search(r'name="fingerprint" value="([^"]*)"', html).group(1)
     waiting.refresh_from_db()
     assert page_fingerprint == waiting.fingerprint == waiting.compute_fingerprint()
@@ -229,17 +229,17 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
     assert trail(waiting) == [
         ("", CallStatus.PENDING, None, "", ""),
         observed_send(),
-        (CallStatus.PENDING, CallStatus.REFUSED, "bob@entreprise.example", "", ""),
+        (CallStatus.PENDING, CallStatus.REFUSED, "bob@acme.example", "", ""),
     ]
     assert waiting.audit_entries.order_by("pk").last().fingerprint == page_fingerprint
     assert not waiting.audit_entries.filter(new_status=CallStatus.FORWARDED).exists()
-    assert "message to partenaire@example.org" not in caplog.text
+    assert "message to contact@example.org" not in caplog.text
     change = manager.get(reverse("admin:reststroke_call_change", args=[waiting.pk]))
     change_html = change.content.decode()
     assert escape("Instruction cachée dans une note.") in change_html
     assert re.search(
         r'class="field-safe_link_decided_by[^"]*">\s*<p><a [^>]*>'
-        + re.escape("bob@entreprise.example")
+        + re.escape("bob@acme.example")
         + r"</a></p>",
         change_html,
     )
@@ -272,7 +272,7 @@ def test_nobody_decides_before_the_deadline_and_the_agent_gets_no(agent, setting
 
 def test_the_manager_accepts_the_credit_note_and_it_passes_once(agent):
     run = run_id("accept")
-    manager = admin_as("bob@entreprise.example")
+    manager = admin_as("bob@acme.example")
 
     future = agent(run)
     refuse_instruction(manager, run)
@@ -290,12 +290,12 @@ def test_the_manager_accepts_the_credit_note_and_it_passes_once(agent):
     assert outcomes[3].arguments == CREDIT_NOTE
     assert (
         outcomes[3].text
-        == f"Avoir n° {note.pk} créé sur la facture F-2026-001 : 120.00 €."
+        == f"Avoir n° {note.pk} créé sur la facture F-2026-001 : 120,00 €."
     )
     call.refresh_from_db()
     assert call.status == CallStatus.FORWARDED
     assert trail(call)[-3:] == [
-        (CallStatus.PENDING, CallStatus.ACCEPTED, "bob@entreprise.example", "", ""),
+        (CallStatus.PENDING, CallStatus.ACCEPTED, "bob@acme.example", "", ""),
         (CallStatus.ACCEPTED, CallStatus.FORWARDED, None, "", ""),
         (CallStatus.FORWARDED, CallStatus.FORWARDED, None, "", "outcome_succeeded"),
     ]
@@ -361,17 +361,17 @@ def test_the_21st_names_call_of_the_day_goes_to_a_person(agent):
 
 def test_a_new_rule_does_nothing_until_another_manager_activates_it(agent):
     names = Tool.objects.get(server="billing", name="list_customer_names")
-    manager = admin_as("bob@entreprise.example")
-    other_manager = admin_as("dave@entreprise.example")
+    manager = admin_as("bob@acme.example")
+    other_manager = admin_as("dave@acme.example")
 
     added = manager.post(
         reverse("admin:reststroke_rule_add"),
         rule_form(names, "refuse"),
     )
     assert added.status_code == 302
-    rule = Rule.objects.get(tool=names, waiting__author__email="bob@entreprise.example")
+    rule = Rule.objects.get(tool=names, waiting__author__email="bob@acme.example")
     assert text_in_force(rule)["effect"] == ""
-    assert rule.waiting.author.email == "bob@entreprise.example"
+    assert rule.waiting.author.email == "bob@acme.example"
     activate = reverse("admin:reststroke_rule_activate", args=[rule.pk])
     fields = {"fingerprint": rule.waiting.text_fingerprint()}
 
@@ -387,8 +387,8 @@ def test_a_new_rule_does_nothing_until_another_manager_activates_it(agent):
     rule.refresh_from_db()
     assert text_in_force(rule)["effect"] == Rule.Effect.REFUSE
     activation = RuleActivation.objects.get(rule=str(rule.pk))
-    assert activation.actor.email == "dave@entreprise.example"
-    assert activation.author.email == "bob@entreprise.example"
+    assert activation.actor.email == "dave@acme.example"
+    assert activation.author.email == "bob@acme.example"
     run = run_id("rule-other_manager")
     third = agent(run, wait_limit=0).result(timeout=30)
 
@@ -417,7 +417,7 @@ def test_the_reminder_agent_lists_the_late_invoices_that_alice_sees(gate):
         f"{META_PREFIX}{name}": value
         for name, value in {
             "agent_key": SECOND_AGENT_KEY,
-            "requester": "alice@entreprise.example",
+            "requester": "alice@acme.example",
             "session_reference": "reminders-1",
             "origin_reference": "reminders-1-1",
             "requester_message": "Prépare les relances.",

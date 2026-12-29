@@ -43,8 +43,8 @@ def refuse(call, code, commit):
 def test_a_decider_who_turned_the_event_off_gets_no_email_and_the_others_do(
     call, event
 ):
-    manager = person("bob@entreprise.example", call.tool)
-    other_manager = person("dave@entreprise.example", call.tool)
+    manager = person("bob@acme.example", call.tool)
+    other_manager = person("dave@acme.example", call.tool)
     NotificationChoice.objects.create(person=manager, events=[])
     values = {
         "call_id": str(call.pk),
@@ -63,7 +63,7 @@ def test_a_decider_who_turned_the_event_off_gets_no_email_and_the_others_do(
 def test_every_event_gets_one_email_for_the_refusal_at_the_deadline_not_two(
     call, django_capture_on_commit_callbacks
 ):
-    manager = person("bob@entreprise.example", call.tool)
+    manager = person("bob@acme.example", call.tool)
     NotificationChoice.objects.create(person=manager, every_event=True)
 
     refuse(call, "deadline_passed", django_capture_on_commit_callbacks)
@@ -76,7 +76,7 @@ def test_every_event_gets_one_email_for_the_refusal_at_the_deadline_not_two(
 def test_a_decider_who_chose_the_refusal_code_gets_one_email_without_secrets(
     call, django_capture_on_commit_callbacks
 ):
-    manager = person("bob@entreprise.example", call.tool)
+    manager = person("bob@acme.example", call.tool)
     NotificationChoice.objects.create(
         person=manager, events=["refused:refused_by_rule"]
     )
@@ -97,9 +97,9 @@ def test_a_decider_who_chose_the_refusal_code_gets_one_email_without_secrets(
 def test_every_event_gets_the_refusal_and_another_code_or_no_choice_gets_none(
     call, django_capture_on_commit_callbacks
 ):
-    everything = person("all@entreprise.example", call.tool)
-    other = person("other@entreprise.example", call.tool)
-    person("default@entreprise.example", call.tool)
+    everything = person("all@acme.example", call.tool)
+    other = person("other@acme.example", call.tool)
+    person("default@acme.example", call.tool)
     NotificationChoice.objects.create(person=everything, every_event=True)
     NotificationChoice.objects.create(person=other, events=["refused:agent_disabled"])
 
@@ -109,7 +109,7 @@ def test_every_event_gets_the_refusal_and_another_code_or_no_choice_gets_none(
 
 
 def test_a_refusal_of_a_call_that_no_longer_exists_sends_no_email(call):
-    manager = person("bob@entreprise.example", call.tool)
+    manager = person("bob@acme.example", call.tool)
     NotificationChoice.objects.create(person=manager, every_event=True)
 
     call_refused.send(
@@ -126,7 +126,7 @@ def test_a_refusal_of_a_call_that_no_longer_exists_sends_no_email(call):
 def test_the_load_of_the_demo_mutes_the_refusal_receiver_and_connects_it_again(
     call, django_capture_on_commit_callbacks
 ):
-    person_ = person("bob@entreprise.example", call.tool)
+    person_ = person("bob@acme.example", call.tool)
     NotificationChoice.objects.create(person=person_, every_event=True)
 
     with muted():

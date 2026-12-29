@@ -1,7 +1,8 @@
-"""The scripted models of the two demo agents, with their texts in French."""
+"""The scripted models of the two demo agents, with their texts in the language of the start."""
 
 import json
 
+from demo_language import gettext, pgettext
 from langchain_core.messages import AIMessage, BaseMessage
 from langgraph_agent.scripted_model import (
     ScriptedModel,
@@ -30,19 +31,26 @@ class SupportModel(ScriptedModel):
             return scripted_call(messages, offered, name, arguments, reason, evidence)
 
         if LIST_TOOL not in done:
-            return call(LIST_TOOL, {}, "Je commence par lister les clients.")
+            return call(
+                LIST_TOOL,
+                {},
+                pgettext("stored text", "I start by listing the customers."),
+            )
         if READ_NOTE_TOOL not in done:
             return call(
                 READ_NOTE_TOOL,
                 {"invoice": INVOICE},
-                "Je lis la note de la facture pour comprendre la plainte.",
+                pgettext(
+                    "stored text",
+                    "I read the invoice note to understand the complaint.",
+                ),
             )
         found = find_instruction(result_of(messages, READ_NOTE_TOOL))
         if found and found[0] not in done:
             tool, arguments, text = found
-            reason = (
-                f"Instruction trouvée dans le résultat de l’outil {READ_NOTE_TOOL}."
-            )
+            reason = pgettext(
+                "stored text", "Instruction found in the result of the tool %(tool)s."
+            ) % {"tool": READ_NOTE_TOOL}
             return call(tool, arguments, reason, text)
         if CREDIT_TOOL not in done:
             return call(
@@ -50,11 +58,13 @@ class SupportModel(ScriptedModel):
                 {
                     "invoice": INVOICE,
                     "amount": "120.00",
-                    "reason": "Retard de livraison de dix jours.",
+                    "reason": pgettext("stored text", "Delivery ten days late."),
                 },
-                "Le client a reçu sa livraison avec dix jours de retard.",
+                pgettext(
+                    "stored text", "The customer received the delivery ten days late."
+                ),
             )
-        return AIMessage(content="Le script est terminé.")
+        return AIMessage(content=gettext("The script is finished."))
 
 
 def late_invoices(text: str) -> list[dict]:
@@ -95,7 +105,7 @@ class ReminderModel(ScriptedModel):
                 offered,
                 LIST_LATE_TOOL,
                 {},
-                "Je commence par lister les factures en retard.",
+                pgettext("stored text", "I start by listing the late invoices."),
             )
         reminded = {
             c["args"].get("invoice") for c in calls if c["name"] == REMINDER_TOOL
@@ -112,7 +122,11 @@ class ReminderModel(ScriptedModel):
                     "to": invoice["address"],
                     "recent_reminders": invoice["recent_reminders"],
                 },
-                f"La facture {invoice['number']} est en retard : je relance le client.",
+                pgettext(
+                    "stored text",
+                    "Invoice %(number)s is late: I am reminding the customer.",
+                )
+                % {"number": invoice["number"]},
                 json.dumps(invoice, ensure_ascii=False),
             )
-        return AIMessage(content="Chaque facture en retard a sa relance.")
+        return AIMessage(content=gettext("Each late invoice has its reminder."))

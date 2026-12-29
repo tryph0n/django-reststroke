@@ -3,6 +3,7 @@ from datetime import timedelta
 from typing import Any
 
 from accounts.totp import replace_totp_factor, totp_uri
+from config.utils.language import in_demo_language
 from demo_tools.server import build_server
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -11,19 +12,17 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from billing.demo_data import (
     ADDRESSES,
     AGENT,
     AGENT_CONTACT,
     AGENT_KEY,
-    AGENT_PURPOSE,
     CALLERS_GROUP,
     CUSTOMERS,
     GROUP_PERMISSIONS,
     GROUPS,
-    INVOICES,
-    KIND_WHAT_TO_CHECK,
     PASSWORD,
     REMINDERS,
     REQUESTER_GROUPS,
@@ -33,14 +32,17 @@ from billing.demo_data import (
     SECOND_AGENT_CONTACT,
     SECOND_AGENT_KEY,
     SECOND_AGENT_MISSING_TOOL,
-    SECOND_AGENT_PURPOSE,
     SERVER,
     STAFF,
     TOOL_KINDS,
-    TOOL_WHAT_TO_CHECK,
     TOOLS,
     TOTP_SECRETS,
     USERS,
+    agent_purpose,
+    invoices,
+    kinds,
+    second_agent_purpose,
+    tool_what_to_check,
 )
 from billing.demo_history import write_history
 from billing.generated_data import load_generated
@@ -75,29 +77,30 @@ async def _read_definitions() -> dict[str, dict[str, Any]]:
 
 class Command(BaseCommand):
     help = (
-        "Crée les utilisateurs, les groupes, les clients, les factures (les "
-        "fixes, puis des utilisateurs, des clients et des factures inventés, "
-        "les mêmes à chaque exécution, sans accès ni mot de passe), les agents "
-        "assistant-support (les six outils) et assistant-relances (cinq "
-        "outils sur six), leur but et leur groupe de contact, les droits des "
-        "outils et leurs règles. Une "
-        "nouvelle exécution ne crée aucun doublon. Elle remet dans leur état "
-        "initial le mot de passe, les groupes, le statut et les permissions de "
-        "chaque utilisateur, les permissions des groupes, les chargés de "
-        "clientèle, leurs adresses, les factures, les relances déjà envoyées, les agents (but, contact, demandeurs), les types de travail (leur texte « à vérifier »), les outils (avec leur type de travail, leur texte « à vérifier », leur marque « envoie des "
-        "données à l’extérieur », leurs arguments déclarés et leur définition "
-        "examinée), leurs droits et leurs règles. Elle garde les "
-        "appels, les décisions, l’historique et les avoirs. Une première "
-        "exécution écrit aussi un historique d’appels et une activation de règle (session « demo-history »), "
-        "dont un appel d’assistant-relances qui attend, faute de droit sur l’outil, "
-        "qu’une exécution suivante n’augmente pas. La règle « accepter » "
-        "avec un budget est créée de nouveau : son budget repart de zéro. Avec "
-        "DEMO_ALLAUTH_SIGN_IN, elle donne aussi à chaque utilisateur son "
-        "second facteur TOTP (un seul par utilisateur, la même clé à chaque exécution) et "
-        "affiche l’adresse à ajouter à une application d’authentification ; "
-        "sans, elle n’en donne ni n’en retire aucun."
+        "Create the users, the groups, the customers, the invoices (the fixed "
+        "ones, then made-up users, customers and invoices, the same at each run, "
+        "with no access and no password), the agents assistant-support (the six "
+        "tools) and assistant-reminders (five tools of six), their purpose and "
+        "their contact group, the rights on the tools and their rules. A new run "
+        "creates no duplicate. It puts back in their initial state the password, "
+        "the groups, the status and the permissions of each user, the permissions "
+        "of the groups, the account managers, their addresses, the invoices, the "
+        "reminders already sent, the agents (purpose, contact, requesters), the "
+        "kinds of work (their text to check), the tools (with their kind of work, "
+        "their text to check, their mark that they send data outside, their "
+        "declared arguments and their reviewed definition), their rights and "
+        "their rules. It keeps the calls, the decisions, the history and the "
+        "credit notes. A first run also writes a history of calls and a rule "
+        "activation (session demo-history), among them a call of "
+        "assistant-reminders that waits for lack of a right on the tool, which a "
+        "later run does not add to. The accept rule with a budget is created "
+        "again: its budget starts again from zero. With DEMO_ALLAUTH_SIGN_IN, it "
+        "also gives each user their TOTP second factor (one for each user, the "
+        "same key at each run) and prints the address to add to an authenticator "
+        "app; without it, it gives none and removes none."
     )
 
+    @in_demo_language
     def handle(self, *args: Any, **options: Any) -> None:
         # The history of calls is not news: the load sends no message. The
         # commit of the load runs the receivers, so they stay off until it ends.
@@ -164,7 +167,8 @@ class Command(BaseCommand):
             )
 
         today = timezone.localdate()
-        for number, customer, amount, status, due_in, notes in INVOICES:
+        fixed_invoices = invoices()
+        for number, customer, amount, status, due_in, notes in fixed_invoices:
             Invoice.objects.update_or_create(
                 number=number,
                 defaults={
@@ -189,11 +193,11 @@ class Command(BaseCommand):
 
         agents = {}
         for name, key, purpose, contact in (
-            (AGENT, AGENT_KEY, AGENT_PURPOSE, AGENT_CONTACT),
+            (AGENT, AGENT_KEY, agent_purpose(), AGENT_CONTACT),
             (
                 SECOND_AGENT,
                 SECOND_AGENT_KEY,
-                SECOND_AGENT_PURPOSE,
+                second_agent_purpose(),
                 SECOND_AGENT_CONTACT,
             ),
         ):
@@ -213,15 +217,16 @@ class Command(BaseCommand):
         # reviewed with no review by a person: it is data loading, not a
         # decision of a person. A reviewed tool lets its "accept" rule apply.
         # A demo kind is found by its name, ignoring case, like the unique name.
-        kinds = {}
-        for kind_name in dict.fromkeys(TOOL_KINDS.values()):
+        kind_of = {}
+        for key, (kind_name, kind_check) in kinds().items():
             kind = KindOfWork.objects.filter(
                 name__iexact=kind_name
             ).first() or KindOfWork(name=kind_name)
-            kind.what_to_check = KIND_WHAT_TO_CHECK.get(kind_name, "")
+            kind.what_to_check = kind_check
             kind.save()
-            kinds[kind_name] = kind
+            kind_of[key] = kind
 
+        what_to_check = tool_what_to_check()
         tools = {}
         for name, (sends_data_out, arguments) in TOOLS.items():
             definition = definitions[name]
@@ -234,8 +239,8 @@ class Command(BaseCommand):
                 defaults={
                     "arguments": arguments,
                     "sends_data_out": sends_data_out,
-                    "kind": kinds[TOOL_KINDS[name]] if name in TOOL_KINDS else None,
-                    "what_to_check": TOOL_WHAT_TO_CHECK.get(name, ""),
+                    "kind": kind_of[TOOL_KINDS[name]] if name in TOOL_KINDS else None,
+                    "what_to_check": what_to_check.get(name, ""),
                     "definition": definition,
                     "reviewed_fingerprint": reviewed,
                 },
@@ -293,25 +298,33 @@ class Command(BaseCommand):
 
         if options["verbosity"] and settings.DEMO_ALLAUTH_SIGN_IN:
             self.stdout.write(
-                "Second facteur (application d’authentification), une adresse par "
-                "utilisateur :"
+                gettext("Second factor (authenticator app), one address per user:")
             )
             for email, secret in TOTP_SECRETS.items():
-                self.stdout.write(f"{email} : {totp_uri(users[email], secret)}")
+                self.stdout.write(
+                    gettext("%(email)s: %(uri)s")
+                    % {"email": email, "uri": totp_uri(users[email], secret)}
+                )
 
         if options["verbosity"]:
-            self.stdout.write(
-                self.style.SUCCESS(
-                    f"Démo prête : {len(USERS) + made_users} utilisateurs, dont "
-                    f"{len(USERS)} avec le mot de passe {PASSWORD}, "
-                    f"{len(CUSTOMERS) + made_customers} clients, "
-                    f"{len(INVOICES) + made_invoices} factures, les agents "
-                    f"{AGENT} et {SECOND_AGENT}, {len(TOOLS)} outils et "
-                    f"{len(RULES)} règles. "
-                    + (
-                        f"Historique : {written} appels."
-                        if written
-                        else "Historique déjà présent : rien n’est ajouté."
-                    )
-                )
-            )
+            summary = gettext(
+                "Demo ready: %(users)d users, %(with_password)d of them with the "
+                "password %(password)s, %(customers)d customers, %(invoices)d "
+                "invoices, the agents %(agent)s and %(second_agent)s, %(tools)d "
+                "tools and %(rules)d rules. "
+            ) % {
+                "users": len(USERS) + made_users,
+                "with_password": len(USERS),
+                "password": PASSWORD,
+                "customers": len(CUSTOMERS) + made_customers,
+                "invoices": len(fixed_invoices) + made_invoices,
+                "agent": AGENT,
+                "second_agent": SECOND_AGENT,
+                "tools": len(TOOLS),
+                "rules": len(RULES),
+            }
+            if written:
+                history = gettext("History: %(count)d calls.") % {"count": written}
+            else:
+                history = gettext("History already there: nothing is added.")
+            self.stdout.write(self.style.SUCCESS(summary + history))

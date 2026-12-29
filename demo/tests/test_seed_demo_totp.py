@@ -16,7 +16,7 @@ TOTP = Authenticator.Type.TOTP
 
 
 def uris_of(output):
-    return dict(re.findall(r"^(\S+@\S+) : (otpauth://\S+)$", output, re.MULTILINE))
+    return dict(re.findall(r"^(\S+@[^\s:]+)\s: (otpauth://\S+)$", output, re.MULTILINE))
 
 
 @pytest.mark.usefixtures("sign_in_on")
@@ -28,7 +28,7 @@ def test_with_the_setting_on_a_demo_user_needs_the_code_of_a_factor_set_up_after
     for user in get_user_model().objects.filter(email__in=USERS):
         assert Authenticator.objects.filter(user=user, type=TOTP).count() == 1
     assert not Authenticator.objects.exclude(user__email__in=USERS).exists()
-    email = "alice@entreprise.example"
+    email = "alice@acme.example"
     user = get_user_model().objects.get(email=email)
     client = Client()
     first = password_step(client, email)
@@ -55,7 +55,7 @@ def test_with_the_setting_off_the_seed_gives_no_factor_and_removes_none():
     assert Authenticator.objects.count() == len(USERS)
     client = Client()
     response = client.post(
-        reverse("login"), {"username": "alice@entreprise.example", "password": PASSWORD}
+        reverse("login"), {"username": "alice@acme.example", "password": PASSWORD}
     )
     assert response.status_code == 302
     assert response.url == reverse("reststroke_inbox:list")

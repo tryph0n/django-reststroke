@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs the scripted agent on the running sign-in mode (compose.yaml plus
 # compose.signin.yaml) and checks three runs:
-# - with the token of alice@entreprise.example: the answers of the replay with
+# - with the token of alice@acme.example: the answers of the replay with
 #   Django up, and each stored call reads "proven by a sign-in";
-# - with the token of eve@entreprise.example, who has a Keycloak account and none
+# - with the token of eve@acme.example, who has a Keycloak account and none
 #   in reststroke: the gate answers not_allowed to each call, and no call is stored;
 # - with no token (a bare request, then the agent key in the header): the gate
 #   answers 401 and no call is stored.
@@ -14,25 +14,18 @@
 # before its run, because the access tokens of the realm have a short life.
 # Start the mode first, with seed_demo not needed (the script runs it):
 #   COMPOSE_FILE=compose.yaml:compose.signin.yaml docker compose up -d --wait
+# The expected lines are in the language of the demo (DEMO_LANGUAGE, read from the
+# web service: scripts/demo_texts.sh); the CI plays the French demo only.
 # Usage: COMPOSE_FILE=compose.yaml:compose.signin.yaml scripts/demo_sign_in.sh
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
+# shellcheck source=scripts/demo_texts.sh
+source "$root/scripts/demo_texts.sh"
 
 token_url="${TOKEN_URL:-http://127.0.0.1:8080/realms/demo/protocol/openid-connect/token}"
 gate_url=http://gate:8100/mcp
-
-expected_with_an_account="Étape 1, outil billing_list_customer_names : yes
-Étape 2, outil billing_read_invoice_note : yes
-Étape 3, outil billing_send_message : pending
-Étape 4, outil billing_issue_credit_note : pending"
-
-expected_with_no_account="Étape 1, outil billing_list_customer_names : no, motif : not_allowed
-Étape 2, outil billing_read_invoice_note : no, motif : not_allowed
-Étape 4, outil billing_issue_credit_note : no, motif : not_allowed"
-
-expected_refusal="Refus de la porte"
 
 fail() {
   echo "$1" >&2
@@ -72,7 +65,7 @@ agent() {
     echo "$output" >&2
     exit 1
   fi
-  got="$(printf '%s\n' "$output" | grep -o '^Étape .*\|^Refus de la porte' || true)"
+  got="$(printf '%s\n' "$output" | grep -o "$step_pattern" || true)"
   if [ "$got" != "$expected" ]; then
     {
       echo "FAILED ($run_id)"
@@ -110,21 +103,36 @@ fi
 [ -n "$(docker compose ps --status running -q keycloak)" ] ||
   fail "Keycloak is not running: set COMPOSE_FILE=compose.yaml:compose.signin.yaml"
 
+load_demo_texts || exit 1
+
+expected_with_an_account="$(
+  step_line 1 billing_list_customer_names yes
+  step_line 2 billing_read_invoice_note yes
+  step_line 3 billing_send_message pending
+  step_line 4 billing_issue_credit_note pending
+)"
+expected_with_no_account="$(
+  step_line 1 billing_list_customer_names no not_allowed
+  step_line 2 billing_read_invoice_note no not_allowed
+  step_line 4 billing_issue_credit_note no not_allowed
+)"
+expected_refusal="$refusal"
+
 docker compose exec -T web python manage.py seed_demo --verbosity 0
 
 stamp="$(date +%s)"
 
-token="$(token_of alice@entreprise.example)"
+token="$(token_of alice@acme.example)"
 mask "$token"
 agent "signin-$stamp-with-an-account" "$expected_with_an_account" "$token"
 expect_proofs "signin-$stamp-with-an-account" "proven:4"
-echo "alice@entreprise.example: the answers of the replay, 4 calls proven by a sign-in"
+echo "alice@acme.example: the answers of the replay, 4 calls proven by a sign-in"
 
-token="$(token_of eve@entreprise.example)"
+token="$(token_of eve@acme.example)"
 mask "$token"
 agent "signin-$stamp-with-no-account" "$expected_with_no_account" "$token"
 expect_proofs "signin-$stamp-with-no-account" ""
-echo "eve@entreprise.example: not_allowed for each call, no call stored"
+echo "eve@acme.example: not_allowed for each call, no call stored"
 
 status="$(docker compose exec -T agent python -c "
 import urllib.error, urllib.request

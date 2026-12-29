@@ -1,14 +1,16 @@
 from datetime import UTC
 
 import pytest
+from billing.notifications import tell_of_the_refusal
 from django.core.management import call_command
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from scripted_agent import script
 
 from reststroke.calls.arrivals import receive_call
 from reststroke.models import Call, DecisionRight
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 
@@ -25,7 +27,7 @@ def send_credit_note(commit):
     with commit():
         receive_call(
             agent_key=script.AGENT_KEY,
-            requester="alice@entreprise.example",
+            requester="alice@acme.example",
             server="billing",
             tool="issue_credit_note",
             session_reference="session-notify",
@@ -54,8 +56,8 @@ def test_a_call_that_waits_sends_an_email_with_the_link_to_each_decider(
 
     assert call.status == CallStatus.PENDING
     assert sorted(mail.to for mail in mailoutbox) == [
-        ["bob@entreprise.example"],
-        ["dave@entreprise.example"],
+        ["bob@acme.example"],
+        ["dave@acme.example"],
     ]
     link = "http://127.0.0.1:8000" + reverse(
         "reststroke_inbox:decision", args=[call.pk]
@@ -92,9 +94,7 @@ def test_with_no_person_the_recipients_of_the_demo_get_a_notice_and_no_one_else(
 
     call = send_credit_note(commit)
 
-    assert [mail.to for mail in mailoutbox] == [
-        ["support-technique@entreprise.example"]
-    ]
+    assert [mail.to for mail in mailoutbox] == [["support@acme.example"]]
     notice = mailoutbox[0]
     assert "seul un superutilisateur" in notice.body
     assert str(call.pk) in notice.body
@@ -111,3 +111,21 @@ def test_the_first_load_of_the_demo_sends_no_email_and_keeps_the_receivers(
 
     send_credit_note(commit)
     assert mailoutbox
+
+
+def test_an_email_is_in_the_language_of_the_start_whatever_the_screen(
+    english_demo, loaded, commit, mailoutbox
+):
+    first_line = "A call to the tool billing/issue_credit_note"
+    with translation.override("fr"):
+        call = send_credit_note(commit)
+        tell_of_the_refusal(
+            None, str(call.pk), "billing", "issue_credit_note", NOT_ALLOWED
+        )
+
+    local = timezone.localtime(call.deadline)
+    refusal = mailoutbox[-1]
+    assert [mail.body.startswith(first_line) for mail in mailoutbox[:2]] == [True] * 2
+    assert f"{local:%m/%d/%Y} at " in mailoutbox[0].body
+    assert refusal.body.startswith(first_line)
+    assert "Decision page:" in refusal.body

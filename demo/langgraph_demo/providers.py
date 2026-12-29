@@ -1,4 +1,4 @@
-"""The model providers of the demo, their settings and the French log lines of their errors.
+"""The model providers of the demo, their settings and the log lines of their errors.
 
 Nothing here imports a package of a model provider: each provider is one entry
 of ``PROVIDERS``, in a module of its own (``anthropic_provider``) that holds its
@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from demo_language import pgettext
 from langchain_core.language_models.chat_models import BaseChatModel
 
 # The settings, read in the environment of the container.
@@ -64,46 +65,54 @@ class Provider:
 
 
 class ModelUnavailable(Exception):
-    """The model of the run cannot be built; the message is the French log line."""
+    """The model of the run cannot be built; the message is the log line."""
 
 
-REFUSED_LINE = (
-    "Clé du modèle refusée par {label} : vérifiez la clé du fichier {path}, "
-    "le programme s’arrête."
-)
-LIMIT_LINE = (
-    "Limite de dépense atteinte chez {label} (espace de travail ou "
-    "organisation) : la requête est refusée, le programme s’arrête."
-)
-BILLING_LINE = (
-    "Facturation refusée par {label} : vérifiez le crédit et les informations "
-    "de paiement de l’organisation, le programme s’arrête."
-)
-UNKNOWN_MODEL_LINE = (
-    "Modèle {model} inconnu de {label} : corrigez le réglage {setting} (faute "
-    "de frappe ou modèle retiré), le programme s’arrête."
-)
-RATE_LIMIT_LINE = (
-    "Trop de requêtes envoyées à {label} : attendez avant de relancer, le "
-    "programme s’arrête."
-)
-UNREACHABLE_LINE = (
-    "{label} injoignable : la requête n’a pas abouti (réseau, proxy de sortie "
-    "ou service), le programme s’arrête."
-)
-OTHER_LINE = (
-    "Erreur de {label} (statut {status}) : le programme s’arrête, "
-    "le détail est dans la réponse du service."
-)
-KEY_MISSING_LINE = (
-    "Clé du modèle introuvable : le fichier {path} manque ou n’est pas lisible, "
-    "le programme s’arrête."
-)
-KEY_INVALID_LINE = (
-    "Clé du modèle invalide : le fichier {path} doit contenir une seule clé de "
-    f"1 à {MAX_KEY_BYTES} caractères visibles, le programme s’arrête."
-)
-SETTING_LINE = "Réglage du modèle invalide : {name} {problem}, le programme s’arrête."
+def _templates() -> dict[Cause, str]:
+    """Return the log line of each cause, as a template, in the language of the start."""
+    return {
+        Cause.REFUSED: pgettext(
+            "log line",
+            "Model key refused by %(label)s: check the key in the file %(path)s. "
+            "The program stops.",
+        ),
+        Cause.LIMIT: pgettext(
+            "log line",
+            "Spending limit reached at %(label)s (workspace or organisation): "
+            "the request is refused. The program stops.",
+        ),
+        Cause.BILLING: pgettext(
+            "log line",
+            "Billing refused by %(label)s: check the credit and the payment "
+            "details of the organisation. The program stops.",
+        ),
+        Cause.UNKNOWN_MODEL: pgettext(
+            "log line",
+            "Model %(model)s unknown to %(label)s: correct the setting "
+            "%(setting)s (typing error or retired model). The program stops.",
+        ),
+        Cause.RATE_LIMIT: pgettext(
+            "log line",
+            "Too many requests sent to %(label)s: wait before running again. "
+            "The program stops.",
+        ),
+        Cause.UNREACHABLE: pgettext(
+            "log line",
+            "%(label)s unreachable: the request did not succeed (network, "
+            "egress proxy or service). The program stops.",
+        ),
+        Cause.OTHER: pgettext(
+            "log line",
+            "Error from %(label)s (status %(status)s): the program stops, "
+            "the detail is in the answer of the service.",
+        ),
+    }
+
+
+def _setting_line(name: str, problem: str) -> str:
+    return pgettext(
+        "log line", "Invalid model setting: %(name)s %(problem)s. The program stops."
+    ) % {"name": name, "problem": problem}
 
 
 def registry() -> dict[str, Provider]:
@@ -122,8 +131,10 @@ def chosen(environ: dict[str, str]) -> tuple[str, Provider | None]:
     if name not in providers:
         choices = ", ".join([SCRIPTED, *sorted(providers)])
         raise ModelUnavailable(
-            SETTING_LINE.format(
-                name=PROVIDER_SETTING, problem=f"doit valoir l’un de : {choices}"
+            _setting_line(
+                PROVIDER_SETTING,
+                pgettext("log line", "must be one of: %(choices)s")
+                % {"choices": choices},
             )
         )
     return name, providers[name]
@@ -134,12 +145,14 @@ def model_name(provider: Provider, environ: dict[str, str]) -> str:
     name = environ.get(MODEL_SETTING) or provider.default_model
     if len(name) > MAX_MODEL_LENGTH or not MODEL_NAME.fullmatch(name):
         raise ModelUnavailable(
-            SETTING_LINE.format(
-                name=MODEL_SETTING,
-                problem=(
-                    f"doit avoir 1 à {MAX_MODEL_LENGTH} caractères "
-                    "(lettres, chiffres, '.', '_', ':' et '-')"
-                ),
+            _setting_line(
+                MODEL_SETTING,
+                pgettext(
+                    "log line",
+                    "must have 1 to %(max)d characters (letters, digits, '.', '_', "
+                    "':' and '-')",
+                )
+                % {"max": MAX_MODEL_LENGTH},
             )
         )
     return name
@@ -155,7 +168,14 @@ def read_key(path: str) -> str:
         with Path(path).open("rb") as file:
             data = file.read(MAX_KEY_BYTES + 3)
     except OSError as error:
-        raise ModelUnavailable(KEY_MISSING_LINE.format(path=path)) from error
+        raise ModelUnavailable(
+            pgettext(
+                "log line",
+                "Model key not found: the file %(path)s is missing or not readable. "
+                "The program stops.",
+            )
+            % {"path": path}
+        ) from error
     try:
         key = data.decode("ascii").strip()
     except UnicodeDecodeError:
@@ -165,7 +185,14 @@ def read_key(path: str) -> str:
         or len(key) > MAX_KEY_BYTES
         or not KEY_TEXT.fullmatch(key)
     ):
-        raise ModelUnavailable(KEY_INVALID_LINE.format(path=path))
+        raise ModelUnavailable(
+            pgettext(
+                "log line",
+                "Model key invalid: the file %(path)s must hold one key of 1 to "
+                "%(max)d visible characters. The program stops.",
+            )
+            % {"path": path, "max": MAX_KEY_BYTES}
+        )
     return key
 
 
@@ -184,7 +211,7 @@ def build_model(environ: dict[str, str]) -> BaseChatModel | None:
 
 
 def error_line(error: Exception, environ: dict[str, str]) -> str | None:
-    """Return the French log line of an error of a model request, or None.
+    """Return the log line of an error of a model request, or None.
 
     ``environ`` is the one that built the model, so its settings are valid.
     None means that the error is not the provider's, so the caller lets it
@@ -196,19 +223,11 @@ def error_line(error: Exception, environ: dict[str, str]) -> str | None:
     cause = provider.classify(error)
     if cause is None:
         return None
-    line = {
-        Cause.REFUSED: REFUSED_LINE,
-        Cause.LIMIT: LIMIT_LINE,
-        Cause.BILLING: BILLING_LINE,
-        Cause.UNKNOWN_MODEL: UNKNOWN_MODEL_LINE,
-        Cause.RATE_LIMIT: RATE_LIMIT_LINE,
-        Cause.UNREACHABLE: UNREACHABLE_LINE,
-        Cause.OTHER: OTHER_LINE,
-    }[cause]
-    return line.format(
-        label=provider.label,
-        path=environ.get(KEY_FILE_SETTING) or provider.key_file,
-        model=model_name(provider, environ),
-        setting=MODEL_SETTING,
-        status=getattr(error, "status_code", "inconnu"),
-    )
+    line = _templates()[cause]
+    return line % {
+        "label": provider.label,
+        "path": environ.get(KEY_FILE_SETTING) or provider.key_file,
+        "model": model_name(provider, environ),
+        "setting": MODEL_SETTING,
+        "status": getattr(error, "status_code", pgettext("log line", "unknown")),
+    }

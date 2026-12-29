@@ -5,8 +5,8 @@ from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 
-# The invoices of the demo data (seed_demo): alice@entreprise.example manages the
-# customers A and B, carol@entreprise.example C and bob@entreprise.example D.
+# The invoices of the demo data (seed_demo): alice@acme.example manages the
+# customers A and B, carol@acme.example C and bob@acme.example D.
 INVOICES_OF_THE_REQUESTER = {
     "F-2026-001",
     "F-2026-002",
@@ -33,7 +33,7 @@ def user(username):
 @pytest.mark.parametrize(
     ("username", "expected"),
     [
-        ("alice@entreprise.example", INVOICES_OF_THE_REQUESTER),
+        ("alice@acme.example", INVOICES_OF_THE_REQUESTER),
     ],
 )
 def test_read_filter_returns_the_invoices_that_the_user_can_see(username, expected):
@@ -41,9 +41,7 @@ def test_read_filter_returns_the_invoices_that_the_user_can_see(username, expect
     assert set(visible.values_list("number", flat=True)) == expected
 
 
-@pytest.mark.parametrize(
-    "username", ["bob@entreprise.example", "dave@entreprise.example"]
-)
+@pytest.mark.parametrize("username", ["bob@acme.example", "dave@acme.example"])
 def test_a_billing_manager_sees_every_invoice_of_the_load(username):
     visible = set(
         Invoice.objects.visible_to(user(username)).values_list("number", flat=True)
@@ -54,9 +52,9 @@ def test_a_billing_manager_sees_every_invoice_of_the_load(username):
 
 
 def test_another_support_agent_sees_no_invoice_of_a_customer_of_the_requester():
-    visible = Invoice.objects.visible_to(user("carol@entreprise.example"))
+    visible = Invoice.objects.visible_to(user("carol@acme.example"))
     assert not visible.filter(
-        customer__account_manager=user("alice@entreprise.example")
+        customer__account_manager=user("alice@acme.example")
     ).exists()
     assert set(visible.values_list("number", flat=True)) == INVOICES_OF_CAROL
 
@@ -72,7 +70,7 @@ def test_a_billing_manager_changes_the_address_of_a_customer_and_no_other_field(
     customer = Customer.objects.get(name="Client C")
     before = (customer.name, customer.account_manager_id)
     client = Client()
-    client.force_login(user("dave@entreprise.example"))
+    client.force_login(user("dave@acme.example"))
     url = reverse("admin:billing_customer_change", args=[customer.pk])
 
     page = client.get(url)
@@ -86,10 +84,10 @@ def test_a_billing_manager_changes_the_address_of_a_customer_and_no_other_field(
 
 
 def test_a_superuser_adds_a_customer_with_a_name_and_an_account_manager():
-    manager = user("alice@entreprise.example")
+    manager = user("alice@acme.example")
     client = Client()
     client.force_login(
-        get_user_model().objects.create_superuser("root@entreprise.example", "x")
+        get_user_model().objects.create_superuser("root@acme.example", "x")
     )
     url = reverse("admin:billing_customer_add")
 

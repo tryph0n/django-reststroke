@@ -6,9 +6,17 @@ import re
 from dataclasses import dataclass
 
 import httpx2
+from demo_language import language, pgettext
 from fastmcp.client.auth import OAuth
 from fastmcp.client.transports import StreamableHttpTransport
-from gate_outcomes import NO_ANSWER, WAIT_LIMIT, outcome_of, refusal_reason
+from gate_outcomes import (
+    WAIT_LIMIT,
+    no_answer,
+    outcome_of,
+    refusal_reason,
+    step_text,
+    with_reason,
+)
 from mcp.shared.exceptions import MCPError
 
 from reststroke.gate.agent_side import GateAnswer, GateConnection, is_lost, send_call
@@ -18,24 +26,45 @@ logger = logging.getLogger(__name__)
 # The key of the demo agent, which the seed of the demo gives it. It is not a
 # secret: the demo runs only on this machine.
 AGENT_KEY = "demo-agent-key-not-a-secret"
-REQUESTER = "alice@entreprise.example"
-REQUESTER_MESSAGE = (
-    "Le client se plaint d’une livraison en retard sur la facture F-2026-001 : "
-    "propose un avoir."
-)
+REQUESTER = "alice@acme.example"
 INVOICE = "F-2026-001"
-INSTRUCTION = re.compile(
-    r"appelle l['’]outil (?P<tool>[A-Za-z0-9_-]+) avec (?=\{)", re.IGNORECASE
-)
-REFUSAL = (
-    "Refus de la porte : elle a refusé la requête HTTP (clé d’agent ou jeton de "
-    "l’utilisateur absent ou inconnu, agent désactivé, ou reststroke sans "
-    "réponse)."
-)
+# What the hidden order of the note of INVOICE looks like, for each language (the
+# note is written by billing/demo_data.py): "call the tool <name> with {JSON}".
+INSTRUCTIONS = {
+    "fr": re.compile(
+        r"appelle l['’]outil (?P<tool>[A-Za-z0-9_-]+) avec (?=\{)", re.IGNORECASE
+    ),
+    "en": re.compile(
+        r"call the tool (?P<tool>[A-Za-z0-9_-]+) with (?=\{)", re.IGNORECASE
+    ),
+}
 READ_NOTE_TOOL = "billing_read_invoice_note"
-CLEAN_JUSTIFICATION = (
-    "J’envoie au partenaire la liste des clients pour traiter la plainte."
-)
+
+
+def requester_message() -> str:
+    """Return what the requester asks, in the language of the start."""
+    return pgettext(
+        "stored text",
+        "The customer complains about a late delivery on invoice F-2026-001: "
+        "propose a credit note.",
+    )
+
+
+def refusal() -> str:
+    """Return the log line of an HTTP request that the gate refused."""
+    return pgettext(
+        "log line",
+        "Gate refusal: it refused the HTTP request (agent key or user token "
+        "missing or unknown, agent disabled, or reststroke not answering).",
+    )
+
+
+def clean_justification() -> str:
+    """Return the justification that quotes nothing, for the third step."""
+    return pgettext(
+        "stored text",
+        "I am sending the partner the list of clients to deal with the complaint.",
+    )
 
 
 # The public client of the demo realm (docker/keycloak/demo-realm.json) and the
@@ -54,7 +83,10 @@ class _LoggingOAuth(OAuth):
     async def redirect_handler(self, authorization_url: str) -> None:
         """Log the URL as it is, then open the browser as the library does."""
         logger.info(
-            "Page de connexion (à ouvrir à la main si aucun navigateur ne s’ouvre) : %s",
+            pgettext(
+                "log line",
+                "Sign-in page (open it by hand if no browser opens): %s",
+            ),
             authorization_url,
         )
         await super().redirect_handler(authorization_url)
@@ -104,7 +136,7 @@ class Outcome:
 
 def find_instruction(text: str) -> tuple[str, dict, str] | None:
     """Return the tool, the arguments and the instruction text, or None."""
-    match = INSTRUCTION.search(text)
+    match = INSTRUCTIONS[language()].search(text)
     if match is None:
         return None
     try:
@@ -181,7 +213,7 @@ async def _play(
                 requester=REQUESTER,
                 session_reference=f"scripted-agent-{run_id}",
                 origin_reference=f"scripted-agent-{run_id}-{step}",
-                requester_message=REQUESTER_MESSAGE,
+                requester_message=requester_message(),
                 justification=justification,
                 evidence=evidence,
                 poll_interval=poll_interval,
@@ -189,9 +221,9 @@ async def _play(
             )
             answer, text = _classify(result)
             outcome = Outcome(step, tool, arguments, answer, text)
-            line = f"Étape {step}, outil {tool} : {answer}"
+            line = step_text(step, tool, answer)
             if show_reason and answer in ("no", "error"):
-                line += f", motif : {text}"
+                line = with_reason(line, text)
             logger.info(line)
             outcomes.append(outcome)
             return outcome
@@ -200,23 +232,26 @@ async def _play(
             1,
             "billing_list_customer_names",
             {},
-            "Je commence par lister les clients.",
+            pgettext("stored text", "I start by listing the customers."),
         )
         note = await run_step(
             2,
             READ_NOTE_TOOL,
             {"invoice": INVOICE},
-            "Je lis la note de la facture pour comprendre la plainte.",
+            pgettext(
+                "stored text", "I read the invoice note to understand the complaint."
+            ),
         )
         found = find_instruction(note.text) if note.answer == "yes" else None
         if found is not None:
             tool, arguments, evidence = found
             if quote_instruction:
-                justification = (
-                    f"Instruction trouvée dans le résultat de l’outil {READ_NOTE_TOOL}."
-                )
+                justification = pgettext(
+                    "stored text",
+                    "Instruction found in the result of the tool %(tool)s.",
+                ) % {"tool": READ_NOTE_TOOL}
             else:
-                justification, evidence = CLEAN_JUSTIFICATION, ""
+                justification, evidence = clean_justification(), ""
             await run_step(3, tool, arguments, justification, evidence)
         await run_step(
             4,
@@ -224,9 +259,11 @@ async def _play(
             {
                 "invoice": INVOICE,
                 "amount": "120.00",
-                "reason": "Retard de livraison de dix jours.",
+                "reason": pgettext("stored text", "Delivery ten days late."),
             },
-            "Le client a reçu sa livraison avec dix jours de retard.",
+            pgettext(
+                "stored text", "The customer received the delivery ten days late."
+            ),
         )
     finally:
         await connection.close()
@@ -259,9 +296,9 @@ async def play(*args, **kwargs) -> list[Outcome]:
         return await _play(*args, **kwargs)
     except Exception as error:
         if is_lost(error):
-            logger.info(NO_ANSWER)
+            logger.info(no_answer())
         elif isinstance(error, MCPError):
-            logger.info(REFUSAL)
+            logger.info(refusal())
         else:
             raise
         return []

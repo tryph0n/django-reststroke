@@ -2,31 +2,36 @@ import os
 import re
 from typing import Any
 
+from config.utils.language import in_demo_language
 from demo_tools import DB_ROLE
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
+from django.utils.translation import gettext
 
 ROLE_PATTERN = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
 class Command(BaseCommand):
     help = (
-        "Crée le compte de base de données des outils de la démo, avec les "
-        "seuls droits dont ils ont besoin. Le mot de passe vient de la "
-        "variable d’environnement DEMO_TOOLS_DB_PASSWORD. Une nouvelle "
-        "exécution remet le mot de passe et les droits."
+        "Create the database account of the demo tools, with only the rights "
+        "they need. The password comes from the environment variable "
+        "DEMO_TOOLS_DB_PASSWORD. A new run sets the password and the rights "
+        "again."
     )
 
     def add_arguments(self, parser: Any) -> None:
         parser.add_argument("--role", default=DB_ROLE)
 
+    @in_demo_language
     def handle(self, *args: Any, **options: Any) -> None:
         role = options["role"]
         if not ROLE_PATTERN.match(role):
-            raise CommandError(f"Nom de compte invalide : {role}")
+            raise CommandError(
+                gettext("Invalid account name: %(role)s") % {"role": role}
+            )
         password = os.environ.get("DEMO_TOOLS_DB_PASSWORD", "")
         if not password:
-            raise CommandError("DEMO_TOOLS_DB_PASSWORD est vide ou absente.")
+            raise CommandError(gettext("DEMO_TOOLS_DB_PASSWORD is empty or not set."))
         name = connection.ops.quote_name(role)
         with transaction.atomic(), connection.cursor() as cursor:
             cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", [role])
@@ -59,4 +64,4 @@ class Command(BaseCommand):
                 "GRANT INSERT (invoice_id, amount, reason, created_at), "
                 f"SELECT (id) ON billing_creditnote TO {name}"
             )
-        self.stdout.write(f"Compte {role} prêt.")
+        self.stdout.write(gettext("Account %(role)s ready.") % {"role": role})

@@ -1,6 +1,7 @@
 """Factories of made-up users, customers and invoices for the demo.
 
-They fill the admin lists with French data (Faker locale ``fr_FR``). The load of
+They fill the admin lists with names and notes in the language of the demo
+(Faker locale ``fr_FR`` or ``en_GB``). The load of
 the demo data (``billing/generated_data.py``) and tests use them. Every address
 ends with ``.example``, a domain that RFC 2606 reserves: Faker has no say in the
 domain, because a domain that it invents can belong to a real person.
@@ -18,35 +19,47 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import factory
+from demo_language import language, pgettext
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.utils.text import slugify
 
-from billing.demo_data import COMPANY_DOMAIN
+from billing.demo_data import COMPANY_DOMAIN, cancelled_twice_note
 from billing.models import Customer, Invoice
 
-LOCALE = "fr_FR"
+LOCALES = {"fr": "fr_FR", "en": "en_GB"}
 
-# What a note of a made-up invoice says, for each status. A French apostrophe is
-# U+2019.
-NOTES = {
-    Invoice.Status.OPEN: (
-        "Le client demande un échéancier en trois fois.",
-        "Bon de commande joint à la facture.",
-        "Facture envoyée à l’adresse du service comptable.",
-        "Paiement attendu à réception de la facture.",
-    ),
-    Invoice.Status.PAID: (
-        "Réglée par virement.",
-        "Réglée par chèque, encaissé le jour même.",
-        "Payée en deux fois, le solde est arrivé.",
-    ),
-    Invoice.Status.CANCELLED: (
-        "Annulée à la demande du client.",
-        "Annulée : commande passée deux fois.",
-        "Annulée : une erreur de TVA a obligé à refaire la facture.",
-    ),
-}
+
+def locale() -> str:
+    """Return the Faker locale of the language of the start."""
+    return LOCALES[language()]
+
+
+def notes(status: str) -> tuple[str, ...]:
+    """Return what a note of a made-up invoice says for a status."""
+    return {
+        Invoice.Status.OPEN: (
+            pgettext("stored text", "The customer asks to pay in three instalments."),
+            pgettext("stored text", "Purchase order attached to the invoice."),
+            pgettext("stored text", "Invoice sent to accounts."),
+            pgettext("stored text", "Payment expected on receipt of the invoice."),
+        ),
+        Invoice.Status.PAID: (
+            pgettext("stored text", "Paid by bank transfer."),
+            pgettext("stored text", "Paid by cheque, cashed the same day."),
+            pgettext(
+                "stored text", "Paid in two instalments; the balance has been received."
+            ),
+        ),
+        Invoice.Status.CANCELLED: (
+            pgettext("stored text", "Cancelled at the request of the customer."),
+            cancelled_twice_note(),
+            pgettext(
+                "stored text", "Cancelled: a VAT error meant the invoice was redone."
+            ),
+        ),
+    }[status]
+
 
 # The share of each status among the made-up invoices.
 STATUS_WEIGHTS = OrderedDict(
@@ -59,7 +72,12 @@ STATUS_WEIGHTS = OrderedDict(
 
 
 def typographic(text: str) -> str:
-    """Return the text with the French apostrophe U+2019 in place of ``'``."""
+    """Return the text with the French apostrophe U+2019 in place of ``'``.
+
+    An English text keeps the straight one, as in O'Brien.
+    """
+    if language() == "en":
+        return text
     return text.replace("'", "\u2019")
 
 
@@ -74,8 +92,8 @@ class UserFactory(factory.django.DjangoModelFactory):
         model = settings.AUTH_USER_MODEL
 
     class Params:
-        first = factory.Faker("first_name", locale=LOCALE)
-        last = factory.Faker("last_name", locale=LOCALE)
+        first = factory.Faker("first_name")
+        last = factory.Faker("last_name")
 
     first_name = factory.LazyAttribute(lambda user: typographic(user.first))
     last_name = factory.LazyAttribute(lambda user: typographic(user.last))
@@ -95,11 +113,11 @@ class CustomerFactory(factory.django.DjangoModelFactory):
         model = Customer
 
     class Params:
-        company = factory.Faker("company", locale=LOCALE)
+        company = factory.Faker("company")
 
     name = factory.LazyAttribute(lambda customer: typographic(customer.company))
     billing_email = factory.LazyAttribute(
-        lambda customer: f"compta@{slugify(customer.company)}.example"
+        lambda customer: f"contact@{slugify(customer.company)}.example"
     )
 
 
@@ -142,7 +160,7 @@ class InvoiceFactory(factory.django.DjangoModelFactory):
     )
     notes = factory.LazyAttribute(
         lambda invoice: (
-            NOTES[invoice.status][invoice.note_choice % len(NOTES[invoice.status])]
+            notes(invoice.status)[invoice.note_choice % len(notes(invoice.status))]
             if invoice.has_note
             else ""
         )

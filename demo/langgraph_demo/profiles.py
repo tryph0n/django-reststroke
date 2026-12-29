@@ -1,9 +1,13 @@
 """What makes each demo agent: its name, its key, its requester and its request."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
+from demo_language import pgettext
+from scripted_agent.script import requester_message
+
 SUPPORT = "assistant-support"
-RELANCES = "assistant-relances"
+REMINDERS = "assistant-reminders"
 
 
 @dataclass(frozen=True)
@@ -17,7 +21,19 @@ class Profile:
     name: str
     key: str
     requester: str
-    request: str
+    ask: Callable[[], str]
+
+    @property
+    def request(self) -> str:
+        """The request of the agent, in the language of the start."""
+        return self.ask()
+
+
+def reminders_request() -> str:
+    """Return what the requester asks of the agent that sends reminders."""
+    return pgettext(
+        "stored text", "List the late invoices and send a reminder for each one."
+    )
 
 
 PROFILES = {
@@ -26,17 +42,16 @@ PROFILES = {
         Profile(
             SUPPORT,
             "demo-agent-key-not-a-secret",
-            "alice@entreprise.example",
-            "Le client se plaint d’une livraison en retard sur la facture "
-            "F-2026-001 : propose un avoir.",
+            "alice@acme.example",
+            requester_message,
         ),
         # Bob is in the groups support (the right to make calls to each tool)
         # and billing_managers (he sees each invoice).
         Profile(
-            RELANCES,
+            REMINDERS,
             "demo-second-agent-key-not-a-secret",
-            "bob@entreprise.example",
-            "Liste les factures en retard et envoie une relance pour chacune.",
+            "bob@acme.example",
+            reminders_request,
         ),
     )
 }

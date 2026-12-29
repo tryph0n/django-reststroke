@@ -11,14 +11,14 @@ printf "%s\n" "${*//$'\n'/ }" >> "$FAKE_DIR/log"
 case "$*" in
   "compose ps -q tools") echo tools-id ;;
   "compose ps -q agent") echo agent-id ;;
-  "compose ps -q agent-relances") [ -e "$FAKE_DIR/relances_down" ] || echo relances-id ;;
+  "compose ps -q agent-reminders") [ -e "$FAKE_DIR/reminders_down" ] || echo reminders-id ;;
   "compose ps -q egress-proxy") echo proxy-id ;;
   "compose ps -q keycloak") echo keycloak-id ;;
   "compose ps -q gate-relay") echo gate-relay-id ;;
   inspect*IPAddress*keycloak-id) echo "10.0.1.5 " ;;
   inspect*IPAddress*gate-relay-id) echo "10.0.2.5 " ;;
   "compose config --services")
-    printf 'tools\\nagent\\nagent-relances\\nweb\\n'
+    printf 'tools\\nagent\\nagent-reminders\\nweb\\n'
     if [ -e "$FAKE_DIR/signin" ]; then printf 'keycloak\\ngate-relay\\n'; fi
     if [ -e "$FAKE_DIR/real" ]; then echo egress-proxy; fi
     ;;
@@ -43,7 +43,7 @@ case "$*" in
     echo "10.0.0.5 "
     ;;
   inspect*agent-id) cat "$FAKE_DIR/agent_networks" ;;
-  inspect*relances-id) cat "$FAKE_DIR/relances_networks" ;;
+  inspect*reminders-id) cat "$FAKE_DIR/reminders_networks" ;;
 esac
 """
 
@@ -55,15 +55,15 @@ case "$2" in
 esac
 """
 
-PROXY_NETWORKS = "agent-egress\nrelances-egress\nd_egress-out\n"
+PROXY_NETWORKS = "agent-egress\nreminders-egress\nd_egress-out\n"
 
 
 def run_check(
     tmp_path,
     *,
     agent,
-    relances,
-    relances_down=False,
+    reminders,
+    reminders_down=False,
     real=False,
     targets="api.anthropic.com:443\n",
     proxy_networks=PROXY_NETWORKS,
@@ -80,9 +80,9 @@ def run_check(
     docker.write_text(FAKE_DOCKER)
     docker.chmod(0o755)
     (fake / "agent_networks").write_text(agent)
-    (fake / "relances_networks").write_text(relances)
-    if relances_down:
-        (fake / "relances_down").touch()
+    (fake / "reminders_networks").write_text(reminders)
+    if reminders_down:
+        (fake / "reminders_down").touch()
     (fake / "targets").write_text(targets)
     (fake / "proxy_networks").write_text(proxy_networks)
     if egress_fails:
@@ -118,21 +118,24 @@ def test_the_script_stops_when_a_service_of_the_network_comparison_is_not_runnin
     tmp_path,
 ):
     result, runs = run_check(
-        tmp_path, agent="demo_agent\n", relances="demo_relances\n", relances_down=True
+        tmp_path,
+        agent="demo_agent\n",
+        reminders="demo_reminders\n",
+        reminders_down=True,
     )
 
     assert result.returncode == 1
-    assert "The agent-relances service is not running" in result.stderr
+    assert "The agent-reminders service is not running" in result.stderr
     assert "ok the agents share no network" not in result.stdout
     assert not [run for run in runs if " web " in run or " gate " in run]
 
 
 @pytest.mark.parametrize(
-    ("relances", "returncode", "line"),
+    ("reminders", "returncode", "line"),
     [
-        ("demo_relances\n", 0, "ok the agents share no network"),
+        ("demo_reminders\n", 0, "ok the agents share no network"),
         (
-            "demo_relances\ndemo_agent\n",
+            "demo_reminders\ndemo_agent\n",
             1,
             "FAIL the agents share a network: demo_agent",
         ),
@@ -140,9 +143,9 @@ def test_the_script_stops_when_a_service_of_the_network_comparison_is_not_runnin
     ids=["apart", "shared"],
 )
 def test_the_script_compares_the_networks_of_the_two_agents(
-    tmp_path, relances, returncode, line
+    tmp_path, reminders, returncode, line
 ):
-    result, _ = run_check(tmp_path, agent="demo_agent\n", relances=relances)
+    result, _ = run_check(tmp_path, agent="demo_agent\n", reminders=reminders)
 
     assert result.returncode == returncode
     assert line in result.stdout
@@ -152,7 +155,7 @@ def test_the_real_override_checks_the_proxy_and_each_route_to_the_provider(tmp_p
     result, runs = run_check(
         tmp_path,
         agent="agent-egress\n",
-        relances="relances-egress\n",
+        reminders="reminders-egress\n",
         real=True,
         targets="api.anthropic.com:443\napi.example.org:8443\n",
     )
@@ -183,7 +186,7 @@ def test_an_agent_on_the_outside_network_of_the_proxy_fails_the_check(tmp_path):
     result, _ = run_check(
         tmp_path,
         agent="agent-egress\nd_egress-out\n",
-        relances="relances-egress\n",
+        reminders="reminders-egress\n",
         real=True,
     )
 
@@ -199,7 +202,7 @@ def test_an_agent_on_the_outside_network_of_the_proxy_fails_the_check(tmp_path):
             "FAIL the allow list of the proxy lacks api.anthropic.com:443",
         ),
         (
-            {"proxy_networks": "agent-egress\nrelances-egress\n"},
+            {"proxy_networks": "agent-egress\nreminders-egress\n"},
             "FAIL the proxy is on no egress-out network",
         ),
         ({"egress_fails": True}, None),
@@ -212,7 +215,7 @@ def test_the_real_override_fails_on_a_removed_entry_a_missing_network_or_a_faile
     result, _ = run_check(
         tmp_path,
         agent="agent-egress\n",
-        relances="relances-egress\n",
+        reminders="reminders-egress\n",
         real=True,
         **options,
     )
@@ -224,13 +227,13 @@ def test_the_real_override_fails_on_a_removed_entry_a_missing_network_or_a_faile
 
 def test_the_real_override_lets_only_the_agents_read_the_key_of_the_provider(tmp_path):
     result, runs = run_check(
-        tmp_path, agent="agent-egress\n", relances="relances-egress\n", real=True
+        tmp_path, agent="agent-egress\n", reminders="reminders-egress\n", real=True
     )
 
     key = "/run/secrets/anthropic_key"
     readers = {
         service
-        for service in ("agent", "agent-relances")
+        for service in ("agent", "agent-reminders")
         if any(
             f"exec -T {service} python" in run and f"--file {key}" in run
             for run in runs
@@ -245,12 +248,12 @@ def test_the_real_override_lets_only_the_agents_read_the_key_of_the_provider(tmp
         )
     }
     assert result.returncode == 0
-    assert readers == {"agent", "agent-relances"}
+    assert readers == {"agent", "agent-reminders"}
     assert blind == {"web", "scheduler", "gate", "tools", "egress-proxy"}
 
 
 def test_the_plain_demo_expects_no_agent_to_read_the_key_of_the_provider(tmp_path):
-    _, runs = run_check(tmp_path, agent="agent\n", relances="relances\n")
+    _, runs = run_check(tmp_path, agent="agent\n", reminders="reminders\n")
 
     assert not any("--file /run/secrets/anthropic_key" in run for run in runs)
 
@@ -271,7 +274,7 @@ def test_the_inspector_is_checked_for_the_gate_and_for_none_of_the_others(
     tmp_path, signin, no_reach
 ):
     result, runs = run_check(
-        tmp_path, agent="agent\n", relances="relances\n", signin=signin
+        tmp_path, agent="agent\n", reminders="reminders\n", signin=signin
     )
 
     inspector_run = next(run for run in runs if " exec -T inspector node" in run)
@@ -293,7 +296,7 @@ def test_the_relay_of_the_inspector_is_checked_for_the_inspector_and_for_none_of
     tmp_path, signin, no_reach
 ):
     result, runs = run_check(
-        tmp_path, agent="agent\n", relances="relances\n", signin=signin
+        tmp_path, agent="agent\n", reminders="reminders\n", signin=signin
     )
 
     relay_runs = {
@@ -323,7 +326,7 @@ def test_the_relay_of_the_inspector_is_checked_for_the_inspector_and_for_none_of
 def test_a_failed_or_impossible_check_of_the_inspector_or_its_relay_fails_the_script(
     tmp_path, options, line
 ):
-    result, _ = run_check(tmp_path, agent="agent\n", relances="relances\n", **options)
+    result, _ = run_check(tmp_path, agent="agent\n", reminders="reminders\n", **options)
 
     assert result.returncode == 1
     if line:

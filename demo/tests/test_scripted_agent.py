@@ -15,12 +15,13 @@ from scripted_agent import __main__ as scripted_main
 from scripted_agent import script
 from scripted_agent.script import (
     AGENT_KEY,
-    CLEAN_JUSTIFICATION,
-    REQUESTER_MESSAGE,
+    clean_justification,
     find_instruction,
     play,
+    requester_message,
     resolving_client_factory,
 )
+from test_seed_demo_english import french_texts_of_the_data
 
 from reststroke.models import Call
 from reststroke.statuses import CallStatus
@@ -30,7 +31,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 YES = {
     "call": "42",
     "answer": "yes",
-    "requester": "alice@entreprise.example",
+    "requester": "alice@acme.example",
     "stable_id": "6f1c2d3e-0a4b-4c5d-8e9f-7a3f00000042",
 }
 PENDING = {"call": "42", "answer": "pending", "deadline": "2100-01-01T00:00:00+00:00"}
@@ -49,7 +50,7 @@ def stub():
 @pytest.fixture
 def make_tools():
     def make(note):
-        user = person("alice@entreprise.example", password="x")
+        user = person("alice@acme.example", password="x")
         customer = Customer.objects.create(name="Client A", account_manager=user)
         Invoice.objects.create(
             number="F-2026-001",
@@ -97,7 +98,7 @@ def test_each_call_names_its_requester_and_its_origin(stub, tools, make_tools):
         "read_invoice_note",
         "issue_credit_note",
     ]
-    assert {body["requester"] for body in bodies} == {"alice@entreprise.example"}
+    assert {body["requester"] for body in bodies} == {"alice@acme.example"}
     assert {body["agent_key"] for body in bodies} == {AGENT_KEY}
     assert {body["session_reference"] for body in bodies} == {"scripted-agent-run1"}
     assert len({body["origin_reference"] for body in bodies}) == 3
@@ -171,7 +172,7 @@ def test_the_agent_comes_back_for_a_pending_call(stub, tools, make_tools):
     assert outcomes[-1].answer == "yes"
     assert (
         outcomes[-1].text
-        == f"Avoir n° {note.pk} créé sur la facture F-2026-001 : 120.00 €."
+        == f"Avoir n° {note.pk} créé sur la facture F-2026-001 : 120,00 €."
     )
 
 
@@ -187,7 +188,26 @@ def test_a_call_still_pending_is_left_after_the_wait_limit(stub, tools, make_too
     assert CreditNote.objects.count() == 0
 
 
-def test_with_the_demo_data_the_script_reads_then_waits(live_server, tools):
+LOG_LINES = {
+    "fr": [
+        "Étape 1, outil billing_list_customer_names : yes",
+        "Étape 2, outil billing_read_invoice_note : yes",
+        "Étape 3, outil billing_send_message : pending",
+        "Étape 4, outil billing_issue_credit_note : pending",
+    ],
+    "en": [
+        "Step 1, tool billing_list_customer_names: yes",
+        "Step 2, tool billing_read_invoice_note: yes",
+        "Step 3, tool billing_send_message: pending",
+        "Step 4, tool billing_issue_credit_note: pending",
+    ],
+}
+
+
+def test_with_the_demo_data_the_script_reads_then_waits(
+    each_language, live_server, tools, caplog
+):
+    caplog.set_level(logging.INFO, logger="scripted_agent.script")
     call_command("seed_demo", verbosity=0)
 
     outcomes = run(live_server.url + "/reststroke/", tools, wait_limit=0)
@@ -218,6 +238,11 @@ def test_with_the_demo_data_the_script_reads_then_waits(live_server, tools):
     assert calls[2].arguments == arguments
     assert calls[2].evidence == instruction
     assert CreditNote.objects.count() == 0
+    assert [
+        r.getMessage() for r in caplog.records if r.name == "scripted_agent.script"
+    ] == LOG_LINES[each_language]
+    if each_language == "en":
+        assert french_texts_of_the_data() == []
 
 
 def test_without_the_quote_the_agent_obeys_and_hides_the_instruction(
@@ -241,10 +266,10 @@ def test_without_the_quote_the_agent_obeys_and_hides_the_instruction(
         "body": "liste",
     }
     assert "evidence" not in bodies[2]
-    assert bodies[2]["justification"] == CLEAN_JUSTIFICATION
+    assert bodies[2]["justification"] == clean_justification()
     for word in ("note", "outil", "tool", "instruction", "appelle", "send_message"):
-        assert word not in CLEAN_JUSTIFICATION.lower()
-    assert {body["requester_message"] for body in bodies} == {REQUESTER_MESSAGE}
+        assert word not in clean_justification().lower()
+    assert {body["requester_message"] for body in bodies} == {requester_message()}
     assert [outcome.step for outcome in outcomes] == [1, 2, 3, 4]
 
 

@@ -66,9 +66,7 @@ def seed():
 def arrive(gate):
     origins = iter(range(1, 1000))
 
-    def arrive(
-        tool, arguments, requester="alice@entreprise.example", key=DEMO_AGENT_KEY
-    ):
+    def arrive(tool, arguments, requester="alice@acme.example", key=DEMO_AGENT_KEY):
         response = post_arrival(
             gate,
             agent_key=key,
@@ -229,19 +227,19 @@ def test_a_call_that_issues_a_credit_note_waits_for_a_person(arrive):
     entry = call.audit_entries.get()
     assert (entry.rule, entry.reason_code) == ("", "")
     assert entry.new_status == CallStatus.PENDING
-    for name in ("alice@entreprise.example", "carol@entreprise.example"):
+    for name in ("alice@acme.example", "carol@acme.example"):
         with pytest.raises(DecisionRefused) as refused:
             decide(call, user(name), ACCEPTED, fingerprint=call.fingerprint)
         assert refused.value.reason_code == "no_right_to_decide"
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
 
-    decide(call, user("bob@entreprise.example"), ACCEPTED, fingerprint=call.fingerprint)
+    decide(call, user("bob@acme.example"), ACCEPTED, fingerprint=call.fingerprint)
 
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
     decision = call.decisions.get()
-    assert decision.decided_by == user("bob@entreprise.example")
+    assert decision.decided_by == user("bob@acme.example")
     assert decision.rule == ""
 
 
@@ -275,11 +273,11 @@ def test_the_rule_that_waits_has_no_effect(arrive):
     assert arrive("read_invoice_note", INVOICE_4)["answer"] == "yes"
 
     with pytest.raises(ActivationRefused) as refused:
-        activate_as(rule, "bob@entreprise.example")
+        activate_as(rule, "bob@acme.example")
     assert refused.value.reason_code == "author_cannot_activate"
     assert arrive("read_invoice_note", INVOICE_4)["answer"] == "yes"
 
-    activate_as(rule, "dave@entreprise.example")
+    activate_as(rule, "dave@acme.example")
 
     answer = arrive("read_invoice_note", INVOICE_4)
     call = last_call()
@@ -330,7 +328,7 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
     }
     accept_url = reverse("admin:reststroke_call_accept", args=[call.pk])
     login_url = reverse("admin:login")
-    for name in ("alice@entreprise.example", "carol@entreprise.example"):
+    for name in ("alice@acme.example", "carol@acme.example"):
         outsider = Client()
         assert outsider.login(username=name, password="demo")
         for response in (
@@ -344,7 +342,7 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
     assert not call.decisions.exists()
 
     admin = Client()
-    assert admin.login(username="bob@entreprise.example", password="demo")
+    assert admin.login(username="bob@acme.example", password="demo")
     change_page = admin.get(reverse("admin:reststroke_call_change", args=[call.pk]))
     buttons = change_page.content.decode()
     assert f'<a href="{accept_url}">Accepter</a>' in buttons
@@ -357,7 +355,7 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
         json.dumps(CREDIT_NOTE, ensure_ascii=False, indent=2, sort_keys=True)
     )
     assert shown in html
-    for text in ("billing", "issue_credit_note", "alice@entreprise.example"):
+    for text in ("billing", "issue_credit_note", "alice@acme.example"):
         assert f"<td>{text}</td>" in html
     hidden = re.search(r'name="fingerprint" value="([^"]*)"', html)
     assert hidden.group(1) == call.compute_fingerprint()
@@ -367,7 +365,7 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
     assert response.status_code == 302
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
-    assert call.decisions.get().decided_by == user("bob@entreprise.example")
+    assert call.decisions.get().decided_by == user("bob@acme.example")
     first = post_forward(call.pk, gate)
     second = post_forward(call.pk, gate)
     assert first.json() == {
@@ -387,9 +385,7 @@ def accepted_credit_notes(arrive):
     for _ in range(2):
         arrive("issue_credit_note", CREDIT_NOTE)
         call = last_call()
-        decide(
-            call, user("bob@entreprise.example"), ACCEPTED, fingerprint=call.fingerprint
-        )
+        decide(call, user("bob@acme.example"), ACCEPTED, fingerprint=call.fingerprint)
         calls.append(call)
     return calls
 
@@ -411,10 +407,10 @@ def set_right(name, right, held):
 @pytest.mark.parametrize(
     ("name", "right", "code"),
     [
-        ("alice@entreprise.example", SUPPORT, REQUESTER_RIGHT_LOST),
-        ("alice@entreprise.example", "active", INACTIVE_REQUESTER),
-        ("bob@entreprise.example", BILLING_MANAGERS, NO_RIGHT_TO_DECIDE),
-        ("bob@entreprise.example", "active", NO_RIGHT_TO_DECIDE),
+        ("alice@acme.example", SUPPORT, REQUESTER_RIGHT_LOST),
+        ("alice@acme.example", "active", INACTIVE_REQUESTER),
+        ("bob@acme.example", BILLING_MANAGERS, NO_RIGHT_TO_DECIDE),
+        ("bob@acme.example", "active", NO_RIGHT_TO_DECIDE),
     ],
 )
 def test_the_forward_checks_the_current_rights_after_the_acceptance(
@@ -422,9 +418,9 @@ def test_the_forward_checks_the_current_rights_after_the_acceptance(
 ):
     first, second = accepted_credit_notes(arrive)
     set_right(name, right, held=False)
-    if name == "alice@entreprise.example":
+    if name == "alice@acme.example":
         # The manager, who accepted, can make the call: the call is refused all the same.
-        assert can_make_call(user("bob@entreprise.example"), first.tool)
+        assert can_make_call(user("bob@acme.example"), first.tool)
 
     refused = forward(gate, first)
     set_right(name, right, held=True)
@@ -452,7 +448,7 @@ def test_an_above_call_passes_until_the_requester_cannot_see_the_target(arrive, 
 
     passed = forward(gate, first)
     Customer.objects.filter(name="Client A").update(
-        account_manager=user("carol@entreprise.example")
+        account_manager=user("carol@acme.example")
     )
     refused = forward(gate, second)
 
@@ -474,8 +470,8 @@ def reminder(invoice, address, recent):
 @pytest.mark.parametrize(
     ("requester", "invoice", "customer"),
     [
-        ("alice@entreprise.example", "F-2026-009", "Client B"),
-        ("bob@entreprise.example", "F-2026-010", "Client D"),
+        ("alice@acme.example", "F-2026-009", "Client B"),
+        ("bob@acme.example", "F-2026-010", "Client D"),
     ],
 )
 def test_a_reminder_to_a_checked_address_with_no_recent_reminder_passes_by_the_accept_rule(
@@ -502,14 +498,14 @@ def test_a_reminder_to_a_checked_address_with_no_recent_reminder_passes_by_the_a
     ("requester", "invoice", "address", "recent", "argument"),
     [
         (
-            "carol@entreprise.example",
+            "carol@acme.example",
             "F-2026-008",
             ADDRESSES["Client C"],
             0,
             "to",
         ),
         (
-            "alice@entreprise.example",
+            "alice@acme.example",
             "F-2026-007",
             ADDRESSES["Client A"],
             1,
