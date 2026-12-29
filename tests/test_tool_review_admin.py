@@ -71,6 +71,20 @@ def test_a_writer_sees_the_whole_definition_reviews_it_and_the_audit_records_it(
     assert record.seen == tool.definition_view()
 
 
+@pytest.mark.parametrize("marked", [True, False], ids=["marked", "not-marked"])
+def test_the_page_says_what_the_mark_sends_data_out_allows_after_the_review(
+    client, writer, tool, marked
+):
+    tool.sends_data_out = marked
+    tool.save()
+    client.force_login(writer)
+
+    html = client.get(_url(tool)).content.decode()
+
+    assert ("Cet outil est marqué" in html) is marked
+    assert ("Cet outil n’est pas marqué" in html) is not marked
+
+
 def test_the_page_shows_what_changed_since_the_last_review(client, writer, tool):
     assert changes_since_review(tool) is None
     review_tool(tool, writer, tool.definition_fingerprint())

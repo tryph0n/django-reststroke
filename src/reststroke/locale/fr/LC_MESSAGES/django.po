@@ -1738,6 +1738,18 @@ msgstr ""
 "revue, aucune règle « accepter » ne s’applique tant qu’une personne n’a pas "
 "retiré la marque."
 
+msgid ""
+"This tool is not marked as sending data out: after the review, an \"accept\" "
+"rule can pass its calls with no person, unless a call needs more than one "
+"approval. If the definition shows that the tool can send data out, set the "
+"mark before you mark the tool reviewed."
+msgstr ""
+"Cet outil n’est pas marqué « envoie des données vers l’extérieur » : après "
+"la revue, une règle « accepter » peut laisser passer ses appels sans "
+"personne, sauf si un appel demande plus d’une approbation. Si la définition "
+"montre que l’outil peut envoyer des données vers l’extérieur, posez la "
+"marque avant de marquer l’outil comme revu."
+
 msgid "Back to the tool"
 msgstr "Retour à l’outil"
 
