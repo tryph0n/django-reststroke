@@ -136,7 +136,7 @@ The nonce is for the admin: from Django 6.1, the admin puts it on its own script
 
 ### The dark theme of the inbox pages
 
-An inbox page that loads `reststroke/pages.css` follows the system of the reader: it is dark when the system is dark. The decision page of a call in the inbox loads it; the other pages still load `reststroke/reststroke.css`. To keep the light theme, set one property in a style sheet of your project, which the block `extra_head` of `reststroke/base.html` adds:
+An inbox page that loads `reststroke/pages.css` follows the system of the reader: it is dark when the system is dark. The list of the calls to decide and the decision page of a call load it; the other inbox pages still load `reststroke/reststroke.css`. To keep the light theme, set one property in a style sheet of your project, which the block `extra_head` of `reststroke/base.html` adds:
 
 ```css
 .reststroke-inbox {
@@ -162,7 +162,7 @@ If your web server limits the rate of requests, let the requests of the open dec
 
 An open decision page asks the state of its call every 2 s while it is visible, until the call has a final status. A call that another person accepted is not final before the gate forwards it, so its page still asks ([ADR-008](../adr/008-decision-page-refresh.md)). A page in a hidden tab asks nothing, and asks again each time the person comes back to it.
 
-A decision that is no longer possible is turned off, the buttons do not move, and the reason that the person typed stays. The time left stays as it was when the page loaded. The admin pages that accept and refuse a call do the same. On the page that refuses, the button keeps the reason too. That page says nothing when only the deadline passes, because the refusal is still possible. On the page that accepts, "See the call as it is now" links to the page of the call, which has no reason field.
+A decision that is no longer possible is turned off, the buttons do not move, and the reason that the person typed stays. The time left stays as it was when the page loaded. The admin pages that accept and refuse a call do the same. On the page that refuses, the button keeps the reason too. On the page that accepts, "See the call as it is now" links to the page of the call, which has no reason field.
 
 The request only reads the database. With the Django setting `SESSION_SAVE_EVERY_REQUEST` on (it is off by default), Django itself saves the session at each request. An open page then writes the session every 2 s, and the session of its person does not end by inactivity.
 

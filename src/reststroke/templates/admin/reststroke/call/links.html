@@ -1,0 +1,10 @@
+{% load i18n %}
+{# The links from the page of a call that waits to its two decision pages. #}
+{% if reader_accepted %}
+<p><a href="{{ refuse_url }}">{% translate "Change your mind and refuse" %}</a></p>
+{% else %}
+<div class="reststroke-two">
+  <div><a class="reststroke-button" href="{{ refuse_url }}">{% translate "Refuse" %}</a></div>
+  {% if not accept_blocked %}<div><a class="reststroke-button" href="{{ accept_url }}">{% translate "Accept" %}</a></div>{% endif %}
+</div>
+{% endif %}

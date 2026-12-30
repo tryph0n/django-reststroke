@@ -207,7 +207,6 @@ def test_the_decision_page_shows_the_sentence_and_the_main_argument_first(tool, 
     assert "Searches\\u202e the docs." in html
     assert RLO not in html
     assert html.index("main-value") < html.index("first-value")
-    assert html.count("Argument principal") == (name == "admin")
     assert "Aucune phrase ne dit ce que fait cet outil" not in html
 
 

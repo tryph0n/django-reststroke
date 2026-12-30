@@ -53,21 +53,22 @@ Each selector of a sheet starts with one of two scopes. Only `@font-face`, `@key
 
 Each class that a sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
 
-- Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumbs`, `reststroke-breadcrumb`.
-- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-alert`, `reststroke-notice`, `reststroke-message`, `reststroke-field-error`, `reststroke-refresh`.
-- Buttons and tags: `reststroke-button`, `reststroke-button-quiet`, `reststroke-tag`.
-- Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-earlier-calls`, `reststroke-earlier-refusals`, `reststroke-sr-only` (a text for a screen reader only).
-- The decision page: `reststroke-decision`, `reststroke-sections`, `reststroke-panel`, `reststroke-facts`, `reststroke-agent-info`, `reststroke-agent-text`, `reststroke-request`, `reststroke-request-label`, `reststroke-arguments`, `reststroke-compare`, `reststroke-compare-side`, `reststroke-reason`, `reststroke-wrap`.
+- Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumb`.
+- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-alert`, `reststroke-field-error`.
+- Buttons: `reststroke-button`, `reststroke-button-quiet`.
+- Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-request`, `reststroke-request-label`.
+- Blocks: `reststroke-panel` (a framed form), `reststroke-wrap` (a text that keeps its line feeds, on the admin pages of the tool review).
 - Only in `reststroke/pages.css`:
   - `reststroke-page`: the block that holds the markup of reststroke in an admin page. Around it, the titles, links and buttons are those of the admin.
-  - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`.
+  - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`, `reststroke-sr-only` (a text for a screen reader only).
+  - The notice of a change: `reststroke-notice`, `reststroke-refresh`, `reststroke-changed`.
   - The list of the calls to decide: `reststroke-with-rail`, `reststroke-rail` (the filter by kind of work), `reststroke-body`, `reststroke-start` (the way to the most urgent call), `reststroke-list` (the table), `reststroke-sentence` (what a call does), `reststroke-value`, `reststroke-key`, `reststroke-mark`, `reststroke-waits` (the approvals of a call that needs more than one), `reststroke-soon` (a deadline that is near or passed), `reststroke-over` (the page when no call is left).
-  - Above and under a call: `reststroke-line`, `reststroke-up`, `reststroke-stage`, `reststroke-done`, `reststroke-deadline`, `reststroke-next`, `reststroke-more`, `reststroke-fold`, `reststroke-tip`, `reststroke-to-ask`, `reststroke-who-does`, `reststroke-definition`.
+  - Above and under a call: `reststroke-breadcrumbs` (in the admin), `reststroke-line`, `reststroke-up`, `reststroke-stage`, `reststroke-done`, `reststroke-deadline`, `reststroke-next`, `reststroke-more`, `reststroke-fold`, `reststroke-tip`, `reststroke-to-ask`, `reststroke-who-does`, `reststroke-definition`.
   - The sheet of a call and its parts: `reststroke-slip`, `reststroke-way`, `reststroke-tall`, `reststroke-effect`, `reststroke-tool`, `reststroke-marks`, `reststroke-heard`, `reststroke-goes`, `reststroke-you`, `reststroke-not-mine`.
-  - The steps of a call: `reststroke-step`, `reststroke-after`, `reststroke-ring`, `reststroke-sign`, `reststroke-full`, `reststroke-what`, `reststroke-pin`, `reststroke-is-now`, `reststroke-is-on`, `reststroke-is-stop`, `reststroke-is-next`, `reststroke-is-never`, `reststroke-broken`, `reststroke-again`.
+  - The steps of a call: `reststroke-step`, `reststroke-after`, `reststroke-ring`, `reststroke-sign`, `reststroke-full`, `reststroke-what`, `reststroke-pin`, `reststroke-is-now`, `reststroke-is-on`, `reststroke-is-stop`, `reststroke-is-next`, `reststroke-is-never`, `reststroke-broken`, `reststroke-again`, `reststroke-reason`.
   - The words that come through the agent: `reststroke-agent`, `reststroke-copy`, `reststroke-bubble`, `reststroke-because`, `reststroke-from`, `reststroke-words`, `reststroke-why-text`, `reststroke-proof`, `reststroke-proven`, `reststroke-gone`, `reststroke-strong`, `reststroke-aside`.
   - What goes out: `reststroke-main`, `reststroke-wide`, `reststroke-args`, `reststroke-leaving`, `reststroke-long`, `reststroke-end`, `reststroke-plain` (a main argument that is too long for the large type), `reststroke-escape` (a hidden character shown as its code), `reststroke-check`, `reststroke-trail`, `reststroke-here`.
-  - The decision: `reststroke-approvals`, `reststroke-blocked`, `reststroke-two`, `reststroke-guarded` (the buttons do not answer at once), `reststroke-go`, `reststroke-why`, `reststroke-under`, `reststroke-late`, `reststroke-reasons`, `reststroke-place`, `reststroke-pick` (the buttons of the reasons), `reststroke-chosen`, `reststroke-always`, `reststroke-changed`, `reststroke-recall` (the reminder before the decision on a narrow screen), `reststroke-asked`.
+  - The decision: `reststroke-approvals`, `reststroke-blocked`, `reststroke-two`, `reststroke-guarded` (the buttons do not answer at once), `reststroke-go`, `reststroke-why`, `reststroke-under`, `reststroke-late`, `reststroke-reasons`, `reststroke-place`, `reststroke-pick` (the buttons of the reasons), `reststroke-chosen`, `reststroke-always`, `reststroke-recall` (the reminder before the decision on a narrow screen), `reststroke-asked`.
 - A class built from a value (one pattern each):
   - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
   - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).
@@ -82,7 +83,6 @@ Set on `reststroke-inbox`. In `reststroke/reststroke.css`:
 - Lines: `--reststroke-rule`, `--reststroke-dotted`, `--reststroke-field-rule`.
 - Links and focus: `--reststroke-link`, `--reststroke-link-hover`, `--reststroke-focus`, `--reststroke-hover`, `--reststroke-selection`.
 - Colours of a state: `--reststroke-red-border`, `--reststroke-red-text`, `--reststroke-red-bg`, `--reststroke-green-border`, `--reststroke-green-text`, `--reststroke-green-bg`, `--reststroke-ocre-border`, `--reststroke-ocre-text`, `--reststroke-ocre-bg`.
-- Hatching: `--reststroke-hatch-dark`, `--reststroke-hatch-light`.
 - Fonts: `--reststroke-sans`, `--reststroke-serif`, `--reststroke-mono`.
 - Widths: `--reststroke-page-width`, `--reststroke-text-width`, `--reststroke-narrow-width`.
 

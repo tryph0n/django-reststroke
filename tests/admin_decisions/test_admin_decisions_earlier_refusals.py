@@ -89,11 +89,11 @@ def test_a_new_call_shows_the_earlier_refusal_with_the_reason_that_the_agent_got
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert "Refus précédents de cet outil dans cette session" in page
-    assert f"<td>{SHOWN[kind]}</td>" in page
+    assert f"<dd>{SHOWN[kind]}</dd>" in page
     moment = formats.date_format(
         timezone.localtime(refusal_time(refused)), "DATETIME_FORMAT"
     )
-    assert f"<td>{moment}</td>" in page
+    assert f"<dt>{moment}</dt>" in page
 
 
 def test_an_earlier_refusal_with_no_audit_entry_left_is_not_listed(known, decider):
@@ -119,7 +119,7 @@ def test_the_details_of_a_person_that_equal_a_code_show_as_typed(known, decider)
 
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
-    assert "<td>Autre<br>inactive_requester</td>" in page
+    assert "<dd>Autre<br>inactive_requester</dd>" in page
 
 
 def test_the_details_of_a_person_show_their_hidden_characters(known, decider):
@@ -135,7 +135,7 @@ def test_the_details_of_a_person_show_their_hidden_characters(known, decider):
 
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
-    assert "<td>Autre<br>a\\u202eb\\u0001c</td>" in page
+    assert "<dd>Autre<br>a\\u202eb\\u0001c</dd>" in page
     assert not {"\u202e", "\x01"} & set(page)
 
 
@@ -246,8 +246,8 @@ def test_a_staff_reader_with_view_call_sees_the_refusal_of_a_call_whose_tool_was
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert "Refus précédents de cet outil dans cette session" in page
-    assert f"<td>{SHOWN['person']}</td>" in page
+    assert f"<dd>{SHOWN['person']}</dd>" in page
     moment = formats.date_format(
         timezone.localtime(refusal_time(refused)), "DATETIME_FORMAT"
     )
-    assert f"<td>{moment}</td>" in page
+    assert f"<dt>{moment}</dt>" in page

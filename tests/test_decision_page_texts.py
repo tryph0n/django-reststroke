@@ -16,12 +16,10 @@ from reststroke.models import Agent, AgentToolRight, Call, Decision, Tool
 
 pytestmark = pytest.mark.django_db
 
-SENDS_OUT = "Marqué «\u00a0peut envoyer des données à l’extérieur\u00a0»"
-SENDS_OUT_SENTENCE = "Cet outil peut envoyer des données hors de votre organisation."
 SENDS_OUT_MARK = "Peut envoyer des données à l’extérieur"
 OUTSIDE_LIST = "Hors de la liste d’outils de l’agent"
 ABOVE = "Au-delà des droits du demandeur"
-ACCEPT_HELP = "Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation."
+ACCEPT_HELP = "Définitif."
 DEADLINE_SENTENCE = "Si l’appel n’est pas accepté avant le"
 MINE_SENTENCE = "Si vous n’avez pas demandé l’un de ces appels"
 
@@ -66,7 +64,7 @@ PAGES = ["inbox", "admin refuse", "admin accept"]
 
 @pytest.mark.parametrize("name", PAGES)
 @pytest.mark.parametrize("marked", [True, False], ids=["marked", "not-marked"])
-def test_the_alert_sends_data_out_has_its_sentence_only_with_the_mark(
+def test_the_page_of_a_call_says_that_data_may_go_out_only_with_the_mark(
     known, tool, decider, admin_reader, name, marked
 ):
     Tool.objects.filter(pk=tool.pk).update(sends_data_out=marked)
@@ -74,12 +72,7 @@ def test_the_alert_sends_data_out_has_its_sentence_only_with_the_mark(
 
     page = decision_page(name, call, reader_of(name, decider, admin_reader))
 
-    if name == "inbox":
-        assert (f"<li>{SENDS_OUT_MARK}</li>" in page) is marked
-        assert SENDS_OUT_SENTENCE not in page
-    else:
-        assert (SENDS_OUT in page) is marked
-        assert (SENDS_OUT_SENTENCE in page) is marked
+    assert (f"<li>{SENDS_OUT_MARK}</li>" in page) is marked
 
 
 def test_each_mark_of_the_page_of_a_waiting_call_is_its_short_text_alone(
@@ -98,12 +91,9 @@ def test_each_mark_of_the_page_of_a_waiting_call_is_its_short_text_alone(
     assert re.findall(r"<li>(.*?)</li>", marks) == [SENDS_OUT_MARK, ABOVE, OUTSIDE_LIST]
 
 
-@pytest.mark.parametrize(
-    ("name", "help_text"),
-    [("inbox", "Définitif."), ("admin accept", ACCEPT_HELP)],
-)
+@pytest.mark.parametrize("name", ["inbox", "admin accept"])
 def test_the_accept_button_names_the_help_that_says_the_acceptance_stays(
-    known, decider, admin_reader, name, help_text
+    known, decider, admin_reader, name
 ):
     call = arrive()
 
@@ -111,7 +101,7 @@ def test_the_accept_button_names_the_help_that_says_the_acceptance_stays(
 
     assert 'aria-describedby="reststroke-accept-help"' in page
     assert 'id="reststroke-accept-help"' in page
-    assert help_text in page
+    assert ACCEPT_HELP in page
 
 
 def refused_call(call, decider):
@@ -205,9 +195,9 @@ def test_the_sentence_on_the_deadline_shows_only_while_the_call_waits_for_it(
 @pytest.mark.parametrize(
     ("marked", "above", "labels"),
     [
-        (True, False, [SENDS_OUT]),
+        (True, False, [SENDS_OUT_MARK]),
         (False, True, [ABOVE]),
-        (True, True, [SENDS_OUT, ABOVE]),
+        (True, True, [SENDS_OUT_MARK, ABOVE]),
         (False, False, []),
     ],
     ids=["mark-only", "above-only", "both", "none"],
@@ -222,12 +212,7 @@ def test_a_row_of_the_list_shows_each_mark_as_its_own_mark(
 
     page = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()
 
-    assert page.count('<p class="reststroke-alert">') == len(labels)
-    assert [label in page for label in (SENDS_OUT, ABOVE)] == [
-        label in labels for label in (SENDS_OUT, ABOVE)
-    ]
-    if len(labels) == 2:
-        assert page.index(SENDS_OUT) < page.index(ABOVE)
+    assert re.findall(r'<li class="reststroke-mark">(.*?)</li>', page) == labels
 
 
 def test_calls_in_my_name_says_what_to_do_and_names_the_contact_group(known, tool):
