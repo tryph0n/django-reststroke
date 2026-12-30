@@ -35,11 +35,9 @@ from reststroke.calls.decisions import (
 from reststroke.models import Call, Decision, Rule
 from reststroke.pages.after_decision import (
     GUARDED,
-    already_done,
     call_after,
     done_message,
     guarded_url,
-    rule_of_first_click,
 )
 from reststroke.pages.call_page import call_context
 from reststroke.pages.call_rows import listed_calls
@@ -56,10 +54,12 @@ from reststroke.pages.chosen_kind import (
 from reststroke.pages.decided_today import decided_today
 from reststroke.pages.decision_messages import (
     NO_FINGERPRINT_MESSAGE,
+    already_done,
     click_message,
     fingerprint_was_missing,
     personal_rule_message,
     refused_too_late,
+    rule_of_first_click,
 )
 from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,

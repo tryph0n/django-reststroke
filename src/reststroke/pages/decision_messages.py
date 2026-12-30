@@ -1,9 +1,11 @@
-"""The texts that tell a person why a decision was refused.
+"""The texts that tell a person what a click on a decision did, or why it did nothing.
 
 The decision pages of the admin and of the inbox show the same texts, so they
-live here. ``after_decision`` says what a decision did.
+live here. ``after_decision`` holds what only the inbox does: it opens the next call.
 """
 
+from django.contrib.auth.models import AbstractUser
+from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.decisions import (
@@ -11,13 +13,22 @@ from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
+    approvers_of,
 )
 from reststroke.models import Call, Decision, Rule
+from reststroke.pages.decision_view import (
+    approval_state,
+    approvals_missing,
+    closing_decision,
+)
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
+from reststroke.rules.in_force import requirements_now
+from reststroke.rules.personal import personal_rule_on
+from reststroke.statuses import CallStatus
 from reststroke.utils.codes import DEADLINE_PASSED
 
 DECISION_MESSAGES = {
@@ -80,6 +91,82 @@ def click_message(code: str) -> str:
     text.
     """
     return str(CLICK_MESSAGES.get(code) or DECISION_MESSAGES[code])
+
+
+def already_done(
+    code: str,
+    call: Call,
+    user: AbstractUser,
+    outcome: str,
+    reason_code: str,
+    details: str,
+    fingerprint: str,
+) -> bool:
+    """Return whether a refused click repeats a decision that the same person made.
+
+    A second click on one button sends the form twice. The first one decided, so the
+    second one is no error. It must carry the same outcome, and the same content for
+    an acceptance or the same reason for a refusal: any other click is a new decision,
+    which is not recorded.
+
+    Args:
+        code: The code of the ``DecisionRefused`` that the click got.
+        call: The call, as stored now.
+        user: The person who clicked.
+        outcome: ``ACCEPTED`` or ``REFUSED``.
+        reason_code: The code of the reason that the click sent, "" for an
+            acceptance.
+        details: The details that the click sent, "" for an acceptance.
+        fingerprint: The fingerprint that the click sent.
+    """
+    if code == ALREADY_APPROVED:
+        return True
+    closing = closing_decision(call)
+    if code != ALREADY_DECIDED or closing is None or closing.outcome != outcome:
+        return False
+    if outcome == Decision.Outcome.REFUSED:
+        return (closing.decided_by_id, closing.reason_code, closing.reason) == (
+            user.pk,
+            reason_code,
+            details,
+        )
+    return user.pk in approvers_of(call, fingerprint)
+
+
+def rule_of_first_click(call: Call, user: AbstractUser, asked: bool) -> Rule | None:
+    """Return the personal rule to name again after a repeated click, or None.
+
+    The browser drops the answer to a first click when a second one comes, so the
+    answer to the second one says all that the first one said.
+
+    Args:
+        call: The call that the first click accepted.
+        user: The person who clicked.
+        asked: Whether the click asked for a personal rule.
+    """
+    return personal_rule_on(user, call.tool) if asked and call.tool else None
+
+
+def done_text(call: Call, user: AbstractUser, outcome: str) -> str:
+    """Return the sentence on what a decision did.
+
+    An acceptance before the last one says how many are missing.
+
+    Args:
+        call: The call, as the decision left it.
+        user: The person who decided.
+        outcome: ``ACCEPTED`` or ``REFUSED``.
+    """
+    if outcome == Decision.Outcome.REFUSED:
+        return gettext("Call %(n)s refused.") % {"n": call.pk}
+    if call.status == CallStatus.PENDING:
+        missing = approvals_missing(approval_state(call, user, requirements_now(call)))
+        return ngettext(
+            "Your acceptance is recorded. The call waits for %(n)s more approval.",
+            "Your acceptance is recorded. The call waits for %(n)s more approvals.",
+            missing,
+        ) % {"n": missing}
+    return gettext("Call %(n)s accepted.") % {"n": call.pk}
 
 
 def personal_rule_message(rule: Rule) -> str:

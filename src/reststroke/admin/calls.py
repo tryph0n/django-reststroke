@@ -40,19 +40,17 @@ from reststroke.models import (
     Rule,
     RuleVersion,
 )
-from reststroke.pages.after_decision import (
-    already_done,
-    done_text,
-    rule_of_first_click,
-)
 from reststroke.pages.call_page import call_context
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    already_done,
     click_message,
+    done_text,
     fingerprint_was_missing,
     personal_rule_message,
     refused_too_late,
+    rule_of_first_click,
 )
 from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,

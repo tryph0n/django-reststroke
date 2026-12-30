@@ -320,17 +320,6 @@ def test_the_inbox_accept_with_the_box_makes_the_rule_and_says_it_waits(
     assert 'id="reststroke-personal-rule-help"' in page
 
 
-def test_the_inbox_accept_with_the_box_sent_twice_says_again_that_the_rule_waits(
-    call, requester, tool
-):
-    accept(call, requester, personal_rule=True)
-
-    response = accept_in_the_inbox(call, requester)
-
-    assert len(rules_of(requester, tool)) == 1
-    assert str(PERSONAL_RULE_MADE) in response.content.decode().replace("&#x27;", "'")
-
-
 def test_the_inbox_accept_without_the_box_says_no_rule_is_made(call, requester):
     response = client_of(requester).post(
         url("accept", call), {"fingerprint": call.compute_fingerprint()}, follow=True
@@ -421,3 +410,16 @@ def test_the_box_finding_a_waiting_rule_says_it_is_made_and_waits(
 
     assert str(PERSONAL_RULE_MADE) in page
     assert str(PERSONAL_RULE_IN_FORCE).split("{")[0] not in page
+
+
+@pytest.mark.parametrize("accept_page", [accept_in_the_inbox, accept_in_the_admin])
+def test_the_accept_with_the_box_sent_twice_says_again_that_the_rule_waits(
+    call, requester, tool, accept_page
+):
+    user = make_superuser_requester(requester)
+    accept_page(call, user)
+
+    page = page_text(accept_page(call, user))
+
+    assert len(rules_of(user, tool)) == 1
+    assert str(PERSONAL_RULE_MADE) in page

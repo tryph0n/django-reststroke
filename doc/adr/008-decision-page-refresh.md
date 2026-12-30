@@ -94,7 +94,7 @@ Why:
 
 | Option | Why not |
 | --- | --- |
-| [htmx](https://htmx.org/docs/) 2.0.11, with HTML fragments | It is made for pages that swap many parts. It adds 52 kB of code of a third party to watch, where 3 kB do the work. |
+| [htmx](https://htmx.org/docs/) 2.0.11, with HTML fragments | It is made for pages that swap many parts. It adds 52 kB of code of a third party to watch, where 4 kB do the work. |
 | `<meta http-equiv="refresh">`, or a script that reloads the page | It erases the typed reason and moves the page. |
 | Server-sent events or a WebSocket | A host then needs ASGI and one open connection for each page. A delay of 2 s does not ask for it. |
 | A confirmation before each decision, in place of buttons that stay in place | It adds a step to every decision, also when nothing changed, and people learn to confirm without reading. |

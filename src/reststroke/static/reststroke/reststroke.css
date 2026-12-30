@@ -171,10 +171,6 @@
   overflow-wrap: anywhere;
 }
 
-.reststroke-inbox .reststroke-alert {
-  color: var(--reststroke-red-text);
-}
-
 .reststroke-inbox .reststroke-messages {
   display: grid;
   gap: 8px;
