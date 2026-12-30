@@ -5,7 +5,7 @@
     {% if not own_call %}
     <p class="reststroke-tip">{% blocktranslate with who=call.requester.get_username|visible %}Ask {{ who }} if this is what must go out.{% endblocktranslate %}</p>
     {% endif %}
-    <p>{% translate "Both sides below come from the agent." %}</p>
+    <p>{% translate "Here you read only what the agent reports. It can be wrong, or it may have been tricked." %}</p>
     <p>{% translate "Still in doubt? Refuse: the agent can send a corrected call." %}</p>
   </details>
   {% endif %}

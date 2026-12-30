@@ -3,14 +3,20 @@
   <p class="reststroke-from">{% if own_call %}{% translate "It passes this request on in your name:" %}{% elif call.requester_proof == "proven" %}{% translate "It passes this request on:" %}{% else %}{% blocktranslate with who=call.requester.get_username|visible %}According to it, {{ who }} asks:{% endblocktranslate %}{% endif %}</p>
   <p class="reststroke-words">{{ decision_view.requester_message|marked }}</p>
 </div>
-{% if not own_call %}
+{% if decision_view.agent_rows.0.1 or call.evidence %}
 <div class="reststroke-copy reststroke-bubble reststroke-because">
+  {% if decision_view.agent_rows.0.1 %}
   <p class="reststroke-from">{% translate "The reason that the agent gives:" %}</p>
   <p class="reststroke-why-text">{{ decision_view.agent_rows.0.1|marked }}</p>
+  {% endif %}
   {% if call.evidence %}
   <p class="reststroke-from">{% translate "It quotes this text:" %}</p>
   <p class="reststroke-proof">{{ decision_view.agent_rows.1.1|marked }}</p>
   {% endif %}
 </div>
 {% endif %}
-<p class="reststroke-by{% if call.requester_proof == "proven" %} reststroke-proven{% endif %}">{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
+{% if call.requester_proof == "proven" %}
+<p class="reststroke-by reststroke-proven">{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible time=call.created_at %}Agent {{ agent }} · Verified sign-in of {{ requester }} · arrived on {{ time }}{% endblocktranslate %}</p>
+{% else %}
+<p class="reststroke-by">{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
+{% endif %}

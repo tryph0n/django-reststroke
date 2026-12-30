@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext
 from inbox_helpers import arrive, url
 from requesters import make_known
@@ -215,6 +216,34 @@ def test_the_inbox_box_shows_not_ticked_for_the_requester_within_their_rights(
 
     box = page.split(BOX)[1].split(">")[0]
     assert "checked" not in box
+
+
+def test_the_box_goes_with_accept_so_after_the_deadline_there_is_no_box_and_still_refuse(
+    call, requester
+):
+    Call.objects.filter(pk=call.pk).update(
+        deadline=timezone.now() - timedelta(seconds=1)
+    )
+
+    page = client_of(requester).get(url("decision", call)).content.decode()
+
+    assert BOX not in page
+    assert 'id="reststroke-accept-form"' not in page
+    assert 'id="reststroke-refuse-form"' in page
+
+
+def test_the_page_of_an_own_call_shows_the_reason_and_the_quoted_text_of_the_agent(
+    call, requester
+):
+    Call.objects.filter(pk=call.pk).update(
+        justification="reason-5c1d", evidence="quoted-8e2a"
+    )
+
+    page = client_of(requester).get(url("decision", call)).content.decode()
+
+    assert "La raison que donne l’agent" in page
+    assert "reason-5c1d" in page
+    assert "quoted-8e2a" in page
 
 
 @pytest.mark.parametrize("change", NOT_OFFERED)

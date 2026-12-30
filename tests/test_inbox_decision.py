@@ -64,7 +64,6 @@ CHANGED_MESSAGE = str(DECISION_MESSAGES[FINGERPRINT_MISMATCH])
 CHANGED_CLICK_MESSAGE = str(click_message(FINGERPRINT_MISMATCH))
 MISSING_FINGERPRINT_MESSAGE = str(NO_FINGERPRINT_MESSAGE)
 REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
-DEADLINE_PASSED_TEXT = "date limite passée"
 
 
 @pytest.fixture
@@ -492,6 +491,14 @@ def test_a_click_on_refuse_with_no_reason_says_the_one_reason_it_failed_at_the_t
     ]
     assert "<title>Erreur\u00a0: " in page
     assert ("autofocus" in page) is link
+    field_error = (
+        f'<p class="reststroke-error" id="id_reason_error">{REASON_NEEDED_MESSAGE}</p>'
+    )
+    if link:
+        assert field_error in page
+        assert 'aria-describedby="id_reason_helptext id_reason_error"' in page
+    else:
+        assert "id_reason_error" not in page
     assert Decision.objects.filter(decided_by=decider).count() == 0
 
 
@@ -501,12 +508,10 @@ def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none
     first, second, third = (arrive() for _ in range(3))
     client = client_of(decider)
 
+    link = f'<a href="{url("decision", second)}">Appel suivant</a>'
     before = client.get(url("decision", first)).content.decode()
     from_first = client.get(url("decision", first)).context["next_call"]
     from_second = client.get(url("decision", second)).context["next_call"]
-    past = timezone.now() - timedelta(seconds=1)
-    Call.objects.filter(pk=second.pk).update(deadline=past)
-    after = client.get(url("decision", first)).content.decode()
     Call.objects.filter(pk__in=[second.pk, third.pk]).update(status=CallStatus.EXPIRED)
     alone = client.get(url("decision", first)).context["next_call"]
 
@@ -514,8 +519,7 @@ def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none
     assert from_first.url == url("decision", second)
     assert from_second.call == first
     assert alone is None
-    assert DEADLINE_PASSED_TEXT not in before
-    assert DEADLINE_PASSED_TEXT in after
+    assert link in before
 
 
 @pytest.mark.parametrize(

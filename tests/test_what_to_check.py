@@ -21,6 +21,7 @@ pytestmark = pytest.mark.django_db
 
 RLO = chr(0x202E)
 TAG = "Écrit par un administrateur</span>"
+INBOX_LABEL = "À vérifier, écrit par un administrateur</p>"
 
 
 @pytest.fixture
@@ -73,8 +74,13 @@ def test_the_page_shows_the_text_of_the_tool_and_the_text_of_the_kind_of_the_cal
 
     html = page(call, reader, name)
 
-    assert html.count(f"{TAG} read the<br>query\\u202e") == 1
-    assert html.count(f"{TAG} check Pay") == 1
+    if name == "inbox":
+        assert html.count(INBOX_LABEL) == 1
+        assert html.count("<p>read the<br>query\\u202e</p>") == 1
+        assert html.count("<p>check Pay</p>") == 1
+    else:
+        assert html.count(f"{TAG} read the<br>query\\u202e") == 1
+        assert html.count(f"{TAG} check Pay") == 1
     assert "check Fetch" not in html
     assert RLO not in html
 
@@ -125,6 +131,8 @@ def test_a_text_that_is_not_written_gives_no_label_and_no_line(
 
     html = page(call, reader, name)
 
+    if name == "inbox":
+        shown, hidden = ([INBOX_LABEL], []) if shown else ([], [INBOX_LABEL])
     assert all(label in html for label in shown)
     assert not any(label in html for label in hidden)
     assert "Aucun texte ne dit quoi vérifier" not in html

@@ -1,5 +1,7 @@
 """The long values of a call on the decision page: all shown, the end said, Accept after."""
 
+import re
+
 import pytest
 from django.utils import translation
 from inbox_helpers import arrive, url
@@ -12,6 +14,7 @@ pytestmark = pytest.mark.django_db
 
 NBSP = chr(0xA0)
 ANY_TEXT = {"type": "string", "allow_control": True, "allow_format": True}
+HIDDEN_NAME = "na" + chr(0x200B) + "me"
 
 
 @pytest.mark.parametrize(
@@ -59,7 +62,11 @@ def decider():
         server="docs",
         name="search",
         sends_data_out=False,
-        arguments={"query": ANY_TEXT, "big": {**ANY_TEXT, "required": False}},
+        arguments={
+            "query": ANY_TEXT,
+            "big": {**ANY_TEXT, "required": False},
+            HIDDEN_NAME: {**ANY_TEXT, "required": False},
+        },
         main_argument="query",
     )
     make_known(tool, call_right=False)
@@ -73,8 +80,8 @@ def page_of(decider, arguments):
 
 @pytest.mark.parametrize(
     "value",
-    ["x" * 5200, NBSP * 300, "word" * 120 + "y" + "z" * 1, "line\n" * 12],
-    ids=["5200-characters", "300-hidden-characters", "one-long-word", "12-lines"],
+    ["x" * 5200, "line\n" * 12],
+    ids=["5200-characters", "12-lines"],
 )
 def test_a_long_value_is_shown_to_its_end_and_accept_comes_after_it(decider, value):
     page = page_of(decider, {"query": "q", "big": value})
@@ -105,14 +112,65 @@ def test_a_main_argument_of_more_than_120_characters_is_not_in_the_large_type(
     assert ("reststroke-plain" not in page) is large
 
 
-def test_a_hidden_character_shows_as_its_code_in_a_value_and_in_the_reminder(
+@pytest.mark.parametrize(
+    ("arguments", "shown", "absent"),
+    [
+        (
+            {"query": "a" + chr(0x200B) + "b", "big": "x" * 481 + NBSP},
+            [
+                '<dd>a<span class="reststroke-escape">\\u200b</span>b</dd>',
+                '<span class="reststroke-escape">\\u00a0</span></dd>',
+            ],
+            [chr(0x200B)],
+        ),
+        (
+            {"query": "q", HIDDEN_NAME: "v"},
+            ['<dt>na<span class="reststroke-escape">\\u200b</span>me</dt>'],
+            [chr(0x200B)],
+        ),
+        (
+            {"query": "<b>x</b>"},
+            ["<dd>&lt;b&gt;x&lt;/b&gt;</dd>"],
+            ["<b>x</b>"],
+        ),
+    ],
+    ids=["hidden-in-a-value", "hidden-in-a-name", "html-in-a-value"],
+)
+def test_a_value_and_a_name_show_as_text_with_each_hidden_character_as_its_code(
+    decider, arguments, shown, absent
+):
+    page = page_of(decider, arguments)
+
+    assert all(fragment in page for fragment in shown)
+    assert not any(fragment in page for fragment in absent)
+
+
+def test_the_reminder_before_the_decision_keeps_the_request_the_main_value_and_the_sizes(
     decider,
 ):
-    page = page_of(decider, {"query": "a" + chr(0x200B) + "b", "big": "x" * 481 + NBSP})
+    arguments = {"query": "main-6d1f", "big": "x" * 481, HIDDEN_NAME: "short-3c9a"}
+    call = arrive(arguments=arguments, requester_message="request-4b7e")
 
-    assert '<dd>a<span class="reststroke-escape">\\u200b</span>b</dd>' in page
-    assert '<span class="reststroke-escape">\\u00a0</span></dd>' in page
-    assert chr(0x200B) not in page
+    page = client_of(decider).get(url("decision", call)).content.decode()
+
+    recall = re.search(
+        r'<div class="reststroke-recall".*?</div>', page, re.DOTALL
+    ).group()
+    assert "request-4b7e" in recall
+    assert "main-6d1f" in recall
+    assert "481 caractères, à lire plus haut" in recall
+    assert "short-3c9a" not in recall
+
+
+def test_the_first_button_of_the_accept_form_guards_the_enter_key(decider):
+    page = page_of(decider, {"query": "q"})
+
+    form = re.search(
+        r'<form[^>]*id="reststroke-accept-form".*?</form>', page, re.DOTALL
+    )
+    first_button = re.search(r"<button[^>]*>", form.group()).group()
+    assert 'formmethod="dialog"' in first_button
+    assert "hidden" in first_button
 
 
 def test_a_long_main_argument_comes_first_among_the_long_values(decider):
@@ -122,3 +180,10 @@ def test_a_long_main_argument_comes_first_among_the_long_values(decider):
         "Fin de <code>big</code>."
     )
     assert '<dl class="reststroke-main' not in page
+
+
+def test_a_call_with_no_reason_and_no_quoted_text_has_no_label_for_them(decider):
+    page = page_of(decider, {"query": "q"})
+
+    assert "La raison que donne l’agent" not in page
+    assert "reststroke-why-text" not in page

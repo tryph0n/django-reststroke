@@ -7,7 +7,7 @@
 <div class="reststroke-line">
   <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{{ list_url }}">{% translate "Calls to decide" %}</a> / </span>{% blocktranslate with n=call.pk %}Call {{ n }}{% endblocktranslate %}{% if pending %}<span class="reststroke-stage">, {% translate "step 3 of 5: you decide" %}</span>{% endif %}</p></nav>
   {% for message in messages %}<p class="reststroke-done" role="{% if message.level_tag == "error" or message.level_tag == "warning" %}alert{% else %}status{% endif %}">{{ message }}{% if message.extra_tags == reason_tag %} <a href="#{{ refusal_form.reason.auto_id }}">{% translate "Correct it" %}</a>{% endif %}</p>{% endfor %}
-  <p class="reststroke-deadline">{% if pending and call.deadline %}{% if deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with date=call.deadline|date:"DATETIME_FORMAT" time=call.deadline|timeuntil %}Expires on {{ date }}, <strong>in {{ time }}</strong>{% endblocktranslate %}{% endif %} {% endif %}<span class="reststroke-status reststroke-status-{{ call.status }}{% if outcome_succeeded %} reststroke-status-succeeded{% endif %}" data-reststroke-status="{{ call.status }}">{{ status }}</span>{% if pending and next_call %} <span>{% translate "Next call" %}: <a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }} · deadline passed{% endblocktranslate %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username|visible time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }}{% endblocktranslate %}{% endif %}</span>{% endif %}</p>
+  <p class="reststroke-deadline">{% if pending and call.deadline %}{% if deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with date=call.deadline|date:"DATETIME_FORMAT" time=call.deadline|timeuntil %}Expires on {{ date }}, <strong>in {{ time }}</strong>{% endblocktranslate %}{% endif %}{% endif %}{% if pending and next_call %} <a href="{{ next_call.url }}">{% translate "Next call" %}</a>{% endif %}<span class="reststroke-status reststroke-status-{{ call.status }}{% if outcome_succeeded %} reststroke-status-succeeded{% endif %}" data-reststroke-status="{{ call.status }}"{% if pending %} hidden{% endif %}>{{ status }}</span></p>
 </div>
 {% if next_call and not pending %}
 <p class="reststroke-next"><a class="reststroke-button" href="{{ next_call.url }}">{% translate "Next call" %}</a> <span>{{ next_call.tool }}</span> <a href="{{ list_url }}">{% translate "Back to the list" %}</a></p>
@@ -16,16 +16,16 @@
   <header class="reststroke-effect">
     {% if decision_view.tool_what_it_does %}
     <h1>{{ decision_view.tool_what_it_does }}</h1>
-    <p class="reststroke-tool"><code>{{ decision_view.call_name }}</code> <span class="reststroke-by">{% translate "Written by an administrator" %}</span></p>
+    <p class="reststroke-tool"><code>{{ decision_view.call_name }}</code> <span class="reststroke-by">{% translate "Description written by an administrator" %}</span></p>
     {% else %}
     <h1><code>{{ decision_view.call_name }}</code></h1>
     <p class="reststroke-tool"><span class="reststroke-by">{% translate "Nobody described what this tool does: an administrator can." %}</span></p>
     {% endif %}
     {% if decision_view.sends_data_out or decision_view.above_rights or decision_view.tool_outside_list %}
     <ul class="reststroke-marks">
-      {% if decision_view.sends_data_out %}<li><strong>{% translate 'Marked "may send data out"' %}</strong> {% translate "This tool may send data outside your organization. Check which data, and who receives them." %}</li>{% endif %}
-      {% if decision_view.above_rights %}<li><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester may not use this tool themselves." %}</li>{% endif %}
-      {% if decision_view.tool_outside_list %}<li><strong>{% translate "Outside the tool list of the agent" %}</strong> {% translate "The tool list of the agent does not hold this tool." %}</li>{% endif %}
+      {% if decision_view.sends_data_out %}<li>{% translate "May send data out" %}</li>{% endif %}
+      {% if decision_view.above_rights %}<li>{{ decision_view.above_rights }}</li>{% endif %}
+      {% if decision_view.tool_outside_list %}<li>{% translate "Outside the tool list of the agent" %}</li>{% endif %}
     </ul>
     {% endif %}
   </header>
@@ -41,7 +41,7 @@
     {% include "reststroke/inbox/decision_session.html" %}
   </div>
   <section class="reststroke-goes">
-    <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="parcel" %}</span><h2>{% if pending %}{% translate "What goes out if you accept" %}{% else %}{% translate "What the call holds" %}{% endif %} <span class="reststroke-by">{% translate "chosen by the agent" %}</span></h2></div>
+    <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="parcel" %}</span><h2>{% if pending %}{% translate "What goes out if you accept" %}{% else %}{% translate "What the call holds" %}{% endif %} <span class="reststroke-by">{% if pending %}{% translate "chosen by the agent, sent as is" %}{% else %}{% translate "chosen by the agent" %}{% endif %}</span></h2></div>
     {% include "reststroke/inbox/decision_values.html" %}
   </section>
   <section class="reststroke-you" aria-label="{% translate "Your decision" %}">

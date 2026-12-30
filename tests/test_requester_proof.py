@@ -43,7 +43,6 @@ def test_the_proof_shows_in_the_list_the_decision_pages_and_the_admin(
     other = TEXTS[next(p for p in TEXTS if p != proof)]
     pages = [
         client_of(decider).get(reverse("reststroke_inbox:list")),
-        client_of(decider).get(url("decision", call)),
         admin_client.get(reverse("admin:reststroke_call_changelist")),
         admin_client.get(reverse("admin:reststroke_call_change", args=[call.pk])),
         admin_client.get(reverse("admin:reststroke_call_accept", args=[call.pk])),
@@ -54,8 +53,27 @@ def test_the_proof_shows_in_the_list_the_decision_pages_and_the_admin(
         content = html.unescape(page.content.decode())
         assert TEXTS[proof] in content
         assert other not in content
-    for decision_page in (pages[1], pages[4], pages[5]):
+    for decision_page in (pages[3], pages[4]):
         assert html.unescape(decision_page.content.decode()).count(TEXTS[proof]) == 1
+
+
+@pytest.mark.parametrize(
+    ("proof", "line"),
+    [
+        (Call.RequesterProof.PROVEN, "Connexion de requester vérifiée"),
+        (Call.RequesterProof.NAMED, "demandeur requester (nommé par l’agent)"),
+    ],
+)
+def test_the_page_of_a_waiting_call_says_how_the_requester_is_known(
+    pending_call, proof, line
+):
+    call, decider = pending_call
+    with_proof(call, proof)
+
+    page = client_of(decider).get(url("decision", call)).content.decode()
+
+    assert line in html.unescape(page)
+    assert (proof == Call.RequesterProof.PROVEN) is ("vérifiée" in page)
 
 
 def test_two_calls_that_differ_only_in_the_proof_have_the_same_fingerprint(

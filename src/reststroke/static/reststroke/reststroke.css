@@ -461,18 +461,6 @@
   color: var(--reststroke-red-text);
 }
 
-.reststroke-inbox .reststroke-decision-layout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 24px;
-}
-
-.reststroke-inbox .reststroke-decision-main {
-  flex: 3 1 36rem;
-  min-width: 0;
-}
-
 .reststroke-inbox .reststroke-panel {
   flex: 1 1 18rem;
   min-width: 0;

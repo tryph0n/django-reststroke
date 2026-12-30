@@ -38,7 +38,7 @@
   color-scheme: light;
 }
 
-@supports (color: light-dark(#fff, #000)) {
+@supports (color: light-dark(white, black)) {
   .reststroke-inbox {
     --reststroke-ink: light-dark(#1a1e23, #e9ebe8);
     --reststroke-ink-soft: light-dark(#545d67, #a9b2ba);
@@ -515,6 +515,25 @@
 .reststroke-admin .reststroke-proof {
   font: 0.875rem/1.45 var(--reststroke-mono);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.reststroke-inbox .reststroke-from,
+.reststroke-admin .reststroke-from,
+.reststroke-inbox .reststroke-by,
+.reststroke-admin .reststroke-by,
+.reststroke-inbox .reststroke-deadline,
+.reststroke-admin .reststroke-deadline,
+.reststroke-inbox .reststroke-who-does dd,
+.reststroke-admin .reststroke-who-does dd,
+.reststroke-inbox .reststroke-fold p,
+.reststroke-admin .reststroke-fold p {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-bubble + .reststroke-by,
+.reststroke-admin .reststroke-bubble + .reststroke-by {
+  margin-top: 10px;
 }
 
 /* The words of a person who decided. */
@@ -534,6 +553,8 @@
 /* A mark. Its bar is a border, because forced colours remove a background. */
 .reststroke-inbox .reststroke-marks li,
 .reststroke-admin .reststroke-marks li {
+  display: flex;
+  gap: 8px;
   color: var(--reststroke-mark);
   font-weight: 700;
 }
@@ -541,7 +562,7 @@
 .reststroke-inbox .reststroke-marks li::before,
 .reststroke-admin .reststroke-marks li::before {
   content: "";
-  margin-right: 8px;
+  flex: none;
   border-left: 4px solid currentcolor;
 }
 
@@ -651,6 +672,7 @@
   grid-column: 2;
   grid-row: 1 / span 2;
   align-self: center;
+  max-width: 26rem;
   font-size: 1.0625rem;
 }
 
@@ -1102,6 +1124,7 @@
 
 .reststroke-inbox .reststroke-two,
 .reststroke-admin .reststroke-two {
+  margin-top: 12px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: start;
@@ -1292,6 +1315,8 @@
 .reststroke-admin .reststroke-who-does dd > a {
   display: block;
   width: max-content;
+  max-width: 100%;
+  min-height: 24px;
   margin-top: 2px;
   padding: 3px 0;
 }
@@ -1349,6 +1374,7 @@
   .reststroke-admin .reststroke-recall .reststroke-asked {
     background: var(--reststroke-copy);
     color: var(--reststroke-copy-ink);
+    white-space: pre-wrap;
   }
 
   .reststroke-inbox .reststroke-recall .reststroke-asked .reststroke-by,
@@ -1359,6 +1385,7 @@
   .reststroke-inbox .reststroke-recall code,
   .reststroke-admin .reststroke-recall code {
     display: block;
+    white-space: pre-wrap;
   }
 
   .reststroke-inbox .reststroke-recall code span,
@@ -1610,10 +1637,8 @@
     border-right-color: var(--reststroke-copy);
   }
 
-  /* What the agent gives as its reason comes after the facts. */
-  .reststroke-inbox .reststroke-way .reststroke-goes,
+    .reststroke-inbox .reststroke-way .reststroke-goes,
   .reststroke-admin .reststroke-way .reststroke-goes {
-    order: 1;
     margin-top: 18px;
     padding: 0 16px 0 58px;
   }
@@ -1625,20 +1650,17 @@
 
   .reststroke-inbox .reststroke-agent > .reststroke-because,
   .reststroke-admin .reststroke-agent > .reststroke-because {
-    order: 2;
     margin-top: 14px;
   }
 
   .reststroke-inbox .reststroke-aside,
   .reststroke-admin .reststroke-aside {
-    order: 2;
     margin: 10px 16px 0 58px;
     padding: 0;
   }
 
   .reststroke-inbox .reststroke-you,
   .reststroke-admin .reststroke-you {
-    order: 3;
     position: relative;
     margin-top: 18px;
     padding: 0 16px 18px 14px;

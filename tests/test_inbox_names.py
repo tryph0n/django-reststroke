@@ -60,10 +60,7 @@ def test_each_inbox_page_shows_the_agent_and_user_names_in_their_visible_form(
 
     expected = {
         "list": [f">agent {shown}</td>", f">requester {shown}<br>"],
-        "decision": [
-            f"Agent agent {shown} · requester requester {shown} (",
-            f"<br>requester requester {shown} · ",
-        ],
+        "decision": [f"Agent agent {shown} · requester requester {shown} ("],
         "decided": [f"<td>requester {shown}</td>"],
         "mine": [f"<td>agent {shown}</td>", f"<td>other {shown}</td>"],
     }

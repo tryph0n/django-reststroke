@@ -142,6 +142,11 @@ class EarlierCall:
         requester: The requester, only when it differs from that of the viewed
             call, else "".
         refused: True when the status of the call is refused.
+        hour: The hour of arrival, with the date when it is not the day of the
+            viewed call (the inbox page shows this one).
+        sentence: The sentence that an administrator wrote for the tool, or the
+            name of the call when nobody wrote one (the inbox page shows this
+            one).
     """
 
     visible: bool
@@ -151,6 +156,8 @@ class EarlierCall:
     decided_by: str = ""
     requester: str = ""
     refused: bool = False
+    hour: str = ""
+    sentence: str = ""
 
 
 class ApprovalState(NamedTuple):
@@ -326,6 +333,11 @@ class DecisionView:
         return bool(self.long_rows)
 
     @property
+    def session_count(self) -> int:
+        """The number of other calls of the session that the page shows."""
+        return len(self.earlier_calls) + len(self.later_calls)
+
+    @property
     def session_opens(self) -> bool:
         """Whether the session shows open: the tool may send data out, or a call of it was refused."""
         return self.sends_data_out or any(
@@ -366,6 +378,14 @@ def time_text(moment: datetime | None) -> str:
     if moment is None:
         return ""
     return formats.date_format(timezone.localtime(moment), "DATETIME_FORMAT")
+
+
+def hour_text(moment: datetime, near: datetime) -> str:
+    """Return the hour of a moment, with its date when it is not the day of ``near``."""
+    local = timezone.localtime(moment)
+    if local.date() == timezone.localtime(near).date():
+        return formats.time_format(local, "TIME_FORMAT")
+    return time_text(moment)
 
 
 def sends_data_out_mark(call: Call) -> bool:
@@ -828,6 +848,12 @@ def _session_calls(
                     else _shown(other.requester.get_username())
                 ),
                 refused=other.status == CallStatus.REFUSED,
+                hour=hour_text(other.created_at, call.created_at),
+                sentence=(
+                    _shown(other.tool.what_it_does)
+                    if other.tool and other.tool.what_it_does
+                    else f"{_shown(other.server_name)}/{_shown(other.tool_name)}"
+                ),
             )
         )
     return rows, more

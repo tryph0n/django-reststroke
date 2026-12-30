@@ -1,5 +1,6 @@
 """The texts around a decision: the mark, the accept help, the deadline and the contact."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -11,12 +12,14 @@ from requesters import make_known
 from tools import client_of, person, search_tool, superuser
 
 from reststroke.calls.decisions import decide
-from reststroke.models import Agent, Call, Decision, Tool
+from reststroke.models import Agent, AgentToolRight, Call, Decision, Tool
 
 pytestmark = pytest.mark.django_db
 
 SENDS_OUT = "Marqué «\u00a0peut envoyer des données à l’extérieur\u00a0»"
 SENDS_OUT_SENTENCE = "Cet outil peut envoyer des données hors de votre organisation."
+SENDS_OUT_MARK = "Peut envoyer des données à l’extérieur"
+OUTSIDE_LIST = "Hors de la liste d’outils de l’agent"
 ABOVE = "Au-delà des droits du demandeur"
 ACCEPT_HELP = "Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation."
 DEADLINE_SENTENCE = (
@@ -74,8 +77,28 @@ def test_the_alert_sends_data_out_has_its_sentence_only_with_the_mark(
 
     page = decision_page(name, call, reader_of(name, decider, admin_reader))
 
-    assert (SENDS_OUT in page) is marked
-    assert (SENDS_OUT_SENTENCE in page) is marked
+    if name == "inbox":
+        assert (f"<li>{SENDS_OUT_MARK}</li>" in page) is marked
+        assert SENDS_OUT_SENTENCE not in page
+    else:
+        assert (SENDS_OUT in page) is marked
+        assert (SENDS_OUT_SENTENCE in page) is marked
+
+
+def test_each_mark_of_the_page_of_a_waiting_call_is_its_short_text_alone(
+    known, tool, decider
+):
+    Tool.objects.filter(pk=tool.pk).update(sends_data_out=True)
+    call = arrive()
+    Call.objects.filter(pk=call.pk).update(rights_class=Call.RightsClass.ABOVE)
+    AgentToolRight.objects.filter(agent=call.agent_id).delete()
+
+    page = decision_page("inbox", call, decider)
+
+    marks = re.search(
+        r'<ul class="reststroke-marks">(.*?)</ul>', page, re.DOTALL
+    ).group(1)
+    assert re.findall(r"<li>(.*?)</li>", marks) == [SENDS_OUT_MARK, ABOVE, OUTSIDE_LIST]
 
 
 @pytest.mark.parametrize(

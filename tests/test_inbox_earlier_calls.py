@@ -281,7 +281,43 @@ def test_the_twenty_latest_earlier_calls_show_with_the_line_of_older_ones(
     names = [row.name for row in response.context["decision_view"].earlier_calls]
     assert len(names) == shown
     assert ("docs/oldest-7f3a" in names) is not older_line
-    assert ("Les appels plus anciens ne sont pas affichés." in page) is older_line
+    assert ("Des appels plus anciens ne sont pas montrés." in page) is older_line
+
+
+def test_the_session_title_counts_the_other_calls_and_a_row_gives_its_hour_and_the_sentence(
+    known, tool, decider
+):
+    Tool.objects.filter(pk=tool.pk).update(what_it_does="Searches the docs.")
+    old, recent = arrive(), arrive()
+    now = timezone.now()
+    Call.objects.filter(pk=old.pk).update(created_at=now - timedelta(days=2))
+    Call.objects.filter(pk=recent.pk).update(created_at=now - timedelta(seconds=1))
+
+    response = client_of(decider).get(url("decision", arrive()))
+
+    page = response.content.decode()
+    old_row, recent_row = response.context["decision_view"].earlier_calls
+    assert "Session nommée par l’agent\u00a0: 2 autres appels" in page
+    old.refresh_from_db()
+    assert old_row.hour == time_text(old.created_at)
+    assert old_row.hour != recent_row.hour
+    assert re.fullmatch(r"\d{2}:\d{2}", recent_row.hour)
+    assert [old_row.sentence, recent_row.sentence] == ["Searches the docs."] * 2
+    assert f"<span>{old_row.hour}</span> Searches the docs." in page
+
+
+def test_a_row_of_the_session_gives_the_name_of_the_tool_when_nobody_wrote_its_sentence(
+    known, tool, decider
+):
+    arrive()
+
+    response = client_of(decider).get(url("decision", arrive()))
+
+    assert (
+        "Session nommée par l’agent\u00a0: 1 autre appel" in response.content.decode()
+    )
+    [row] = response.context["decision_view"].earlier_calls
+    assert row.sentence == "docs/search"
 
 
 def test_no_other_call_in_the_session_shows_no_session_on_the_inbox_page(
