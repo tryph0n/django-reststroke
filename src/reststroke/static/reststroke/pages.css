@@ -1052,6 +1052,7 @@
 .reststroke-admin .reststroke-main dt {
   color: var(--reststroke-ink-soft);
   font: 0.8125rem/1.4 var(--reststroke-mono);
+  overflow-wrap: anywhere;
 }
 
 .reststroke-inbox .reststroke-args dd,
