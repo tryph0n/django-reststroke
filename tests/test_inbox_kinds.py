@@ -196,7 +196,11 @@ def test_the_decision_view_shows_the_kind_of_the_call_or_no_kind(
 
     html = client_of(reader).get(reverse(page, args=[call.pk])).content.decode()
 
-    assert re.search(rf"<th>kind of work</th>\s*<td>{kind or 'No kind'}</td>", html)
+    cell = "dd" if page == "reststroke_inbox:decision" else "td"
+    label = "dt" if page == "reststroke_inbox:decision" else "th"
+    assert re.search(
+        rf"<{label}>kind of work</{label}>\s*<{cell}>{kind or 'No kind'}</{cell}>", html
+    )
 
 
 @pytest.mark.parametrize(

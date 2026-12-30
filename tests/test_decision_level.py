@@ -348,6 +348,10 @@ def test_the_inbox_and_the_admin_show_the_level_and_the_groups(tool, settings, p
 
     html = client_of(superuser("reader")).get(address).content.decode()
 
-    assert f"<th>sensitivity level</th><td>2 (rule {rule.pk}, version 1)</td>" in html
+    label, cell = ("dt", "dd") if page == "decision" else ("th", "td")
+    assert (
+        f"<{label}>sensitivity level</{label}><{cell}>2 (rule {rule.pk}, version 1)</{cell}>"
+        in html
+    )
     assert "seniors" in html
     assert "juniors" not in html

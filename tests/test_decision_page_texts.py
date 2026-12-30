@@ -78,9 +78,12 @@ def test_the_alert_sends_data_out_has_its_sentence_only_with_the_mark(
     assert (SENDS_OUT_SENTENCE in page) is marked
 
 
-@pytest.mark.parametrize("name", ["inbox", "admin accept"])
+@pytest.mark.parametrize(
+    ("name", "help_text"),
+    [("inbox", "Définitif."), ("admin accept", ACCEPT_HELP)],
+)
 def test_the_accept_button_names_the_help_that_says_the_acceptance_stays(
-    known, decider, admin_reader, name
+    known, decider, admin_reader, name, help_text
 ):
     call = arrive()
 
@@ -88,7 +91,7 @@ def test_the_accept_button_names_the_help_that_says_the_acceptance_stays(
 
     assert 'aria-describedby="reststroke-accept-help"' in page
     assert 'id="reststroke-accept-help"' in page
-    assert ACCEPT_HELP in page
+    assert help_text in page
 
 
 def refused_call(call, decider):

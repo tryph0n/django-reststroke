@@ -88,12 +88,20 @@ def test_the_texts_come_after_the_heading_of_the_comparison_and_before_its_two_s
 
     html = page(call, reader, name)
 
+    before, after = {
+        "inbox": ("Ce qui part si vous acceptez", "Vous décidez"),
+    }.get(
+        name,
+        (
+            "Comparez la demande et l’appel",
+            "Message du demandeur, transmis par l’agent",
+        ),
+    )
     assert (
-        html.index("Comparez la demande et l’appel")
+        html.index(before)
         < html.index("read the query")
         < html.index("check Pay")
-        < html.index("Les deux côtés ci-dessous viennent de l’agent.")
-        < html.index("Message du demandeur, transmis par l’agent")
+        < html.index(after)
     )
 
 

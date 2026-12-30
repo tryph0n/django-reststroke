@@ -1,0 +1,33 @@
+{% load i18n reststroke_text %}
+<div class="reststroke-more">
+  {% if pending %}
+  <details class="reststroke-fold"><summary>{% translate "How to check?" %}</summary>
+    {% if not own_call %}
+    <p class="reststroke-tip">{% blocktranslate with who=call.requester.get_username|visible %}Ask {{ who }} if this is what must go out.{% endblocktranslate %}</p>
+    {% endif %}
+    <p>{% translate "Both sides below come from the agent." %}</p>
+    <p>{% translate "Still in doubt? Refuse: the agent can send a corrected call." %}</p>
+  </details>
+  {% endif %}
+  <details class="reststroke-fold"><summary>{% translate "Details of the call" %}</summary>
+    <div class="reststroke-who-does">
+      <section><h3>{% translate "The agent and who may decide" %}</h3><dl>
+        <dt>{% translate "purpose" %}</dt><dd>{% if decision_view.agent_purpose %}<span class="reststroke-by">{% translate "Written by an administrator" %}</span> {{ decision_view.agent_purpose|linebreaksbr }}{% else %}{% translate "No purpose is written for this agent." %}{% endif %}</dd>
+        <dt>{% translate "contact group" %}</dt><dd>{% if decision_view.agent_contact %}{{ decision_view.agent_contact|linebreaksbr }}{% else %}{% translate "This agent has no contact group." %}{% endif %}</dd>
+        <dt>{% translate "Tool list of the agent" %}</dt><dd>{% if decision_view.agent_tools %}{% for name in decision_view.agent_tools %}{{ name|linebreaksbr }}<br>{% endfor %}{% else %}{% translate "The tool list of this agent is empty." %}{% endif %}</dd>
+        <dt>{% translate "sensitivity level" %}</dt><dd>{{ decision_view.level_text }}</dd>
+        <dt>{% translate "Groups that may decide" %}</dt><dd>{% if decision_view.tool_removed %}{% translate "The tool was removed, so nobody may decide this call." %}{% elif decision_view.deciding_groups %}{% for name in decision_view.deciding_groups %}{{ name|linebreaksbr }}<br>{% endfor %}{% translate "An active superuser may also decide." %}{% else %}{% translate "Only a superuser may decide." %}{% endif %}</dd>
+      </dl>{% if stop_agent_url %}<p><a href="{{ stop_agent_url }}">{% blocktranslate with agent=call.agent.name|visible %}Stop the agent {{ agent }}{% endblocktranslate %}</a></p>{% endif %}</section>
+      <section><h3>{% translate "The call" %}</h3><dl>
+        {% for label, text in decision_view.identity_rows %}<dt>{{ label }}</dt><dd>{{ text|linebreaksbr }}</dd>{% endfor %}
+        {% for label, text in decision_view.rows %}<dt>{{ label }}</dt><dd>{{ text|linebreaksbr }}</dd>{% endfor %}
+      </dl>
+      <p>{% translate "Arguments as indented JSON" %}</p><pre class="reststroke-definition">{{ decision_view.arguments|marked }}</pre></section>
+      {% if decision_view.earlier_refusals %}
+      <section><h3>{% translate "Earlier refusals of this tool in this session" %}</h3><dl>
+        {% for moment, reason in decision_view.earlier_refusals %}<dt>{{ moment }}</dt><dd>{{ reason|linebreaksbr }}</dd>{% endfor %}
+      </dl></section>
+      {% endif %}
+    </div>
+  </details>
+</div>

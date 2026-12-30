@@ -1,0 +1,26 @@
+{% load i18n reststroke_text %}
+{% if decision_view.content_emptied %}
+<p class="reststroke-strong">{% translate "Content emptied" %}</p>
+<p>{% translate "The content of this call was emptied. An empty text or no argument below does not mean that the agent sent none." %}</p>
+{% else %}
+{% with main=decision_view.main_row %}
+{% if main and not main.is_long %}
+<dl class="reststroke-main{% if not main.is_large %} reststroke-plain{% elif main.text|length > 28 %} reststroke-wide{% endif %}"><dt>{{ main.key|marked }}</dt><dd>{{ main.text|marked }}</dd></dl>
+{% endif %}
+{% if decision_view.tool_what_to_check or decision_view.kind_what_to_check or decision_view.sends_data_out and not main %}
+<div class="reststroke-check">
+  {% if decision_view.tool_what_to_check %}<p><b>{% translate "what to check for the tool" %}</b> <span class="reststroke-by">{% translate "Written by an administrator" %}</span> {{ decision_view.tool_what_to_check|linebreaksbr }}</p>{% endif %}
+  {% if decision_view.kind_what_to_check %}<p><b>{% translate "what to check for the kind of work" %}</b> <span class="reststroke-by">{% translate "Written by an administrator" %}</span> {{ decision_view.kind_what_to_check|linebreaksbr }}</p>{% endif %}
+  {% if decision_view.sends_data_out and not main %}<p>{% translate "Check which data goes out, and who receives it." %}</p>{% endif %}
+</div>
+{% endif %}
+{% endwith %}
+{% if decision_view.short_rows %}
+<dl class="reststroke-args{% if decision_view.sends_data_out %} reststroke-leaving{% endif %}">{% for row in decision_view.short_rows %}<div><dt>{{ row.key|marked }}</dt><dd>{{ row.text|marked }}</dd></div>{% endfor %}</dl>
+{% elif not decision_view.main_row and not decision_view.long_rows %}
+<p>{% translate "No argument." %}</p>
+{% endif %}
+{% for row in decision_view.long_rows %}
+<dl class="reststroke-args reststroke-long"><dt>{{ row.key|marked }} <strong>{{ row.size }}</strong></dt><dd>{{ row.text|marked }}</dd><dd class="reststroke-end">{% blocktranslate with arg=row.key|marked %}End of <code>{{ arg }}</code>.{% endblocktranslate %}</dd></dl>
+{% endfor %}
+{% endif %}

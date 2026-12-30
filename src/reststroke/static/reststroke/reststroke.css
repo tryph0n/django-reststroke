@@ -557,28 +557,6 @@
   border: 2px solid var(--reststroke-red-border);
 }
 
-.reststroke-inbox .reststroke-stamp {
-  display: inline-block;
-  margin: 0 0 8px;
-  padding: 4px 16px;
-  border: 3px solid currentcolor;
-  border-radius: 4px;
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.reststroke-inbox .reststroke-stamp-accepted {
-  background: var(--reststroke-green-bg);
-  color: var(--reststroke-green-text);
-}
-
-.reststroke-inbox .reststroke-stamp-refused {
-  background: var(--reststroke-red-bg);
-  color: var(--reststroke-red-text);
-}
-
 .reststroke-inbox .reststroke-reason {
   margin: 0;
   overflow-wrap: anywhere;

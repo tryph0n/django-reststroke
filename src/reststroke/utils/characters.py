@@ -16,6 +16,7 @@ PATTERN BLANK, a symbol that shows as a blank (``_BLANK_SYMBOLS``). ``kind_of()`
 does not flag it, so a text argument that holds it is still accepted.
 """
 
+import re
 import unicodedata
 from bisect import bisect_right
 
@@ -95,6 +96,10 @@ def is_hidden(character: str) -> bool:
         return True
     category = unicodedata.category(character)
     return category in ("Co", "Cs", "Cn") or (category == "Zs" and character != " ")
+
+
+# What ``show_hidden`` writes for one character, to find it again in a shown text.
+SHOWN_ESCAPE = re.compile(r"\\u[0-9a-f]{4}|\\U[0-9a-f]{8}")
 
 
 def show_hidden(text: str) -> str:

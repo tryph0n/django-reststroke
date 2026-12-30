@@ -1,7 +1,7 @@
 """The test project, with three pages that load the new style sheet.
 
 One page extends the base of the inbox, one the base of the admin, and one is a
-page of the host on its own base. No page of the package loads this sheet yet.
+page of the host on its own base. The decision page of the inbox loads it too.
 A test reads the first. The two others are for a check of the sheet in a browser.
 """
 

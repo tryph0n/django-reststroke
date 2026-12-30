@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 13:47+0000\n"
+"POT-Creation-Date: 2026-12-30 15:05+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1089,6 +1089,21 @@ msgstr ""
 "La date limite de cet appel est passée : il ne peut pas être accepté, "
 "seulement refusé."
 
+msgid "Nothing is sent: write a reason to refuse."
+msgstr "Rien n’est envoyé : écrivez un motif pour refuser."
+
+msgid ""
+"Your decision is not recorded: this call does not wait for a decision any "
+"more."
+msgstr ""
+"Votre décision n’est pas enregistrée : cet appel n’attend plus de décision."
+
+msgid "Nothing is sent: the content changed. Read the call again."
+msgstr "Rien n’est envoyé : le contenu a changé. Relisez l’appel."
+
+msgid "Nothing is sent: the deadline passed."
+msgstr "Rien n’est envoyé : la date limite est passée."
+
 msgid ""
 "The decision came without the fingerprint of the call. Open the call again, "
 "then accept it or refuse it."
@@ -1295,6 +1310,22 @@ msgid ""
 msgstr ""
 "La règle est supprimée. Vos prochains appels à cet outil suivent ses autres "
 "règles, et attendent une personne quand aucune règle ne les décide."
+
+#, python-format
+msgid "%(n)d lines, all shown"
+msgstr "%(n)d lignes, tout est affiché"
+
+#, python-format
+msgid "%(n)d characters, all shown"
+msgstr "%(n)d caractères, tout est affiché"
+
+#, python-format
+msgid "%(n)d lines: read them above"
+msgstr "%(n)d lignes : à lire plus haut"
+
+#, python-format
+msgid "%(n)d characters: read them above"
+msgstr "%(n)d caractères : à lire plus haut"
 
 msgid "A call starts to wait"
 msgstr "Un appel commence à attendre"
@@ -1977,24 +2008,28 @@ msgstr "Motif renvoyé à l’agent"
 msgid "You have not decided any call yet."
 msgstr "Vous n’avez encore décidé aucun appel."
 
+msgid "Error: "
+msgstr "Erreur : "
+
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
 
-msgid "Your decision"
-msgstr "Votre décision"
+#, python-format
+msgid "Call %(n)s"
+msgstr "Appel %(n)s"
 
-msgid "deadline passed"
-msgstr "date limite passée"
+msgid "step 3 of 5: you decide"
+msgstr "étape 3 sur 5 : vous décidez"
+
+msgid "Correct it"
+msgstr "Corriger"
+
+msgid "Deadline passed"
+msgstr "Date limite passée"
 
 #, python-format
-msgid "%(time)s left"
-msgstr "reste %(time)s"
-
-msgid ""
-"If the call is not accepted by then, it expires: it does not go to its tool."
-msgstr ""
-"Si l’appel n’est pas accepté d’ici là, il expire : il ne part pas vers son "
-"outil."
+msgid "Expires on %(date)s, <strong>in %(time)s</strong>"
+msgstr "Expire le %(date)s, <strong>dans %(time)s</strong>"
 
 msgid "Next call"
 msgstr "Appel suivant"
@@ -2007,15 +2042,122 @@ msgstr "demandeur %(requester)s · date limite passée"
 msgid "requester %(requester)s · %(time)s left"
 msgstr "demandeur %(requester)s · reste %(time)s"
 
-msgid "Stop the agent"
-msgstr "Arrêter l’agent"
+msgid "Back to the list"
+msgstr "Retour à la liste"
+
+msgid "The agent says"
+msgstr "L’agent dit"
+
+msgid "not verified"
+msgstr "non vérifié"
+
+msgid "What the call holds"
+msgstr "Ce que contient l’appel"
+
+msgid "chosen by the agent"
+msgstr "choisi par l’agent"
+
+msgid "Your decision"
+msgstr "Votre décision"
+
+msgid "It passes this request on in your name:"
+msgstr "Il transmet cette demande en votre nom :"
+
+msgid "It passes this request on:"
+msgstr "Il transmet cette demande :"
+
+#, python-format
+msgid "According to it, %(who)s asks:"
+msgstr "Selon lui, %(who)s demande :"
+
+msgid "The reason that the agent gives:"
+msgstr "La raison que donne l’agent :"
+
+msgid "It quotes this text:"
+msgstr "Il cite ce texte :"
+
+msgid "How to check?"
+msgstr "Comment vérifier ?"
+
+#, python-format
+msgid "Ask %(who)s if this is what must go out."
+msgstr "Demandez à %(who)s si c’est bien ce qui doit partir."
+
+msgid "Still in doubt? Refuse: the agent can send a corrected call."
+msgstr "Un doute ? Refusez : l’agent peut envoyer un appel corrigé."
 
 #, python-format
 msgid "Stop the agent %(agent)s"
 msgstr "Arrêter l’agent %(agent)s"
 
-msgid "Back to the calls to decide"
-msgstr "Retour aux appels à décider"
+msgid "The call"
+msgstr "L’appel"
+
+msgid "Session named by the agent"
+msgstr "Session nommée par l’agent"
+
+msgid "Older calls are not shown."
+msgstr "Les appels plus anciens ne sont pas affichés."
+
+msgid "This call"
+msgstr "Cet appel"
+
+msgid "Later calls are not shown."
+msgstr "Les appels plus récents ne sont pas affichés."
+
+msgid "Check which data goes out, and who receives it."
+msgstr "Vérifiez quelles données partent, et qui les reçoit."
+
+#, python-format
+msgid "End of <code>%(arg)s</code>."
+msgstr "Fin de <code>%(arg)s</code>."
+
+msgid "The call is here"
+msgstr "L’appel est ici"
+
+msgid "You decide"
+msgstr "Vous décidez"
+
+msgid "The request again, not verified"
+msgstr "Rappel de la demande, non vérifiée"
+
+msgid "What goes out, again"
+msgstr "Rappel de ce qui part"
+
+#, python-format
+msgid "%(time)s left"
+msgstr "reste %(time)s"
+
+msgid ""
+"If the call is not accepted by then, it expires: it does not go to its tool."
+msgstr ""
+"Si l’appel n’est pas accepté d’ici là, il expire : il ne part pas vers son "
+"outil."
+
+msgid "Refuse"
+msgstr "Refuser"
+
+msgid "Accept"
+msgstr "Accepter"
+
+msgid "Final."
+msgstr "Définitif."
+
+msgid "The tool"
+msgstr "L’outil"
+
+#, python-format
+msgid "Nothing goes out without %(n)s approvals."
+msgstr "Rien ne part sans %(n)s approbations."
+
+msgid "Nothing goes out without an approval."
+msgstr "Rien ne part sans approbation."
+
+msgid "The result"
+msgstr "Le résultat"
+
+msgid "Shown here, if it is reported."
+msgstr "Affiché ici, s’il est signalé."
 
 msgid "Judge a call"
 msgstr "Juger un appel"
@@ -2240,6 +2382,9 @@ msgstr "motif du refus"
 msgid "contact group %(group)s"
 msgstr "groupe de contact %(group)s"
 
+msgid "deadline passed"
+msgstr "date limite passée"
+
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous désigne comme demandeur."
 
@@ -2296,6 +2441,9 @@ msgstr "Supprimer la règle"
 
 msgid "You have no personal rule."
 msgstr "Vous n’avez aucune règle personnelle."
+
+msgid "Stop the agent"
+msgstr "Arrêter l’agent"
 
 msgid ""
 "The agent stops at once: its next calls are refused at entry. All its open "

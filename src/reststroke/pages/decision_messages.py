@@ -46,6 +46,21 @@ DECISION_MESSAGES = {
         "The deadline of this call has passed: it cannot be accepted, only refused."
     ),
 }
+# What the page says to a person who just clicked, when the click decides nothing.
+# DECISION_MESSAGES also serves the pages where nobody clicked (the note under
+# Accept, the page of a closed call), and those words fit a click less well: they
+# do not say that nothing was sent. So these texts are a second set, not a change.
+NO_REASON_MESSAGE = _("Nothing is sent: write a reason to refuse.")
+CLICK_MESSAGES = {
+    ALREADY_DECIDED: _(
+        "Your decision is not recorded: this call does not wait for a decision "
+        "any more."
+    ),
+    FINGERPRINT_MISMATCH: _(
+        "Nothing is sent: the content changed. Read the call again."
+    ),
+    DEADLINE_PASSED: _("Nothing is sent: the deadline passed."),
+}
 NO_FINGERPRINT_MESSAGE = _(
     "The decision came without the fingerprint of the call. Open the call "
     "again, then accept it or refuse it."
@@ -67,6 +82,16 @@ DECISION_DONE = {
 APPROVAL_RECORDED_MESSAGE = _(
     "Your acceptance is recorded. The call waits for the acceptance of other persons."
 )
+
+
+def click_message(code: str) -> str:
+    """Return the text for a click that ``decide()`` refused with this code.
+
+    The codes that a click can meet and that the page words for a click give
+    their text of ``CLICK_MESSAGES``; any other gives its ``DECISION_MESSAGES``
+    text.
+    """
+    return str(CLICK_MESSAGES.get(code) or DECISION_MESSAGES[code])
 
 
 def decision_done_message(decision: Decision) -> str:

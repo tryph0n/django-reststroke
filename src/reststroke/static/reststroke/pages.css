@@ -1304,6 +1304,69 @@
   overflow-wrap: anywhere;
 }
 
+/* A hidden character, shown as its escape: it stands out from the text around it. */
+.reststroke-inbox .reststroke-escape,
+.reststroke-admin .reststroke-escape {
+  scroll-margin-top: 30vh;
+  padding: 0 3px;
+  border: 1.5px solid var(--reststroke-mark);
+  color: var(--reststroke-mark);
+  font: 0.82em/1.2 var(--reststroke-mono);
+}
+
+/* A main value of more than 120 characters keeps its place in a normal size. */
+.reststroke-inbox .reststroke-plain dd,
+.reststroke-admin .reststroke-plain dd {
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+/* What to read again just before the decision, when the page has one column. */
+.reststroke-inbox .reststroke-recall,
+.reststroke-admin .reststroke-recall {
+  display: none;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-recall,
+  .reststroke-admin .reststroke-recall {
+    display: block;
+    margin-bottom: 12px;
+    border: 1px solid var(--reststroke-rule);
+  }
+
+  .reststroke-inbox .reststroke-recall p,
+  .reststroke-admin .reststroke-recall p {
+    padding: 6px 10px;
+  }
+
+  .reststroke-inbox .reststroke-recall .reststroke-by,
+  .reststroke-admin .reststroke-recall .reststroke-by {
+    display: block;
+  }
+
+  .reststroke-inbox .reststroke-recall .reststroke-asked,
+  .reststroke-admin .reststroke-recall .reststroke-asked {
+    background: var(--reststroke-copy);
+    color: var(--reststroke-copy-ink);
+  }
+
+  .reststroke-inbox .reststroke-recall .reststroke-asked .reststroke-by,
+  .reststroke-admin .reststroke-recall .reststroke-asked .reststroke-by {
+    color: var(--reststroke-copy-soft);
+  }
+
+  .reststroke-inbox .reststroke-recall code,
+  .reststroke-admin .reststroke-recall code {
+    display: block;
+  }
+
+  .reststroke-inbox .reststroke-recall code span,
+  .reststroke-admin .reststroke-recall code span {
+    color: var(--reststroke-ink-soft);
+  }
+}
+
 /* The decision comes under what goes out, so that nobody accepts before the end of a
    long value. The line then runs down the left of what goes out. */
 @media (min-width: 56.3125em) {
@@ -1368,52 +1431,6 @@
     position: sticky;
     top: 0;
     align-self: start;
-  }
-}
-
-/* A large window shows a call with no long value whole: the decision is at the right. */
-@media (min-width: 81.3125em) and (min-height: 47.5625em), (min-width: 73.8125em) and (min-height: 50.0625em) {
-  .reststroke-inbox .reststroke-way:not(.reststroke-tall),
-  .reststroke-admin .reststroke-way:not(.reststroke-tall) {
-    grid-template: "effect effect effect" auto "heard goes you" 1fr "mine mine mine" auto / 20.625rem minmax(0, 1fr) 23.75rem;
-  }
-
-  .reststroke-inbox .reststroke-way:not(.reststroke-tall) .reststroke-goes,
-  .reststroke-admin .reststroke-way:not(.reststroke-tall) .reststroke-goes {
-    padding: 18px 26px 22px;
-  }
-
-  .reststroke-inbox .reststroke-way:not(.reststroke-tall) .reststroke-goes .reststroke-step,
-  .reststroke-admin .reststroke-way:not(.reststroke-tall) .reststroke-goes .reststroke-step {
-    display: block;
-    min-height: 0;
-    margin-bottom: 9px;
-  }
-
-  .reststroke-inbox .reststroke-way:not(.reststroke-tall) .reststroke-goes .reststroke-step h2,
-  .reststroke-admin .reststroke-way:not(.reststroke-tall) .reststroke-goes .reststroke-step h2 {
-    margin-top: 5px;
-  }
-
-  .reststroke-inbox .reststroke-way:not(.reststroke-tall) .reststroke-goes .reststroke-step .reststroke-ring,
-  .reststroke-admin .reststroke-way:not(.reststroke-tall) .reststroke-goes .reststroke-step .reststroke-ring {
-    position: relative;
-    left: 0;
-  }
-
-  .reststroke-inbox .reststroke-way:not(.reststroke-tall) .reststroke-goes .reststroke-step::after,
-  .reststroke-admin .reststroke-way:not(.reststroke-tall) .reststroke-goes .reststroke-step::after {
-    display: block;
-  }
-
-  .reststroke-inbox .reststroke-way:not(.reststroke-tall) .reststroke-goes::before,
-  .reststroke-admin .reststroke-way:not(.reststroke-tall) .reststroke-goes::before {
-    display: none;
-  }
-
-  .reststroke-inbox .reststroke-way:not(.reststroke-tall) .reststroke-you,
-  .reststroke-admin .reststroke-way:not(.reststroke-tall) .reststroke-you {
-    padding: 18px 26px 20px 24px;
   }
 }
 
@@ -1575,6 +1592,8 @@
     padding: 9px 12px 10px;
   }
 
+  .reststroke-inbox .reststroke-agent > .reststroke-by,
+  .reststroke-admin .reststroke-agent > .reststroke-by,
   .reststroke-inbox .reststroke-agent > .reststroke-gone,
   .reststroke-admin .reststroke-agent > .reststroke-gone,
   .reststroke-inbox .reststroke-agent > .reststroke-proven,

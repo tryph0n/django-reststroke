@@ -28,6 +28,7 @@ from reststroke.agent_entries import stop_agent
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
+    FINGERPRINT_MISMATCH,
     DecisionRefused,
     acceptance_blocker,
     approved_by,
@@ -36,8 +37,11 @@ from reststroke.calls.decisions import (
 from reststroke.models import Call, Decision, Rule
 from reststroke.pages.call_sort import choice_of, headers_of, sort_rows
 from reststroke.pages.decision_messages import (
+    CLICK_MESSAGES,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    NO_REASON_MESSAGE,
+    click_message,
     decision_done_message,
     fingerprint_was_missing,
     personal_rule_message,
@@ -93,6 +97,9 @@ from reststroke.utils.characters import show_hidden, show_lines
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
+
+# The tag of the message that the page ends with a link to the reason field.
+REASON_TAG = "reason"
 
 _RIGHT_CODES = frozenset({NO_RIGHT_TO_DECIDE, OWN_CALL_ABOVE_RIGHTS, OWN_CALL_RESERVED})
 
@@ -240,8 +247,7 @@ def _decide(
         if not form.is_valid():
             if not sign_in_allowed(request):
                 return sign_in_refused(request)
-            messages.error(request, form.errors["reason"][0])
-            return _show(request, call, form)
+            return _refuse_without_reason(request, call, form)
         reason = form.cleaned_data["reason"]
     posted = request.POST.get("fingerprint", "")
     personal = outcome == ACCEPTED and bool(request.POST.get("personal_rule"))
@@ -270,7 +276,7 @@ def _decide(
         if fingerprint_was_missing(refused, call, posted):
             messages.error(request, str(NO_FINGERPRINT_MESSAGE))
         else:
-            messages.error(request, str(DECISION_MESSAGES[refused.reason_code]))
+            messages.error(request, click_message(refused.reason_code))
             if refused_too_late(refused, outcome):
                 # The person gets the new content and the reason that they typed.
                 return _show(request, call, refusal_form_again(request.POST))
@@ -279,6 +285,32 @@ def _decide(
         if decision.personal_rule is not None:
             messages.info(request, personal_rule_message(decision.personal_rule))
     return HttpResponseRedirect(page_url)
+
+
+def _refuse_without_reason(
+    request: HttpRequest, call: Call, form: RefusalForm
+) -> HttpResponse:
+    """Answer a click on "Refuse" that came without a reason.
+
+    The page comes back with one line at the top. A call that waits no more, or
+    whose content changed, says so before the missing reason: writing a reason
+    would not help. The missing reason says it with a link to the field, and the
+    field gets the focus.
+    """
+    posted = request.POST.get("fingerprint", "")
+    computed = call.compute_fingerprint()
+    if call.status != CallStatus.PENDING:
+        messages.error(request, str(CLICK_MESSAGES[ALREADY_DECIDED]))
+    elif posted != computed:
+        if fingerprint_was_missing(DecisionRefused(FINGERPRINT_MISMATCH), call, posted):
+            messages.error(request, str(NO_FINGERPRINT_MESSAGE))
+        else:
+            messages.error(request, str(CLICK_MESSAGES[FINGERPRINT_MISMATCH]))
+    else:
+        messages.error(request, str(NO_REASON_MESSAGE), extra_tags=REASON_TAG)
+        form.fields["reason"].widget.attrs["autofocus"] = True
+        return _show(request, call, form)
+    return _show(request, call, refusal_form_again(request.POST))
 
 
 def _accept_blocked(call: Call, user: AbstractUser, fingerprint: str) -> str:
@@ -384,6 +416,12 @@ def _show(
         {
             "call": call,
             "call_label": show_hidden(str(call)),
+            "own_call": call.requester_id == request.user.pk,
+            "page_error": any(
+                message.level == messages.ERROR
+                for message in messages.get_messages(request)
+            ),
+            "reason_tag": REASON_TAG,
             "decision_view": decision_view,
             "rule_url": rule_url(request, decision_view.rule_citation),
             "pending": pending,

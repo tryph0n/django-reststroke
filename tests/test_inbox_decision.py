@@ -42,6 +42,7 @@ from reststroke.pages.decision_messages import (
     DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    click_message,
 )
 from reststroke.pages.reasons import reason_label
 from reststroke.rights import (
@@ -60,6 +61,7 @@ ACCEPTED_MESSAGE = str(DECISION_DONE[Decision.Outcome.ACCEPTED])
 REFUSED_MESSAGE = str(DECISION_DONE[Decision.Outcome.REFUSED])
 DECIDED_MESSAGE = str(DECISION_MESSAGES[ALREADY_DECIDED])
 CHANGED_MESSAGE = str(DECISION_MESSAGES[FINGERPRINT_MISMATCH])
+CHANGED_CLICK_MESSAGE = str(click_message(FINGERPRINT_MISMATCH))
 MISSING_FINGERPRINT_MESSAGE = str(NO_FINGERPRINT_MESSAGE)
 REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
 DEADLINE_PASSED_TEXT = "date limite passée"
@@ -246,7 +248,7 @@ def test_a_person_who_lost_the_right_gets_the_404_response_and_the_entry_stays(
     ("data", "message"),
     [
         ({}, MISSING_FINGERPRINT_MESSAGE),
-        ({"fingerprint": "0"}, CHANGED_MESSAGE),
+        ({"fingerprint": "0"}, CHANGED_CLICK_MESSAGE),
     ],
     ids=["no-fingerprint", "other-fingerprint"],
 )
@@ -366,8 +368,8 @@ def test_the_page_of_a_refused_call_says_that_its_emptied_reason_was_emptied(
     assert "Too late" in before
     assert "Too late" not in after
     assert (
-        '<p class="reststroke-reason">Vidé\u00a0: le contenu a été vidé, '
-        "il n’a pas été envoyé vide.</p>"
+        '<span class="reststroke-reason"><span>Vidé\u00a0: le contenu a été vidé, '
+        "il n’a pas été envoyé vide.</span></span>"
     ) in after
 
 
@@ -397,7 +399,7 @@ def waiting_again_after_an_acceptance(known, tool, decider):
     return call
 
 
-WAIT_HEADING = "Pourquoi l’appel attend"
+WAIT_HEADING = "Vous décidez"
 ACCEPT_TAG = "Ce qui part si vous acceptez"
 
 
@@ -428,41 +430,69 @@ def test_only_a_pending_call_says_that_it_waits_and_what_goes_out_if_accepted(
     assert (ACCEPT_TAG in page) is shown
 
 
-def test_the_first_section_of_a_call_that_waited_then_was_refused_is_the_comparison(
-    known, tool, decider
-):
-    call = refused_by_another_person(known, tool, decider)
-
-    page = client_of(decider).get(url("decision", call)).content.decode()
-
-    assert (
-        re.search(r"<h2>(.*?)</h2>", page).group(1) == "Comparez la demande et l’appel"
-    )
-
-
 def test_the_title_and_the_heading_show_a_hidden_character_as_an_escape(call, decider):
     Call.objects.filter(pk=call.pk).update(tool_name=f"se{BIDI}arch")
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
     assert BIDI not in page
-    assert page.count("docs/se\\u202earch #") == 2
+    assert page.count("docs/se\\u202earch #") == 1
+    assert "<h1><code>docs/se\\u202earch</code></h1>" in page
 
 
-def test_a_refusal_with_no_reason_shows_the_error_at_the_field_and_decides_nothing(
-    call, decider
+def refused_by_another(call, decider, tool):
+    decide(
+        call,
+        person("other", tool),
+        Decision.Outcome.REFUSED,
+        "Too late",
+        fingerprint=call.compute_fingerprint(),
+    )
+
+
+def content_changed(call, decider, tool):
+    Call.objects.filter(pk=call.pk).update(justification="changed")
+
+
+@pytest.mark.parametrize(
+    ("prepare", "message", "link"),
+    [
+        (None, "Rien n’est envoyé\u00a0: écrivez un motif pour refuser.", True),
+        (
+            content_changed,
+            "Rien n’est envoyé\u00a0: le contenu a changé. Relisez l’appel.",
+            False,
+        ),
+        (
+            refused_by_another,
+            (
+                "Votre décision n’est pas enregistrée\u00a0: cet appel n’attend plus "
+                "de décision."
+            ),
+            False,
+        ),
+    ],
+    ids=["no-reason", "content-changed-first", "decided-first"],
+)
+def test_a_click_on_refuse_with_no_reason_says_the_one_reason_it_failed_at_the_top(
+    call, decider, tool, prepare, message, link
 ):
-    response = client_of(decider).post(url("refuse", call), {"fingerprint": "0"})
+    fingerprint = call.compute_fingerprint()
+    if prepare:
+        prepare(call, decider, tool)
+
+    response = client_of(decider).post(
+        url("refuse", call), {"fingerprint": fingerprint}
+    )
     page = response.content.decode()
 
     assert response.status_code == 200
-    assert response.context["fingerprint"] == call.compute_fingerprint()
-    assert f'name="fingerprint" value="{call.compute_fingerprint()}"' in page
-    assert 'aria-invalid="true"' in page
-    assert 'aria-describedby="id_reason_helptext id_reason_error"' in page
-    assert '<p id="id_reason_helptext">' in page
-    assert re.search(rf'<p id="id_reason_error"[^>]*>{REASON_NEEDED_MESSAGE}</p>', page)
-    assert_untouched(call)
+    assert re.findall(r'<p class="reststroke-done" role="alert">(.*?)</p>', page) == [
+        message + (' <a href="#id_reason">Corriger</a>' if link else "")
+    ]
+    assert "<title>Erreur\u00a0: " in page
+    assert ("autofocus" in page) is link
+    assert Decision.objects.filter(decided_by=decider).count() == 0
 
 
 def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none(
@@ -504,7 +534,7 @@ def test_a_decision_done_is_a_status_banner_and_an_error_is_an_alert(
     )
 
     assert re.search(
-        rf'<li class="reststroke-banner[^"]*" role="{role}">', response.content.decode()
+        rf'<p class="reststroke-done" role="{role}">', response.content.decode()
     )
 
 

@@ -121,7 +121,9 @@ def test_a_row_gives_the_status_and_who_decided_only_when_a_decision_gave_the_st
     assert (row.status, row.decided_by) == (status, by)
 
 
-def test_both_pages_list_the_earlier_calls_oldest_first_then_this_call(known, tool):
+def test_the_admin_page_lists_the_earlier_calls_oldest_first_then_this_call(
+    known, tool
+):
     reader = staff("reader", ("view_call",))
     allow_decisions(reader, tool)
     first = arrive()
@@ -131,26 +133,55 @@ def test_both_pages_list_the_earlier_calls_oldest_first_then_this_call(known, to
     viewed = arrive()
     arrive()
 
-    for page_url in (
-        reverse("admin:reststroke_call_refuse", args=[viewed.pk]),
-        url("decision", viewed),
-    ):
-        response = client_of(reader).get(page_url)
-        page = response.content.decode()
-        sections = page.partition('<ol class="reststroke-sections">')[2].split("<li>")[
-            1:
-        ]
-        rows = response.context["decision_view"].earlier_calls
+    response = client_of(reader).get(
+        reverse("admin:reststroke_call_refuse", args=[viewed.pk])
+    )
+    page = response.content.decode()
+    sections = page.partition('<ol class="reststroke-sections">')[2].split("<li>")[1:]
+    rows = response.context["decision_view"].earlier_calls
 
-        assert [row.status for row in rows] == ["Refusé", "En attente"]
-        assert len(sections) == 7
-        assert "Appels précédents de cette session" in sections[2]
-        assert "<th>décidé par</th>" in sections[2]
-        assert (
-            sections[2].index("Refusé")
-            < sections[2].index("En attente")
-            < sections[2].index("cet appel")
-        )
+    assert [row.status for row in rows] == ["Refusé", "En attente"]
+    assert len(sections) == 7
+    assert "Appels précédents de cette session" in sections[2]
+    assert "<th>décidé par</th>" in sections[2]
+    assert (
+        sections[2].index("Refusé")
+        < sections[2].index("En attente")
+        < sections[2].index("cet appel")
+    )
+
+
+def test_the_inbox_session_lists_the_calls_before_then_this_call_then_the_calls_after(
+    known, tool
+):
+    reader = person("reader", tool)
+    other = person("other", tool)
+    first = arrive()
+    decide(first, other, REFUSE, "no", fingerprint=first.fingerprint)
+    arrive()
+    arrive(session_reference="session-2")
+    viewed = arrive()
+    later = arrive()
+    decide(later, other, REFUSE, "no", fingerprint=later.fingerprint)
+
+    response = client_of(reader).get(url("decision", viewed))
+    page = response.content.decode()
+    view = response.context["decision_view"]
+    trail = page.partition('<details class="reststroke-trail"')[2].partition(
+        "</details>"
+    )[0]
+
+    assert [row.status for row in view.earlier_calls] == ["Refusé", "En attente"]
+    assert [row.status for row in view.later_calls] == ["Refusé"]
+    assert [row.refused for row in view.later_calls] == [True]
+    assert trail.count("<p><span>") == 3
+    assert (
+        trail.index("Refusé")
+        < trail.index("En attente")
+        < trail.index("Cet appel")
+        < trail.rindex("Refusé")
+    )
+    assert " open" in page.partition('<details class="reststroke-trail"')[2][:20]
 
 
 def test_a_row_names_the_requester_only_when_it_differs_from_this_call(known, decider):
@@ -250,15 +281,15 @@ def test_the_twenty_latest_earlier_calls_show_with_the_line_of_older_ones(
     names = [row.name for row in response.context["decision_view"].earlier_calls]
     assert len(names) == shown
     assert ("docs/oldest-7f3a" in names) is not older_line
-    assert (
-        "Les appels plus anciens de cette session ne sont pas affichés." in page
-    ) is (older_line)
+    assert ("Les appels plus anciens ne sont pas affichés." in page) is older_line
 
 
-def test_no_earlier_call_says_so(known, decider):
+def test_no_other_call_in_the_session_shows_no_session_on_the_inbox_page(
+    known, decider
+):
     page = client_of(decider).get(url("decision", arrive())).content.decode()
 
-    assert "Aucun appel précédent dans cette session." in page
+    assert "reststroke-trail" not in page
 
 
 def test_the_view_makes_no_query_per_earlier_call_or_per_tool(known, tool, decider):
@@ -277,9 +308,7 @@ def test_the_view_makes_no_query_per_earlier_call_or_per_tool(known, tool, decid
     assert len(four) == len(one)
 
 
-def test_the_boxes_of_the_earlier_tables_are_named_on_the_inbox_and_the_admin_page(
-    known, tool
-):
+def test_the_boxes_of_the_earlier_tables_are_named_on_the_admin_page(known, tool):
     reader = staff("reader", ("view_call",))
     allow_decisions(reader, tool)
     other = person("other", tool)
@@ -289,17 +318,15 @@ def test_the_boxes_of_the_earlier_tables_are_named_on_the_inbox_and_the_admin_pa
     decide(second, other, REFUSE, "no again", fingerprint=second.fingerprint)
     viewed = arrive()
 
-    inbox = client_of(reader).get(url("decision", viewed)).content.decode()
-    admin = (
+    page = (
         client_of(reader)
         .get(reverse("admin:reststroke_call_refuse", args=[viewed.pk]))
         .content.decode()
     )
 
-    for page in (inbox, admin):
-        boxes = re.findall(
-            r'<div class="reststroke-table-box" role="region" aria-labelledby="([^"]+)" tabindex="0">',
-            page,
-        )
-        assert sorted(boxes) == ["earlier-calls-title", "earlier-refusals-title"]
-        assert all(f'<h2 id="{name}">' in page for name in boxes)
+    boxes = re.findall(
+        r'<div class="reststroke-table-box" role="region" aria-labelledby="([^"]+)" tabindex="0">',
+        page,
+    )
+    assert sorted(boxes) == ["earlier-calls-title", "earlier-refusals-title"]
+    assert all(f'<h2 id="{name}">' in page for name in boxes)

@@ -1,10 +1,12 @@
 """Template filters and tags that give a text to the pages."""
 
 from django import template
+from django.utils.html import format_html, format_html_join
 
 from reststroke.pages.decision_view import approval_lines
+from reststroke.pages.long_values import reminder_text
 from reststroke.sign_in_ways import sign_out_url
-from reststroke.utils.characters import show_hidden
+from reststroke.utils.characters import SHOWN_ESCAPE, show_hidden
 
 register = template.Library()
 register.simple_tag(approval_lines)
@@ -27,3 +29,25 @@ def visible(text: str) -> str:
     of ``blocktranslate``.
     """
     return show_hidden(str(text))
+
+
+@register.filter
+def marked(text: str) -> str:
+    """Return the shown text as safe HTML, each visible escape in its own span.
+
+    Use it on a text that the decision view already shows (each hidden character
+    an escape). The span lets the sheet draw each escape as a mark. A text that
+    the agent typed as an escape gets the mark too: the view cannot tell them
+    apart.
+    """
+    pieces = SHOWN_ESCAPE.split(str(text))
+    escapes = SHOWN_ESCAPE.findall(str(text))
+    parts = [format_html("{}", pieces[0])]
+    for code, piece in zip(escapes, pieces[1:], strict=True):
+        parts.append(
+            format_html('<span class="reststroke-escape">{}</span>{}', code, piece)
+        )
+    return format_html_join("", "{}", ((part,) for part in parts))
+
+
+register.filter("reminder", reminder_text)

@@ -207,7 +207,7 @@ def test_the_decision_page_shows_the_sentence_and_the_main_argument_first(tool, 
     assert "Searches\\u202e the docs." in html
     assert RLO not in html
     assert html.index("main-value") < html.index("first-value")
-    assert html.count("Argument principal") == 1
+    assert html.count("Argument principal") == (name == "admin")
     assert "Aucune phrase ne dit ce que fait cet outil" not in html
 
 
@@ -218,7 +218,7 @@ def test_a_tool_with_no_sentence_shows_its_exact_name_and_the_unwritten_text(too
     html = decision_page(call, superuser("reader"))
 
     assert (
-        "<strong>docs/search</strong>" in html
+        "<code>docs/search</code>" in html
         and "Aucune phrase ne dit ce que fait cet outil\u00a0: un administrateur "
         "peut l’écrire."
         in html

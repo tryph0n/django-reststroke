@@ -1,77 +1,52 @@
 {% extends "reststroke/base.html" %}
-{% load i18n reststroke_text %}
-{% block title %}{{ call_label }}{% endblock %}
+{% load i18n static reststroke_text %}
+{% block title %}{% if page_error %}{% translate "Error: " %}{% endif %}{{ call_label }}{% endblock %}
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
+{% block messages %}{% endblock %}
 {% block content %}
-<nav aria-label="{% translate "Breadcrumb" %}">
-  <ol class="reststroke-breadcrumb">
-    <li><a href="{{ list_url }}">{% translate "Calls to decide" %}</a></li>
-    <li aria-current="page">{{ call.pk }}</li>
-  </ol>
-</nav>
-<h1>{{ call_label }} <span class="reststroke-status reststroke-status-{{ call.status }}{% if outcome_succeeded %} reststroke-status-succeeded{% endif %}" data-reststroke-status="{{ call.status }}">{{ status }}</span></h1>
-<p>{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
-<div class="reststroke-decision-layout">
-  <div class="reststroke-decision-main">
-    {% include "reststroke/decision_view.html" with scroll_boxes=True %}
-  </div>
-  <aside class="reststroke-panel">
-    <h2>{% translate "Your decision" %}</h2>
-    {% if pending %}
-    {% if call.deadline %}
-    <p>{% if deadline_passed %}{% translate "deadline passed" %}{% else %}{% blocktranslate with time=call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}<br>{{ call.deadline }}</p>
-    {% if not deadline_passed %}
-    <p>{% translate "If the call is not accepted by then, it expires: it does not go to its tool." %}</p>
-    {% endif %}
-    {% endif %}
-    {% if accept_blocked %}
-    <p>{{ accept_blocked }}</p>
-    {% else %}
-    <form method="post" action="{{ accept_url }}">
-      {% csrf_token %}
-      <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-      {% if offer_personal_rule %}
-      <p><label><input type="checkbox" name="personal_rule" value="1" aria-describedby="reststroke-personal-rule-help"> {% translate "Do not ask me again for this tool" %}</label></p>
-      <p id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after another person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p>
-      {% endif %}
-      <input type="submit" class="reststroke-button" data-reststroke-outcome="accepted" aria-describedby="reststroke-accept-help" value="{% translate "Accept this call" %}">
-      {% include "reststroke/accept_help.html" %}
-    </form>
-    {% endif %}
-    <form method="post" action="{{ refuse_url }}" id="reststroke-refuse-form">
-      {% csrf_token %}
-      <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-      {{ refusal_form.reason.label_tag }}
-      <p id="{{ refusal_form.reason.auto_id }}_helptext">{{ refusal_form.reason.help_text }}</p>
-      {% if refusal_form.reason.errors %}
-      <p id="{{ refusal_form.reason.auto_id }}_error" class="reststroke-field-error">{{ refusal_form.reason.errors.0 }}</p>
-      {% endif %}
-      {{ refusal_form.reason }}
-      <input type="submit" class="reststroke-button" data-reststroke-outcome="refused" value="{% translate "Refuse this call" %}">
-    </form>
-    {% include "reststroke/refresh.html" with reload_form="reststroke-refuse-form" %}
-    {% else %}
-    {% if closing.outcome %}
-    <p class="reststroke-stamp reststroke-stamp-{{ closing.outcome }}">{% if closing.outcome == "accepted" %}{% translate "Accepted" context "call status" %}{% else %}{% translate "Refused" context "call status" %}{% endif %}</p>
-    <p>{{ closing.by }} · {{ closing.at }}</p>
-    {% endif %}
-    <p>{{ not_pending_message }} {% blocktranslate %}Decision: {{ status }}.{% endblocktranslate %}</p>
-    {% if outcome_line %}
-    <p class="reststroke-outcome">{{ outcome_line }}</p>
-    {% endif %}
-    {% if closing.reason is not None %}
-    <h3>{% translate "Reason sent back to the agent" %}</h3>
-    <p class="reststroke-reason">{{ closing.reason|linebreaksbr }}</p>
-    {% endif %}
-    {% endif %}
-    {% if next_call %}
-    <h3>{% translate "Next call" %}</h3>
-    <p><a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }} · deadline passed{% endblocktranslate %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username|visible time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }}{% endblocktranslate %}{% endif %}</p>
-    {% endif %}
-    {% if stop_agent_url %}
-    <h3>{% translate "Stop the agent" %}</h3>
-    <p><a href="{{ stop_agent_url }}">{% blocktranslate with agent=call.agent.name|visible %}Stop the agent {{ agent }}{% endblocktranslate %}</a></p>
-    {% endif %}
-    <p><a href="{{ list_url }}">{% translate "Back to the calls to decide" %}</a></p>
-  </aside>
+<div class="reststroke-line">
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{{ list_url }}">{% translate "Calls to decide" %}</a> / </span>{% blocktranslate with n=call.pk %}Call {{ n }}{% endblocktranslate %}{% if pending %}<span class="reststroke-stage">, {% translate "step 3 of 5: you decide" %}</span>{% endif %}</p></nav>
+  {% for message in messages %}<p class="reststroke-done" role="{% if message.level_tag == "error" or message.level_tag == "warning" %}alert{% else %}status{% endif %}">{{ message }}{% if message.extra_tags == reason_tag %} <a href="#{{ refusal_form.reason.auto_id }}">{% translate "Correct it" %}</a>{% endif %}</p>{% endfor %}
+  <p class="reststroke-deadline">{% if pending and call.deadline %}{% if deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with date=call.deadline|date:"DATETIME_FORMAT" time=call.deadline|timeuntil %}Expires on {{ date }}, <strong>in {{ time }}</strong>{% endblocktranslate %}{% endif %} {% endif %}<span class="reststroke-status reststroke-status-{{ call.status }}{% if outcome_succeeded %} reststroke-status-succeeded{% endif %}" data-reststroke-status="{{ call.status }}">{{ status }}</span>{% if pending and next_call %} <span>{% translate "Next call" %}: <a href="{{ next_call.url }}">{{ next_call.tool }}</a><br>{% if next_call.call.deadline_passed %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }} · deadline passed{% endblocktranslate %}{% elif next_call.call.deadline %}{% blocktranslate with requester=next_call.call.requester.get_username|visible time=next_call.call.deadline|timeuntil %}requester {{ requester }} · {{ time }} left{% endblocktranslate %}{% else %}{% blocktranslate with requester=next_call.call.requester.get_username|visible %}requester {{ requester }}{% endblocktranslate %}{% endif %}</span>{% endif %}</p>
 </div>
+{% if next_call and not pending %}
+<p class="reststroke-next"><a class="reststroke-button" href="{{ next_call.url }}">{% translate "Next call" %}</a> <span>{{ next_call.tool }}</span> <a href="{{ list_url }}">{% translate "Back to the list" %}</a></p>
+{% endif %}
+<article class="reststroke-slip reststroke-way{% if decision_view.has_long_value %} reststroke-tall{% endif %}">
+  <header class="reststroke-effect">
+    {% if decision_view.tool_what_it_does %}
+    <h1>{{ decision_view.tool_what_it_does }}</h1>
+    <p class="reststroke-tool"><code>{{ decision_view.call_name }}</code> <span class="reststroke-by">{% translate "Written by an administrator" %}</span></p>
+    {% else %}
+    <h1><code>{{ decision_view.call_name }}</code></h1>
+    <p class="reststroke-tool"><span class="reststroke-by">{% translate "Nobody described what this tool does: an administrator can." %}</span></p>
+    {% endif %}
+    {% if decision_view.sends_data_out or decision_view.above_rights or decision_view.tool_outside_list %}
+    <ul class="reststroke-marks">
+      {% if decision_view.sends_data_out %}<li><strong>{% translate 'Marked "may send data out"' %}</strong> {% translate "This tool may send data outside your organization. Check which data, and who receives them." %}</li>{% endif %}
+      {% if decision_view.above_rights %}<li><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester may not use this tool themselves." %}</li>{% endif %}
+      {% if decision_view.tool_outside_list %}<li><strong>{% translate "Outside the tool list of the agent" %}</strong> {% translate "The tool list of the agent does not hold this tool." %}</li>{% endif %}
+    </ul>
+    {% endif %}
+  </header>
+  <div class="reststroke-heard">
+    <section class="reststroke-agent">
+      <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="agent" %}</span><h2>{% translate "The agent says" %} <span class="reststroke-by">{% translate "not verified" %}</span></h2></div>
+      {% if decision_view.content_emptied %}
+      <div class="reststroke-gone"><p class="reststroke-strong">{% translate "Content emptied" %}</p></div>
+      {% else %}
+      {% include "reststroke/inbox/decision_agent_says.html" %}
+      {% endif %}
+    </section>
+    {% include "reststroke/inbox/decision_session.html" %}
+  </div>
+  <section class="reststroke-goes">
+    <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="parcel" %}</span><h2>{% if pending %}{% translate "What goes out if you accept" %}{% else %}{% translate "What the call holds" %}{% endif %} <span class="reststroke-by">{% translate "chosen by the agent" %}</span></h2></div>
+    {% include "reststroke/inbox/decision_values.html" %}
+  </section>
+  <section class="reststroke-you" aria-label="{% translate "Your decision" %}">
+    {% include "reststroke/inbox/decision_you.html" %}
+  </section>
+</article>
+{% include "reststroke/inbox/decision_more.html" %}
 {% endblock %}
