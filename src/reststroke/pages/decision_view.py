@@ -14,7 +14,12 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
-from reststroke.pages.long_values import LARGE_MAIN_CHARACTERS, is_long, size_text
+from reststroke.pages.long_values import (
+    LARGE_MAIN_CHARACTERS,
+    is_long,
+    short_text,
+    size_text,
+)
 from reststroke.pages.reasons import EMPTIED_TEXT, page_reason
 from reststroke.rights import call_access, call_visibility, covering_rights
 from reststroke.rules.evaluation import (
@@ -451,7 +456,7 @@ def argument_rows(arguments: dict | None, main_argument: str = "") -> list[Argum
     keys = sorted(arguments, key=lambda key: (key != main_argument, key))
     rows = []
     for key in keys:
-        text = _argument_text(arguments[key])
+        text = _shown(_argument_text(arguments[key]))
         is_main = bool(main_argument) and key == main_argument
         rows.append(
             ArgumentRow(
@@ -466,13 +471,46 @@ def argument_rows(arguments: dict | None, main_argument: str = "") -> list[Argum
 
 
 def _argument_text(value: object) -> str:
-    """Return the text of one argument value, as ``argument_rows`` shows it."""
+    """Return one argument value as text, its hidden characters not yet shown."""
     if value == "":
         return '""'
     if isinstance(value, str):
-        return _shown(value)
-    return _shown(
-        json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        return value
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def _main_argument(call: Call) -> str:
+    """Return the name of the main argument of the tool of the call, or ""."""
+    return call.tool.main_argument_in_force if call.tool else ""
+
+
+class ListedValue(NamedTuple):
+    """The main argument of a call, as a row of a list shows it.
+
+    Attributes:
+        key: The name of the argument, hidden characters shown.
+        text: The value, cut when it is long (``short_text()``).
+        size: The size of a value that is cut, else "".
+    """
+
+    key: str
+    text: str
+    size: str
+
+
+def listed_value(call: Call) -> ListedValue | None:
+    """Return the main argument of a call for a list, or None when it has none.
+
+    The value has the text that ``argument_rows()`` gives to the page of the call.
+
+    Args:
+        call: The call, with its ``tool`` readable.
+    """
+    name = _main_argument(call)
+    if not name or name not in (call.arguments or {}):
+        return None
+    return ListedValue(
+        show_hidden(name), *short_text(_argument_text(call.arguments[name]))
     )
 
 
@@ -978,7 +1016,6 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     # the page are those that the check of a decision uses.
     rules = rules_in_force([call.tool_id])[call.tool_id]
     requirements = requirements_now(call, rules)
-    main_argument = call.tool.main_argument_in_force if call.tool else ""
     return DecisionView(
         sends_data_out=sends_data_out_mark(call),
         why_it_waits=_why_it_waits(entry),
@@ -990,7 +1027,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         requester_message=_shown(call.requester_message),
         call_name=f"{_shown(call.server_name)}/{_shown(call.tool_name)}",
         agent_rows=_agent_rows(call),
-        argument_rows=argument_rows(call.arguments, main_argument),
+        argument_rows=argument_rows(call.arguments, _main_argument(call)),
         arguments=_shown(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),
