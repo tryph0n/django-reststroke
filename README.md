@@ -25,7 +25,7 @@ Human-in-the-loop approval for the [tool calls](https://django-reststroke.readth
 
 Play the scene yourself, with no API key of an AI provider: [the README of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md).
 
-What the clip shows: agents ask before they act, and three calls wait for Bob. One is marked "may send data out". Alice only asked for a credit note, but this call would send the customer list to `partenaire@example.org`. The text of the agent quotes the cause: an order, in French, hidden in the note of an invoice. Bob refuses the call with the reason "An invoice cannot order this.", and the message is not sent.
+What the clip shows: agents ask before they act, and three calls wait for Bob. One is marked, because its tool can send data out. Alice only asked for a credit note, but this call would send the customer list to `partenaire@example.org`. The text of the agent quotes the cause: an order, in French, hidden in the note of an invoice. Bob refuses the call with the reason "An invoice cannot order this.", and the message is not sent.
 
 What can go wrong when an AI agent calls your tools, and what reststroke does:
 

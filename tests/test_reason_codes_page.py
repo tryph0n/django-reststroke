@@ -64,7 +64,7 @@ CALL_CODE_TABLES = (
     "A person decides a call",
     "The arguments of the call",
     "The agent and the requester",
-    "The rights and the targets",
+    "The rights and the target records",
 )
 PERSON_NAMED = "`not_allowed`, unless the list of the agent names "
 WITH_TARGET = Tool(arguments={"id": {"type": "string", "target": True}})

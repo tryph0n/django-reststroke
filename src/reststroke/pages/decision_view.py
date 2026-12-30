@@ -174,7 +174,7 @@ class DecisionView:
     ``reststroke/decision_view.html`` partial, in the admin or outside it.
 
     Attributes:
-        sends_data_out: True when the tool of the call has the mark "sends data
+        sends_data_out: True when the tool of the call has the mark "may send data
             out" as it is now, or when the tool is gone (a tool with no known
             mark counts as marked, as the default of the field does).
         why_it_waits: The text that says why the call waits, or "" (always ""

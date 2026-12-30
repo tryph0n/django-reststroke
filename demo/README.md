@@ -228,7 +228,7 @@ The script prints `ok` lines for each container: the agents reach only the gate 
 
 ### No "accept" rule for a send
 
-As dave, open "Rules", then "Add rule". Choose the tool `billing/send_message`, the effect "Accept" and the comparison "Is exactly the value", leave the other fields and click "Save". The form shows the error `A tool marked "may send data out" cannot have an "accept" rule.` and the list still has 10 rules: no rule can accept in place of a person for a tool that sends data out.
+As dave, open "Rules", then "Add rule". Choose the tool `billing/send_message`, the effect "Accept" and the comparison "Is exactly the value", leave the other fields and click "Save". The form shows the error `A tool marked "may send data out" cannot have an "accept" rule.` and the list still has 10 rules: no rule can accept in place of a person for a tool with this mark.
 
 ### Django stops
 
@@ -251,7 +251,7 @@ A person who may both decide a tool and write its rules (bob and dave) sees, on 
 docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp --run-id second
 ```
 
-Two refusals of one tool by persons make a proposal. Open "History", then "proposed rules" of `billing/send_message`: the page "Proposed rules for billing/send_message" lists "Refuse: every call" and one proposal for each argument with its exact text (for example "Refuse: the calls whose argument to is exactly contact@example.org"), each with its two calls and its own button "Write this rule". The page decides no call and stores nothing. The button of a proposal writes the rule for every requester, on trial mode, with bob as author: the page says "The rule is written on trial mode. Its text waits for another person to activate it in the admin.", and the rule decides nothing, also after dave activates it: the activation keeps the mode observation, and the rule shows "On trial" in the list. The second run also leaves a credit note that waits, as in step 4.
+Two refusals of one tool by persons make a proposal. Open "History", then "proposed rules" of `billing/send_message`: the page "Proposed rules for billing/send_message" lists "Refuse: every call" and one proposal for each argument with its exact text (for example "Refuse: the calls whose argument to is exactly contact@example.org"), each with its two calls and its own button "Write this rule". The page decides no call and stores nothing. The button of a proposal writes the rule for every requester, with the mode "On trial" and bob as author: the page says "The rule is written, with the mode "On trial". Its text waits for another person to activate it in the admin.", and the rule decides nothing, also after dave activates it: the activation keeps the mode "On trial". The second run also leaves a credit note that waits, as in step 4.
 
 ## Walk-through, part 2: the limits
 

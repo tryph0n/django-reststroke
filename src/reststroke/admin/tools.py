@@ -83,7 +83,7 @@ class _RaiseOnlyToolForm(ModelForm):
     """Refuses what only a superuser may do on a tool.
 
     Two changes weaken the check of the later calls: a number of approvals
-    below the one that the tool holds, and the removal of the mark "sends data
+    below the one that the tool holds, and the removal of the mark "may send data
     out" while an "accept" rule is in force on the tool. The rules are read at
     the save, so a rule activated after the page was shown counts.
     """

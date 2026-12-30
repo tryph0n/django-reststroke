@@ -140,7 +140,7 @@ On the page "Rules", the column "state" gives the state of each rule today:
 | "Ended" | Decides no call after its end date |
 | "{state}, a change waits" | Has a text in force in one of the four states above, and a waiting text |
 
-The date states come before the trial: a rule on trial after its end date shows "Ended". The day is the day of the time zone of the project, the day that decides the calls.
+The date states come before "On trial": a rule on trial after its end date shows "Ended". The day is the day of the time zone of the project, the day that decides the calls.
 
 ## Remove a rule
 

@@ -26,7 +26,7 @@ Open a call with its number. The {term}`decision page` shows the exact arguments
 - **Alerts** at the top, when they apply: the four marks of [The marks of a call](#the-marks-of-a-call).
 - **Compare the request and the call**: on the left, the message of the requester, sent by the agent and "Not verified". On the right, the arguments, which are what the agent will send. The texts "what to check", tagged "Written by an administrator", come first when they are written, and say how to read the comparison.
 - **Text of the agent**: the {term}`justification` and the {term}`quoted text`, tagged "Written by the agent · not verified". The agent claims them; they can be false or empty.
-- **Earlier calls in this session**: the calls before this one in the same {term}`session`. The decision of a forwarded call also says, after it, what the tool did ([step 4](#4-after-the-decision)).
+- **Earlier calls in this session**: the calls before this one in the same {term}`session`. For a forwarded call, what the tool did comes after the decision ([step 4](#4-after-the-decision)).
 
 The arguments are the exact call that goes out: a decision carries the {term}`fingerprint` of what the page showed ([The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once)). Who may decide, by {term}`sensitivity level` and group, is in [The level of a right to decide](add-a-tool.md#the-level-of-a-right-to-decide).
 
@@ -77,12 +77,12 @@ The decision and the {term}`result of the tool <outcome>` are two facts. For an 
 
 | Result of the tool | Meaning | What to do |
 | --- | --- | --- |
-| "Succeeded" | The tool answered with no error. Only this case has the green of the status "Forwarded" | Nothing. The result does not say that the work is right: reststroke keeps no result of the tool |
+| "Succeeded" | The tool answered with no error. Only this case has the green of the decision "Forwarded" | Nothing. "Succeeded" does not say that the work is right: reststroke does not keep what the tool returned |
 | "Failed" | The tool answered with an error | Look for the error in the tool |
 | {term}`"Unknown (the call may have run or not)" <outcome "unknown">` | No result came within the delay | Check in the tool before you accept a call that repeats this one: the page says so too |
 | "Not reported yet" | No result is stored, and any of the three can still come | Load the page again to see a later result |
 
-A call that is not forwarded shows no outcome. When the call is forwarded while its page is open, the page writes the outcome stored then, usually "Not reported yet", and does not ask again.
+A call that is not forwarded shows no result of the tool. When the call is forwarded while its page is open, the page writes the result stored then, usually "Not reported yet", and does not ask again.
 
 ## 5. Do not ask me again
 
@@ -114,7 +114,7 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 ## 8. The other tabs
 
-- "Decided": the calls that you decided, with their decision and the result of the tool. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist. An accepted call refused before its forward shows the status "Refused".
+- "Decided": the calls that you decided, with their decision and the result of the tool. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist. An accepted call refused before its forward shows the decision "Refused".
 - "History": the calls to each tool that you decide, and the {term}`rules on trial <rule on trial>` of each tool whose calls you decide or whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). If you also write the rules of a tool, you see its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
 - "Calls in my name": the calls that name you as the requester. If you did not ask for one, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call here: a person who may decide it can refuse it.
 - "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).

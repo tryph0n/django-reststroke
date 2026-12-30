@@ -188,7 +188,7 @@ RESTSTROKE_TARGET_VERSION = {
 The rules of the function:
 
 - It returns a text that changes when the record changes in a way that matters: a version number or the time of the last change.
-- The text holds no value of the target records and no personal data, because `empty_content` does not empty `Call.target_versions`.
+- The text does not hold the value of the `target` argument and no personal data, because `empty_content` does not empty `Call.target_versions`.
 - It does not raise. At the arrival, an error or a value that is not a text gives the HTTP 500 of any error. Nothing is stored, and the gate refuses the call.
 - It reads the record with no lock, and the tool runs after the forward. So a change after that read is not seen: the tool still checks the record on its side.
 
@@ -196,7 +196,7 @@ What reststroke does with it:
 
 - A record can change between the arrival and the run, such as an order that ships in between.
 - Only the tools that the setting names are checked, because only the host knows which changes matter. A tool with no entry, and a call that names no target record, read and store no version.
-- At the arrival, after the check of the visibility, reststroke stores the version of each target record, by the name of its argument, in `Call.target_versions`. It stores no value of a target record, because the content of a call can be emptied.
+- At the arrival, after the check of the visibility, reststroke stores the version of each target record, by the name of its argument, in `Call.target_versions`. It does not store the value of the argument, because the content of a call can be emptied.
 - At the forward, after the check of the visibility, it reads each version again. A version that differs refuses the call with `target_changed`, which the agent gets as it is, because the requester sees the target record.
 - The call does not wait again: the agent can make the call again, and the new call stores the new version.
 

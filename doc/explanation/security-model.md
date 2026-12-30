@@ -80,7 +80,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 **Risk.** For an active superuser, [`has_perm()` always returns true](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.has_perm). So a superuser decides any call at any level, their own included, but not an own call that arrived above their rights.
 
-**reststroke.** It refuses a superuser signed in a way that the host does not allow. The {term}`audit` keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
+**reststroke.** It refuses a superuser signed in in a way that the host does not allow. The {term}`audit` keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
 
 **Host.** It gives that status only to persons who may decide every call.
 
