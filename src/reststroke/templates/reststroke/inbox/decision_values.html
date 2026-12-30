@@ -1,7 +1,9 @@
 {% load i18n reststroke_text %}
 {% if decision_view.content_emptied %}
-<p class="reststroke-strong">{% translate "Content emptied" %}</p>
-<p>{% translate "The content of this call was emptied. An empty text or no argument below does not mean that the agent sent none." %}</p>
+<p class="reststroke-strong">{% blocktranslate with date=call.content_emptied_at|date:"DATETIME_FORMAT" %}Content emptied on {{ date }}.{% endblocktranslate %}</p>
+<p>{% translate "Empty here does not mean empty when it was sent. The decision and the history stay." %}</p>
+{% elif not steps.arguments_kept %}
+<p>{% translate "reststroke did not keep the arguments." %}</p>
 {% else %}
 {% with main=decision_view.main_row %}
 {% if main and not main.is_long %}

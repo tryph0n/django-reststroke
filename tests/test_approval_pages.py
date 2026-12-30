@@ -80,7 +80,9 @@ def test_after_the_first_acceptance_the_inbox_hides_the_accept_from_that_person_
     assert "Accepted by: first (you)" in mine
     assert url("accept", call) not in mine
     assert url("refuse", call) in mine
-    assert "You already accepted this call" in mine
+    assert "You accepted" in mine
+    assert "one approval is missing" in mine
+    assert "You decide" not in mine
 
     theirs = page_of(second, call)
     assert "Approvals: 1 of 2" in theirs
@@ -110,7 +112,7 @@ def test_the_accepted_call_names_each_person_who_accepted(call, first, second):
     assert call.status == "accepted"
 
     on_the_page = client_of(second).get(url("decision", call))
-    assert on_the_page.context["closing"].by == "first, second (you)"
+    assert "by first and second (you), " in on_the_page.content.decode()
 
     mine = client_of(call.requester).get(reverse("reststroke_inbox:mine"))
     assert [row.decided_by for row in mine.context["rows"]] == ["first, second"]

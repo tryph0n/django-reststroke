@@ -759,6 +759,20 @@ def _agent_tools(call: Call) -> tuple[list[str], bool]:
     return [_shown(name) for name in names], outside
 
 
+def call_sentence(call: Call) -> str:
+    """Return what the call does, for a list of calls: the sentence of its tool.
+
+    An administrator wrote the sentence. Without one, or when the tool was removed, it
+    is the server and the name of the tool.
+
+    Args:
+        call: The call, with its ``tool`` readable.
+    """
+    if call.tool and call.tool.what_it_does:
+        return _shown(call.tool.what_it_does).removesuffix(".")
+    return f"{_shown(call.server_name)}/{_shown(call.tool_name)}"
+
+
 def level_text(level: int, rule: str, version: int | None) -> str:
     """Return the level, with "(rule N, version V)" after it when a rule gave it.
 
@@ -872,11 +886,7 @@ def _session_calls(
                 ),
                 refused=other.status == CallStatus.REFUSED,
                 hour=hour_text(other.created_at, call.created_at),
-                sentence=(
-                    _shown(other.tool.what_it_does).removesuffix(".")
-                    if other.tool and other.tool.what_it_does
-                    else f"{_shown(other.server_name)}/{_shown(other.tool_name)}"
-                ),
+                sentence=call_sentence(other),
             )
         )
     return rows, more

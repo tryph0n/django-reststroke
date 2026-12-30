@@ -23,7 +23,7 @@
         {% for label, text in decision_view.identity_rows %}<dt>{{ label }}</dt><dd>{{ text|linebreaksbr }}</dd>{% endfor %}
         {% for label, text in decision_view.rows %}<dt>{{ label }}</dt><dd>{{ text|linebreaksbr }}</dd>{% endfor %}
       </dl>
-      <p>{% translate "Arguments as indented JSON" %}</p><pre class="reststroke-definition">{{ decision_view.arguments|marked }}</pre></section>
+      {% if steps.arguments_kept and not decision_view.content_emptied %}<p>{% translate "Arguments as indented JSON" %}</p><pre class="reststroke-definition">{{ decision_view.arguments|marked }}</pre>{% endif %}</section>
       {% if decision_view.earlier_refusals %}
       <section><h3>{% translate "Earlier refusals of this tool in this session" %}</h3><dl>
         {% for moment, reason in decision_view.earlier_refusals %}<dt>{{ moment }}</dt><dd>{{ reason|linebreaksbr }}</dd>{% endfor %}

@@ -605,8 +605,8 @@
   margin-left: 18px;
 }
 
-.reststroke-inbox .reststroke-deadline .reststroke-status,
-.reststroke-admin .reststroke-deadline .reststroke-status {
+.reststroke-inbox .reststroke-deadline .reststroke-status:not(:last-child),
+.reststroke-admin .reststroke-deadline .reststroke-status:not(:last-child) {
   margin-right: 18px;
 }
 
@@ -1114,12 +1114,6 @@
   font-weight: 700;
 }
 
-/* The decision: two buttons, the same size, always level. */
-.reststroke-inbox .reststroke-you h2,
-.reststroke-admin .reststroke-you h2 {
-  margin-bottom: 8px;
-}
-
 .reststroke-inbox .reststroke-approvals,
 .reststroke-admin .reststroke-approvals,
 .reststroke-inbox .reststroke-blocked,
@@ -1128,6 +1122,7 @@
   font-weight: 700;
 }
 
+/* The decision: two buttons, the same size, always level. */
 .reststroke-inbox .reststroke-two,
 .reststroke-admin .reststroke-two {
   margin-top: 12px;

@@ -336,7 +336,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#expire-calls-and-send-reminders-every-minute), and a waiting call gets no {term}`reminder`. The open calls of an ended agent key also stay open to a decision.
 
-**reststroke.** The deadline still holds, so the gate answers `call_expired`. An accepted call whose agent comes back after the deadline is not forwarded and keeps "accepted", with no signal `call_refused`. So a person sees "accepted" for a call that never ran.
+**reststroke.** The deadline still holds, so the gate answers `call_expired`. An accepted call whose agent comes back after the deadline is not forwarded and keeps the status "accepted", with no signal `call_refused`. The page of the call in the inbox says "Accepted, never went out"; the lists and the admin still say "Accepted" for a call that never ran.
 
 **Host.** It runs [`expire_calls`](../how-to/scheduled-jobs.md#expire_calls) every minute, a mandatory step of the installation.
 

@@ -204,9 +204,9 @@ Decision record: [ADR-004, "The handle of the gate"](../adr/004-gate-interface.m
 
 After each of these crashes:
 
-- In the inbox, the result of the tool is "Not reported yet". It becomes "Unknown (the call may have run or not)" when `expire_calls` runs, [`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds) after the forward (one hour when unset).
-- The page of the call shows the result under "Result of the tool", and for "unknown" tells to check in the tool.
-- The tool history, the tabs "Decided" and "Calls in my name", and the earlier calls of a session show it after the decision. For example: "Forwarded · Not reported yet".
+- In the inbox, the page of the call says "Accepted, waiting for the result". It becomes "Accepted, unknown result" when `expire_calls` runs, [`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds) after the forward (one hour when unset).
+- For an unknown result, the page says that the tool may have acted, and tells to check in the tool.
+- The tool history, the tabs "Decided" and "Calls in my name", and the earlier calls of a session show it after the decision. For example: "Forwarded · Not reported yet", then "Forwarded · Unknown (the call may have run or not)".
 - The admin shows the outcome on the page of the call too.
 
 ### Reasons and limits after a crash
@@ -216,7 +216,7 @@ A crash of Django or of the gate during a forward never makes an accepted call r
 Limits:
 
 - The agent gets no result for the call forwarded at the crash: reststroke keeps no result, and the gate forwards a call once. To do the work, the agent sends a new call.
-- If the first call reached the tool, the new call can do the work again. A rule can even accept it with no person. The inbox shows the first call as "Unknown" or "Not reported yet", not that it got no result: hence step 2.
+- If the first call reached the tool, the new call can do the work again. A rule can even accept it with no person. The inbox shows the result of the first call as unknown or still to come, not that it got none: hence step 2.
 - A restore of the database is another case: see [a restore of the database](#a-restore-of-the-database).
 
 Decision record: [ADR-004, "The forward"](../adr/004-gate-interface.md#the-forward).

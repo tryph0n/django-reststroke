@@ -1,8 +1,19 @@
 {% load i18n reststroke_text %}
+{# The section "your decision" of a call that waits; of a closed call, what happened. #}
 <ol class="reststroke-after">
   {% if pending %}
-  <li class="reststroke-is-now"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="person" %}</span><div>
-    <p class="reststroke-pin"><span>{% translate "The call is here" %}</span></p>
+  <li class="{{ steps.decision.mark }}"><span class="reststroke-ring">{% include "reststroke/sign.html" with name=steps.decision.sign %}</span><div>
+    <p class="reststroke-pin"><span>{{ steps.decision.pin }}</span></p>
+    {% if reader_accepted %}
+    <h2 class="reststroke-what">{% translate "You accepted" %}</h2>
+    {% if decision_view.approvals %}
+    <div class="reststroke-approvals">{% include "reststroke/approvals.html" with approvals=decision_view.approvals %}</div>
+    {% endif %}
+    {% if deadline_passed %}<p class="reststroke-blocked">{{ accept_blocked }}</p>{% elif call.deadline %}<p>{% blocktranslate with date=call.deadline|date:"DATETIME_FORMAT" %}Without enough approvals before {{ date }}, the call expires.{% endblocktranslate %}</p>{% endif %}
+    <details class="reststroke-why"{% if refusal_form.is_bound or refusal_form.initial.reason %} open{% endif %}><summary>{% translate "Change your mind and refuse" %}</summary>
+      {% include "reststroke/inbox/decision_refusal.html" %}
+    </details>
+    {% else %}
     <h2 class="reststroke-what">{% translate "You decide" %}</h2>
     {% if decision_view.has_long_value %}
     <div class="reststroke-recall" aria-hidden="true">
@@ -19,15 +30,7 @@
     {% if accept_blocked %}<p class="reststroke-blocked">{{ accept_blocked }}</p>{% endif %}
     <div class="reststroke-two">
       <details class="reststroke-why"{% if refusal_form.is_bound or refusal_form.initial.reason %} open{% endif %}><summary class="reststroke-button">{% translate "Refuse" %}</summary>
-        <form class="reststroke-reasons" method="post" action="{{ refuse_url }}" id="reststroke-refuse-form" novalidate>
-          {% csrf_token %}
-          <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-          <p class="reststroke-field">{{ refusal_form.reason.label_tag }}</p>
-          <p class="reststroke-note" id="{{ refusal_form.reason.auto_id }}_helptext">{{ refusal_form.reason.help_text }}</p>
-          {% if refusal_form.reason.errors %}<p class="reststroke-error" id="{{ refusal_form.reason.auto_id }}_error">{{ refusal_form.reason.errors.0 }}</p>{% endif %}
-          {{ refusal_form.reason }}
-          <button type="submit" data-reststroke-outcome="refused">{% translate "Refuse this call" %}</button>
-        </form>
+        {% include "reststroke/inbox/decision_refusal.html" %}
       </details>
       {% if not accept_blocked %}
       <form method="post" action="{{ accept_url }}" id="reststroke-accept-form">
@@ -43,24 +46,12 @@
     <div class="reststroke-always"><label class="reststroke-tick"><input type="checkbox" name="personal_rule" value="1" form="reststroke-accept-form" aria-describedby="reststroke-personal-rule-help"> {% translate "Do not ask me again for this tool" %}</label>
       <p class="reststroke-note" id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after another person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p></div>
     {% endif %}
+    {% endif %}
     {% include "reststroke/refresh.html" with reload_form="reststroke-refuse-form" %}
   </div></li>
-  <li class="reststroke-is-next"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="tool" %}</span><div><p class="reststroke-what">{% translate "The tool" %}</p><p>{% if decision_view.approvals %}{% blocktranslate with n=decision_view.approvals.needed %}Nothing goes out without {{ n }} approvals.{% endblocktranslate %}{% else %}{% translate "Nothing goes out without an approval." %}{% endif %}</p></div></li>
-  <li class="reststroke-is-next"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="flag" %}</span><div><p class="reststroke-what">{% translate "The result" %}</p><p>{% translate "Shown here, if it is reported." %}</p></div></li>
   {% else %}
-  <li class="reststroke-is-on"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="person" %}</span><div>
-    {% if closing.outcome %}
-    <h2 class="reststroke-what">{% if closing.outcome == "accepted" %}{% translate "Accepted" context "call status" %}{% else %}{% translate "Refused" context "call status" %}{% endif %}</h2>
-    <p>{{ closing.by }} · {{ closing.at }}</p>
-    {% else %}
-    <h2 class="reststroke-what">{{ status }}</h2>
-    {% endif %}
-    <p>{{ not_pending_message }}</p>
-    {% if outcome_line %}<p>{{ outcome_line }}</p>{% endif %}
-    {% if closing.reason is not None %}
-    <p class="reststroke-from">{% translate "Reason sent back to the agent" %}</p>
-    <span class="reststroke-reason"><span>{{ closing.reason|marked }}</span></span>
-    {% endif %}
-  </div></li>
+  {% include "reststroke/call_step.html" with step=steps.decision heading=True %}
   {% endif %}
+  {% include "reststroke/call_step.html" with step=steps.tool %}
+  {% include "reststroke/call_step.html" with step=steps.result %}
 </ol>

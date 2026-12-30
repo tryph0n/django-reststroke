@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 16:44+0000\n"
+"POT-Creation-Date: 2026-12-30 16:35+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2019,6 +2019,9 @@ msgstr "Connecté : %(name)s"
 msgid "Sign out"
 msgstr "Se déconnecter"
 
+msgid "The agent could read this text."
+msgstr "L’agent a pu lire ce texte."
+
 msgid "Marked \"may send data out\""
 msgstr "Marqué « peut envoyer des données à l’extérieur »"
 
@@ -2198,6 +2201,13 @@ msgstr "Fil d’Ariane"
 msgid "Call %(n)s"
 msgstr "Appel %(n)s"
 
+#, python-format
+msgid "step 3 of 5: one approval is missing"
+msgid_plural "step 3 of 5: %(n)s approvals are missing"
+msgstr[0] "étape 3 sur 5 : il manque un accord"
+msgstr[1] "étape 3 sur 5 : il manque %(n)s accords"
+msgstr[2] "étape 3 sur 5 : il manque %(n)s accords"
+
 msgid "step 3 of 5: you decide"
 msgstr "étape 3 sur 5 : vous décidez"
 
@@ -2231,6 +2241,9 @@ msgstr "non vérifié"
 
 msgid "Your decision"
 msgstr "Votre décision"
+
+msgid "Decision and result"
+msgstr "Décision et résultat"
 
 msgid "It passes this request on in your name:"
 msgstr "Il transmet cette demande en votre nom :"
@@ -2305,6 +2318,19 @@ msgstr "Cet appel"
 msgid "Later calls are not shown."
 msgstr "Des appels plus récents ne sont pas montrés."
 
+#, python-format
+msgid "Content emptied on %(date)s."
+msgstr "Contenu vidé le %(date)s."
+
+msgid ""
+"Empty here does not mean empty when it was sent. The decision and the "
+"history stay."
+msgstr ""
+"Vide ici ne veut pas dire vide à l’envoi. La décision et l’histoire restent."
+
+msgid "reststroke did not keep the arguments."
+msgstr "reststroke n’a pas gardé les arguments."
+
 msgid "To check, written by an administrator"
 msgstr "À vérifier, écrit par un administrateur"
 
@@ -2314,6 +2340,16 @@ msgstr "Vérifiez quelles données partent, et qui les reçoit."
 #, python-format
 msgid "End of <code>%(arg)s</code>."
 msgstr "Fin de <code>%(arg)s</code>."
+
+msgid "You accepted"
+msgstr "Vous avez accepté"
+
+#, python-format
+msgid "Without enough approvals before %(date)s, the call expires."
+msgstr "Sans assez d’accords avant le %(date)s, l’appel expire."
+
+msgid "Change your mind and refuse"
+msgstr "Changer d’avis et refuser"
 
 msgid "You decide"
 msgstr "Vous décidez"

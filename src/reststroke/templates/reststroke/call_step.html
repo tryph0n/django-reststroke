@@ -1,0 +1,15 @@
+{% load i18n reststroke_text %}
+{% comment %}
+One step of a call in the list "reststroke-after", from reststroke.pages.call_steps:
+
+  {% templatetag openblock %} include "reststroke/call_step.html" with step=steps.tool {% templatetag closeblock %}
+
+With heading=True, the title is a heading: use it for the first step of the list.
+{% endcomment %}<li class="{{ step.mark }}{% if step.broken %} reststroke-broken{% endif %}"><span class="reststroke-ring">{% include "reststroke/sign.html" with name=step.sign %}</span><div>
+  {% if step.pin %}<p class="reststroke-pin"><span>{{ step.pin }}</span></p>{% endif %}
+  {% if heading %}<h2 class="reststroke-what">{{ step.title }}</h2>{% else %}<p class="reststroke-what">{{ step.title }}</p>{% endif %}
+  {% for line in step.lines %}<p>{{ line }}</p>{% endfor %}
+  {% if step.reason %}<span class="reststroke-reason"><span>{{ step.reason|marked }}</span></span>{% endif %}
+  {% if step.read_by_agent %}<p class="reststroke-by">{% translate "The agent could read this text." %}</p>{% endif %}
+  {% for line in step.advice %}<p class="reststroke-again">{{ line }}</p>{% endfor %}
+</div></li>

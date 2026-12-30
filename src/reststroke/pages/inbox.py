@@ -9,6 +9,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AbstractUser
 from django.core.paginator import Paginator
+from django.db.models import prefetch_related_objects
 from django.http import (
     Http404,
     HttpRequest,
@@ -36,6 +37,7 @@ from reststroke.calls.decisions import (
 )
 from reststroke.models import Call, Decision, Rule
 from reststroke.pages.call_sort import choice_of, headers_of, sort_rows
+from reststroke.pages.call_steps import call_steps
 from reststroke.pages.decision_messages import (
     CLICK_MESSAGES,
     DECISION_MESSAGES,
@@ -52,10 +54,10 @@ from reststroke.pages.decision_view import (
     RefusalForm,
     above_rights_mark,
     build_decision_view,
+    call_sentence,
     closing_decision,
     deciders_text,
     decisions_with_persons,
-    outcome_line,
     refusal_form_again,
     sends_data_out_mark,
     status_text,
@@ -321,26 +323,21 @@ def _accept_blocked(call: Call, user: AbstractUser, fingerprint: str) -> str:
 
 @dataclass(frozen=True)
 class Closing:
-    """What the page of a closed call says about how it was closed.
+    """What a row of a list says about how its call was closed.
 
     Attributes:
-        outcome: ``ACCEPTED`` or ``REFUSED`` when the last decision gave the
-            status of the call, else "" (no stamp, no person, no time).
         by: Who decided: the user name, with "(you)" for the reader, or
             the rule with its version ("rule N, version V", "rule N" when the
             decision stores no version); for an accepted call that needed several
             approvals, each person who accepted, apart by commas (see
-            ``deciders_text()``); "" when ``outcome`` is "".
-        at: The time of that decision, or None.
+            ``deciders_text()``); "" when no decision gave the status of the call.
         reason: For a refused call, the reason that the gate got with "no", in
             its visible form: the text that a person wrote, or the label of a
             code (a code with no label as is); None for any other call, and for a
             refusal with no audit entry left.
     """
 
-    outcome: str
     by: str
-    at: datetime | None
     reason: str | None
 
 
@@ -349,7 +346,7 @@ def closing_of(
     user: AbstractUser | None,
     refusals: Mapping[int, tuple[str, datetime]],
 ) -> Closing:
-    """Return how a closed call was closed, as the page of the call shows it.
+    """Return how a closed call was closed, as the rows of the lists show it.
 
     The closing decision is the last decision of the call when its outcome gave
     the status: an acceptance for an accepted or forwarded call, a refusal for a
@@ -377,14 +374,7 @@ def closing_of(
     if call.pk in refusals:
         text, _moment = refusals[call.pk]
         reason = page_reason(last, text, call.content_emptied_at is not None)
-    if last is None:
-        return Closing(outcome="", by="", at=None, reason=reason)
-    return Closing(
-        outcome=last.outcome,
-        by=deciders_text(call, user),
-        at=last.decided_at,
-        reason=reason,
-    )
+    return Closing(by=deciders_text(call, user), reason=reason)
 
 
 @dataclass(frozen=True)
@@ -392,13 +382,13 @@ class NextCall:
     """The oldest other call that the person may decide, for the "Next call" link.
 
     Attributes:
-        call: The call, with its requester loaded.
-        tool: The server and the name of the tool, in their visible form.
+        number: The number of the call.
+        sentence: What the call does (``call_sentence()``).
         url: The decision page of the call.
     """
 
-    call: Call
-    tool: str
+    number: int
+    sentence: str
     url: str
 
 
@@ -409,6 +399,10 @@ def _show(
     fingerprint = call.compute_fingerprint()
     accept_blocked = _accept_blocked(call, request.user, fingerprint)
     decision_view = build_decision_view(call, request.user)
+    approvals = decision_view.approvals
+    prefetch_related_objects([call], decisions_with_persons(), "audit_entries")
+    steps = call_steps(call, request.user, approvals)
+    reader_accepted = pending and call.pk in approved_by(request.user, [call])
     decidable = decidable_calls(request.user)
     following = next((other for other in decidable if other.pk != call.pk), None)
     return render(
@@ -426,23 +420,23 @@ def _show(
             "decision_view": decision_view,
             "rule_url": rule_url(request, decision_view.rule_citation),
             "pending": pending,
-            "status": call.get_status_display(),
-            "outcome_line": outcome_line(call),
-            "outcome_succeeded": call.outcome == Call.Outcome.SUCCEEDED,
-            "closing": (
-                None if pending else closing_of(call, request.user, refusals_of([call]))
+            "steps": steps,
+            "reader_accepted": reader_accepted,
+            "approvals_missing": (
+                max(approvals.needed - len(approvals.approvers), 1) if approvals else 1
             ),
+            "content_changed": fingerprint != call.fingerprint,
+            "outcome_succeeded": call.outcome == Call.Outcome.SUCCEEDED,
             "deadline_passed": call.deadline_passed(),
             "next_call": (
                 None
                 if following is None
                 else NextCall(
-                    call=following,
-                    tool=show_hidden(f"{following.server_name}/{following.tool_name}"),
+                    number=following.pk,
+                    sentence=call_sentence(following),
                     url=reverse("reststroke_inbox:decision", args=[following.pk]),
                 )
             ),
-            "not_pending_message": DECISION_MESSAGES[ALREADY_DECIDED],
             "accept_blocked": accept_blocked,
             "offer_personal_rule": pending and offers_personal_rule(request.user, call),
             "fingerprint": fingerprint,

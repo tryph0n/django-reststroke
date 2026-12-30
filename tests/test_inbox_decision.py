@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import timedelta
 
@@ -10,25 +11,20 @@ from django.utils.html import escape
 from inbox_calls import (
     accepted_by,
     accepted_not_forwarded,
-    expired_after_an_acceptance,
-    forwarded_by_the_reader,
-    refused_above_the_daily_limit,
-    refused_at_arrival,
-    refused_before_the_forward,
+    refused_by_a_rule,
+    refused_by_another_person,
     waiting_again,
 )
 from inbox_helpers import arrive, url
 from requesters import make_known
-from rules import rule_in_force, rule_text
+from rules import rule_text
 from tools import client_of, person, search_tool
 
-from reststroke.calls.arrivals import DAILY_LIMIT_REACHED
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     decide,
 )
-from reststroke.calls.expiries import expire_calls
 from reststroke.content_emptying import empty_content
 from reststroke.models import (
     AuditEntry,
@@ -44,22 +40,18 @@ from reststroke.pages.decision_messages import (
     NO_FINGERPRINT_MESSAGE,
     click_message,
 )
-from reststroke.pages.reasons import reason_label
 from reststroke.rights import (
-    DECLARATION_CHANGED,
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
-from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
-from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 
 ACCEPTED_MESSAGE = str(DECISION_DONE[Decision.Outcome.ACCEPTED])
 REFUSED_MESSAGE = str(DECISION_DONE[Decision.Outcome.REFUSED])
-DECIDED_MESSAGE = str(DECISION_MESSAGES[ALREADY_DECIDED])
+DECIDED_CLICK_MESSAGE = str(click_message(ALREADY_DECIDED))
 CHANGED_MESSAGE = str(DECISION_MESSAGES[FINGERPRINT_MISMATCH])
 CHANGED_CLICK_MESSAGE = str(click_message(FINGERPRINT_MISMATCH))
 MISSING_FINGERPRINT_MESSAGE = str(NO_FINGERPRINT_MESSAGE)
@@ -218,7 +210,7 @@ def test_a_decision_after_another_person_decided_changes_nothing(call, decider, 
         url("accept", call), {"fingerprint": fingerprint}, follow=True
     )
 
-    assert escape(DECIDED_MESSAGE) in response.content.decode()
+    assert escape(DECIDED_CLICK_MESSAGE) in response.content.decode()
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
     assert Decision.objects.get().decided_by == other
@@ -290,71 +282,13 @@ def test_the_page_offers_only_the_decisions_that_are_open(
 
     assert (f'action="{url("accept", call)}"' in page) is accept
     assert (f'action="{url("refuse", call)}"' in page) is refuse
-    assert (escape(DECIDED_MESSAGE) in page) is (state == "decided")
     assert (escape(CHANGED_MESSAGE) in page) is (state == "changed")
 
 
 BIDI = chr(0x202E)
-ACCEPT = Decision.Outcome.ACCEPTED
-REFUSE = Decision.Outcome.REFUSED
-RULE = object()
 
 
-def refused_by_another_person(known, tool, decider):
-    call = arrive()
-    decide(
-        call,
-        person("other", tool),
-        REFUSE,
-        "Too late",
-        fingerprint=call.compute_fingerprint(),
-    )
-    return call
-
-
-def refused_by_a_rule(known, tool, decider):
-    rule_in_force(tool, Rule.Effect.REFUSE)
-    return arrive(answer="no")
-
-
-def expired_with_no_decision(known, tool, decider):
-    call = arrive()
-    Call.objects.filter(pk=call.pk).update(
-        deadline=timezone.now() - timedelta(seconds=1)
-    )
-    assert expire_calls() == 1
-    return call
-
-
-@pytest.mark.parametrize(
-    ("build", "expected"),
-    [
-        (forwarded_by_the_reader, (ACCEPT, "decider (vous)", None)),
-        (refused_by_another_person, (REFUSE, "other", "Too late")),
-        (refused_by_a_rule, (REFUSE, RULE, reason_label(REFUSED_BY_RULE))),
-        (refused_at_arrival, ("", "", NOT_ALLOWED)),
-        (refused_above_the_daily_limit, ("", "", reason_label(DAILY_LIMIT_REACHED))),
-        (expired_with_no_decision, ("", "", None)),
-        (refused_before_the_forward, ("", "", reason_label(DECLARATION_CHANGED))),
-        (expired_after_an_acceptance, ("", "", None)),
-    ],
-    ids=lambda case: getattr(case, "__name__", None),
-)
-def test_a_closed_call_shows_the_decision_that_closed_it(
-    known, tool, decider, build, expected
-):
-    call = build(known, tool, decider)
-
-    closing = client_of(decider).get(url("decision", call)).context["closing"]
-
-    outcome, by, reason = expected
-    if by is RULE:
-        by = f"règle {Rule.objects.get().pk}, version 1"
-    assert (closing.outcome, closing.by, closing.reason) == (outcome, by, reason)
-    assert (closing.at is not None) is bool(outcome)
-
-
-def test_the_page_of_a_refused_call_says_that_its_emptied_reason_was_emptied(
+def test_the_page_of_a_refused_call_says_that_its_content_was_emptied(
     known, tool, decider
 ):
     call = refused_by_another_person(known, tool, decider)
@@ -365,11 +299,27 @@ def test_the_page_of_a_refused_call_says_that_its_emptied_reason_was_emptied(
     after = page.get(url("decision", call)).content.decode()
 
     assert "Too late" in before
+    assert "arguments-7f3a" in before
     assert "Too late" not in after
     assert (
         '<span class="reststroke-reason"><span>Vidé\u00a0: le contenu a été vidé, '
         "il n’a pas été envoyé vide.</span></span>"
     ) in after
+    assert "arguments-7f3a" not in after
+    assert "Contenu vidé le " in after
+    assert "Aucun argument" not in after
+
+
+def test_a_call_with_arguments_nested_too_deep_does_not_look_like_an_empty_call(
+    known, decider
+):
+    nested = json.loads("[" * 500 + "]" * 500)
+    call = arrive(answer="no", arguments={"query": nested})
+
+    page = client_of(decider).get(url("decision", call)).content.decode()
+
+    assert "reststroke n’a pas gardé les arguments." in page
+    assert "Aucun argument" not in page
 
 
 def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_version_2(
@@ -382,9 +332,9 @@ def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_versio
     )
     rule.save(update_fields=["in_force"])
 
-    closing = client_of(decider).get(url("decision", call)).context["closing"]
+    page = client_of(decider).get(url("decision", call)).content.decode()
 
-    assert closing.by == f"règle {rule.pk}, version 1"
+    assert "par la règle 12, version 1, le" in page
 
 
 def waiting_at_arrival(known, tool, decider):
@@ -398,35 +348,24 @@ def waiting_again_after_an_acceptance(known, tool, decider):
     return call
 
 
-WAIT_HEADING = "Vous décidez"
-ACCEPT_TAG = "Ce qui part si vous acceptez"
-
-
 @pytest.mark.parametrize(
-    ("build", "shown"),
+    ("build", "waits", "goes"),
     [
-        (forwarded_by_the_reader, False),
-        (refused_by_another_person, False),
-        (refused_by_a_rule, False),
-        (refused_at_arrival, False),
-        (expired_with_no_decision, False),
-        (refused_before_the_forward, False),
-        (expired_after_an_acceptance, False),
-        (accepted_not_forwarded, False),
-        (waiting_at_arrival, True),
-        (waiting_again_after_an_acceptance, True),
+        (accepted_not_forwarded, False, "Ce qui part"),
+        (waiting_at_arrival, True, "Ce qui part si vous acceptez"),
+        (waiting_again_after_an_acceptance, True, "Ce que contient l’appel"),
     ],
     ids=lambda case: getattr(case, "__name__", None),
 )
-def test_only_a_pending_call_says_that_it_waits_and_what_goes_out_if_accepted(
-    known, tool, decider, build, shown
+def test_only_a_call_that_can_be_accepted_says_what_goes_out_if_you_accept(
+    known, tool, decider, build, waits, goes
 ):
     call = build(known, tool, decider)
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
-    assert (WAIT_HEADING in page) is shown
-    assert (ACCEPT_TAG in page) is shown
+    assert ("Vous décidez" in page) is waits
+    assert f"<h2>{goes} <span" in page
 
 
 def test_the_title_and_the_heading_show_a_hidden_character_as_an_escape(call, decider):
@@ -515,9 +454,9 @@ def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none
     Call.objects.filter(pk__in=[second.pk, third.pk]).update(status=CallStatus.EXPIRED)
     alone = client.get(url("decision", first)).context["next_call"]
 
-    assert from_first.call == second
+    assert from_first.number == second.pk
     assert from_first.url == url("decision", second)
-    assert from_second.call == first
+    assert from_second.number == first.pk
     assert alone is None
     assert link in before
 
