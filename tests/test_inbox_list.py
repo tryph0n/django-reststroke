@@ -318,6 +318,6 @@ def test_the_tab_shows_the_count_to_a_person_who_may_decide(known, decider, sett
 
     assert re.search(
         r'<a class="reststroke-tab" href="[^"]*" aria-current="page">'
-        r"Calls to decide \(2\)</a>",
+        r"To decide \(2\)</a>",
         page,
     )

@@ -11,7 +11,7 @@ For a {term}`person who decides`: read a call, compare what the {term}`requester
 
 Sign in and open the {term}`inbox` at the prefix that your host chose (for example `/inbox/`; see [Install in your project](../getting-started/install.md), step 3).
 
-The tab "Calls to decide" shows the number of calls that wait for you, for example "Calls to decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
+The tab "To decide" shows the number of calls that wait for you, for example "To decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
 
 The list is one table of the calls that you may decide, with one row for each call:
 
@@ -134,7 +134,7 @@ After you accept or refuse a call, the page of the next call opens. A message at
 
 When a page opens by itself, "Accept" and "Refuse this call" stay off for 2 seconds, with a dashed border: a second click meant for the call before decides nothing. If you press a button twice on the same call, the second click changes nothing and you get the message of the first.
 
-The line at the top of the page, "Calls to decide", goes back to the list.
+The line at the top of the page, "To decide", goes back to the list.
 
 ## 7. Stop an agent
 
@@ -182,7 +182,7 @@ The demo (`demo/README.md`) uses these marks as they are, and sets the one thing
 The inbox shows these labels in French when the language of the person is French ([how to get the screens in French](../getting-started/install.md#the-screens-in-french)):
 
 ```{french-labels}
-Calls to decide
+To decide
 Calls in my name
 Help
 All

@@ -202,7 +202,7 @@ def test_the_tab_shows_to_every_person_and_is_the_current_page(known, settings):
         r' aria-current="page">Calls in my name</a>',
         page,
     )
-    assert "Calls to decide" not in page
+    assert "To decide" not in page
 
 
 def test_a_person_who_may_decide_no_tool_goes_to_this_page_from_the_list(known):

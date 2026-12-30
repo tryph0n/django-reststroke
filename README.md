@@ -99,7 +99,7 @@ In a Django project, with a PostgreSQL database:
 3. In the root URL configuration, add a login view named `login`, a logout view named `logout`, `path("reststroke/", include("reststroke.urls"))` and `path("inbox/", include("reststroke.inbox_urls"))`.
 4. Save the sign-in template `templates/registration/login.html`.
 5. Create the tables: `python manage.py migrate`.
-6. Create a user with `python manage.py createsuperuser`, start the server and open `/inbox/`: the sign-in page, then "Calls to decide".
+6. Create a user with `python manage.py createsuperuser`, start the server and open `/inbox/`: the sign-in page, then "To decide".
 7. Run `python manage.py expire_calls` every minute ([the cron line](https://django-reststroke.readthedocs.io/en/latest/how-to/scheduled-jobs.html#quick-start-with-cron)).
 
 The [quick start of the install page](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#quick-start) gives the code of each step. Then follow [Run the gate and add an agent](https://django-reststroke.readthedocs.io/en/latest/how-to/gate-and-agent.html).

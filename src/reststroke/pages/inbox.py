@@ -567,7 +567,7 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
     """Return the tabs that the user sees, for the nav block of the base template.
 
     Each inbox view calls this with the pending calls that it already loaded, so
-    the count costs no query. The tab "Calls to decide" shows only to a person
+    the count costs no query. The tab "To decide" shows only to a person
     who may decide the calls to at least one tool: any other person has no call
     to decide. The tab "Decided" shows to the same people, the tab "History" to
     them and to the people who write rules on a tool, and the
@@ -586,7 +586,7 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
     if decides:
         tabs.append(
             InboxTab(
-                label=f"{gettext('Calls to decide')} ({to_decide})",
+                label=f"{gettext('To decide')} ({to_decide})",
                 url=reverse("reststroke_inbox:list"),
                 current=current == "reststroke_inbox:list",
             )

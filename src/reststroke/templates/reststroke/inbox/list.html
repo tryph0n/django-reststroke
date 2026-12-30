@@ -1,12 +1,12 @@
 {% extends "reststroke/base.html" %}
 {% load i18n static reststroke_text %}
-{% block title %}{% translate "Calls to decide" %}{% endblock %}
+{% block title %}{% translate "To decide" %}{% endblock %}
 {% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
 {% if kinds %}
 <div class="reststroke-with-rail">
 <div class="reststroke-rail">
-<h1 id="calls-title">{% translate "Calls to decide" %}</h1>
+<h1 id="calls-title">{% translate "To decide" %}</h1>
 <nav aria-label="{% translate "Kind of work" %}">
   {% for kind in kinds %}<a href="{{ kind.url }}"{% if kind.current %} aria-current="true"{% endif %}>{{ kind.label }} <span>{{ kind.count }}</span></a>
   {% endfor %}
@@ -43,7 +43,7 @@
 </div>
 {% else %}
 <div class="reststroke-body">
-<h1>{% translate "Calls to decide" %}</h1>
+<h1>{% translate "To decide" %}</h1>
 <p>{% translate "No call waits for your decision." %}</p>
 </div>
 {% endif %}
