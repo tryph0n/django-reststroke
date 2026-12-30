@@ -5,7 +5,7 @@
 {% block messages %}{% endblock %}
 {% block content %}
 <div class="reststroke-line">
-  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{{ list_url }}">{% translate "To decide" %}</a> / </span>{% blocktranslate with n=call.pk %}Call {{ n }}{% endblocktranslate %}{% if pending %}<span class="reststroke-stage">, {% if reader_accepted %}{% blocktranslate count n=approvals_missing %}step 3 of 5: one approval is missing{% plural %}step 3 of 5: {{ n }} approvals are missing{% endblocktranslate %}{% else %}{% translate "step 3 of 5: you decide" %}{% endif %}</span>{% endif %}</p></nav>
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{{ list_url }}">{% translate "To decide" %}</a> / </span>{% blocktranslate with n=call.pk %}Call {{ n }}{% endblocktranslate %}{% if pending %}<span class="reststroke-stage" data-reststroke-hide="closed">, {% if reader_accepted %}{% blocktranslate count n=approvals_missing %}step 3 of 5: one approval is missing{% plural %}step 3 of 5: {{ n }} approvals are missing{% endblocktranslate %}{% else %}{% translate "step 3 of 5: you decide" %}{% endif %}</span>{% endif %}</p></nav>
   {% for message in messages %}<p class="reststroke-done" role="{% if message.level_tag == "error" or message.level_tag == "warning" %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
   <p class="reststroke-deadline">{% include "reststroke/call/deadline.html" %}{% if pending and not reader_accepted %} <a href="{{ next_call.url|default:list_url }}">{% translate "Skip" %}</a>{% endif %}</p>
 </div>
