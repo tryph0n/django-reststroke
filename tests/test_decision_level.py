@@ -233,25 +233,26 @@ def test_a_call_with_emptied_arguments_counts_as_a_call_that_lacks_them(tool):
     assert requirements_now(call) == (2, (str(rule.pk), 1), 1, None)
 
 
-def test_the_list_reads_the_rules_in_force_once_for_all_its_tools(tool):
+def test_the_list_makes_the_same_queries_for_calls_of_several_tools_and_levels(tool):
     below = member("below", tool, 1)
-    for name in ("other", "third"):
+    for name, level in (("other", 0), ("third", 1)):
         extra = reviewed_tool(
             server="docs", name=name, sends_data_out=False, arguments=OPEN
         )
         DecisionRight.objects.create(tool=extra, group=below.groups.get(), level=1)
+        rule_in_force(extra, ASK, level=level)
 
-    def reads_of_the_rules():
+    def queries_of_the_list():
         with CaptureQueriesContext(connection) as queries:
-            decidable_calls(below)
-        return sum(f'"{Rule._meta.db_table}"' in query["sql"] for query in queries)
+            listed = decidable_calls(below)
+        return len(listed), len(queries)
 
     arrive()
-    one_tool = reads_of_the_rules()
+    _, one_tool = queries_of_the_list()
     arrive(tool="other")
     arrive(tool="third")
 
-    assert (one_tool, reads_of_the_rules()) == (1, 1)
+    assert queries_of_the_list() == (3, one_tool)
 
 
 @pytest.fixture

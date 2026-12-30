@@ -17,7 +17,7 @@ class KindOfWork(models.Model):
     """A kind of work that a tool can have, such as "Fetch data" or "Pay".
 
     An administrator writes the list of kinds and gives one to each tool, so
-    that the calls to decide show their kind and sort by it. A kind gives no right and
+    that a person can see the calls to decide of one kind. A kind gives no right and
     changes no answer of the gate. The name is unique ignoring case, because
     the administrator picks a kind from a list. A kind that a tool has cannot be
     deleted (``PROTECT``): a delete would move the tools to "no kind" with no

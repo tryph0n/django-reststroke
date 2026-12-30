@@ -80,6 +80,19 @@ def test_the_person_confirms_the_stop_and_the_agent_and_its_open_calls_stop(tool
     assert refused.json()["reason"] == AGENT_DISABLED
 
 
+def test_the_stop_keeps_the_kind_of_work_chosen_in_the_list(tool, call):
+    client = client_of(stopper(tool))
+    kept = "?kind=none"
+
+    page = client.get(url("decision", call) + kept)
+    confirm = client.get(url("stop_agent", call) + kept)
+    stopped = client.post(url("stop_agent", call) + kept)
+
+    assert f'href="{url("stop_agent", call)}{kept}"' in page.content.decode()
+    assert f'action="{url("stop_agent", call)}{kept}"' in confirm.content.decode()
+    assert stopped.url == url("decision", call) + kept
+
+
 def test_a_stopped_agent_gets_no_link_and_no_second_stop(tool, call):
     user = stopper(tool)
     client = client_of(user)
