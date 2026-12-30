@@ -13,7 +13,7 @@ Sign in and open the {term}`inbox` at the prefix that your host chose (for examp
 
 The tab "Calls to decide" shows the number of calls that wait for you, for example "Calls to decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
 
-The list is one table of all the calls that you may decide, and the sentence above it gives their number. The column "kind of work" ({term}`kind of work`) shows the kind of each call, or "No kind". With no choice, the oldest call comes first. To sort, click the header of a column; a second click reverses the order. The number sorts by number, the tool, the kind, the agent and the requester by text (without case and accents), and "arrived at" and "deadline" by date. The marks show in the cell of the tool, under its name and before the request, so a narrow screen shows them before any sideways scroll; they have no sort. Calls with equal values stay oldest first in both directions; a call with no deadline comes last, and a call with no kind comes first, in both directions. The sort is in the address of the page, so "Back to the calls to decide" gives the default order. A row can carry two red marks, "May send data out" and "Above the rights of the requester". [The marks of a call](#the-marks-of-a-call) says when each shows and what to check.
+The list is one table of all the calls that you may decide, and the sentence above it gives their number. The column "kind of work" ({term}`kind of work`) shows the kind of each call, or "No kind". With no choice, the oldest call comes first. To sort, click the header of a column; a second click reverses the order. The number sorts by number, the tool, the kind, the agent and the requester by text (without case and accents), and "arrived at" and "deadline" by date. The marks show in the cell of the tool, under its name and before the request, so a narrow screen shows them before any sideways scroll; they have no sort. Calls with equal values stay oldest first in both directions; a call with no deadline comes last, and a call with no kind comes first, in both directions. The sort is in the address of the page, so "Back to the calls to decide" gives the default order. A row can carry two red marks, "Marked "may send data out"" and "Above the rights of the requester". [The marks of a call](#the-marks-of-a-call) says when each shows and what to check.
 
 A call can need several approvals, because its tool or a rule asks for them ({term}`approvals needed`): it waits for each acceptance. When you accepted such a call and it still waits for others, it leaves your list. You cannot accept it again, and your page of the call stays open for the refusal ([When you cannot accept](#when-you-cannot-accept)).
 
@@ -21,17 +21,17 @@ The list shows the calls as they were when the page loaded.
 
 ## 2. Read the call
 
-Open a call with its number. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the tool says if the requester is "named by the agent" or "proven by a sign-in" ("Verified sign-in of ..."). Under the deadline, the page links "Next call" while the call waits.
+Open a call with its number. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the page links "Next call" while the call waits.
 
 - **Marks** under the tool name, when they apply: "May send data out", "Above the rights of the requester" and "Outside the tool list of the agent" ([The marks of a call](#the-marks-of-a-call)).
-- **The tool**: the sentence that says what the tool does ("Description written by an administrator"), next to the exact name of the tool, or the line "Nobody described what this tool does: an administrator can." Then the texts "To check, written by an administrator", when they are written. They are the texts of today, also for a call that is already decided.
-- **The agent says** ("not verified"): the message of the requester that the agent passes on, the reason that the agent gives and the text that it quotes. The agent claims them; they can be false or empty. "How to check?" gives the questions to ask, and "Details of the call" holds the agent, who may decide, the arguments as JSON, the earlier refusals of this tool in the session and the link "Stop the agent ...".
-- **What goes out if you accept**: the arguments, which are what the agent will send: the main argument first, then the others in alphabetical order.
+- **The tool**: the sentence that says what the tool does ("Description written by an administrator"), next to the exact name of the tool, or the line "Nobody described what this tool does: an administrator can." It is the sentence of today, also for a call that is already decided.
+- **The agent says** ("not verified"): the message of the requester that the agent passes on, the reason that the agent gives and the text that it quotes. The agent claims them; they can be false or empty. "How to check?" says how to check, and "Details of the call" holds the agent, who may decide, the arguments as JSON, the earlier refusals of this tool in the session and the link "Stop the agent ...".
+- **What goes out if you accept**: the arguments, which are what the agent will send: the main argument first, then the texts "To check, written by an administrator", when they are written, then the other arguments in alphabetical order. The texts "To check" are those of today, also for a call that is already decided.
 - **Session named by the agent**: the other calls of the same {term}`session`, each with its hour and the sentence of its tool, or its name. The agent names the session, and it may have sent other calls under another reference. For a forwarded call, what the tool did comes after the decision ([step 4](#4-after-the-decision)).
 
 The arguments are the exact call that goes out: a decision carries the {term}`fingerprint` of what the page showed ([The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once)). Who may decide, by {term}`sensitivity level` and group, is in [The level of a right to decide](add-a-tool.md#the-level-of-a-right-to-decide).
 
-A value is long when it has 12 lines or more, or more than 480 characters, as the page shows it. The page shows each long value to its end, tells its size ("12 lines, all shown", "481 characters, all shown") and ends it with "End of ..." so that you know that nothing is cut. A long main argument comes first among the long values. Just before the buttons, a reminder gives the request, the main argument when it is not long, and the size of each long value. The decision always comes after the last value.
+A value is long when it has 12 lines or more, or more than 480 characters, as the page shows it. The page shows each long value to its end, tells its size ("12 lines, all shown", "481 characters, all shown") and ends it with "End of ..." so that you know that nothing is cut. A long main argument comes first among the long values. On a narrow screen, a reminder just before the buttons gives the request, the main argument when it is not long, and the size of each long value. The decision always comes after the last value.
 
 ## 3. Accept or refuse
 
@@ -49,7 +49,7 @@ To refuse, write a reason in the field "Reason (sent back to the agent with the 
 
 ### When the call changes while you read it
 
-When the notice at the top says that the content changed, press "Show the call as it is now", read the new content, then decide. The button decides nothing.
+When the notice under the buttons says that the content changed, press "Show the call as it is now", read the new content, then decide. The button decides nothing.
 
 The page then comes back with the new content and the reason that you typed. A content that differs from the one at the arrival is a case of [When you cannot accept](#when-you-cannot-accept), so the page offers only the refusal.
 
@@ -129,7 +129,7 @@ A red mark tells a person who reads a call to look at one point. There are four.
 
 | Mark | Shows when | Where |
 | --- | --- | --- |
-| May send data out | The tool has this setting now, or the tool was removed. It is on by default for a new tool | List and page of the call |
+| May send data out | The tool has this setting now, or the tool was removed. It is on by default for a new tool | List (as "Marked "may send data out"") and page of the call |
 | Above the rights of the requester | The requester had no right to use this tool when the call arrived. It does not change later | List and page of the call |
 | Outside the tool list of the agent | The tool is not in the list of the agent now | Page of the call only |
 | Content emptied | The command `empty_content` emptied a closed call. A call that waits never has it | Page of the call only |
@@ -158,6 +158,7 @@ No kind
 Above the rights of the requester
 named by the agent
 proven by a sign-in
+Marked "may send data out"
 May send data out
 Outside the tool list of the agent
 Description written by an administrator
