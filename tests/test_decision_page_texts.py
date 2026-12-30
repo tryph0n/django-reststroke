@@ -16,7 +16,6 @@ from reststroke.models import Agent, AgentToolRight, Call, Decision, Tool
 
 pytestmark = pytest.mark.django_db
 
-SENDS_OUT = "Marqué «\u00a0peut envoyer des données à l’extérieur\u00a0»"
 SENDS_OUT_MARK = "Peut envoyer des données à l’extérieur"
 OUTSIDE_LIST = "Hors de la liste d’outils de l’agent"
 ABOVE = "Au-delà des droits du demandeur"
@@ -196,9 +195,9 @@ def test_the_sentence_on_the_deadline_shows_only_while_the_call_waits_for_it(
 @pytest.mark.parametrize(
     ("marked", "above", "labels"),
     [
-        (True, False, [SENDS_OUT]),
+        (True, False, [SENDS_OUT_MARK]),
         (False, True, [ABOVE]),
-        (True, True, [SENDS_OUT, ABOVE]),
+        (True, True, [SENDS_OUT_MARK, ABOVE]),
         (False, False, []),
     ],
     ids=["mark-only", "above-only", "both", "none"],
@@ -213,12 +212,7 @@ def test_a_row_of_the_list_shows_each_mark_as_its_own_mark(
 
     page = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()
 
-    assert page.count('<p class="reststroke-alert">') == len(labels)
-    assert [label in page for label in (SENDS_OUT, ABOVE)] == [
-        label in labels for label in (SENDS_OUT, ABOVE)
-    ]
-    if len(labels) == 2:
-        assert page.index(SENDS_OUT) < page.index(ABOVE)
+    assert re.findall(r'<li class="reststroke-mark">(.*?)</li>', page) == labels
 
 
 def test_calls_in_my_name_says_what_to_do_and_names_the_contact_group(known, tool):

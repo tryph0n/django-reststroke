@@ -35,14 +35,11 @@ def with_proof(call, proof):
 
 
 @pytest.mark.parametrize("proof", list(TEXTS))
-def test_the_proof_shows_in_the_list_and_in_the_admin(
-    pending_call, admin_client, proof
-):
-    call, decider = pending_call
+def test_the_proof_shows_in_the_admin(pending_call, admin_client, proof):
+    call, _decider = pending_call
     with_proof(call, proof)
     other = TEXTS[next(p for p in TEXTS if p != proof)]
     pages = [
-        client_of(decider).get(reverse("reststroke_inbox:list")),
         admin_client.get(reverse("admin:reststroke_call_changelist")),
         admin_client.get(reverse("admin:reststroke_call_change", args=[call.pk])),
     ]
