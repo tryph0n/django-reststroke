@@ -69,7 +69,7 @@ from reststroke.rules.evaluation import (
 )
 from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
-from reststroke.utils.characters import show_lines
+from reststroke.utils.characters import show_hidden, show_lines
 from reststroke.utils.codes import (
     AGENT_DISABLED,
     AGENT_KEY_ENDED,
@@ -219,7 +219,13 @@ def person_reason(decision: Decision, emptied: bool) -> str:
     """
     label = reason_label(decision.reason_code)
     if decision.reason or not emptied:
-        details = "\n".join(show_lines(decision.reason))
+        # The details are one line and can start with the name of an argument, which
+        # the agent chose: a line feed in it must not start a line of its own.
+        details = (
+            show_hidden(decision.reason)
+            if decision.reason_code
+            else "\n".join(show_lines(decision.reason))
+        )
     else:
         details = str(DETAILS_EMPTIED_TEXT if decision.reason_code else EMPTIED_TEXT)
     return "\n".join(part for part in (label, details) if part)

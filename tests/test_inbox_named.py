@@ -172,7 +172,7 @@ def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
         refused,
         decider,
         REFUSE,
-        "no" + chr(0x202E) + "way",
+        "no" + chr(0x202E) + "way\nAccepted",
         fingerprint=refused.compute_fingerprint(),
         reason_code="other",
     )
@@ -181,7 +181,9 @@ def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
 
     cells = re.findall(r"<td>(.*?)</td>", page)
     assert str(waiting.pk) in cells
-    assert "Other<br>no\\u202eway" in cells
+    assert any(
+        cell.startswith("Other<br>no\\u202eway\\u000aAccepted") for cell in cells
+    )
     assert cells.count("—") == 2
 
 
