@@ -3,7 +3,9 @@ One drawing for each step of a call, for a page that loads reststroke/pages.css:
 
   {% templatetag openblock %} include "reststroke/sign.html" with name="agent" {% templatetag closeblock %}
 
-The names are agent, parcel, person, tool, flag, cross, question, clock and rule.
+The names are agent, parcel, person, tool, flag, cross, question, clock, rule and
+gate. The gate is a barrier: it stands for reststroke when it refuses a call by
+itself, so that no drawing suggests a person or a rule.
 A screen reader does not read the drawing: put its word beside it.
 {% endcomment %}<svg class="reststroke-sign" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
 {% if name == "agent" %}<path d="M12 7V3.5M9 3.5h6"/><rect x="4" y="7" width="16" height="12.5" rx="2.5"/><path class="reststroke-full" d="M8 11h2.6v3H8zM13.4 11H16v3h-2.6z"/>
@@ -15,4 +17,5 @@ A screen reader does not read the drawing: put its word beside it.
 {% elif name == "question" %}<path d="M8.6 9a3.4 3.4 0 1 1 4.9 3c-1 .5-1.5 1.1-1.5 2.3M12 17.9v.2"/>
 {% elif name == "clock" %}<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>
 {% elif name == "rule" %}<path d="M6 3.5h8.5L18 7v13.5H6zM9 10.5h6M9 13.7h6M9 17h3.5"/>
+{% elif name == "gate" %}<path d="M5.5 20.5V8M18.5 20.5V8M3 8h18v5H3zM7.5 13l3-5M13.5 13l3-5"/>
 {% endif %}</svg>

@@ -329,6 +329,7 @@ def test_each_step_of_a_call_has_its_own_drawing_that_a_screen_reader_skips():
         "question",
         "clock",
         "rule",
+        "gate",
     ]
 
     drawings = [
