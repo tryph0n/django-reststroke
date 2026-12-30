@@ -334,7 +334,8 @@ class Closing:
         at: The time of that decision, or None.
         reason: For a refused call, the reason that the gate got with "no", in
             its visible form: the text that a person wrote, or the label of a
-            stored code (a code with no label as is); None for any other call.
+            code (a code with no label as is); None for any other call, and for a
+            refusal with no audit entry left.
     """
 
     outcome: str
@@ -361,7 +362,7 @@ def closing_of(
     The reason of a refused call is the one that the gate gets
     (``refusals_of()``). A person wrote the reason of a refusal by a person; the
     reason of any other refusal is a code, which shows as its label (a code
-    with no label, such as ``not_allowed``, shows as is).
+    with no label shows as is).
 
     Args:
         call: A call that is not pending, with its ``decisions`` readable.
@@ -373,7 +374,7 @@ def closing_of(
     """
     last = closing_decision(call)
     reason = None
-    if call.status == CallStatus.REFUSED:
+    if call.pk in refusals:
         text, _moment = refusals[call.pk]
         reason = page_reason(last, text, call.content_emptied_at is not None)
     if last is None:

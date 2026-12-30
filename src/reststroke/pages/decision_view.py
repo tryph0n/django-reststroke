@@ -526,7 +526,8 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     the earlier calls hides that call. The sort key is the time of the refusal
     that the page shows, then the pk of the call, newest first. The reason is
     the one that the gate gets (``refusals_of()``): a code shows as its label,
-    and the words of a person as they were written. It runs three queries, then
+    and the words of a person as they were written. A refusal with no audit
+    entry left has no time and no reason, so it is left out. It runs three queries, then
     what ``call_visibility`` reads once, then one query for the lists of the
     agents when a refusal has a code about a person, and one more for the lists
     of the persons who accepted when a refusal has ``no_right_to_decide``,
@@ -550,7 +551,11 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     visible = [earlier for earlier in calls if can_see(earlier)]
     reasons = refusals_of(visible)
     refusals = sorted(
-        ((*reasons[earlier.pk], earlier) for earlier in visible),
+        (
+            (*reasons[earlier.pk], earlier)
+            for earlier in visible
+            if earlier.pk in reasons
+        ),
         key=lambda refusal: (refusal[1], refusal[2].pk),
         reverse=True,
     )

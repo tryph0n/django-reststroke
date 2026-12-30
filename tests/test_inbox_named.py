@@ -13,6 +13,7 @@ from inbox_calls import (
     refused_above_the_daily_limit,
     refused_at_arrival,
     refused_before_the_forward,
+    refused_with_no_entry_left,
     waiting_again,
 )
 from inbox_helpers import arrive
@@ -29,7 +30,6 @@ from reststroke.pages.reasons import reason_label
 from reststroke.rights import DECLARATION_CHANGED
 from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
-from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 
@@ -106,7 +106,8 @@ def pending_again_after_a_change(known, tool, decider):
         (forwarded_by_a_rule, (RULE, "")),
         (refused_by_a_person, ("decider", "Too late")),
         (refused_by_a_rule, (RULE, reason_label(REFUSED_BY_RULE))),
-        (refused_at_arrival, ("", NOT_ALLOWED)),
+        (refused_at_arrival, ("", "Non permis, voir l’audit")),
+        (refused_with_no_entry_left, NONE),
         (refused_above_the_daily_limit, ("", reason_label(DAILY_LIMIT_REACHED))),
         (pending, NONE),
         (expired, NONE),

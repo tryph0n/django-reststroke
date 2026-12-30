@@ -804,6 +804,26 @@ def _unlisted_acceptors(coarse: dict[int, tuple[Call, AuditEntry]]) -> set[int]:
     return {pk for pk in asked if not listed.get(pk, False)}
 
 
+def refusal_entry(call: Call) -> AuditEntry | None:
+    """Return the audit entry that made the call refused, or None.
+
+    Its ``old_status`` says when: "" at the arrival, "pending" while the call waited,
+    "accepted" before the call went out. A call can have lost its entries.
+
+    Args:
+        call: The call, with its ``audit_entries`` readable.
+    """
+    return next(
+        (
+            entry
+            for entry in call.audit_entries.all()
+            if entry.new_status == CallStatus.REFUSED
+            and entry.old_status != CallStatus.REFUSED
+        ),
+        None,
+    )
+
+
 def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
     """Return the reason that the gate gets with "no" for refused calls, and when.
 
@@ -833,7 +853,8 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
 
     Returns:
         For the primary key of each refused call, the reason text and the time
-        of the refusal.
+        of the refusal. A call that no decision refused and that lost its audit
+        entries is left out: nothing says its reason any more.
     """
     refusals: dict[int, tuple[str, datetime]] = {}
     coarse: dict[int, tuple[Call, AuditEntry]] = {}
@@ -848,12 +869,9 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
         if refused:
             refusals[call.pk] = refused[-1].reason, refused[-1].decided_at
             continue
-        entry = next(
-            entry
-            for entry in call.audit_entries.all()
-            if entry.new_status == CallStatus.REFUSED
-            and entry.old_status != CallStatus.REFUSED
-        )
+        entry = refusal_entry(call)
+        if entry is None:
+            continue
         if entry.reason_code in COARSE_CODES:
             coarse[call.pk] = call, entry
         else:

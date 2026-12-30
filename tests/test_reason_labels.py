@@ -191,8 +191,17 @@ def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(
             "a\u00a0b\u202ec",
             "a\\u00a0b\\u202ec",
         ),
+        (
+            None,
+            "target_not_visible",
+            "Le demandeur ne peut pas voir le dossier visé",
+        ),
     ],
-    ids=["a-code-keeps-the-no-break-space-of-its-label", "a-person-words-are-shown"],
+    ids=[
+        "a-code-keeps-the-no-break-space-of-its-label",
+        "a-person-words-are-shown",
+        "a-hidden-target-does-not-say-that-the-record-exists",
+    ],
 )
 def test_the_reason_of_a_page_shows_a_label_whole_and_words_with_their_escapes(
     decision_of, text, shown

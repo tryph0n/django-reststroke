@@ -11,6 +11,7 @@ from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import formats, timezone
+from inbox_calls import refused_with_no_entry_left
 from rules import rule_in_force
 from tools import client_of, person, reviewed_tool
 
@@ -62,12 +63,12 @@ REFUSALS = {
     "outside-the-list": refuse_outside_the_list,
 }
 # What the page shows for the reason that the gate got: the words of a person
-# as written, the label of a code, a code with no label as it is.
+# as written, or the label of a code.
 SHOWN = {
     "person": "reason-of-a-person",
     "rule": "Refusé par une règle",
     "entry": "Le demandeur est un utilisateur inactif",
-    "outside-the-list": "not_allowed",
+    "outside-the-list": "Non permis, voir l’audit",
 }
 
 
@@ -90,6 +91,16 @@ def test_a_new_call_shows_the_earlier_refusal_as_the_agent_got_it(kind, known, d
         timezone.localtime(refusal_time(refused)), "DATETIME_FORMAT"
     )
     assert f"<td>{moment}</td>" in page
+
+
+def test_an_earlier_refusal_with_no_audit_entry_left_is_not_listed(known, decider):
+    refused_with_no_entry_left(known, None, decider)
+    Agent.objects.get().requesters.add(known)
+
+    page = client_of(decider).get(refuse_url(arrive()))
+
+    assert page.status_code == 200
+    assert "Refus précédents de cet outil" not in page.content.decode()
 
 
 def test_the_words_of_a_person_that_equal_a_code_show_as_typed(known, decider):

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 16:06+0000\n"
+"POT-Creation-Date: 2026-12-30 16:25+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1523,6 +1523,12 @@ msgid ""
 msgstr ""
 "Seul le statut de superutilisateur a permis au demandeur de voir les "
 "dossiers visés par l’appel"
+
+msgid "The requester cannot see the target record"
+msgstr "Le demandeur ne peut pas voir le dossier visé"
+
+msgid "Not allowed, see the audit"
+msgstr "Non permis, voir l’audit"
 
 #, python-format
 msgid "%(status)s · content changed"

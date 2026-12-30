@@ -36,7 +36,6 @@ from reststroke.models import (
 )
 from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
-from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 
@@ -173,7 +172,7 @@ def pending(known, tool, decider):
         (forwarded_by_a_rule_with_no_version, ("rule {rule}", "")),
         (accepted_by_a_person, ("decider", "")),
         (refused_by_a_person, ("decider", "Too late")),
-        (refused_at_arrival, ("", NOT_ALLOWED)),
+        (refused_at_arrival, ("", "Not allowed, see the audit")),
         (pending, ("", "")),
     ],
     ids=lambda case: getattr(case, "__name__", None),
@@ -245,9 +244,10 @@ def test_the_history_and_the_calls_in_my_name_show_the_emptied_reason_of_a_perso
     }
 
     emptied = "Emptied: the content was emptied, it was not sent empty."
+    not_allowed = "Not allowed, see the audit"
     for name in pages:
-        assert sorted(before[name]) == sorted(["Too late", NOT_ALLOWED])
-        assert sorted(after[name]) == sorted([emptied, NOT_ALLOWED])
+        assert sorted(before[name]) == sorted(["Too late", not_allowed])
+        assert sorted(after[name]) == sorted([emptied, not_allowed])
 
 
 def test_a_tool_name_and_a_user_name_with_a_hidden_character_show_it_as_an_escape(

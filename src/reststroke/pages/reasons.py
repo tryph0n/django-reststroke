@@ -65,7 +65,12 @@ from reststroke.rules.evaluation import (
 from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
 from reststroke.utils.characters import show_lines
-from reststroke.utils.codes import AGENT_DISABLED, AGENT_KEY_ENDED, DEADLINE_PASSED
+from reststroke.utils.codes import (
+    AGENT_DISABLED,
+    AGENT_KEY_ENDED,
+    DEADLINE_PASSED,
+    NOT_ALLOWED,
+)
 from reststroke.utils.declaration import (
     CHARACTER_NOT_ALLOWED,
     MISSING_ARGUMENT,
@@ -160,6 +165,14 @@ REASON_LABELS = {
     ),
 }
 
+# The labels of the codes that the gate gets in place of a stored code. They say no
+# more than the code does: ``TARGET_NOT_VISIBLE`` is also the answer for a target
+# record that does not exist, while in the audit it means that the record exists.
+_GATE_LABELS = {
+    TARGET_NOT_VISIBLE: _("The requester cannot see the target record"),
+    NOT_ALLOWED: _("Not allowed, see the audit"),
+}
+
 
 def reason_label(code: str) -> str:
     """Return the label of the code in the active language, or the code itself."""
@@ -201,6 +214,9 @@ def shown_reason(decision: Decision | None, text: str, emptied: bool) -> str:
 def page_reason(decision: Decision | None, text: str, emptied: bool) -> str:
     """Return the reason as a page shows it (the inbox and the admin page of a call), in lines.
 
+    The code is the one that the gate got (``refusals_of()``), so the two codes of
+    ``_GATE_LABELS`` have a label here that the audit does not use.
+
     Each stored text goes through the display of the hidden characters. A
     label and the emptied text do not: they come from the catalog, and its
     French texts hold no-break spaces, which this display would turn into a
@@ -208,13 +224,15 @@ def page_reason(decision: Decision | None, text: str, emptied: bool) -> str:
 
     Args:
         decision: The decision that gave the reason, or None.
-        text: The stored reason: the words of a person or a code.
+        text: The reason: the words of a person or a code.
         emptied: True when the command ``empty_content`` emptied the call.
 
     Returns:
         What ``shown_reason()`` gives, with each hidden character of a stored
         text shown as a visible escape and the line feeds kept.
     """
+    if is_rule_reason(decision) and text in _GATE_LABELS:
+        return str(_GATE_LABELS[text])
     if (is_rule_reason(decision) and text in REASON_LABELS) or (not text and emptied):
         return shown_reason(decision, text, emptied)
     return "\n".join(show_lines(text))

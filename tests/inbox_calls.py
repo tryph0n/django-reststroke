@@ -9,7 +9,8 @@ from tools import person
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
-from reststroke.models import Agent, Call, Decision, Tool
+from reststroke.models import Agent, AuditEntry, Call, Decision, Tool
+from reststroke.models.base import _allow_purge
 from reststroke.statuses import CallStatus
 
 
@@ -27,6 +28,13 @@ def waiting_again(call):
 def refused_at_arrival(known, tool, decider):
     Agent.objects.get().requesters.set([person("elsewhere")])
     return arrive(answer="no")
+
+
+def refused_with_no_entry_left(known, tool, decider):
+    call = refused_at_arrival(known, tool, decider)
+    with _allow_purge():
+        AuditEntry.objects.filter(call=call).delete()
+    return call
 
 
 def refused_above_the_daily_limit(known, tool, decider):

@@ -13,6 +13,8 @@ The column "The agent gets" gives that `reason` for a call that the code refused
 :::{dropdown} Where the codes and the labels are defined
 The labels are the English texts of `REASON_LABELS` in `reststroke.pages.reasons`, which `reason_label()` reads. A change that adds a stored code adds its label there, with its French text in the catalog `src/reststroke/locale/fr/LC_MESSAGES/django.po`.
 
+The pages of a call and the lists of the inbox show the reason that the agent got, not the stored code. Two of these reasons have their own label there, in `page_reason()`: `target_not_visible` reads "The requester cannot see the target record", because the agent also gets it when the record does not exist, and `not_allowed` reads "Not allowed, see the audit".
+
 Each constant is in the module of its table:
 
 | Table | Module |

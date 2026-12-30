@@ -25,8 +25,8 @@ AGENT_KEY_ENDED = "agent_key_ended"
 # which user names exist.
 UNKNOWN_REQUESTER = "unknown_requester"
 # The code that the gate gets in place of a code about a person whom the list of
-# the agent does not name. It is never stored: it has no label and no audit
-# entry.
+# the agent does not name. It is never stored: it has no audit entry, and its
+# label is only in ``page_reason()``, for the pages that show what the gate got.
 NOT_ALLOWED = "not_allowed"
 # The deadline of the call has passed: it cannot be accepted any more, and its
 # expiry gives this code to the gate. The refusal at the deadline is a
