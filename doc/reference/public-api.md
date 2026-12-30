@@ -44,7 +44,7 @@ The pages of the inbox extend `reststroke/base.html`. A host overrides one of th
 
 ### Scope
 
-Each rule of a sheet has one of two scopes, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) gives them.
+Each selector of a sheet starts with one of two scopes. Only `@font-face`, `@keyframes`, `@view-transition` and `::view-transition-*` have no scope, because CSS gives them none ([ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet)).
 
 - `reststroke-inbox`: the class of the `<body>` of the inbox pages. The custom properties are set on it.
 - `reststroke-admin`: the class that the admin pages of reststroke that use its markup add to the `<body>`: the pages of a call, its history and its decision, and the pages of the tool review.

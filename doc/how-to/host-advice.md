@@ -146,6 +146,16 @@ An inbox page that loads `reststroke/pages.css` follows the system of the reader
 
 The admin pages keep the theme that the reader chose in the admin.
 
+### The animated passage between pages
+
+A page of your project that loads `reststroke/pages.css` takes part in its animated passage: when the reader goes from one page with this sheet to another of the same origin, a browser that knows `@view-transition` animates the change. CSS lets no sheet limit this rule to a part of a page. A reader who asks the system for less motion sees no animation. To turn it off for every reader, add one line to a style sheet of your project that the page loads after `reststroke/pages.css`:
+
+```css
+@view-transition { navigation: none; }
+```
+
+A page with this line has no animation, neither when the reader comes to it nor when the reader leaves it.
+
 ### The refresh of the open decision pages
 
 If your web server limits the rate of requests, let the requests of the open decision pages pass. Their paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, with no message on the page, until the person leaves the tab and comes back. So does an answer that says the session ended, or that the person may no longer decide the call.
