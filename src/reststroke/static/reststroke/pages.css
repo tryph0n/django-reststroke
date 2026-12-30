@@ -1990,11 +1990,16 @@
   background: var(--reststroke-desk);
 }
 
+/* With many kinds, the filter scrolls by itself, so that each link can come into view.
+   What scrolls also cuts: the padding keeps room for the ring of the focus. */
 .reststroke-inbox .reststroke-rail nav {
   position: sticky;
   top: 8px;
   display: grid;
-  margin-top: 10px;
+  max-height: calc(100vh - 16px);
+  margin: 4px -6px 0 -14px;
+  padding: 6px 6px 6px 14px;
+  overflow-y: auto;
 }
 
 .reststroke-inbox .reststroke-rail a {
@@ -2212,7 +2217,10 @@
     position: static;
     display: flex;
     flex-wrap: wrap;
+    max-height: none;
     margin: 0;
+    padding: 0;
+    overflow: visible;
   }
 
   .reststroke-inbox .reststroke-rail a {
