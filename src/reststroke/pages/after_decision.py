@@ -94,8 +94,8 @@ def already_done(
 def done_message(call: Call, user: AbstractUser, outcome: str) -> SafeString:
     """Return the message on what a decision did, with a link to its call.
 
-    Another page shows it, so it names the call. An acceptance before the last one
-    says how many are missing.
+    Another page shows it, so it links to the call. An acceptance before the last
+    one says how many are missing.
 
     Args:
         call: The call, as the decision left it.

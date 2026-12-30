@@ -2247,7 +2247,7 @@ msgid "Next call"
 msgstr "Appel suivant"
 
 msgid "Back to the list"
-msgstr "Retour à la liste"
+msgstr "Revenir à la liste"
 
 msgid "Description written by an administrator"
 msgstr "Phrase écrite par un administrateur"

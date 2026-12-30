@@ -45,7 +45,7 @@ To accept, press "Accept". The call goes as it is, with the arguments that the p
 
 Until its forward, a stop of the agent or a check of the forward can still refuse it. The gate sends an accepted call to its tool when the agent {term}`comes back <come back>` for the answer ([Gate interface](../reference/gate-interface.md#the-forward)).
 
-To refuse, write a reason in the field "Reason (sent back to the agent with the refusal)" and press "Refuse this call". A refusal with an empty reason, or only white space, is not sent. The page comes back with one line at the top that says what is missing, and a link "Correct it" to the field. A call that waits no more, or whose content changed, says so first: a reason would not help.
+To refuse, press "Refuse", write a reason in the field "Reason (sent back to the agent with the refusal)" and press "Refuse this call". A refusal with an empty reason, or only white space, is not sent. The page comes back with one line at the top that says what is missing, and a link "Correct it" to the field. A call that waits no more, or whose content changed, says so first: a reason would not help.
 
 ### When the call changes while you read it
 
@@ -118,7 +118,7 @@ After you accept or refuse a call, the page of the next call opens. A message at
 - **After the last call**, the list opens. It holds the calls that you skipped and those that expire earlier.
 - **A call that needs more approvals**: the message says "Your acceptance is recorded." and how many approvals are missing.
 
-When a page opens by itself, "Accept" and "Refuse this call" stay off for 2 seconds, with a dashed border: a second click meant for the call before decides nothing. If you press a button twice on the same call, the second click changes nothing and you get the message of the first.
+When a page opens by itself, "Accept" and "Refuse" stay off for 2 seconds, with a dashed border: a second click meant for the call before decides nothing. If you press a button twice on the same call, the second click changes nothing and you get the message of the first.
 
 The line at the top of the page, "Calls to decide", goes back to the list.
 
@@ -191,6 +191,7 @@ You decide
 Accept
 Final.
 Reason (sent back to the agent with the refusal)
+Refuse
 Refuse this call
 Show the call as it is now
 This call does not wait for a decision any more.
