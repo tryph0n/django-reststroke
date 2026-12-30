@@ -34,6 +34,9 @@ NO_RIGHT_MESSAGE = (
 
 
 DECIDED_MESSAGE = "Cet appel n’attend plus de décision."
+DECIDED_CLICK_MESSAGE = (
+    "Votre décision n’est pas enregistrée\u00a0: cet appel n’attend plus de décision."
+)
 
 
 OWN_CALL_RESERVED_MESSAGE = (
@@ -181,7 +184,7 @@ def test_a_decided_call_sends_the_person_back_to_its_page(call, decider):
         accept_url(call), {"fingerprint": call.compute_fingerprint()}
     )
     assert response.url == change_url(call)
-    assert page_messages(response) == [DECIDED_MESSAGE]
+    assert page_messages(response) == [DECIDED_CLICK_MESSAGE]
     assert page_levels(response) == [messages.ERROR]
     assert last_entry(call).reason_code == ALREADY_DECIDED
     call.refresh_from_db()

@@ -49,10 +49,10 @@ Why:
 
 ### Nothing moves a decision button
 
-- The notice comes under the buttons. When the refusal is open, it comes inside the refusal, near the field that the person reads: under the button that sends the refusal, or in its place when nobody can refuse any more.
+- The notice comes under the buttons. When the refusal is open, it comes inside the refusal, near the field that the person reads: under the buttons of the reasons, or in their place when nobody can refuse any more. The buttons keep their space, unseen.
 - The status takes the place of the deadline at the top. On a narrow screen, the deadline keeps its room. The page always shows its scrollbar.
 - "Accept" and "Refuse" are turned off in their place. In the inbox, "Refuse" opens the refusal: it is a `summary` element, which HTML cannot turn off. A disabled button of the same size takes its place, and an open refusal stays open with its text.
-- After the {term}`deadline`, only "Accept" is turned off: a person can still refuse the call with a reason.
+- After the {term}`deadline`, only "Accept" is turned off: a person can still refuse the call.
 - The script does not move the focus.
 
 Why:
@@ -73,7 +73,7 @@ Why:
 
 - The state URL carries what the page showed: the {term}`fingerprint`, the approvals, and what it said of the acceptance. The answer tells only what changed since then.
 - The answer never holds a new fingerprint. When the content of the call changed, the page loses its two decisions and asks the person to read the call again.
-- A page with a refusal form offers the new content as a button of that form, so the typed reason comes back with it. The button decides nothing.
+- A page with a refusal form offers the new content as a button of that form, so the typed details come back with it. The button decides nothing.
 
 Why:
 

@@ -28,8 +28,8 @@ from reststroke.admin.shown import ShownNamesInline
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
-    OTHER,
     DecisionRefused,
+    InvalidReason,
     acceptance_blocker,
     decide,
 )
@@ -37,10 +37,15 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
+    Rule,
     RuleVersion,
 )
-from reststroke.pages.after_decision import done_text
-from reststroke.pages.call_page import call_context, form_without_reason
+from reststroke.pages.after_decision import (
+    already_done,
+    done_text,
+    rule_of_first_click,
+)
+from reststroke.pages.call_page import call_context
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
@@ -51,13 +56,12 @@ from reststroke.pages.decision_messages import (
 )
 from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,
-    RefusalForm,
     approval_state,
     approvals_text,
     level_text,
-    refusal_form_again,
     requirements_level_text,
 )
+from reststroke.pages.reason_form import ReasonForm, reason_form
 from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, person_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.rule_link import rule_url
@@ -660,30 +664,21 @@ class CallAdmin(_ReadOnlyAdmin):
 
     def _post_decision(
         self, request: HttpRequest, call: Call, outcome: str
-    ) -> HttpResponse | RefusalForm:
+    ) -> HttpResponse | ReasonForm:
         """Decide the call of a POST, and return where the person goes next.
 
         Returns:
             A redirect, or the form of the refusal when its page must come back
-            with the call as it is now: the form refused the reason, or a refusal
-            came too late because the content of the call changed.
+            with the call as it is now: the refusal has no reason or lacks its
+            details, or it came too late because the content of the call changed.
         """
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
-        reason = reason_code = ""
-        if outcome == Decision.Outcome.REFUSED:
-            form = RefusalForm(request.POST)
-            if not form.is_valid():
-                if not sign_in_allowed_for_page(request):
-                    return sign_in_refused(request)
-                if decision_refusal(request.user, call) is not None:
-                    raise PermissionDenied
-                if call.status != CallStatus.PENDING:
-                    return form
-                return form_without_reason(request, call, form)
-            # The form asks for a text and no code: the text is the details of
-            # "other".
-            reason_code, reason = OTHER, form.cleaned_data["reason"]
+        form = reason_form(call, request.user, request.POST)
+        reason_code, details = (
+            form.for_decide() if outcome == Decision.Outcome.REFUSED else ("", "")
+        )
+        posted = request.POST.get("fingerprint", "")
         personal = outcome == Decision.Outcome.ACCEPTED and bool(
             request.POST.get("personal_rule")
         )
@@ -692,9 +687,9 @@ class CallAdmin(_ReadOnlyAdmin):
                 call,
                 request.user,
                 outcome,
-                reason,
+                details,
                 reason_code=reason_code,
-                fingerprint=request.POST.get("fingerprint", ""),
+                fingerprint=posted,
                 personal_rule=personal,
                 request=request,
             )
@@ -703,42 +698,57 @@ class CallAdmin(_ReadOnlyAdmin):
             if not sign_in_allowed_for_page(request):
                 return sign_in_refused(request)
             raise Http404 from gone
+        except InvalidReason:
+            self.message_user(request, form.top_line(), messages.ERROR)
+            return form
         except DecisionRefused as refused:
             # The entry of the refused attempt is written. The person gets the 403
             # page, not a redirect: the view returns it, so that a request inside
             # a transaction keeps the entry.
             if refused_for_sign_in(refused, request):
                 return sign_in_refused(request)
-            if fingerprint_was_missing(
-                refused, call, request.POST.get("fingerprint", "")
-            ):
+            if fingerprint_was_missing(refused, call, posted):
                 self.message_user(request, str(NO_FINGERPRINT_MESSAGE), messages.ERROR)
                 return HttpResponseRedirect(change_url)
-            # A second click on one button gets ALREADY_DECIDED too, after the first
-            # one decided: the text of a click, "not recorded", is false then.
-            text = (
-                str(DECISION_MESSAGES[ALREADY_DECIDED])
-                if refused.reason_code == ALREADY_DECIDED
-                else click_message(refused.reason_code)
+            call.refresh_from_db(fields=["status"])
+            if already_done(
+                refused.reason_code,
+                call,
+                request.user,
+                outcome,
+                reason_code,
+                details,
+                posted,
+            ):
+                rule = rule_of_first_click(call, request.user, personal)
+                self._say_done(request, call, outcome, rule)
+                return HttpResponseRedirect(change_url)
+            self.message_user(
+                request, click_message(refused.reason_code), messages.ERROR
             )
-            self.message_user(request, text, messages.ERROR)
             if refused_too_late(refused, outcome):
-                return refusal_form_again(request.POST)
+                return reason_form(call, request.user, typed=request.POST)
             if refused.reason_code == FINGERPRINT_MISMATCH:
                 return HttpResponseRedirect(refuse_url)
         else:
-            self.message_user(
-                request,
-                done_text(decision.call, request.user, outcome),
-                messages.SUCCESS,
-            )
-            if decision.personal_rule is not None:
-                self.message_user(
-                    request,
-                    personal_rule_message(decision.personal_rule),
-                    messages.INFO,
-                )
+            self._say_done(request, decision.call, outcome, decision.personal_rule)
         return HttpResponseRedirect(change_url)
+
+    def _say_done(
+        self,
+        request: HttpRequest,
+        call: Call,
+        outcome: str,
+        personal_rule: Rule | None,
+    ) -> None:
+        """Add the messages of a decision that is recorded."""
+        self.message_user(
+            request, done_text(call, request.user, outcome), messages.SUCCESS
+        )
+        if personal_rule is not None:
+            self.message_user(
+                request, personal_rule_message(personal_rule), messages.INFO
+            )
 
     def decide_view(
         self, request: HttpRequest, object_id: str, outcome: str
@@ -750,10 +760,10 @@ class CallAdmin(_ReadOnlyAdmin):
         ``decide()``, which checks the right, the status and the fingerprint
         and audits a refusal. The view catches the refusal and redirects, so
         that a request inside a transaction keeps the audit entry. A refusal
-        that comes too late because the content changed, a reason that the form
-        refuses, and the button that asks for the new content, give the page of
-        the refusal back with the new content and the typed reason; none of them
-        decides.
+        that comes too late because the content changed, a refusal with no reason
+        or without its details, and the button that asks for the new content, give
+        the page of the refusal back with the new content and the typed text; none
+        of them decides.
 
         Both pages check the sign-in way themselves, because their POST must
         reach ``decide()``, which audits the refused attempt of a person who
@@ -772,7 +782,7 @@ class CallAdmin(_ReadOnlyAdmin):
         form = None
         if request.method == "POST":
             if SHOW_NEW_CONTENT in request.POST:
-                form = refusal_form_again(request.POST)
+                form = reason_form(call, request.user, typed=request.POST)
             else:
                 done = self._post_decision(request, call, outcome)
                 if isinstance(done, HttpResponse):

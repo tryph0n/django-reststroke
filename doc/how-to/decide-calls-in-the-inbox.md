@@ -51,7 +51,7 @@ A value is long when it has 12 lines or more, or more than 480 characters, as th
 ## 3. Accept or refuse
 
 :::{warning}
-The reason of a refusal goes to the agent as you write it, and can reach the provider of its model. The requester reads it in "Calls in my name", with your name. Write nothing in it that you want to keep from them.
+The requester reads the {term}`details` of your refusal in "Calls in my name", with your name. Each person who can open the call reads them too. Write nothing in the details that you want to keep from these persons. The agent gets only the reason.
 :::
 
 The block "You decide" comes after the values. While the call waits, the top of the page shows the {term}`deadline`. A call that is not accepted by its deadline expires and does not go to its tool, also when it has only a part of its approvals.
@@ -60,17 +60,28 @@ To accept, press "Accept". The call goes as it is, with the arguments that the p
 
 Until its forward, a stop of the agent or a check of the forward can still refuse it. The gate sends an accepted call to its tool when the agent {term}`comes back <come back>` for the answer ([Gate interface](../reference/gate-interface.md#the-forward)).
 
-To refuse, press "Refuse", write a reason in the field "Reason (sent back to the agent with the refusal)" and press "Refuse this call". A refusal with an empty reason, or only white space, is not sent. The page comes back with one line at the top that says what is missing, and a link "Correct it" to the field. A call that waits no more, or whose content changed, says so first: a reason would not help.
+To refuse, press "Refuse": the reasons open, one button each. One click on a reason refuses for good.
+
+| Button | When | Details |
+|---|---|---|
+| "This is not what was asked for" | The request and the call do not match. | Optional |
+| "... is wrong", with the name of an argument | One value of the call is wrong. A call with more than four arguments has one button "A value is wrong (say which one)". | Optional. Needed with the button "A value is wrong (say which one)" |
+| "Asked for, but not allowed here" | The requester wants it, and a rule of your organisation forbids it. | Optional |
+| "Other (give details)" | None of the others is true. | Needed |
+
+Write the details before you press the reason. The agent gets [the code of the reason](../reference/reason-codes.md#a-person-decides-a-call) and nothing else: not the details, and not the name of the wrong argument. The requester reads both, so say there what a correct value is.
+
+A refusal that lacks its reason or its details is not sent. The page comes back with your text, one line at the top that says what is missing, and a link "Correct it" to the place. The key Enter in the details sends no reason, so it only asks for one. When the call waits no more, or its content changed, the line says that and nothing else.
 
 ### When the call changes while you read it
 
 When the notice near the buttons says that the content changed, press "See the call as it is now", read the new content, then decide. The button decides nothing.
 
-The page then comes back with the new content and the reason that you typed. A content that differs from the one at the arrival is a case of [When you cannot accept](#when-you-cannot-accept), so the page offers only the refusal.
+The page then comes back with the new content and the details that you typed. A content that differs from the one at the arrival is a case of [When you cannot accept](#when-you-cannot-accept), so the page offers only the refusal.
 
-A refusal that you send just after the content changed gets the same page, with the message that the call changed. If your session ended, the reason is lost at the sign-in.
+A refusal that you send just after the content changed gets the same page, with the message that the call changed. It also names the reason that you chose ("Your choice: ... Nothing is sent."): press it again to refuse the new content. If your session ended, the details are lost at the sign-in.
 
-When another person decides the call, or it expires, the notice says so: "While you were reading, ines refused this call. Your text is not sent." "Accept" and "Refuse" turn off, and the reason that you typed stays on the page. When only the deadline passes, "Accept" turns off, and you can still refuse the call with a reason. The rest is in [Advice to the host](host-advice.md#the-refresh-of-the-open-decision-pages).
+When another person decides the call, or it expires, the notice says so: "While you were reading, ines refused this call. Your text is not sent." "Accept", "Refuse" and the reasons turn off, and the details that you typed stay on the page. When only the deadline passes, "Accept" turns off, and you can still refuse the call. The rest is in [Advice to the host](host-advice.md#the-refresh-of-the-open-decision-pages).
 
 ### When you cannot accept
 
@@ -222,9 +233,14 @@ Written by an administrator
 You decide
 Accept
 Final.
-Reason (sent back to the agent with the refusal)
 Refuse
-Refuse this call
+Why?
+This is not what was asked for
+A value is wrong (say which one)
+Asked for, but not allowed here
+Other (give details)
+Details, optional
+Correct it
 See the call as it is now
 Already decided.
 Content changed.

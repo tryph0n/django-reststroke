@@ -1319,9 +1319,6 @@ msgstr ""
 "La date limite de cet appel est passée : il ne peut pas être accepté, "
 "seulement refusé."
 
-msgid "Nothing is sent: write a reason to refuse."
-msgstr "Rien n’est envoyé : écrivez un motif pour refuser."
-
 msgid "Nothing is sent: choose a reason to refuse."
 msgstr "Rien n’est envoyé : choisissez un motif pour refuser."
 
@@ -1465,21 +1462,6 @@ msgid ""
 msgstr ""
 "La règle %(rule)s accepte cet appel, mais l’agent n’a pas le droit "
 "d’utiliser cet outil : une personne décide."
-
-msgid "Reason (sent back to the agent with the refusal)"
-msgstr "Motif (renvoyé à l’agent avec le refus)"
-
-msgid ""
-"Warning: reststroke sends this reason back to the agent with the refusal, "
-"and the requester can read it with your name. It can reach the AI provider "
-"through the agent, and stay in the conversation of the agent."
-msgstr ""
-"Attention : reststroke renvoie ce motif à l’agent avec le refus, et le "
-"demandeur peut le lire avec votre nom. Il peut parvenir au fournisseur de "
-"l’IA par l’agent, et rester dans la conversation de l’agent."
-
-msgid "A reason is needed to refuse a call."
-msgstr "Un motif est nécessaire pour refuser un appel."
 
 msgid "number"
 msgstr "numéro"
@@ -2279,9 +2261,6 @@ msgstr ""
 "qu’après l’activation par une autre personne ; d’ici là, vos appels "
 "attendent une décision. Ne la cochez que si vous acceptez chaque appel "
 "suivant sans le lire."
-
-msgid "Refuse this call"
-msgstr "Refuser cet appel"
 
 #, python-format
 msgid "Session named by the agent: %(n)s other call"

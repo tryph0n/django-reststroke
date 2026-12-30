@@ -27,8 +27,8 @@ from django.views.defaults import page_not_found
 from reststroke.agent_entries import stop_agent
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import (
-    OTHER,
     DecisionRefused,
+    InvalidReason,
     approved_by,
     decide,
 )
@@ -39,8 +39,9 @@ from reststroke.pages.after_decision import (
     call_after,
     done_message,
     guarded_url,
+    rule_of_first_click,
 )
-from reststroke.pages.call_page import call_context, form_without_reason
+from reststroke.pages.call_page import call_context
 from reststroke.pages.call_rows import listed_calls
 from reststroke.pages.call_sort import choice_of, headers_of, most_urgent, sort_rows
 from reststroke.pages.chosen_kind import (
@@ -61,16 +62,15 @@ from reststroke.pages.decision_messages import (
 )
 from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,
-    RefusalForm,
     approvals_missing,
     call_sentence,
     closing_decision,
     deciders_text,
     decisions_with_persons,
-    refusal_form_again,
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
+from reststroke.pages.reason_form import ReasonForm, reason_form
 from reststroke.pages.reasons import page_reason, person_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.sign_in_bound import (
@@ -96,7 +96,6 @@ from reststroke.rights import (
     rule_tools,
 )
 from reststroke.rules.personal import (
-    personal_rule_on,
     personal_rules_of,
     remove_personal_rule,
 )
@@ -245,21 +244,14 @@ def stop_agent_page(request: HttpRequest, call_id: int) -> HttpResponse:
 def _decide(
     request: HttpRequest, call: Call, outcome: str, page_url: str
 ) -> HttpResponse:
-    reason = reason_code = ""
     if outcome == REFUSED and SHOW_NEW_CONTENT in request.POST:
         if not sign_in_allowed(request):
             return sign_in_refused(request)
         if decision_refusal(request.user, call) is not None:
             return _not_found(request)
-        return _show(request, call, refusal_form_again(request.POST))
-    if outcome == REFUSED and decision_refusal(request.user, call) is None:
-        form = RefusalForm(request.POST)
-        if not form.is_valid():
-            if not sign_in_allowed(request):
-                return sign_in_refused(request)
-            return _show(request, call, form_without_reason(request, call, form))
-        # The form asks for a text and no code: the text is the details of "other".
-        reason_code, reason = OTHER, form.cleaned_data["reason"]
+        return _show(request, call, reason_form(call, request.user, typed=request.POST))
+    form = reason_form(call, request.user, request.POST)
+    reason_code, details = form.for_decide() if outcome == REFUSED else ("", "")
     posted = request.POST.get("fingerprint", "")
     personal = outcome == ACCEPTED and bool(request.POST.get("personal_rule"))
     try:
@@ -267,7 +259,7 @@ def _decide(
             call,
             request.user,
             outcome,
-            reason,
+            details,
             reason_code=reason_code,
             fingerprint=posted,
             personal_rule=personal,
@@ -278,6 +270,9 @@ def _decide(
         if not sign_in_allowed(request):
             return sign_in_refused(request)
         return _not_found(request)
+    except InvalidReason:
+        messages.error(request, form.top_line())
+        return _show(request, call, form)
     except DecisionRefused as refused:
         # The entry of the refused attempt is written. The person gets the 403
         # page, not a redirect to a page that shows the call.
@@ -295,21 +290,16 @@ def _decide(
                 request.user,
                 outcome,
                 reason_code,
-                reason,
+                details,
                 posted,
             ):
-                # The browser drops the answer to a first click when a second one
-                # comes, so this answer says all that the first one said.
-                rule = (
-                    personal_rule_on(request.user, call.tool)
-                    if personal and call.tool
-                    else None
-                )
+                rule = rule_of_first_click(call, request.user, personal)
                 return _open_next(request, call, outcome, rule)
             messages.error(request, click_message(refused.reason_code))
             if refused_too_late(refused, outcome):
-                # The person gets the new content and the reason that they typed.
-                return _show(request, call, refusal_form_again(request.POST))
+                # The person gets the new content, and what they typed and chose.
+                form = reason_form(call, request.user, typed=request.POST)
+                return _show(request, call, form)
     else:
         return _open_next(request, decision.call, outcome, decision.personal_rule)
     return HttpResponseRedirect(page_url)
@@ -408,7 +398,7 @@ class NextCall:
 
 
 def _show(
-    request: HttpRequest, call: Call, form: RefusalForm | None = None
+    request: HttpRequest, call: Call, form: ReasonForm | None = None
 ) -> HttpResponse:
     decidable = decidable_calls(request.user)
     kind = chosen_kind(request.GET, decidable)

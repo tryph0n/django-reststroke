@@ -21,14 +21,15 @@ DEMO_PASSWORD = "demo"
 HOST = "127.0.0.1"
 
 
-def decide_in_admin(client, call_pk, outcome, reason=""):
+def decide_in_admin(client, call_pk, outcome, reason="", details=""):
     """Open the decision page of the call, then post it as a browser would.
 
     Args:
         client: A Django test client signed in as a person who may decide.
         call_pk: The primary key of the call.
         outcome: ``"accept"`` or ``"refuse"``.
-        reason: The reason that the person writes.
+        reason: The code of the button that the person presses to refuse.
+        details: The text that the person writes with the refusal.
 
     Returns:
         The HTML of the decision page, as it was before the decision.
@@ -41,7 +42,8 @@ def decide_in_admin(client, call_pk, outcome, reason=""):
     html = page.content.decode()
     hidden = re.search(r'name="fingerprint" value="([^"]*)"', html)
     assert hidden, "the decision page has no fingerprint"
-    response = client.post(url, {"fingerprint": hidden.group(1), "reason": reason})
+    data = {"fingerprint": hidden.group(1), "reason": reason, "details": details}
+    response = client.post(url, data)
     assert response.status_code == 302, f"the decision answers {response.status_code}"
     assert response.url == reverse("admin:reststroke_call_change", args=[call_pk])
     return html

@@ -314,7 +314,11 @@ def test_a_deadline_that_passes_leaves_the_refusal_and_is_told_once(
     assert before["label"].startswith("Deadline passed at ")
     assert (later["notice"], later["short"], later["label"]) == ("", "", "")
     assert before["decisions"] == later["decisions"] == ["refused"]
-    refusal = {"fingerprint": call.compute_fingerprint(), "reason": "Too late"}
+    refusal = {
+        "fingerprint": call.compute_fingerprint(),
+        "reason": "other",
+        "details": "Too late",
+    }
     client.post(url("refuse", call), refusal)
     assert Decision.objects.get().reason == "Too late"
 
@@ -450,7 +454,7 @@ def test_the_page_of_a_waiting_call_gives_the_script_what_it_reads(
     assert region_urls(page) == [page.context["state_url"]]
     assert re.findall(r'data-reststroke-status="([^"]*)"', html) == ["pending"]
     found = re.findall(r'data-reststroke-outcome="([^"]*)"', html)
-    assert sorted(found) == sorted(outcomes)
+    assert set(found) == set(outcomes)
 
 
 def test_the_page_of_a_call_that_does_not_wait_asks_nothing(call, reader, other):

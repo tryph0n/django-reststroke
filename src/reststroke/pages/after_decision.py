@@ -1,4 +1,4 @@
-"""What the inbox does after a click on a decision: the message and the next call."""
+"""What a page says after a click on a decision, and the call that the inbox opens next."""
 
 from collections.abc import Iterable
 
@@ -12,7 +12,7 @@ from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     approvers_of,
 )
-from reststroke.models import Call, Decision
+from reststroke.models import Call, Decision, Rule
 from reststroke.pages.call_sort import expiry_order, most_urgent
 from reststroke.pages.chosen_kind import inbox_url
 from reststroke.pages.decision_view import (
@@ -21,6 +21,7 @@ from reststroke.pages.decision_view import (
     closing_decision,
 )
 from reststroke.rules.in_force import requirements_now
+from reststroke.rules.personal import personal_rule_on
 from reststroke.statuses import CallStatus
 
 # In the address of a page that opens by itself after a decision or after "Skip".
@@ -92,6 +93,20 @@ def already_done(
             details,
         )
     return user.pk in approvers_of(call, fingerprint)
+
+
+def rule_of_first_click(call: Call, user: AbstractUser, asked: bool) -> Rule | None:
+    """Return the personal rule to name again after a repeated click, or None.
+
+    The browser drops the answer to a first click when a second one comes, so the
+    answer to the second one says all that the first one said.
+
+    Args:
+        call: The call that the first click accepted.
+        user: The person who clicked.
+        asked: Whether the click asked for a personal rule.
+    """
+    return personal_rule_on(user, call.tool) if asked and call.tool else None
 
 
 def done_text(call: Call, user: AbstractUser, outcome: str) -> str:

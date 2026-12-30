@@ -49,7 +49,6 @@ DECISION_MESSAGES = {
 # DECISION_MESSAGES also serves the pages where nobody clicked (the note under
 # Accept, the page of a closed call), and those words fit a click less well: they
 # do not say that nothing was sent. So these texts are a second set, not a change.
-NO_REASON_MESSAGE = _("Nothing is sent: write a reason to refuse.")
 CLICK_MESSAGES = {
     ALREADY_DECIDED: _(
         "Your decision is not recorded: this call does not wait for a decision "

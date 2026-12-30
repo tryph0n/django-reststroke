@@ -53,7 +53,7 @@ def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
     assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
     client.get(response.url)
     response = client.post(
-        refuse_url(call), {"fingerprint": fingerprint, "reason": "changed"}
+        refuse_url(call), {"fingerprint": fingerprint, "reason": "not_requested"}
     )
     assert page_messages(response) == [refused_message(call)]
     call.refresh_from_db()

@@ -230,7 +230,7 @@ def test_the_chosen_kind_stays_from_the_list_to_the_last_decision(known, decider
             url("decision", second) + guarded,
         } <= set(links_of(page))
 
-    refused = sent("refuse", first, reason_code="other", reason="No")
+    refused = sent("refuse", first, reason="not_requested")
     assert refused.redirect_chain == [(url("decision", second) + guarded, 302)]
     assert url("decision", first) + kept in links_of(refused)
 

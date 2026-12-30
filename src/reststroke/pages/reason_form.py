@@ -178,6 +178,19 @@ class ReasonForm(forms.Form):
             return cleaned
         return {"reason_code": self.chosen.code, "details": details}
 
+    def for_decide(self) -> tuple[str, str]:
+        """Return the code and the details to give to ``decide()``.
+
+        After an error they are empty. ``decide()`` checks the right, the status and
+        the content before the reason, then raises ``InvalidReason``: only then does
+        the page show the errors of this form. So an error of the form tells nothing
+        of the call to a person who may not decide it, and a call that waits no more
+        or whose content changed says so first.
+        """
+        if not self.is_valid():
+            return "", ""
+        return self.cleaned_data["reason_code"], self.cleaned_data["details"]
+
     def top_line(self) -> str:
         """Return the message of the page after an error, with a link to its place."""
         field, errors = next(iter(self.errors.as_data().items()))

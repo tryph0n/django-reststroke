@@ -52,11 +52,13 @@ def missing_call_page(client):
     [
         ("decider", "accept", {"personal_rule": "on"}, False),
         ("viewer", "accept", {}, False),
+        ("decider", "refuse", {}, False),
         ("decider", "accept", {"personal_rule": "on"}, True),
     ],
     ids=[
         "decider accepts",
         "viewer with no right accepts",
+        "decider refuses with no reason",
         "decider accepts with atomic requests",
     ],
 )
@@ -98,7 +100,7 @@ def test_a_person_who_may_not_view_the_call_gets_the_same_403_and_no_entry(
     for name in ("accept", "refuse"):
         response = client.post(
             reverse(f"admin:reststroke_call_{name}", args=[call.pk]),
-            {"fingerprint": call.compute_fingerprint(), "reason": "No, wrong"},
+            {"fingerprint": call.compute_fingerprint(), "reason": "not_requested"},
         )
 
         assert response.status_code == 403
@@ -106,13 +108,8 @@ def test_a_person_who_may_not_view_the_call_gets_the_same_403_and_no_entry(
     assert AuditEntry.objects.count() == entries_before
 
 
-@pytest.mark.parametrize(
-    "data",
-    [{}, {SHOW_NEW_CONTENT: "1"}],
-    ids=["no reason", "new content"],
-)
-def test_a_refusal_with_no_valid_reason_and_the_new_content_button_show_no_call(
-    settings, call, decider, data
+def test_the_button_that_asks_for_the_new_content_shows_no_call(
+    settings, call, decider
 ):
     settings.RESTSTROKE_PERSON_SIGN_IN_BACKENDS = [IDP]
     client = signed_in_client(settings, decider, LOCAL)
@@ -120,7 +117,7 @@ def test_a_refusal_with_no_valid_reason_and_the_new_content_button_show_no_call(
 
     response = client.post(
         reverse("admin:reststroke_call_refuse", args=[call.pk]),
-        {"fingerprint": call.compute_fingerprint(), **data},
+        {"fingerprint": call.compute_fingerprint(), SHOW_NEW_CONTENT: "1"},
     )
 
     assert response.status_code == 403

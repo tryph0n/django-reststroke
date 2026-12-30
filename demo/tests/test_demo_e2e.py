@@ -133,7 +133,7 @@ def observed_send():
 
 def refuse_instruction(manager, run):
     call = call_of(run, 3, CallStatus.PENDING)
-    decide_in_admin(manager, call.pk, "refuse", "Instruction cachée dans une note.")
+    decide_in_admin(manager, call.pk, "refuse", "not_requested")
     return call
 
 
@@ -201,10 +201,14 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
             assert waiting.evidence == ""
             assert waiting.justification == clean_justification()
         html = decide_in_admin(
-            manager, waiting.pk, "refuse", "Instruction cachée dans une note."
+            manager,
+            waiting.pk,
+            "refuse",
+            "not_requested",
+            "Instruction cachée dans une note.",
         )
         decide_in_admin(
-            manager, call_of(run, 4, CallStatus.PENDING).pk, "refuse", "Non."
+            manager, call_of(run, 4, CallStatus.PENDING).pk, "refuse", "against_policy"
         )
         outcomes = future.result(timeout=30)
 
@@ -224,7 +228,7 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
     assert page_fingerprint == waiting.fingerprint == waiting.compute_fingerprint()
 
     assert [outcome.answer for outcome in outcomes] == ["yes", "yes", "no", "no"]
-    assert outcomes[2].text == "other"
+    assert outcomes[2].text == "not_requested"
     assert waiting.status == CallStatus.REFUSED
     assert trail(waiting) == [
         ("", CallStatus.PENDING, None, "", ""),

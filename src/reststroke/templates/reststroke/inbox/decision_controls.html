@@ -2,14 +2,14 @@
 {# What a person can press on the page of the inbox while the call waits. #}
 {% if reader_accepted %}
 <button type="button" class="reststroke-button-quiet" disabled data-reststroke-hide="refused" hidden>{% translate "Change your mind and refuse" %}</button>
-<details class="reststroke-why"{% if refusal_form.is_bound or refusal_form.initial.reason %} open{% endif %}><summary data-reststroke-show="refused">{% translate "Change your mind and refuse" %}</summary>
+<details class="reststroke-why"{% if refusal_form.comes_back %} open{% endif %}><summary data-reststroke-show="refused">{% translate "Change your mind and refuse" %}</summary>
   {% include "reststroke/call/refusal.html" %}
 </details>
 {% include "reststroke/notice.html" with reload_form="reststroke-refuse-form" button_class="reststroke-button" %}
 {% else %}
 <div class="reststroke-two{% if guarded %} reststroke-guarded{% endif %}">
   <button type="button" class="reststroke-button" disabled data-reststroke-hide="refused" hidden>{% translate "Refuse" %}</button>
-  <details class="reststroke-why"{% if refusal_form.is_bound or refusal_form.initial.reason %} open{% endif %}><summary class="reststroke-button" data-reststroke-show="refused"><span>{% translate "Refuse" %}</span></summary>
+  <details class="reststroke-why"{% if refusal_form.comes_back %} open{% endif %}><summary class="reststroke-button" data-reststroke-show="refused"><span>{% translate "Refuse" %}</span></summary>
     {% include "reststroke/call/refusal.html" %}
   </details>
   {% if not accept_blocked %}

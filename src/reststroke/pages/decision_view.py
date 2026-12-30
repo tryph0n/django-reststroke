@@ -1,10 +1,9 @@
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NamedTuple
 
-from django import forms
 from django.contrib.auth.models import AbstractUser
 from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.utils import formats, timezone
@@ -75,59 +74,8 @@ _WAIT_TEXTS = {
 }
 
 
-class RefusalForm(forms.Form):
-    """The reason of a refusal, checked the same way on each decision page.
-
-    The reason is required, and a reason of white space only counts as none. It
-    is not stripped: the text is stored as the person wrote it.
-    """
-
-    reason = forms.CharField(
-        label=_("Reason (sent back to the agent with the refusal)"),
-        help_text=_(
-            "Warning: reststroke sends this reason back to the agent with the "
-            "refusal, and the requester can read it with your name. It can "
-            "reach the AI provider through the agent, and stay in the "
-            "conversation of the agent."
-        ),
-        widget=forms.Textarea(attrs={"rows": 4, "cols": 60}),
-        strip=False,
-        error_messages={"required": _("A reason is needed to refuse a call.")},
-    )
-
-    def clean_reason(self) -> str:
-        """Reject a reason made only of white space.
-
-        Returns:
-            The reason, unchanged.
-
-        Raises:
-            ValidationError: If the reason has no character other than white
-                space.
-        """
-        reason = self.cleaned_data["reason"]
-        if not reason.strip():
-            raise forms.ValidationError(
-                self.fields["reason"].error_messages["required"], code="required"
-            )
-        return reason
-
-
+# The button of an open page that asks for the content of a call that changed.
 SHOW_NEW_CONTENT = "show_new_content"
-
-
-def refusal_form_again(posted: Mapping[str, str]) -> RefusalForm:
-    """Return the refusal form of a page that comes back with the typed reason.
-
-    The page comes back when the person asked for the new content of a call that
-    changed (the button named ``SHOW_NEW_CONTENT``), and when a refusal came too
-    late. The form is not bound: it shows no error, and the person decides with a
-    new click.
-
-    Args:
-        posted: The data of the request that the person sent.
-    """
-    return RefusalForm(initial={"reason": posted.get("reason", "")})
 
 
 @dataclass(frozen=True)
