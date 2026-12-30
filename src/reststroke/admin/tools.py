@@ -1,5 +1,6 @@
 from typing import Any
 
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -79,7 +80,39 @@ class KindOfWorkAdmin(_NamesHoldersAdmin):
     search_fields = ("name",)
 
 
-class _RaiseOnlyToolForm(ModelForm):
+class _ToolForm(ModelForm):
+    """The form of a tool: the main argument is a choice among the declared ones.
+
+    The choices come from the declaration that the tool stores, so a name that
+    the tool does not declare is refused. A name that a new declaration
+    dropped stays offered, marked as no longer declared, so that the change is
+    seen and a save of another field does not clear it.
+    """
+
+    main_argument = forms.ChoiceField(
+        label=Tool._meta.get_field("main_argument").verbose_name,
+        help_text=Tool._meta.get_field("main_argument").help_text,
+        required=False,
+        error_messages={
+            "invalid_choice": _("This tool does not declare this argument.")
+        },
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        declared = self.instance.arguments
+        names = sorted(declared) if isinstance(declared, dict) else []
+        choices = [("", _("No main argument")), *((name, name) for name in names)]
+        stored = self.instance.main_argument
+        if stored and stored not in names:
+            choices.append(
+                (stored, _("%(name)s (no longer declared)") % {"name": stored})
+            )
+        self.fields["main_argument"].choices = choices
+        self.fields["main_argument"].initial = stored
+
+
+class _RaiseOnlyToolForm(_ToolForm):
     """Refuses what only a superuser may do on a tool.
 
     Two changes weaken the check of the later calls: a number of approvals
@@ -124,8 +157,10 @@ class ToolAdmin(FreshPageAdmin):
     (``Tool.clean()``), and a new declaration makes the tool to review.
     The kind of work needs the same right, because it is on the same
     page; a change of it does not make the tool to review and has no record of
-    its own, because it lets no rule apply. The text "what to check" is
-    on the same page under the same right, and has the same rules. The number
+    its own, because it lets no rule apply. The text "what to check", the
+    sentence "what it does" and the main argument are
+    on the same page under the same right, and have the same rules; that right
+    is checked by ``has_change_permission()``, for the save too. The number
     of approvals is on the same page under the same right; only a
     superuser can lower it (``get_form()``), and each change of it is recorded
     with its actor in a ``ToolApprovalsEntry``. Only a superuser removes the
@@ -143,10 +178,13 @@ class ToolAdmin(FreshPageAdmin):
     )
 
     actions = None
+    form = _ToolForm
     fields = (
         "server",
         "name",
+        "what_it_does",
         "arguments",
+        "main_argument",
         "sends_data_out",
         "approvals_needed",
         "kind",

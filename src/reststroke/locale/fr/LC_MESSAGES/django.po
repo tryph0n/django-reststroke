@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 12:46+0000\n"
+"POT-Creation-Date: 2026-12-30 13:34+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -189,6 +189,16 @@ msgid ""
 msgstr ""
 "L’outil a changé depuis l’affichage de la page. Lisez-le à nouveau avant de "
 "le marquer comme relu."
+
+msgid "This tool does not declare this argument."
+msgstr "Cet outil ne déclare pas cet argument."
+
+msgid "No main argument"
+msgstr "Aucun argument principal"
+
+#, python-format
+msgid "%(name)s (no longer declared)"
+msgstr "%(name)s (n’est plus déclaré)"
 
 msgid ""
 "Only a superuser can remove this mark while an \"accept\" rule is in force "
@@ -976,6 +986,26 @@ msgid ""
 msgstr ""
 "Ce qu’il faut vérifier avant d’accepter un appel à cet outil. La personne "
 "qui décide d’un appel le lit."
+
+msgid "what it does"
+msgstr "ce qu’il fait"
+
+msgid ""
+"One sentence that says what a call to this tool does, in the language of the "
+"persons who decide."
+msgstr ""
+"Une phrase qui dit ce que fait un appel à cet outil, dans la langue des "
+"personnes qui décident."
+
+msgid "main argument"
+msgstr "argument principal"
+
+msgid ""
+"The argument that matters most when a person decides a call. Choose it among "
+"the declared arguments."
+msgstr ""
+"L’argument qui compte le plus quand une personne décide d’un appel. "
+"Choisissez-le parmi les arguments déclarés."
 
 msgid "definition served"
 msgstr "définition servie"
@@ -1820,11 +1850,15 @@ msgstr "Ouvrir la règle %(rule)s"
 msgid "Compare the request and the call"
 msgstr "Comparez la demande et l’appel"
 
-msgid "what to check for the tool"
-msgstr "à vérifier pour l’outil"
-
 msgid "Written by an administrator"
 msgstr "Écrit par un administrateur"
+
+msgid "Nobody described what this tool does: an administrator can."
+msgstr ""
+"Aucune phrase ne dit ce que fait cet outil : un administrateur peut l’écrire."
+
+msgid "what to check for the tool"
+msgstr "à vérifier pour l’outil"
 
 msgid "what to check for the kind of work"
 msgstr "à vérifier pour le type de travail"
@@ -1844,6 +1878,9 @@ msgstr "Appel de l’agent · %(tool)s"
 
 msgid "What goes out if you accept"
 msgstr "Ce qui part si vous acceptez"
+
+msgid "Main argument"
+msgstr "Argument principal"
 
 msgid "No argument."
 msgstr "Aucun argument."

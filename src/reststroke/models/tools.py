@@ -86,6 +86,12 @@ class Tool(models.Model):
     does not make the tool to review. Nothing fills it from the definition that
     the tool server serves, because that definition is untrusted, and the
     fingerprint of a call does not cover it.
+
+    The optional ``what_it_does`` is one sentence that says what a call does,
+    and the optional ``main_argument`` names the declared argument that matters
+    most. Both follow the rules of ``what_to_check``: an administrator writes
+    them, nothing fills them from the served definition, and a change of
+    either leaves the tool reviewed, because neither is part of the definition.
     """
 
     server = models.CharField(_("server"), max_length=255)
@@ -131,6 +137,27 @@ class Tool(models.Model):
         help_text=_(
             "What to check before you accept a call to this tool. "
             "The person who decides a call reads it."
+        ),
+    )
+    what_it_does = models.CharField(
+        _("what it does"),
+        max_length=300,
+        blank=True,
+        help_text=_(
+            "One sentence that says what a call to this tool does, in the "
+            "language of the persons who decide."
+        ),
+    )
+    # The name of one declared argument, or empty. It may stop being declared
+    # when a new declaration drops it: ``main_argument_in_force`` then reads it
+    # as empty, and the stored name stays so that the change is seen.
+    main_argument = models.CharField(
+        _("main argument"),
+        max_length=255,
+        blank=True,
+        help_text=_(
+            "The argument that matters most when a person decides a call. "
+            "Choose it among the declared arguments."
         ),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
@@ -222,6 +249,17 @@ class Tool(models.Model):
     def to_review(self) -> bool:
         """Whether no person reviewed the current definition of the tool."""
         return self.reviewed_fingerprint != self.definition_fingerprint()
+
+    @property
+    def main_argument_in_force(self) -> str:
+        """Return the main argument when the declaration holds it, else "".
+
+        Every page reads the main argument here, so that a declaration that
+        dropped it leaves no page failing, and no page shows a name that the
+        tool no longer declares.
+        """
+        declared = self.arguments if isinstance(self.arguments, dict) else {}
+        return self.main_argument if self.main_argument in declared else ""
 
     def clean(self) -> None:
         """Refuse a broken declaration of the arguments, with what breaks it."""

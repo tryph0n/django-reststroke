@@ -205,6 +205,11 @@ class DecisionView:
         tool_what_to_check: The text "what to check" of the tool of the call,
             written by an administrator, or "" when none is written or the tool
             was removed.
+        tool_what_it_does: The sentence that an administrator wrote for the tool
+            of the call, or "" when none is written or the tool was removed.
+        main_argument: The main argument of the tool that its declaration still
+            holds, as the page shows it, or "". The argument rows start with it
+            when the call has it.
         kind_what_to_check: The text "what to check" of the kind of the call
             (``Call.kind``, fixed at arrival), or "" when none is written or the
             call has no kind.
@@ -252,6 +257,8 @@ class DecisionView:
     agent_purpose: str
     agent_contact: str
     tool_what_to_check: str
+    tool_what_it_does: str
+    main_argument: str
     kind_what_to_check: str
     agent_tools: list[str]
     tool_outside_list: bool
@@ -339,8 +346,12 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     ]
 
 
-def argument_rows(arguments: dict | None) -> list[tuple[str, str]]:
+def argument_rows(
+    arguments: dict | None, main_argument: str = ""
+) -> list[tuple[str, str]]:
     """Return the key and the text of each top-level argument, keys sorted.
+
+    The main argument comes first when the call has it.
 
     A string shows as text (an empty string as ``""``), any other value as
     compact JSON. Each key and each value has its hidden characters shown as
@@ -348,13 +359,15 @@ def argument_rows(arguments: dict | None) -> list[tuple[str, str]]:
 
     Args:
         arguments: The arguments of a call. The field allows null.
+        main_argument: The main argument of the tool, or "".
 
     Returns:
         One pair for each key, or an empty list for no argument.
     """
     if not arguments:
         return []
-    return [(_shown(key), _argument_text(arguments[key])) for key in sorted(arguments)]
+    keys = sorted(arguments, key=lambda key: (key != main_argument, key))
+    return [(_shown(key), _argument_text(arguments[key])) for key in keys]
 
 
 def _argument_text(value: object) -> str:
@@ -803,6 +816,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
     # the page are those that the check of a decision uses.
     rules = rules_in_force([call.tool_id])[call.tool_id]
     requirements = requirements_now(call, rules)
+    main_argument = call.tool.main_argument_in_force if call.tool else ""
     return DecisionView(
         sends_data_out=sends_data_out_mark(call),
         why_it_waits=_why_it_waits(entry),
@@ -814,7 +828,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         requester_message=_shown(call.requester_message),
         call_name=f"{_shown(call.server_name)}/{_shown(call.tool_name)}",
         agent_rows=_agent_rows(call),
-        argument_rows=argument_rows(call.arguments),
+        argument_rows=argument_rows(call.arguments, main_argument),
         arguments=_shown(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),
@@ -823,6 +837,8 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         agent_purpose=_shown(call.agent.purpose),
         agent_contact=_shown(contact.name) if contact else "",
         tool_what_to_check=_shown(call.tool.what_to_check) if call.tool else "",
+        tool_what_it_does=_shown(call.tool.what_it_does) if call.tool else "",
+        main_argument=_shown(main_argument),
         kind_what_to_check=_shown(call.kind.what_to_check) if call.kind else "",
         agent_tools=agent_tools,
         tool_outside_list=tool_outside_list,
