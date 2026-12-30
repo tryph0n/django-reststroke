@@ -87,7 +87,7 @@ A host that writes an admin page for the agents or the tools builds on these nam
 | --- | --- | --- |
 | {py:class}`~reststroke.admin.OneListChangeAdmin` | `reststroke.admin` | The base of an admin page that saves its many-to-many fields as one change of the agent lists. |
 | {py:func}`~reststroke.agent_lists.one_change` | `reststroke.agent_lists` | A `with` block that refuses the {term}`open calls <open call>` once, at its end, for a change that writes several list entries. |
-| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"may send data out"`, the declaration and the {term}`kind of work`. |
+| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"may send data out"`, the declaration, the {term}`kind of work`, the texts "what to check" and "what it does", and the {term}`main argument`. |
 
 [Set the requesters of the agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent) gives the use of the first two.
 

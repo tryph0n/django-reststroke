@@ -23,7 +23,7 @@ The rows must stay readable and provable after the tool, the rule or the user ch
 
 ### The agents, tools and kinds of work are rows that a person writes
 
-The host or an administrator writes `Agent`, `Tool` and `KindOfWork`. A tool is one row for each server and name pair. No route of the gate writes the declaration of the arguments, the mark {term}`"sends data out" <"may send data out">`, the {term}`kind <kind of work>` or the texts "what to check".
+The host or an administrator writes `Agent`, `Tool` and `KindOfWork`. A tool is one row for each server and name pair. No route of the gate writes the declaration of the arguments, the mark {term}`"sends data out" <"may send data out">`, the {term}`kind <kind of work>`, the texts "what to check", the sentence "what it does" or the {term}`main argument`.
 
 The arrival writes the call and its {term}`session`, one for each agent and reference.
 

@@ -77,12 +77,12 @@ The admin page of the tool sets the fields below. A change needs the change perm
 
 ### Say what the tool does, and which argument matters most
 
-The name `crm/send_message` does not tell a person what a call does, and the arguments show in the order that the agent chose. Two optional fields of the admin page of the tool help ({py:attr}`~reststroke.models.Tool.what_it_does` and {py:attr}`~reststroke.models.Tool.main_argument`). They are set under the same right as the other fields, and the save checks that right too.
+The name `crm/send_message` does not tell a person what a call does, and the arguments show in alphabetical order, whatever their importance. Two optional fields of the admin page of the tool help ({py:attr}`~reststroke.models.Tool.what_it_does` and {py:attr}`~reststroke.models.Tool.main_argument`). They are set under the same right as the other fields, and the save checks that right too.
 
 - "what it does": one sentence, in one language, like "what to check". The decision page shows it beside the exact name of the tool. With no sentence, the page shows the exact name and says that nobody described what the tool does.
 - "main argument": the {term}`main argument`, chosen in a list of the arguments that the stored declaration holds. The form refuses a name that the tool does not declare. The decision page lists this argument first. A tool with no argument has only the empty choice.
 
-Nothing fills these fields from the definition that the tool server serves, because that text is not trusted. A change of either leaves a reviewed tool reviewed, because neither is part of the definition, and it has no record of its own.
+Nothing fills these fields from the definition that the tool server serves, because that text is not trusted. The decision page of a call, also a past one, shows the sentence and the main argument as they are now, like the text "what to check". A change of either leaves a reviewed tool reviewed, because neither is part of the definition, and it has no record of its own.
 
 A new declaration can drop the main argument. The pages then read it as empty, and the admin page of the tool keeps the stored name in the list, marked "no longer declared", so that the choice does not go away unseen. Choose another argument, or the empty choice, to clear it.
 
