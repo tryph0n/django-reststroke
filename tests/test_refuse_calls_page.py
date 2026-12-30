@@ -278,18 +278,35 @@ def test_a_form_sent_twice_refuses_each_call_once(client):
     assert Decision.objects.count() == 3
 
 
-def test_another_reason_or_another_person_does_not_count_as_a_second_click(
+def test_another_reason_other_details_or_another_person_is_no_second_click(
     client, tool
 ):
-    own, foreign = arrive(), arrive()
-    sent = sent_by(ticked(client, own.pk, foreign.pk))
+    other_reason, other_details, other_person = arrive(), arrive(), arrive()
+    calls = [other_reason, other_details, other_person]
+    sent = sent_by(ticked(client, *(call.pk for call in calls)))
     colleague = client_of(person("colleague", tool))
-    client.post(PAGE, {**sent, "call": own.pk, "reason": "against_policy"}, follow=True)
-    colleague.post(PAGE, {**sent, "call": foreign.pk, "reason": "not_requested"})
+    first = {**sent, "reason": "other"}
+    client.post(
+        PAGE,
+        {
+            **first,
+            "call": other_reason.pk,
+            "reason": "against_policy",
+            "details": "Third",
+        },
+        follow=True,
+    )
+    client.post(
+        PAGE,
+        {**first, "call": other_details.pk, "details": "First"},
+        follow=True,
+    )
+    colleague.post(PAGE, {**first, "call": other_person.pk, "details": "Third"})
 
-    response = client.post(PAGE, {**sent, "reason": "not_requested"})
+    response = client.post(PAGE, {**first, "details": "Third"})
 
-    assert said(response) == ["0 of 2 calls refused. 2 were no longer waiting."]
+    assert said(response) == ["0 of 3 calls refused. 3 were no longer waiting."]
+    assert Decision.objects.count() == 3
 
 
 @pytest.mark.parametrize("atomic", [False, True], ids=["", "ATOMIC_REQUESTS"])

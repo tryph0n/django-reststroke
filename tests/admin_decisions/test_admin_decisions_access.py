@@ -174,32 +174,47 @@ def test_the_pages_refuse_a_user_without_admin_access(call, tool):
     assert AuditEntry.objects.count() == before
 
 
-def test_a_decided_call_sends_the_person_back_to_its_page(call, decider, tool):
-    data = {"fingerprint": call.compute_fingerprint()}
-    client_of(decider).post(accept_url(call), data)
+def test_a_get_on_a_decided_call_sends_the_person_back_to_its_page(call, decider):
+    client_of(decider).post(
+        accept_url(call), {"fingerprint": call.compute_fingerprint()}
+    )
+
     response = client_of(decider).get(accept_url(call))
+
     assert response.status_code == 302
     assert response.url == change_url(call)
     assert page_messages(response) == [DECIDED_MESSAGE]
     assert page_levels(response) == [messages.ERROR]
-    other = staff("other", ("view_call",))
-    allow_decisions(other, tool)
-    for user, text, level in (
-        (decider, f"Appel {call.pk} accepté.", messages.SUCCESS),
-        (other, DECIDED_CLICK_MESSAGE, messages.ERROR),
-    ):
-        entries = AuditEntry.objects.filter(call=call).count()
-        response = client_of(user).post(accept_url(call), data)
-        assert response.url == change_url(call)
-        assert page_messages(response) == [text]
-        assert page_levels(response) == [level]
-        assert AuditEntry.objects.filter(call=call).count() == entries + 1
-        entry = last_entry(call)
-        assert (entry.actor, entry.reason_code) == (user, ALREADY_DECIDED)
-        assert (entry.old_status, entry.new_status) == (
-            CallStatus.ACCEPTED,
-            CallStatus.ACCEPTED,
-        )
+
+
+@pytest.mark.parametrize(
+    ("own_click", "level"),
+    [(True, messages.SUCCESS), (False, messages.ERROR)],
+    ids=["own second click", "click of another person"],
+)
+def test_a_second_click_on_a_decided_call_is_audited_and_changes_nothing(
+    call, decider, tool, own_click, level
+):
+    data = {"fingerprint": call.compute_fingerprint()}
+    client_of(decider).post(accept_url(call), data)
+    clicker = decider if own_click else staff("other", ("view_call",))
+    if not own_click:
+        allow_decisions(clicker, tool)
+    text = f"Appel {call.pk} accepté." if own_click else DECIDED_CLICK_MESSAGE
+    entries = AuditEntry.objects.filter(call=call).count()
+
+    response = client_of(clicker).post(accept_url(call), data)
+
+    assert response.url == change_url(call)
+    assert page_messages(response) == [text]
+    assert page_levels(response) == [level]
+    assert AuditEntry.objects.filter(call=call).count() == entries + 1
+    entry = last_entry(call)
+    assert (entry.actor, entry.reason_code) == (clicker, ALREADY_DECIDED)
+    assert (entry.old_status, entry.new_status) == (
+        CallStatus.ACCEPTED,
+        CallStatus.ACCEPTED,
+    )
     assert Decision.objects.get(call=call).decided_by == decider
 
 
