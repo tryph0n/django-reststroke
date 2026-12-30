@@ -62,7 +62,7 @@
           </form>
         </div>
         <div class="reststroke-always"><label class="reststroke-tick"><input type="checkbox" name="rule"> Do not ask me again for this tool</label><p class="reststroke-note">Another person must turn this rule on.</p></div>
-        <div class="reststroke-changed" role="status"><p>The call changed.</p><button type="button">Show the new content</button></div>
+        <div class="reststroke-changed"><p class="reststroke-notice">The call changed.</p><a class="reststroke-button" href="#more">See the call as it is now</a></div>
       </div></li>
       <li class="reststroke-is-next"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="tool" %}</span><div><p class="reststroke-what">The tool</p><p>Nothing goes out without an approval.</p></div></li>
       <li class="reststroke-is-next"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="flag" %}</span><div><p class="reststroke-what">The result</p><p>Shown here, if it is reported.</p></div></li>

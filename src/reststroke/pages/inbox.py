@@ -36,7 +36,6 @@ from reststroke.calls.group_refusal import MOST_CALLS
 from reststroke.models import Call, Decision, Rule
 from reststroke.pages.after_decision import (
     GUARDED,
-    already_done,
     call_after,
     done_message,
     guarded_url,
@@ -55,10 +54,12 @@ from reststroke.pages.chosen_kind import (
 from reststroke.pages.decided_today import decided_today
 from reststroke.pages.decision_messages import (
     NO_FINGERPRINT_MESSAGE,
+    already_done,
     click_message,
     fingerprint_was_missing,
     personal_rule_message,
     refused_too_late,
+    rule_of_first_click,
 )
 from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,
@@ -97,7 +98,6 @@ from reststroke.rights import (
     rule_tools,
 )
 from reststroke.rules.personal import (
-    personal_rule_on,
     personal_rules_of,
     remove_personal_rule,
 )
@@ -299,13 +299,7 @@ def _decide(
                 reason,
                 posted,
             ):
-                # The browser drops the answer to a first click when a second one
-                # comes, so this answer says all that the first one said.
-                rule = (
-                    personal_rule_on(request.user, call.tool)
-                    if personal and call.tool
-                    else None
-                )
+                rule = rule_of_first_click(call, request.user, personal)
                 return _open_next(request, call, outcome, rule)
             messages.error(request, click_message(refused.reason_code))
             if refused_too_late(refused, outcome):

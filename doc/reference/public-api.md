@@ -55,7 +55,7 @@ Each selector of a sheet starts with one of two scopes. Only `@font-face`, `@key
 Each class that a sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
 
 - Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumb`.
-- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-alert`, `reststroke-field-error`.
+- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-field-error`.
 - Buttons: `reststroke-button`, `reststroke-button-quiet`.
 - Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-request`, `reststroke-request-label`.
 - Blocks: `reststroke-panel` (a framed form), `reststroke-wrap` (a text that keeps its line feeds, on the admin pages of the tool review).
