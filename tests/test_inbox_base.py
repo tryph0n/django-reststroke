@@ -138,6 +138,33 @@ PAGE_NAMES = (
 )
 
 
+# A colour that a value writes out, in place of a variable.
+COLOUR = r"(?i)#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color)\("
+# The properties that take a colour.
+COLOURED = (
+    r"(?:^|;)\s*(?:[\w-]*color|background|border[\w-]*|outline|fill|stroke"
+    r"|[\w-]*shadow|text-decoration)\s*:([^;]*)"
+)
+# The words of these properties that name no colour of the sheet: styles, then the
+# colour of the text and the colours of the system.
+NOT_OWN = (
+    r"none|inherit|important|solid|dashed|dotted|underline|inset"
+    r"|transparent|currentcolor|Canvas|CanvasText|GrayText|Highlight|HighlightText"
+)
+
+
+def own_colours(body):
+    """Return each colour that a rule writes out, by value or by name.
+
+    CSS has 148 names of colours, so a word counts as one when it is not in the
+    shorter list of the other words.
+    """
+    values = " ".join(re.findall(COLOURED, body))
+    words = re.findall(r"(?<![\w#.-])[A-Za-z][\w-]*(?![\w(-])", values)
+    names = [word for word in words if not re.fullmatch(NOT_OWN, word)]
+    return re.findall(COLOUR, body) + names
+
+
 def rules(sheet):
     """Yield the (selectors, body) pairs of a sheet with no comment.
 
@@ -165,12 +192,15 @@ def faults(sheet):
                 found.append(selector)
             found += re.findall(r"\.(?!reststroke-)[A-Za-z_][\w-]*", selector)
         found += re.findall(r"(?:^|;)\s*(--(?!reststroke-)[\w-]+)\s*:", body)
-        if all(s.startswith(".reststroke-admin") for s in selectors):
+        admin = [s.startswith(".reststroke-admin") for s in selectors]
+        if any(admin):
+            found += own_colours(body)
+        if all(admin):
             # A property may only take a variable of the admin.
             own = re.sub(
                 r"--reststroke-[\w-]+:\s*var\(--(?!reststroke-)[\w-]+\)", "", body
             )
-            found += re.findall(r"oklch\(|#[0-9a-f]{3}|rgb|--reststroke-[\w-]+", own)
+            found += re.findall(r"--reststroke-[\w-]+", own)
     return found
 
 
@@ -193,7 +223,9 @@ def test_each_sheet_keeps_its_names_and_scopes(sheet):
         (".reststroke-inbox h1 { view-transition-name: sheet; }", "sheet"),
         ("::view-transition-old(root) { animation: none; }", "root"),
         (".reststroke-admin h1 { --reststroke-ink: #333333; }", "--reststroke-ink"),
-        (".reststroke-admin h1 { color: #333333; }", "#333"),
+        (".reststroke-admin h1 { color: #333333; }", "#333333"),
+        (".reststroke-inbox p, .reststroke-admin p { color: #ABCDEF; }", "#ABCDEF"),
+        (".reststroke-admin h1 { border: 1px solid white; }", "white"),
     ],
     ids=[
         "element",
@@ -208,6 +240,8 @@ def test_each_sheet_keeps_its_names_and_scopes(sheet):
         "view transition of the whole page",
         "admin property with its own colour",
         "admin rule with its own colour",
+        "rule of the inbox and the admin with its own colour",
+        "admin rule with a colour by its name",
     ],
 )
 def test_the_check_of_the_sheets_finds_a_missing_scope_or_prefix(css, fault):
