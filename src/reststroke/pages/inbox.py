@@ -91,11 +91,11 @@ from reststroke.rights import (
     OWN_CALL_RESERVED,
     can_decide_any,
     decision_refusal,
+    decision_refusals,
     may_stop_agent,
     persons_with_choices_for,
     rule_tools,
 )
-from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.rules.personal import (
     offers_personal_rule,
     personal_rule_on,
@@ -545,18 +545,14 @@ class ListedCall:
 def decidable_calls(user: AbstractUser) -> list[Call]:
     """Return the pending calls that the user may decide, oldest first.
 
-    ``decision_refusal()`` is the check of the decision page, so the list never
-    holds a call that the page would refuse. Its answer depends on the call only
-    through its tool, its sensitivity level now (``requirements_now()``), whether
-    the user is its requester, and its class of rights: it is asked once for each
-    such combination, not once for each call, so the number of queries does not
-    grow with the number of calls. The rules in force of the tools of all the
-    calls are read in one query.
+    ``decision_refusals()`` is the check of the decision page, so the list never
+    holds a call that the page would refuse, and it answers for all the calls at
+    once: the number of queries grows neither with the calls nor with their tools
+    and levels.
 
     A call that waits for more acceptances after the user's own is left out,
     because the user cannot accept it again; its decision page still opens, for
-    the refusal. That answer depends on the call, so it is not in the cache
-    above: ``approved_by()`` reads it for all the calls in one query.
+    the refusal. ``approved_by()`` reads that for all the calls in one query.
 
     Args:
         user: The logged-in person.
@@ -566,17 +562,8 @@ def decidable_calls(user: AbstractUser) -> list[Call]:
             "tool", "agent", "requester", "kind"
         )
     )
-    rules_of_tools = rules_in_force({call.tool_id for call in calls})
-    answers: dict[tuple[int | None, int, bool, str], bool] = {}
-    decidable = []
-    for call in calls:
-        rules = rules_of_tools[call.tool_id]
-        level = requirements_now(call, rules).level
-        key = (call.tool_id, level, call.requester_id == user.pk, call.rights_class)
-        if key not in answers:
-            answers[key] = decision_refusal(user, call, rules) is None
-        if answers[key]:
-            decidable.append(call)
+    refusals = decision_refusals(user, calls)
+    decidable = [call for call in calls if refusals[call.pk] is None]
     approved = approved_by(user, decidable)
     return [call for call in decidable if call.pk not in approved]
 
