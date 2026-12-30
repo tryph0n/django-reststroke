@@ -419,7 +419,8 @@ def test_a_person_takes_over_the_unchecked_reminder_and_accepts_the_second_one(
             decide(
                 waiting_reminder(run, "F-2026-008"),
                 "refuse",
-                reason="je m'en occupe",
+                reason="other",
+                details="je m'en occupe",
             )
             decide(waiting_reminder(run, "F-2026-007"), "accept")
             agent.result(timeout=30)
