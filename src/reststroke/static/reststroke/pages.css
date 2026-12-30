@@ -1432,6 +1432,15 @@
   overflow-wrap: anywhere;
 }
 
+/* The keyboard brings the field to the bottom of the window, so the reasons, or the notice
+   that takes their place, would be out of it. This keeps their room free under the field;
+   a low window keeps half of its height for the field. The browser reads it on the root
+   element only. */
+html:has(.reststroke-inbox .reststroke-why[open]),
+html:has(.reststroke-admin .reststroke-reasons) {
+  scroll-padding-bottom: min(16rem, 50vh);
+}
+
 /* What the person chose, when the page comes back: the button that they pressed. */
 .reststroke-inbox .reststroke-pick > .reststroke-chosen:not(:hover, :disabled),
 .reststroke-admin .reststroke-pick > .reststroke-chosen:not(:hover, :disabled) {

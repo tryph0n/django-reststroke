@@ -186,6 +186,9 @@ def faults(sheet):
         if not name.startswith("reststroke-")
     ]
     for selectors, body in rules(sheet):
+        # The browser reads the scroll padding on the root element only: a rule on it
+        # names the page that it is for.
+        selectors = [s.removeprefix("html:has(") for s in selectors]
         for selector in selectors:
             scoped = re.match(r"\.reststroke-(inbox|admin)(?![\w-])", selector)
             if not scoped and not UNSCOPED.fullmatch(selector):
@@ -213,6 +216,7 @@ def test_each_sheet_keeps_its_names_and_scopes(sheet):
     ("css", "fault"),
     [
         ("h1 { margin: 0; }", "h1"),
+        ("html:has(main) { margin: 0; }", "main)"),
         (".reststroke-inbox h1, button { margin: 0; }", "button"),
         ("@media print { a { color: red; } }", "a"),
         (".reststroke-inboxes h1 { margin: 0; }", ".reststroke-inboxes h1"),
@@ -229,6 +233,7 @@ def test_each_sheet_keeps_its_names_and_scopes(sheet):
     ],
     ids=[
         "element",
+        "root element for another page",
         "second selector of a list",
         "selector in an at-rule",
         "longer class than the scope",
