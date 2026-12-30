@@ -166,6 +166,21 @@ class ApprovalState(NamedTuple):
     source: str
 
 
+class ArgumentRow(NamedTuple):
+    """One argument of a call, as the page shows it.
+
+    Attributes:
+        key: The name of the argument, hidden characters shown.
+        text: The value of the argument, as ``argument_rows`` shows it.
+        is_main: True for the main argument of the tool, decided on the raw
+            name, so that two names that look alike are never both marked.
+    """
+
+    key: str
+    text: str
+    is_main: bool
+
+
 @dataclass(frozen=True)
 class DecisionView:
     """The content of the decision view of one call.
@@ -192,8 +207,9 @@ class DecisionView:
         call_name: The server and the tool of the call, as ``server/tool``.
         agent_rows: The label and the text of each field that the agent wrote
             (the justification and the evidence), apart from ``rows``.
-        argument_rows: The key and the text of each top-level argument, in
-            sorted order of the keys (see ``argument_rows``).
+        argument_rows: The key, the text and the mark of the main argument of
+            each top-level argument, the main argument first, then the keys in
+            sorted order (see ``argument_rows``).
         arguments: The arguments of the call as indented JSON.
         earlier_calls: The calls of the same session that arrived before this
             call, oldest first, at most ``EARLIER_CALLS_SHOWN`` of them (the
@@ -250,7 +266,7 @@ class DecisionView:
     requester_message: str
     call_name: str
     agent_rows: list[tuple[str, str]]
-    argument_rows: list[tuple[str, str]]
+    argument_rows: list[ArgumentRow]
     arguments: str
     earlier_calls: list[EarlierCall]
     more_earlier_calls: bool
@@ -346,12 +362,11 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     ]
 
 
-def argument_rows(
-    arguments: dict | None, main_argument: str = ""
-) -> list[tuple[str, str]]:
+def argument_rows(arguments: dict | None, main_argument: str = "") -> list[ArgumentRow]:
     """Return the key and the text of each top-level argument, keys sorted.
 
-    The main argument comes first when the call has it.
+    The main argument comes first when the call has it, and only that row is
+    marked ``is_main``. With no main argument (``""``), no row is.
 
     A string shows as text (an empty string as ``""``), any other value as
     compact JSON. Each key and each value has its hidden characters shown as
@@ -362,12 +377,19 @@ def argument_rows(
         main_argument: The main argument of the tool, or "".
 
     Returns:
-        One pair for each key, or an empty list for no argument.
+        One row for each key, or an empty list for no argument.
     """
     if not arguments:
         return []
     keys = sorted(arguments, key=lambda key: (key != main_argument, key))
-    return [(_shown(key), _argument_text(arguments[key])) for key in keys]
+    return [
+        ArgumentRow(
+            _shown(key),
+            _argument_text(arguments[key]),
+            bool(main_argument) and key == main_argument,
+        )
+        for key in keys
+    ]
 
 
 def _argument_text(value: object) -> str:

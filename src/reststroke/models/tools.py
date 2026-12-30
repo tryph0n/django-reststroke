@@ -254,12 +254,15 @@ class Tool(models.Model):
     def main_argument_in_force(self) -> str:
         """Return the main argument when the declaration holds it, else "".
 
-        Every page reads the main argument here, so that a declaration that
-        dropped it leaves no page failing, and no page shows a name that the
-        tool no longer declares.
+        The pages of the calls read the main argument here, so that a
+        declaration that dropped it leaves no page failing and no row marked.
+        The admin page of the tool reads the stored name, and says that it is
+        no longer declared.
         """
         declared = self.arguments if isinstance(self.arguments, dict) else {}
-        return self.main_argument if self.main_argument in declared else ""
+        if not self.main_argument or self.main_argument not in declared:
+            return ""
+        return self.main_argument
 
     def clean(self) -> None:
         """Refuse a broken declaration of the arguments, with what breaks it."""

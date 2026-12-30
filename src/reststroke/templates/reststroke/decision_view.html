@@ -30,7 +30,7 @@
   <li>
     <h2>{% translate "Compare the request and the call" %}</h2>
     {% if not decision_view.tool_removed %}
-    <p><strong>{{ decision_view.call_name }}</strong>:
+    <p><strong>{{ decision_view.call_name }}</strong>
       {% if decision_view.tool_what_it_does %}<span class="reststroke-tag">{% translate "Written by an administrator" %}</span> {{ decision_view.tool_what_it_does }}
       {% else %}{% translate "Nobody described what this tool does: an administrator can." %}{% endif %}</p>
     {% endif %}
@@ -57,8 +57,8 @@
         {% if decision_view.argument_rows %}
         <table class="reststroke-decision reststroke-arguments">
           <tbody>
-            {% for key, text in decision_view.argument_rows %}
-            <tr><th>{{ key }}{% if key == decision_view.main_argument %} <span class="reststroke-tag">{% translate "Main argument" %}</span>{% endif %}</th><td>{{ text|linebreaksbr }}</td></tr>
+            {% for row in decision_view.argument_rows %}
+            <tr><th>{{ row.key }}{% if row.is_main %} <span class="reststroke-tag">{% translate "Main argument" %}</span>{% endif %}</th><td>{{ row.text|linebreaksbr }}</td></tr>
             {% endfor %}
           </tbody>
         </table>

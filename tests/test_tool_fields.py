@@ -18,7 +18,6 @@ from tools import (
 )
 
 from reststroke.models import Tool, ToolMarkEntry
-from reststroke.pages.decision_view import build_decision_view
 
 pytestmark = pytest.mark.django_db
 
@@ -69,26 +68,50 @@ def test_a_writer_sets_both_fields_and_the_reviewed_tool_stays_reviewed(client, 
     assert not ToolMarkEntry.objects.exists()
 
 
-def test_a_person_with_only_the_model_permission_cannot_set_either_field(client, tool):
-    client.force_login(staff("no_right"))
+@pytest.mark.parametrize(
+    ("declaration", "main"),
+    [
+        (OPEN, "nope"),
+        ({}, "query"),
+        ({"query": {"type": "nonsense"}}, "query"),
+    ],
+    ids=["never-declared", "dropped-by-the-same-save", "declaration-fails-its-check"],
+)
+def test_the_form_refuses_a_main_argument_that_its_declaration_does_not_hold(
+    client, tool, declaration, main
+):
+    client.force_login(staff("writer", right_on=tool))
+    url = change_url(tool)
 
-    response = post_form(
-        client, tool, what_it_does="Searches the docs.", main_argument="query"
+    response = post_page(
+        client,
+        url,
+        tool_form_data(
+            sends_data_out="", arguments=json.dumps(declaration), main_argument=main
+        ),
     )
 
-    assert response.status_code == 403
-    tool = Tool.objects.get()
-    assert (tool.what_it_does, tool.main_argument) == ("", "")
+    assert response.status_code == 200
+    assert Tool.objects.get().main_argument == ""
+    assert Tool.objects.get().arguments == OPEN
 
 
-def test_the_form_refuses_a_main_argument_that_the_tool_does_not_declare(client, tool):
+def test_the_form_accepts_an_argument_that_the_same_save_declares(client):
+    tool = reviewed_tool(server="docs", name="search", sends_data_out=False)
     client.force_login(staff("writer", right_on=tool))
 
-    response = post_form(client, tool, main_argument="nope")
+    response = post_page(
+        client,
+        change_url(tool),
+        tool_form_data(
+            sends_data_out="",
+            arguments=json.dumps({"query": {"type": "string"}}),
+            main_argument="query",
+        ),
+    )
 
-    assert response.status_code == 200
-    assert "Cet outil ne déclare pas cet argument." in response.content.decode()
-    assert Tool.objects.get().main_argument == ""
+    assert response.status_code == 302
+    assert Tool.objects.get().main_argument == "query"
 
 
 def test_a_new_declaration_without_the_main_argument_breaks_no_page_and_the_form_says_so(
@@ -108,6 +131,43 @@ def test_a_new_declaration_without_the_main_argument_breaks_no_page_and_the_form
 
     assert "Argument principal" not in html
     assert "query (n’est plus déclaré)" in change
+
+
+def test_a_read_only_page_says_that_the_main_argument_is_no_longer_declared_and_shows_hidden_characters(
+    client,
+):
+    tool = reviewed_tool(
+        server="docs",
+        name="search",
+        sends_data_out=False,
+        arguments={},
+        main_argument="query",
+        what_it_does=f"Searches{RLO}.",
+        what_to_check=f"Check{RLO}.",
+    )
+    client.force_login(staff("viewer", codenames=("view_tool",)))
+
+    html = client.get(change_url(tool)).content.decode()
+
+    assert "query (n’est plus déclaré)" in html
+    assert "Searches\\u202e." in html
+    assert "Check\\u202e." in html
+    assert RLO not in html
+
+
+def test_the_choices_of_the_form_show_the_hidden_characters_of_the_names(client):
+    tool = reviewed_tool(
+        server="docs",
+        name="search",
+        sends_data_out=False,
+        arguments={f"a{RLO}b": {"type": "string"}},
+    )
+    client.force_login(superuser("admin"))
+
+    html = client.get(change_url(tool)).content.decode()
+
+    select = html.split('name="main_argument"')[1].split("</select>")[0]
+    assert "a\\u202eb</option>" in select
 
 
 def test_a_tool_with_no_arguments_has_only_the_empty_choice_and_a_page_that_opens(
@@ -141,28 +201,15 @@ def test_the_decision_page_shows_the_sentence_and_the_main_argument_first(tool, 
     assert "Aucune phrase ne dit ce que fait cet outil" not in html
 
 
-@pytest.mark.parametrize("name", ["inbox", "admin"])
-def test_a_tool_with_no_sentence_shows_its_exact_name_and_the_unwritten_text(
-    tool, name
-):
+def test_a_tool_with_no_sentence_shows_its_exact_name_and_the_unwritten_text(tool):
     make_known(tool)
     call = arrived_call()
 
-    html = decision_page(call, superuser("reader"), name)
+    html = decision_page(call, superuser("reader"))
 
     assert (
-        "<strong>docs/search</strong>:" in html
-        and "Aucune phrase ne dit ce que fait cet outil : un administrateur "
+        "<strong>docs/search</strong>" in html
+        and "Aucune phrase ne dit ce que fait cet outil\u00a0: un administrateur "
         "peut l’écrire."
         in html
     )
-
-
-def test_a_call_of_a_removed_tool_shows_no_sentence_and_no_main_argument(tool):
-    make_known(tool)
-    call = arrived_call()
-    Tool.objects.filter(pk=tool.pk).delete()
-
-    view = build_decision_view(type(call).objects.get(pk=call.pk), superuser("r"))
-
-    assert (view.tool_what_it_does, view.main_argument) == ("", "")

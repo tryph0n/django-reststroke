@@ -80,36 +80,59 @@ class KindOfWorkAdmin(_NamesHoldersAdmin):
     search_fields = ("name",)
 
 
+def _declared_names(declaration: object) -> list[str]:
+    """Return the sorted argument names of a declaration, or [] when it is no mapping."""
+    return sorted(declaration) if isinstance(declaration, dict) else []
+
+
 class _ToolForm(ModelForm):
     """The form of a tool: the main argument is a choice among the declared ones.
 
-    The choices come from the declaration that the tool stores, so a name that
-    the tool does not declare is refused. A name that a new declaration
-    dropped stays offered, marked as no longer declared, so that the change is
-    seen and a save of another field does not clear it.
+    The list offers the arguments of the declaration that the tool stores, and
+    the save checks the name against the declaration that the same form sends,
+    so a person can add an argument and choose it in one save, and no save
+    stores a name that its own declaration does not hold. The stored name
+    stays accepted when it is unchanged, so that a new declaration can drop
+    it. The list then keeps it, marked as no longer declared, so that the
+    change is seen and a save of another field does not clear it.
     """
 
-    main_argument = forms.ChoiceField(
+    main_argument = forms.CharField(
         label=Tool._meta.get_field("main_argument").verbose_name,
         help_text=Tool._meta.get_field("main_argument").help_text,
         required=False,
-        error_messages={
-            "invalid_choice": _("This tool does not declare this argument.")
-        },
+        widget=forms.Select,
     )
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        declared = self.instance.arguments
-        names = sorted(declared) if isinstance(declared, dict) else []
-        choices = [("", _("No main argument")), *((name, name) for name in names)]
+        names = _declared_names(self.instance.arguments)
+        choices = [("", _("No main argument"))]
+        choices += [(name, show_hidden(name)) for name in names]
         stored = self.instance.main_argument
         if stored and stored not in names:
-            choices.append(
-                (stored, _("%(name)s (no longer declared)") % {"name": stored})
+            label = _("%(name)s (no longer declared)") % {"name": show_hidden(stored)}
+            choices.append((stored, label))
+        self.fields["main_argument"].widget.choices = choices
+
+    def clean_main_argument(self) -> str:
+        """Refuse a name that the declaration of this save does not hold.
+
+        The name that the tool already stores stays accepted. When the
+        declaration failed its own check, the form is invalid already, and the
+        name is checked against the stored declaration.
+        """
+        name = self.cleaned_data["main_argument"]
+        declaration = self.cleaned_data.get("arguments", self.instance.arguments)
+        if (
+            name
+            and name != self.instance.main_argument
+            and name not in _declared_names(declaration)
+        ):
+            raise ValidationError(
+                _("This tool does not declare this argument."), code="invalid_choice"
             )
-        self.fields["main_argument"].choices = choices
-        self.fields["main_argument"].initial = stored
+        return name
 
 
 class _RaiseOnlyToolForm(_ToolForm):
@@ -175,6 +198,8 @@ class ToolAdmin(FreshPageAdmin):
         "server",
         "name",
         "kind",
+        "what_it_does",
+        "what_to_check",
     )
 
     actions = None
@@ -210,6 +235,19 @@ class ToolAdmin(FreshPageAdmin):
     def kind_of_work(self, obj: Tool) -> str | None:
         """Show the kind of the tool in visible form, or "No kind"."""
         return None if obj.kind is None else shown_label(obj.kind)
+
+    @admin.display(description=Tool._meta.get_field("main_argument").verbose_name)
+    def safe_main_argument(self, obj: Tool) -> str:
+        """Show the main argument as read-only text, and say when it is not declared.
+
+        ``ShownNames`` takes this display for the field when the page is read-only.
+        """
+        if not obj.main_argument:
+            return str(self.get_empty_value_display())
+        text = show_hidden(obj.main_argument)
+        if not obj.main_argument_in_force:
+            return _("%(name)s (no longer declared)") % {"name": text}
+        return text
 
     @admin.display(description=_("to review"), boolean=True)
     def to_review(self, obj: Tool) -> bool:
