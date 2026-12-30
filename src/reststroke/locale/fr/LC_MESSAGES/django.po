@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 15:40+0000\n"
+"POT-Creation-Date: 2026-12-30 15:54+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2106,6 +2106,13 @@ msgstr "Arrêter l’agent %(agent)s"
 
 msgid "The call"
 msgstr "L’appel"
+
+msgid ""
+"The agent names the session. It may have sent other calls under another "
+"reference."
+msgstr ""
+"L’agent nomme la session. Il a pu envoyer d’autres appels sous une autre "
+"référence."
 
 #, python-format
 msgid "Session named by the agent: %(n)s other call"

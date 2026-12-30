@@ -28,6 +28,7 @@
         {% for moment, reason in decision_view.earlier_refusals %}<dt>{{ moment }}</dt><dd>{{ reason|linebreaksbr }}</dd>{% endfor %}
       </dl></section>
       {% endif %}
+      <p class="reststroke-by">{% translate "The agent names the session. It may have sent other calls under another reference." %}</p>
     </div>
   </details>
 </div>

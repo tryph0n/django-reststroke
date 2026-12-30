@@ -187,3 +187,9 @@ def test_a_call_with_no_reason_and_no_quoted_text_has_no_label_for_them(decider)
 
     assert "La raison que donne l’agent" not in page
     assert "reststroke-why-text" not in page
+
+
+def test_the_details_say_that_the_agent_names_the_session(decider):
+    page = page_of(decider, {"query": "q"})
+
+    assert "Il a pu envoyer d’autres appels sous une autre référence." in page
