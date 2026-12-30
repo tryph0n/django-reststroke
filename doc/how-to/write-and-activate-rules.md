@@ -1,11 +1,11 @@
 # Write and activate rules
 
-A {term}`rule` accepts, refuses or leaves to a person the calls to one tool. You write its text in the admin, and a second person activates it before it decides a call.
+A {term}`rule` accepts, refuses or leaves to a person the calls to one tool. You write its text in the admin, and another person activates it before it decides a call.
 
 ## Before you start
 
 - A tool with its rights: [Add a tool](add-a-tool.md), steps 1 to 6.
-- For you and for the second person: the model permissions on rules, and a {py:class}`~reststroke.models.RuleRight` on the tool ([Give the rights](add-a-tool.md#6-give-the-rights)). A superuser needs neither.
+- For you and for the other person: the model permissions on rules, and a {py:class}`~reststroke.models.RuleRight` on the tool ([Give the rights](add-a-tool.md#6-give-the-rights)). A superuser needs neither.
 - What a rule compares and what the admin refuses: [Rules](../reference/rules.md).
 
 ## 1. Write the text of the rule
@@ -34,7 +34,7 @@ The waiting text ({py:class}`~reststroke.models.WaitingRuleText`) has these fiel
 | "upper bound" | A number | "Is at most the upper bound", "Is between the two bounds" |
 | {term}`"daily budget" <daily budget>` | A number of calls, or empty for no limit | "Accept" |
 | "start date", "end date" | A day, or empty | Each rule |
-| "mode" | "Active", by default, or "Observation" ({term}`rule in observation`) | Each rule |
+| "mode" | "Active", by default, or "On trial" ({term}`rule on trial`) | Each rule |
 | {term}`"kind of work" <kind of work>` | A kind, or empty for the kind of the tool | Each rule |
 | {term}`"sensitivity level" <sensitivity level>` | A whole number from 0, 0 by default | "Ask a person" |
 | {term}`"approvals needed" <approvals needed>` | A whole number from 1, 1 by default | "Ask a person", for a number above 1 |
@@ -51,10 +51,10 @@ The inbox shows {term}`proposed rules <proposed rule>`, from the decisions that 
 2. Read the proposal: its effect, its argument, its calls and, for "accept", its warning.
 3. Press "Write this rule" under the proposal.
 
-The button writes a rule for every requester, with you as the author of its waiting text. The text has the effect, the argument name and the text of the proposal, the comparison "Is exactly the value" and the mode "Observation".
+The button writes a rule for every requester, with you as the author of its waiting text. The text has the effect, the argument name and the text of the proposal, the comparison "Is exactly the value" and the mode "On trial".
 
 :::{note}
-The activation keeps the mode "Observation", so the rule still decides no call. To make it decide, set its mode to "Active" on its change page, and have that text activated (step 3).
+The activation keeps the mode "On trial", so the rule still decides no call. To make it decide, set its mode to "Active" on its change page, and have that text activated (step 3).
 :::
 
 ### What a proposal holds
@@ -69,7 +69,7 @@ An "accept" proposal warns that the rule would accept every value of the other a
 - A call does not count when its sensitivity level is now above 0, or when it arrived before the last review of the tool. It does not count either when a person accepted values that it no longer has. A person's decision on such a call still blocks the proposal of the other effect.
 - A call that needs more than one approval counts for a "refuse" proposal only.
 - The argument name and its text are plain texts of 1 to 255 characters.
-- No proposal shows for a {term}`tool to review`, and no "accept" proposal for a tool marked "sends data out". No proposal shows that a rule for every requester already holds, waiting or in force.
+- No proposal shows for a {term}`tool to review`, and no "accept" proposal for a tool marked "may send data out". No proposal shows that a rule for every requester already holds, waiting or in force.
 :::
 
 ### Who sees the proposals
@@ -83,23 +83,23 @@ What the page shows depends on your rights on the tool:
 | These two rights, with a right to decide below the highest sensitivity level of the calls that persons decided on the tool | One sentence and no proposal: a missing proposal would tell something about a call that you may not see. A superuser is never below |
 | One of the two rights only, or none | The answer of a page that does not exist (404) |
 
-A press reads your rights and the proposals again before it writes. When the proposal no longer holds, the page says "This proposal no longer holds, so no rule is written." Examples: a decision of the other outcome, a rule that now holds the same text, or a tool now marked "sends data out".
+A press reads your rights and the proposals again before it writes. When the proposal no longer holds, the page says "This proposal no longer holds, so no rule is written." Examples: a decision of the other outcome, a rule that now holds the same text, or a tool now marked "may send data out".
 
 ## 3. Activate the waiting text
 
-The second person activates the text:
+The other person activates the text:
 
 1. In the admin, open the change page of the rule.
 2. In the field "activation", follow the link "Activate the waiting text".
 3. Read the notices, then the table "In force" and "Waiting". Each line whose waiting value differs from the value in force ends with the words "This line changes."; all the lines stay, because you activate the whole text. A rule with no text in force marks no line.
 4. Press "Activate".
 
-The page says "The text is activated." and gives the state of the rule after the activation ("Active", "In observation", "Not yet in force" or "Ended"): the activation keeps the mode and the dates of the text. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
+The page says "The text is activated." and gives the state of the rule after the activation ("Active", "On trial", "Not yet in force" or "Ended"): the activation keeps the mode and the dates of the text. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
 
 These rules hold at the activation:
 
 - The author of the text cannot activate it. A superuser may activate a text that they wrote, and the record marks it "activated by a superuser alone".
-- The second person needs the change permission on rules and the right to write rules on the tool.
+- The other person needs the change permission on rules and the right to write rules on the tool.
 - If the waiting text changed after the page loaded, the press activates nothing: "The waiting text changed. Read it again before you activate it."
 - A weaker text needs a superuser. The page names its weaker fields and shows the button to a superuser only (`weaker_fields()` in `rules/weakening.py`).
 
@@ -135,12 +135,12 @@ On the page "Rules", the column "state" gives the state of each rule today:
 | --- | --- |
 | "Waits for activation" | Has no text in force, and decides no call |
 | "Active" | Decides calls today |
-| "In observation" | Decides no call; the audit records what it would have done ([Reason codes](../reference/reason-codes.md#a-rule-decides-or-observes-a-call)) |
+| "On trial" | Decides no call; the audit records what it would have done ([Reason codes](../reference/reason-codes.md#a-rule-decides-or-observes-a-call)) |
 | "Not yet in force" | Decides no call before its start date |
 | "Ended" | Decides no call after its end date |
 | "{state}, a change waits" | Has a text in force in one of the four states above, and a waiting text |
 
-The date states come before observation: a rule in observation after its end date shows "Ended". The day is the day of the time zone of the project, the day that decides the calls.
+The date states come before the trial: a rule on trial after its end date shows "Ended". The day is the day of the time zone of the project, the day that decides the calls.
 
 ## Remove a rule
 

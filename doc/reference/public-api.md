@@ -87,7 +87,7 @@ A host that writes an admin page for the agents or the tools builds on these nam
 | --- | --- | --- |
 | {py:class}`~reststroke.admin.OneListChangeAdmin` | `reststroke.admin` | The base of an admin page that saves its many-to-many fields as one change of the agent lists. |
 | {py:func}`~reststroke.agent_lists.one_change` | `reststroke.agent_lists` | A `with` block that refuses the {term}`open calls <open call>` once, at its end, for a change that writes several list entries. |
-| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"sends data out"`, the declaration and the {term}`kind of work`. |
+| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"may send data out"`, the declaration and the {term}`kind of work`. |
 
 [Set the requesters of the agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent) gives the use of the first two.
 
@@ -125,7 +125,7 @@ The recipe of [Bind the whole admin](../how-to/person-sign-in-ways.md#6-optional
 A page of the host that reviews a tool or activates a rule calls these functions.
 
 - {py:func}`~reststroke.tools.reviews.review_tool` (`reststroke.tools.reviews`): the review of a tool to review, which marks reviewed the definition that the person saw. A refusal raises `ReviewRefused` (same module), whose `reason_code` holds the code.
-- {py:func}`~reststroke.rules.activations.activate_rule` (`reststroke.rules.activations`): `activate_rule(rule, user, fingerprint)`, the {term}`two-person activation` of a rule, which makes its {term}`waiting text` the {term}`text in force`. A refusal raises `ActivationRefused` (same module), whose `reason_code` holds the code.
+- {py:func}`~reststroke.rules.activations.activate_rule` (`reststroke.rules.activations`): `activate_rule(rule, user, fingerprint)`, the {term}`activation by another person` of a rule, which makes its {term}`waiting text` the {term}`text in force`. A refusal raises `ActivationRefused` (same module), whose `reason_code` holds the code.
 
 To write the page that activates a rule, follow these steps.
 
@@ -191,7 +191,7 @@ Each line is at the level WARNING, unless the table gives another level.
 | --- | --- |
 | `reststroke.arrivals` | An arrival refused because no agent has the key of the call. |
 | `reststroke.definitions` | A {term}`tool report` refused, whose tools then wait for a review. |
-| `reststroke.rights` | A {term}`target` function of the host that raised, and a target version that cannot be compared. |
+| `reststroke.rights` | A {term}`target record` function of the host that raised, and a target version that cannot be compared. |
 | `reststroke.sign_in_ways` | A check of the host for the {term}`sign-in ways <sign-in way>` that raised or did not import. |
 | `reststroke.transitions` | Each change of the status of a call, at the level INFO ([The line of each transition](#the-line-of-each-transition)). |
 | `reststroke.views` | An arrival with no {term}`agent key`, and a refused check of an agent key. |
@@ -220,7 +220,7 @@ call <id>: <old status> -> <new status>, reason=<code> actor=<user id> rule=<rul
 - The line holds identifiers and codes only: never the arguments, the message of the requester or the text of the agent.
 - Its record also gives the fields of `call_transition` ([Log record fields](#log-record-fields)).
 - The line is written when the change is stored, so a change that is cancelled writes no line.
-- An {term}`audit entry` that does not change the status (a fact, an outcome, a refused decision, an observation) writes none.
+- An {term}`audit entry` that does not change the status (a fact, an outcome, a refused decision, a rule on trial) writes none.
 
 ## Log record fields
 

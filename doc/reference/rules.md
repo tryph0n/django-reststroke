@@ -62,7 +62,7 @@ The rule admin refuses a text that breaks one of these constraints, with a messa
 | Does not match | The box with a comparison other than "ends with" |
 | Argument name | None with "ends with" or with a comparison with bounds |
 | Lower bound, upper bound | A bound that the comparison does not use, a missing bound that it uses, and a lower bound above the upper bound |
-| Effect | "Accept" with "ends with", "at most" or "at least", and "accept" on a tool marked {term}`"sends data out"` |
+| Effect | "Accept" with "ends with", "at most" or "at least", and "accept" on a tool marked {term}`"may send data out"` |
 | Sensitivity level | A level above 0 on a rule that is not "ask" |
 | Approvals needed | 0, and a number above 1 on a rule that is not "ask" |
 | {term}`Daily budget <daily budget>` | A budget on a rule that is not "accept" |
@@ -78,7 +78,7 @@ A person makes a personal rule with the box "Do not ask me again for this tool",
 |---|---|
 | Person covered | Set once, when the rule is made. The rule decides the calls of that {term}`requester` only; the calls of everyone else ignore it |
 | Text | The effect "accept", no argument, no {term}`daily budget` and no level; the rule admin refuses a text that changes them |
-| Author | The person. A second person activates it, as any rule text; until then, the calls of the person wait |
+| Author | The person. Another person activates it, as any rule text; until then, the calls of the person wait |
 | Calls that it leaves waiting | The same calls as any "accept" rule ([Rules and requester rights](../explanation/how-it-works.md#rules-and-requester-rights)) |
 | When the box is offered | In the cases of [When the box is offered](#when-the-box-is-offered) |
 | A second request | It makes no second rule: it gives back the rule of that person and tool with that text, waiting or in force |
@@ -92,8 +92,8 @@ The box shows only when all of these hold:
 - the person is the requester of the call: it is their {term}`own call`;
 - the call is within their rights: it did not arrive above them;
 - the tool does not reserve the decision of own calls to a right that they lack ({py:class}`~reststroke.models.OwnCallRight`, see [Give the rights](../how-to/add-a-tool.md#6-give-the-rights));
-- the tool is not marked {term}`"sends data out"`;
+- the tool is not marked {term}`"may send data out"`;
 - the call needs one approval, from its tool and from its rules;
-- no "refuse" rule, no rule that fails and no "ask" rule decides this call today, because they win over "accept": the later calls of the person would wait, or be refused, all the same. An "ask" rule with a condition hides the box only on the calls that it matches. A rule in observation or outside its dates decides nothing and does not count. The box stays on a call that waits only for the daily budget of an "accept" rule, for the review of its tool or for the right of its agent, because those clear.
+- no "refuse" rule, no rule that fails and no "ask" rule decides this call today, because they win over "accept": the later calls of the person would wait, or be refused, all the same. An "ask" rule with a condition hides the box only on the calls that it matches. A rule on trial or outside its dates decides nothing and does not count. The box stays on a call that waits only for the daily budget of an "accept" rule, for the review of its tool or for the right of its agent, because those clear.
 
-After the accept, a second message says that the rule waits for a second person to activate it. A person whose personal rule on the tool already waits gets it too. When that rule already has a text in force, the box changes nothing, and the message gives the state of the rule as the tab "My rules" shows it.
+After the accept, a second message says that the rule waits for another person to activate it. A person whose personal rule on the tool already waits gets it too. When that rule already has a text in force, the box changes nothing, and the message gives the state of the rule as the tab "My rules" shows it.

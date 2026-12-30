@@ -23,7 +23,7 @@ The rows must stay readable and provable after the tool, the rule or the user ch
 
 ### The agents, tools and kinds of work are rows that a person writes
 
-The host or an administrator writes `Agent`, `Tool` and `KindOfWork`. A tool is one row for each server and name pair. No route of the gate writes the declaration of the arguments, the mark {term}`"sends data out"`, the {term}`kind <kind of work>` or the texts "what to check".
+The host or an administrator writes `Agent`, `Tool` and `KindOfWork`. A tool is one row for each server and name pair. No route of the gate writes the declaration of the arguments, the mark {term}`"sends data out" <"may send data out">`, the {term}`kind <kind of work>` or the texts "what to check".
 
 The arrival writes the call and its {term}`session`, one for each agent and reference.
 
@@ -166,7 +166,7 @@ Why:
 | --- | --- |
 | The `LogEntry` of Django for the records | Its user key cascades, so a delete of the user removes the proof. |
 | The row number as the identifier that a tool keeps | A restore gives the row numbers again, so a tool would drop a new call. |
-| The values of the {term}`targets <target>` in `Call.target_versions` | They can name a person, and this copy would stay after `empty_content`. |
+| The values of the {term}`targets <target record>` in `Call.target_versions` | They can name a person, and this copy would stay after `empty_content`. |
 
 ## Consequences
 

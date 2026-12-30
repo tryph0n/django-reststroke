@@ -107,7 +107,7 @@ Steps 4 to 7 always run, and the code of a later step replaces the code of an ea
 | 6 | Check the agent, under a shared lock of its row. | `agent_disabled`, else `agent_key_changed`, else `agent_key_ended` |
 | 7 | Read again whether the list of the agent names the requester. | `requester_not_allowed` |
 | 8 | Check that the requester is active. | `inactive_requester` |
-| 9 | Check that the requester can see each {term}`target`, then read the versions of [`RESTSTROKE_TARGET_VERSION`](settings.md#reststroke_target_version). | A target code of [The rights and the targets](reason-codes.md#the-rights-and-the-targets) |
+| 9 | Check that the requester can see each {term}`target record`, then read the versions of [`RESTSTROKE_TARGET_VERSION`](settings.md#reststroke_target_version). | A target code of [The rights and the target records](reason-codes.md#the-rights-and-the-target-records) |
 | 10 | Read the rights of the requester, and count the calls above the rights of the day. | `daily_limit_reached` ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](settings.md#reststroke_daily_above_rights_limit)) |
 | 11 | Lock the "accept" rules that have a {term}`daily budget`, in pk order, then evaluate the rules. | A code of [A rule decides or observes a call](reason-codes.md#a-rule-decides-or-observes-a-call) |
 | 12 | Class the call within or above the rights of the requester. | None |
@@ -121,7 +121,7 @@ Step 13 writes these records, in this order:
 - the decision of the rule, for a call that a rule accepted or refused;
 - the audit entry of the arrival, with no actor and the code of the refusal or of the rule;
 - one audit entry for each fact of steps 9 and 10, in their order;
-- one audit entry for each {term}`rule in observation` that matched or failed in step 11.
+- one audit entry for each {term}`rule on trial` that matched or failed in step 11.
 
 A call that waits sends the signal `call_waiting`, and a refused call sends `call_refused` ([Signals](public-api.md#signals)).
 
@@ -212,12 +212,12 @@ When the two fingerprints are equal, reststroke checks the rights again, in this
 | 3 | The tool still exists. | `tool_removed` |
 | 4 | The arguments still match the declaration of the tool. | `declaration_changed` |
 | 5 | The requester is active. | `inactive_requester` |
-| 6 | For a call within the rights, the requester can still make calls to the tool. | `requester_right_lost` |
+| 6 | For a call within the rights, the requester may still use the tool. | `requester_right_lost` |
 | 7 | For a call that persons accepted, each one can still decide it, in the order of their decisions. | `no_right_to_decide`, `own_call_above_rights` or `own_call_reserved` |
 | 8 | For a call that a rule accepted, the tool is not a {term}`tool to review`. | `tool_to_review` |
 | 9 | When the {term}`number of approvals` of the call is above 1 now, enough distinct persons accepted it. | `several_approvals` |
-| 10 | The requester can still see each target. | A target code of [The rights and the targets](reason-codes.md#the-rights-and-the-targets) |
-| 11 | No target changed since the arrival ([`RESTSTROKE_TARGET_VERSION`](settings.md#reststroke_target_version)). | `target_changed` |
+| 10 | The requester can still see each target record. | A target code of [The rights and the target records](reason-codes.md#the-rights-and-the-target-records) |
+| 11 | No target record changed since the arrival ([`RESTSTROKE_TARGET_VERSION`](settings.md#reststroke_target_version)). | `target_changed` |
 
 When all the checks hold, the call becomes forwarded, with one audit entry, then one entry for each fact of the checks. The gate gets "yes", with the requester and the stable identifier.
 
@@ -228,7 +228,7 @@ Each check reads the database at this moment, with no cache. Some rows need more
 - Row 7: the right of each person must cover the {term}`sensitivity level <sensitivity level of the call>` of the call now, the larger of the stored level and the level of the rules in force. A call that a rule accepted has no person to check.
 - Rows 8 and 9: the call is refused and does not wait again. A call that waits again gets a deadline that the fingerprint covers, so a person could refuse it but not accept it.
 - Row 9: the number is the largest of the stored number, the number of the tool now, and the number of the rules in force for the stored arguments.
-- Row 11: an error of the function of the host, a value that is not a text, or a target with no stored version counts as a change. The function runs in a savepoint, so no error goes up.
+- Row 11: an error of the function of the host, a value that is not a text, or a target record with no stored version counts as a change. The function runs in a savepoint, so no error goes up.
 
 The audit entries of row 7 name their person in `AuditEntry.person`, and so do the entries `superuser_only_decision` of the forward. Their actor stays empty, because reststroke acts at the forward.
 

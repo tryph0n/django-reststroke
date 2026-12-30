@@ -21,7 +21,7 @@ Each constant is in the module of its table:
 | A person decides a call | `reststroke.calls.decisions`, except `sign_in_way_not_allowed` (`reststroke.sign_in_ways`) and `deadline_passed` (`reststroke.utils.codes`, which the gate also imports) |
 | The arguments of the call | `reststroke.utils.declaration`, except `arguments_too_deep` (`reststroke.calls.arrivals`) |
 | The agent and the requester | `reststroke.calls.arrivals`, except `above_rights` and `agent_without_right` (`reststroke.rules.evaluation`), `agent_disabled` and `agent_key_ended` (`reststroke.utils.codes`), `agent_key_changed` and `requester_left_list` (`reststroke.statuses`) |
-| The rights and the targets | `reststroke.rights` |
+| The rights and the target records | `reststroke.rights` |
 | The facts that an audit entry keeps | `reststroke.rights` |
 | The outcome of a forwarded call | `reststroke.calls.outcomes` |
 | The refusal of a review or an activation | `reststroke.tools.reviews` for `not_to_review`, `definition_unknown` and `definition_changed`, `reststroke.rules.activations` for the others |
@@ -49,15 +49,15 @@ The {term}`rules <rule>` write these codes at the {term}`arrival` of a call. The
 
 A rule that refuses a call writes `refused_by_rule` as the reason of its decision, and the audit entry keeps an empty code.
 
-The five `observed_` codes give the effect that a {term}`rule in observation` alone would have given. The call is decided as if the rule were not there. `observed_accept_waits` replaces `observed_accept` when the same "accept" rule, active, would leave the call to a person for one of these causes:
+The five `observed_` codes give the effect that a {term}`rule on trial` alone would have given. The call is decided as if the rule were not there. `observed_accept_waits` replaces `observed_accept` when the same "accept" rule, active, would leave the call to a person for one of these causes:
 
 - the tool is a {term}`tool to review`;
-- the tool is marked {term}`"sends data out"`;
+- the tool is marked {term}`"may send data out"`;
 - the tool needs more than one approval;
 - the call is {term}`above the rights` of its {term}`requester`;
 - the agent has no right to the tool.
 
-The entry names no cause, and `accept_waits_because()` reads the causes for the active rules and for the rules in observation. The {term}`daily budget` is not a cause, because a rule in observation takes none.
+The entry names no cause, and `accept_waits_because()` reads the causes for the active rules and for the rules on trial. The {term}`daily budget` is not a cause, because a rule on trial takes none.
 
 ## A person decides a call
 
@@ -108,9 +108,9 @@ These codes are about the agent, its key, and the requester for whom it acts.
 | `agent_key_ended` | The key of the agent ended | The code | `AGENT_KEY_ENDED` |
 | `requester_left_list` | The requester left the list of the agent | `not_allowed`, unless the list of the agent names the requester | `REQUESTER_LEFT_LIST` |
 
-## The rights and the targets
+## The rights and the target records
 
-The checks of the rights, of the tool and of the {term}`target` give these codes, at the arrival, at a decision or at the forward.
+The checks of the rights, of the tool and of the {term}`target record` give these codes, at the arrival, at a decision or at the forward.
 
 | Code | Label | The agent gets | Constant |
 |---|---|---|---|

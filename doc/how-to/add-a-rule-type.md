@@ -10,15 +10,15 @@ A comparison is a value of {py:class}`~reststroke.models.RuleText.Comparison`, a
 
 Each type keeps these rules, and each has its reason.
 
-- **`_result` gives the answer for an absent argument and for a value that the type cannot read.** Evaluation, observation and `call_requirements()` all read it, so they agree ([The result of a rule on a call](../reference/rules.md#the-result-of-a-rule-on-a-call)).
+- **`_result` gives the answer for an absent argument and for a value that the type cannot read.** Evaluation, a rule on trial and `call_requirements()` all read it, so they agree ([The result of a rule on a call](../reference/rules.md#the-result-of-a-rule-on-a-call)).
   - An absent argument gives a match only on a rule text that gives requirements (`RuleText.gives_requirements()`). It thus holds a call for which a rule asks for more: it fails closed.
   - A value that the type cannot read gives "failure", not "no match": a guess could let a rule accept a call that it should not.
-- **Each new field goes into `RuleText`.** The activation compares the fingerprint of the waiting text that the second person saw with the one of the waiting text now (`WaitingRuleText.text_fingerprint()`). The fingerprint covers each field of `RuleText.text_field_names()`, so a new field is covered with no change. A field kept elsewhere can change after the second person checked it.
+- **Each new field goes into `RuleText`.** The activation compares the fingerprint of the waiting text that the other person saw with the one of the waiting text now (`WaitingRuleText.text_fingerprint()`). The fingerprint covers each field of `RuleText.text_field_names()`, so a new field is covered with no change. A field kept elsewhere can change after the other person checked it.
   - A field of a type that `_canonical()` in `utils/fingerprint.py` cannot hold raises `TypeError`: the fingerprint never leaves a field out. Convert such a value in `RuleText._stored_values()`, before `_canonical()`, as it does for a `DecimalField` (plain digits, with `plain_decimal()`) and a `DateField` (its ISO text). Do not change `_canonical()`: the calls and the tools use it too. Write the value so that a text just saved and the same text read from the database give one text.
   - On a rule that gives a level or a number of approvals, a change of a new field counts as weaker. It then needs a superuser, unless `weaker_fields()` in `rules/weakening.py` says otherwise ([What a new text changes](write-and-activate-rules.md#what-a-new-text-changes)).
-- **The second person sees each character of a text field.** A hidden character can make two different texts look the same. For a new free-text field, refuse it at save with `is_plain_text()` in `models/rules.py`, as `texts` does. Or add the field to `TYPED_BY_A_PERSON` in `models/rules.py`, so that `text_view()` and the admin pages show it as a visible escape.
+- **The other person sees each character of a text field.** A hidden character can make two different texts look the same. For a new free-text field, refuse it at save with `is_plain_text()` in `models/rules.py`, as `texts` does. Or add the field to `TYPED_BY_A_PERSON` in `models/rules.py`, so that `text_view()` and the admin pages show it as a visible escape.
 - **A new type reads only a top-level argument** of the call, never a nested one.
-- **Each field belongs to one comparison, and the check of the rule text refuses a field that the comparison does not use.** A field with no effect misleads the second person who reads the text at the activation.
+- **Each field belongs to one comparison, and the check of the rule text refuses a field that the comparison does not use.** A field with no effect misleads the other person who reads the text at the activation.
   - The check of "exact" returns early, so a check of your fields placed after that return misses the "exact" rules. For this reason, `_comparison_errors` runs `_bound_errors` before it.
 - **The form that the type reads is strict, because a tool may read the same text in another way.** [The reading of a number](../reference/rules.md#the-reading-of-a-number) gives the form of the example and why a leading zero fails. `_NUMBER_TEXT` in `rules/evaluation.py` holds it.
   - `Decimal()` alone also reads `" 12 "`, `"1_000"`, `"+5"`, `"5e1"`, `"NaN"` and the digits of other scripts, so it does not decide the form.
@@ -68,7 +68,7 @@ Two cases exist:
   - A tool can read a text in another way than reststroke does.
 - **"Between" can accept; "at most" and "at least" cannot.** `_number_errors` allows the effect "accept" only with "between", for the reason in [The comparisons](../reference/rules.md#the-comparisons).
 
-For a new type whose set is open, put the same refusal in the check of the rule text. Its error text gives the reason to the person who writes the rule. Other limits of an "accept" rule do not depend on the type: the mark "sends data out", the tool review and the daily budget.
+For a new type whose set is open, put the same refusal in the check of the rule text. Its error text gives the reason to the person who writes the rule. Other limits of an "accept" rule do not depend on the type: the mark "may send data out", the tool review and the daily budget.
 
 ## 4. Update the docs and the French catalog
 
