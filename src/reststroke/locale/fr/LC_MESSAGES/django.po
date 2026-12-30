@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 15:54+0000\n"
+"POT-Creation-Date: 2026-12-30 16:06+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2097,6 +2097,10 @@ msgstr ""
 "Ici, vous ne lisez que ce que l’agent rapporte. Il peut se tromper, ou avoir "
 "été trompé."
 
+#, python-format
+msgid "If the call is not accepted before %(date)s, it expires."
+msgstr "Si l’appel n’est pas accepté avant le %(date)s, il expire."
+
 msgid "Still in doubt? Refuse: the agent can send a corrected call."
 msgstr "Un doute ? Refusez : l’agent peut envoyer un appel corrigé."
 
@@ -2151,12 +2155,6 @@ msgstr "Rappel de la demande, non vérifiée"
 
 msgid "What goes out, again"
 msgstr "Rappel de ce qui part"
-
-msgid ""
-"If the call is not accepted by then, it expires: it does not go to its tool."
-msgstr ""
-"Si l’appel n’est pas accepté d’ici là, il expire : il ne part pas vers son "
-"outil."
 
 msgid "Refuse"
 msgstr "Refuser"

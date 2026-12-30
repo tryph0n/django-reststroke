@@ -49,7 +49,7 @@ Why:
 ### Nothing moves a decision button
 
 - The notice comes after the buttons. It pushes down only the links under it.
-- The status has a line of its own, and the page always shows its scrollbar, so that no change wraps the text again.
+- The status shows in the line of the deadline only after a change. On a narrow screen this can wrap that line, but the decisions that it could move are disabled at that moment. The page always shows its scrollbar.
 - A decision that is no longer possible is disabled in its place. The button is not removed.
 
 Why:

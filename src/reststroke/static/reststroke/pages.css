@@ -605,6 +605,11 @@
   margin-left: 18px;
 }
 
+.reststroke-inbox .reststroke-deadline .reststroke-status,
+.reststroke-admin .reststroke-deadline .reststroke-status {
+  margin-right: 18px;
+}
+
 .reststroke-inbox .reststroke-next,
 .reststroke-admin .reststroke-next {
   display: flex;
@@ -1638,7 +1643,7 @@
     border-right-color: var(--reststroke-copy);
   }
 
-    .reststroke-inbox .reststroke-way .reststroke-goes,
+  .reststroke-inbox .reststroke-way .reststroke-goes,
   .reststroke-admin .reststroke-way .reststroke-goes {
     margin-top: 18px;
     padding: 0 16px 0 58px;
@@ -1651,7 +1656,8 @@
 
   .reststroke-inbox .reststroke-agent > .reststroke-because,
   .reststroke-admin .reststroke-agent > .reststroke-because {
-    margin-top: 14px;
+    margin-top: 0;
+    padding-top: 0;
   }
 
   .reststroke-inbox .reststroke-aside,

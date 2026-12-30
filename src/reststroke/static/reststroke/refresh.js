@@ -6,7 +6,8 @@
  * To keep when you change it:
  * - It sets text and never markup, a style or code from a string, because a host can
  *   run a strict Content-Security-Policy.
- * - It moves no decision button: the notice comes after the buttons.
+ * - It moves no decision button: the notice comes after the buttons, and the status
+ *   shows in the line of the deadline, above them.
  * - The button "Show the call as it is now" belongs to the refusal form, so that the
  *   page comes back with the typed reason. It decides nothing.
  * - It never sets the fingerprint of a form: a person decides on what they read.
@@ -40,6 +41,7 @@
     // The label can change with the status unchanged: a content that changed.
     if (badge.textContent !== state.label) {
       badge.textContent = state.label;
+      badge.hidden = false;
     }
     if (reload !== null) {
       reload.hidden = !state.content_changed;

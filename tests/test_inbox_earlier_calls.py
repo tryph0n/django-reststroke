@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from django.contrib.auth.models import Group
@@ -288,12 +288,13 @@ def test_the_session_title_counts_the_other_calls_and_a_row_gives_its_hour_and_t
     known, tool, decider
 ):
     Tool.objects.filter(pk=tool.pk).update(what_it_does="Searches the docs.")
-    old, recent = arrive(), arrive()
-    now = timezone.now()
-    Call.objects.filter(pk=old.pk).update(created_at=now - timedelta(days=2))
-    Call.objects.filter(pk=recent.pk).update(created_at=now - timedelta(seconds=1))
+    old, recent, shown = arrive(), arrive(), arrive()
+    noon = timezone.make_aware(datetime(2026, 6, 15, 12, 0))
+    Call.objects.filter(pk=old.pk).update(created_at=noon - timedelta(days=2))
+    Call.objects.filter(pk=recent.pk).update(created_at=noon - timedelta(seconds=1))
+    Call.objects.filter(pk=shown.pk).update(created_at=noon)
 
-    response = client_of(decider).get(url("decision", arrive()))
+    response = client_of(decider).get(url("decision", shown))
 
     page = response.content.decode()
     old_row, recent_row = response.context["decision_view"].earlier_calls
@@ -302,8 +303,8 @@ def test_the_session_title_counts_the_other_calls_and_a_row_gives_its_hour_and_t
     assert old_row.hour == time_text(old.created_at)
     assert old_row.hour != recent_row.hour
     assert re.fullmatch(r"\d{2}:\d{2}", recent_row.hour)
-    assert [old_row.sentence, recent_row.sentence] == ["Searches the docs."] * 2
-    assert f"<span>{old_row.hour}</span> Searches the docs." in page
+    assert [old_row.sentence, recent_row.sentence] == ["Searches the docs"] * 2
+    assert f"<span>{old_row.hour}</span> Searches the docs" in page
 
 
 def test_a_row_of_the_session_gives_the_name_of_the_tool_when_nobody_wrote_its_sentence(

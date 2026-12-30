@@ -6,6 +6,7 @@
     <p class="reststroke-tip">{% blocktranslate with who=call.requester.get_username|visible %}Ask {{ who }} if this is what must go out.{% endblocktranslate %}</p>
     {% endif %}
     <p>{% translate "Here you read only what the agent reports. It can be wrong, or it may have been tricked." %}</p>
+    {% if call.deadline and not deadline_passed %}<p>{% blocktranslate with date=call.deadline|date:"DATETIME_FORMAT" %}If the call is not accepted before {{ date }}, it expires.{% endblocktranslate %}</p>{% endif %}
     <p>{% translate "Still in doubt? Refuse: the agent can send a corrected call." %}</p>
   </details>
   {% endif %}

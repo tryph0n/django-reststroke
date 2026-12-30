@@ -22,10 +22,7 @@ SENDS_OUT_MARK = "Peut envoyer des données à l’extérieur"
 OUTSIDE_LIST = "Hors de la liste d’outils de l’agent"
 ABOVE = "Au-delà des droits du demandeur"
 ACCEPT_HELP = "Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation."
-DEADLINE_SENTENCE = (
-    "Si l’appel n’est pas accepté d’ici là, il expire\u00a0: "
-    "il ne part pas vers son outil."
-)
+DEADLINE_SENTENCE = "Si l’appel n’est pas accepté avant le"
 MINE_SENTENCE = "Si vous n’avez pas demandé l’un de ces appels"
 
 

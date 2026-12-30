@@ -13,9 +13,6 @@
     {% if decision_view.why_it_waits %}
     <p>{{ decision_view.why_it_waits }}{% if rule_url %} <a href="{{ rule_url }}">{% blocktranslate with rule=decision_view.rule_citation %}Open rule {{ rule }}{% endblocktranslate %}</a>{% endif %}</p>
     {% endif %}
-    {% if call.deadline and not deadline_passed %}
-    <p>{% translate "If the call is not accepted by then, it expires: it does not go to its tool." %}</p>
-    {% endif %}
     {% if decision_view.approvals %}
     <div class="reststroke-approvals">{% include "reststroke/approvals.html" with approvals=decision_view.approvals %}</div>
     {% endif %}
@@ -36,7 +33,7 @@
       <form method="post" action="{{ accept_url }}" id="reststroke-accept-form">
         {% csrf_token %}
         <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-        <button type="submit" formmethod="dialog" hidden tabindex="-1" aria-hidden="true"></button>
+        <button type="submit" formmethod="dialog" hidden></button>
         <button type="submit" class="reststroke-go" data-reststroke-outcome="accepted" aria-describedby="reststroke-accept-help">{% translate "Accept" %}</button>
         <div class="reststroke-under"><p class="reststroke-note" id="reststroke-accept-help">{% translate "Final." %}</p></div>
       </form>

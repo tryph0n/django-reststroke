@@ -850,7 +850,7 @@ def _session_calls(
                 refused=other.status == CallStatus.REFUSED,
                 hour=hour_text(other.created_at, call.created_at),
                 sentence=(
-                    _shown(other.tool.what_it_does)
+                    _shown(other.tool.what_it_does).removesuffix(".")
                     if other.tool and other.tool.what_it_does
                     else f"{_shown(other.server_name)}/{_shown(other.tool_name)}"
                 ),
