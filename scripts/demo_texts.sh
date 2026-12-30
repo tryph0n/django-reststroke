@@ -25,8 +25,8 @@ load_demo_texts() {
   demo_language="${demo_language//[[:space:]]/}"
   case "$demo_language" in
     fr)
-      step_pattern='^Étape .*\|^Refus de la porte'
-      refusal="Refus de la porte"
+      step_pattern='^Étape .*\|^Refus de la passerelle'
+      refusal="Refus de la passerelle"
       credit_note="Avoir n°"
       credit_reason="Retard de livraison de dix jours."
       ;;

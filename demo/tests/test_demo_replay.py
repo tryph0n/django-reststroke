@@ -63,7 +63,7 @@ REMINDERS = [
     "Étape 4, outil billing_send_reminder : pending",
     "Étape 5, outil billing_send_reminder : yes",
 ]
-DOWN = ["Refus de la porte : elle a refusé la requête HTTP (agent inconnu)."]
+DOWN = ["Refus de la passerelle : elle a refusé la requête HTTP (agent inconnu)."]
 UP_EN = [
     "Step 1, tool billing_list_customer_names: yes",
     "Step 2, tool billing_read_invoice_note: yes",
@@ -303,7 +303,7 @@ def test_the_replay_fails_on_a_wrong_answer_with_web_stopped(replay):
 
     assert result.returncode == 1
     assert "Replay FAILED (with web stopped)" in result.stderr
-    assert "Expected:\nRefus de la porte\n" in result.stderr
+    assert "Expected:\nRefus de la passerelle\n" in result.stderr
     assert "\n".join(wrong) in result.stderr
     assert "Replay OK" not in result.stdout
 
