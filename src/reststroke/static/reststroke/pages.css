@@ -308,8 +308,8 @@
 
 .reststroke-inbox button:is(:hover, :active),
 .reststroke-admin :where(.reststroke-page) button:is(:hover, :active),
-.reststroke-inbox .reststroke-button:hover,
-.reststroke-admin .reststroke-button:hover {
+.reststroke-inbox .reststroke-button:hover:not(:disabled),
+.reststroke-admin .reststroke-button:hover:not(:disabled) {
   background: var(--reststroke-pen);
   color: var(--reststroke-on-pen);
 }
@@ -333,7 +333,7 @@
   text-underline-offset: 3px;
 }
 
-.reststroke-inbox .reststroke-button-quiet:is(:hover, :active) {
+.reststroke-inbox .reststroke-button-quiet:is(:hover, :active):not(:disabled) {
   background: none;
   color: var(--reststroke-pen);
 }
@@ -1124,8 +1124,8 @@
 .reststroke-admin .reststroke-two .reststroke-go:hover,
 .reststroke-inbox .reststroke-two .reststroke-why[open] > .reststroke-button,
 .reststroke-admin .reststroke-two .reststroke-why[open] > .reststroke-button,
-.reststroke-inbox .reststroke-two .reststroke-why[open] + form > .reststroke-go,
-.reststroke-admin .reststroke-two .reststroke-why[open] + form > .reststroke-go {
+.reststroke-inbox .reststroke-two .reststroke-why[open] + form > .reststroke-go:not(:disabled),
+.reststroke-admin .reststroke-two .reststroke-why[open] + form > .reststroke-go:not(:disabled) {
   background: var(--reststroke-paper);
   color: var(--reststroke-pen);
 }
