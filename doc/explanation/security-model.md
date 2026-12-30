@@ -116,7 +116,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | The decision view, the call | The message of the requester, the justification, the quoted text, the arguments, the names of the server, the tool and the kind of work |
 | The decision view, the rest | The session and origin references; the purpose, contact group, tool list and deciding groups of the agent; the texts "What to check" |
 | The inbox pages and the decide page | Also the agent name, the contact group of the agent and the user names |
-| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, the session and origin references, and the reason that a person wrote for a decision on the page of a call |
+| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, the session and origin references, and the details of a refusal on the page of a call |
 
 A line feed shows as a line break. A text input of the admin keeps the raw text, so that a person can remove the character.
 
@@ -143,9 +143,9 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Data that leave reststroke
 
-**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the AI provider. The requester also reads it in "Calls in my name", with the name of the person who refused.
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. The details of a refusal can quote what a person who sees more has read. The requester reads them in "Calls in my name", with the name of the person who refused.
 
-**reststroke.** It sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) details these flows.
+**reststroke.** Of a refusal by a person, the agent gets [one of four codes](../reference/reason-codes.md#a-person-decides-a-call) and never the details. reststroke sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) gives these flows.
 
 **Host.** It chooses [its AI provider](../how-to/host-advice.md#the-ai-provider) by its own rules.
 
@@ -342,7 +342,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 ### Retention
 
-**Risk.** The content of a call can hold personal data: its arguments, justification, quoted text, message of the requester and refusal reason. reststroke sets no duration and deletes nothing by itself.
+**Risk.** The content of a call can hold personal data: its arguments, justification, quoted text, message of the requester and details of a refusal. reststroke sets no duration and deletes nothing by itself.
 
 **reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete.
 

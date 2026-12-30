@@ -209,7 +209,18 @@ The shape: [The answer](../reference/gate-interface.md#the-answer). The deadline
 
 The agent gets a public reason for each stored {term}`reason code`, and the audit keeps the stored code. The eight codes about a person reach the agent only when its list names that person, else `not_allowed`. The three codes about a {term}`target <target record>` give one public code, and the other codes stay precise.
 
-Why:
+A refusal by a person gives one of four codes, the same on every site and for every tool. The details that the person wrote stay in reststroke.
+
+Why a code and not the text of the person:
+
+- The text tells a misled agent what to change to pass the next time, and it can reach the provider of its model.
+- An agent program can handle four known codes. So a host cannot change the list: it is a contract with the agents.
+- No code speaks of an attack, because the agent reads it and an attacker could learn from it.
+- A refusal stored before the codes gives `other`: nobody chose a code for it, and its text must not go out.
+
+Limit: with `wrong_value`, the agent does not know which value to correct. The requester reads the details and can tell the agent.
+
+Why the public reasons:
 
 - Whoever holds an agent key can name a requester. Without this rule, a stolen key, the operator of the agent or the AI provider could learn the account states and rights of any person.
 - CWE-204, and OWASP: "a generic response is returned by the application but the error details are logged server side".
@@ -221,7 +232,7 @@ Why:
 
 Limit: for a requester whom the list names, `not_allowed` comes only from `no_right_to_decide`. It tells that a person who accepted the call is outside the list and that one of them can no longer decide it, not who.
 
-[Personal data](003-reststroke-storage.md#personal-data) in ADR-003 stays true: the agent gets only the reason of the refusal.
+[Personal data](003-reststroke-storage.md#personal-data) in ADR-003 stays true: the agent gets only a code.
 
 The code of each case: [The codes that the agent gets](../reference/gate-interface.md#the-codes-that-the-agent-gets).
 

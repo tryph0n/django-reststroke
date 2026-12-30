@@ -51,7 +51,7 @@ Why:
 
 ### A rule or a person decides, not both and not neither
 
-The check constraint `reststroke_decision_by_rule_or_person` allows `rule` with no `decided_by`, or `decided_by` with no `rule`. A call refused at entry gets no decision.
+The check constraint `reststroke_decision_by_rule_or_person` allows `rule` with no `decided_by`, or `decided_by` with no `rule`. A call refused at entry gets no decision. The check constraint `reststroke_decision_code_of_a_person` allows a `reason_code` only on a refusal by a person, because a rule writes its own code in `reason`.
 
 Why:
 
@@ -122,7 +122,7 @@ Why:
 
 ### The content fields can be emptied
 
-`Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and `Decision.reason` accept their empty value. The command `empty_content` empties them on old finished calls, and sets `Call.content_emptied_at` ([Empty the content fields](../how-to/personal-data.md#empty-the-content-fields)).
+`Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and `Decision.reason` accept their empty value. The command `empty_content` empties them on old finished calls, and sets `Call.content_emptied_at` ([Empty the content fields](../how-to/personal-data.md#empty-the-content-fields)). The code of a refusal by a person, `Decision.reason_code`, is not content and stays.
 
 Why:
 
@@ -178,7 +178,7 @@ Why:
 
 The table [Where the data is](../how-to/personal-data.md#where-the-data-is) gives each personal field, its readers and how to erase it. The audit holds no name and no email of a user.
 
-A call stores no result of a tool and no error trace, only an outcome code (`Call.outcome`). The agent gets only the reason of a refusal.
+A call stores no result of a tool and no error trace, only an outcome code (`Call.outcome`). Of a refusal, the agent gets only a code, never the text that a person wrote ([The codes that the agent gets](004-gate-interface.md#the-codes-that-the-agent-gets)).
 
 ## Evidence
 
