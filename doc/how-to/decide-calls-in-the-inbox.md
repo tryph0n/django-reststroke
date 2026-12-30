@@ -140,6 +140,12 @@ The agent stops at once. All its open calls are refused for good, also the calls
 - "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
 - "Decision counts": shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
 
+## The same call in the admin
+
+A staff person who may decide a call also finds it in the admin, in the list of all the calls. The page of the call shows the same sheet as the inbox: the words of the agent, the arguments, the marks, and the three last steps with their panel. The fields that reststroke stores, the decisions and the audit entries come under it. While the call waits, "Refuse" and "Accept" each open a page.
+
+A staff person who may view the calls but not decide this one reads the fields and the decisions, with no sheet, and the audit entries only with the right to view them. A call whose tool was removed has no sheet either, because nobody may decide it.
+
 ## The marks of a call
 
 A red mark tells a person who reads a call to look at one point. There are four. They are part of reststroke, so they show on each site that uses it, not only in the demo.

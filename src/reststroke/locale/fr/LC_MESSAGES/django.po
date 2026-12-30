@@ -1902,14 +1902,6 @@ msgstr ""
 msgid "Home"
 msgstr "Accueil"
 
-msgctxt "decision"
-msgid "Accept"
-msgstr "Accepter"
-
-msgctxt "decision"
-msgid "Refuse"
-msgstr "Refuser"
-
 #, python-format
 msgid ""
 "Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"

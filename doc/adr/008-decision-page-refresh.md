@@ -8,7 +8,7 @@
 
 In short:
 
-- The page of a call that waits [asks a state URL every 2 s](#a-script-of-the-package-asks-a-state-url), and the server holds every rule and text.
+- An open decision page of a call that waits [asks a state URL every 2 s](#a-script-of-the-package-asks-a-state-url), and the server holds every rule and text.
 - The script meets [the four conditions of ADR-006](#the-four-conditions-of-adr-006), and it is [not htmx](#options-not-chosen).
 - [No decision button moves](#nothing-moves-a-decision-button), and the typed reason stays.
 - The page [never takes a new fingerprint](#what-the-page-tells-and-what-it-never-takes).
@@ -23,7 +23,7 @@ The page must show the change by itself, within about 2 s, because a person wait
 
 ### A script of the package asks a state URL
 
-- The page of a call that waits loads one script, `reststroke/refresh.js`, from the static files of the package. It has no dependency and no build step.
+- The decision page of a call that waits loads one script, `reststroke/refresh.js`, from the static files of the package. It has no dependency and no build step.
 - Every 2 s, the script asks the state URL of the call: `calls/<number>/state/` in the {term}`inbox`, `<number>/state/` in the admin.
 - The address holds what the page showed, so the answer tells only what changed since. It also says if the page has a field for a text: only then does the notice say that the text is kept or not sent.
 - The answer is JSON: the `status`; three texts, `label` for the top of the page, `short` for the place of the decision and `notice` for what changed; the `decisions` still possible; and the flags `content_changed`, `closed` and `final`. An empty text leaves what the page shows.

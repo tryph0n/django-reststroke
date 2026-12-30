@@ -345,9 +345,9 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
     assert admin.login(username="bob@acme.example", password="demo")
     change_page = admin.get(reverse("admin:reststroke_call_change", args=[call.pk]))
     buttons = change_page.content.decode()
-    assert f'<a href="{accept_url}">Accepter</a>' in buttons
+    assert f'href="{accept_url}">Accepter</a>' in buttons
     refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
-    assert f'<a href="{refuse_url}">Refuser</a>' in buttons
+    assert f'href="{refuse_url}">Refuser</a>' in buttons
     page = admin.get(accept_url)
     assert page.status_code == 200
     html = page.content.decode()

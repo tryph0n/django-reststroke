@@ -39,6 +39,7 @@ from reststroke.models import (
     Decision,
     RuleVersion,
 )
+from reststroke.pages.call_page import call_context
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
@@ -610,31 +611,25 @@ class CallAdmin(_ReadOnlyAdmin):
         form_url: str = "",
         obj: Call | None = None,
     ) -> HttpResponse:
-        """Add the decision links and the approvals to the page of a call.
+        """Show the call as the inbox does to a person who may decide it.
 
-        A call that waits gets the two decision links.
+        They get the sheet of the call above the fields, in any status, with a link
+        to each decision page while the call waits. The sheet gives no link to an
+        acceptance that the page would refuse.
 
-        A person who cannot decide the call gets no link. A call
-        that cannot be accepted, because it changed or its deadline has
-        passed, or because the person already accepted it and it waits
-        for others, gets only the refusal link.
-
-        A call that waits and needs more than one approval also gets the count,
-        its source and who accepted (``approval_state()``).
+        Any other person reads the fields that their right to view gives, and no
+        sheet: it tells facts that come from the audit entries, and a right to view
+        the calls does not give these. A call that waits and needs more than one
+        approval also shows them the count, its source and who accepted
+        (``approval_state()``).
         """
-        if (
-            obj is not None
-            and obj.status == CallStatus.PENDING
-            and decision_refusal(request.user, obj) is None
-        ):
-            if acceptance_blocker(obj, request.user, obj.compute_fingerprint()) is None:
-                context["accept_url"] = reverse(
-                    "admin:reststroke_call_accept", args=[obj.pk]
-                )
-            context["refuse_url"] = reverse(
-                "admin:reststroke_call_refuse", args=[obj.pk]
-            )
-        if obj is not None:
+        if obj is not None and decision_refusal(request.user, obj) is None:
+            context |= {
+                **call_context(request, obj),
+                "accept_url": reverse("admin:reststroke_call_accept", args=[obj.pk]),
+                "refuse_url": reverse("admin:reststroke_call_refuse", args=[obj.pk]),
+            }
+        elif obj is not None:
             context["approvals"] = approval_state(
                 obj, request.user, requirements_now(obj)
             )

@@ -2,6 +2,7 @@ from audit_purge_rows import NOW
 from django.template.loader import render_to_string
 from django.urls import reverse
 from test_content_emptying import filled
+from tools import client_of, staff
 
 from reststroke.content_emptying import empty_content
 from reststroke.models import Call
@@ -9,12 +10,13 @@ from reststroke.pages.decision_view import build_decision_view
 from reststroke.statuses import CallStatus
 
 
-def test_the_admin_page_of_an_emptied_call_says_it_was_emptied(world, admin_client):
+def test_the_admin_page_of_an_emptied_call_says_it_was_emptied(world):
     call = filled(world, CallStatus.REFUSED)
+    viewer = client_of(staff("viewer", ("view_call", "view_decision")))
     url = reverse("admin:reststroke_call_change", args=[call.pk])
-    before = admin_client.get(url).content.decode()
+    before = viewer.get(url).content.decode()
     empty_content(0, now=NOW)
-    after = admin_client.get(url).content.decode()
+    after = viewer.get(url).content.decode()
 
     assert "il n’a pas été envoyé vide" not in before
     assert "a@b.example" in before
