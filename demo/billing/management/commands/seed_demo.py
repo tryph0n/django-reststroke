@@ -23,6 +23,7 @@ from billing.demo_data import (
     CUSTOMERS,
     GROUP_PERMISSIONS,
     GROUPS,
+    MAIN_ARGUMENTS,
     PASSWORD,
     REMINDERS,
     REQUESTER_GROUPS,
@@ -42,6 +43,7 @@ from billing.demo_data import (
     invoices,
     kinds,
     second_agent_purpose,
+    tool_what_it_does,
     tool_what_to_check,
 )
 from billing.demo_history import write_history
@@ -227,6 +229,7 @@ class Command(BaseCommand):
             kind_of[key] = kind
 
         what_to_check = tool_what_to_check()
+        what_it_does = tool_what_it_does()
         tools = {}
         for name, (sends_data_out, arguments) in TOOLS.items():
             definition = definitions[name]
@@ -241,6 +244,8 @@ class Command(BaseCommand):
                     "sends_data_out": sends_data_out,
                     "kind": kind_of[TOOL_KINDS[name]] if name in TOOL_KINDS else None,
                     "what_to_check": what_to_check.get(name, ""),
+                    "what_it_does": what_it_does[name],
+                    "main_argument": MAIN_ARGUMENTS.get(name, ""),
                     "definition": definition,
                     "reviewed_fingerprint": reviewed,
                 },

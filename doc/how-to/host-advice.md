@@ -121,7 +121,9 @@ The inbox and admin pages show text that a model wrote. Django escapes it, and a
 
 Django 5.2 has no CSP support: a host on 5.2 sets its policy outside Django, for example in the web server.
 
-The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce. They use only the style sheet and the one script of reststroke, from your static files.
+The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce. They use only the style sheets, the fonts and the one script of reststroke, from your static files.
+
+The fonts pass a policy with `default-src 'self'`, as the one above. A policy with a stricter `default-src`, such as `'none'`, needs `font-src 'self'`. Without it, the pages show the font of the system.
 
 That script shows a change of an open call ([ADR-008](../adr/008-decision-page-refresh.md)). It needs a policy that allows the scripts and the requests of your own site, as the one above does.
 
@@ -132,13 +134,35 @@ The nonce is for the admin: from Django 6.1, the admin puts it on its own script
 - Open each page of your project and read the console, then move the policy to `SECURE_CSP`. A policy that blocks a page of your project must be found before it blocks a person.
 - A policy that has a nonce in `style-src` blocks each `style=` attribute. A page of your project, or a template that you override, that has one needs a rule in a style sheet instead.
 
+### The dark theme of the inbox pages
+
+An inbox page that loads `reststroke/pages.css` follows the system of the reader: it is dark when the system is dark. The list of the calls to decide, the page that refuses several calls and the decision page of a call load it; the other inbox pages still load `reststroke/reststroke.css`. To keep the light theme, set one property in a style sheet of your project, which the block `extra_head` of `reststroke/base.html` adds:
+
+```css
+.reststroke-inbox {
+  --reststroke-color-scheme: light;
+}
+```
+
+The admin pages keep the theme that the reader chose in the admin.
+
+### The animated passage between pages
+
+A page of your project that loads `reststroke/pages.css` takes part in its animated passage: when the reader goes from one page with this sheet to another of the same origin, a browser that knows `@view-transition` animates the change. CSS lets no sheet limit this rule to a part of a page. A reader who asks the system for less motion sees no animation. To turn it off for every reader, add one line to a style sheet of your project that the page loads after `reststroke/pages.css`:
+
+```css
+@view-transition { navigation: none; }
+```
+
+A page with this line has no animation, neither when the reader comes to it nor when the reader leaves it.
+
 ### The refresh of the open decision pages
 
 If your web server limits the rate of requests, let the requests of the open decision pages pass. Their paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, with no message on the page, until the person leaves the tab and comes back. So does an answer that says the session ended, or that the person may no longer decide the call.
 
 An open decision page asks the state of its call every 2 s while it is visible, until the call has a final status. A call that another person accepted is not final before the gate forwards it, so its page still asks ([ADR-008](../adr/008-decision-page-refresh.md)). A page in a hidden tab asks nothing, and asks again each time the person comes back to it.
 
-A decision that is no longer possible turns grey, the buttons do not move, and the reason that the person typed stays. The time left stays as it was when the page loaded. The admin pages that accept and refuse a call do the same. On the page that refuses, the button keeps the reason too. That page says nothing when only the deadline passes, because the refusal is still possible. On the page that accepts, "Show the call as it is now" links to the page of the call, which has no reason field.
+A decision that is no longer possible is turned off, the buttons do not move, and the details that the person typed stay. The time left stays as it was when the page loaded. The admin pages that accept and refuse a call do the same. On the page that refuses, "See the call as it is now" keeps the details too. On the page that accepts, it links to the page of the call, which has no field for the details.
 
 The request only reads the database. With the Django setting `SESSION_SAVE_EVERY_REQUEST` on (it is off by default), Django itself saves the session at each request. An open page then writes the session every 2 s, and the session of its person does not end by inactivity.
 

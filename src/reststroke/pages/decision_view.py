@@ -1,12 +1,11 @@
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NamedTuple
 
-from django import forms
 from django.contrib.auth.models import AbstractUser
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.utils import formats, timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -14,8 +13,14 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
-from reststroke.pages.reasons import EMPTIED_TEXT, page_reason
-from reststroke.rights import call_visibility, covering_rights
+from reststroke.pages.long_values import (
+    LARGE_MAIN_CHARACTERS,
+    is_long,
+    short_text,
+    size_text,
+)
+from reststroke.pages.reasons import page_reason
+from reststroke.rights import call_access, call_visibility, covering_rights
 from reststroke.rules.evaluation import (
     ABOVE_RIGHTS,
     AGENT_WITHOUT_RIGHT,
@@ -30,6 +35,7 @@ from reststroke.rules.evaluation import (
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.declaration import declaration_errors, target_arguments
 
 EARLIER_CALLS_SHOWN = 20
 
@@ -69,59 +75,8 @@ _WAIT_TEXTS = {
 }
 
 
-class RefusalForm(forms.Form):
-    """The reason of a refusal, checked the same way on each decision page.
-
-    The reason is required, and a reason of white space only counts as none. It
-    is not stripped: the agent receives the text as the person wrote it.
-    """
-
-    reason = forms.CharField(
-        label=_("Reason (sent back to the agent with the refusal)"),
-        help_text=_(
-            "Warning: reststroke sends this reason back to the agent with the "
-            "refusal, and the requester can read it with your name. It can "
-            "reach the AI provider through the agent, and stay in the "
-            "conversation of the agent."
-        ),
-        widget=forms.Textarea(attrs={"rows": 4, "cols": 60}),
-        strip=False,
-        error_messages={"required": _("A reason is needed to refuse a call.")},
-    )
-
-    def clean_reason(self) -> str:
-        """Reject a reason made only of white space.
-
-        Returns:
-            The reason, unchanged.
-
-        Raises:
-            ValidationError: If the reason has no character other than white
-                space.
-        """
-        reason = self.cleaned_data["reason"]
-        if not reason.strip():
-            raise forms.ValidationError(
-                self.fields["reason"].error_messages["required"], code="required"
-            )
-        return reason
-
-
+# The button of an open page that asks for the content of a call that changed.
 SHOW_NEW_CONTENT = "show_new_content"
-
-
-def refusal_form_again(posted: Mapping[str, str]) -> RefusalForm:
-    """Return the refusal form of a page that comes back with the typed reason.
-
-    The page comes back when the person asked for the new content of a call that
-    changed (the button named ``SHOW_NEW_CONTENT``), and when a refusal came too
-    late. The form is not bound: it shows no error, and the person decides with a
-    new click.
-
-    Args:
-        posted: The data of the request that the person sent.
-    """
-    return RefusalForm(initial={"reason": posted.get("reason", "")})
 
 
 @dataclass(frozen=True)
@@ -131,23 +86,26 @@ class EarlierCall:
     Attributes:
         visible: False when the reader may not see the call: every other field
             is then "".
-        time: The time of arrival.
-        name: The server and the tool, as ``server/tool``, as copied on the
-            call.
         status: The status of the call, with its outcome when it was forwarded
             (see ``status_text()``).
         decided_by: Who decided, when the last decision gave the status of the
             call, else "" (see ``deciders_text``).
         requester: The requester, only when it differs from that of the viewed
             call, else "".
+        refused: True when the status of the call is refused.
+        hour: The hour of arrival, with the date when it is not the day of the
+            viewed call.
+        sentence: The sentence that an administrator wrote for the tool, or the
+            name of the call when nobody wrote one.
     """
 
     visible: bool
-    time: str = ""
-    name: str = ""
     status: str = ""
     decided_by: str = ""
     requester: str = ""
+    refused: bool = False
+    hour: str = ""
+    sentence: str = ""
 
 
 class ApprovalState(NamedTuple):
@@ -166,12 +124,39 @@ class ApprovalState(NamedTuple):
     source: str
 
 
+class ArgumentRow(NamedTuple):
+    """One argument of a call, as the page shows it.
+
+    Attributes:
+        key: The name of the argument, hidden characters shown.
+        text: The value of the argument, as ``argument_rows`` shows it.
+        is_main: True for the main argument of the tool, decided on the raw
+            name, so that two names that look alike are never both marked.
+        size: The size of a long value, as ``size_text()`` tells it, or "" for
+            a short one (see ``long_values``).
+        is_large: True for the main argument that the page draws in large type:
+            a main argument of at most ``LARGE_MAIN_CHARACTERS`` characters that
+            is not long.
+    """
+
+    key: str
+    text: str
+    is_main: bool
+    size: str = ""
+    is_large: bool = False
+
+    @property
+    def is_long(self) -> bool:
+        """Whether the value is a long one."""
+        return bool(self.size)
+
+
 @dataclass(frozen=True)
 class DecisionView:
     """The content of the decision view of one call.
 
     It holds plain values only, so that any page can render it with the
-    ``reststroke/decision_view.html`` partial, in the admin or outside it.
+    templates of ``reststroke/call/``, in the admin or outside it.
 
     Attributes:
         sends_data_out: True when the tool of the call has the mark "may send data
@@ -180,8 +165,6 @@ class DecisionView:
         why_it_waits: The text that says why the call waits, or "" (always ""
             for a call that is not pending: its wait is over).
         rule_citation: The pk of the rule that holds the call, as text, or "".
-        offers_acceptance: True when the call is pending, so that a person can
-            still accept it and the page tells what goes out then.
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         identity_rows: The label and the text of each field that names the call.
@@ -190,10 +173,11 @@ class DecisionView:
             requester and the arguments.
         requester_message: The message of the requester, as the agent sent it.
         call_name: The server and the tool of the call, as ``server/tool``.
-        agent_rows: The label and the text of each field that the agent wrote
-            (the justification and the evidence), apart from ``rows``.
-        argument_rows: The key and the text of each top-level argument, in
-            sorted order of the keys (see ``argument_rows``).
+        justification: The reason that the agent gives, or "".
+        evidence: The text that the agent quotes, or "".
+        argument_rows: The key, the text and the mark of the main argument of
+            each top-level argument, the main argument first, then the keys in
+            sorted order (see ``argument_rows``).
         arguments: The arguments of the call as indented JSON.
         earlier_calls: The calls of the same session that arrived before this
             call, oldest first, at most ``EARLIER_CALLS_SHOWN`` of them (the
@@ -205,6 +189,8 @@ class DecisionView:
         tool_what_to_check: The text "what to check" of the tool of the call,
             written by an administrator, or "" when none is written or the tool
             was removed.
+        tool_what_it_does: The sentence that an administrator wrote for the tool
+            of the call, or "" when none is written or the tool was removed.
         kind_what_to_check: The text "what to check" of the kind of the call
             (``Call.kind``, fixed at arrival), or "" when none is written or the
             call has no kind.
@@ -222,14 +208,19 @@ class DecisionView:
             that gave it when the level is above 0 (see ``level_text()``).
         earlier_refusals: The time and the reason of each earlier refusal of a
             call to the same tool in the same session, newest first. The
-            reason is the one that the agent received with "no": the text of a
-            person or of a rule, or else a code, as the gate gets it.
+            reason is the label of the code that the agent got with "no", and
+            the details of a person, which the agent did not get.
         approvals: The approvals of a pending call that needs more than one
             (``approval_state()``), else None (the page then shows nothing
             about approvals).
         content_emptied: True when the command ``empty_content`` emptied the
             content of the call: the empty texts and arguments were not
             sent empty, and the page says so.
+        later_calls: The calls of the same session that arrived after this
+            call, oldest first, at most ``EARLIER_CALLS_SHOWN`` of them (the
+            first ones).
+        more_later_calls: True when later calls of the session exist that the
+            list does not show.
 
     Each text has its hidden characters shown as visible escapes, and keeps its
     line feeds.
@@ -238,20 +229,21 @@ class DecisionView:
     sends_data_out: bool
     why_it_waits: str
     rule_citation: str
-    offers_acceptance: bool
     above_rights: str
     identity_rows: list[tuple[str, str]]
     rows: list[tuple[str, str]]
     requester_message: str
     call_name: str
-    agent_rows: list[tuple[str, str]]
-    argument_rows: list[tuple[str, str]]
+    justification: str
+    evidence: str
+    argument_rows: list[ArgumentRow]
     arguments: str
     earlier_calls: list[EarlierCall]
     more_earlier_calls: bool
     agent_purpose: str
     agent_contact: str
     tool_what_to_check: str
+    tool_what_it_does: str
     kind_what_to_check: str
     agent_tools: list[str]
     tool_outside_list: bool
@@ -261,6 +253,42 @@ class DecisionView:
     earlier_refusals: list[tuple[str, str]]
     approvals: ApprovalState | None
     content_emptied: bool
+    later_calls: list[EarlierCall]
+    more_later_calls: bool
+
+    @property
+    def main_row(self) -> ArgumentRow | None:
+        """The row of the main argument, or None when the call has none."""
+        return next((row for row in self.argument_rows if row.is_main), None)
+
+    @property
+    def short_rows(self) -> list[ArgumentRow]:
+        """The rows that are neither the main argument nor long, in their order."""
+        return [
+            row for row in self.argument_rows if not row.is_main and not row.is_long
+        ]
+
+    @property
+    def long_rows(self) -> list[ArgumentRow]:
+        """The long rows in their order: the main argument first when it is long."""
+        return [row for row in self.argument_rows if row.is_long]
+
+    @property
+    def has_long_value(self) -> bool:
+        """Whether a value of the call is long, so the page reminds before the decision."""
+        return bool(self.long_rows)
+
+    @property
+    def session_count(self) -> int:
+        """The number of other calls of the session that the page shows."""
+        return len(self.earlier_calls) + len(self.later_calls)
+
+    @property
+    def session_opens(self) -> bool:
+        """Whether the session shows open: the tool may send data out, or a call of it was refused."""
+        return self.sends_data_out or any(
+            call.refused for call in (*self.earlier_calls, *self.later_calls)
+        )
 
 
 def _waiting_entry(call: Call) -> AuditEntry | None:
@@ -296,6 +324,14 @@ def time_text(moment: datetime | None) -> str:
     if moment is None:
         return ""
     return formats.date_format(timezone.localtime(moment), "DATETIME_FORMAT")
+
+
+def hour_text(moment: datetime, near: datetime) -> str:
+    """Return the hour of a moment, with its date when it is not the day of ``near``."""
+    local = timezone.localtime(moment)
+    if local.date() == timezone.localtime(near).date():
+        return formats.time_format(local, "TIME_FORMAT")
+    return time_text(moment)
 
 
 def sends_data_out_mark(call: Call) -> bool:
@@ -339,8 +375,24 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     ]
 
 
-def argument_rows(arguments: dict | None) -> list[tuple[str, str]]:
+def _names_in_order(arguments: dict | None, main_argument: str) -> list[str]:
+    """Return the names of the arguments, the main one first, the others sorted."""
+    return sorted(arguments or (), key=lambda name: (name != main_argument, name))
+
+
+def argument_names(call: Call) -> list[str]:
+    """Return the names of the arguments of a call, in the order of its page.
+
+    The names are the stored ones: show them through ``show_hidden()``.
+    """
+    return _names_in_order(call.arguments, _main_argument(call))
+
+
+def argument_rows(arguments: dict | None, main_argument: str = "") -> list[ArgumentRow]:
     """Return the key and the text of each top-level argument, keys sorted.
+
+    The main argument comes first when the call has it, and only that row is
+    marked ``is_main``. With no main argument (``""``), no row is.
 
     A string shows as text (an empty string as ``""``), any other value as
     compact JSON. Each key and each value has its hidden characters shown as
@@ -348,39 +400,93 @@ def argument_rows(arguments: dict | None) -> list[tuple[str, str]]:
 
     Args:
         arguments: The arguments of a call. The field allows null.
+        main_argument: The main argument of the tool, or "".
 
     Returns:
-        One pair for each key, or an empty list for no argument.
+        One row for each key, or an empty list for no argument.
     """
     if not arguments:
         return []
-    return [(_shown(key), _argument_text(arguments[key])) for key in sorted(arguments)]
+    rows = []
+    for key in _names_in_order(arguments, main_argument):
+        text = _shown(_argument_text(arguments[key]))
+        is_main = bool(main_argument) and key == main_argument
+        rows.append(
+            ArgumentRow(
+                _shown(key),
+                text,
+                is_main,
+                size_text(text),
+                is_main and not is_long(text) and len(text) <= LARGE_MAIN_CHARACTERS,
+            )
+        )
+    return rows
 
 
 def _argument_text(value: object) -> str:
-    """Return the text of one argument value, as ``argument_rows`` shows it."""
+    """Return one argument value as text, its hidden characters not yet shown."""
     if value == "":
         return '""'
     if isinstance(value, str):
-        return _shown(value)
-    return _shown(
-        json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        return value
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def _main_argument(call: Call) -> str:
+    """Return the name of the main argument of the tool of the call, or ""."""
+    return call.tool.main_argument_in_force if call.tool else ""
+
+
+class ListedValue(NamedTuple):
+    """An argument of a call, as a row of a list shows it.
+
+    Attributes:
+        key: The name of the argument, hidden characters shown.
+        text: The value, cut when it is long (``short_text()``).
+        size: The size of a value that is cut, else "".
+    """
+
+    key: str
+    text: str
+    size: str
+
+
+def listed_value(call: Call) -> ListedValue | None:
+    """Return the main argument of a call for a list, or None when it has none.
+
+    The value has the text that ``argument_rows()`` gives to the page of the call.
+
+    Args:
+        call: The call, with its ``tool`` readable.
+    """
+    name = _main_argument(call)
+    if not name or name not in (call.arguments or {}):
+        return None
+    return _listed_argument(call, name)
+
+
+def listed_target(call: Call) -> ListedValue | None:
+    """Return the first target argument of a call that is not its main argument.
+
+    The first one is the first in the declaration of the tool. None when the call has
+    no other target, for a tool that is gone, and for a broken declaration.
+
+    Args:
+        call: The call, with its ``tool`` readable.
+    """
+    if call.tool is None or declaration_errors(call.tool.arguments):
+        return None
+    main_argument = _main_argument(call)
+    for name in target_arguments(call.tool.arguments, call.arguments or {}):
+        if name != main_argument:
+            return _listed_argument(call, name)
+    return None
+
+
+def _listed_argument(call: Call, name: str) -> ListedValue:
+    return ListedValue(
+        show_hidden(name), *short_text(_argument_text(call.arguments[name]))
     )
-
-
-def _agent_rows(call: Call) -> list[tuple[str, str]]:
-    """Return the label and the text of each field that the agent wrote."""
-    if call.content_emptied_at:
-        no_evidence = EMPTIED_TEXT
-    else:
-        no_evidence = _("The agent quotes no text.")
-    return [
-        (_("justification"), _shown(call.justification)),
-        (
-            _("text that the agent quotes (not verified)"),
-            _shown(call.evidence) or no_evidence,
-        ),
-    ]
 
 
 def _identity_rows(call: Call) -> list[tuple[str, str]]:
@@ -416,13 +522,15 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     before it was stored, is not among them. A refusal of a call that the reader
     may not see in detail (``call_visibility``) is left out, as the section of
     the earlier calls hides that call. The sort key is the time of the refusal
-    that the page shows, then the pk of the call, newest first. The reason is
-    the one that the gate gets (``refusals_of()``): a code shows as its label,
-    and the words of a person as they were written. It runs three queries, then
-    what ``call_visibility`` reads once, then one query for the lists of the
-    agents when a refusal has a code about a person, and one more for the lists
-    of the persons who accepted when a refusal has ``no_right_to_decide``,
-    whatever the number of refusals.
+    that the page shows, then the pk of the call, newest first. The reason comes
+    from ``page_reason()``: the code that the gate gets (``refusals_of()``) as its
+    label, and the details that a person wrote with it, for a reader who may open
+    the refused call (``call_access()``). A refusal with no audit entry left has no
+    time and no reason, so it is left out. It runs three queries, then what
+    ``call_visibility()`` and ``call_access()`` read once, then one query for the
+    lists of the agents when a refusal has a code about a person, and one more for
+    the lists of the persons who accepted when a refusal has
+    ``no_right_to_decide``, whatever the number of refusals.
     """
     calls = (
         Call.objects.filter(
@@ -440,9 +548,10 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     )
     can_see = call_visibility(reader)
     visible = [earlier for earlier in calls if can_see(earlier)]
-    reasons = refusals_of(visible)
+    codes = refusals_of(visible)
+    access = call_access(reader, visible)
     refusals = sorted(
-        ((*reasons[earlier.pk], earlier) for earlier in visible),
+        ((*codes[earlier.pk], earlier) for earlier in visible if earlier.pk in codes),
         key=lambda refusal: (refusal[1], refusal[2].pk),
         reverse=True,
     )
@@ -451,11 +560,12 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
             time_text(moment),
             page_reason(
                 closing_decision(earlier),
-                reason,
+                code,
                 earlier.content_emptied_at is not None,
+                may_open=access[earlier.pk] is not None,
             ),
         )
-        for reason, moment, earlier in refusals
+        for code, moment, earlier in refusals
     ]
 
 
@@ -517,26 +627,6 @@ def outcome_text(call: Call) -> str:
     return str(call.get_outcome_display())
 
 
-def outcome_line(call: Call) -> str:
-    """Return the sentence on the outcome of a forwarded call, "" for any other call.
-
-    The page of a closed call shows it, and so does the refresh of an open page
-    when the call closes. For "unknown", it also says to check in the tool.
-
-    Args:
-        call: The call.
-    """
-    outcome = outcome_text(call)
-    if not outcome:
-        return ""
-    line = gettext("Result of the tool: %(outcome)s.") % {"outcome": outcome}
-    if call.outcome == Call.Outcome.UNKNOWN:
-        line += " " + gettext(
-            "Check in the tool before you accept a call that repeats this one."
-        )
-    return line
-
-
 def status_text(call: Call) -> str:
     """Return the status of the call, with its outcome after it when it has one.
 
@@ -573,9 +663,27 @@ def deciders_text(call: Call, user: AbstractUser | None) -> str:
         closing.outcome == Decision.Outcome.ACCEPTED
         and closing.decided_by_id is not None
     ):
-        names = _approver_names(call.decisions.all(), closing.fingerprint, user)
-        return ", ".join(names)
+        return ", ".join(decider_names(call, closing, user))
     return decided_by_text(closing, user)
+
+
+def decider_names(
+    call: Call, decision: Decision, user: AbstractUser | None
+) -> list[str]:
+    """Return the name of each person behind a decision that a person made.
+
+    A refusal has one. An acceptance has each person who accepted the call with the
+    same fingerprint, in the order of their acceptance.
+
+    Args:
+        call: The call, with its ``decisions`` and their ``decided_by`` readable.
+        decision: The decision of a person that gave the call its status.
+        user: The reader, whose own name is followed by "(you)"; None for the
+            plain user name.
+    """
+    if decision.outcome == Decision.Outcome.REFUSED:
+        return [decided_by_text(decision, user)]
+    return _approver_names(call.decisions.all(), decision.fingerprint, user)
 
 
 def rule_text(rule: str, version: int | None) -> str:
@@ -626,6 +734,20 @@ def _agent_tools(call: Call) -> tuple[list[str], bool]:
         tool.pk != call.tool_id for tool in tools
     )
     return [_shown(name) for name in names], outside
+
+
+def call_sentence(call: Call) -> str:
+    """Return what the call does, for a list of calls: the sentence of its tool.
+
+    An administrator wrote the sentence. Without one, or when the tool was removed, it
+    is the server and the name of the tool.
+
+    Args:
+        call: The call, with its ``tool`` readable.
+    """
+    if call.tool and call.tool.what_it_does:
+        return _shown(call.tool.what_it_does).removesuffix(".")
+    return f"{_shown(call.server_name)}/{_shown(call.tool_name)}"
 
 
 def level_text(level: int, rule: str, version: int | None) -> str:
@@ -687,45 +809,59 @@ def _deciding_groups(call: Call, rules: Sequence[Rule]) -> list[str]:
     return [_shown(name) for name in sorted(names)]
 
 
-def _earlier_calls(call: Call, reader: AbstractUser) -> tuple[list[EarlierCall], bool]:
-    """Return the calls of the session that arrived before the call, oldest first.
+def _session_calls(
+    call: Call, reader: AbstractUser, *, later: bool
+) -> tuple[list[EarlierCall], bool]:
+    """Return the calls of the session that arrived before the call, or after it.
 
-    They arrived before: an earlier ``created_at``, or the same one and a lower
-    pk. At most ``EARLIER_CALLS_SHOWN`` are returned, the latest ones, and the
-    flag tells whether older ones exist (the query asks for one more). The
-    queries do not grow with the number of calls or of their tools: the calls
-    with their tool and requester, then their decisions with the person who
-    decided, then what ``call_visibility`` reads once.
+    Before the call means an earlier ``created_at``, or the same one and a
+    lower pk; after it, a later one. Both come oldest first. At most
+    ``EARLIER_CALLS_SHOWN`` are returned, the ones nearest to the call, and the
+    flag tells whether more exist (the query asks for one more). The queries do
+    not grow with the number of calls or of their tools: the calls with their
+    tool and requester, then their decisions with the person who decided, then
+    what ``call_visibility`` reads once.
     """
+    if later:
+        near = Q(created_at__gt=call.created_at) | Q(
+            created_at=call.created_at, pk__gt=call.pk
+        )
+        order = ("created_at", "pk")
+    else:
+        near = Q(created_at__lt=call.created_at) | Q(
+            created_at=call.created_at, pk__lt=call.pk
+        )
+        order = ("-created_at", "-pk")
     found = list(
         Call.objects.filter(session=call.session_id)
-        .filter(
-            Q(created_at__lt=call.created_at)
-            | Q(created_at=call.created_at, pk__lt=call.pk)
-        )
+        .filter(near)
         .select_related("tool", "requester")
         .prefetch_related(decisions_with_persons())
-        .order_by("-created_at", "-pk")[: EARLIER_CALLS_SHOWN + 1]
+        .order_by(*order)[: EARLIER_CALLS_SHOWN + 1]
     )
     more = len(found) > EARLIER_CALLS_SHOWN
+    shown = found[:EARLIER_CALLS_SHOWN]
+    if not later:
+        shown.reverse()
     can_see = call_visibility(reader)
     rows = []
-    for earlier in reversed(found[:EARLIER_CALLS_SHOWN]):
-        if not can_see(earlier):
+    for other in shown:
+        if not can_see(other):
             rows.append(EarlierCall(visible=False))
             continue
         rows.append(
             EarlierCall(
                 visible=True,
-                time=time_text(earlier.created_at),
-                name=f"{_shown(earlier.server_name)}/{_shown(earlier.tool_name)}",
-                status=status_text(earlier),
-                decided_by=deciders_text(earlier, reader),
+                status=status_text(other),
+                decided_by=deciders_text(other, reader),
                 requester=(
                     ""
-                    if earlier.requester_id == call.requester_id
-                    else _shown(earlier.requester.get_username())
+                    if other.requester_id == call.requester_id
+                    else _shown(other.requester.get_username())
                 ),
+                refused=other.status == CallStatus.REFUSED,
+                hour=hour_text(other.created_at, call.created_at),
+                sentence=call_sentence(other),
             )
         )
     return rows, more
@@ -749,7 +885,8 @@ def approval_state(
     """Return what a page says of the approvals of a call: number, source, persons.
 
     Only a pending call that needs more than one approval has something to
-    say: for any other call the result is None.
+    say: for any other call the result is None. It makes no query for a call whose
+    decisions are already loaded (``decisions_with_persons()``).
 
     Args:
         call: The call.
@@ -760,13 +897,29 @@ def approval_state(
     """
     if call.status != CallStatus.PENDING or requirements.approvals < 2:
         return None
-    decisions = call.decisions.select_related("decided_by")
+    prefetch_related_objects([call], decisions_with_persons())
     source = requirements.approvals_source
     return ApprovalState(
         needed=requirements.approvals,
-        approvers=_approver_names(decisions, call.compute_fingerprint(), reader),
+        approvers=_approver_names(
+            call.decisions.all(), call.compute_fingerprint(), reader
+        ),
         source=approvals_source_text(source),
     )
+
+
+def approvals_missing(approvals: ApprovalState | None) -> int:
+    """Return how many acceptances a waiting call still needs: at least one.
+
+    A call waits for one more also when its number of approvals was lowered after an
+    acceptance: a lower number closes no call.
+
+    Args:
+        approvals: The approvals of the call (``approval_state()``).
+    """
+    if approvals is None:
+        return 1
+    return max(approvals.needed - len(approvals.approvers), 1)
 
 
 def approval_lines(approvals: ApprovalState) -> list[str]:
@@ -794,7 +947,8 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
             may see and the "(you)" after their name. It has no default value,
             so that a caller that forgets it fails at once.
     """
-    earlier_calls, more_earlier_calls = _earlier_calls(call, reader)
+    earlier_calls, more_earlier_calls = _session_calls(call, reader, later=False)
+    later_calls, more_later_calls = _session_calls(call, reader, later=True)
     pending = call.status == CallStatus.PENDING
     agent_tools, tool_outside_list = _agent_tools(call)
     contact = call.agent.contact
@@ -807,14 +961,14 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         sends_data_out=sends_data_out_mark(call),
         why_it_waits=_why_it_waits(entry),
         rule_citation=entry.rule if entry else "",
-        offers_acceptance=pending,
         above_rights=above_rights_mark(call),
         identity_rows=_identity_rows(call),
         rows=_fingerprint_rows(call),
         requester_message=_shown(call.requester_message),
         call_name=f"{_shown(call.server_name)}/{_shown(call.tool_name)}",
-        agent_rows=_agent_rows(call),
-        argument_rows=argument_rows(call.arguments),
+        justification=_shown(call.justification),
+        evidence=_shown(call.evidence),
+        argument_rows=argument_rows(call.arguments, _main_argument(call)),
         arguments=_shown(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),
@@ -823,6 +977,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         agent_purpose=_shown(call.agent.purpose),
         agent_contact=_shown(contact.name) if contact else "",
         tool_what_to_check=_shown(call.tool.what_to_check) if call.tool else "",
+        tool_what_it_does=_shown(call.tool.what_it_does) if call.tool else "",
         kind_what_to_check=_shown(call.kind.what_to_check) if call.kind else "",
         agent_tools=agent_tools,
         tool_outside_list=tool_outside_list,
@@ -832,4 +987,6 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         earlier_refusals=_earlier_refusals(call, reader),
         approvals=approval_state(call, reader, requirements),
         content_emptied=call.content_emptied_at is not None,
+        later_calls=later_calls,
+        more_later_calls=more_later_calls,
     )

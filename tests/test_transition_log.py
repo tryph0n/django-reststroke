@@ -12,7 +12,7 @@ from rules import rule_in_force
 from tools import person, search_tool
 
 from reststroke.calls.decisions import ALREADY_DECIDED, DecisionRefused, decide
-from reststroke.models import Agent, Call, Decision, Rule
+from reststroke.models import Agent, AuditEntry, Call, Decision, Rule
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -72,6 +72,30 @@ def test_each_transition_of_a_call_writes_one_line_with_identifiers_only(
     assert forward.startswith(f"call {call.pk}: accepted -> forwarded, reason=")
     for line in (arrival, decision, forward):
         assert "arguments-7f3a" not in line
+
+
+def test_the_details_of_a_refusal_go_in_no_log_line_and_no_audit_entry(
+    gate, tool, caplog, django_capture_on_commit_callbacks
+):
+    decider = person("decider", tool)
+    call = arrive(gate)
+
+    with (
+        caplog.at_level(logging.DEBUG),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        decide(
+            call,
+            decider,
+            Decision.Outcome.REFUSED,
+            "details-7f3a",
+            fingerprint=call.fingerprint,
+            reason_code="other",
+        )
+
+    assert f"call {call.pk}: pending -> refused" in caplog.text
+    assert "details-7f3a" not in caplog.text
+    assert "details-7f3a" not in str(list(AuditEntry.objects.values()))
 
 
 def test_the_record_of_a_transition_names_the_call_by_both_identifiers(
@@ -153,7 +177,13 @@ def test_an_entry_that_keeps_the_status_writes_no_line(gate, tool, lines):
 
     def refused_decision_then_outcome():
         with pytest.raises(DecisionRefused, match=ALREADY_DECIDED):
-            decide(call, decider, Decision.Outcome.REFUSED, fingerprint="")
+            decide(
+                call,
+                decider,
+                Decision.Outcome.REFUSED,
+                fingerprint="",
+                reason_code="not_requested",
+            )
         gate.post(
             reverse("reststroke:outcome", args=[call.pk]),
             {"outcome": "succeeded"},

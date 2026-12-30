@@ -58,6 +58,10 @@ decision view
 decision page
   The page of a call, in the inbox and admin, where a person compares the request with the call and decides; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
 
+details
+details of a refusal
+  The text that a person writes beside the reason of a refusal. The requester and the persons who can open the call read it; the agent never gets it; see [Accept or refuse](../how-to/decide-calls-in-the-inbox.md#3-accept-or-refuse).
+
 effect of a rule
   What a rule does to its calls: "accept", "refuse" or "ask", which leaves them to a person; see [Rules](../explanation/how-it-works.md#rules-and-requester-rights).
 
@@ -95,7 +99,10 @@ key mode
   The mode of a gate with no `[sign_in]` table: the agent program proves itself with its agent key and names the requester. No token proves that this person asked; see [The requester](../explanation/security-model.md#the-requester).
 
 kind of work
-  A name that an administrator writes to sort the calls to decide; it gives no right. A call keeps the kind of its arrival, from the rule text that it cites, else from its tool; see [Kind of work](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
+  A name that an administrator writes to group the calls to decide, which the list can filter by it; it gives no right. A call keeps the kind of its arrival, from the rule text that it cites, else from its tool; see [Kind of work](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
+
+main argument
+  The one argument of a tool, chosen among its declared arguments, that an administrator marks as the one that matters most when a person decides a call. The decision page lists it first; see [Say what the tool does](../how-to/add-a-tool.md#say-what-the-tool-does-and-which-argument-matters-most).
 
 "may send data out"
   The mark of a tool whose call can send your data out, on by default. No rule, only a person, lets such a call pass; see [Exfiltration](../explanation/how-it-works.md#exfiltration-mitigation).
@@ -137,7 +144,10 @@ purge
   The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/personal-data.md#remove-the-old-audit-records).
 
 quoted text
-  A text from the model that the agent may send to support a call, shown as not verified. The page labels it "text that the agent quotes (not verified)", and the stored field is `evidence`; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
+  A text from the model that the agent may send to support a call, shown as not verified. The page shows it after "It quotes this text:", under "The agent says", and the stored field is `evidence`; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
+
+reason of a refusal
+  One of the four reasons that a person chooses when they refuse a call, and all that the agent gets of the refusal; see [A person decides a call](reason-codes.md#a-person-decides-a-call).
 
 reason code
   The short, stable word in an audit entry that says why a call got its status, such as `deadline_passed`; see [Reason codes](reason-codes.md).

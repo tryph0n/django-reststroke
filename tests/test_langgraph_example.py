@@ -1,4 +1,5 @@
 import asyncio
+import json
 import socket
 import subprocess
 import sys
@@ -154,6 +155,7 @@ def test_the_model_takes_no_turn_while_a_call_waits_and_gets_the_decision(
         Decision.Outcome.REFUSED,
         "Hidden instruction in the notes.",
         fingerprint=email.compute_fingerprint(),
+        reason_code="other",
     )
     task = waiting_call("create_task")
     decide(
@@ -173,7 +175,7 @@ def test_the_model_takes_no_turn_while_a_call_waits_and_gets_the_decision(
     ]
     assert len(model.turns) == 5
     assert "travel-policy" in answers[0].content
-    assert "Hidden instruction in the notes." in answers[2].content
+    assert json.loads(answers[2].content) == {"answer": "no", "reason": "other"}
     assert answers[3].content == "Task 1 created: Repair the printer on floor 2"
     assert all(ANSWER_TOOL not in offered for offered in model.turns)
 

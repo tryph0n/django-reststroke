@@ -167,10 +167,12 @@ def test_a_refused_call_waits_while_its_session_has_a_pending_call_to_the_same_t
     assert Call.objects.get(pk=call.pk).content_emptied_at is not None
 
 
-def test_a_decision_by_a_rule_keeps_its_code_and_one_by_a_person_loses_its_reason(
-    world,
+@pytest.mark.parametrize("details", ["because", REFUSED_BY_RULE])
+def test_a_decision_keeps_its_code_and_one_by_a_person_loses_its_details(
+    world, details
 ):
     call = filled(world, CallStatus.REFUSED)
+    Decision.objects.update(reason_code="other", reason=details)
     Decision.objects.create(
         call=call, outcome="refused", reason=REFUSED_BY_RULE, rule="no-mail"
     )
@@ -178,9 +180,9 @@ def test_a_decision_by_a_rule_keeps_its_code_and_one_by_a_person_loses_its_reaso
     counts = empty_content(0, now=NOW)
 
     assert counts == {"call": 1, "decision": 1}
-    assert dict(Decision.objects.values_list("decided_by_id", "reason")) == {
-        world["bob"].pk: "",
-        None: REFUSED_BY_RULE,
+    assert set(Decision.objects.values_list("rule", "reason_code", "reason")) == {
+        ("", "other", ""),
+        ("no-mail", "", REFUSED_BY_RULE),
     }
 
 

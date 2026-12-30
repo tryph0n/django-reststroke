@@ -120,7 +120,7 @@ def test_a_person_who_is_not_staff_gets_the_page_with_no_link(tool, rule, held_c
 
     assert response.context["rule_url"] == ""
     assert not has_link(response, rule)
-    assert "<h2>Why the call waits</h2>" in response.content.decode()
+    assert response.context["decision_view"].why_it_waits in response.content.decode()
 
 
 @pytest.mark.parametrize(

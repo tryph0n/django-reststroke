@@ -1,0 +1,6 @@
+{# The form that refuses a call. "Correct it" links to a place in it, so its address has no fragment: the browser would keep it through the redirect, and open the next call at its middle. #}
+<form class="reststroke-reasons" method="post" action="{{ refuse_url }}" id="reststroke-refuse-form" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
+  {% include "reststroke/reasons.html" %}
+</form>

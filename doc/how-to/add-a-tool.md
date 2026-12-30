@@ -69,9 +69,22 @@ The admin page of the tool sets the fields below. A change needs the change perm
 | --- | --- | --- |
 | "may send data out" | Whether a person decides each call (above) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolMarkEntry`. While an "accept" rule is in force, only a superuser removes the mark |
 | "approvals needed" | The number of persons who must accept a call ([Ask for several approvals](#ask-for-several-approvals)) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolApprovalsEntry` |
+| "what it does" | One sentence that says what a call does ([Say what the tool does](#say-what-the-tool-does-and-which-argument-matters-most)) | Does not make the tool "to review" |
+| "main argument" | The declared argument that matters most ([Say what the tool does](#say-what-the-tool-does-and-which-argument-matters-most)) | Does not make the tool "to review" |
 | "kind of work" | The kind that sorts the tool ([Give the tool a kind of work](#give-the-tool-a-kind-of-work)) | Does not make the tool "to review" |
 | "what to check" | The criteria for the person who decides ([Give the tool a kind of work](#give-the-tool-a-kind-of-work)) | Does not make the tool "to review" |
 | "declaration of the arguments" | The arguments that a call must match (step 2) | Makes the tool "to review" (step 5) |
+
+### Say what the tool does, and which argument matters most
+
+The name `crm/send_message` does not tell a person what a call does, and the arguments show in alphabetical order, whatever their importance. Two optional fields of the admin page of the tool help ({py:attr}`~reststroke.models.Tool.what_it_does` and {py:attr}`~reststroke.models.Tool.main_argument`). They are set under the same right as the other fields, and the save checks that right too.
+
+- "what it does": one sentence, in one language, like "what to check". The decision page shows it beside the exact name of the tool. With no sentence, the page shows the exact name and says that nobody described what the tool does.
+- "main argument": the {term}`main argument`, chosen in a list of the arguments that the stored declaration holds. The form refuses a name that the tool does not declare. The decision page lists this argument first. A tool with no argument has only the empty choice. Save a new declaration first, then choose the argument.
+
+Nothing fills these fields from the definition that the tool server serves, because that text is not trusted. The decision page of a call, also a past one, shows the sentence and the main argument as they are now, like the text "what to check". A change of either leaves a reviewed tool reviewed, because neither is part of the definition, and it has no record of its own.
+
+A new declaration can drop the main argument. The pages then read it as empty, and the admin page of the tool keeps the stored name in the list, marked "no longer declared", so that the choice does not go away unseen. Choose another argument, or the empty choice, to clear it.
 
 ### Ask for several approvals
 
@@ -102,7 +115,7 @@ A kind cannot be deleted while a tool, a call, a rule version or a waiting rule 
 
 The tool and the kind each have a text "what to check": the criteria that the person who decides applies before accepting a call. The text of a tool is set on its admin page (step 4). The text of a kind is set on the page of the kind, with the model permissions on kinds.
 
-The decision page shows the text of the tool of the call and the text of its kind, in the section that compares the request and the call, before its two sides. Each is tagged "Written by an administrator". A text that is not written shows nothing. That kind is the one stored on the call, not the current kind of the tool.
+The decision page shows the text of the tool of the call and the text of its kind, under the main argument, with the label "To check, written by an administrator". A text that is not written shows nothing. That kind is the one stored on the call, not the current kind of the tool.
 
 No route of the gate sets these texts. Nothing fills them from the definition that the tool server serves, because that definition is untrusted.
 
@@ -170,7 +183,7 @@ The sign-in of the inbox is set in [The sign-in page](../getting-started/install
 
 ## Check that it works
 
-After the accept, the page says "The call is accepted. It goes to its tool when the agent comes back for the answer.". When the call needs more approvals, it says "Your acceptance is recorded. The call waits for the acceptance of other persons." instead.
+After the accept, the next page of the inbox says "Call 12 accepted.", with the number of the call. When the call needs more approvals, it says "Your acceptance is recorded. The call waits for 1 more approval." instead. The admin says it on the page of the call.
 
 Once the call is accepted, the agent program {term}`comes back <come back>` with the handle and gets the result ([Read what the agent gets back](gate-and-agent.md#10-read-what-the-agent-gets-back)).
 

@@ -11,7 +11,7 @@ from django.db import connection, transaction
 from django.db.models import Count, F
 from django.utils import timezone
 
-from reststroke.calls.decisions import approvals_of_calls
+from reststroke.calls.decisions import OTHER, approvals_of_calls
 from reststroke.models import (
     Agent,
     AgentSession,
@@ -772,7 +772,7 @@ def refusal_of(call: Call) -> tuple[str, datetime]:
         call: A call whose status is refused.
 
     Returns:
-        The reason text and the time of the refusal.
+        The reason code and the time of the refusal.
     """
     return refusals_of([call])[call.pk]
 
@@ -804,15 +804,38 @@ def _unlisted_acceptors(coarse: dict[int, tuple[Call, AuditEntry]]) -> set[int]:
     return {pk for pk in asked if not listed.get(pk, False)}
 
 
+def refusal_entry(call: Call) -> AuditEntry | None:
+    """Return the audit entry that made the call refused, or None.
+
+    Its ``old_status`` says when: "" at the arrival, "pending" while the call waited,
+    "accepted" before the call went out. A call can have lost its entries.
+
+    Args:
+        call: The call, with its ``audit_entries`` readable.
+    """
+    return next(
+        (
+            entry
+            for entry in call.audit_entries.all()
+            if entry.new_status == CallStatus.REFUSED
+            and entry.old_status != CallStatus.REFUSED
+        ),
+        None,
+    )
+
+
 def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
     """Return the reason that the gate gets with "no" for refused calls, and when.
 
-    The reason is the one of the refused decision (a person, or the rule that
-    refused), else the code of the audit entry that made the call refused: the
-    call was refused at entry or before the gate forwarded it. The time
-    is the one of that decision or entry.
+    The reason is always a code, so nothing that a person wrote can reach the
+    agent through it. It is the code of the refused decision (the one that the
+    person chose, or ``refused_by_rule``), else the code of the audit entry that
+    made the call refused: the call was refused at entry or before the gate
+    forwarded it. A refusal by a person stored before the codes existed has a
+    text and no code, and gives ``OTHER``. The time is the one of that decision
+    or entry.
 
-    The code goes through ``public_reason()``, except a code of
+    The code of an entry goes through ``public_reason()``, except a code of
     ``COARSE_CODES``: it is a fact about a person, so it stays as it is when the
     list of the agent of the call names that person, as a person or through a
     group (``Agent.list_names()``), and goes through ``public_reason()``, which
@@ -832,8 +855,9 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
             are not refused are left out of the result.
 
     Returns:
-        For the primary key of each refused call, the reason text and the time
-        of the refusal.
+        For the primary key of each refused call, the reason code and the time
+        of the refusal. A call that no decision refused and that lost its audit
+        entries is left out: nothing says its reason any more.
     """
     refusals: dict[int, tuple[str, datetime]] = {}
     coarse: dict[int, tuple[Call, AuditEntry]] = {}
@@ -846,14 +870,14 @@ def refusals_of(calls: Iterable[Call]) -> dict[int, tuple[str, datetime]]:
             if decision.outcome == Decision.Outcome.REFUSED
         ]
         if refused:
-            refusals[call.pk] = refused[-1].reason, refused[-1].decided_at
+            last = refused[-1]
+            by_rule = last.decided_by_id is None
+            code = last.reason if by_rule else last.reason_code or OTHER
+            refusals[call.pk] = code, last.decided_at
             continue
-        entry = next(
-            entry
-            for entry in call.audit_entries.all()
-            if entry.new_status == CallStatus.REFUSED
-            and entry.old_status != CallStatus.REFUSED
-        )
+        entry = refusal_entry(call)
+        if entry is None:
+            continue
         if entry.reason_code in COARSE_CODES:
             coarse[call.pk] = call, entry
         else:

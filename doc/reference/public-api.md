@@ -21,18 +21,20 @@ Each setting on the [Settings](settings.md) page is public.
 
 - `reststroke.urls`: the routes of the gate interface, with `app_name = "reststroke"`. See [Gate interface](gate-interface.md).
 - `reststroke.inbox_urls`: the pages of the {term}`inbox`, with `app_name = "reststroke_inbox"`. See {doc}`its docstring </api/reststroke/inbox_urls/index>`.
+  - `refuse_calls` (`calls/refuse/`): the page that refuses several calls. `call` holds the number of each call, in the query to open the page and in the form that it posts. No parameter accepts a call.
 
 ## Templates and style sheet
 
-A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheet `reststroke/reststroke.css` and its custom properties. Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheet (colours, sizes, layout) are not public.
+A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheets and their custom properties. A page loads one of two sheets: `reststroke/reststroke.css`, or `reststroke/pages.css` for a page with the new design ([ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet)). Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheets (colours, sizes, layout) are not public.
 
-The id of an element (such as the one of the main element) and the `data-reststroke-*` attributes are not on this list: they tie the skip link, the help texts of the forms, the reload button and the script `reststroke/refresh.js` to their elements.
+The id of an element (such as the one of the main element) and the `data-reststroke-*` attributes are not on this list: they tie the skip link, the help texts of the forms, the notice of a change and the script `reststroke/refresh.js` to their elements.
 
 ### Blocks of `reststroke/base.html`
 
 The pages of the inbox extend `reststroke/base.html`. A host overrides one of these blocks in a template of its own, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) tells.
 
 - `title`: the text of the `<title>` element.
+- `style_sheet`: the link to the style sheet of the page. A page with the new design names `reststroke/pages.css` here.
 - `extra_head`: the elements that a host adds to `<head>`, such as its own style sheet.
 - `header`: the whole header.
 - `nav`: the tabs, inside the header.
@@ -43,37 +45,59 @@ The pages of the inbox extend `reststroke/base.html`. A host overrides one of th
 
 ### Scope
 
-Each rule of the sheet has one of two scopes, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) gives them.
+Each selector of a sheet starts with one of two scopes. Only `@font-face`, `@keyframes`, `@view-transition` and `::view-transition-*` have no scope, because CSS gives them none ([ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet)).
 
 - `reststroke-inbox`: the class of the `<body>` of the inbox pages. The custom properties are set on it.
 - `reststroke-admin`: the class that the admin pages of reststroke that use its markup add to the `<body>`: the pages of a call, its history and its decision, and the pages of the tool review.
 
 ### Classes
 
-Each class that the sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
+Each class that a sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
 
-- Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumbs`, `reststroke-breadcrumb`.
-- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-alert`, `reststroke-notice`, `reststroke-message`, `reststroke-field-error`, `reststroke-refresh`.
-- Buttons and tags: `reststroke-button`, `reststroke-button-quiet`, `reststroke-tag`.
-- Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-earlier-calls`, `reststroke-earlier-refusals`, `reststroke-sort` (the link of a header that sorts), `reststroke-sort-arrow`, `reststroke-compact` (a cell that keeps each line whole), `reststroke-sr-only` (a text for a screen reader only).
-- The decision page: `reststroke-decision`, `reststroke-decision-layout`, `reststroke-decision-main`, `reststroke-sections`, `reststroke-panel`, `reststroke-facts`, `reststroke-agent-info`, `reststroke-agent-text`, `reststroke-request`, `reststroke-request-label`, `reststroke-arguments`, `reststroke-compare`, `reststroke-compare-side`, `reststroke-reason`, `reststroke-outcome`, `reststroke-wrap`.
+- Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumb`.
+- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-field-error`.
+- Buttons: `reststroke-button`, `reststroke-button-quiet`.
+- Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-request`, `reststroke-request-label`.
+- Blocks: `reststroke-panel` (a framed form), `reststroke-wrap` (a text that keeps its line feeds, on the admin pages of the tool review).
+- Only in `reststroke/pages.css`:
+  - `reststroke-page`: the block that holds the markup of reststroke in an admin page. Around it, the titles, links and buttons are those of the admin.
+  - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`, `reststroke-sr-only` (a text for a screen reader only).
+  - The notice of a change: `reststroke-notice`, `reststroke-refresh`, `reststroke-changed`.
+  - The list of the calls to decide: `reststroke-with-rail`, `reststroke-rail` (the filter by kind of work), `reststroke-body`, `reststroke-start` (the way to the most urgent call), `reststroke-list` (the table), `reststroke-picking` (the form around the table), `reststroke-ticked` (the bar that refuses the ticked calls), `reststroke-sentence` (what a call does), `reststroke-value`, `reststroke-key`, `reststroke-mark`, `reststroke-waits` (the approvals of a call that needs more than one), `reststroke-soon` (a deadline that is near or passed), `reststroke-over` (the page when no call is left).
+  - The page that refuses several calls: `reststroke-several`.
+  - Above and under a call: `reststroke-breadcrumbs` (in the admin), `reststroke-line`, `reststroke-up`, `reststroke-stage`, `reststroke-done`, `reststroke-deadline`, `reststroke-next`, `reststroke-more`, `reststroke-fold`, `reststroke-tip`, `reststroke-to-ask`, `reststroke-who-does`, `reststroke-definition`.
+  - The sheet of a call and its parts: `reststroke-slip`, `reststroke-way`, `reststroke-tall`, `reststroke-effect`, `reststroke-tool`, `reststroke-marks`, `reststroke-heard`, `reststroke-goes`, `reststroke-you`, `reststroke-not-mine`.
+  - The steps of a call: `reststroke-step`, `reststroke-after`, `reststroke-ring`, `reststroke-sign`, `reststroke-full`, `reststroke-what`, `reststroke-pin`, `reststroke-is-now`, `reststroke-is-on`, `reststroke-is-stop`, `reststroke-is-next`, `reststroke-is-never`, `reststroke-broken`, `reststroke-again`, `reststroke-reason`.
+  - The words that come through the agent: `reststroke-agent`, `reststroke-copy`, `reststroke-bubble`, `reststroke-because`, `reststroke-from`, `reststroke-words`, `reststroke-why-text`, `reststroke-proof`, `reststroke-proven`, `reststroke-gone`, `reststroke-strong`, `reststroke-aside`.
+  - What goes out: `reststroke-main`, `reststroke-wide`, `reststroke-args`, `reststroke-leaving`, `reststroke-long`, `reststroke-end`, `reststroke-plain` (a main argument that is too long for the large type), `reststroke-escape` (a hidden character shown as its code), `reststroke-check`, `reststroke-trail`, `reststroke-here`.
+  - The decision: `reststroke-approvals`, `reststroke-blocked`, `reststroke-two`, `reststroke-guarded` (the buttons do not answer at once), `reststroke-go`, `reststroke-why`, `reststroke-under`, `reststroke-late`, `reststroke-reasons`, `reststroke-place`, `reststroke-pick` (the buttons of the reasons), `reststroke-chosen`, `reststroke-always`, `reststroke-recall` (the reminder before the decision on a narrow screen), `reststroke-asked`.
 - A class built from a value (one pattern each):
   - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
   - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).
-  - `reststroke-stamp-<outcome>`: the outcome of a decision, `accepted` or `refused`. It goes with `reststroke-stamp`.
+  - `reststroke-cell-<column>`: a cell of the list of the calls to decide, or of the decisions of the day. The values are `tick`, `action`, `flags`, `requester`, `expires`, `decision` and `tool`.
 - The class `reststroke-status` goes with each `reststroke-status-<status>`.
 
 ### Custom properties
 
-Set on `reststroke-inbox`.
+Set on `reststroke-inbox`. In `reststroke/reststroke.css`:
 
 - Text and surfaces: `--reststroke-ink`, `--reststroke-muted`, `--reststroke-label`, `--reststroke-page`, `--reststroke-paper`, `--reststroke-field`.
 - Lines: `--reststroke-rule`, `--reststroke-dotted`, `--reststroke-field-rule`.
 - Links and focus: `--reststroke-link`, `--reststroke-link-hover`, `--reststroke-focus`, `--reststroke-hover`, `--reststroke-selection`.
 - Colours of a state: `--reststroke-red-border`, `--reststroke-red-text`, `--reststroke-red-bg`, `--reststroke-green-border`, `--reststroke-green-text`, `--reststroke-green-bg`, `--reststroke-ocre-border`, `--reststroke-ocre-text`, `--reststroke-ocre-bg`.
-- Hatching: `--reststroke-hatch-dark`, `--reststroke-hatch-light`.
 - Fonts: `--reststroke-sans`, `--reststroke-serif`, `--reststroke-mono`.
 - Widths: `--reststroke-page-width`, `--reststroke-text-width`, `--reststroke-narrow-width`.
+
+In `reststroke/pages.css`, where `reststroke-admin` sets the same colours and fonts, each colour from a variable of the admin:
+
+- Theme: `--reststroke-color-scheme` (only on `reststroke-inbox`). It is `light dark`, so the pages follow the system. `light` keeps the light theme ([Advice to the host](../how-to/host-advice.md#the-dark-theme-of-the-inbox-pages)).
+- Text and surfaces: `--reststroke-ink`, `--reststroke-ink-soft`, `--reststroke-paper`, `--reststroke-desk`.
+- Lines: `--reststroke-rule`, `--reststroke-line`.
+- What comes through the agent: `--reststroke-copy`, `--reststroke-copy-ink`, `--reststroke-copy-soft`.
+- What a person does or writes: `--reststroke-pen`, `--reststroke-pen-soft`, `--reststroke-on-pen`.
+- A mark: `--reststroke-mark`.
+- Fonts: `--reststroke-sans`, `--reststroke-mono`.
+- Space at the sides of the page: `--reststroke-gutter`.
 
 ## Python names
 
@@ -87,7 +111,7 @@ A host that writes an admin page for the agents or the tools builds on these nam
 | --- | --- | --- |
 | {py:class}`~reststroke.admin.OneListChangeAdmin` | `reststroke.admin` | The base of an admin page that saves its many-to-many fields as one change of the agent lists. |
 | {py:func}`~reststroke.agent_lists.one_change` | `reststroke.agent_lists` | A `with` block that refuses the {term}`open calls <open call>` once, at its end, for a change that writes several list entries. |
-| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"may send data out"`, the declaration and the {term}`kind of work`. |
+| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"may send data out"`, the declaration, the {term}`kind of work`, the texts "what to check" and "what it does", and the {term}`main argument`. |
 
 [Set the requesters of the agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent) gives the use of the first two.
 
@@ -97,7 +121,7 @@ A host reads these models and fields. Its data migration that adds a tool writes
 
 | Name | Module | Public part |
 | --- | --- | --- |
-| {py:class}`~reststroke.models.Tool` | `reststroke.models` | The fields `server`, `name`, `arguments` and `sends_data_out`, and the property `to_review` (a {term}`tool to review`). See [Add a tool](../how-to/add-a-tool.md). For a page that reviews a tool: `definition_view()`, what the person reads, and `definition_fingerprint()`, its fingerprint. The page sends back the fingerprint of the definition that it showed, and gives that value to `review_tool()`. |
+| {py:class}`~reststroke.models.Tool` | `reststroke.models` | The fields `server`, `name`, `arguments`, `sends_data_out`, `what_it_does` and `main_argument`, and the property `to_review` (a {term}`tool to review`). See [Add a tool](../how-to/add-a-tool.md). For a page that reviews a tool: `definition_view()`, what the person reads, and `definition_fingerprint()`, its fingerprint. The page sends back the fingerprint of the definition that it showed, and gives that value to `review_tool()`. |
 | {py:class}`~reststroke.models.WaitingRuleText` | `reststroke.models` | For a page that activates a rule: `text_view()`, what the person reads (each field of the text by name; the argument name, the value and the name of the kind of work show each hidden character as a visible escape), and `text_fingerprint()`, its fingerprint. The page sends back the fingerprint of the text that it showed, and gives that value to `activate_rule()`. See [Reviews and activations](#reviews-and-activations). |
 | {py:class}`~reststroke.models.Agent` | `reststroke.models` | The field `is_active` and `save()`, which refuses the open calls of an agent that it disables. See [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent). |
 | The declaration of arguments | `reststroke.utils.declaration` | The shape of `Tool.arguments`: see {doc}`its docstring </api/reststroke/utils/declaration/index>`. |

@@ -1,0 +1,60 @@
+"""What the inbox does after a click on a decision: the message and the next call."""
+
+from collections.abc import Iterable
+
+from django.contrib.auth.models import AbstractUser
+from django.utils.html import format_html
+from django.utils.safestring import SafeString
+from django.utils.translation import gettext
+
+from reststroke.models import Call
+from reststroke.pages.call_sort import expiry_order, most_urgent
+from reststroke.pages.chosen_kind import inbox_url
+from reststroke.pages.decision_messages import done_text
+
+# In the address of a page that opens by itself after a decision or after "Skip".
+# There, the buttons do not answer at once (``pages.css``, ``reststroke-guarded``).
+GUARDED = "guarded"
+
+
+def call_after(call: Call, decidable: Iterable[Call]) -> Call | None:
+    """Return the call that expires just after this one, or None.
+
+    The order is the one of the list (``expiry_order()``). A call that expires before
+    this one is not returned: from call to call, a person reaches the end and does not
+    turn in a circle. Nor is a call whose deadline has passed (``most_urgent()``).
+
+    Args:
+        call: The call that the person decided, reads or skips.
+        decidable: The calls that the person may decide (``decidable_calls()``), of
+            the kind that they chose (``of_kind()``).
+    """
+    here = expiry_order(call)
+    return most_urgent(other for other in decidable if expiry_order(other) > here)
+
+
+def guarded_url(call: Call, kind: str) -> str:
+    """Return the address of the decision page of a call that opens by itself.
+
+    Args:
+        call: The call.
+        kind: The kind that the person chose (``chosen_kind()``).
+    """
+    return inbox_url("decision", call, kind=kind, **{GUARDED: 1})
+
+
+def done_message(call: Call, user: AbstractUser, outcome: str, kind: str) -> SafeString:
+    """Return ``done_text()`` with a link to the call, for a page of another call.
+
+    Args:
+        call: The call, as the decision left it.
+        user: The person who decided.
+        outcome: ``ACCEPTED`` or ``REFUSED``.
+        kind: The kind that the person chose (``chosen_kind()``).
+    """
+    return format_html(
+        '{} <a href="{}">{}</a>',
+        done_text(call, user, outcome),
+        inbox_url("decision", call, kind=kind),
+        gettext("See it again"),
+    )

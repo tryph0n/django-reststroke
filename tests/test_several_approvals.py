@@ -56,6 +56,7 @@ def act(call, user, outcome):
         outcome,
         "no" if outcome == REFUSED else "",
         fingerprint=call.compute_fingerprint(),
+        reason_code="other" if outcome == REFUSED else "",
     )
 
 

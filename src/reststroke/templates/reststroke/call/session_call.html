@@ -1,0 +1,3 @@
+{% load i18n %}
+{% if other.visible %}<p><span>{{ other.hour }}</span> {{ other.sentence }}{% if other.requester %} ({% blocktranslate with requester=other.requester %}requester {{ requester }}{% endblocktranslate %}){% endif %}, {{ other.status }}{% if other.decided_by %}, {{ other.decided_by }}{% endif %}</p>
+{% else %}<p>{% translate "A call that you may not see." %}</p>{% endif %}

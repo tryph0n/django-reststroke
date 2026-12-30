@@ -1,0 +1,21 @@
+{% comment %}
+One drawing for each step of a call, for a page that loads reststroke/pages.css:
+
+  {% templatetag openblock %} include "reststroke/sign.html" with name="agent" {% templatetag closeblock %}
+
+The names are agent, parcel, person, tool, flag, cross, question, clock, rule and
+gate. The gate is a barrier: it stands for reststroke when it refuses a call by
+itself, so that no drawing suggests a person or a rule.
+A screen reader does not read the drawing: put its word beside it.
+{% endcomment %}<svg class="reststroke-sign" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+{% if name == "agent" %}<path d="M12 7V3.5M9 3.5h6"/><rect x="4" y="7" width="16" height="12.5" rx="2.5"/><path class="reststroke-full" d="M8 11h2.6v3H8zM13.4 11H16v3h-2.6z"/>
+{% elif name == "parcel" %}<path d="M12 3l8 4.4v9.2L12 21l-8-4.4V7.4z"/><path d="M4 7.4l8 4.4 8-4.4M12 11.8V21M8 5.2l8 4.4"/>
+{% elif name == "person" %}<circle cx="12" cy="7.5" r="4"/><path d="M4 20.5c0-4.2 3.4-6.5 8-6.5s8 2.3 8 6.5z"/>
+{% elif name == "tool" %}<path d="M20.4 7.2a5 5 0 0 1-6.7 5.6l-6.5 6.6a2 2 0 0 1-2.9-2.9l6.6-6.5a5 5 0 0 1 5.6-6.7l-2.9 2.9.6 2.6 2.6.6z"/>
+{% elif name == "flag" %}<path d="M6 21V4M6 4.5h12l-3 4 3 4H6"/>
+{% elif name == "cross" %}<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>
+{% elif name == "question" %}<path d="M8.6 9a3.4 3.4 0 1 1 4.9 3c-1 .5-1.5 1.1-1.5 2.3M12 17.9v.2"/>
+{% elif name == "clock" %}<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>
+{% elif name == "rule" %}<path d="M6 3.5h8.5L18 7v13.5H6zM9 10.5h6M9 13.7h6M9 17h3.5"/>
+{% elif name == "gate" %}<path d="M5.5 20.5V8M18.5 20.5V8M3 8h18v5H3zM7.5 13l3-5M13.5 13l3-5"/>
+{% endif %}</svg>

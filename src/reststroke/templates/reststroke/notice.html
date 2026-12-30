@@ -1,0 +1,7 @@
+{% load i18n %}
+{# What changed while the page was open: the script refresh.js fills it in and shows it. With "reload_form", a call that still waits comes back through this form, so that the page keeps the typed text. #}
+<div class="reststroke-changed" data-reststroke-show="notice" hidden>
+  <p class="reststroke-notice" data-reststroke-text="notice"></p>
+  {% if reload_form %}<button type="submit" class="{{ button_class }}" form="{{ reload_form }}" name="show_new_content" value="1" formnovalidate data-reststroke-show="content_changed" hidden>{% translate "See the call as it is now" %}</button>{% endif %}
+  <a class="{{ button_class }}" href="{{ page_url }}"{% if reload_form %} data-reststroke-show="closed" hidden{% endif %}>{% translate "See the call as it is now" %}</a>
+</div>

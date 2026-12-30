@@ -4,7 +4,7 @@ reststroke keeps personal data in its database, and the host is the data control
 
 ```{figure} ../diagrams/personal-data.drawio.png
 :width: 100%
-:alt: Diagram of the personal data of one call in the database of your host, in two lanes, with the flows that leave it. Lane 1, the content of the call (the arguments, the message of the requester, the justification, the quoted text and the reason that a person wrote): the command empty_content, run by your host after the setting RESTSTROKE_CONTENT_RETENTION_DAYS and on final calls only, empties it, and it is then marked as emptied while the proof stays. Lane 2, the proof of the call (who asked, who decided, when, the status, the reason code and the fingerprint): the command purge_audit, run by your host after the setting RESTSTROKE_AUDIT_RETENTION_DAYS, removes it. Below the proof, the user rows of your host are cited by the records through a protected key (PROTECT); you deactivate or anonymize a user row, which erases nothing, and you delete the row only once no record cites it. Outside the database, the flows out. From the content, the arguments of an accepted call go to the gate and then to the tool server, and the reason that a person wrote goes to the agent program and then to the AI provider in its next prompt. From the proof, the requester goes to the gate, which sends it to the tool server in the _meta of the call. The results of the tools go from the tool server through the gate and the agent program to the AI provider and are never in the database; a call keeps only an outcome code. Nothing goes to the maintainers of reststroke. A pending call, or an accepted call not yet forwarded, keeps its content: only a final call (refused, expired or forwarded with an outcome) is emptied.
+:alt: Diagram of the personal data of one call in the database of your host, in two lanes, with the flows that leave it. Lane 1, the content of the call (the arguments, the message of the requester, the justification, the quoted text and the details of a refusal): the command empty_content, run by your host after the setting RESTSTROKE_CONTENT_RETENTION_DAYS and on final calls only, empties it, and it is then marked as emptied while the proof stays. Lane 2, the proof of the call (who asked, who decided, when, the status, the reason code and the fingerprint): the command purge_audit, run by your host after the setting RESTSTROKE_AUDIT_RETENTION_DAYS, removes it. Below the proof, the user rows of your host are cited by the records through a protected key (PROTECT); you deactivate or anonymize a user row, which erases nothing, and you delete the row only once no record cites it. Outside the database, the flows out. From the content, the arguments of an accepted call go to the gate and then to the tool server. From the proof, the requester goes to the gate, which sends it to the tool server in the _meta of the call. The reason code of a refusal goes to the gate, then to the agent program, then to the AI provider in the next prompt. The results of the tools go from the tool server through the gate and the agent program to the AI provider and are never in the database; a call keeps only an outcome code. Nothing goes to the maintainers of reststroke. A pending call, or an accepted call not yet forwarded, keeps its content: only a final call (refused, expired or forwarded with an outcome) is emptied.
 
 What happens to the content and to the proof of one call, and what leaves the database.
 ```
@@ -33,7 +33,7 @@ Most readers in the column "Who reads it" fall in three groups: the persons who 
 | `AuditEntry.requester` | reststroke, copied from the call when the entry is added | admin users, audit readers | No. | Anonymize the user. The audit keeps the link to prove who requested. |
 | `Call.arguments` | the agent; can name any person | persons who decide, admin users, the tool server, and the gate in the later answer of an accepted call | Yes. The arguments of an accepted call go to the tool. | Empty it. |
 | `Call.requester_message`, `Call.justification`, `Call.evidence` | the requester, the agent | persons who decide, admin users | No. | Empty them. |
-| `Decision.reason` | the person who refused | persons who decide, admin users, the agent, the requester (in the inbox) | Yes. It goes back to the agent, and can reach the AI provider through it. | Empty it. |
+| `Decision.reason` | the person who refused (the details of the refusal) | persons who may decide the call at its {term}`sensitivity level`, admin users who may view the calls, the requester (in the inbox), the person who wrote them (in "Decided"). Another person who may decide calls to the tool does not read it ([Who reads what](../explanation/security-model.md#sensitivity-level)). | No. The agent gets only the code of the refusal. | Empty it. |
 | `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | admin users, audit readers | No. | The audit keeps them. |
 | `Agent.requesters` | an administrator, in the admin of the agent | admin users | No. | Remove the user from the list, or anonymize the user. |
 | `TeamManager.person` | an administrator, in the admin of the team managers | admin users | No. | Remove the manager, or anonymize the user. The records of the namings keep the person after the removal: see the next row. |
@@ -45,7 +45,7 @@ Most readers in the column "Who reads it" fall in three groups: the persons who 
 | `Decision.decided_by`, `AuditEntry.actor`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `ToolApprovalsEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.actor`, `PersonStatusEntry.actor` | reststroke, when a person acts | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 | `AuditEntry.person`, `GroupMembershipEntry.person`, `PersonStatusEntry.person`, `RuleRemoval.person` | reststroke: the person whom the step is about, such as the person added to a group | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove whom each step was about. |
 
-The agent gets only the refusal reason. The tool server of a call gets its arguments, `Call.requester` and the stable identifier `Call.stable_id`, and no other field of the table. A read tool uses the requester to return what this requester can see.
+The agent gets only the code of a refusal ([The codes that the agent gets](../reference/gate-interface.md#the-codes-that-the-agent-gets)). The tool server of a call gets its arguments, `Call.requester` and the stable identifier `Call.stable_id`, and no other field of the table. A read tool uses the requester to return what this requester can see.
 
 The later answer of an accepted call gives the gate the arguments and the requester, because the gate keeps no copy of a waiting call. No other answer gives the arguments. The gate sends the arguments to the tool only when they match the {term}`handle` of the call ([The handle of the gate](../adr/004-gate-interface.md#the-handle-of-the-gate) in ADR-004).
 
@@ -68,7 +68,7 @@ A naming of a manager goes with its person only when no record cites the person.
 
 ## Empty the content fields
 
-The content fields are `Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and the reason that a person wrote in `Decision.reason`. The stored code of a refusal by a rule, such as `refused_by_rule`, is not content and stays. No status, constraint or audit entry depends on them ([The content fields can be emptied](../adr/003-reststroke-storage.md#the-content-fields-can-be-emptied) in ADR-003).
+The content fields are `Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and the details that a person wrote in `Decision.reason`. The code of a refusal is not content and stays, for a person (`Decision.reason_code`) and for a rule (`refused_by_rule`). No status, constraint or audit entry depends on them ([The content fields can be emptied](../adr/003-reststroke-storage.md#the-content-fields-can-be-emptied) in ADR-003).
 
 The command `empty_content` empties them for the finished calls that are old enough.
 
@@ -85,12 +85,12 @@ The cut is the one of `purge_audit`: midnight (`TIME_ZONE`) that many days befor
 
 - it is final: refused, expired, or forwarded with an outcome (`Call.outcome` is not empty);
 - its last audit entry is from before the cut;
-- its {term}`deadline`, if it has one, is not after the current time. Until the deadline, the gate still gives the agent the reason of a refusal.
+- its {term}`deadline`, if it has one, is not after the current time. Until the deadline, the gate still reads the code of a refusal, and `purge_audit` has the same rule.
 
 For each such call, the command:
 
 - sets the arguments to null;
-- empties the three texts, and the reason that a person wrote in each decision of the call. A decision by a rule keeps its code;
+- empties the three texts, and the details that a person wrote in each decision of the call. Each refusal keeps its code;
 - sets `Call.content_emptied_at`.
 
 The admin and the decision page then say that the content was emptied. So nobody reads an empty field as a call sent with no arguments. The command deletes no audit entry: the {term}`origin reference`, who requested the call, who accepted or refused it, and when stay.
@@ -105,9 +105,9 @@ A run that fails writes the counts of the batches that committed, and the next r
 
 ### The calls that keep their content
 
-A refused call keeps its content while its session has a pending call to the same server and tool. The reason: the decision page of that pending call shows the earlier refusals of its session, server and tool, with their reasons.
+A refused call keeps its content while its session has a pending call to the same server and tool. The reason: the decision page of that pending call shows the earlier refusals of its session, server and tool, with their details for a person who may open those calls.
 
-This rule protects only at the time of the run. A call that comes later in the same session, or during a run, shows the earlier refusals with an empty reason.
+This rule protects only at the time of the run. A call that comes later in the same session, or during a run, shows the earlier refusals with their reasons and no details.
 
 A pending or accepted call keeps its content, because:
 
@@ -136,7 +136,7 @@ The cut is midnight (`TIME_ZONE`) that many days before the current day. So a ru
 - A call goes, with its audit entries and its decisions, when all of these hold:
   - it is final: accepted and never sent, refused, expired, or forwarded with an outcome;
   - its last audit entry is from before the cut;
-  - its {term}`deadline`, if it has one, is not after the current time. Until the deadline, the gate still gives the agent the reason of a refusal.
+  - its {term}`deadline`, if it has one, is not after the current time. Until the deadline, the gate still gives the agent the code of a refusal.
 - These calls stay, with all their entries and decisions:
   - a pending call;
   - a call whose deadline is after the run;

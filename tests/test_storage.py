@@ -121,3 +121,23 @@ def test_a_decision_needs_a_rule_or_a_person_and_not_both(
             rule=rule,
             decided_by=decider if with_person else None,
         )
+
+
+@pytest.mark.parametrize(
+    ("outcome", "by"),
+    [
+        (Decision.Outcome.ACCEPTED, "person"),
+        (Decision.Outcome.REFUSED, "rule"),
+    ],
+    ids=["an-acceptance", "a-refusal-by-a-rule"],
+)
+def test_only_a_refusal_by_a_person_has_a_reason_code(call, decider, outcome, by):
+    maker = {"decided_by": decider} if by == "person" else {"rule": "a-rule"}
+
+    with (
+        pytest.raises(IntegrityError, match="reststroke_decision_code_of_a_person"),
+        transaction.atomic(),
+    ):
+        Decision.objects.create(
+            call=call, outcome=outcome, reason_code="other", **maker
+        )

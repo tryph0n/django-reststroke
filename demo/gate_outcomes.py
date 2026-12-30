@@ -23,7 +23,7 @@ AGENT_DISABLED = "agent_disabled"
 # The default of the package is shorter, because a host is not a reader.
 WAIT_LIMIT = 3600.0
 
-# The longest reason that the log keeps: a person writes it.
+# The longest reason that the log keeps: a tool that fails can answer any text.
 MAX_REASON_LENGTH = 200
 
 

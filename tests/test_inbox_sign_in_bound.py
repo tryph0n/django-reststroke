@@ -217,7 +217,7 @@ def test_a_post_that_writes_a_rule_removes_one_or_saves_a_choice_changes_nothing
     ("holder", "name", "data", "atomic"),
     [
         ("decider", "accept", {"personal_rule": "on"}, False),
-        ("decider", "refuse", {"reason": "No, the query is wrong"}, False),
+        ("decider", "refuse", {"reason": "not_requested"}, False),
         ("stranger", "accept", {"personal_rule": "on"}, False),
         ("decider", "accept", {"personal_rule": "on"}, True),
     ],
@@ -257,16 +257,12 @@ def test_a_decision_from_a_barred_session_changes_nothing_and_is_audited(
     assert (entry.reason_code, entry.person) == (expected, user)
 
 
-@pytest.mark.parametrize(
-    "data",
-    [{}, {SHOW_NEW_CONTENT: "1"}],
-    ids=["no reason", "new content"],
-)
-def test_a_refusal_with_no_valid_reason_and_the_new_content_button_show_no_call(
-    barred, reference, call, data
+def test_the_button_that_asks_for_the_new_content_shows_no_call(
+    barred, reference, call
 ):
     response = barred.post(
-        url("refuse", call), {"fingerprint": call.compute_fingerprint(), **data}
+        url("refuse", call),
+        {"fingerprint": call.compute_fingerprint(), SHOW_NEW_CONTENT: "1"},
     )
 
     assert response.status_code == 403

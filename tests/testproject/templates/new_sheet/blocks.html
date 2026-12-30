@@ -1,0 +1,97 @@
+{# The blocks of the new sheet: a call that waits, then the steps after a decision. #}
+<div class="reststroke-line">
+  <p><span class="reststroke-up"><a href="#more">To decide</a> / </span>Call 12<span class="reststroke-stage">, step 3 of 5: you decide</span></p>
+  <p class="reststroke-done" role="status">Call 11 accepted. <a href="#more">See it again</a></p>
+  <p class="reststroke-deadline">Expires on 30 December at 18:00, <strong>in 2 hours</strong> <a href="#more">Skip</a></p>
+</div>
+<p class="reststroke-next"><a class="reststroke-button" href="#more">Next call</a> <span>13. Send an email</span> <a href="#more">Back to the list</a></p>
+<article class="reststroke-slip reststroke-way{% if request.GET.long %} reststroke-tall{% endif %}">
+  <header class="reststroke-effect">
+    <h1>Refund a payment</h1>
+    <p class="reststroke-tool"><code>billing__refund_payment</code><span class="reststroke-by">Sentence written by an administrator</span></p>
+    <ul class="reststroke-marks"><li>Cannot be undone</li><li>Leaves the company</li></ul>
+  </header>
+  <div class="reststroke-heard">
+    <section class="reststroke-agent">
+      <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="agent" %}</span><h2>The agent says <span class="reststroke-by">not verified</span></h2></div>
+      <div class="reststroke-copy reststroke-bubble">
+        <p class="reststroke-from">According to it, Alice asks:</p>
+        <p class="reststroke-words">Refund the order of Mrs Martin, she paid twice.</p>
+      </div>
+      <div class="reststroke-copy reststroke-bubble reststroke-because">
+        <p class="reststroke-from">The reason that the agent gives:</p>
+        <p class="reststroke-why-text">The two payments have the same amount and the same date.</p>
+        <p class="reststroke-from">It quotes this text:</p>
+        <p class="reststroke-proof">PAY-2041 129.00 EUR</p>
+      </div>
+      <p class="reststroke-by reststroke-proven">Alice is signed in herself.</p>
+    </section>
+    <div class="reststroke-aside">
+      <details class="reststroke-trail" open><summary>Session named by the agent: 1 other call</summary>
+        <p><span>17:02</span> Read a payment, by rule 4</p>
+        <p class="reststroke-here">This call</p>
+      </details>
+    </div>
+  </div>
+  <section class="reststroke-goes">
+    <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="parcel" %}</span><h2>What goes out if you accept <span class="reststroke-by">chosen by the agent</span></h2></div>
+    <dl class="reststroke-main"><dt>amount</dt><dd>129.00 EUR</dd></dl>
+    <div class="reststroke-check"><p class="reststroke-by">To check, written by an administrator</p><p>The two payments have the same amount.</p></div>
+    <dl class="reststroke-args reststroke-leaving"><div><dt>payment</dt><dd>PAY-2041</dd></div><div><dt>to</dt><dd>martin@example.com</dd></div></dl>
+    {% if request.GET.long %}<dl class="reststroke-args reststroke-long"><dt>note <strong>40 lines, all shown</strong> <a href="#more">line 7</a></dt><dd>{% for line in "0123456789012345678901234567890123456789" %}A line of the note.
+{% endfor %}</dd><dd class="reststroke-end">End of <code>note</code>.</dd></dl>{% endif %}
+  </section>
+  <section class="reststroke-you" aria-label="Your decision">
+    <ol class="reststroke-after">
+      <li class="reststroke-is-now"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="person" %}</span><div>
+        <p class="reststroke-pin"><span>The call is here</span></p>
+        <h2 class="reststroke-what">You decide</h2>
+        <p class="reststroke-approvals">Rule 4 asks for 2 approvals. Yours would be the last.</p>
+        <p class="reststroke-blocked">The content of this call changed.</p>
+        <div class="reststroke-two">
+          <details class="reststroke-why"{% if request.GET.refuse %} open{% endif %}><summary class="reststroke-button">Refuse</summary>
+            <form class="reststroke-reasons" action="#more">
+              <label class="reststroke-field">Reason <span class="reststroke-by">Read by the agent.</span> <textarea name="reason" rows="3" aria-invalid="true" aria-describedby="reason-error">Wrong amount</textarea></label>
+              <p class="reststroke-error" id="reason-error">Give a reason.</p>
+              <button type="button">Refuse this call</button>
+            </form>
+          </details>
+          <form action="#more">
+            <button type="button" class="reststroke-go"{% if request.GET.off %} disabled{% endif %}>Accept</button>
+            <div class="reststroke-under"><p class="reststroke-note reststroke-late"{% if not request.GET.off %} hidden{% endif %}>Content changed.</p><p class="reststroke-note">Final.</p></div>
+          </form>
+        </div>
+        <div class="reststroke-always"><label class="reststroke-tick"><input type="checkbox" name="rule"> Do not ask me again for this tool</label><p class="reststroke-note">Another person must turn this rule on.</p></div>
+        <div class="reststroke-changed"><p class="reststroke-notice">The call changed.</p><a class="reststroke-button" href="#more">See the call as it is now</a></div>
+      </div></li>
+      <li class="reststroke-is-next"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="tool" %}</span><div><p class="reststroke-what">The tool</p><p>Nothing goes out without an approval.</p></div></li>
+      <li class="reststroke-is-next"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="flag" %}</span><div><p class="reststroke-what">The result</p><p>Shown here, if it is reported.</p></div></li>
+    </ol>
+  </section>
+  <section class="reststroke-not-mine"><h2>You did not ask for this?</h2><p>Tell the group billing, the contact of the agent.</p></section>
+</article>
+<div class="reststroke-more" id="more">
+  <details class="reststroke-fold"><summary>How to check?</summary>
+    <p class="reststroke-tip">{% include "reststroke/sign.html" with name="person" %} <b>Ask Alice if this is what must go out:</b></p>
+    <p class="reststroke-to-ask">Refund a payment <code>amount</code></p>
+  </details>
+  <details class="reststroke-fold" open><summary>Details of the call</summary>
+    <div class="reststroke-who-does">
+      <section><h3>{% include "reststroke/sign.html" with name="agent" %} The agent</h3><dl><dt>Name</dt><dd>billing-bot <a href="#more">Stop this agent</a></dd></dl></section>
+      <section><h3>{% include "reststroke/sign.html" with name="parcel" %} The call</h3><pre class="reststroke-definition">{"amount": "129.00 EUR"}</pre></section>
+      <section><h3>{% include "reststroke/sign.html" with name="person" %} The decision</h3><dl><dt>Can decide</dt><dd>billing_managers</dd></dl></section>
+    </div>
+  </details>
+</div>
+<section>
+  <h2>After a decision</h2>
+  <ol class="reststroke-after">
+    <li class="reststroke-is-on"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="rule" %}</span><div><p class="reststroke-what">Accepted</p><p>by rule 4</p></div></li>
+    <li class="reststroke-is-on"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="tool" %}</span><div><p class="reststroke-pin"><span>Last known step</span></p><p class="reststroke-what">Gone to the tool</p></div></li>
+    <li class="reststroke-is-next"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="question" %}</span><div><p class="reststroke-what">Result not known</p></div></li>
+    <li class="reststroke-is-stop"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="cross" %}</span><div><p class="reststroke-pin"><span>The call stopped here</span></p><p class="reststroke-what">Failed</p><span class="reststroke-reason"><b>Wrong value</b><span>The amount is wrong.</span></span><p class="reststroke-by">The agent gets only the reason.</p><p class="reststroke-again">Refused by mistake? Ask the agent again.</p></div></li>
+    <li class="reststroke-is-stop reststroke-broken"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="clock" %}</span><div><p class="reststroke-pin"><span>The call stopped here</span></p><p class="reststroke-what">Never gone</p></div></li>
+    <li class="reststroke-is-never"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="flag" %}</span><div><p class="reststroke-what">No result</p></div></li>
+  </ol>
+  <div class="reststroke-gone"><p class="reststroke-strong">Content removed</p></div>
+</section>

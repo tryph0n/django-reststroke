@@ -11,6 +11,7 @@ text in the catalog.
 """
 
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from reststroke.calls.arrivals import (
     ARGUMENTS_TOO_DEEP,
@@ -19,11 +20,15 @@ from reststroke.calls.arrivals import (
     REQUESTER_NOT_ALLOWED,
 )
 from reststroke.calls.decisions import (
+    AGAINST_POLICY,
     ALREADY_APPROVED,
     ALREADY_DECIDED,
     APPROVAL_RECORDED,
     FINGERPRINT_MISMATCH,
+    NOT_REQUESTED,
+    OTHER,
     REFUSED_BY_PERSON,
+    WRONG_VALUE,
 )
 from reststroke.calls.outcomes import (
     OUTCOME_FAILED,
@@ -64,8 +69,13 @@ from reststroke.rules.evaluation import (
 )
 from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
-from reststroke.utils.characters import show_lines
-from reststroke.utils.codes import AGENT_DISABLED, AGENT_KEY_ENDED, DEADLINE_PASSED
+from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.codes import (
+    AGENT_DISABLED,
+    AGENT_KEY_ENDED,
+    DEADLINE_PASSED,
+    NOT_ALLOWED,
+)
 from reststroke.utils.declaration import (
     CHARACTER_NOT_ALLOWED,
     MISSING_ARGUMENT,
@@ -77,10 +87,16 @@ from reststroke.utils.declaration import (
 )
 
 EMPTIED_TEXT = _("Emptied: the content was emptied, it was not sent empty.")
+DETAILS_EMPTIED_TEXT = _("Details emptied, if there were any.")
+DETAILS_NOT_SHOWN_TEXT = _("Only the persons who can open this call read the details.")
 
 REASON_LABELS = {
     REFUSED_BY_RULE: _("Refused by a rule"),
     REFUSED_BY_PERSON: _("Refused by a person"),
+    NOT_REQUESTED: _("This is not what was asked for"),
+    WRONG_VALUE: _("A value is wrong"),
+    AGAINST_POLICY: _("Asked for, but not allowed here"),
+    OTHER: pgettext_lazy("reason for a refusal", "Other"),
     RULE_EVALUATION_FAILED: _("A rule could not compare its argument"),
     SENDS_DATA_OUT: _("The tool may send data out"),
     TOOL_TO_REVIEW: _("No person reviewed the current definition of the tool"),
@@ -160,6 +176,14 @@ REASON_LABELS = {
     ),
 }
 
+# The labels of the codes that the gate gets in place of a stored code. They say no
+# more than the code does: ``TARGET_NOT_VISIBLE`` is also the answer for a target
+# record that does not exist, while in the audit it means that the record exists.
+_GATE_LABELS = {
+    TARGET_NOT_VISIBLE: _("The requester cannot see the target record"),
+    NOT_ALLOWED: _("Not allowed, see the audit"),
+}
+
 
 def reason_label(code: str) -> str:
     """Return the label of the code in the active language, or the code itself."""
@@ -172,49 +196,71 @@ def is_rule_reason(decision: Decision | None) -> bool:
 
     A rule writes a code (``refused_by_rule``), and so does a refusal that no
     decision made (at arrival or before the forward): ``decision`` is None then.
-    A person writes their own words, also when they type a text that equals a
-    code.
+    A person writes their own words in ``Decision.reason``, also when they type a
+    text that equals a code.
     """
     return decision is None or decision.decided_by_id is None
 
 
-def shown_reason(decision: Decision | None, text: str, emptied: bool) -> str:
-    """Return the reason as a page shows it.
+def person_reason(decision: Decision, emptied: bool) -> str:
+    """Return the reason of a refusal by a person as a page shows it, in lines.
+
+    The label of the code comes first, then the details. A refusal stored before
+    the codes existed has only its text.
 
     Args:
-        decision: The decision that gave the reason, or None.
-        text: The stored reason: the words of a person or a code.
+        decision: The refusal by a person.
         emptied: True when the command ``empty_content`` emptied the call. It
-            empties the words of a person and keeps a code.
+            empties the details and keeps the code.
 
     Returns:
-        The label of a code (a code with no label as is), the words of a person
-        as written, or the emptied text for words that were emptied.
+        The lines, with each hidden character of the details shown as a visible
+        escape. For an emptied call, a text in place of the details says so.
     """
-    if is_rule_reason(decision):
-        return reason_label(text)
-    if not text and emptied:
-        return str(EMPTIED_TEXT)
-    return text
+    label = reason_label(decision.reason_code)
+    if decision.reason or not emptied:
+        # The details are one line and can start with the name of an argument, which
+        # the agent chose: a line feed in it must not start a line of its own.
+        details = (
+            show_hidden(decision.reason)
+            if decision.reason_code
+            else "\n".join(show_lines(decision.reason))
+        )
+    else:
+        details = str(DETAILS_EMPTIED_TEXT if decision.reason_code else EMPTIED_TEXT)
+    return "\n".join(part for part in (label, details) if part)
 
 
-def page_reason(decision: Decision | None, text: str, emptied: bool) -> str:
-    """Return the reason as a page shows it (the inbox and the admin page of a call), in lines.
+def page_reason(
+    decision: Decision | None, code: str, emptied: bool, *, may_open: bool
+) -> str:
+    """Return the reason of a refusal as a page shows it, in lines.
 
-    Each stored text goes through the display of the hidden characters. A
-    label and the emptied text do not: they come from the catalog, and its
-    French texts hold no-break spaces, which this display would turn into a
-    visible escape.
+    The code is the one that the gate got (``refusals_of()``), so the two codes of
+    ``_GATE_LABELS`` have a label here that the audit does not use. For a refusal
+    by a person, the reason comes from the decision and not from the code: the
+    gate never gets the details. A reader who may not open the call gets the
+    label of the code and a sentence in place of the details, or of the text of a
+    refusal stored before the codes existed. The sentence is there with or without
+    details, so that it does not tell whether a person wrote some.
+
+    A code with no label goes through the display of the hidden characters. A
+    label does not: it comes from the catalog, and its French texts hold no-break
+    spaces, which this display would turn into a visible escape.
 
     Args:
-        decision: The decision that gave the reason, or None.
-        text: The stored reason: the words of a person or a code.
+        decision: The decision that refused the call, or None.
+        code: The code that the gate got.
         emptied: True when the command ``empty_content`` emptied the call.
-
-    Returns:
-        What ``shown_reason()`` gives, with each hidden character of a stored
-        text shown as a visible escape and the line feeds kept.
+        may_open: Whether the reader may open the call (``call_access()``).
     """
-    if (is_rule_reason(decision) and text in REASON_LABELS) or (not text and emptied):
-        return shown_reason(decision, text, emptied)
-    return "\n".join(show_lines(text))
+    if not is_rule_reason(decision):
+        if may_open:
+            return person_reason(decision, emptied)
+        label = reason_label(decision.reason_code)
+        return "\n".join(part for part in (label, str(DETAILS_NOT_SHOWN_TEXT)) if part)
+    if code in _GATE_LABELS:
+        return str(_GATE_LABELS[code])
+    if code in REASON_LABELS:
+        return reason_label(code)
+    return "\n".join(show_lines(code))

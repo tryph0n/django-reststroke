@@ -1,8 +1,8 @@
 # Reason codes
 
-A reason code is a short, stable word that says why a call got its {term}`status <status of a call>`, such as `deadline_passed`. reststroke stores it in the {term}`audit entry` of the step (`AuditEntry.reason_code`, empty when the step has no reason), except `refused_by_rule` and `refused_by_person`. The admin, the {term}`inbox` and the history of a tool show its label, and the stored code is the same in each language.
+A reason code is a short, stable word that says why a call got its {term}`status <status of a call>`, such as `deadline_passed`. reststroke stores it in the {term}`audit entry` of the step (`AuditEntry.reason_code`, empty when the step has no reason), except `refused_by_rule` and `refused_by_person`, which no entry holds, and the four codes of a person who refuses, which the decision keeps (`Decision.reason_code`). The admin, the {term}`inbox` and the history of a tool show its label, and the stored code is the same in each language.
 
-A code with no label shows as itself, so a code that a {term}`host` or a later change stores never breaks a page. Each table gives the code, its label and its constant. The five tables of the codes of a call also give what the {term}`agent` gets; the codes of the other tables never reach it.
+A code with no label shows as itself, so a code that a {term}`host` or a later change stores never breaks a page. Each table gives the code, its label and its constant. The tables of the codes of a call also give what the {term}`agent` gets; the codes of the other tables never reach it.
 
 :::{note}
 A reason code is not an error, and it has no HTTP status. A code that reaches the agent is the `reason` of the answer "no". The errors of the {term}`gate` interface, each with its HTTP status, are in [Errors](gate-interface.md#errors).
@@ -12,6 +12,8 @@ The column "The agent gets" gives that `reason` for a call that the code refused
 
 :::{dropdown} Where the codes and the labels are defined
 The labels are the English texts of `REASON_LABELS` in `reststroke.pages.reasons`, which `reason_label()` reads. A change that adds a stored code adds its label there, with its French text in the catalog `src/reststroke/locale/fr/LC_MESSAGES/django.po`.
+
+The pages of a call and the lists of the inbox show the reason that the agent got, not the stored code. For a refusal by a person, they also show the details that this person wrote, to a reader who may open the call. Two of these reasons have their own label there, in `page_reason()`: `target_not_visible` reads "The requester cannot see the target record", because the agent also gets it when the record does not exist, and `not_allowed` reads "Not allowed, see the audit".
 
 Each constant is in the module of its table:
 
@@ -65,7 +67,7 @@ These codes come from the decision of a person on a call. The expiry of a call t
 
 | Code | Label | The agent gets | Constant |
 |---|---|---|---|
-| `refused_by_person` | Refused by a person | The text that the person wrote | `REFUSED_BY_PERSON` |
+| `refused_by_person` | Refused by a person | One of the four codes of a person | `REFUSED_BY_PERSON` |
 | `already_decided` | The call was already decided | Nothing: only the decision is refused | `ALREADY_DECIDED` |
 | `already_approved` | The person already accepted the call | Nothing: only the decision is refused | `ALREADY_APPROVED` |
 | `approval_recorded` | An acceptance before the last one: the call keeps waiting | Nothing: the call keeps waiting | `APPROVAL_RECORDED` |
@@ -73,7 +75,18 @@ These codes come from the decision of a person on a call. The expiry of a call t
 | `sign_in_way_not_allowed` | The person signed in in a way that the organization does not allow | Nothing: only the decision is refused | `SIGN_IN_WAY_NOT_ALLOWED` |
 | `deadline_passed` | The deadline of the call has passed | The code | `DEADLINE_PASSED` |
 
-A person who refuses a call writes a text as the reason of the decision, and the audit entry keeps an empty code. `refused_by_person` names such a refusal in the signal `call_refused` and in the {term}`notification choices <notification choice>`.
+A refusal by a person has one of these four codes, the same on every site and for every tool:
+
+| Code | Label | Details | The agent gets | Constant |
+|---|---|---|---|---|
+| `not_requested` | This is not what was asked for | Optional | The code | `NOT_REQUESTED` |
+| `wrong_value` | A value is wrong | Required | The code | `WRONG_VALUE` |
+| `against_policy` | Asked for, but not allowed here | Optional | The code | `AGAINST_POLICY` |
+| `other` | Other | Required | The code | `OTHER` |
+
+The details are the text that the person wrote (`Decision.reason`). They stay in reststroke: no answer to the gate, signal, log line or audit entry holds them. A refusal from a version that had no codes keeps its text and an empty code, and the agent gets `other` for it.
+
+The audit entry of a refusal by a person keeps an empty code. `refused_by_person` names such a refusal in the signal `call_refused` and in the {term}`notification choices <notification choice>`.
 
 A {term}`session` whose {term}`sign-in way` the settings do not allow gets a 403 on each page of reststroke, reading included. Only its decision on a call writes an entry, with `sign_in_way_not_allowed` or the code of the right that fails first ([Settings](settings.md#the-sign-in-and-the-inbox)).
 

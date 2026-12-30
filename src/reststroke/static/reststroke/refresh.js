@@ -3,12 +3,25 @@
  *
  * The page works without this file: it then shows a change only when it is loaded again.
  *
+ * It knows no page: each element says what the script does with it. "fact" is an outcome
+ * that the person can still choose ("accepted", "refused"), or a key of the answer that
+ * is not empty ("closed", "content_changed", "notice", "label", "short").
+ * - data-reststroke-refresh="URL": the live region, with the state URL to ask.
+ * - data-reststroke-text="key": shows this text of the answer, or its own when it is "".
+ * - data-reststroke-show="fact", data-reststroke-hide="fact": is there only with the
+ *   fact, or only without it.
+ * - data-reststroke-outcome="outcome": a button that is off when the outcome is not
+ *   possible any more.
+ * - data-reststroke-status="status": the element with the class of the status.
+ *
  * To keep when you change it:
  * - It sets text and never markup, a style or code from a string, because a host can
  *   run a strict Content-Security-Policy.
- * - It moves no decision button: the notice comes after the buttons.
- * - The button "Show the call as it is now" belongs to the refusal form, so that the
- *   page comes back with the typed reason. It decides nothing.
+ * - It moves no decision button: the notice comes after the buttons, and what it hides
+ *   above them keeps its room in the sheet.
+ * - It never moves the focus: the person may be typing.
+ * - It only turns on what the answer allows, and it does not touch the class that holds
+ *   the buttons for two seconds: a new state never ends that wait early.
  * - It never sets the fingerprint of a form: a person decides on what they read.
  * - It holds no text and no rule: the server gives both (reststroke/pages/refresh.py).
  */
@@ -19,38 +32,42 @@
   const TIMEOUT_MS = 10000;
 
   const region = document.querySelector("[data-reststroke-refresh]");
-  const banner = region.querySelector(".reststroke-banner");
-  const notice = region.querySelector(".reststroke-notice");
   const badge = document.querySelector("[data-reststroke-status]");
   const buttons = document.querySelectorAll("[data-reststroke-outcome]");
-  const reload = region.querySelector("[data-reststroke-reload]");
+  const conditional = document.querySelectorAll(
+    "[data-reststroke-show], [data-reststroke-hide]",
+  );
+  const texts = new Map();
+  for (const element of document.querySelectorAll("[data-reststroke-text]")) {
+    texts.set(element, element.textContent);
+  }
 
   let timer = null;
   let asking = false;
   let final = false;
 
   function show(state) {
-    if (badge.dataset.reststrokeStatus !== state.status) {
+    const holds = (fact) => state.decisions.includes(fact) || Boolean(state[fact]);
+    if (badge !== null) {
       badge.classList.replace(
         `reststroke-status-${badge.dataset.reststrokeStatus}`,
         `reststroke-status-${state.status}`,
       );
       badge.dataset.reststrokeStatus = state.status;
     }
-    // The label can change with the status unchanged: a content that changed.
-    if (badge.textContent !== state.label) {
-      badge.textContent = state.label;
-    }
-    if (reload !== null) {
-      reload.hidden = !state.content_changed;
-    }
     for (const button of buttons) {
-      button.disabled = !state.decisions.includes(button.dataset.reststrokeOutcome);
+      button.disabled = !holds(button.dataset.reststrokeOutcome);
     }
-    // Written only on a change: a screen reader says the region again on each write.
-    if (notice.textContent !== state.notice) {
-      notice.textContent = state.notice;
-      banner.hidden = state.notice === "";
+    for (const element of conditional) {
+      const { reststrokeShow, reststrokeHide } = element.dataset;
+      element.hidden = reststrokeShow ? !holds(reststrokeShow) : holds(reststrokeHide);
+    }
+    for (const [element, own] of texts) {
+      const text = state[element.dataset.reststrokeText] || own;
+      // Written only on a change: a screen reader says the region again on each write.
+      if (element.textContent !== text) {
+        element.textContent = text;
+      }
     }
   }
 

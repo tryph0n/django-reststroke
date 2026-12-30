@@ -13,6 +13,7 @@ from inbox_calls import (
     refused_above_the_daily_limit,
     refused_at_arrival,
     refused_before_the_forward,
+    refused_with_no_entry_left,
     waiting_again,
 )
 from inbox_helpers import arrive
@@ -24,12 +25,12 @@ from reststroke.calls.arrivals import DAILY_LIMIT_REACHED
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
+from reststroke.content_emptying import empty_content
 from reststroke.models import Agent, Call, CallRight, Decision, Rule
 from reststroke.pages.reasons import reason_label
 from reststroke.rights import DECLARATION_CHANGED
 from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
-from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 
@@ -73,7 +74,14 @@ def forwarded_by_a_rule(known, tool, decider):
 
 def refused_by_a_person(known, tool, decider):
     call = arrive()
-    decide(call, decider, REFUSE, "Too late", fingerprint=call.compute_fingerprint())
+    decide(
+        call,
+        decider,
+        REFUSE,
+        "Too late",
+        fingerprint=call.compute_fingerprint(),
+        reason_code="other",
+    )
     return call
 
 
@@ -104,9 +112,10 @@ def pending_again_after_a_change(known, tool, decider):
     ("build", "expected"),
     [
         (forwarded_by_a_rule, (RULE, "")),
-        (refused_by_a_person, ("decider", "Too late")),
+        (refused_by_a_person, ("decider", "Autre\nToo late")),
         (refused_by_a_rule, (RULE, reason_label(REFUSED_BY_RULE))),
-        (refused_at_arrival, ("", NOT_ALLOWED)),
+        (refused_at_arrival, ("", "Non permis, voir l’audit")),
+        (refused_with_no_entry_left, NONE),
         (refused_above_the_daily_limit, ("", reason_label(DAILY_LIMIT_REACHED))),
         (pending, NONE),
         (expired, NONE),
@@ -164,16 +173,52 @@ def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
         refused,
         decider,
         REFUSE,
-        "no" + chr(0x202E) + "way",
+        "no" + chr(0x202E) + "way\nAccepted",
         fingerprint=refused.compute_fingerprint(),
+        reason_code="other",
     )
 
     page = named_response(known, settings).content.decode()
 
-    cells = re.findall(r"<td>([^<]*)</td>", page)
+    cells = re.findall(r"<td>(.*?)</td>", page)
     assert str(waiting.pk) in cells
-    assert "no\\u202eway" in cells
+    assert any(
+        cell.startswith("Other<br>no\\u202eway\\u000aAccepted") for cell in cells
+    )
     assert cells.count("—") == 2
+
+
+def accepted_by_a_person(known, tool, decider):
+    call = arrive()
+    accepted_by(call, decider)
+    return call
+
+
+def refused_by_a_person_then_emptied(known, tool, decider):
+    call = refused_by_a_person(known, tool, decider)
+    empty_content(0, now=timezone.now() + timedelta(days=2))
+    return call
+
+
+@pytest.mark.parametrize(
+    ("build", "shown"),
+    [
+        (refused_by_a_person, True),
+        (refused_by_a_person_then_emptied, False),
+        (refused_by_a_rule, False),
+        (refused_at_arrival, False),
+        (accepted_by_a_person, False),
+    ],
+    ids=lambda case: getattr(case, "__name__", None),
+)
+def test_only_the_refusal_by_a_person_says_how_to_have_the_call_made_again(
+    known, tool, decider, settings, build, shown
+):
+    build(known, tool, decider)
+
+    page = named_response(known, settings).content.decode()
+
+    assert ("Refused by mistake? Ask the agent" in page) is shown
 
 
 def test_the_rows_hold_no_link_to_the_decision_page(known, decider):
@@ -193,7 +238,7 @@ def test_the_tab_shows_to_every_person_and_is_the_current_page(known, settings):
         r' aria-current="page">Calls in my name</a>',
         page,
     )
-    assert "Calls to decide" not in page
+    assert "To decide" not in page
 
 
 def test_a_person_who_may_decide_no_tool_goes_to_this_page_from_the_list(known):
@@ -215,7 +260,14 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, deci
     def add_four_calls():
         arrive()
         call = arrive()
-        decide(call, decider, REFUSE, "reason", fingerprint=call.compute_fingerprint())
+        decide(
+            call,
+            decider,
+            REFUSE,
+            "reason",
+            fingerprint=call.compute_fingerprint(),
+            reason_code="other",
+        )
         refused_above_the_daily_limit(known, None, decider)
 
     refused_at_arrival(known, None, decider)
@@ -258,7 +310,14 @@ def test_only_a_call_that_waits_shows_the_time_left_or_that_its_deadline_passed(
         deadline=now + timedelta(hours=5, minutes=30)
     )
     closed.refresh_from_db()
-    decide(closed, decider, REFUSE, "no", fingerprint=closed.compute_fingerprint())
+    decide(
+        closed,
+        decider,
+        REFUSE,
+        "no",
+        fingerprint=closed.compute_fingerprint(),
+        reason_code="other",
+    )
     page = named_response(known, settings).content.decode()
     cells = {
         pk: re.search(rf"<td>{pk}</td>(.*?)</tr>", page, re.DOTALL).group(1)

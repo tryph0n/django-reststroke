@@ -96,7 +96,7 @@ In a project made with `django-admin startproject`:
    python manage.py runserver
    ```
 
-   Open `http://127.0.0.1:8000/inbox/`: your sign-in page opens. After the sign-in, the inbox opens on "Calls to decide", with the button "Sign out" in its header. A server error there means that a route, a setting or the template is missing.
+   Open `http://127.0.0.1:8000/inbox/`: your sign-in page opens. After the sign-in, the inbox opens on "To decide", with the button "Sign out" in its header. A server error there means that a route, a setting or the template is missing.
 
 7. Run `expire_calls` every minute with the scheduler of your host: [Run the scheduled jobs](../how-to/scheduled-jobs.md#quick-start-with-cron) gives the cron line. One run by hand:
 
@@ -145,7 +145,7 @@ reststroke uses the user model of your project. A custom user model works if it 
 | `is_active` | Each right; an inactive requester is refused at the arrival and at the forward | `rights.py`, `calls/arrivals.py`, `calls/forwards.py` |
 | `is_active` and `is_superuser` as fields of the database. With no field, `AbstractBaseUser` gives `is_active` True, but these queries raise `FieldError` | `deciders_of()` filters on `is_active`; each save of a person reads both with `values()` | `rights.py`, `person_status_entries.py` |
 | `groups` at the start; Django does not start with a user model that has no `groups` | `ready()` imports two modules that use `get_user_model().groups.through` | `apps.py`, `agent_lists.py`, `membership_entries.py` |
-| `is_staff` and `has_perm()`; `PermissionsMixin` gives `has_perm()`, not `is_staff` | The admin ([The sign-in page](#the-sign-in-page)). `may_view_calls()` reads them and `is_active`, for the admin of the calls and the decision page (`call_visibility()`) | `rights.py`, `pages/decision_view.py` |
+| `is_staff` and `has_perm()`; `PermissionsMixin` gives `has_perm()`, not `is_staff` | The admin ([The sign-in page](#the-sign-in-page)). `may_view_calls()` reads them and `is_active`, for the admin of the calls, the decision page (`call_visibility()`) and the details of a refusal (`call_access()`) | `rights.py`, `pages/decision_view.py`, `pages/tool_history.py` |
 | `has_perm()` | The {term}`audit` in the admin of the calls (`reststroke.view_auditentry`); `may_stop_agent()`, which the inbox uses (`reststroke.stop_agent`) | `admin/calls.py`, `rights.py` |
 | `is_active` and `is_staff` | The admin of the notifications | `admin/notifications.py` |
 
@@ -222,9 +222,9 @@ The texts that an administrator writes (for example the text "what to check" of 
 
 ### The static files
 
-The pages of the inbox need `django.contrib.staticfiles` in `INSTALLED_APPS`, which `startproject` adds. They load the style sheet `reststroke/reststroke.css` and the script `reststroke/refresh.js` with the `static` tag.
+The pages of the inbox need `django.contrib.staticfiles` in `INSTALLED_APPS`, which `startproject` adds. Each page loads one style sheet, `reststroke/reststroke.css` or `reststroke/pages.css`, and some load the script `reststroke/refresh.js` with the `static` tag.
 
-In production, run `collectstatic`, also after each upgrade of reststroke. The two files work with `ManifestStaticFilesStorage` ([Django, `ManifestStaticFilesStorage`](https://docs.djangoproject.com/en/6.1/ref/contrib/staticfiles/#manifeststaticfilesstorage)): the sheet has no `url()` and no `@import`, and the script has no `import`.
+In production, run `collectstatic`, also after each upgrade of reststroke. The files work with `ManifestStaticFilesStorage` ([Django, `ManifestStaticFilesStorage`](https://docs.djangoproject.com/en/6.1/ref/contrib/staticfiles/#manifeststaticfilesstorage)): `reststroke/pages.css` names its two fonts, which are in the package, no sheet has an `@import`, and the script has no `import`.
 
 ### Expire calls and send reminders every minute
 
