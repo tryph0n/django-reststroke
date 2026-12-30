@@ -813,6 +813,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 decision_view,
                 fingerprint,
                 acceptance="" if accepting else None,
+                typed_text=not accepting,
             ),
             "fingerprint": fingerprint,
             "refusal_form": None if accepting else refusal_form_again(request.POST),

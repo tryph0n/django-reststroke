@@ -261,17 +261,42 @@ def test_an_open_page_learns_what_changed_and_what_it_can_still_decide(
 def test_a_refusal_by_reststroke_says_why_and_the_status_of_today_has_no_date(
     call, reader, other
 ):
+    client = client_of(reader)
+    state_url = state_url_on(client, url("decision", call))
     stop_agent(call.agent, other)
     refused_at = AuditEntry.objects.get(
         call=call, reason_code=AGENT_DISABLED
     ).created_at
 
-    state = client_of(reader).get(url("state", call)).json()
+    state = client.get(state_url).json()
 
     assert state["label"] == f"Refused at {time_format(localtime(refused_at))}"
     assert state["notice"] == (
         f"{READING} reststroke refused this call: the agent is disabled. {NOT_SENT}"
     )
+
+
+@pytest.mark.parametrize(
+    ("change", "notice"),
+    [
+        (accepted_by_the_other, f"{READING} other accepted this call."),
+        (
+            change_the_content,
+            (
+                "The content of this call changed while you were reading. Read it "
+                "again before you decide."
+            ),
+        ),
+    ],
+)
+def test_a_page_with_no_field_for_a_text_is_told_nothing_of_a_text(
+    call, reader, other, change, notice
+):
+    client = client_of(reader)
+    state_url = state_url_on(client, admin_page("accept", call))
+    change(call, reader, other)
+
+    assert client.get(state_url).json()["notice"] == notice
 
 
 def test_a_deadline_that_passes_leaves_the_refusal_and_is_told_once(

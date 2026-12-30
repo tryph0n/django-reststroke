@@ -1763,6 +1763,13 @@ msgstr ""
 "Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
 "décider : votre texte est gardé."
 
+msgid ""
+"The content of this call changed while you were reading. Read it again "
+"before you decide."
+msgstr ""
+"Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
+"décider."
+
 msgid "Content changed"
 msgstr "Contenu changé"
 
@@ -1797,38 +1804,31 @@ msgstr "Pendant votre lecture, cet appel a expiré. Il ne partira pas."
 msgid "Expired."
 msgstr "Expiré."
 
+msgid "Your text is not sent."
+msgstr "Votre texte n’est pas envoyé."
+
 msgid "Already decided."
 msgstr "Déjà décidé."
 
 #, python-format
-msgid ""
-"While you were reading, %(who)s refused this call. Your text is not sent."
-msgstr ""
-"Pendant votre lecture, %(who)s a refusé cet appel. Votre texte n’est pas "
-"envoyé."
+msgid "While you were reading, %(who)s refused this call."
+msgstr "Pendant votre lecture, %(who)s a refusé cet appel."
 
 #, python-format
 msgid "Accepted at %(time)s"
 msgstr "Accepté à %(time)s"
 
 #, python-format
+msgid "While you were reading, %(who)s accepted this call."
+msgstr "Pendant votre lecture, %(who)s a accepté cet appel."
+
+#, python-format
+msgid "While you were reading, reststroke refused this call: %(reason)s."
+msgstr "Pendant votre lecture, reststroke a refusé cet appel : %(reason)s."
+
+#, python-format
 msgid "Accepted on %(date)s"
 msgstr "Accepté le %(date)s"
-
-#, python-format
-msgid ""
-"While you were reading, %(who)s accepted this call. Your text is not sent."
-msgstr ""
-"Pendant votre lecture, %(who)s a accepté cet appel. Votre texte n’est pas "
-"envoyé."
-
-#, python-format
-msgid ""
-"While you were reading, reststroke refused this call: %(reason)s. Your text "
-"is not sent."
-msgstr ""
-"Pendant votre lecture, reststroke a refusé cet appel : %(reason)s. Votre "
-"texte n’est pas envoyé."
 
 #, python-format
 msgid "Refused at %(time)s"

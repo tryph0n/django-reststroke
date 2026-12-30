@@ -424,6 +424,7 @@ def _show(
                 context["decision_view"],
                 context["fingerprint"],
                 acceptance=context["acceptance"],
+                typed_text=True,
             ),
             "page_url": reverse("reststroke_inbox:decision", args=[call.pk]),
             "list_url": reverse("reststroke_inbox:list"),

@@ -25,6 +25,7 @@ The page must show the change by itself, within about 2 s, because a person wait
 
 - The page of a call that waits loads one script, `reststroke/refresh.js`, from the static files of the package. It has no dependency and no build step.
 - Every 2 s, the script asks the state URL of the call: `calls/<number>/state/` in the {term}`inbox`, `<number>/state/` in the admin.
+- The address holds what the page showed, so the answer tells only what changed since. It also says if the page has a field for a text: only then does the notice say that the text is kept or not sent.
 - The answer is JSON: the `status`; three texts, `label` for the top of the page, `short` for the place of the decision and `notice` for what changed; the `decisions` still possible; and the flags `content_changed`, `closed` and `final`. An empty text leaves what the page shows.
 - The server holds every rule and every text, in `reststroke.pages.refresh`. The script only puts the texts in their places, turns buttons off, and shows or hides elements. Each element of the page names what it follows, so the script knows no page.
 - The same persons as for the page can read the state, with a GET that only reads the database.
