@@ -181,7 +181,13 @@ def test_a_reminder_in_a_transaction_that_rolls_back_is_not_sent_and_not_marked(
 def test_a_call_that_a_person_decided_gets_no_reminder(known, tool, received, commit):
     decider = person("decider", tool)
     call = due_call()
-    decide(call, decider, Decision.Outcome.REFUSED, fingerprint=call.fingerprint)
+    decide(
+        call,
+        decider,
+        Decision.Outcome.REFUSED,
+        fingerprint=call.fingerprint,
+        reason_code="not_requested",
+    )
 
     with commit():
         assert send_reminders() == 0

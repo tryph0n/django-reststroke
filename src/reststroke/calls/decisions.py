@@ -29,8 +29,19 @@ ALREADY_APPROVED = "already_approved"
 APPROVAL_RECORDED = "approval_recorded"
 
 # The code that the signal ``call_refused`` gives for a refusal by a person. The
-# decision keeps the text of the person, which no signal gives.
+# decision keeps the reason of the person, which no signal gives.
 REFUSED_BY_PERSON = "refused_by_person"
+
+# The reasons that a person chooses from to refuse a call. The agent gets the
+# code, and never the details that the person writes with it.
+NOT_REQUESTED = "not_requested"
+WRONG_VALUE = "wrong_value"
+AGAINST_POLICY = "against_policy"
+OTHER = "other"
+
+PERSON_REASONS = (NOT_REQUESTED, WRONG_VALUE, AGAINST_POLICY, OTHER)
+# These two say too little alone to the persons who read the decision later.
+REASONS_WITH_DETAILS = frozenset({WRONG_VALUE, OTHER})
 
 _STATUS_OF_OUTCOME = {
     Decision.Outcome.ACCEPTED: CallStatus.ACCEPTED,
@@ -170,6 +181,21 @@ class DecisionRefused(Exception):
         super().__init__(reason_code)
 
 
+class InvalidReason(ValueError):
+    """The reason of a decision is not one that ``decide()`` can store."""
+
+
+def _check_reason(outcome: str, reason_code: str, details: str) -> None:
+    """Raise ``InvalidReason`` when the decision cannot have this reason."""
+    if outcome != Decision.Outcome.REFUSED:
+        if reason_code:
+            raise InvalidReason("An acceptance has no reason code.")
+    elif reason_code not in PERSON_REASONS:
+        raise InvalidReason("The refusal has no known reason code.")
+    elif reason_code in REASONS_WITH_DETAILS and not details.strip():
+        raise InvalidReason(f"The reason {reason_code} needs details.")
+
+
 def decide(
     call: Call,
     user: AbstractUser,
@@ -177,6 +203,7 @@ def decide(
     reason: str = "",
     *,
     fingerprint: str,
+    reason_code: str = "",
     personal_rule: bool = False,
     request: HttpRequest | None = None,
 ) -> Decision:
@@ -224,6 +251,14 @@ def decide(
     when they accept again, after the checks above; they can still refuse. A
     refusal refuses the call, also after acceptances.
 
+    A refusal needs ``reason_code``, one of ``PERSON_REASONS``: the agent gets
+    this code. ``reason`` holds the details that the person wrote, which the
+    agent does not get; a code of ``REASONS_WITH_DETAILS`` needs them, and white
+    space alone is none. An acceptance takes no code. Any other reason raises
+    ``InvalidReason``, after the checks of the right, the sign-in way, the status
+    and the fingerprint: a person who may not decide learns nothing from it. It
+    is a mistake of the form, so it stores no decision and writes no audit entry.
+
     A refused decision writes an audit entry with a reason code, then raises
     ``DecisionRefused``. A caller that runs inside its own transaction catches
     ``DecisionRefused``, else its rollback removes the entry.
@@ -260,6 +295,7 @@ def decide(
         elif accepting and user.pk in (approvers := approvers_of(locked, computed)):
             code = ALREADY_APPROVED
         else:
+            _check_reason(outcome, reason_code, reason)
             new_status = _STATUS_OF_OUTCOME[outcome]
             if (
                 accepting
@@ -282,6 +318,7 @@ def decide(
                 call=locked,
                 outcome=outcome,
                 decided_by=user,
+                reason_code=reason_code,
                 reason=reason,
                 fingerprint=computed if accepting else "",
             )

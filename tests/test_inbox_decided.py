@@ -40,6 +40,7 @@ def decide_as(user, call, outcome=ACCEPTED, reason="", ago=0):
         call=call,
         outcome=outcome,
         decided_by=user,
+        reason_code="other" if outcome == REFUSED else "",
         reason=reason,
         decided_at=timezone.now() - timedelta(minutes=ago),
     )
@@ -75,10 +76,10 @@ def test_an_acceptance_shows_a_dash_and_a_refusal_its_reason_in_visible_form(
 
     rows = decided_response(decider, settings).context["rows"]
 
-    assert [row.reason for row in rows] == ["no\\u202eway", ""]
-    cells = re.findall(r"<td>([^<]*)</td>", decided_response(decider).content.decode())
-    assert "—" in cells
-    assert "no\\u202eway" in cells
+    assert [row.reason for row in rows] == ["Other\nno\\u202eway", ""]
+    page = decided_response(decider).content.decode()
+    assert "<td>—</td>" in page
+    assert "<td>Other<br>no\\u202eway</td>" in page
 
 
 def test_an_emptied_reason_shows_as_the_emptied_text_and_a_reason_that_stays_as_written(
@@ -92,6 +93,7 @@ def test_an_emptied_reason_shows_as_the_emptied_text_and_a_reason_that_stays_as_
             REFUSED,
             "Too late",
             fingerprint=call.compute_fingerprint(),
+            reason_code="other",
         )
     before = [row.reason for row in decided_response(decider, settings).context["rows"]]
     cut = timezone.now() + timedelta(days=2)
@@ -103,10 +105,10 @@ def test_an_emptied_reason_shows_as_the_emptied_text_and_a_reason_that_stays_as_
         for row in decided_response(decider).context["rows"]
     }
 
-    assert before == ["Too late", "Too late"]
+    assert before == ["Other\nToo late", "Other\nToo late"]
     assert after == {
-        emptied.pk: "Emptied: the content was emptied, it was not sent empty.",
-        kept.pk: "Too late",
+        emptied.pk: "Other\nDetails emptied, if there were any.",
+        kept.pk: "Other\nToo late",
     }
 
 

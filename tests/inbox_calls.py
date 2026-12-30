@@ -34,6 +34,7 @@ def refused_by_another_person(known, tool, decider):
         Decision.Outcome.REFUSED,
         "Too late",
         fingerprint=call.compute_fingerprint(),
+        reason_code="other",
     )
     return call
 

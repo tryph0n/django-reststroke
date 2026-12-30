@@ -30,6 +30,7 @@ from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
+    OTHER,
     DecisionRefused,
     acceptance_blocker,
     approved_by,
@@ -70,7 +71,7 @@ from reststroke.pages.decision_view import (
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
-from reststroke.pages.reasons import page_reason
+from reststroke.pages.reasons import page_reason, person_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.rule_link import rule_url
 from reststroke.pages.sign_in_bound import (
@@ -247,7 +248,7 @@ def stop_agent_page(request: HttpRequest, call_id: int) -> HttpResponse:
 def _decide(
     request: HttpRequest, call: Call, outcome: str, page_url: str
 ) -> HttpResponse:
-    reason = ""
+    reason = reason_code = ""
     if outcome == REFUSED and SHOW_NEW_CONTENT in request.POST:
         if not sign_in_allowed(request):
             return sign_in_refused(request)
@@ -260,7 +261,8 @@ def _decide(
             if not sign_in_allowed(request):
                 return sign_in_refused(request)
             return _refuse_without_reason(request, call, form)
-        reason = form.cleaned_data["reason"]
+        # The form asks for a text and no code: the text is the details of "other".
+        reason_code, reason = OTHER, form.cleaned_data["reason"]
     posted = request.POST.get("fingerprint", "")
     personal = outcome == ACCEPTED and bool(request.POST.get("personal_rule"))
     try:
@@ -269,6 +271,7 @@ def _decide(
             request.user,
             outcome,
             reason,
+            reason_code=reason_code,
             fingerprint=posted,
             personal_rule=personal,
             request=request,
@@ -290,7 +293,13 @@ def _decide(
         else:
             call.refresh_from_db(fields=["status"])
             if already_done(
-                refused.reason_code, call, request.user, outcome, reason, posted
+                refused.reason_code,
+                call,
+                request.user,
+                outcome,
+                reason_code,
+                reason,
+                posted,
             ):
                 # The browser drops the answer to a first click when a second one
                 # comes, so this answer says all that the first one said.
@@ -364,10 +373,11 @@ class Closing:
             decision stores no version); for an accepted call that needed several
             approvals, each person who accepted, apart by commas (see
             ``deciders_text()``); "" when no decision gave the status of the call.
-        reason: For a refused call, the reason that the gate got with "no", in
-            its visible form: the text that a person wrote, or the label of a
-            code (a code with no label as is); None for any other call, and for a
-            refusal with no audit entry left.
+        reason: For a refused call, its reason as a page shows it
+            (``page_reason()``): the label of the code that the gate got with
+            "no" (a code with no label as is), and for a refusal by a person the
+            details; None for any other call, and for a refusal with no audit
+            entry left.
     """
 
     by: str
@@ -389,10 +399,9 @@ def closing_of(
     decision of an expired or refused call can be an acceptance that did not
     close it.
 
-    The reason of a refused call is the one that the gate gets
-    (``refusals_of()``). A person wrote the reason of a refusal by a person; the
-    reason of any other refusal is a code, which shows as its label (a code
-    with no label shows as is).
+    The reason of a refused call comes from ``page_reason()``: what the gate gets
+    (``refusals_of()``), and the details of a refusal by a person, which the
+    gate does not get.
 
     Args:
         call: A call that is not pending, with its ``decisions`` readable.
@@ -405,8 +414,8 @@ def closing_of(
     last = closing_decision(call)
     reason = None
     if call.pk in refusals:
-        text, _moment = refusals[call.pk]
-        reason = page_reason(last, text, call.content_emptied_at is not None)
+        code, _moment = refusals[call.pk]
+        reason = page_reason(last, code, call.content_emptied_at is not None)
     return Closing(by=deciders_text(call, user), reason=reason)
 
 
@@ -715,8 +724,8 @@ class DecidedCall:
         status: The status of the call now, with its outcome when it was
             forwarded (``status_text()``). It is not the decision: an accepted call
             can be refused before the forward.
-        reason: For a refusal, the reason that the person wrote, in its visible
-            form; "" for an acceptance.
+        reason: For a refusal, the reason that the person gave
+            (``person_reason()``); "" for an acceptance.
         url: The decision page of the call.
     """
 
@@ -754,11 +763,7 @@ def decided_list(request: HttpRequest) -> HttpResponse:
             tool=show_hidden(f"{decision.call.server_name}/{decision.call.tool_name}"),
             status=status_text(decision.call),
             reason=(
-                page_reason(
-                    decision,
-                    decision.reason,
-                    decision.call.content_emptied_at is not None,
-                )
+                person_reason(decision, decision.call.content_emptied_at is not None)
                 if decision.outcome == REFUSED
                 else ""
             ),
@@ -789,8 +794,8 @@ class NamedCall:
         decided_by: The user name of the person, or the rule with its version
             ("rule N, version V"; "rule N" when none is stored), that gave the
             status of the call; "" for any other call.
-        reason: For a refused call, the reason that the gate got, in its visible
-            form; "" for any other call.
+        reason: For a refused call, its reason as a page shows it (``Closing``);
+            "" for any other call.
         message: The message of the requester, in its visible form, with its
             line breaks; "" when there is none.
         contact: The name of the contact group of the agent, in its visible

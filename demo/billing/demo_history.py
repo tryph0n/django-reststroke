@@ -20,7 +20,7 @@ from billing.demo_data import (
     SECOND_AGENT_MISSING_TOOL,
 )
 from reststroke.calls.arrivals import receive_call
-from reststroke.calls.decisions import decide
+from reststroke.calls.decisions import AGAINST_POLICY, decide
 from reststroke.models import Call, Decision, Rule, RuleText, WaitingRuleText
 from reststroke.rules.activations import activate_rule
 
@@ -35,16 +35,16 @@ RENEWED_RULE_TOOL = "read_invoice_note"
 
 
 def history() -> tuple[
-    tuple[str, str, dict[str, Any], tuple[str, str, str] | None], ...
+    tuple[str, str, dict[str, Any], tuple[str, str, str, str] | None], ...
 ]:
     """Return the calls of the history, in the language of the start.
 
     Each is the requester, the tool, the arguments and the decision of a person
-    on the call (the person, the outcome and the reason) or None. The first
-    lines are the oldest. The rules answer the others: a read of a note is
-    accepted, a list of names that asks for "contacts" is refused, a credit note
-    of at most 20.00 is accepted, a credit note above 20.00 or a call to
-    send_message waits.
+    on the call (the person, the outcome, the code of a refusal and the text) or
+    None. The first lines are the oldest. The rules answer the others: a read of
+    a note is accepted, a list of names that asks for "contacts" is refused, a
+    credit note of at most 20.00 is accepted, a credit note above 20.00 or a call
+    to send_message waits.
     """
     return (
         ("alice@acme.example", "read_invoice_note", {"invoice": "F-2026-002"}, None),
@@ -63,6 +63,7 @@ def history() -> tuple[
             (
                 "dave@acme.example",
                 Decision.Outcome.REFUSED,
+                AGAINST_POLICY,
                 pgettext("stored text", "No delivery or quality reason."),
             ),
         ),
@@ -77,6 +78,7 @@ def history() -> tuple[
             (
                 "dave@acme.example",
                 Decision.Outcome.ACCEPTED,
+                "",
                 pgettext("stored text", "Photo of the item received."),
             ),
         ),
@@ -150,12 +152,13 @@ def _write_first_agent_history() -> int:
             justification=pgettext("stored text", "Requested by the customer."),
         )
         if decision is not None:
-            person, outcome, reason = decision
+            person, outcome, reason_code, reason = decision
             decide(
                 call,
                 people[person],
                 outcome,
                 reason,
+                reason_code=reason_code,
                 fingerprint=call.compute_fingerprint(),
             )
     _renew_rule(people["bob@acme.example"], people["dave@acme.example"])

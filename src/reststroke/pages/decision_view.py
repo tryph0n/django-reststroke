@@ -74,7 +74,7 @@ class RefusalForm(forms.Form):
     """The reason of a refusal, checked the same way on each decision page.
 
     The reason is required, and a reason of white space only counts as none. It
-    is not stripped: the agent receives the text as the person wrote it.
+    is not stripped: the text is stored as the person wrote it.
     """
 
     reason = forms.CharField(
@@ -262,8 +262,8 @@ class DecisionView:
             that gave it when the level is above 0 (see ``level_text()``).
         earlier_refusals: The time and the reason of each earlier refusal of a
             call to the same tool in the same session, newest first. The
-            reason is the one that the agent received with "no": the text of a
-            person or of a rule, or else a code, as the gate gets it.
+            reason is the label of the code that the agent got with "no", and
+            the details of a person, which the agent did not get.
         approvals: The approvals of a pending call that needs more than one
             (``approval_state()``), else None (the page then shows nothing
             about approvals).
@@ -524,9 +524,9 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     before it was stored, is not among them. A refusal of a call that the reader
     may not see in detail (``call_visibility``) is left out, as the section of
     the earlier calls hides that call. The sort key is the time of the refusal
-    that the page shows, then the pk of the call, newest first. The reason is
-    the one that the gate gets (``refusals_of()``): a code shows as its label,
-    and the words of a person as they were written. A refusal with no audit
+    that the page shows, then the pk of the call, newest first. The reason comes
+    from ``page_reason()``: the code that the gate gets (``refusals_of()``) as its
+    label, and the details that a person wrote with it. A refusal with no audit
     entry left has no time and no reason, so it is left out. It runs three queries, then
     what ``call_visibility`` reads once, then one query for the lists of the
     agents when a refusal has a code about a person, and one more for the lists
@@ -549,13 +549,9 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     )
     can_see = call_visibility(reader)
     visible = [earlier for earlier in calls if can_see(earlier)]
-    reasons = refusals_of(visible)
+    codes = refusals_of(visible)
     refusals = sorted(
-        (
-            (*reasons[earlier.pk], earlier)
-            for earlier in visible
-            if earlier.pk in reasons
-        ),
+        ((*codes[earlier.pk], earlier) for earlier in visible if earlier.pk in codes),
         key=lambda refusal: (refusal[1], refusal[2].pk),
         reverse=True,
     )
@@ -564,11 +560,11 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
             time_text(moment),
             page_reason(
                 closing_decision(earlier),
-                reason,
+                code,
                 earlier.content_emptied_at is not None,
             ),
         )
-        for reason, moment, earlier in refusals
+        for code, moment, earlier in refusals
     ]
 
 

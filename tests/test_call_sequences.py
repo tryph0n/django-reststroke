@@ -147,6 +147,7 @@ class Run:
                 self.decider,
                 Decision.Outcome.REFUSED,
                 fingerprint=Call.objects.get(pk=pk).compute_fingerprint(),
+                reason_code="not_requested",
             )
         except DecisionRefused:
             pass

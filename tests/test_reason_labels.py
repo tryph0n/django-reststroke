@@ -179,7 +179,7 @@ def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(
 
 
 @pytest.mark.parametrize(
-    ("decision_of", "text", "shown"),
+    ("decision_of", "code", "shown"),
     [
         (
             None,
@@ -187,9 +187,13 @@ def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(
             "Une acceptation avant la dernière\u00a0: l’appel reste en attente",
         ),
         (
-            lambda: Decision(decided_by=person("decider")),
-            "a\u00a0b\u202ec",
-            "a\\u00a0b\\u202ec",
+            lambda: Decision(
+                decided_by=person("decider"),
+                reason_code="other",
+                reason="a\u00a0b\u202ec",
+            ),
+            "other",
+            "Autre\na\\u00a0b\\u202ec",
         ),
         (
             None,
@@ -199,14 +203,14 @@ def test_the_audit_entries_of_a_call_need_the_view_permission_of_the_entries(
     ],
     ids=[
         "a-code-keeps-the-no-break-space-of-its-label",
-        "a-person-words-are-shown",
+        "the-details-of-a-person-follow-the-label",
         "a-hidden-target-does-not-say-that-the-record-exists",
     ],
 )
-def test_the_reason_of_a_page_shows_a_label_whole_and_words_with_their_escapes(
-    decision_of, text, shown
+def test_the_reason_of_a_page_shows_a_label_whole_and_details_with_their_escapes(
+    decision_of, code, shown
 ):
     decision = decision_of() if decision_of else None
 
     with translation.override("fr"):
-        assert page_reason(decision, text, emptied=False) == shown
+        assert page_reason(decision, code, emptied=False) == shown

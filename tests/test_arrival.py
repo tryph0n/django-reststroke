@@ -308,7 +308,14 @@ def test_a_person_accepts_and_the_gate_gets_yes(gate, known, decider):
     }
 
 
-def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(gate, known, decider):
+@pytest.mark.parametrize(
+    ("stored_code", "answered"),
+    [("wrong_value", "wrong_value"), ("", "other")],
+    ids=["a-code", "a-text-stored-before-the-codes"],
+)
+def test_a_person_refuses_and_the_gate_gets_no_with_the_code_and_never_the_text(
+    gate, known, decider, stored_code, answered
+):
     post_body(FULL_BODY, gate)
     call = Call.objects.get()
 
@@ -316,15 +323,18 @@ def test_a_person_refuses_and_the_gate_gets_no_with_the_reason(gate, known, deci
         call,
         decider,
         Decision.Outcome.REFUSED,
-        reason="reason-7f3a",
+        reason="details-7f3a",
         fingerprint=call.fingerprint,
+        reason_code="wrong_value",
     )
+    Decision.objects.update(reason_code=stored_code)
 
     assert get_answer(call.pk, gate).json() == {
         "call": str(call.pk),
         "answer": "no",
-        "reason": "reason-7f3a",
+        "reason": answered,
     }
+    assert Decision.objects.get().reason == "details-7f3a"
 
 
 def test_before_any_decision_the_answer_is_pending(gate, known):

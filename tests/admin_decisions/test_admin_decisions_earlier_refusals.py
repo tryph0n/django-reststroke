@@ -31,8 +31,9 @@ def refuse_by_person(known, decider, **changes):
         Decision.Outcome.REFUSED,
         "reason-of-a-person",
         fingerprint=refused.fingerprint,
+        reason_code="other",
     )
-    return refused, "reason-of-a-person"
+    return refused, "other"
 
 
 def refuse_by_rule(known, decider, **changes):
@@ -62,10 +63,10 @@ REFUSALS = {
     "entry": refuse_at_entry,
     "outside-the-list": refuse_outside_the_list,
 }
-# What the page shows for the reason that the gate got: the words of a person
-# as written, or the label of a code.
+# What the page shows for the code that the gate got: its label, and for a
+# refusal by a person the details.
 SHOWN = {
-    "person": "reason-of-a-person",
+    "person": "Autre<br>reason-of-a-person",
     "rule": "Refusé par une règle",
     "entry": "Le demandeur est un utilisateur inactif",
     "outside-the-list": "Non permis, voir l’audit",
@@ -78,7 +79,9 @@ def refusal_time(call):
 
 
 @pytest.mark.parametrize("kind", REFUSALS)
-def test_a_new_call_shows_the_earlier_refusal_as_the_agent_got_it(kind, known, decider):
+def test_a_new_call_shows_the_earlier_refusal_with_the_reason_that_the_agent_got(
+    kind, known, decider
+):
     refused, reason = REFUSALS[kind](known, decider)
     gate_answer = get_answer(refused.pk)
     assert gate_answer.json()["reason"] == reason
@@ -103,7 +106,7 @@ def test_an_earlier_refusal_with_no_audit_entry_left_is_not_listed(known, decide
     assert "Refus précédents de cet outil" not in page.content.decode()
 
 
-def test_the_words_of_a_person_that_equal_a_code_show_as_typed(known, decider):
+def test_the_details_of_a_person_that_equal_a_code_show_as_typed(known, decider):
     refused = arrive()
     decide(
         refused,
@@ -111,14 +114,15 @@ def test_the_words_of_a_person_that_equal_a_code_show_as_typed(known, decider):
         Decision.Outcome.REFUSED,
         "inactive_requester",
         fingerprint=refused.fingerprint,
+        reason_code="other",
     )
 
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
-    assert "<td>inactive_requester</td>" in page
+    assert "<td>Autre<br>inactive_requester</td>" in page
 
 
-def test_the_reason_of_a_person_shows_its_hidden_characters(known, decider):
+def test_the_details_of_a_person_show_their_hidden_characters(known, decider):
     refused = arrive()
     decide(
         refused,
@@ -126,11 +130,12 @@ def test_the_reason_of_a_person_shows_its_hidden_characters(known, decider):
         Decision.Outcome.REFUSED,
         "a\u202eb\x01c",
         fingerprint=refused.fingerprint,
+        reason_code="other",
     )
 
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
-    assert "<td>a\\u202eb\\u0001c</td>" in page
+    assert "<td>Autre<br>a\\u202eb\\u0001c</td>" in page
     assert not {"\u202e", "\x01"} & set(page)
 
 
@@ -143,6 +148,7 @@ def test_two_earlier_refusals_show_newest_first(known, decider):
             Decision.Outcome.REFUSED,
             reason,
             fingerprint=refused.fingerprint,
+            reason_code="other",
         )
 
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
@@ -230,7 +236,7 @@ def test_the_view_makes_no_query_per_earlier_refusal(known, decider):
 def test_a_staff_reader_with_view_call_sees_the_refusal_of_a_call_whose_tool_was_removed(
     known, tool, decider
 ):
-    refused, reason = refuse_by_person(known, decider)
+    refused, _ = refuse_by_person(known, decider)
     Tool.objects.filter(pk=tool.pk).delete()
     new_tool = reviewed_tool(
         server="docs", name="search", sends_data_out=False, arguments=OPEN
@@ -240,7 +246,7 @@ def test_a_staff_reader_with_view_call_sees_the_refusal_of_a_call_whose_tool_was
     page = client_of(decider).get(refuse_url(arrive())).content.decode()
 
     assert "Refus précédents de cet outil dans cette session" in page
-    assert f"<td>{reason}</td>" in page
+    assert f"<td>{SHOWN['person']}</td>" in page
     moment = formats.date_format(
         timezone.localtime(refusal_time(refused)), "DATETIME_FORMAT"
     )

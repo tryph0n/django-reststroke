@@ -6,6 +6,7 @@ from django.utils.translation import override
 from test_reason_labels import stored_codes
 from tools import person, superuser
 
+from reststroke.calls.decisions import PERSON_REASONS
 from reststroke.models import NotificationChoice, TeamManager
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.rights import persons_with_choices_for
@@ -71,6 +72,8 @@ def test_a_changed_choice_counts_at_the_next_call_and_the_order_is_kept():
 
 
 NOT_A_REFUSAL = {
+    # The codes that a person chooses: the event names them "refused_by_person".
+    *PERSON_REASONS,
     "above_rights",
     "agent_without_right",
     "already_approved",

@@ -145,6 +145,7 @@ def test_a_refusal_by_a_person_sends_the_fixed_code_and_not_the_text(
             Decision.Outcome.REFUSED,
             "secret-reason-7f3a",
             fingerprint=call.fingerprint,
+            reason_code="other",
         )
 
     assert received == [
@@ -167,7 +168,11 @@ def test_an_acceptance_and_a_refused_attempt_to_decide_send_no_refusal(
         decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
         with pytest.raises(DecisionRefused):
             decide(
-                call, decider, Decision.Outcome.REFUSED, fingerprint=call.fingerprint
+                call,
+                decider,
+                Decision.Outcome.REFUSED,
+                fingerprint=call.fingerprint,
+                reason_code="not_requested",
             )
 
     assert received == []

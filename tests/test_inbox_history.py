@@ -151,7 +151,14 @@ def forwarded_by_a_rule_with_no_version(known, tool, decider):
 
 def refused_by_a_person(known, tool, decider):
     call = arrive()
-    decide(call, decider, REFUSE, "Too late", fingerprint=call.compute_fingerprint())
+    decide(
+        call,
+        decider,
+        REFUSE,
+        "Too late",
+        fingerprint=call.compute_fingerprint(),
+        reason_code="other",
+    )
     return call
 
 
@@ -171,7 +178,7 @@ def pending(known, tool, decider):
         (forwarded_by_a_rule, ("rule {rule}, version 1", "")),
         (forwarded_by_a_rule_with_no_version, ("rule {rule}", "")),
         (accepted_by_a_person, ("decider", "")),
-        (refused_by_a_person, ("decider", "Too late")),
+        (refused_by_a_person, ("decider", "Other\nToo late")),
         (refused_at_arrival, ("", "Not allowed, see the audit")),
         (pending, ("", "")),
     ],
@@ -187,16 +194,19 @@ def test_decided_by_gives_the_person_or_the_rule_with_its_version_and_the_reason
 
     response = history_of(decider, tool)
     (row,) = response.context["rows"]
-    cells = re.findall(r"<td>([^<]*)</td>", response.content.decode())
+    cells = re.findall(r"<td>([^<]*(?:<br>[^<]*)?)</td>", response.content.decode())
 
     assert (row.decided_by, row.reason) == (
         by.format(rule=rule.pk if rule else ""),
         reason,
     )
-    assert cells[2:4] == [row.decided_by or "—", row.reason or "—"]
+    assert cells[2:4] == [
+        row.decided_by or "—",
+        row.reason.replace("\n", "<br>") or "—",
+    ]
 
 
-def test_a_reason_that_equals_the_code_of_a_rule_shows_as_written_for_a_person_and_as_a_label_for_a_rule(
+def test_details_that_equal_the_code_of_a_rule_show_as_written_and_a_rule_shows_its_label(
     tool, known, decider, settings
 ):
     settings.LANGUAGE_CODE = "en"
@@ -207,6 +217,7 @@ def test_a_reason_that_equals_the_code_of_a_rule_shows_as_written_for_a_person_a
         REFUSE,
         REFUSED_BY_RULE,
         fingerprint=by_person.compute_fingerprint(),
+        reason_code="other",
     )
     rule_in_force(tool, Rule.Effect.REFUSE)
     by_rule = arrive(answer="no")
@@ -214,10 +225,13 @@ def test_a_reason_that_equals_the_code_of_a_rule_shows_as_written_for_a_person_a
     rows = {
         row.call.pk: row.reason for row in history_of(decider, tool).context["rows"]
     }
-    assert rows == {by_person.pk: REFUSED_BY_RULE, by_rule.pk: "Refused by a rule"}
+    assert rows == {
+        by_person.pk: f"Other\n{REFUSED_BY_RULE}",
+        by_rule.pk: "Refused by a rule",
+    }
 
 
-def test_the_history_and_the_calls_in_my_name_show_the_emptied_reason_of_a_person(
+def test_the_history_and_the_calls_in_my_name_show_the_emptied_details_of_a_person(
     tool, known, decider, settings
 ):
     settings.LANGUAGE_CODE = "en"
@@ -243,10 +257,10 @@ def test_the_history_and_the_calls_in_my_name_show_the_emptied_reason_of_a_perso
         ],
     }
 
-    emptied = "Emptied: the content was emptied, it was not sent empty."
+    emptied = "Other\nDetails emptied, if there were any."
     not_allowed = "Not allowed, see the audit"
     for name in pages:
-        assert sorted(before[name]) == sorted(["Too late", not_allowed])
+        assert sorted(before[name]) == sorted(["Other\nToo late", not_allowed])
         assert sorted(after[name]) == sorted([emptied, not_allowed])
 
 

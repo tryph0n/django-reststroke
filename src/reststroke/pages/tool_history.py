@@ -105,8 +105,8 @@ class HistoryCall:
             (``status_text()``).
         decided_by: The user name, or the rule with its version; "" for a call
             that no rule and no person closed.
-        reason: For a refused call, the reason that the gate got, in its
-            visible form; "" for any other call.
+        reason: For a refused call, its reason as a page shows it
+            (``Closing``); "" for any other call.
     """
 
     call: Call

@@ -28,6 +28,7 @@ from reststroke.admin.shown import ShownNamesInline
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
+    OTHER,
     DecisionRefused,
     acceptance_blocker,
     decide,
@@ -56,7 +57,7 @@ from reststroke.pages.decision_view import (
     refusal_form_again,
     requirements_level_text,
 )
-from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, page_reason
+from reststroke.pages.reasons import EMPTIED_TEXT, is_rule_reason, person_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.rule_link import rule_url
 from reststroke.pages.sign_in_bound import (
@@ -144,17 +145,14 @@ class DecisionInline(ShownNamesInline):
 
     @admin.display(description=Decision._meta.get_field("reason").verbose_name)
     def shown_reason(self, decision: Decision) -> SafeString | str:
-        """Return the label of the stored code of a refusal by a rule.
+        """Return the label of the code of a rule, or the reason of a person.
 
-        The words of a person show with each hidden character as an escape, like
-        the other stored texts of the page. A blank reason on an emptied call
-        says so: the command emptied it.
+        The details of a person show with each hidden character as an escape,
+        like the other stored texts of the page (``person_reason()``).
         """
         if is_rule_reason(decision):
             return _coded_label(decision.reason)
-        return page_reason(
-            decision, decision.reason, decision.call.content_emptied_at is not None
-        )
+        return person_reason(decision, decision.call.content_emptied_at is not None)
 
     def _cited_rule(self, request: HttpRequest) -> Any:
         """Return the read-only column that links the cited rule, once per request."""
@@ -679,7 +677,7 @@ class CallAdmin(_ReadOnlyAdmin):
         """
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
-        reason = ""
+        reason = reason_code = ""
         if outcome == Decision.Outcome.REFUSED:
             form = RefusalForm(request.POST)
             if not form.is_valid():
@@ -687,7 +685,9 @@ class CallAdmin(_ReadOnlyAdmin):
                     return sign_in_refused(request)
                 self.message_user(request, form.errors["reason"][0], messages.ERROR)
                 return None
-            reason = form.cleaned_data["reason"]
+            # The form asks for a text and no code: the text is the details of
+            # "other".
+            reason_code, reason = OTHER, form.cleaned_data["reason"]
         personal = outcome == Decision.Outcome.ACCEPTED and bool(
             request.POST.get("personal_rule")
         )
@@ -697,6 +697,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 request.user,
                 outcome,
                 reason,
+                reason_code=reason_code,
                 fingerprint=request.POST.get("fingerprint", ""),
                 personal_rule=personal,
                 request=request,
