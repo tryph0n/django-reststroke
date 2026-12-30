@@ -115,7 +115,7 @@ The agent program can use the FastMCP client, the OpenAI Agents SDK, Pydantic AI
 - Security policy: report a vulnerability privately, as [SECURITY.md](https://github.com/tryph0n/django-reststroke/blob/main/.github/SECURITY.md) explains.
 - Contributing: [CONTRIBUTING.md](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md), the developer guide.
 - Issues: report a bug or ask a question in the [GitHub issues](https://github.com/tryph0n/django-reststroke/issues).
-- License: Apache-2.0, see [LICENSE](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE).
+- License: Apache-2.0, see [LICENSE](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE). The two fonts in the package, Atkinson Hyperlegible Next and Mono, are under the SIL Open Font License 1.1, see [OFL.txt](https://github.com/tryph0n/django-reststroke/blob/main/src/reststroke/static/reststroke/fonts/OFL.txt).
 
 ### Background
 
