@@ -194,7 +194,7 @@ def test_who_can_write_rules(db, tool, other_tool, kind, expected):
         pytest.param(
             {"effect": "accept"},
             "effect",
-            'A tool marked "sends data out" cannot have an "accept" rule.',
+            'A tool marked "may send data out" cannot have an "accept" rule.',
             id="accept on a marked tool",
         ),
     ],

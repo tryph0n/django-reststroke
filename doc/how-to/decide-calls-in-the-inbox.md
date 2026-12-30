@@ -155,7 +155,7 @@ No kind
 Above the rights of the requester
 named by the agent
 proven by a sign-in
-Marked "sends data out"
+Marked "may send data out"
 Outside the tool list of the agent
 Compare the request and the call
 what to check
@@ -177,7 +177,7 @@ Pending :: call status
 %(status)s · content changed
 Accepted :: call status
 Refused :: call status
-Outcome of the call: %(outcome)s.
+Result of the tool: %(outcome)s.
 Succeeded
 Failed
 Not reported yet

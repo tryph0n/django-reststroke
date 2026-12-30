@@ -6,5 +6,5 @@ def test_reststroke_text_follows_the_active_language():
     with translation.override("fr"):
         assert (
             str(apps.get_app_config("reststroke").verbose_name)
-            == "Approbations des actions d’agents"
+            == "Accords pour les actions d’agents"
         )

@@ -23,9 +23,9 @@
 <h2>{% translate "Full definition" %}</h2>
 <pre class="reststroke-wrap">{{ definition_text }}</pre>
 {% if tool.sends_data_out %}
-<p>{% blocktranslate %}This tool is marked as sending data out: after the review, no "accept" rule applies until a person removes the mark.{% endblocktranslate %}</p>
+<p>{% blocktranslate %}This tool is marked "may send data out": after the review, no "accept" rule applies until a person removes the mark.{% endblocktranslate %}</p>
 {% else %}
-<p>{% translate 'This tool is not marked as sending data out: after the review, an "accept" rule can pass its calls with no person, unless a call needs more than one approval. If the definition shows that the tool can send data out, set the mark before you mark the tool reviewed.' %}</p>
+<p>{% translate 'This tool is not marked "may send data out": after the review, an "accept" rule can pass its calls with no person, unless a call needs more than one approval. If the definition shows that the tool can send data out, set the mark before you mark the tool reviewed.' %}</p>
 {% endif %}
 <p><a href="{{ change_url }}">{% translate "Back to the tool" %}</a></p>
 {% if known %}

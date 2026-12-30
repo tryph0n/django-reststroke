@@ -15,7 +15,7 @@ from reststroke.models import Agent, Call, Decision, Tool
 
 pytestmark = pytest.mark.django_db
 
-SENDS_OUT = "Marqué «\u00a0envoie des données à l’extérieur\u00a0»"
+SENDS_OUT = "Marqué «\u00a0peut envoyer des données à l’extérieur\u00a0»"
 SENDS_OUT_SENTENCE = "Cet outil peut envoyer des données hors de votre organisation."
 ABOVE = "Au-delà des droits du demandeur"
 ACCEPT_HELP = "Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation."

@@ -209,7 +209,7 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
 
     page = second.get(url).text
     assert gettext("mode") in page
-    assert "Observation" in page
+    assert "À l’essai" in page
     sent = hidden_inputs(page)
     assert second.post(url, sent).status_code == 302
 
@@ -218,10 +218,8 @@ def test_the_mode_goes_from_the_form_through_the_activation_page_to_the_lists(
     assert RuleVersion.objects.get().mode == OBSERVATION
     for name, column in (("rule", "in_force_mode"), ("ruleversion", "mode")):
         listing = second.get(reverse(f"admin:reststroke_{name}_changelist")).text
-        assert f'<td class="field-{column}">Observation</td>' in listing
+        assert f'<td class="field-{column}">À l’essai</td>' in listing
 
     call = arrive(gate)
     call_page = second.get(reverse("admin:reststroke_call_change", args=[call.pk]))
-    assert "Une règle en observation aurait accepté l’appel" in html.unescape(
-        call_page.text
-    )
+    assert "Une règle à l’essai aurait accepté l’appel" in html.unescape(call_page.text)

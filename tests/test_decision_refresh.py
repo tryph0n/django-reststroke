@@ -142,7 +142,7 @@ def activate_a_rule_that_needs_two(call, reader, other):
             refused_by_the_other,
             "refused",
             "Refused",
-            f"{CLOSED} Status: Refused.\nother · March 10, 2026, 1 p.m.",
+            f"{CLOSED} Decision: Refused.\nother · March 10, 2026, 1 p.m.",
             [],
             True,
         ),
@@ -150,7 +150,7 @@ def activate_a_rule_that_needs_two(call, reader, other):
             accepted_by_the_other,
             "accepted",
             "Accepted",
-            f"{CLOSED} Status: Accepted.\nother · March 10, 2026, 1 p.m.",
+            f"{CLOSED} Decision: Accepted.\nother · March 10, 2026, 1 p.m.",
             [],
             False,
         ),
@@ -159,13 +159,13 @@ def activate_a_rule_that_needs_two(call, reader, other):
             "forwarded",
             "Forwarded",
             (
-                f"{CLOSED} Status: Forwarded.\nOutcome of the call: Failed.\n"
+                f"{CLOSED} Decision: Forwarded.\nResult of the tool: Failed.\n"
                 "other · March 10, 2026, 1 p.m."
             ),
             [],
             True,
         ),
-        (expire, "expired", "Expired", f"{CLOSED} Status: Expired.", [], True),
+        (expire, "expired", "Expired", f"{CLOSED} Decision: Expired.", [], True),
         (
             change_the_content,
             "pending",

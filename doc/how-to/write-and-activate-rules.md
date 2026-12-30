@@ -201,7 +201,7 @@ Is at most the upper bound
 Is at least the lower bound
 Is between the two bounds
 Active :: rule
-Observation
+On trial
 History
 proposed rules
 Write this rule
@@ -216,7 +216,6 @@ activated by a superuser alone
 The waiting text changed. Read it again before you activate it.
 state
 Waits for activation
-In observation
 Not yet in force
 Ended
 {state}, a change waits

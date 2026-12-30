@@ -242,7 +242,7 @@ def test_the_dates_go_from_the_form_through_the_activation_page_to_the_version_l
         pytest.param(
             datetime(2026, 7, 11, 12, tzinfo=UTC),
             {"mode": Rule.Mode.OBSERVATION},
-            "In observation",
+            "On trial",
             id="observation",
         ),
         pytest.param(

@@ -83,7 +83,7 @@ def test_the_page_answers_with_the_message_and_the_proposal_is_held_afterwards(
     response = press(user, tool, argument="q", value="a", follow=True)
 
     assert response.redirect_chain == [(reverse(PROPOSALS, args=[tool.pk]), 302)]
-    assert "waits for a second person to activate it in the admin" in (
+    assert "waits for another person to activate it in the admin" in (
         response.content.decode()
     )
     assert [(r.effect, r.argument) for r in response.context["rows"]] == [

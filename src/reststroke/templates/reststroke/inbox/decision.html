@@ -31,7 +31,7 @@
       <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
       {% if offer_personal_rule %}
       <p><label><input type="checkbox" name="personal_rule" value="1" aria-describedby="reststroke-personal-rule-help"> {% translate "Do not ask me again for this tool" %}</label></p>
-      <p id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after a second person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p>
+      <p id="reststroke-personal-rule-help">{% translate "This makes a rule that accepts your own calls to this tool. It acts only after another person activates it; until then your calls wait for a decision. Do not tick it unless you will accept every later call unread." %}</p>
       {% endif %}
       <input type="submit" class="reststroke-button" data-reststroke-outcome="accepted" aria-describedby="reststroke-accept-help" value="{% translate "Accept this call" %}">
       {% include "reststroke/accept_help.html" %}
@@ -54,7 +54,7 @@
     <p class="reststroke-stamp reststroke-stamp-{{ closing.outcome }}">{% if closing.outcome == "accepted" %}{% translate "Accepted" context "call status" %}{% else %}{% translate "Refused" context "call status" %}{% endif %}</p>
     <p>{{ closing.by }} · {{ closing.at }}</p>
     {% endif %}
-    <p>{{ not_pending_message }} {% blocktranslate %}Status: {{ status }}.{% endblocktranslate %}</p>
+    <p>{{ not_pending_message }} {% blocktranslate %}Decision: {{ status }}.{% endblocktranslate %}</p>
     {% if outcome_line %}
     <p class="reststroke-outcome">{{ outcome_line }}</p>
     {% endif %}

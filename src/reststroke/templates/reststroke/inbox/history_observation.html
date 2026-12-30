@@ -1,9 +1,9 @@
 {% extends "reststroke/base.html" %}
 {% load i18n %}
-{% block title %}{% blocktranslate %}Rules in observation on {{ tool_name }}{% endblocktranslate %}{% endblock %}
+{% block title %}{% blocktranslate %}Rules on trial on {{ tool_name }}{% endblocktranslate %}{% endblock %}
 {% block content %}
-<h1 id="history-title">{% blocktranslate %}Rules in observation on {{ tool_name }}{% endblocktranslate %}</h1>
-<p>{% translate "What each rule in observation alone would have given on a call to this tool, newest first. The status is the one of the call now." %}</p>
+<h1 id="history-title">{% blocktranslate %}Rules on trial on {{ tool_name }}{% endblocktranslate %}</h1>
+<p>{% translate "What each rule on trial alone would have given on a call to this tool, newest first. The decision is the one of the call now." %}</p>
 {% if rows %}
 <div class="reststroke-table-box" role="region" aria-labelledby="history-title" tabindex="0">
 <table class="reststroke-calls">
@@ -15,7 +15,7 @@
       <th>{% translate "the rule alone would have given" %}</th>
       <th>{% translate "sensitivity level" %}</th>
       <th>{% translate "approvals needed" %}</th>
-      <th>{% translate "status of the call now" %}</th>
+      <th>{% translate "decision on the call now" %}</th>
     </tr>
   </thead>
   <tbody>
@@ -35,6 +35,6 @@
 </div>
 {% include "reststroke/inbox/_pages.html" %}
 {% else %}
-<p>{% translate "No rule in observation matched a call to this tool yet." %}</p>
+<p>{% translate "No rule on trial matched a call to this tool yet." %}</p>
 {% endif %}
 {% endblock %}

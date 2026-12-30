@@ -61,7 +61,7 @@ from reststroke.utils.decimals import plain_decimal
 _ACTIVATION_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on the tool of this rule."),
     NOTHING_WAITS: _("No text waits for activation on this rule."),
-    AUTHOR_CANNOT_ACTIVATE: _("You wrote this text: a second person must activate it."),
+    AUTHOR_CANNOT_ACTIVATE: _("You wrote this text: another person must activate it."),
     TEXT_CHANGED: _("The waiting text changed. Read it again before you activate it."),
     WEAKER_TEXT_NEEDS_SUPERUSER: _(
         "This text can lower the sensitivity level or the number of approvals "

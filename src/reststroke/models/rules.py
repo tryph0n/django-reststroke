@@ -100,7 +100,7 @@ class RuleText(models.Model):
 
     class Mode(models.TextChoices):
         ACTIVE = "active", pgettext_lazy("rule", "Active")
-        OBSERVATION = "observation", pgettext_lazy("rule", "Observation")
+        OBSERVATION = "observation", pgettext_lazy("rule", "On trial")
 
     class Comparison(models.TextChoices):
         EXACT = "exact", pgettext_lazy("rule", "Is exactly the value")
@@ -214,8 +214,8 @@ class RuleText(models.Model):
         choices=Mode.choices,
         default=Mode.ACTIVE,
         help_text=_(
-            "In observation, the rule changes the answer to no call: the audit "
-            "records what it would have given."
+            "On trial, the rule changes the answer to no call: the audit records "
+            "what it would have given."
         ),
     )
 
@@ -228,16 +228,16 @@ class RuleText(models.Model):
         verbose_name=_("kind of work"),
         help_text=_(
             "Leave empty for the kind of the tool. The kind of the calls that cite "
-            "this rule. A change of the kind waits for a second person."
+            "this rule. A change of the kind waits for another person."
         ),
     )
     level = models.PositiveSmallIntegerField(
         _("sensitivity level"),
         default=0,
         help_text=_(
-            'Only for an "ask" rule: the sensitivity level that the calls it covers '
-            "get. 0 asks nothing more. A change of the level waits for a second "
-            "person; only a superuser can activate a lower one."
+            'Only for an "ask" rule: the sensitivity level that the calls it '
+            "covers get. 0 asks nothing more. A change of the level waits for "
+            "another person; only a superuser can activate a lower one."
         ),
     )
     approvals_needed = models.PositiveSmallIntegerField(
@@ -246,8 +246,8 @@ class RuleText(models.Model):
         help_text=_(
             'Only for an "ask" rule: the number of different persons who must '
             "accept each call that it covers. 1 asks nothing more, and a tool that "
-            "needs more keeps its own number. A change of the number waits for a "
-            "second person; only a superuser can activate a lower one."
+            "needs more keeps its own number. A change of the number waits for "
+            "another person; only a superuser can activate a lower one."
         ),
     )
 
@@ -548,7 +548,7 @@ class Rule(models.Model):
         elif dates == RuleText.NOT_YET:
             state = _("Not yet in force")
         elif text.mode == RuleText.Mode.OBSERVATION:
-            state = _("In observation")
+            state = _("On trial")
         else:
             state = _("Active")
         if getattr(self, "waiting", None) is not None:
@@ -741,7 +741,7 @@ class WaitingRuleText(RuleText):
             and rule.tool.sends_data_out
         ):
             errors["effect"] = [
-                _('A tool marked "sends data out" cannot have an "accept" rule.')
+                _('A tool marked "may send data out" cannot have an "accept" rule.')
             ]
         if rule is not None and rule.person_id is not None:
             errors.update(self._personal_errors())

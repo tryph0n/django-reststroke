@@ -638,7 +638,7 @@ def test_a_new_rule_decides_after_a_second_person_activates_it(
 @pytest.mark.parametrize(
     ("mode", "state"),
     [
-        (Rule.Mode.OBSERVATION, "En observation"),
+        (Rule.Mode.OBSERVATION, "À l’essai"),
         (Rule.Mode.ACTIVE, "Active"),
     ],
 )
@@ -802,7 +802,7 @@ def test_the_activation_page_tells_each_viewer_who_activates_and_offers_the_butt
     page = activation_page(viewer, rule)
 
     second_person_text = gettext(
-        "You wrote this text: a second person must activate it."
+        "You wrote this text: another person must activate it."
     )
     alone_text = gettext("You activate this rule alone; the audit records it.")
     assert (second_person_text in page) is second_person
