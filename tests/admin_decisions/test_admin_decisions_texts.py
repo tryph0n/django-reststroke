@@ -9,7 +9,7 @@ from admin_decisions_helpers import (
 )
 from agents import agent_key, make_agent
 from arrival_requests import change_field
-from django.utils.html import escape
+from django.utils.html import escape, strip_tags
 from tools import client_of
 
 from reststroke.models import AgentSession
@@ -39,15 +39,15 @@ def test_two_calls_with_the_same_tool_and_arguments_are_told_apart(known, decide
             ("session", session),
             ("référence d’origine", origin),
         ):
-            assert f"<tr><th>{label}</th><td>{text}</td></tr>" in page
+            assert f"<dt>{label}</dt><dd>{text}</dd>" in page
 
 
 def test_the_page_escapes_the_references_that_name_the_call(known, decider):
     call = arrive(session_reference="<b>s</b>", origin_reference="<i>o</i>")
     page = client_of(decider).get(refuse_url(call)).content.decode()
     for raw in ("<b>s</b>", "<i>o</i>"):
-        assert f"<td>{raw}</td>" not in page
-        assert f"<td>{escape(raw)}</td>" in page
+        assert f"<dd>{raw}</dd>" not in page
+        assert f"<dd>{escape(raw)}</dd>" in page
 
 
 def set_text(call, field, text):
@@ -84,23 +84,23 @@ def test_each_text_of_the_call_shows_a_hidden_character_as_an_escape(
     url = accept_url(call)
     page = client_of(decider).get(url).content.decode()
     assert "\\\\u0001" not in page
-    assert "a\\u202eb\\u007fc\\u0001d" in page
+    assert "a\\u202eb\\u007fc\\u0001d" in strip_tags(page)
     assert not {"\u202e", "\x7f", "\x01"} & set(page)
 
 
 @pytest.mark.parametrize("field", ["requester_message", "justification", "evidence"])
-def test_a_line_feed_shows_as_a_line_break_and_a_carriage_return_as_an_escape(
+def test_a_line_feed_stays_a_line_feed_and_a_carriage_return_shows_as_an_escape(
     field, call, decider
 ):
     set_text(call, field, "a\nb\rc")
     page = client_of(decider).get(refuse_url(call)).content.decode()
-    assert "a<br>b\\u000dc" in page
+    assert "a\nb\\u000dc" in strip_tags(page)
 
 
 def test_a_long_text_is_in_the_page_in_full(call, decider):
     set_text(call, "justification", "x" * 10_000)
     page = client_of(decider).get(accept_url(call)).content.decode()
-    assert f"<td>{'x' * 10_000}</td>" in page
+    assert f">{'x' * 10_000}</p>" in page
 
 
 @pytest.mark.parametrize(
@@ -161,9 +161,7 @@ def test_only_the_row_of_the_raw_main_argument_is_marked_and_it_comes_first(
     assert [(row.key, row.is_main) for row in rows] == expected
 
 
-def test_the_arguments_show_as_rows_and_as_the_same_indented_json_as_before(
-    known, decider
-):
+def test_the_arguments_show_as_rows_and_as_indented_json(known, decider):
     arguments = {"b": "x\ny", "a": {"z": [1]}, "e": ""}
     call = arrive()
     change_field(call, arguments=arguments)
@@ -172,36 +170,31 @@ def test_the_arguments_show_as_rows_and_as_the_same_indented_json_as_before(
     )
     url = accept_url(call)
     page = client_of(decider).get(url).content.decode()
-    assert "<summary>Arguments en JSON indenté</summary>" in page
-    details = page.partition("<details>")[2].partition("</details>")[0]
-    assert f"<pre>{expected}</pre>" in details
-    assert "<tr><th>b</th><td>x<br>y</td></tr>" in page
-    assert "<tr><th>e</th><td>&quot;&quot;</td></tr>" in page
+    after = page.partition("Arguments en JSON indenté</p>")[2]
+    assert f">{expected}</pre>" in after
+    assert "<dt>b</dt><dd>x\ny</dd>" in page
+    assert "<dt>e</dt><dd>&quot;&quot;</dd>" in page
 
 
-@pytest.mark.parametrize(
-    ("justification", "evidence", "shown"),
-    [("why-1f", "", True), ("why-1f", "proof-1f", False), ("", "proof-1f", False)],
-    ids=["empty-evidence", "given", "empty-justification"],
-)
-def test_empty_evidence_says_the_agent_cites_none(
-    call, decider, justification, evidence, shown
+def test_the_message_of_the_requester_and_the_texts_of_the_agent_have_their_own_label(
+    known, decider
 ):
-    set_text(call, "justification", justification)
-    set_text(call, "evidence", evidence)
+    call = arrive(
+        requester_message="message-1f", justification="why-1f", evidence="proof-1f"
+    )
     page = client_of(decider).get(accept_url(call)).content.decode()
-    assert ("L’agent ne cite aucun texte." in page) is shown
-
-
-def test_the_texts_of_the_agent_are_labelled_apart_from_the_message_of_the_requester(
-    call, decider
-):
-    page = client_of(decider).get(accept_url(call)).content.decode()
-    before, _, agent_part = page.partition("<h2>Texte de l’agent</h2>")
-    assert "Message du demandeur, transmis par l’agent" in before
-    assert "Message du demandeur" not in agent_part
-    assert "<th>justification</th>" in agent_part
-    assert "<th>texte que l’agent cite (non vérifié)</th>" in agent_part
+    places = [
+        page.index(text)
+        for text in (
+            "Selon lui, requester demande\u00a0:",
+            "message-1f",
+            "La raison que donne l’agent\u00a0:",
+            "why-1f",
+            "Il cite ce texte\u00a0:",
+            "proof-1f",
+        )
+    ]
+    assert places == sorted(places)
 
 
 def test_the_breadcrumb_links_to_the_page_of_the_call(known, decider):
@@ -221,7 +214,7 @@ def test_the_heading_line_and_the_agent_row_show_a_hidden_character_as_an_escape
 
     page = client_of(decider).get(refuse_url(call)).content.decode()
 
-    assert "<tr><th>agent</th><td>hidden\\u202eagent</td></tr>" in page
+    assert "<dt>agent</dt><dd>hidden\\u202eagent</dd>" in page
     assert "Agent hidden\\u202eagent \u00b7 demandeur hidden\\u200brequester (" in page
     assert "\u202e" not in page
     assert "\u200b" not in page

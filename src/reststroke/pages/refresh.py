@@ -40,6 +40,8 @@ from reststroke.utils.codes import DEADLINE_PASSED
 
 _BOTH = (Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED)
 _ONLY_REFUSED = (Decision.Outcome.REFUSED,)
+# In the query of the state URL of a page with a field for a text.
+_TYPED_TEXT = "typed_text"
 
 
 class _Changes(NamedTuple):
@@ -69,7 +71,12 @@ def _approvals_text(approvals: ApprovalState | None) -> str:
 
 
 def state_url(
-    url: str, view: DecisionView, fingerprint: str, *, acceptance: str | None
+    url: str,
+    view: DecisionView,
+    fingerprint: str,
+    *,
+    acceptance: str,
+    typed_text: bool,
 ) -> str:
     """Return the URL that an open page asks, with what the page shows now.
 
@@ -80,16 +87,18 @@ def state_url(
         url: The state URL of the call, with no query.
         view: The decision view that the page shows.
         fingerprint: The fingerprint that the page sends with a decision.
-        acceptance: What the page says of the acceptance: "" when it has a button
-            that accepts the call, the code of ``acceptance_blocker()`` when it says
-            why nobody can press one, None for a page that only refuses.
+        acceptance: What the page says of the acceptance: the code of
+            ``acceptance_blocker()``, or "" when nothing stops the acceptance.
+        typed_text: Whether the page has a field for a text, so that the answer
+            tells what becomes of it.
     """
     shown = {
         "fingerprint": fingerprint,
         "approvals": _approvals_text(view.approvals),
+        "acceptance": acceptance,
     }
-    if acceptance is not None:
-        shown["acceptance"] = acceptance
+    if typed_text:
+        shown[_TYPED_TEXT] = "1"
     return f"{url}?{urlencode(shown)}"
 
 
@@ -119,7 +128,7 @@ def refresh_answer(request: HttpRequest, call: Call) -> JsonResponse:
     """
     closed = call.status != CallStatus.PENDING
     changes = (
-        _closing(call, request.user)
+        _closing(call, request.user, typed_text=_TYPED_TEXT in request.GET)
         if closed
         else _changes_while_waiting(call, request.user, request.GET)
     )
@@ -144,9 +153,16 @@ def _changes_while_waiting(
     if shown.get("fingerprint") != fingerprint:
         return _Changes(
             (),
-            gettext(
-                "The content of this call changed while you were reading. Read it "
-                "again before you decide: your text is kept."
+            (
+                gettext(
+                    "The content of this call changed while you were reading. Read "
+                    "it again before you decide: your text is kept."
+                )
+                if _TYPED_TEXT in shown
+                else gettext(
+                    "The content of this call changed while you were reading. Read "
+                    "it again before you decide."
+                )
             ),
             label=gettext("Content changed"),
             short=gettext("Content changed."),
@@ -154,8 +170,8 @@ def _changes_while_waiting(
         )
     blocker = acceptance_blocker(call, reader, fingerprint)
     decisions = _BOTH if blocker is None else _ONLY_REFUSED
-    # What the page already says, or never says, is not told.
-    told = None if shown.get("acceptance", blocker) == blocker else blocker
+    # What the page already says is not told.
+    told = None if shown.get("acceptance") == blocker else blocker
     if told == DEADLINE_PASSED:
         return _Changes(
             decisions,
@@ -201,7 +217,7 @@ def _approval_changes(approvals: ApprovalState | None, shown: str) -> list[str]:
     return approval_lines(approvals)
 
 
-def _closing(call: Call, reader: AbstractUser) -> _Changes:
+def _closing(call: Call, reader: AbstractUser, *, typed_text: bool) -> _Changes:
     """Return what an open page learns of a call that waits no more."""
     if call.status == CallStatus.EXPIRED:
         return _Changes(
@@ -211,6 +227,8 @@ def _closing(call: Call, reader: AbstractUser) -> _Changes:
             short=gettext("Expired."),
         )
     label, notice = _decided(call, reader)
+    if typed_text:
+        notice = f"{notice} {gettext('Your text is not sent.')}"
     return _Changes((), notice, label=label, short=gettext("Already decided."))
 
 
@@ -224,8 +242,7 @@ def _decided(call: Call, reader: AbstractUser) -> tuple[str, str]:
         who = {"who": decided_by_text(closing, reader)}
         if closing.outcome == Decision.Outcome.REFUSED:
             return _refused_label(closing.decided_at), gettext(
-                "While you were reading, %(who)s refused this call. Your text is not "
-                "sent."
+                "While you were reading, %(who)s refused this call."
             ) % who
         label = _with_time(
             closing.decided_at,
@@ -233,7 +250,7 @@ def _decided(call: Call, reader: AbstractUser) -> tuple[str, str]:
             gettext("Accepted on %(date)s"),
         )
         return label, gettext(
-            "While you were reading, %(who)s accepted this call. Your text is not sent."
+            "While you were reading, %(who)s accepted this call."
         ) % who
     refusal = refusals_of([call]).get(call.pk)
     if refusal is None:
@@ -243,8 +260,7 @@ def _decided(call: Call, reader: AbstractUser) -> tuple[str, str]:
     emptied = call.content_emptied_at is not None
     reason = page_reason(None, code, emptied, may_open=True)
     return _refused_label(moment), gettext(
-        "While you were reading, reststroke refused this call: %(reason)s. Your text "
-        "is not sent."
+        "While you were reading, reststroke refused this call: %(reason)s."
     ) % {"reason": reason[:1].lower() + reason[1:]}
 
 

@@ -35,26 +35,19 @@ def with_proof(call, proof):
 
 
 @pytest.mark.parametrize("proof", list(TEXTS))
-def test_the_proof_shows_in_the_list_the_decision_pages_and_the_admin(
-    pending_call, admin_client, proof
-):
-    call, decider = pending_call
+def test_the_proof_shows_in_the_admin(pending_call, admin_client, proof):
+    call, _decider = pending_call
     with_proof(call, proof)
     other = TEXTS[next(p for p in TEXTS if p != proof)]
     pages = [
-        client_of(decider).get(reverse("reststroke_inbox:list")),
         admin_client.get(reverse("admin:reststroke_call_changelist")),
         admin_client.get(reverse("admin:reststroke_call_change", args=[call.pk])),
-        admin_client.get(reverse("admin:reststroke_call_accept", args=[call.pk])),
-        admin_client.get(reverse("admin:reststroke_call_refuse", args=[call.pk])),
     ]
     for page in pages:
         assert page.status_code == 200
         content = html.unescape(page.content.decode())
         assert TEXTS[proof] in content
         assert other not in content
-    for decision_page in (pages[3], pages[4]):
-        assert html.unescape(decision_page.content.decode()).count(TEXTS[proof]) == 1
 
 
 @pytest.mark.parametrize(

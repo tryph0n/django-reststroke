@@ -2,7 +2,6 @@ import re
 
 import pytest
 from admin_decisions_helpers import (
-    REFUSED_MESSAGE,
     accept_url,
     arrive,
     change_url,
@@ -11,6 +10,7 @@ from admin_decisions_helpers import (
     page_levels,
     page_messages,
     refuse_url,
+    refused_message,
 )
 from arrival_requests import get_answer
 from django.contrib import messages
@@ -25,12 +25,6 @@ from reststroke.utils.codes import DEADLINE_PASSED
 pytestmark = pytest.mark.django_db
 
 
-ACCEPTED_MESSAGE = (
-    "L’appel est accepté. Il part vers son outil quand l’agent revient chercher "
-    "la réponse."
-)
-
-
 DEADLINE_MESSAGE = (
     "La date limite de cet appel est passée\u00a0: il ne peut pas être accepté, "
     "seulement refusé."
@@ -43,7 +37,7 @@ def test_a_person_with_the_right_accepts_a_call(call, decider):
     response = client.post(accept_url(call), {"fingerprint": fingerprint})
     assert response.status_code == 302
     assert response.url == change_url(call)
-    assert page_messages(response) == [ACCEPTED_MESSAGE]
+    assert page_messages(response) == [f"Appel {call.pk} accepté."]
     assert page_levels(response) == [messages.SUCCESS]
     call.refresh_from_db()
     assert call.status == CallStatus.ACCEPTED
@@ -61,7 +55,7 @@ def test_a_refusal_stores_the_text_and_the_agent_gets_only_the_code(call, decide
     response = client.post(
         refuse_url(call), {"fingerprint": fingerprint, "reason": reason}
     )
-    assert page_messages(response) == [REFUSED_MESSAGE]
+    assert page_messages(response) == [refused_message(call)]
     assert page_levels(response) == [messages.SUCCESS]
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
@@ -91,7 +85,11 @@ def test_a_refusal_without_a_reason_stores_nothing(call, decider, data):
     assert response.status_code == 200
     assert response.context["refusal_form"]["reason"].value() == data["reason"]
     assert response.context["fingerprint"] == call.compute_fingerprint()
-    assert page_messages(response) == [REASON_NEEDED_MESSAGE]
+    [message] = page_messages(response)
+    assert message.startswith("Rien n’est envoyé\u00a0: écrivez un motif pour refuser.")
+    page = response.content.decode()
+    assert "<title>Erreur\u00a0: " in page
+    assert REASON_NEEDED_MESSAGE in page
     assert page_levels(response) == [messages.ERROR]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
@@ -141,7 +139,9 @@ def test_a_call_past_its_deadline_has_only_the_refuse_link(known, decider, setti
     )
 
     assert response.url == change_url(call)
-    assert page_messages(response) == [DEADLINE_MESSAGE]
+    assert page_messages(response) == [
+        "Rien n’est envoyé\u00a0: la date limite est passée."
+    ]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     assert last_entry(call).reason_code == DEADLINE_PASSED
@@ -152,7 +152,7 @@ def test_the_accept_page_ignores_a_reason(call, decider):
         accept_url(call),
         {"fingerprint": call.compute_fingerprint(), "reason": "sneaky"},
     )
-    assert page_messages(response) == [ACCEPTED_MESSAGE]
+    assert page_messages(response) == [f"Appel {call.pk} accepté."]
     assert Decision.objects.get().reason == ""
 
 
@@ -191,9 +191,7 @@ def test_a_first_acceptance_of_a_call_that_needs_two_says_that_it_waits(call, de
     response = client.post(accept_url(call), {"fingerprint": fingerprint})
 
     assert page_messages(response) == [
-        (
-            "Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres personnes."
-        )
+        ("Votre accord est noté. L’appel attend encore 1 accord.")
     ]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING

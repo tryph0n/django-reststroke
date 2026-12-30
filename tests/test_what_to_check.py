@@ -20,8 +20,7 @@ from reststroke.pages.decision_view import build_decision_view
 pytestmark = pytest.mark.django_db
 
 RLO = chr(0x202E)
-TAG = "Écrit par un administrateur</span>"
-INBOX_LABEL = "À vérifier, écrit par un administrateur</p>"
+LABEL = "À vérifier, écrit par un administrateur</p>"
 
 
 @pytest.fixture
@@ -74,19 +73,15 @@ def test_the_page_shows_the_text_of_the_tool_and_the_text_of_the_kind_of_the_cal
 
     html = page(call, reader, name)
 
-    if name == "inbox":
-        assert html.count(INBOX_LABEL) == 1
-        assert html.count("<p>read the<br>query\\u202e</p>") == 1
-        assert html.count("<p>check Pay</p>") == 1
-    else:
-        assert html.count(f"{TAG} read the<br>query\\u202e") == 1
-        assert html.count(f"{TAG} check Pay") == 1
+    assert html.count(LABEL) == 1
+    assert html.count("<p>read the<br>query\\u202e</p>") == 1
+    assert html.count("<p>check Pay</p>") == 1
     assert "check Fetch" not in html
     assert RLO not in html
 
 
 @pytest.mark.parametrize("name", PAGES)
-def test_the_texts_come_after_the_heading_of_the_comparison_and_before_its_two_sides(
+def test_the_texts_come_after_the_heading_of_what_goes_out_and_before_the_decision(
     call, tool, reader, name
 ):
     Tool.objects.filter(pk=tool.pk).update(what_to_check="read the query")
@@ -94,35 +89,22 @@ def test_the_texts_come_after_the_heading_of_the_comparison_and_before_its_two_s
 
     html = page(call, reader, name)
 
-    before, after = {
-        "inbox": ("Ce qui part si vous acceptez", "Vous décidez"),
-    }.get(
-        name,
-        (
-            "Comparez la demande et l’appel",
-            "Message du demandeur, transmis par l’agent",
-        ),
-    )
     assert (
-        html.index(before)
+        html.index("Ce qui part si vous acceptez")
         < html.index("read the query")
         < html.index("check Pay")
-        < html.index(after)
+        < html.index("Vous décidez")
     )
 
 
 @pytest.mark.parametrize("name", PAGES)
 @pytest.mark.parametrize(
-    ("tool_text", "kind_text", "shown", "hidden"),
-    [
-        ("", None, [], ["à vérifier pour"]),
-        ("written", "", ["à vérifier pour l’outil"], ["à vérifier pour le type"]),
-        ("", "Pay it", ["à vérifier pour le type"], ["à vérifier pour l’outil"]),
-    ],
+    ("tool_text", "kind_text", "lines"),
+    [("", None, 0), ("written", "", 1), ("", "Pay it", 1)],
     ids=["nothing-written", "tool-only", "kind-only"],
 )
 def test_a_text_that_is_not_written_gives_no_label_and_no_line(
-    call, tool, reader, name, tool_text, kind_text, shown, hidden
+    call, tool, reader, name, tool_text, kind_text, lines
 ):
     Tool.objects.filter(pk=tool.pk).update(what_to_check=tool_text)
     if kind_text is not None:
@@ -131,11 +113,9 @@ def test_a_text_that_is_not_written_gives_no_label_and_no_line(
 
     html = page(call, reader, name)
 
-    if name == "inbox":
-        shown, hidden = ([INBOX_LABEL], []) if shown else ([], [INBOX_LABEL])
-    assert all(label in html for label in shown)
-    assert not any(label in html for label in hidden)
-    assert "Aucun texte ne dit quoi vérifier" not in html
+    check = html.partition('<div class="reststroke-check">')[2].partition("</div>")[0]
+    assert html.count(LABEL) == bool(lines)
+    assert check.count("<p>") == lines
 
 
 def test_a_call_whose_tool_was_removed_has_no_text_of_the_tool_and_keeps_its_kind(

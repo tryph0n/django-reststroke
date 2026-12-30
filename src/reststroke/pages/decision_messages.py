@@ -1,7 +1,7 @@
-"""The texts that tell a person why a decision was refused or what it did.
+"""The texts that tell a person why a decision was refused.
 
-The decision view of the admin and the decision page of the inbox show the
-same texts, so they live here.
+The decision pages of the admin and of the inbox show the same texts, so they
+live here. ``after_decision`` says what a decision did.
 """
 
 from django.utils.translation import gettext_lazy as _
@@ -18,7 +18,6 @@ from reststroke.rights import (
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
-from reststroke.statuses import CallStatus
 from reststroke.utils.codes import DEADLINE_PASSED
 
 DECISION_MESSAGES = {
@@ -72,16 +71,6 @@ PERSONAL_RULE_MADE = _(
 PERSONAL_RULE_IN_FORCE = _(
     "You already have a personal rule on this tool: {state}. The box changed nothing."
 )
-DECISION_DONE = {
-    Decision.Outcome.ACCEPTED: _(
-        "The call is accepted. It goes to its tool when the agent comes back for "
-        "the answer."
-    ),
-    Decision.Outcome.REFUSED: _("The call is refused."),
-}
-APPROVAL_RECORDED_MESSAGE = _(
-    "Your acceptance is recorded. The call waits for the acceptance of other persons."
-)
 
 
 def click_message(code: str) -> str:
@@ -92,20 +81,6 @@ def click_message(code: str) -> str:
     text.
     """
     return str(CLICK_MESSAGES.get(code) or DECISION_MESSAGES[code])
-
-
-def decision_done_message(decision: Decision) -> str:
-    """Return the text that tells what a decision did to its call.
-
-    An acceptance before the last one leaves the call waiting, and says so.
-    """
-    call = decision.call
-    if (
-        decision.outcome == Decision.Outcome.ACCEPTED
-        and call.status == CallStatus.PENDING
-    ):
-        return str(APPROVAL_RECORDED_MESSAGE)
-    return str(DECISION_DONE[decision.outcome])
 
 
 def personal_rule_message(rule: Rule) -> str:

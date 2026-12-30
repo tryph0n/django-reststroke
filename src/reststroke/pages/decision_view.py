@@ -20,7 +20,7 @@ from reststroke.pages.long_values import (
     short_text,
     size_text,
 )
-from reststroke.pages.reasons import EMPTIED_TEXT, page_reason
+from reststroke.pages.reasons import page_reason
 from reststroke.rights import call_access, call_visibility, covering_rights
 from reststroke.rules.evaluation import (
     ABOVE_RIGHTS,
@@ -138,9 +138,6 @@ class EarlierCall:
     Attributes:
         visible: False when the reader may not see the call: every other field
             is then "".
-        time: The time of arrival.
-        name: The server and the tool, as ``server/tool``, as copied on the
-            call.
         status: The status of the call, with its outcome when it was forwarded
             (see ``status_text()``).
         decided_by: Who decided, when the last decision gave the status of the
@@ -149,15 +146,12 @@ class EarlierCall:
             call, else "".
         refused: True when the status of the call is refused.
         hour: The hour of arrival, with the date when it is not the day of the
-            viewed call (the inbox page shows this one).
+            viewed call.
         sentence: The sentence that an administrator wrote for the tool, or the
-            name of the call when nobody wrote one (the inbox page shows this
-            one).
+            name of the call when nobody wrote one.
     """
 
     visible: bool
-    time: str = ""
-    name: str = ""
     status: str = ""
     decided_by: str = ""
     requester: str = ""
@@ -214,7 +208,7 @@ class DecisionView:
     """The content of the decision view of one call.
 
     It holds plain values only, so that any page can render it with the
-    ``reststroke/decision_view.html`` partial, in the admin or outside it.
+    templates of ``reststroke/call/``, in the admin or outside it.
 
     Attributes:
         sends_data_out: True when the tool of the call has the mark "may send data
@@ -223,8 +217,6 @@ class DecisionView:
         why_it_waits: The text that says why the call waits, or "" (always ""
             for a call that is not pending: its wait is over).
         rule_citation: The pk of the rule that holds the call, as text, or "".
-        offers_acceptance: True when the call is pending, so that a person can
-            still accept it and the page tells what goes out then.
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
         identity_rows: The label and the text of each field that names the call.
@@ -233,8 +225,8 @@ class DecisionView:
             requester and the arguments.
         requester_message: The message of the requester, as the agent sent it.
         call_name: The server and the tool of the call, as ``server/tool``.
-        agent_rows: The label and the text of each field that the agent wrote
-            (the justification and the evidence), apart from ``rows``.
+        justification: The reason that the agent gives, or "".
+        evidence: The text that the agent quotes, or "".
         argument_rows: The key, the text and the mark of the main argument of
             each top-level argument, the main argument first, then the keys in
             sorted order (see ``argument_rows``).
@@ -289,13 +281,13 @@ class DecisionView:
     sends_data_out: bool
     why_it_waits: str
     rule_citation: str
-    offers_acceptance: bool
     above_rights: str
     identity_rows: list[tuple[str, str]]
     rows: list[tuple[str, str]]
     requester_message: str
     call_name: str
-    agent_rows: list[tuple[str, str]]
+    justification: str
+    evidence: str
     argument_rows: list[ArgumentRow]
     arguments: str
     earlier_calls: list[EarlierCall]
@@ -547,21 +539,6 @@ def _listed_argument(call: Call, name: str) -> ListedValue:
     return ListedValue(
         show_hidden(name), *short_text(_argument_text(call.arguments[name]))
     )
-
-
-def _agent_rows(call: Call) -> list[tuple[str, str]]:
-    """Return the label and the text of each field that the agent wrote."""
-    if call.content_emptied_at:
-        no_evidence = EMPTIED_TEXT
-    else:
-        no_evidence = _("The agent quotes no text.")
-    return [
-        (_("justification"), _shown(call.justification)),
-        (
-            _("text that the agent quotes (not verified)"),
-            _shown(call.evidence) or no_evidence,
-        ),
-    ]
 
 
 def _identity_rows(call: Call) -> list[tuple[str, str]]:
@@ -927,8 +904,6 @@ def _session_calls(
         rows.append(
             EarlierCall(
                 visible=True,
-                time=time_text(other.created_at),
-                name=f"{_shown(other.server_name)}/{_shown(other.tool_name)}",
                 status=status_text(other),
                 decided_by=deciders_text(other, reader),
                 requester=(
@@ -1038,13 +1013,13 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         sends_data_out=sends_data_out_mark(call),
         why_it_waits=_why_it_waits(entry),
         rule_citation=entry.rule if entry else "",
-        offers_acceptance=pending,
         above_rights=above_rights_mark(call),
         identity_rows=_identity_rows(call),
         rows=_fingerprint_rows(call),
         requester_message=_shown(call.requester_message),
         call_name=f"{_shown(call.server_name)}/{_shown(call.tool_name)}",
-        agent_rows=_agent_rows(call),
+        justification=_shown(call.justification),
+        evidence=_shown(call.evidence),
         argument_rows=argument_rows(call.arguments, _main_argument(call)),
         arguments=_shown(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)

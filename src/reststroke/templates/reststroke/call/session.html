@@ -3,9 +3,9 @@
 <div class="reststroke-aside">
   <details class="reststroke-trail"{% if decision_view.session_opens %} open{% endif %}><summary>{% blocktranslate count n=decision_view.session_count %}Session named by the agent: {{ n }} other call{% plural %}Session named by the agent: {{ n }} other calls{% endblocktranslate %}</summary>
     {% if decision_view.more_earlier_calls %}<p class="reststroke-by">{% translate "Older calls are not shown." %}</p>{% endif %}
-    {% for other in decision_view.earlier_calls %}{% include "reststroke/inbox/decision_session_call.html" %}{% endfor %}
+    {% for other in decision_view.earlier_calls %}{% include "reststroke/call/session_call.html" %}{% endfor %}
     <p class="reststroke-here">{% translate "This call" %}</p>
-    {% for other in decision_view.later_calls %}{% include "reststroke/inbox/decision_session_call.html" %}{% endfor %}
+    {% for other in decision_view.later_calls %}{% include "reststroke/call/session_call.html" %}{% endfor %}
     {% if decision_view.more_later_calls %}<p class="reststroke-by">{% translate "Later calls are not shown." %}</p>{% endif %}
   </details>
 </div>

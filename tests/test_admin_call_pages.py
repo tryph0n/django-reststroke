@@ -238,7 +238,7 @@ def test_the_breadcrumbs_of_the_call_page_load_the_sheet_that_styles_them(
 
     assert '<ol class="breadcrumbs reststroke-breadcrumbs">' in content
     assert re.search(r'<body class="[^"]*\breststroke-admin\b', content)
-    assert 'href="/static/reststroke/reststroke.css"' in content
+    assert 'href="/static/reststroke/pages.css"' in content
 
 
 def test_the_number_of_queries_of_a_call_page_does_not_grow_with_its_rows(

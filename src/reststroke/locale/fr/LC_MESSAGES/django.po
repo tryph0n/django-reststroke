@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 18:33+0000\n"
+"POT-Creation-Date: 2026-12-30 18:58+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -84,12 +84,6 @@ msgstr "Accepter un appel"
 
 msgid "Refuse a call"
 msgstr "Refuser un appel"
-
-msgid "Accept this call"
-msgstr "Accepter cet appel"
-
-msgid "Refuse this call"
-msgstr "Refuser cet appel"
 
 msgid "Levels of the rules in force"
 msgstr "Niveaux des règles en vigueur"
@@ -1059,6 +1053,9 @@ msgstr "Appel %(n)s accepté."
 msgid "See it again"
 msgstr "Le revoir"
 
+msgid "Correct it"
+msgstr "Corriger"
+
 msgid "May send data out"
 msgstr "Peut envoyer des données à l’extérieur"
 
@@ -1406,23 +1403,6 @@ msgstr ""
 "Vous avez déjà une règle personnelle sur cet outil : {state}. La case n’a "
 "rien changé."
 
-msgid ""
-"The call is accepted. It goes to its tool when the agent comes back for the "
-"answer."
-msgstr ""
-"L’appel est accepté. Il part vers son outil quand l’agent revient chercher "
-"la réponse."
-
-msgid "The call is refused."
-msgstr "L’appel est refusé."
-
-msgid ""
-"Your acceptance is recorded. The call waits for the acceptance of other "
-"persons."
-msgstr ""
-"Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres "
-"personnes."
-
 msgid "No rule decides this call, so a person decides."
 msgstr "Aucune règle ne décide cet appel : une personne décide."
 
@@ -1500,12 +1480,6 @@ msgstr ""
 
 msgid "A reason is needed to refuse a call."
 msgstr "Un motif est nécessaire pour refuser un appel."
-
-msgid "The agent quotes no text."
-msgstr "L’agent ne cite aucun texte."
-
-msgid "text that the agent quotes (not verified)"
-msgstr "texte que l’agent cite (non vérifié)"
 
 msgid "number"
 msgstr "numéro"
@@ -1840,6 +1814,13 @@ msgstr ""
 "Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
 "décider : votre texte est gardé."
 
+msgid ""
+"The content of this call changed while you were reading. Read it again "
+"before you decide."
+msgstr ""
+"Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
+"décider."
+
 msgid "Content changed"
 msgstr "Contenu changé"
 
@@ -1874,15 +1855,15 @@ msgstr "Pendant votre lecture, cet appel a expiré. Il ne partira pas."
 msgid "Expired."
 msgstr "Expiré."
 
+msgid "Your text is not sent."
+msgstr "Votre texte n’est pas envoyé."
+
 msgid "Already decided."
 msgstr "Déjà décidé."
 
 #, python-format
-msgid ""
-"While you were reading, %(who)s refused this call. Your text is not sent."
-msgstr ""
-"Pendant votre lecture, %(who)s a refusé cet appel. Votre texte n’est pas "
-"envoyé."
+msgid "While you were reading, %(who)s refused this call."
+msgstr "Pendant votre lecture, %(who)s a refusé cet appel."
 
 #, python-format
 msgid "Accepted at %(time)s"
@@ -1893,19 +1874,12 @@ msgid "Accepted on %(date)s"
 msgstr "Accepté le %(date)s"
 
 #, python-format
-msgid ""
-"While you were reading, %(who)s accepted this call. Your text is not sent."
-msgstr ""
-"Pendant votre lecture, %(who)s a accepté cet appel. Votre texte n’est pas "
-"envoyé."
+msgid "While you were reading, %(who)s accepted this call."
+msgstr "Pendant votre lecture, %(who)s a accepté cet appel."
 
 #, python-format
-msgid ""
-"While you were reading, reststroke refused this call: %(reason)s. Your text "
-"is not sent."
-msgstr ""
-"Pendant votre lecture, reststroke a refusé cet appel : %(reason)s. Votre "
-"texte n’est pas envoyé."
+msgid "While you were reading, reststroke refused this call: %(reason)s."
+msgstr "Pendant votre lecture, reststroke a refusé cet appel : %(reason)s."
 
 #, python-format
 msgid "Refused at %(time)s"
@@ -1976,35 +1950,20 @@ msgstr ""
 "n’a pas la nouvelle clé. Ses appels en attente et acceptés sont refusés "
 "définitivement : son programme peut les renvoyer avec la nouvelle clé."
 
+msgid "Error: "
+msgstr "Erreur : "
+
 msgid "Home"
 msgstr "Accueil"
 
-msgctxt "decision"
-msgid "Accept"
-msgstr "Accepter"
+msgid "Change your mind and refuse"
+msgstr "Changer d’avis et refuser"
 
-msgctxt "decision"
 msgid "Refuse"
 msgstr "Refuser"
 
-#, python-format
-msgid ""
-"Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
-msgstr ""
-"Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
-
-msgid "Do not ask me again for this tool"
-msgstr "Ne plus me demander pour cet outil"
-
-msgid ""
-"This makes a rule that accepts your own calls to this tool. It acts only "
-"after another person activates it; until then your calls wait for a "
-"decision. Do not tick it unless you will accept every later call unread."
-msgstr ""
-"Cela crée une règle qui accepte vos propres appels à cet outil. Elle n’agit "
-"qu’après l’activation par une autre personne ; d’ici là, vos appels "
-"attendent une décision. Ne la cochez que si vous acceptez chaque appel "
-"suivant sans le lire."
+msgid "Accept"
+msgstr "Accepter"
 
 #, python-format
 msgid ""
@@ -2180,13 +2139,6 @@ msgstr "Retour à l’outil"
 msgid "I read the definition: mark the tool reviewed"
 msgstr "J’ai lu la définition : marquer l’outil comme relu"
 
-msgid "The call goes as is, with the arguments of the comparison."
-msgstr "L’appel part tel quel, avec les arguments de la comparaison."
-
-msgid "Once the call is accepted, you cannot withdraw your acceptance."
-msgstr ""
-"Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation."
-
 msgid "Skip to the content"
 msgstr "Aller au contenu"
 
@@ -2203,126 +2155,73 @@ msgstr "Connecté : %(name)s"
 msgid "Sign out"
 msgstr "Se déconnecter"
 
-msgid "Marked \"may send data out\""
-msgstr "Marqué « peut envoyer des données à l’extérieur »"
+msgid "Final."
+msgstr "Définitif."
 
-msgid ""
-"This tool may send data outside your organization. Check which data, and who "
-"receives them."
-msgstr ""
-"Cet outil peut envoyer des données hors de votre organisation. Vérifiez "
-"lesquelles, et qui les reçoit."
+msgid "It passes this request on in your name:"
+msgstr "Il transmet cette demande en votre nom :"
 
-msgid "The requester may not use this tool themselves."
-msgstr "Le demandeur n’a pas le droit d’utiliser lui-même cet outil."
-
-msgid "Outside the tool list of the agent"
-msgstr "Hors de la liste d’outils de l’agent"
-
-msgid "The tool list of the agent does not hold this tool."
-msgstr "La liste d’outils de l’agent ne contient pas cet outil."
-
-msgid "Content emptied"
-msgstr "Contenu vidé"
-
-msgid ""
-"The content of this call was emptied. An empty text or no argument below "
-"does not mean that the agent sent none."
-msgstr ""
-"Le contenu de cet appel a été vidé. Un texte vide ou l’absence d’argument ci-"
-"dessous ne signifie pas que l’agent n’en a pas envoyé."
-
-msgid "Approvals"
-msgstr "Accords"
-
-msgid "Why the call waits"
-msgstr "Pourquoi l’appel attend"
+msgid "It passes this request on:"
+msgstr "Il transmet cette demande :"
 
 #, python-format
-msgid "Open rule %(rule)s"
-msgstr "Ouvrir la règle %(rule)s"
+msgid "According to it, %(who)s asks:"
+msgstr "Selon lui, %(who)s demande :"
 
-msgid "Compare the request and the call"
-msgstr "Comparez la demande et l’appel"
+msgid "The reason that the agent gives:"
+msgstr "La raison que donne l’agent :"
 
-msgid "Written by an administrator"
-msgstr "Écrit par un administrateur"
-
-msgid "Nobody described what this tool does: an administrator can."
-msgstr ""
-"Aucune phrase ne dit ce que fait cet outil : un administrateur peut l’écrire."
-
-msgid "what to check for the tool"
-msgstr "à vérifier pour l’outil"
-
-msgid "what to check for the kind of work"
-msgstr "à vérifier pour le type de travail"
-
-msgid "Both sides below come from the agent."
-msgstr "Les deux côtés ci-dessous viennent de l’agent."
-
-msgid "Message of the requester, sent by the agent"
-msgstr "Message du demandeur, transmis par l’agent"
-
-msgid "Not verified"
-msgstr "Non vérifié"
+msgid "It quotes this text:"
+msgstr "Il cite ce texte :"
 
 #, python-format
-msgid "Call of the agent · %(tool)s"
-msgstr "Appel de l’agent · %(tool)s"
+msgid ""
+"Agent %(agent)s · Verified sign-in of %(requester)s · arrived on %(time)s"
+msgstr ""
+"Agent %(agent)s · Connexion de %(requester)s vérifiée · arrivé le %(time)s"
 
-msgid "What goes out if you accept"
-msgstr "Ce qui part si vous acceptez"
+#, python-format
+msgid ""
+"Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
+msgstr ""
+"Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
 
-msgid "Main argument"
-msgstr "Argument principal"
+msgid "Deadline passed"
+msgstr "Date limite passée"
 
-msgid "No argument."
-msgstr "Aucun argument."
+#, python-format
+msgid "Expires on %(date)s, <strong>in %(time)s</strong>"
+msgstr "Expire le %(date)s, <strong>dans %(time)s</strong>"
 
-msgid "Arguments as indented JSON"
-msgstr "Arguments en JSON indenté"
+msgid "How to check?"
+msgstr "Comment vérifier ?"
 
-msgid "Earlier calls in this session"
-msgstr "Appels précédents de cette session"
+#, python-format
+msgid "Ask %(who)s if this is what must go out."
+msgstr "Demandez à %(who)s si c’est bien ce qui doit partir."
 
 msgid ""
-"The agent names the session. A call that it sent under another session "
-"reference does not show here."
+"Here you read only what the agent reports. It can be wrong, or it may have "
+"been tricked."
 msgstr ""
-"L’agent nomme la session. Un appel qu’il a envoyé sous une autre référence "
-"de session n’apparaît pas ici."
-
-msgid "Older calls of this session are not shown."
-msgstr "Les appels plus anciens de cette session ne sont pas affichés."
-
-msgid "decided by"
-msgstr "décidé par"
+"Ici, vous ne lisez que ce que l’agent rapporte. Il peut se tromper, ou avoir "
+"été trompé."
 
 #, python-format
-msgid "requester %(requester)s"
-msgstr "demandeur %(requester)s"
+msgid "If the call is not accepted before %(date)s, it expires."
+msgstr "Si l’appel n’est pas accepté avant le %(date)s, il expire."
 
-msgid "A call that you may not see."
-msgstr "Un appel que vous ne pouvez pas voir."
+msgid "Still in doubt? Refuse: the agent can send a corrected call."
+msgstr "Un doute ? Refusez : l’agent peut envoyer un appel corrigé."
 
-msgid "this call"
-msgstr "cet appel"
-
-msgid "No earlier call in this session."
-msgstr "Aucun appel précédent dans cette session."
-
-msgid "Text of the agent"
-msgstr "Texte de l’agent"
-
-msgid "Written by the agent · not verified"
-msgstr "Écrit par l’agent · non vérifié"
-
-msgid "The agent claims what follows. This text may be false or empty."
-msgstr "L’agent affirme ce qui suit. Ce texte peut être faux ou vide."
+msgid "Details of the call"
+msgstr "Détails de l’appel"
 
 msgid "The agent and who may decide"
 msgstr "L’agent et qui peut décider"
+
+msgid "Written by an administrator"
+msgstr "Écrit par un administrateur"
 
 msgid "No purpose is written for this agent."
 msgstr "Aucun rôle n’est écrit pour cet agent."
@@ -2348,127 +2247,6 @@ msgstr "Un superutilisateur actif peut aussi décider."
 msgid "Only a superuser may decide."
 msgstr "Seul un superutilisateur peut décider."
 
-msgid "Details of the call"
-msgstr "Détails de l’appel"
-
-msgid "Earlier refusals of this tool in this session"
-msgstr "Refus précédents de cet outil dans cette session"
-
-msgid "Pages"
-msgstr "Pages"
-
-msgid "Decided calls"
-msgstr "Appels décidés"
-
-msgid "The calls that you decided, newest first."
-msgstr "Les appels que vous avez décidés, du plus récent au plus ancien."
-
-msgid "decision on the call now"
-msgstr "décision sur l’appel maintenant"
-
-msgid "reason for the refusal"
-msgstr "motif du refus"
-
-msgid "You have not decided any call yet."
-msgstr "Vous n’avez encore décidé aucun appel."
-
-msgid "Error: "
-msgstr "Erreur : "
-
-msgid "Breadcrumb"
-msgstr "Fil d’Ariane"
-
-#, python-format
-msgid "Call %(n)s"
-msgstr "Appel %(n)s"
-
-#, python-format
-msgid "step 3 of 5: one approval is missing"
-msgid_plural "step 3 of 5: %(n)s approvals are missing"
-msgstr[0] "étape 3 sur 5 : il manque un accord"
-msgstr[1] "étape 3 sur 5 : il manque %(n)s accords"
-msgstr[2] "étape 3 sur 5 : il manque %(n)s accords"
-
-msgid "step 3 of 5: you decide"
-msgstr "étape 3 sur 5 : vous décidez"
-
-msgid "Correct it"
-msgstr "Corriger"
-
-msgid "Deadline passed"
-msgstr "Date limite passée"
-
-#, python-format
-msgid "Expires on %(date)s, <strong>in %(time)s</strong>"
-msgstr "Expire le %(date)s, <strong>dans %(time)s</strong>"
-
-msgid "Skip"
-msgstr "Passer"
-
-msgid "Next call"
-msgstr "Appel suivant"
-
-msgid "Back to the list"
-msgstr "Revenir à la liste"
-
-msgid "Description written by an administrator"
-msgstr "Phrase écrite par un administrateur"
-
-msgid "The agent says"
-msgstr "L’agent dit"
-
-msgid "not verified"
-msgstr "non vérifié"
-
-msgid "Your decision"
-msgstr "Votre décision"
-
-msgid "Decision and result"
-msgstr "Décision et résultat"
-
-msgid "It passes this request on in your name:"
-msgstr "Il transmet cette demande en votre nom :"
-
-msgid "It passes this request on:"
-msgstr "Il transmet cette demande :"
-
-#, python-format
-msgid "According to it, %(who)s asks:"
-msgstr "Selon lui, %(who)s demande :"
-
-msgid "The reason that the agent gives:"
-msgstr "La raison que donne l’agent :"
-
-msgid "It quotes this text:"
-msgstr "Il cite ce texte :"
-
-#, python-format
-msgid ""
-"Agent %(agent)s · Verified sign-in of %(requester)s · arrived on %(time)s"
-msgstr ""
-"Agent %(agent)s · Connexion de %(requester)s vérifiée · arrivé le %(time)s"
-
-msgid "How to check?"
-msgstr "Comment vérifier ?"
-
-#, python-format
-msgid "Ask %(who)s if this is what must go out."
-msgstr "Demandez à %(who)s si c’est bien ce qui doit partir."
-
-msgid ""
-"Here you read only what the agent reports. It can be wrong, or it may have "
-"been tricked."
-msgstr ""
-"Ici, vous ne lisez que ce que l’agent rapporte. Il peut se tromper, ou avoir "
-"été trompé."
-
-#, python-format
-msgid "If the call is not accepted before %(date)s, it expires."
-msgstr "Si l’appel n’est pas accepté avant le %(date)s, il expire."
-
-msgid "Still in doubt? Refuse: the agent can send a corrected call."
-msgstr "Un doute ? Refusez : l’agent peut envoyer un appel corrigé."
-
 #, python-format
 msgid "Stop the agent %(agent)s"
 msgstr "Arrêter l’agent %(agent)s"
@@ -2476,12 +2254,34 @@ msgstr "Arrêter l’agent %(agent)s"
 msgid "The call"
 msgstr "L’appel"
 
+msgid "Arguments as indented JSON"
+msgstr "Arguments en JSON indenté"
+
+msgid "Earlier refusals of this tool in this session"
+msgstr "Refus précédents de cet outil dans cette session"
+
 msgid ""
 "The agent names the session. It may have sent other calls under another "
 "reference."
 msgstr ""
 "L’agent nomme la session. Il a pu envoyer d’autres appels sous une autre "
 "référence."
+
+msgid "Do not ask me again for this tool"
+msgstr "Ne plus me demander pour cet outil"
+
+msgid ""
+"This makes a rule that accepts your own calls to this tool. It acts only "
+"after another person activates it; until then your calls wait for a "
+"decision. Do not tick it unless you will accept every later call unread."
+msgstr ""
+"Cela crée une règle qui accepte vos propres appels à cet outil. Elle n’agit "
+"qu’après l’activation par une autre personne ; d’ici là, vos appels "
+"attendent une décision. Ne la cochez que si vous acceptez chaque appel "
+"suivant sans le lire."
+
+msgid "Refuse this call"
+msgstr "Refuser cet appel"
 
 #, python-format
 msgid "Session named by the agent: %(n)s other call"
@@ -2498,6 +2298,41 @@ msgstr "Cet appel"
 
 msgid "Later calls are not shown."
 msgstr "Des appels plus récents ne sont pas montrés."
+
+#, python-format
+msgid "requester %(requester)s"
+msgstr "demandeur %(requester)s"
+
+msgid "A call that you may not see."
+msgstr "Un appel que vous ne pouvez pas voir."
+
+msgid "Description written by an administrator"
+msgstr "Phrase écrite par un administrateur"
+
+msgid "Nobody described what this tool does: an administrator can."
+msgstr ""
+"Aucune phrase ne dit ce que fait cet outil : un administrateur peut l’écrire."
+
+msgid "Outside the tool list of the agent"
+msgstr "Hors de la liste d’outils de l’agent"
+
+msgid "The agent says"
+msgstr "L’agent dit"
+
+msgid "not verified"
+msgstr "non vérifié"
+
+msgid "Content emptied"
+msgstr "Contenu vidé"
+
+msgid "What goes out if you accept"
+msgstr "Ce qui part si vous acceptez"
+
+msgid "Your decision"
+msgstr "Votre décision"
+
+msgid "Decision and result"
+msgstr "Décision et résultat"
 
 #, python-format
 msgid "Content emptied on %(date)s."
@@ -2518,6 +2353,9 @@ msgstr "À vérifier, écrit par un administrateur"
 msgid "Check which data goes out, and who receives it."
 msgstr "Vérifiez quelles données partent, et qui les reçoit."
 
+msgid "No argument."
+msgstr "Aucun argument."
+
 #, python-format
 msgid "End of <code>%(arg)s</code>."
 msgstr "Fin de <code>%(arg)s</code>."
@@ -2529,9 +2367,6 @@ msgstr "Vous avez accepté"
 msgid "Without enough approvals before %(date)s, the call expires."
 msgstr "Sans assez d’accords avant le %(date)s, l’appel expire."
 
-msgid "Change your mind and refuse"
-msgstr "Changer d’avis et refuser"
-
 msgid "You decide"
 msgstr "Vous décidez"
 
@@ -2541,14 +2376,53 @@ msgstr "Rappel de la demande, non vérifiée"
 msgid "What goes out, again"
 msgstr "Rappel de ce qui part"
 
-msgid "Refuse"
-msgstr "Refuser"
+#, python-format
+msgid "Open rule %(rule)s"
+msgstr "Ouvrir la règle %(rule)s"
 
-msgid "Accept"
-msgstr "Accepter"
+msgid "Pages"
+msgstr "Pages"
 
-msgid "Final."
-msgstr "Définitif."
+msgid "Decided calls"
+msgstr "Appels décidés"
+
+msgid "The calls that you decided, newest first."
+msgstr "Les appels que vous avez décidés, du plus récent au plus ancien."
+
+msgid "decision on the call now"
+msgstr "décision sur l’appel maintenant"
+
+msgid "reason for the refusal"
+msgstr "motif du refus"
+
+msgid "You have not decided any call yet."
+msgstr "Vous n’avez encore décidé aucun appel."
+
+msgid "Breadcrumb"
+msgstr "Fil d’Ariane"
+
+#, python-format
+msgid "Call %(n)s"
+msgstr "Appel %(n)s"
+
+#, python-format
+msgid "step 3 of 5: one approval is missing"
+msgid_plural "step 3 of 5: %(n)s approvals are missing"
+msgstr[0] "étape 3 sur 5 : il manque un accord"
+msgstr[1] "étape 3 sur 5 : il manque %(n)s accords"
+msgstr[2] "étape 3 sur 5 : il manque %(n)s accords"
+
+msgid "step 3 of 5: you decide"
+msgstr "étape 3 sur 5 : vous décidez"
+
+msgid "Skip"
+msgstr "Passer"
+
+msgid "Next call"
+msgstr "Appel suivant"
+
+msgid "Back to the list"
+msgstr "Revenir à la liste"
 
 msgid "Judge a call"
 msgstr "Juger un appel"
@@ -2631,6 +2505,9 @@ msgid "The calls to this tool, newest first, and what decided them."
 msgstr ""
 "Les appels à cet outil, du plus récent au plus ancien, et ce qui les a "
 "décidés."
+
+msgid "decided by"
+msgstr "décidé par"
 
 msgid "No call to this tool yet."
 msgstr "Aucun appel à cet outil pour l’instant."
