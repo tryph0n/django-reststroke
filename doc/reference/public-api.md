@@ -108,7 +108,7 @@ A host that writes an admin page for the agents or the tools builds on these nam
 | --- | --- | --- |
 | {py:class}`~reststroke.admin.OneListChangeAdmin` | `reststroke.admin` | The base of an admin page that saves its many-to-many fields as one change of the agent lists. |
 | {py:func}`~reststroke.agent_lists.one_change` | `reststroke.agent_lists` | A `with` block that refuses the {term}`open calls <open call>` once, at its end, for a change that writes several list entries. |
-| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"may send data out"`, the declaration and the {term}`kind of work`. |
+| {py:class}`~reststroke.admin.ToolAdmin` | `reststroke.admin` | The admin page of a tool: the mark {term}`"may send data out"`, the declaration, the {term}`kind of work`, the texts "what to check" and "what it does", and the {term}`main argument`. |
 
 [Set the requesters of the agent](../how-to/gate-and-agent.md#7-set-the-requesters-of-the-agent) gives the use of the first two.
 
@@ -118,7 +118,7 @@ A host reads these models and fields. Its data migration that adds a tool writes
 
 | Name | Module | Public part |
 | --- | --- | --- |
-| {py:class}`~reststroke.models.Tool` | `reststroke.models` | The fields `server`, `name`, `arguments` and `sends_data_out`, and the property `to_review` (a {term}`tool to review`). See [Add a tool](../how-to/add-a-tool.md). For a page that reviews a tool: `definition_view()`, what the person reads, and `definition_fingerprint()`, its fingerprint. The page sends back the fingerprint of the definition that it showed, and gives that value to `review_tool()`. |
+| {py:class}`~reststroke.models.Tool` | `reststroke.models` | The fields `server`, `name`, `arguments`, `sends_data_out`, `what_it_does` and `main_argument`, and the property `to_review` (a {term}`tool to review`). See [Add a tool](../how-to/add-a-tool.md). For a page that reviews a tool: `definition_view()`, what the person reads, and `definition_fingerprint()`, its fingerprint. The page sends back the fingerprint of the definition that it showed, and gives that value to `review_tool()`. |
 | {py:class}`~reststroke.models.WaitingRuleText` | `reststroke.models` | For a page that activates a rule: `text_view()`, what the person reads (each field of the text by name; the argument name, the value and the name of the kind of work show each hidden character as a visible escape), and `text_fingerprint()`, its fingerprint. The page sends back the fingerprint of the text that it showed, and gives that value to `activate_rule()`. See [Reviews and activations](#reviews-and-activations). |
 | {py:class}`~reststroke.models.Agent` | `reststroke.models` | The field `is_active` and `save()`, which refuses the open calls of an agent that it disables. See [Disable an agent](../how-to/gate-and-agent.md#8-disable-an-agent). |
 | The declaration of arguments | `reststroke.utils.declaration` | The shape of `Tool.arguments`: see {doc}`its docstring </api/reststroke/utils/declaration/index>`. |

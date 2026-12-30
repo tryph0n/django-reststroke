@@ -618,6 +618,16 @@ def test_a_seed_gives_each_tool_and_kind_its_text_also_on_kinds_that_exist():
     assert {k.name: k.what_to_check for k in KindOfWork.objects.all()} == texts
 
 
+def test_a_seed_gives_each_tool_a_sentence_and_a_main_argument_that_it_declares():
+    seed()
+
+    tools = Tool.objects.filter(server="billing")
+    assert all(tool.what_it_does for tool in tools)
+    assert {tool.name: tool.main_argument for tool in tools}["list_late_invoices"] == ""
+    assert all(tool.main_argument_in_force == tool.main_argument for tool in tools)
+    assert sum(1 for tool in tools if tool.main_argument) == 5
+
+
 def test_a_seed_keeps_the_other_rows_and_the_history():
     seed()
     admin = superuser("admin", password="x")

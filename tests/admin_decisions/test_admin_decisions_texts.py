@@ -134,7 +134,31 @@ def test_a_long_text_is_in_the_page_in_full(call, decider):
 def test_the_argument_rows_show_one_row_per_key_with_the_whole_value(
     arguments, expected
 ):
-    assert argument_rows(arguments) == expected
+    rows = argument_rows(arguments)
+
+    assert [(row.key, row.text) for row in rows] == expected
+    assert not any(row.is_main for row in rows)
+
+
+@pytest.mark.parametrize(
+    ("arguments", "main", "expected"),
+    [
+        ({"a": 1, "q": 2}, "q", [("q", True), ("a", False)]),
+        ({"a": 1, "": 2}, "", [("", False), ("a", False)]),
+        ({"a": 1, "a\u200b": 2}, "a\u200b", [("a\\u200b", True), ("a", False)]),
+    ],
+    ids=[
+        "main-first",
+        "no-main-argument-and-an-empty-name",
+        "marks-only-the-raw-name",
+    ],
+)
+def test_only_the_row_of_the_raw_main_argument_is_marked_and_it_comes_first(
+    arguments, main, expected
+):
+    rows = argument_rows(arguments, main)
+
+    assert [(row.key, row.is_main) for row in rows] == expected
 
 
 def test_the_arguments_show_as_rows_and_as_the_same_indented_json_as_before(

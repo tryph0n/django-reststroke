@@ -126,12 +126,17 @@ def test_a_call_whose_tool_was_removed_has_no_text_of_the_tool_and_keeps_its_kin
     call, tool, reader
 ):
     set_kinds(call, tool, call_kind="Pay", tool_kind=None)
-    Tool.objects.filter(pk=tool.pk).update(what_to_check="written")
+    Tool.objects.filter(pk=tool.pk).update(
+        what_to_check="written", what_it_does="Searches.", main_argument="query"
+    )
     Tool.objects.filter(pk=tool.pk).delete()
 
     view = build_decision_view(Call.objects.get(pk=call.pk), reader)
 
     assert (view.tool_what_to_check, view.kind_what_to_check) == ("", "check Pay")
+    assert view.tool_what_it_does == ""
+    assert view.argument_rows
+    assert not any(row.is_main for row in view.argument_rows)
 
 
 def tool_form(tool, **fields):

@@ -57,6 +57,7 @@ def texts_of_the_data():
             for text in (kind.name, kind.what_to_check)
         ),
         *Tool.objects.values_list("what_to_check", flat=True),
+        *Tool.objects.values_list("what_it_does", flat=True),
         *(
             text
             for call in Call.objects.all()
