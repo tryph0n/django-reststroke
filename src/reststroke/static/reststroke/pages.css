@@ -1087,6 +1087,7 @@
   padding-left: 14px;
   border-left: 1px solid var(--reststroke-ink-soft);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .reststroke-inbox .reststroke-trail p > span:first-child,
