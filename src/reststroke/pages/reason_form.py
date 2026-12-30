@@ -14,7 +14,7 @@ from django.contrib.auth.models import AbstractUser
 from django.utils.functional import cached_property
 from django.utils.html import format_html
 from django.utils.text import normalize_newlines
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.decisions import (
@@ -72,6 +72,11 @@ class ReasonButton:
     def label(self) -> str:
         """The reason as each page shows it after the decision."""
         return str(REASON_LABELS[self.code])
+
+    @property
+    def needs_details(self) -> bool:
+        """Whether the person must write details. The name of an argument is one."""
+        return self.argument is None and self.code in REASONS_WITH_DETAILS
 
     def pressed_in(self, posted: Mapping[str, str]) -> bool:
         """Return whether the posted data come from this button.
@@ -146,6 +151,10 @@ class ReasonForm(forms.Form):
         self.fields["details"].help_text = readers
         self.buttons = _reason_buttons(arguments)
         self._posted = data if data is not None else typed or {}
+        if self.chosen and self.chosen.needs_details:
+            self.fields["details"].label = pgettext_lazy(
+                "reason for a refusal", "Details"
+            )
 
     @cached_property
     def chosen(self) -> ReasonButton | None:

@@ -121,6 +121,17 @@ def test_a_refusal_with_no_reason_or_no_details_gets_its_error_and_the_focus(
     assert error in html.split(f'id="{described}"')[1].split("</p>")[0]
 
 
+@pytest.mark.parametrize(
+    ("posted", "label"),
+    [("reason=other&details=", "Details"), ("wrong=query", "Details, optional")],
+    ids=["reason that needs details", "argument"],
+)
+def test_the_details_are_optional_unless_the_chosen_reason_needs_them(posted, label):
+    html = shown(form(typed=QueryDict(posted)))
+
+    assert f">{label}</label>" in html
+
+
 def test_the_page_that_comes_back_keeps_the_text_and_names_the_chosen_argument():
     posted = QueryDict("wrong=na%E2%80%8Bme&details=my+text")
     refusal_form = form(arguments=["na\u200bme"], typed=posted)

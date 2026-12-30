@@ -1337,6 +1337,10 @@ msgstr "Autre (à préciser)"
 msgid "Details, optional"
 msgstr "Précision, facultative"
 
+msgctxt "reason for a refusal"
+msgid "Details"
+msgstr "Précision"
+
 msgid "Choose a reason to refuse."
 msgstr "Choisissez un motif pour refuser."
 

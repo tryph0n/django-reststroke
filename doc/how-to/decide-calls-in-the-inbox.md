@@ -240,6 +240,7 @@ A value is wrong (say which one)
 Asked for, but not allowed here
 Other (give details)
 Details, optional
+Details :: reason for a refusal
 Correct it
 See the call as it is now
 Already decided.
