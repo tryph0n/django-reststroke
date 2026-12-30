@@ -30,6 +30,7 @@ from reststroke.pages.inbox import (
 from reststroke.pages.reasons import reason_label
 from reststroke.pages.sign_in_bound import sign_in_bound
 from reststroke.rights import (
+    call_access,
     can_decide,
     can_read_proposals,
     can_write_proposed_rule,
@@ -183,7 +184,8 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
     entries of the page are loaded at once, and ``refusals_of()`` reads the lists of the
     agents for all the rows in one query, and the lists of the persons who accepted in
     one more when a row has ``no_right_to_decide``, so the number of queries does not
-    grow with the number of rows.
+    grow with the number of rows. The details of a refusal by a person show only on the
+    rows of the calls that the person may open (``call_access()``), read once too.
 
     Args:
         request: The request of a logged-in person. ``page`` gives the page of
@@ -201,10 +203,11 @@ def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
     )
     page = Paginator(calls, ROWS_PER_PAGE).get_page(request.GET.get("page"))
     refusals = refusals_of(page)
+    access = call_access(request.user, page)
     rows = []
     for call in page:
         closing = (
-            closing_of(call, None, refusals)
+            closing_of(call, None, refusals, may_open=access[call.pk] is not None)
             if call.status != CallStatus.PENDING
             else None
         )

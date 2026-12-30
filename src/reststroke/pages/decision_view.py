@@ -16,7 +16,7 @@ from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
 from reststroke.pages.long_values import LARGE_MAIN_CHARACTERS, is_long, size_text
 from reststroke.pages.reasons import EMPTIED_TEXT, page_reason
-from reststroke.rights import call_visibility, covering_rights
+from reststroke.rights import call_access, call_visibility, covering_rights
 from reststroke.rules.evaluation import (
     ABOVE_RIGHTS,
     AGENT_WITHOUT_RIGHT,
@@ -526,12 +526,13 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     the earlier calls hides that call. The sort key is the time of the refusal
     that the page shows, then the pk of the call, newest first. The reason comes
     from ``page_reason()``: the code that the gate gets (``refusals_of()``) as its
-    label, and the details that a person wrote with it. A refusal with no audit
-    entry left has no time and no reason, so it is left out. It runs three queries, then
-    what ``call_visibility`` reads once, then one query for the lists of the
-    agents when a refusal has a code about a person, and one more for the lists
-    of the persons who accepted when a refusal has ``no_right_to_decide``,
-    whatever the number of refusals.
+    label, and the details that a person wrote with it, for a reader who may open
+    the refused call (``call_access()``). A refusal with no audit entry left has no
+    time and no reason, so it is left out. It runs three queries, then what
+    ``call_visibility()`` and ``call_access()`` read once, then one query for the
+    lists of the agents when a refusal has a code about a person, and one more for
+    the lists of the persons who accepted when a refusal has
+    ``no_right_to_decide``, whatever the number of refusals.
     """
     calls = (
         Call.objects.filter(
@@ -550,6 +551,7 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
     can_see = call_visibility(reader)
     visible = [earlier for earlier in calls if can_see(earlier)]
     codes = refusals_of(visible)
+    access = call_access(reader, visible)
     refusals = sorted(
         ((*codes[earlier.pk], earlier) for earlier in visible if earlier.pk in codes),
         key=lambda refusal: (refusal[1], refusal[2].pk),
@@ -562,6 +564,7 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
                 closing_decision(earlier),
                 code,
                 earlier.content_emptied_at is not None,
+                may_open=access[earlier.pk] is not None,
             ),
         )
         for code, moment, earlier in refusals

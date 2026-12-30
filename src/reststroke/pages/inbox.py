@@ -388,6 +388,8 @@ def closing_of(
     call: Call,
     user: AbstractUser | None,
     refusals: Mapping[int, tuple[str, datetime]],
+    *,
+    may_open: bool,
 ) -> Closing:
     """Return how a closed call was closed, as the rows of the lists show it.
 
@@ -410,12 +412,16 @@ def closing_of(
         refusals: What ``refusals_of()`` gave for a set of calls that holds
             this call, so that a page of many calls reads the lists of the
             agents in one query.
+        may_open: Whether the reader may open the call (``call_access()``), and
+            so read the details of a refusal by a person.
     """
     last = closing_decision(call)
     reason = None
     if call.pk in refusals:
         code, _moment = refusals[call.pk]
-        reason = page_reason(last, code, call.content_emptied_at is not None)
+        reason = page_reason(
+            last, code, call.content_emptied_at is not None, may_open=may_open
+        )
     return Closing(by=deciders_text(call, user), reason=reason)
 
 
@@ -841,7 +847,7 @@ def named_list(request: HttpRequest) -> HttpResponse:
     rows = []
     for call in page:
         closing = (
-            closing_of(call, None, refusals)
+            closing_of(call, None, refusals, may_open=True)
             if call.status != CallStatus.PENDING
             else None
         )

@@ -48,7 +48,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | No running total | Each call is read alone: an amount split under a threshold passes at the lower level. |
 | One argument for each rule | A rule reads one top-level argument, so none reads an amount with its currency. |
 | Sign and unit | "At least 1000" matches neither -5000 nor 10 in a tool that counts in thousands. |
-| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments. |
+| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments nor the details that a person wrote with a refusal. |
 | Rules | "Rules on trial" and the History tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
 | Admin | The admin pages of the calls ignore the level: active staff who may view or change calls see each call and its arguments. |
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
@@ -60,6 +60,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 :::{dropdown} What a person learns of a call above their level
 - The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
+- The details that a person wrote with a refusal need the right to open that call: a right to decide that covers its level now, the place of its requester, or the right of active staff to view the calls in the admin. In their place, another person reads "Only the persons who can open this call read the details.", with or without details. A refusal by a rule has no details.
 - The history also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
 - The page of the proposed rules groups the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. It shows proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence.
 - The page "Rules on trial" of a tool lists each call that a {term}`rule on trial` matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.

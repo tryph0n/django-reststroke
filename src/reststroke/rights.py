@@ -3,6 +3,7 @@
 import copy
 import logging
 from collections.abc import Callable, Collection, Mapping, Sequence
+from enum import Enum
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -138,7 +139,8 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     (``may_view_calls()``: the admin shows them every call). The answer goes by
     tool, not by sensitivity level: a user whose right does not cover the level
     of an earlier call sees its time, its status, who decided it and the reason,
-    but not its arguments, because its decision page does not open for them.
+    but not its arguments nor the details of a refusal by a person, because its
+    decision page does not open for them (``call_access()``).
 
     The tools that the user may decide are read once, with one query, and the
     staff test once, so that the returned test makes no query for a call.
@@ -593,6 +595,61 @@ def _covered_calls(
         and requirements_now(call, rules_of_tools[call.tool_id]).level
         <= highest[call.tool_id]
     }
+
+
+class CallAccess(Enum):
+    """The right by which a person may open a call (``call_access()``).
+
+    Attributes:
+        DECIDES: The decision page of the call opens for the person.
+        REQUESTER: The person made the call, and may not decide it.
+        STAFF: The person is staff who may view the calls in the admin, and has
+            neither right above.
+    """
+
+    DECIDES = "decides"
+    REQUESTER = "requester"
+    STAFF = "staff"
+
+
+def call_access(
+    user: AbstractUser, calls: Collection[Call]
+) -> dict[int, CallAccess | None]:
+    """Return, for each call, the right by which the user may open it, or None.
+
+    The one answer to "may this person open this call". A person who may open a
+    call reads all of it, with the details that a person wrote with a refusal.
+    ``call_visibility()`` answers another question: it goes by tool, and shows
+    that a call exists to a person who may not open it.
+
+    The first right that holds is the answer, in the order of ``CallAccess``:
+    the user may decide the call with the level in force now
+    (``decision_refusals()``), or is its requester, or may view the calls in the
+    admin (``may_view_calls()``). A page about what a person may decide needs
+    only the first one. An inactive user opens no call. The status of the call
+    plays no part.
+
+    The queries are those of ``decision_refusals()`` and the permissions of the
+    user, whatever the number of calls. No cache of its own.
+
+    Args:
+        user: The reader.
+        calls: The calls, as stored, with their ``tool`` loaded.
+
+    Returns:
+        The right or None, by pk of the call.
+    """
+    if not user.is_active:
+        return {call.pk: None for call in calls}
+    refusals = decision_refusals(user, calls)
+    other = CallAccess.STAFF if may_view_calls(user) else None
+
+    def access(call: Call) -> CallAccess | None:
+        if refusals[call.pk] is None:
+            return CallAccess.DECIDES
+        return CallAccess.REQUESTER if call.requester_id == user.pk else other
+
+    return {call.pk: access(call) for call in calls}
 
 
 def may_stop_agent(user: AbstractUser, call: Call) -> bool:

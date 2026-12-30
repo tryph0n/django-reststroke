@@ -446,7 +446,8 @@ def _last_acceptance(call: Call) -> Decision | None:
 def _refusal_reason(call: Call) -> str:
     """Return why reststroke refused the call, as the gate got it, in a sentence."""
     code, _moment = refusals_of([call])[call.pk]
-    return f"{page_reason(None, code, call.content_emptied_at is not None)}."
+    emptied = call.content_emptied_at is not None
+    return f"{page_reason(None, code, emptied, may_open=True)}."
 
 
 def _nothing_went_out() -> Step:

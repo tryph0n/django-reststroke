@@ -88,6 +88,7 @@ from reststroke.utils.declaration import (
 
 EMPTIED_TEXT = _("Emptied: the content was emptied, it was not sent empty.")
 DETAILS_EMPTIED_TEXT = _("Details emptied, if there were any.")
+DETAILS_NOT_SHOWN_TEXT = _("Only the persons who can open this call read the details.")
 
 REASON_LABELS = {
     REFUSED_BY_RULE: _("Refused by a rule"),
@@ -224,13 +225,18 @@ def person_reason(decision: Decision, emptied: bool) -> str:
     return "\n".join(part for part in (label, details) if part)
 
 
-def page_reason(decision: Decision | None, code: str, emptied: bool) -> str:
+def page_reason(
+    decision: Decision | None, code: str, emptied: bool, *, may_open: bool
+) -> str:
     """Return the reason of a refusal as a page shows it, in lines.
 
     The code is the one that the gate got (``refusals_of()``), so the two codes of
     ``_GATE_LABELS`` have a label here that the audit does not use. For a refusal
     by a person, the reason comes from the decision and not from the code: the
-    gate never gets the details.
+    gate never gets the details. A reader who may not open the call gets the
+    label of the code and a sentence in place of the details, or of the text of a
+    refusal stored before the codes existed. The sentence is there with or without
+    details, so that it does not tell whether a person wrote some.
 
     A code with no label goes through the display of the hidden characters. A
     label does not: it comes from the catalog, and its French texts hold no-break
@@ -240,9 +246,13 @@ def page_reason(decision: Decision | None, code: str, emptied: bool) -> str:
         decision: The decision that refused the call, or None.
         code: The code that the gate got.
         emptied: True when the command ``empty_content`` emptied the call.
+        may_open: Whether the reader may open the call (``call_access()``).
     """
     if not is_rule_reason(decision):
-        return person_reason(decision, emptied)
+        if may_open:
+            return person_reason(decision, emptied)
+        label = reason_label(decision.reason_code)
+        return "\n".join(part for part in (label, str(DETAILS_NOT_SHOWN_TEXT)) if part)
     if code in _GATE_LABELS:
         return str(_GATE_LABELS[code])
     if code in REASON_LABELS:

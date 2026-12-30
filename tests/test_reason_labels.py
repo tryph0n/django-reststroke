@@ -213,4 +213,4 @@ def test_the_reason_of_a_page_shows_a_label_whole_and_details_with_their_escapes
     decision = decision_of() if decision_of else None
 
     with translation.override("fr"):
-        assert page_reason(decision, code, emptied=False) == shown
+        assert page_reason(decision, code, emptied=False, may_open=True) == shown
