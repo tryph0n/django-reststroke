@@ -61,7 +61,12 @@ Each class that a sheet styles, a template sets, the Python code writes or the s
 - Only in `reststroke/pages.css`:
   - `reststroke-page`: the block that holds the markup of reststroke in an admin page. Around it, the titles, links and buttons are those of the admin.
   - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`.
-  - The drawing of a step of a call: `reststroke-sign`, `reststroke-full`.
+  - Above and under a call: `reststroke-line`, `reststroke-up`, `reststroke-stage`, `reststroke-done`, `reststroke-deadline`, `reststroke-next`, `reststroke-more`, `reststroke-fold`, `reststroke-tip`, `reststroke-to-ask`, `reststroke-who-does`, `reststroke-definition`.
+  - The sheet of a call and its parts: `reststroke-slip`, `reststroke-way`, `reststroke-tall`, `reststroke-effect`, `reststroke-tool`, `reststroke-marks`, `reststroke-heard`, `reststroke-goes`, `reststroke-you`, `reststroke-not-mine`.
+  - The steps of a call: `reststroke-step`, `reststroke-after`, `reststroke-ring`, `reststroke-sign`, `reststroke-full`, `reststroke-what`, `reststroke-pin`, `reststroke-is-now`, `reststroke-is-on`, `reststroke-is-stop`, `reststroke-is-next`, `reststroke-is-never`, `reststroke-broken`, `reststroke-again`.
+  - The words that come through the agent: `reststroke-agent`, `reststroke-copy`, `reststroke-bubble`, `reststroke-because`, `reststroke-from`, `reststroke-words`, `reststroke-why-text`, `reststroke-proof`, `reststroke-proven`, `reststroke-gone`, `reststroke-strong`, `reststroke-aside`.
+  - What goes out: `reststroke-main`, `reststroke-wide`, `reststroke-args`, `reststroke-leaving`, `reststroke-long`, `reststroke-end`, `reststroke-check`, `reststroke-trail`, `reststroke-here`.
+  - The decision: `reststroke-approvals`, `reststroke-blocked`, `reststroke-two`, `reststroke-go`, `reststroke-why`, `reststroke-under`, `reststroke-late`, `reststroke-reasons`, `reststroke-always`, `reststroke-changed`.
 - A class built from a value (one pattern each):
   - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
   - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).
