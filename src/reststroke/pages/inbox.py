@@ -55,6 +55,7 @@ from reststroke.pages.chosen_kind import (
     kind_links,
     of_kind,
 )
+from reststroke.pages.decided_today import decided_today
 from reststroke.pages.decision_messages import (
     CLICK_MESSAGES,
     DECISION_MESSAGES,
@@ -646,7 +647,8 @@ def call_list(request: HttpRequest) -> HttpResponse:
 
     The person can keep one kind of work (``chosen_kind()``) and choose the sort
     (``choice_of()``), both in the address. When no call of the kind is left, the page
-    says so and links to all the calls.
+    says so and links to all the calls. When no call at all waits for the person, the
+    page shows what they decided today (``decided_today()``).
 
     The list shows the calls as they were when the page loaded: a call that is
     decided or expires afterwards says so on its decision page. A person who may
@@ -675,6 +677,7 @@ def call_list(request: HttpRequest) -> HttpResponse:
             "first": first,
             "first_url": first and inbox_url("decision", first, kind=kind),
             "all_url": inbox_url("list"),
+            "decided": [] if calls else decided_today(request.user),
             "tabs": tabs,
         },
     )

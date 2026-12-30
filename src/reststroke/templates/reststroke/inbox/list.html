@@ -28,7 +28,7 @@
   <tbody role="rowgroup">
     {% for row in rows %}
     <tr role="row">
-      <th scope="row" role="rowheader" class="reststroke-cell-action"><a href="{{ row.url }}"><span class="reststroke-sentence">{{ row.action|marked }}</span>{% if row.value %} <span class="reststroke-value"><span class="reststroke-key">{{ row.value.key|marked }}</span> {{ row.value.text|marked }}{% if row.value.size %} <span class="reststroke-by">{{ row.value.size }}</span>{% endif %}</span>{% elif not row.described %} <span class="reststroke-by">{% translate "Tool with no description and no main argument" %}</span>{% endif %}</a></th>
+      <th scope="row" role="rowheader" class="reststroke-cell-action"><a href="{{ row.url }}"><span class="reststroke-sentence">{{ row.action|marked }}</span>{% if row.value %}{% include "reststroke/inbox/_listed_value.html" with value=row.value only %}{% elif not row.described %} <span class="reststroke-by">{% translate "Tool with no description and no main argument" %}</span>{% endif %}</a></th>
       <td role="cell" class="reststroke-cell-flags">{% if row.flagged %}<ul>{% for mark in row.marks %}<li class="reststroke-mark">{{ mark }}</li>{% endfor %}{% if row.approvals %}<li class="reststroke-waits">{{ row.approvals }}</li>{% endif %}</ul>{% endif %}</td>
       <td role="cell" class="reststroke-cell-requester">{{ row.requester }} <span class="reststroke-by">{% if row.call.requester_proof == "proven" %}{% blocktranslate with agent=row.agent %}signed in, through {{ agent }}{% endblocktranslate %}{% else %}{% blocktranslate with agent=row.agent %}named by {{ agent }}{% endblocktranslate %}{% endif %}</span></td>
       <td role="cell" class="reststroke-cell-expires{% if row.soon %} reststroke-soon{% endif %}">{% if row.call.deadline %}{% if row.call.deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}in {{ time }}{% endblocktranslate %}{% endif %} <span class="reststroke-by">{{ row.call.deadline }}</span>{% endif %}</td>
@@ -42,9 +42,31 @@
 </div>
 </div>
 {% else %}
-<div class="reststroke-body">
-<h1>{% translate "To decide" %}</h1>
-<p>{% translate "No call waits for your decision." %}</p>
+<div class="reststroke-over">
+<h1>{% translate "All done." %}</h1>
+{% translate "To decide" as to_decide %}
+<p>{% blocktranslate %}No call waits for your decision. The next one will be in the list “{{ to_decide }}”.{% endblocktranslate %} <a href="{% url "reststroke_inbox:notifications" %}">{% translate "Change my messages" %}</a></p>
+{% if decided %}
+<h2 id="today-title">{% translate "Your decisions today" %}</h2>
+<table class="reststroke-list" role="table" aria-labelledby="today-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "Action" %}</th>
+      <th scope="col" role="columnheader">{% translate "Decision" %}</th>
+      <th scope="col" role="columnheader">{% translate "Tool" %}</th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    {% for row in decided %}
+    <tr role="row">
+      <th scope="row" role="rowheader" class="reststroke-cell-action">{% if row.url %}<a href="{{ row.url }}">{% endif %}<span class="reststroke-sentence">{{ row.action|marked }}</span>{% if row.value %}{% include "reststroke/inbox/_listed_value.html" with value=row.value only %}{% endif %}{% if row.url %}</a>{% endif %}</th>
+      <td role="cell" class="reststroke-cell-decision"><b>{{ row.decision }}</b>{% if row.reason %} <span class="reststroke-reason"><b>{{ row.reason|marked }}</b>{% if row.details %} <span>{{ row.details|marked }}</span>{% endif %}</span>{% endif %}</td>
+      <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{% if row.failed %}<b>{{ row.tool }}</b>{% else %}{{ row.tool }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
 </div>
 {% endif %}
 {% endblock %}

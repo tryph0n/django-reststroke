@@ -297,10 +297,6 @@ def test_the_requester_column_says_how_the_requester_is_known(
     assert shown in page_of(decider, settings)
 
 
-def test_the_list_says_that_no_call_waits(known, decider, settings):
-    assert "No call waits for your decision." in page_of(decider, settings)
-
-
 def test_no_link_or_form_of_the_list_accepts_a_call(known, decider, settings):
     call = arrive()
 

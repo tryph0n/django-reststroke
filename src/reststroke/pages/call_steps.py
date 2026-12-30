@@ -129,6 +129,32 @@ def call_steps(
     return _refused_by_reststroke(call, reader)
 
 
+def result_title(call: Call) -> str:
+    """Return what a page says of the result of a call that went to its tool."""
+    if call.outcome == Call.Outcome.SUCCEEDED:
+        return pgettext("step of a call", "Succeeded")
+    if call.outcome == Call.Outcome.FAILED:
+        return pgettext("step of a call", "Failed")
+    if call.outcome == Call.Outcome.UNKNOWN:
+        return gettext("Unknown result")
+    return gettext("Result not known yet")
+
+
+def tool_text(call: Call) -> str:
+    """Return in a few words what the tool did with a call, for a list of calls.
+
+    It reads only the call, so it adds no query for each row. ``call_steps()`` says
+    more: when, and why a call never went out.
+    """
+    if call.status == CallStatus.FORWARDED:
+        return result_title(call)
+    if call.status == CallStatus.PENDING or (
+        call.status == CallStatus.ACCEPTED and not call.deadline_passed()
+    ):
+        return gettext("Not gone out yet")
+    return gettext("Nothing went out")
+
+
 def _steps(
     line: str,
     decision: Step,
@@ -350,7 +376,7 @@ def _gone(call: Call, closing: Decision | None, reader: AbstractUser) -> CallSte
         result = Step(
             "flag",
             DONE,
-            pgettext("step of a call", "Succeeded"),
+            result_title(call),
             pin=str(FINISHED),
             lines=reported,
         )
@@ -359,7 +385,7 @@ def _gone(call: Call, closing: Decision | None, reader: AbstractUser) -> CallSte
         result = Step(
             "cross",
             STOPPED,
-            pgettext("step of a call", "Failed"),
+            result_title(call),
             pin=str(STOPPED_HERE),
             lines=(
                 *reported,
@@ -373,7 +399,7 @@ def _gone(call: Call, closing: Decision | None, reader: AbstractUser) -> CallSte
         result = Step(
             "question",
             NEXT,
-            gettext("Unknown result"),
+            result_title(call),
             lines=(
                 gettext("The tool may have acted."),
                 gettext(
@@ -384,7 +410,7 @@ def _gone(call: Call, closing: Decision | None, reader: AbstractUser) -> CallSte
     else:
         line = gettext("Accepted, waiting for the result")
         tool_mark, tool_pin = NOW, str(HERE)
-        result = Step("flag", NEXT, gettext("Result not known yet"))
+        result = Step("flag", NEXT, result_title(call))
     return _steps(
         line,
         _acceptance(call, closing, reader, DONE),

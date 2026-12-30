@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 18:30+0000\n"
+"POT-Creation-Date: 2026-12-30 18:33+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1093,6 +1093,26 @@ msgstr "Dernière étape connue"
 msgid "Finished"
 msgstr "Terminé"
 
+msgctxt "step of a call"
+msgid "Succeeded"
+msgstr "A réussi"
+
+msgctxt "step of a call"
+msgid "Failed"
+msgstr "A échoué"
+
+msgid "Unknown result"
+msgstr "Résultat inconnu"
+
+msgid "Result not known yet"
+msgstr "Résultat pas encore connu"
+
+msgid "Not gone out yet"
+msgstr "Pas encore parti"
+
+msgid "Nothing went out"
+msgstr "Rien n’est parti"
+
 msgid "What did not go out"
 msgstr "Ce qui n’est pas parti"
 
@@ -1181,9 +1201,6 @@ msgstr "L’appel attend que l’agent vienne chercher la réponse."
 msgid "Accepted, not gone out yet"
 msgstr "Accepté, pas encore parti"
 
-msgid "Not gone out yet"
-msgstr "Pas encore parti"
-
 msgid "What goes out"
 msgstr "Ce qui part"
 
@@ -1204,16 +1221,8 @@ msgstr "signalé le %(date)s"
 msgid "Accepted, the tool succeeded"
 msgstr "Accepté, l’outil a réussi"
 
-msgctxt "step of a call"
-msgid "Succeeded"
-msgstr "A réussi"
-
 msgid "Accepted, the tool failed"
 msgstr "Accepté, l’outil a échoué"
-
-msgctxt "step of a call"
-msgid "Failed"
-msgstr "A échoué"
 
 msgid "Check in the tool what was done."
 msgstr "Vérifiez dans l’outil ce qui a été fait."
@@ -1224,9 +1233,6 @@ msgstr "reststroke ne relance jamais un appel."
 msgid "Accepted, unknown result"
 msgstr "Accepté, résultat inconnu"
 
-msgid "Unknown result"
-msgstr "Résultat inconnu"
-
 msgid "The tool may have acted."
 msgstr "L’outil a peut-être agi."
 
@@ -1235,9 +1241,6 @@ msgstr "Vérifiez dans l’outil avant d’accepter un appel qui répète celui-
 
 msgid "Accepted, waiting for the result"
 msgstr "Accepté, résultat attendu"
-
-msgid "Result not known yet"
-msgstr "Résultat pas encore connu"
 
 msgid "Gone to the tool"
 msgstr "Parti vers l’outil"
@@ -1263,9 +1266,6 @@ msgstr "par la règle %(rule)s, le %(date)s"
 #, python-format
 msgid "by rule %(rule)s, version %(version)s, %(date)s"
 msgstr "par la règle %(rule)s, version %(version)s, le %(date)s"
-
-msgid "Nothing went out"
-msgstr "Rien n’est parti"
 
 msgid "No result"
 msgstr "Pas de résultat"
@@ -2652,8 +2652,31 @@ msgstr "Aucun appel de ce type n’attend votre décision."
 msgid "See all the calls"
 msgstr "Voir tous les appels"
 
-msgid "No call waits for your decision."
-msgstr "Aucun appel n’attend votre décision."
+msgid "All done."
+msgstr "C’est fini."
+
+#, python-format
+msgid ""
+"No call waits for your decision. The next one will be in the list "
+"“%(to_decide)s”."
+msgstr ""
+"Aucun appel n’attend votre décision. Le prochain sera dans la liste "
+"« %(to_decide)s »."
+
+msgid "Change my messages"
+msgstr "Changer mes messages"
+
+msgid "Your decisions today"
+msgstr "Vos décisions d’aujourd’hui"
+
+msgid "Decision"
+msgstr "Décision"
+
+msgid "Tool"
+msgstr "Outil"
+
+msgid "Tool:"
+msgstr "Outil :"
 
 msgid ""
 "The calls that name you as the requester, newest first, and what was decided."

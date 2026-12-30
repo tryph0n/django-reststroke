@@ -61,7 +61,7 @@ Each class that a sheet styles, a template sets, the Python code writes or the s
 - Only in `reststroke/pages.css`:
   - `reststroke-page`: the block that holds the markup of reststroke in an admin page. Around it, the titles, links and buttons are those of the admin.
   - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`.
-  - The list of the calls to decide: `reststroke-with-rail`, `reststroke-rail` (the filter by kind of work), `reststroke-body`, `reststroke-start` (the way to the most urgent call), `reststroke-list` (the table), `reststroke-sentence` (what a call does), `reststroke-value`, `reststroke-key`, `reststroke-mark`, `reststroke-waits` (the approvals of a call that needs more than one), `reststroke-soon` (a deadline that is near or passed).
+  - The list of the calls to decide: `reststroke-with-rail`, `reststroke-rail` (the filter by kind of work), `reststroke-body`, `reststroke-start` (the way to the most urgent call), `reststroke-list` (the table), `reststroke-sentence` (what a call does), `reststroke-value`, `reststroke-key`, `reststroke-mark`, `reststroke-waits` (the approvals of a call that needs more than one), `reststroke-soon` (a deadline that is near or passed), `reststroke-over` (the page when no call is left).
   - Above and under a call: `reststroke-line`, `reststroke-up`, `reststroke-stage`, `reststroke-done`, `reststroke-deadline`, `reststroke-next`, `reststroke-more`, `reststroke-fold`, `reststroke-tip`, `reststroke-to-ask`, `reststroke-who-does`, `reststroke-definition`.
   - The sheet of a call and its parts: `reststroke-slip`, `reststroke-way`, `reststroke-tall`, `reststroke-effect`, `reststroke-tool`, `reststroke-marks`, `reststroke-heard`, `reststroke-goes`, `reststroke-you`, `reststroke-not-mine`.
   - The steps of a call: `reststroke-step`, `reststroke-after`, `reststroke-ring`, `reststroke-sign`, `reststroke-full`, `reststroke-what`, `reststroke-pin`, `reststroke-is-now`, `reststroke-is-on`, `reststroke-is-stop`, `reststroke-is-next`, `reststroke-is-never`, `reststroke-broken`, `reststroke-again`.
@@ -71,7 +71,7 @@ Each class that a sheet styles, a template sets, the Python code writes or the s
 - A class built from a value (one pattern each):
   - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
   - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).
-  - `reststroke-cell-<column>`: a cell of the list of the calls to decide. The values are `action`, `flags`, `requester` and `expires`.
+  - `reststroke-cell-<column>`: a cell of the list of the calls to decide, or of the decisions of the day. The values are `action`, `flags`, `requester`, `expires`, `decision` and `tool`.
 - The class `reststroke-status` goes with each `reststroke-status-<status>`.
 
 ### Custom properties

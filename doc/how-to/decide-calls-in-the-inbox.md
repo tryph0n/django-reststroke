@@ -32,6 +32,8 @@ A call can need several approvals, because its tool or a rule asks for them ({te
 
 The list shows the calls as they were when the page loaded.
 
+When no call waits for you, the page says "All done." and shows "Your decisions today": each call that you decided since midnight, with your decision and what the tool did, for example "Succeeded", "Not gone out yet" or "Nothing went out". The table does not show before your first decision of the day. A call that you may no longer decide shows only the exact name of its tool, your decision and what the tool did, with no value and no link. "Change my messages" opens the tab "Notifications" ([The other tabs](#8-the-other-tabs)).
+
 ## 2. Read the call
 
 Open a call with its action. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the link "Skip" leaves the call without a decision ([step 6](#6-go-on-with-the-next-call)).
@@ -129,7 +131,7 @@ After you accept or refuse a call, the page of the next call opens. A message at
 - **The next call** is the one that expires just after the call that you leave. A call with no deadline comes last. A call whose deadline has passed, or that you already accepted, does not open by itself.
 - **The kind of work** that you chose in the list stays: the next call is of this kind. When no call of it is left, the list says so, and "See all the calls" shows the other kinds.
 - **"Skip"**, next to the deadline, opens the next call and decides nothing.
-- **After the last call**, the list opens. It holds the calls that you skipped and those that expire earlier.
+- **After the last call**, the list opens. It holds the calls that you skipped and those that expire earlier. When none is left, it says "All done." ([step 1](#1-open-the-list-of-the-calls-to-decide)).
 - **A call that needs more approvals**: the message says "Your acceptance is recorded." and how many approvals are missing.
 
 When a page opens by itself, "Accept" and "Refuse this call" stay off for 2 seconds, with a dashed border: a second click meant for the call before decides nothing. If you press a button twice on the same call, the second click changes nothing and you get the message of the first.
@@ -189,6 +191,13 @@ All
 No kind
 Start with the most urgent
 See all the calls
+All done.
+Your decisions today
+Change my messages
+Not gone out yet
+Nothing went out
+Succeeded :: step of a call
+Failed :: step of a call
 Above the rights of the requester
 named by the agent
 proven by a sign-in

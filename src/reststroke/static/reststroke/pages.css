@@ -2209,3 +2209,61 @@
     content: ")";
   }
 }
+
+/* The page with no call left, and what the person decided today. */
+.reststroke-inbox .reststroke-over {
+  max-width: 900px;
+  padding: 56px 0;
+}
+
+.reststroke-inbox .reststroke-over h1 {
+  font-size: 2.5rem;
+}
+
+.reststroke-inbox .reststroke-over > p {
+  margin-top: 8px;
+  font-size: 1.0625rem;
+}
+
+.reststroke-inbox .reststroke-over h2 {
+  margin: 40px 0 6px;
+  font-size: 1.125rem;
+}
+
+.reststroke-inbox .reststroke-over .reststroke-list {
+  margin-top: 0;
+}
+
+.reststroke-inbox .reststroke-cell-tool {
+  width: 18%;
+}
+
+.reststroke-inbox .reststroke-over .reststroke-reason b {
+  display: block;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-over {
+    padding: 28px 0;
+  }
+
+  .reststroke-inbox .reststroke-over h1 {
+    font-size: 1.875rem;
+  }
+
+  .reststroke-inbox .reststroke-over .reststroke-list {
+    margin-top: 10px;
+    border-top: 2px solid var(--reststroke-line);
+  }
+
+  .reststroke-inbox .reststroke-over .reststroke-list thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .reststroke-inbox .reststroke-cell-tool::before {
+    color: var(--reststroke-ink-soft);
+    content: attr(data-label) " ";
+    font-size: 0.8125rem;
+  }
+}
