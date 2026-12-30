@@ -37,7 +37,8 @@ def refuse_calls_page(request: HttpRequest) -> HttpResponse:
 
     The page carries the fingerprint of each call as it showed it. When it comes back
     after an error of the reason, it keeps the fingerprints that were sent: a call that
-    changed meanwhile is not refused by the next click either.
+    changed meanwhile is not refused by the next click either. It sends only the calls
+    that it shows, so the next click refuses no call that it left out.
 
     A call that does not exist, that the person may not decide or that waits no more
     does not show, and one sentence counts them all: it does not tell that a call
@@ -74,8 +75,10 @@ def refuse_calls_page(request: HttpRequest) -> HttpResponse:
     calls = refusable_calls(request.user, numbers)
     if form is None:
         fingerprints = {call.pk: call.compute_fingerprint() for call in calls}
-    elif calls:
-        messages.error(request, form.top_line())
+    else:
+        fingerprints = {call.pk: fingerprints[call.pk] for call in calls}
+        if calls:
+            messages.error(request, form.top_line())
     if len(calls) < len(numbers):
         messages.warning(request, _left_out_message(len(numbers) - len(calls)))
     if not calls:

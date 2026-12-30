@@ -65,6 +65,15 @@ def forbidden(client):
     return arrive(tool="write", arguments={})
 
 
+@pytest.fixture
+def call_1234(client, settings):
+    """The call 1234, on a host that writes this number as "1,234" in a text."""
+    settings.USE_THOUSAND_SEPARATOR = True
+    with connection.cursor() as cursor:
+        cursor.execute("ALTER TABLE reststroke_call ALTER id RESTART WITH 1234")
+    return arrive()
+
+
 def ticked(client, *numbers, **query):
     """Open the page with these calls ticked in the list."""
     return client.get(PAGE, {"call": numbers, **query})
@@ -106,13 +115,8 @@ def test_the_page_refuses_nothing_and_one_click_on_a_reason_refuses_each_call(cl
 
 
 def test_the_boxes_of_the_list_open_the_page_with_their_calls_kind_and_sort(
-    client, settings
+    client, call_1234
 ):
-    # A host can write 1234 as "1,234": the number that a form sends stays plain.
-    settings.USE_THOUSAND_SEPARATOR = True
-    with connection.cursor() as cursor:
-        cursor.execute("ALTER TABLE reststroke_call ALTER id RESTART WITH 1234")
-    call = arrive()
     kept = "sort=requester&order=desc&kind=none"
     form = client.get(f"{LIST}?{kept}").content.decode().partition("<form class=")[2]
     fields = re.findall(r'<input[^>]* name="(\w+)" value="(\w+)"', form)
@@ -125,7 +129,7 @@ def test_the_boxes_of_the_list_open_the_page_with_their_calls_kind_and_sort(
 
     assert response.url == f"{LIST}?{kept}"
     assert said(response) == ["1 of 1 call refused."]
-    assert statuses(call) == [CallStatus.REFUSED]
+    assert statuses(call_1234) == [CallStatus.REFUSED]
 
 
 def test_with_no_call_ticked_the_list_comes_back_and_says_so(client):
@@ -241,6 +245,18 @@ def test_a_call_that_changed_before_an_error_is_not_refused_by_the_next_click(cl
         )
     ]
     assert statuses(changed, other) == [CallStatus.PENDING, CallStatus.REFUSED]
+
+
+def test_a_call_left_out_after_an_error_is_not_refused_by_the_next_click(
+    client, forbidden
+):
+    own = arrive()
+
+    # No reason, and no fingerprint for either call.
+    page = client.post(PAGE, {"call": [own.pk, forbidden.pk]})
+
+    assert "1 ticked call cannot be refused" in page.content.decode()
+    assert sent_by(page) == {"call": [str(own.pk)], f"fingerprint_{own.pk}": [""]}
 
 
 def test_a_form_sent_twice_refuses_each_call_once(client):
