@@ -244,6 +244,11 @@
   background: var(--reststroke-desk);
 }
 
+/* Above a sheet the header shows the desk, so a tab under the mouse takes the paper. */
+.reststroke-inbox:has(.reststroke-slip) .reststroke-tab:hover {
+  background: var(--reststroke-paper);
+}
+
 .reststroke-inbox .reststroke-tab[aria-current="page"] {
   border-bottom-color: var(--reststroke-ink);
   font-weight: 700;
