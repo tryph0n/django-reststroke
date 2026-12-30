@@ -4,8 +4,11 @@ It has no counterpart that accepts. The address carries no outcome, and this mod
 only calls ``refuse_calls()``.
 """
 
+from dataclasses import replace
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, QueryDict
 from django.shortcuts import render
@@ -14,11 +17,14 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext, ngettext
 from django.views.decorators.http import require_http_methods
 
+from reststroke.calls.decisions import ALREADY_DECIDED
 from reststroke.calls.group_refusal import MOST_CALLS, GroupResult, refuse_calls
-from reststroke.models import Call
+from reststroke.models import Call, Decision
 from reststroke.pages.call_rows import listed_calls
 from reststroke.pages.call_sort import choice_of
 from reststroke.pages.chosen_kind import asked_kind, inbox_url, is_identifier
+from reststroke.pages.decision_messages import already_done
+from reststroke.pages.decision_view import decisions_with_persons
 from reststroke.pages.inbox import decidable_calls, inbox_tabs, refusable_calls
 from reststroke.pages.reason_form import ReasonForm
 from reststroke.pages.sign_in_bound import sign_in_refused
@@ -115,6 +121,7 @@ def _refuse(
     # The host may answer something else now than under the lock of a call.
     if result.sign_in_barred or not sign_in_allowed(request):
         return sign_in_refused(request)
+    result = _with_first_click(result, request.user, form)
     level = (
         messages.SUCCESS if len(result.refused) == result.total else messages.WARNING
     )
@@ -122,6 +129,35 @@ def _refuse(
         request, level, result_message(result, asked_kind(request.GET))
     )
     return HttpResponseRedirect(_list_url(request))
+
+
+def _with_first_click(
+    result: GroupResult, user: AbstractUser, form: ReasonForm
+) -> GroupResult:
+    """Return the result with the calls that a first click of the user refused.
+
+    A double click sends the form twice, and the page that opens answers the second
+    one: its result counts what both did.
+    """
+    closed = Call.objects.filter(pk__in=result.closed)
+    repeated = {
+        call.pk
+        for call in closed.prefetch_related(decisions_with_persons())
+        if already_done(
+            ALREADY_DECIDED,
+            call,
+            user,
+            Decision.Outcome.REFUSED,
+            form.cleaned_data["reason_code"],
+            form.cleaned_data["details"],
+            "",
+        )
+    }
+    return replace(
+        result,
+        refused=sorted({*result.refused, *repeated}),
+        closed=[number for number in result.closed if number not in repeated],
+    )
 
 
 def result_message(result: GroupResult, kind: str) -> SafeString:

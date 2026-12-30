@@ -266,8 +266,22 @@ def test_a_form_sent_twice_refuses_each_call_once(client):
 
     response = client.post(PAGE, sent)
 
-    assert said(response) == ["0 of 3 calls refused. 3 were no longer waiting."]
+    assert said(response) == ["3 of 3 calls refused."]
     assert Decision.objects.count() == 3
+
+
+def test_another_reason_or_another_person_does_not_count_as_a_second_click(
+    client, tool
+):
+    own, foreign = arrive(), arrive()
+    sent = sent_by(ticked(client, own.pk, foreign.pk))
+    colleague = client_of(person("colleague", tool))
+    client.post(PAGE, {**sent, "call": own.pk, "reason": "against_policy"}, follow=True)
+    colleague.post(PAGE, {**sent, "call": foreign.pk, "reason": "not_requested"})
+
+    response = client.post(PAGE, {**sent, "reason": "not_requested"})
+
+    assert said(response) == ["0 of 2 calls refused. 2 were no longer waiting."]
 
 
 @pytest.mark.parametrize("atomic", [False, True], ids=["", "ATOMIC_REQUESTS"])

@@ -76,13 +76,15 @@ You can refuse up to 100 calls with one reason. Calls are accepted one at a time
 
 The list then says what happened, for example "2 of 3 calls refused.", and gives a count for the calls that are not refused:
 
-- "1 was no longer waiting.": it was decided, or it expired.
+- "1 was no longer waiting.": it expired, or it was already decided, by another person or with another reason.
 - "1 changed while you were reading and still waits: 12.": the number opens the call. Read it again, then decide.
 - "1 was not refused: it does not exist, or you may not decide it.": the two cases have one text, so that nobody learns that a call exists.
 
+A call that you already refused with the same reason and the same details counts as refused. So a double click gives the full count, and refuses each call once.
+
 With more than 100 calls ticked, nothing is refused and the list says so. With several hundred, the web server can refuse the address as too long and show a bare error, and Django does so from about 1,000: nothing is refused either.
 
-If the site stops in the middle, there is no result. The calls already refused stay refused: open the list again to see those that still wait.
+If the site stops in the middle, there is no result. The calls already refused stay refused: open the list again to see those that still wait. You can also send the page again with the same reason and the same details: it refuses the others, and counts them all.
 
 ### When the call changes while you read it
 
