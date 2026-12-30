@@ -1325,6 +1325,53 @@ msgstr ""
 msgid "Nothing is sent: write a reason to refuse."
 msgstr "Rien n’est envoyé : écrivez un motif pour refuser."
 
+msgid "Nothing is sent: choose a reason to refuse."
+msgstr "Rien n’est envoyé : choisissez un motif pour refuser."
+
+msgid "Nothing is sent: this reason needs details."
+msgstr "Rien n’est envoyé : ce motif demande une précision."
+
+msgid "A value is wrong (say which one)"
+msgstr "Une valeur est fausse (dites laquelle)"
+
+msgid "Other (give details)"
+msgstr "Autre (à préciser)"
+
+msgid "Details, optional"
+msgstr "Précision, facultative"
+
+msgid "Choose a reason to refuse."
+msgstr "Choisissez un motif pour refuser."
+
+msgid "This reason needs details."
+msgstr "Ce motif demande une précision."
+
+msgid "Read by the persons who can open the call, with your name."
+msgstr "Lue par les personnes qui peuvent ouvrir l’appel, avec votre nom."
+
+#, python-brace-format
+msgid "Read by {who} and by the persons who can open the call, with your name."
+msgstr ""
+"Lue par {who} et par les personnes qui peuvent ouvrir l’appel, avec votre "
+"nom."
+
+msgid "For a wrong value, say what is wrong with it."
+msgstr "Pour une valeur fausse, dites ce qui ne va pas."
+
+msgid "One click refuses for good. The agent gets only the reason."
+msgstr "Un clic refuse pour de bon. L’agent ne reçoit que le motif."
+
+msgid "Why?"
+msgstr "Pourquoi ?"
+
+#, python-format
+msgid "<code>%(name)s</code> is wrong"
+msgstr "<code>%(name)s</code> est faux"
+
+#, python-format
+msgid "Your choice: %(reason)s. Nothing is sent."
+msgstr "Votre choix : %(reason)s. Rien n’est envoyé."
+
 msgid ""
 "Your decision is not recorded: this call does not wait for a decision any "
 "more."

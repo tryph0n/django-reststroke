@@ -1355,6 +1355,63 @@
   margin-top: 0;
 }
 
+/* The reasons, each one a button that refuses. Their row keeps its room when they go off,
+   and the notice comes in their place. With the buttons still there, it comes under
+   them. */
+.reststroke-inbox .reststroke-place,
+.reststroke-admin .reststroke-place {
+  display: grid;
+  gap: 9px;
+}
+
+.reststroke-inbox .reststroke-pick,
+.reststroke-admin .reststroke-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.reststroke-inbox .reststroke-pick[hidden],
+.reststroke-admin .reststroke-pick[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
+
+.reststroke-inbox .reststroke-pick[hidden],
+.reststroke-admin .reststroke-pick[hidden],
+.reststroke-inbox .reststroke-pick[hidden] + .reststroke-changed,
+.reststroke-admin .reststroke-pick[hidden] + .reststroke-changed {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+
+.reststroke-inbox .reststroke-pick > button,
+.reststroke-admin .reststroke-pick > button {
+  flex: 1 0 auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* What the person chose, when the page comes back: the button that they pressed. */
+.reststroke-inbox .reststroke-pick > .reststroke-chosen:not(:hover, :disabled),
+.reststroke-admin .reststroke-pick > .reststroke-chosen:not(:hover, :disabled) {
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-pick > button,
+  .reststroke-admin .reststroke-pick > button {
+    flex-basis: 100%;
+    min-height: 44px;
+  }
+}
+
 /* Under the sheet: what one opens only when needed. */
 .reststroke-inbox .reststroke-more,
 .reststroke-admin .reststroke-more {
