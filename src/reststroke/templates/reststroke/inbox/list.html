@@ -28,9 +28,8 @@
   <tbody role="rowgroup">
     {% for row in rows %}
     <tr role="row">
-      <th scope="row" role="rowheader" class="reststroke-cell-action"><a href="{{ row.url }}"><span class="reststroke-sentence">{{ row.action|marked }}</span>{% if row.value %}{% include "reststroke/inbox/_listed_value.html" with value=row.value only %}{% elif not row.described %} <span class="reststroke-by">{% translate "Tool with no description and no main argument" %}</span>{% endif %}</a></th>
-      <td role="cell" class="reststroke-cell-flags">{% if row.flagged %}<ul>{% for mark in row.marks %}<li class="reststroke-mark">{{ mark }}</li>{% endfor %}{% if row.approvals %}<li class="reststroke-waits">{{ row.approvals }}</li>{% endif %}</ul>{% endif %}</td>
-      <td role="cell" class="reststroke-cell-requester">{{ row.requester }} <span class="reststroke-by">{% if row.call.requester_proof == "proven" %}{% blocktranslate with agent=row.agent %}signed in, through {{ agent }}{% endblocktranslate %}{% else %}{% blocktranslate with agent=row.agent %}named by {{ agent }}{% endblocktranslate %}{% endif %}</span></td>
+      <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_action.html" %}</th>
+      {% include "reststroke/inbox/_call_marks_and_requester.html" %}
       <td role="cell" class="reststroke-cell-expires{% if row.soon %} reststroke-soon{% endif %}">{% if row.call.deadline %}{% if row.call.deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}in {{ time }}{% endblocktranslate %}{% endif %} <span class="reststroke-by">{{ row.call.deadline }}</span>{% endif %}</td>
     </tr>
     {% endfor %}

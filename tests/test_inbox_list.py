@@ -222,6 +222,44 @@ def test_a_row_says_what_the_call_does_and_the_value_of_its_main_argument(
 
 
 @pytest.mark.parametrize(
+    ("declaration", "main", "shown"),
+    [
+        (
+            {
+                "to": {"type": "string", "target": True},
+                "cc": {"type": "string", "target": True},
+                "text": {"type": "string"},
+            },
+            "text",
+            ("to", "bob"),
+        ),
+        (
+            {
+                "to": {"type": "string", "target": True},
+                "cc": {"type": "string", "target": True, "required": False},
+                "text": {"type": "string"},
+            },
+            "to",
+            ("cc", "eve"),
+        ),
+        ({"to": {"type": "string"}, "text": {"type": "string"}}, "text", None),
+        ({"to": {"type": "integer", "target": True}}, "", None),
+    ],
+    ids=["first target", "main argument is a target", "no target", "broken"],
+)
+def test_a_row_can_give_the_first_target_that_is_not_the_main_argument(
+    known, tool, decider, declaration, main, shown
+):
+    call = arrive()
+    call.tool.arguments, call.tool.main_argument = declaration, main
+    call.arguments = {"text": "hello", "to": "bob", "cc": "eve"}
+
+    [row] = listed_calls([call], decider)
+
+    assert (row.target and (row.target.key, row.target.text)) == shown
+
+
+@pytest.mark.parametrize(
     ("value", "shown"),
     [
         ("", '""'),
