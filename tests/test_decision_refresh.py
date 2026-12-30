@@ -348,22 +348,21 @@ def test_a_page_that_shows_the_approvals_is_told_nothing_until_they_change(
     assert (state["notice"], state["decisions"]) == ("", BOTH)
 
 
-def test_only_the_admin_page_that_accepts_is_told_that_the_deadline_passed(
+def test_both_decision_pages_of_the_admin_are_told_that_the_deadline_passed(
     call, reader, monkeypatch
 ):
     client = client_of(reader)
-    accept, refuse = (
+    addresses = [
         state_url_on(client, admin_page(outcome, call))
         for outcome in ("accept", "refuse")
-    )
+    ]
     after = call.deadline + timedelta(seconds=1)
     monkeypatch.setattr(timezone, "now", lambda: after)
 
-    accepting, refusing = (client.get(u).json() for u in (accept, refuse))
+    states = [client.get(address).json() for address in addresses]
 
-    assert accepting["notice"] == PASSED
-    assert refusing["notice"] == ""
-    assert accepting["decisions"] == refusing["decisions"] == ["refused"]
+    assert [state["notice"] for state in states] == [PASSED, PASSED]
+    assert [state["decisions"] for state in states] == [["refused"], ["refused"]]
 
 
 @pytest.mark.parametrize("site", ["inbox", "admin"])

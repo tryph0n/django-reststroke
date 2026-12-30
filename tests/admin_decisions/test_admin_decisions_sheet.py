@@ -1,7 +1,7 @@
 import re
 
 import pytest
-from admin_decisions_helpers import change_url
+from admin_decisions_helpers import accept_url, change_url, refuse_url
 from django.urls import reverse
 from django.utils.html import strip_tags
 from inbox_calls import accepted_by, expired_after_an_acceptance
@@ -10,7 +10,9 @@ from tools import client_of
 pytestmark = pytest.mark.django_db
 
 SHEET = re.compile(r'<article class="reststroke-slip.*?</article>', re.DOTALL)
-BUTTONS = re.compile(r'<div class="reststroke-two.*?</li>', re.DOTALL)
+BUTTONS = re.compile(
+    r'<(?:div class="reststroke-two|form class="reststroke-reasons).*?</li>', re.DOTALL
+)
 
 
 def sheet_of(client, url):
@@ -26,7 +28,8 @@ def test_the_admin_and_the_inbox_show_one_sheet_before_and_after_the_decision(
     inbox = reverse("reststroke_inbox:decision", args=[call.pk])
 
     waiting = sheet_of(client, change_url(call))
-    assert waiting == sheet_of(client, inbox)
+    for page in (inbox, accept_url(call), refuse_url(call)):
+        assert sheet_of(client, page) == waiting
 
     accepted_by(call, decider)
 

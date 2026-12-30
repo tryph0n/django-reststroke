@@ -98,11 +98,10 @@ def already_done(
     return user.pk in approvers_of(call, fingerprint)
 
 
-def done_message(call: Call, user: AbstractUser, outcome: str) -> SafeString:
-    """Return the message on what a decision did, with a link to its call.
+def done_text(call: Call, user: AbstractUser, outcome: str) -> str:
+    """Return the sentence on what a decision did.
 
-    Another page shows it, so it links to the call. An acceptance before the last
-    one says how many are missing.
+    An acceptance before the last one says how many are missing.
 
     Args:
         call: The call, as the decision left it.
@@ -110,19 +109,22 @@ def done_message(call: Call, user: AbstractUser, outcome: str) -> SafeString:
         outcome: ``ACCEPTED`` or ``REFUSED``.
     """
     if outcome == Decision.Outcome.REFUSED:
-        text = gettext("Call %(n)s refused.") % {"n": call.pk}
-    elif call.status == CallStatus.PENDING:
+        return gettext("Call %(n)s refused.") % {"n": call.pk}
+    if call.status == CallStatus.PENDING:
         missing = approvals_missing(approval_state(call, user, requirements_now(call)))
-        text = ngettext(
+        return ngettext(
             "Your acceptance is recorded. The call waits for %(n)s more approval.",
             "Your acceptance is recorded. The call waits for %(n)s more approvals.",
             missing,
         ) % {"n": missing}
-    else:
-        text = gettext("Call %(n)s accepted.") % {"n": call.pk}
+    return gettext("Call %(n)s accepted.") % {"n": call.pk}
+
+
+def done_message(call: Call, user: AbstractUser, outcome: str) -> SafeString:
+    """Return ``done_text()`` with a link to the call, for a page of another call."""
     return format_html(
         '{} <a href="{}">{}</a>',
-        text,
+        done_text(call, user, outcome),
         reverse("reststroke_inbox:decision", args=[call.pk]),
         gettext("See it again"),
     )

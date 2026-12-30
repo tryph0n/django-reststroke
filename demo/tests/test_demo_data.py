@@ -355,8 +355,8 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
         json.dumps(CREDIT_NOTE, ensure_ascii=False, indent=2, sort_keys=True)
     )
     assert shown in html
-    for text in ("billing", "issue_credit_note", "alice@acme.example"):
-        assert f"<td>{text}</td>" in html
+    assert "billing/issue_credit_note" in html
+    assert "alice@acme.example" in html
     hidden = re.search(r'name="fingerprint" value="([^"]*)"', html)
     assert hidden.group(1) == call.compute_fingerprint()
 

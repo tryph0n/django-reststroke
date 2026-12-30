@@ -75,7 +75,7 @@ def state_url(
     view: DecisionView,
     fingerprint: str,
     *,
-    acceptance: str | None,
+    acceptance: str,
     typed_text: bool,
 ) -> str:
     """Return the URL that an open page asks, with what the page shows now.
@@ -87,18 +87,16 @@ def state_url(
         url: The state URL of the call, with no query.
         view: The decision view that the page shows.
         fingerprint: The fingerprint that the page sends with a decision.
-        acceptance: What the page says of the acceptance: "" when it has a button
-            that accepts the call, the code of ``acceptance_blocker()`` when it says
-            why nobody can press one, None for a page that only refuses.
+        acceptance: What the page says of the acceptance: the code of
+            ``acceptance_blocker()``, or "" when nothing stops the acceptance.
         typed_text: Whether the page has a field for a text, so that the answer
             tells what becomes of it.
     """
     shown = {
         "fingerprint": fingerprint,
         "approvals": _approvals_text(view.approvals),
+        "acceptance": acceptance,
     }
-    if acceptance is not None:
-        shown["acceptance"] = acceptance
     if typed_text:
         shown[_TYPED_TEXT] = "1"
     return f"{url}?{urlencode(shown)}"
@@ -172,8 +170,8 @@ def _changes_while_waiting(
         )
     blocker = acceptance_blocker(call, reader, fingerprint)
     decisions = _BOTH if blocker is None else _ONLY_REFUSED
-    # What the page already says, or never says, is not told.
-    told = None if shown.get("acceptance", blocker) == blocker else blocker
+    # What the page already says is not told.
+    told = None if shown.get("acceptance") == blocker else blocker
     if told == DEADLINE_PASSED:
         return _Changes(
             decisions,

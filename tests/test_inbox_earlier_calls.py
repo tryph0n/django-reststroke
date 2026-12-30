@@ -5,7 +5,6 @@ import pytest
 from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import timezone
 from inbox_calls import (
     accepted_by,
@@ -18,7 +17,7 @@ from inbox_calls import (
 from inbox_helpers import arrive, url
 from requesters import make_known
 from rules import rule_in_force
-from tools import allow_decisions, client_of, person, reviewed_tool, search_tool, staff
+from tools import client_of, person, reviewed_tool, search_tool, staff
 
 from reststroke.calls.decisions import decide
 from reststroke.calls.forwards import forward_call
@@ -120,43 +119,6 @@ def test_a_row_gives_the_status_and_who_decided_only_when_a_decision_gave_the_st
     [row] = earlier_calls_of(decider, viewed)
 
     assert (row.status, row.decided_by) == (status, by)
-
-
-def test_the_admin_page_lists_the_earlier_calls_oldest_first_then_this_call(
-    known, tool
-):
-    reader = staff("reader", ("view_call",))
-    allow_decisions(reader, tool)
-    first = arrive()
-    decide(
-        first,
-        person("other", tool),
-        REFUSE,
-        "no",
-        fingerprint=first.fingerprint,
-        reason_code="other",
-    )
-    arrive()
-    arrive(session_reference="session-2")
-    viewed = arrive()
-    arrive()
-
-    response = client_of(reader).get(
-        reverse("admin:reststroke_call_refuse", args=[viewed.pk])
-    )
-    page = response.content.decode()
-    sections = page.partition('<ol class="reststroke-sections">')[2].split("<li>")[1:]
-    rows = response.context["decision_view"].earlier_calls
-
-    assert [row.status for row in rows] == ["Refusé", "En attente"]
-    assert len(sections) == 7
-    assert "Appels précédents de cette session" in sections[2]
-    assert "<th>décidé par</th>" in sections[2]
-    assert (
-        sections[2].index("Refusé")
-        < sections[2].index("En attente")
-        < sections[2].index("cet appel")
-    )
 
 
 def test_the_inbox_session_lists_the_calls_before_then_this_call_then_the_calls_after(
@@ -357,36 +319,3 @@ def test_the_view_makes_no_query_per_earlier_call_or_per_tool(known, tool, decid
         assert len(build_decision_view(viewed, decider).earlier_calls) == 5
 
     assert len(four) == len(one)
-
-
-def test_the_boxes_of_the_earlier_tables_are_named_on_the_admin_page(known, tool):
-    reader = staff("reader", ("view_call",))
-    allow_decisions(reader, tool)
-    other = person("other", tool)
-    first = arrive()
-    decide(
-        first, other, REFUSE, "no", fingerprint=first.fingerprint, reason_code="other"
-    )
-    second = arrive()
-    decide(
-        second,
-        other,
-        REFUSE,
-        "no again",
-        fingerprint=second.fingerprint,
-        reason_code="other",
-    )
-    viewed = arrive()
-
-    page = (
-        client_of(reader)
-        .get(reverse("admin:reststroke_call_refuse", args=[viewed.pk]))
-        .content.decode()
-    )
-
-    boxes = re.findall(
-        r'<div class="reststroke-table-box" role="region" aria-labelledby="([^"]+)" tabindex="0">',
-        page,
-    )
-    assert sorted(boxes) == ["earlier-calls-title", "earlier-refusals-title"]
-    assert all(f'<h2 id="{name}">' in page for name in boxes)

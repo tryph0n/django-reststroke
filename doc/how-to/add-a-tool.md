@@ -115,7 +115,7 @@ A kind cannot be deleted while a tool, a call, a rule version or a waiting rule 
 
 The tool and the kind each have a text "what to check": the criteria that the person who decides applies before accepting a call. The text of a tool is set on its admin page (step 4). The text of a kind is set on the page of the kind, with the model permissions on kinds.
 
-The decision page shows the text of the tool of the call and the text of its kind, in the section that compares the request and the call, before its two sides. Each is tagged "Written by an administrator". A text that is not written shows nothing. That kind is the one stored on the call, not the current kind of the tool.
+The decision page shows the text of the tool of the call and the text of its kind, under the main argument, with the label "To check, written by an administrator". A text that is not written shows nothing. That kind is the one stored on the call, not the current kind of the tool.
 
 No route of the gate sets these texts. Nothing fills them from the definition that the tool server serves, because that definition is untrusted.
 
@@ -183,7 +183,7 @@ The sign-in of the inbox is set in [The sign-in page](../getting-started/install
 
 ## Check that it works
 
-After the accept, the next page of the inbox says "Call 12 accepted.", with the number of the call. When the call needs more approvals, it says "Your acceptance is recorded. The call waits for 1 more approval." instead. The admin says it on the page of the call, in other words.
+After the accept, the next page of the inbox says "Call 12 accepted.", with the number of the call. When the call needs more approvals, it says "Your acceptance is recorded. The call waits for 1 more approval." instead. The admin says it on the page of the call.
 
 Once the call is accepted, the agent program {term}`comes back <come back>` with the handle and gets the result ([Read what the agent gets back](gate-and-agent.md#10-read-what-the-agent-gets-back)).
 

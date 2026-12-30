@@ -71,10 +71,9 @@ def test_the_page_shows_each_field_of_the_fingerprint(known, decider):
             "evidence-5a7f",
             "14 mars 2036 23:30",
         ):
-            assert f"<td>{text}</td>" in page
-        assert f"<pre>{exact}</pre>" in page
-        assert '<p class="reststroke-message">message-4c1d</p>' in page
-        assert "<td>message-4c1d</td>" not in page
+            assert f">{text}</" in page
+        assert f">{exact}</pre>" in page
+        assert page.count("message-4c1d") == 1
         assert page_fingerprint(response) == call.compute_fingerprint()
         assert ('name="reason"' in page) is (url == refuse_url(call))
 

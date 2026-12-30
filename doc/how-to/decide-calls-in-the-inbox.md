@@ -142,7 +142,7 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 ## The same call in the admin
 
-A staff person who may decide a call also finds it in the admin, in the list of all the calls. The page of the call shows the same sheet as the inbox: the words of the agent, the arguments, the marks, and the three last steps with their panel. The fields that reststroke stores, the decisions and the audit entries come under it. While the call waits, "Refuse" and "Accept" each open a page.
+A staff person who may decide a call also finds it in the admin, in the list of all the calls. The page of the call shows the same sheet as the inbox: the words of the agent, the arguments, the marks, and the three last steps with their panel. The fields that reststroke stores, the decisions and the audit entries come under it. While the call waits, "Refuse" and "Accept" each open a page with the same sheet and one button. After the decision, the admin goes back to the page of the call: it does not open the next one, because the inbox is the place to decide many calls.
 
 A staff person who may view the calls but not decide this one reads the fields and the decisions, with no sheet, and the audit entries only with the right to view them. A call whose tool was removed has no sheet either, because nobody may decide it.
 

@@ -85,9 +85,6 @@ msgstr "Accepter un appel"
 msgid "Refuse a call"
 msgstr "Refuser un appel"
 
-msgid "Accept this call"
-msgstr "Accepter cet appel"
-
 msgid "Refuse this call"
 msgstr "Refuser cet appel"
 
@@ -1340,23 +1337,6 @@ msgstr ""
 "Vous avez déjà une règle personnelle sur cet outil : {state}. La case n’a "
 "rien changé."
 
-msgid ""
-"The call is accepted. It goes to its tool when the agent comes back for the "
-"answer."
-msgstr ""
-"L’appel est accepté. Il part vers son outil quand l’agent revient chercher "
-"la réponse."
-
-msgid "The call is refused."
-msgstr "L’appel est refusé."
-
-msgid ""
-"Your acceptance is recorded. The call waits for the acceptance of other "
-"persons."
-msgstr ""
-"Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres "
-"personnes."
-
 msgid "No rule decides this call, so a person decides."
 msgstr "Aucune règle ne décide cet appel : une personne décide."
 
@@ -2094,13 +2074,6 @@ msgstr "Retour à l’outil"
 
 msgid "I read the definition: mark the tool reviewed"
 msgstr "J’ai lu la définition : marquer l’outil comme relu"
-
-msgid "The call goes as is, with the arguments of the comparison."
-msgstr "L’appel part tel quel, avec les arguments de la comparaison."
-
-msgid "Once the call is accepted, you cannot withdraw your acceptance."
-msgstr ""
-"Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation."
 
 msgid "Skip to the content"
 msgstr "Aller au contenu"
