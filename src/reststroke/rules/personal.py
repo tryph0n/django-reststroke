@@ -75,7 +75,7 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
         The rule, new or existing.
 
     Raises:
-        ValidationError: The tool is marked "sends data out", which no
+        ValidationError: The tool is marked "may send data out", which no
             "accept" rule may cover (``WaitingRuleText.clean()``).
     """
     with transaction.atomic():

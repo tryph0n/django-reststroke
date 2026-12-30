@@ -722,7 +722,7 @@ class WaitingRuleText(RuleText):
         return f"{self.rule_id} · {self.get_effect_display()}"
 
     def clean(self) -> None:
-        """Also refuse "accept" on a tool marked "sends data out".
+        """Also refuse "accept" on a tool marked "may send data out".
 
         A rule with a person keeps its definition: the effect "accept",
         no argument and no budget. A rule with no tool yet passes, as does a

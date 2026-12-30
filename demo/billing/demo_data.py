@@ -338,7 +338,7 @@ SEED = "demo-generated-data"
 # The group that decides the calls and writes the rules on each demo tool.
 RIGHTS_GROUP = BILLING_MANAGERS
 
-# The group that has the right to make calls to each demo tool. A user with no
+# The group that has the right to use each demo tool. A user with no
 # right on a tool makes a call above their rights: it waits for a person.
 CALLERS_GROUP = SUPPORT
 

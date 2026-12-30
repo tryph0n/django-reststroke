@@ -14,7 +14,7 @@ from reststroke.statuses import CallStatus
 REFUSED_BY_RULE = "refused_by_rule"
 # A rule could not compare its argument, so the call waits for a person.
 RULE_EVALUATION_FAILED = "rule_evaluation_failed"
-# An "accept" rule matched a tool marked "sends data out", so a person decides.
+# An "accept" rule matched a tool marked "may send data out", so a person decides.
 SENDS_DATA_OUT = "sends_data_out"
 # An "accept" rule matched a tool whose current definition no person reviewed,
 # so a person decides.
@@ -25,7 +25,7 @@ TOOL_TO_REVIEW = "tool_to_review"
 SEVERAL_APPROVALS = "several_approvals"
 # An "accept" rule is past its daily budget, so a person decides.
 DAILY_BUDGET_USED_UP = "daily_budget_used_up"
-# The requester has no right to make calls to the tool, so a person with the
+# The requester has no right to use the tool, so a person with the
 # right to decide must accept the call, even when an "accept" rule matches.
 ABOVE_RIGHTS = "above_rights"
 # An "accept" rule matched a call from an agent that has no right to the tool,
@@ -225,9 +225,9 @@ class AcceptFacts(NamedTuple):
 
     Attributes:
         to_review: The tool is to review.
-        sends_data_out: The tool is marked "sends data out".
+        sends_data_out: The tool is marked "may send data out".
         approvals_needed: The number of approvals of the tool.
-        above_rights: The requester has no right to make calls to the tool.
+        above_rights: The requester has no right to use the tool.
         agent_without_right: The agent has no right to the tool. False when no
             rule of the tool has the effect "accept": the arrival reads the
             right only then (``has_accept_rule()``).
@@ -246,7 +246,7 @@ def accept_waits_because(facts: AcceptFacts, *, budget_used_up: bool) -> str | N
     The only place that reads these facts: ``evaluate_rules()`` calls it
     for an active rule and ``observed_rules()`` for a rule in observation, so a
     fact added later changes both. The order is the one of ADR-004: the tool to
-    review, the mark "sends data out", the number of approvals above 1, the
+    review, the mark "may send data out", the number of approvals above 1, the
     daily budget, the rights of the requester, the right of the agent. No
     database access.
 

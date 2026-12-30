@@ -76,11 +76,11 @@ One function computes both values for each check ({py:func}`~reststroke.rules.ev
 
 ### The rights of the requester
 
-A requester with no right to make calls to a tool can still make the call, which is then above the rights. No rule accepts it, and a daily limit for each requester bounds such calls ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)).
+A requester with no right to use a tool can still make the call, which is then above the rights. No rule accepts it, and a daily limit for each requester bounds such calls ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)).
 
 A requester may decide their {term}`own call` within their right to decide, but not above their rights. A tool can also keep own calls to some groups.
 
-At the forward, the requester must still be active and on the list of the agent. A call within the rights also needs their right to make calls ([Add a tool, step 6](../how-to/add-a-tool.md#6-give-the-rights)).
+At the forward, the requester must still be active and on the list of the agent. A call within the rights also needs their right to use a tool ([Add a tool, step 6](../how-to/add-a-tool.md#6-give-the-rights)).
 
 ### Sensitivity level: who may decide
 

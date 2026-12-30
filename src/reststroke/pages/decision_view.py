@@ -299,7 +299,7 @@ def time_text(moment: datetime | None) -> str:
 
 
 def sends_data_out_mark(call: Call) -> bool:
-    """Return whether the call shows the mark "sends data out".
+    """Return whether the call shows the mark "may send data out".
 
     It is the mark of the tool as it is now. A call whose tool is gone counts as
     marked, as the default of the field does.

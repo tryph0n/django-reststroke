@@ -231,7 +231,7 @@ class Tool(models.Model):
 
 
 class ToolMarkEntry(_AppendOnlyModel):
-    """An entry that records who set or removed the mark "sends data out".
+    """An entry that records who set or removed the mark "may send data out".
 
     Entries are only added: the model refuses a change and a deletion, except in the purge.
     The entry copies the names of the tool, so it stays readable

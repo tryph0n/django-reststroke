@@ -45,7 +45,7 @@ PROFILES = {
             "alice@acme.example",
             requester_message,
         ),
-        # Bob is in the groups support (the right to make calls to each tool)
+        # Bob is in the groups support (the right to use each tool)
         # and billing_managers (he sees each invoice).
         Profile(
             REMINDERS,

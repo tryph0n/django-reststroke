@@ -3,7 +3,7 @@
 <p class="reststroke-alert"><strong>{% translate 'Marked "may send data out"' %}</strong> {% translate "This tool may send data outside your organization. Check which data, and who receives them." %}</p>
 {% endif %}
 {% if decision_view.above_rights %}
-<p class="reststroke-alert"><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester has no right to call this tool themselves." %}</p>
+<p class="reststroke-alert"><strong>{{ decision_view.above_rights }}</strong> {% translate "The requester may not use this tool themselves." %}</p>
 {% endif %}
 {% if decision_view.tool_outside_list %}
 <p class="reststroke-alert"><strong>{% translate "Outside the tool list of the agent" %}</strong> {% translate "The tool list of the agent does not hold this tool." %}</p>

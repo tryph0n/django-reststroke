@@ -433,8 +433,8 @@ def tool_proposals(request: HttpRequest, tool_id: int) -> HttpResponse:
 def _write_message(outcome: ProposalWrite) -> str:
     if outcome == ProposalWrite.WRITTEN:
         return gettext(
-            "The rule is written on trial. Its text waits for another person to "
-            "activate it in the admin."
+            'The rule is written, with the mode "On trial". Its text waits for '
+            "another person to activate it in the admin."
         )
     if outcome == ProposalWrite.ABOVE:
         return gettext(

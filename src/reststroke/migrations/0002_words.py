@@ -10,6 +10,14 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AlterModelOptions(
+            name="callright",
+            options={
+                "ordering": ("created_at", "pk"),
+                "verbose_name": "right to use a tool",
+                "verbose_name_plural": "rights to use a tool",
+            },
+        ),
         migrations.AlterField(
             model_name="auditentry",
             name="new_status",

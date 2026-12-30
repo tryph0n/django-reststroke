@@ -444,7 +444,7 @@ class ListedCall:
         requester: The user name of the requester in its visible form.
         message: The message of the requester, with each hidden character shown
             as a visible escape; its line feeds stay.
-        sends_data_out: Whether the call shows the mark "sends data out"
+        sends_data_out: Whether the call shows the mark "may send data out"
             (``sends_data_out_mark()``).
         above_rights: The mark of a call above the rights of its requester, or
             "" for a call within them.
@@ -825,7 +825,7 @@ def personal_rules(request: HttpRequest) -> HttpResponse:
     Each row shows the tool and the state of the rule today (``Rule.state``):
     "Waits for activation" until a second person activates the rule, then
     "Active" while it decides the calls, "Ended" or "Not yet in force" outside
-    its dates, or "In observation" when it records and decides nothing; a change
+    its dates, or "On trial" when it records and decides nothing; a change
     that waits is added to it. The page holds one form for each rule, which
     removes it. It lists no rule of another person.
 
