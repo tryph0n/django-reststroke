@@ -136,7 +136,7 @@ The nonce is for the admin: from Django 6.1, the admin puts it on its own script
 
 ### The dark theme of the inbox pages
 
-An inbox page that loads `reststroke/pages.css` follows the system of the reader: it is dark when the system is dark. The decision page of a call loads it; the other inbox pages still load `reststroke/reststroke.css`. To keep the light theme, set one property in a style sheet of your project, which the block `extra_head` of `reststroke/base.html` adds:
+An inbox page that loads `reststroke/pages.css` follows the system of the reader: it is dark when the system is dark. The list of the calls to decide and the decision page of a call load it; the other inbox pages still load `reststroke/reststroke.css`. To keep the light theme, set one property in a style sheet of your project, which the block `extra_head` of `reststroke/base.html` adds:
 
 ```css
 .reststroke-inbox {
