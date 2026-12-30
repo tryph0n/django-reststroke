@@ -20,8 +20,6 @@
   --reststroke-ocre-border: oklch(0.66 0.11 78);
   --reststroke-ocre-text: oklch(0.36 0.08 70);
   --reststroke-ocre-bg: oklch(0.945 0.05 88);
-  --reststroke-hatch-dark: oklch(0.948 0.01 85);
-  --reststroke-hatch-light: oklch(0.968 0.01 85);
   --reststroke-field: oklch(0.995 0.003 85);
   --reststroke-field-rule: oklch(0.86 0.018 80);
   --reststroke-sans: system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", sans-serif;
@@ -265,14 +263,8 @@
   line-height: 24px;
 }
 
-.reststroke-admin .reststroke-decision td,
-.reststroke-admin .reststroke-compare pre,
 .reststroke-admin .reststroke-wrap {
   overflow-wrap: anywhere;
-}
-
-.reststroke-admin .reststroke-compare pre,
-.reststroke-admin .reststroke-wrap {
   white-space: pre-wrap;
 }
 
@@ -288,135 +280,6 @@
   text-transform: uppercase;
 }
 
-.reststroke-inbox .reststroke-sections,
-.reststroke-admin .reststroke-sections {
-  margin: 0;
-  padding-left: 1.5em;
-}
-
-.reststroke-inbox .reststroke-sections > li,
-.reststroke-admin .reststroke-sections > li {
-  margin: 0 0 24px;
-}
-
-.reststroke-inbox .reststroke-compare,
-.reststroke-admin .reststroke-compare {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.reststroke-inbox .reststroke-compare-side,
-.reststroke-admin .reststroke-compare-side {
-  flex: 1 1 20rem;
-  min-width: 0;
-}
-
-.reststroke-inbox .reststroke-compare h3,
-.reststroke-admin .reststroke-compare h3 {
-  margin: 0 0 8px;
-  font-size: 0.9375rem;
-  overflow-wrap: anywhere;
-}
-
-.reststroke-inbox .reststroke-tag,
-.reststroke-admin .reststroke-tag {
-  display: inline-block;
-  padding: 0 8px;
-  border: 1px solid currentcolor;
-  border-radius: 4px;
-  font-size: 0.8125rem;
-  font-weight: 400;
-}
-
-.reststroke-inbox .reststroke-message,
-.reststroke-admin .reststroke-message {
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px dotted;
-  overflow-wrap: anywhere;
-}
-
-.reststroke-inbox .reststroke-message,
-.reststroke-inbox .reststroke-agent-text {
-  border: 1px dotted var(--reststroke-dotted);
-  background: repeating-linear-gradient(
-    -45deg in srgb,
-    var(--reststroke-hatch-dark) 0 5px,
-    var(--reststroke-hatch-light) 5px 10px
-  );
-}
-
-.reststroke-admin .reststroke-message,
-.reststroke-admin .reststroke-agent-text {
-  border: 1px dotted var(--border-color);
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--darkened-bg) 0 5px,
-    var(--body-bg) 5px 10px
-  );
-}
-
-.reststroke-inbox .reststroke-message {
-  font-family: var(--reststroke-serif);
-}
-
-.reststroke-admin .reststroke-message {
-  font-family: Georgia, serif;
-}
-
-.reststroke-inbox .reststroke-arguments td {
-  font-family: var(--reststroke-mono);
-}
-
-.reststroke-admin .reststroke-arguments td {
-  font-family: var(--font-family-monospace);
-}
-
-.reststroke-inbox .reststroke-compare details,
-.reststroke-admin .reststroke-compare details {
-  margin-top: 8px;
-}
-
-.reststroke-inbox .reststroke-compare-side {
-  container-type: inline-size;
-}
-
-/* "anywhere" lets a column shrink below its word, so a usual name broke in the
-   middle ("payment_referenc / e") when a long value took the room. "break-word"
-   keeps a word whole, and the cap breaks a name of no space at 20ch, so the
-   values keep their room. CSS 2.1, section 10.4, leaves the effect of max-width
-   on a table cell undefined; Chromium and Firefox give the same result. */
-.reststroke-inbox .reststroke-arguments th {
-  min-width: 15ch;
-  max-width: 20ch;
-  overflow-wrap: break-word;
-}
-
-/* Below 32rem, two columns leave no room for a value of 27 characters. */
-@container (max-width: 32rem) {
-  .reststroke-inbox .reststroke-arguments,
-  .reststroke-inbox .reststroke-arguments tbody,
-  .reststroke-inbox .reststroke-arguments tr,
-  .reststroke-inbox .reststroke-arguments th,
-  .reststroke-inbox .reststroke-arguments td {
-    display: block;
-    min-width: 0;
-    max-width: none;
-  }
-
-  .reststroke-inbox .reststroke-arguments th {
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  /* The indent keeps a line inside a value from lining up with the names of
-     the arguments. */
-  .reststroke-inbox .reststroke-arguments td {
-    padding-left: 24px;
-  }
-}
-
 .reststroke-inbox .reststroke-breadcrumb {
   display: flex;
   flex-wrap: wrap;
@@ -430,35 +293,6 @@
 .reststroke-inbox .reststroke-breadcrumb li + li::before {
   content: "/";
   margin-right: 8px;
-}
-
-.reststroke-inbox .reststroke-status {
-  display: inline-block;
-  padding: 0 8px;
-  border: 1.5px solid currentcolor;
-  border-radius: 4px;
-  font: 0.875rem/1.5 var(--reststroke-sans);
-  text-transform: uppercase;
-  vertical-align: middle;
-}
-
-.reststroke-inbox h1 .reststroke-status {
-  display: block;
-  width: fit-content;
-  margin-top: 8px;
-}
-
-.reststroke-inbox .reststroke-status-pending {
-  color: var(--reststroke-ocre-text);
-}
-
-.reststroke-inbox .reststroke-status-accepted,
-.reststroke-inbox .reststroke-status-succeeded {
-  color: var(--reststroke-green-text);
-}
-
-.reststroke-inbox .reststroke-status-refused {
-  color: var(--reststroke-red-text);
 }
 
 .reststroke-inbox .reststroke-panel {
@@ -495,41 +329,9 @@
   width: 100%;
 }
 
-.reststroke-inbox .reststroke-panel .reststroke-button[hidden] {
-  display: none;
-}
-
 .reststroke-inbox .reststroke-panel textarea {
   display: block;
   margin-bottom: 8px;
-}
-
-/* The scrollbar is always there, so a notice that makes the page longer than the
-   window does not make it narrower: narrower text can wrap and move the buttons. */
-.reststroke-admin:has(.reststroke-refresh) {
-  overflow-y: scroll;
-}
-
-.reststroke-admin .reststroke-changed .reststroke-notice {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
-.reststroke-admin .reststroke-changed {
-  margin-top: 16px;
-  padding: 10px 14px;
-  background: var(--message-warning-bg);
-  color: var(--body-fg);
-}
-
-/* The button names its form with the attribute "form" and sits outside it, so
-   the admin rule "form .button" does not reach it. */
-.reststroke-admin .reststroke-changed :is(a, button):not([hidden]) {
-  display: inline-block;
-  margin-top: 8px;
-  font-family: var(--font-family-primary);
-  font-size: 0.8125rem;
 }
 
 .reststroke-inbox .reststroke-field-error {
@@ -541,13 +343,7 @@
   border: 2px solid var(--reststroke-red-border);
 }
 
-.reststroke-inbox .reststroke-reason {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.reststroke-inbox .reststroke-table-box,
-.reststroke-admin .reststroke-table-box {
+.reststroke-inbox .reststroke-table-box {
   overflow-x: auto;
 }
 
@@ -559,8 +355,7 @@
   overflow-wrap: normal;
 }
 
-.reststroke-inbox .reststroke-sr-only,
-.reststroke-admin .reststroke-sr-only {
+.reststroke-inbox .reststroke-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -620,77 +415,6 @@
 
 .reststroke-inbox .reststroke-calls td .reststroke-alert + .reststroke-alert {
   margin-top: 8px;
-}
-
-.reststroke-inbox .reststroke-earlier-calls,
-.reststroke-admin .reststroke-earlier-calls {
-  min-width: 600px;
-}
-
-.reststroke-inbox .reststroke-earlier-refusals,
-.reststroke-admin .reststroke-earlier-refusals {
-  min-width: 480px;
-}
-
-.reststroke-inbox .reststroke-earlier-calls th,
-.reststroke-inbox .reststroke-earlier-calls td,
-.reststroke-inbox .reststroke-earlier-refusals th,
-.reststroke-inbox .reststroke-earlier-refusals td:first-child,
-.reststroke-inbox .reststroke-facts th,
-.reststroke-admin .reststroke-earlier-calls th,
-.reststroke-admin .reststroke-earlier-calls td,
-.reststroke-admin .reststroke-earlier-refusals th,
-.reststroke-admin .reststroke-earlier-refusals td:first-child {
-  overflow-wrap: break-word;
-}
-
-.reststroke-admin textarea {
-  box-sizing: border-box;
-  max-width: 100%;
-}
-
-@media (max-width: 40rem) {
-  .reststroke-inbox .reststroke-facts,
-  .reststroke-inbox .reststroke-facts tbody,
-  .reststroke-inbox .reststroke-facts tr,
-  .reststroke-inbox .reststroke-facts th,
-  .reststroke-inbox .reststroke-facts td {
-    display: block;
-  }
-
-  .reststroke-inbox .reststroke-facts th {
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-}
-
-.reststroke-admin .reststroke-breadcrumbs {
-  margin: 0;
-  padding: 10px 40px;
-  border: none;
-  background: var(--breadcrumbs-bg);
-  color: var(--breadcrumbs-fg);
-  list-style: none;
-  text-align: left;
-}
-
-.reststroke-admin .reststroke-breadcrumbs li {
-  display: inline-block;
-  padding: 0;
-  font-size: 0.875rem;
-}
-
-.reststroke-admin .reststroke-breadcrumbs li:not([aria-current="page"])::after {
-  content: " \203A ";
-}
-
-.reststroke-admin .reststroke-breadcrumbs a {
-  color: var(--breadcrumbs-link-fg);
-}
-
-.reststroke-admin .reststroke-breadcrumbs a:focus,
-.reststroke-admin .reststroke-breadcrumbs a:hover {
-  color: var(--breadcrumbs-fg);
 }
 
 .reststroke-inbox fieldset {
