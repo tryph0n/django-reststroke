@@ -1,0 +1,3 @@
+{% load i18n %}
+{# The status of the call, or the time that is left to decide it. #}
+<span class="reststroke-status reststroke-status-{{ call.status }}{% if outcome_succeeded %} reststroke-status-succeeded{% endif %}"{% if pending %} data-reststroke-status="{{ call.status }}" data-reststroke-text="label" data-reststroke-show="label" hidden{% endif %}>{% if not pending %}<strong>{{ steps.line }}</strong>{% endif %}</span>{% if pending and call.deadline %}<span data-reststroke-hide="label">{% if deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with date=call.deadline|date:"DATETIME_FORMAT" time=call.deadline|timeuntil %}Expires on {{ date }}, <strong>in {{ time }}</strong>{% endblocktranslate %}{% endif %}</span>{% endif %}

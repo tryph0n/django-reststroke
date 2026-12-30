@@ -9,7 +9,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AbstractUser
 from django.core.paginator import Paginator
-from django.db.models import prefetch_related_objects
 from django.http import (
     Http404,
     HttpRequest,
@@ -28,11 +27,8 @@ from django.views.defaults import page_not_found
 from reststroke.agent_entries import stop_agent
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import (
-    ALREADY_DECIDED,
-    FINGERPRINT_MISMATCH,
     OTHER,
     DecisionRefused,
-    acceptance_blocker,
     approved_by,
     decide,
 )
@@ -44,13 +40,10 @@ from reststroke.pages.after_decision import (
     done_message,
     guarded_url,
 )
+from reststroke.pages.call_page import call_context, form_without_reason
 from reststroke.pages.call_sort import choice_of, headers_of, sort_rows
-from reststroke.pages.call_steps import call_steps
 from reststroke.pages.decision_messages import (
-    CLICK_MESSAGES,
-    DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
-    NO_REASON_MESSAGE,
     click_message,
     fingerprint_was_missing,
     personal_rule_message,
@@ -61,7 +54,6 @@ from reststroke.pages.decision_view import (
     RefusalForm,
     above_rights_mark,
     approvals_missing,
-    build_decision_view,
     call_sentence,
     closing_decision,
     deciders_text,
@@ -73,7 +65,6 @@ from reststroke.pages.decision_view import (
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reasons import page_reason, person_reason
 from reststroke.pages.refresh import refresh_answer, state_url
-from reststroke.pages.rule_link import rule_url
 from reststroke.pages.sign_in_bound import (
     refused_for_sign_in,
     sign_in_bound,
@@ -97,7 +88,6 @@ from reststroke.rights import (
 )
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.rules.personal import (
-    offers_personal_rule,
     personal_rule_on,
     personal_rules_of,
     remove_personal_rule,
@@ -108,9 +98,6 @@ from reststroke.utils.characters import show_hidden, show_lines
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
-
-# The tag of the message that the page ends with a link to the reason field.
-REASON_TAG = "reason"
 
 _RIGHT_CODES = frozenset({NO_RIGHT_TO_DECIDE, OWN_CALL_ABOVE_RIGHTS, OWN_CALL_RESERVED})
 
@@ -260,7 +247,7 @@ def _decide(
         if not form.is_valid():
             if not sign_in_allowed(request):
                 return sign_in_refused(request)
-            return _refuse_without_reason(request, call, form)
+            return _show(request, call, form_without_reason(request, call, form))
         # The form asks for a text and no code: the text is the details of "other".
         reason_code, reason = OTHER, form.cleaned_data["reason"]
     posted = request.POST.get("fingerprint", "")
@@ -329,32 +316,6 @@ def _open_next(
     if following is None:
         return HttpResponseRedirect(reverse("reststroke_inbox:list"))
     return HttpResponseRedirect(guarded_url(following))
-
-
-def _refuse_without_reason(
-    request: HttpRequest, call: Call, form: RefusalForm
-) -> HttpResponse:
-    """Answer a click on "Refuse" that came without a reason.
-
-    The page comes back with one line at the top. A call that waits no more, or
-    whose content changed, says so before the missing reason: writing a reason
-    would not help. The missing reason says it with a link to the field, and the
-    field gets the focus.
-    """
-    posted = request.POST.get("fingerprint", "")
-    computed = call.compute_fingerprint()
-    if call.status != CallStatus.PENDING:
-        messages.error(request, str(CLICK_MESSAGES[ALREADY_DECIDED]))
-    elif posted != computed:
-        if fingerprint_was_missing(DecisionRefused(FINGERPRINT_MISMATCH), call, posted):
-            messages.error(request, str(NO_FINGERPRINT_MESSAGE))
-        else:
-            messages.error(request, str(CLICK_MESSAGES[FINGERPRINT_MISMATCH]))
-    else:
-        messages.error(request, str(NO_REASON_MESSAGE), extra_tags=REASON_TAG)
-        form.fields["reason"].widget.attrs["autofocus"] = True
-        return _show(request, call, form)
-    return _show(request, call, refusal_form_again(request.POST))
 
 
 @dataclass(frozen=True)
@@ -437,37 +398,15 @@ class NextCall:
 def _show(
     request: HttpRequest, call: Call, form: RefusalForm | None = None
 ) -> HttpResponse:
-    pending = call.status == CallStatus.PENDING
-    fingerprint = call.compute_fingerprint()
-    blocker = acceptance_blocker(call, request.user, fingerprint) or ""
-    decision_view = build_decision_view(call, request.user)
-    approvals = decision_view.approvals
-    prefetch_related_objects([call], decisions_with_persons(), "audit_entries")
-    steps = call_steps(call, request.user, approvals)
-    reader_accepted = pending and call.pk in approved_by(request.user, [call])
     decidable = decidable_calls(request.user)
     following = call_after(call, decidable)
+    context = call_context(request, call, form)
     return render(
         request,
         "reststroke/inbox/decision.html",
         {
-            "call": call,
-            "call_label": show_hidden(str(call)),
-            "own_call": call.requester_id == request.user.pk,
-            "page_error": any(
-                message.level == messages.ERROR
-                for message in messages.get_messages(request)
-            ),
-            "reason_tag": REASON_TAG,
-            "decision_view": decision_view,
-            "rule_url": rule_url(request, decision_view.rule_citation),
-            "pending": pending,
-            "steps": steps,
-            "reader_accepted": reader_accepted,
-            "approvals_missing": approvals_missing(approvals),
-            "content_changed": fingerprint != call.fingerprint,
-            "outcome_succeeded": call.outcome == Call.Outcome.SUCCEEDED,
-            "deadline_passed": call.deadline_passed(),
+            **context,
+            "approvals_missing": approvals_missing(context["decision_view"].approvals),
             "next_call": (
                 None
                 if following is None
@@ -478,17 +417,13 @@ def _show(
                 )
             ),
             "guarded": GUARDED in request.GET,
-            "accept_blocked": DECISION_MESSAGES.get(blocker, ""),
-            "offer_personal_rule": pending and offers_personal_rule(request.user, call),
-            "fingerprint": fingerprint,
-            "refusal_form": form or RefusalForm(),
             "accept_url": reverse("reststroke_inbox:accept", args=[call.pk]),
             "refuse_url": reverse("reststroke_inbox:refuse", args=[call.pk]),
             "state_url": state_url(
                 reverse("reststroke_inbox:state", args=[call.pk]),
-                decision_view,
-                fingerprint,
-                acceptance=blocker,
+                context["decision_view"],
+                context["fingerprint"],
+                acceptance=context["acceptance"],
             ),
             "page_url": reverse("reststroke_inbox:decision", args=[call.pk]),
             "list_url": reverse("reststroke_inbox:list"),
