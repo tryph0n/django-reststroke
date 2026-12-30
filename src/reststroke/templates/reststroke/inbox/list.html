@@ -1,5 +1,5 @@
 {% extends "reststroke/base.html" %}
-{% load i18n static reststroke_text %}
+{% load i18n l10n static reststroke_text %}
 {% block title %}{% translate "To decide" %}{% endblock %}
 {% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
@@ -17,10 +17,15 @@
 <p class="reststroke-start"><a class="reststroke-button" href="{{ first_url }}">{% translate "Start with the most urgent" %}</a>{% if first.deadline %} <span class="reststroke-by">{% blocktranslate with time=first.deadline|timeuntil %}It expires in {{ time }}.{% endblocktranslate %}</span>{% endif %}</p>
 {% endif %}
 {% if rows %}
+{# No autocomplete: a browser that restores the boxes by position after a reload could tick another call. #}
+<form class="reststroke-picking" method="get" action="{% url "reststroke_inbox:refuse_calls" %}" autocomplete="off">
+{% for name, value in kept.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">
+{% endfor %}
 {# On a narrow screen the sheet gives another display to the table, and some browsers then drop its roles. #}
 <table class="reststroke-list" role="table" aria-labelledby="calls-title">
   <thead role="rowgroup">
     <tr role="row" data-label="{% translate "Sort by" %}">
+      <th scope="col" role="columnheader" class="reststroke-cell-tick" id="tick-title"><span class="reststroke-sr-only">{% translate "Tick to refuse" %}</span></th>
       {% for header in headers %}<th scope="col" role="columnheader" class="reststroke-cell-{{ header.key }}"{% if header.sort %} aria-sort="{{ header.sort }}"{% endif %}><a href="{{ header.url }}">{{ header.label }}</a></th>
       {% endfor %}
     </tr>
@@ -28,14 +33,16 @@
   <tbody role="rowgroup">
     {% for row in rows %}
     <tr role="row">
-      <th scope="row" role="rowheader" class="reststroke-cell-action"><a href="{{ row.url }}"><span class="reststroke-sentence">{{ row.action|marked }}</span>{% if row.value %}{% include "reststroke/inbox/_listed_value.html" with value=row.value only %}{% elif not row.described %} <span class="reststroke-by">{% translate "Tool with no description and no main argument" %}</span>{% endif %}</a></th>
-      <td role="cell" class="reststroke-cell-flags">{% if row.flagged %}<ul>{% for mark in row.marks %}<li class="reststroke-mark">{{ mark }}</li>{% endfor %}{% if row.approvals %}<li class="reststroke-waits">{{ row.approvals }}</li>{% endif %}</ul>{% endif %}</td>
-      <td role="cell" class="reststroke-cell-requester">{{ row.requester }} <span class="reststroke-by">{% if row.call.requester_proof == "proven" %}{% blocktranslate with agent=row.agent %}signed in, through {{ agent }}{% endblocktranslate %}{% else %}{% blocktranslate with agent=row.agent %}named by {{ agent }}{% endblocktranslate %}{% endif %}</span></td>
+      <td role="cell" class="reststroke-cell-tick"><input type="checkbox" name="call" value="{{ row.call.pk|unlocalize }}" aria-labelledby="tick-title action-{{ row.call.pk|unlocalize }} call-{{ row.call.pk|unlocalize }}"><span id="call-{{ row.call.pk|unlocalize }}" hidden>{% blocktranslate with n=row.call.pk %}Call {{ n }}{% endblocktranslate %}</span></td>
+      <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_action.html" %}</th>
+      {% include "reststroke/inbox/_call_marks_and_requester.html" %}
       <td role="cell" class="reststroke-cell-expires{% if row.soon %} reststroke-soon{% endif %}">{% if row.call.deadline %}{% if row.call.deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}in {{ time }}{% endblocktranslate %}{% endif %} <span class="reststroke-by">{{ row.call.deadline }}</span>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+<p class="reststroke-ticked"><button class="reststroke-button">{% translate "Refuse the ticked calls" %}</button> <span>{% translate "Nothing is refused before the next page. Calls are accepted one at a time." %} {% blocktranslate count n=most_calls %}At most {{ n }} call in one refusal.{% plural %}At most {{ n }} calls in one refusal.{% endblocktranslate %}</span></p>
+</form>
 {% else %}
 <p>{% translate "No call of this kind waits for your decision." %} <a href="{{ all_url }}">{% translate "See all the calls" %}</a></p>
 {% endif %}

@@ -18,6 +18,7 @@ from reststroke.pages.decision_view import (
     approval_state,
     call_sentence,
     decisions_with_persons,
+    listed_target,
     listed_value,
     sends_data_out_mark,
 )
@@ -63,6 +64,14 @@ class ListedCall:
     def flagged(self) -> bool:
         """Whether the column of the flags holds something."""
         return bool(self.marks or self.approvals)
+
+    @property
+    def target(self) -> ListedValue | None:
+        """What the call acts on, when its main argument does not say it, or None.
+
+        The page that refuses several calls shows it; the list does not.
+        """
+        return listed_target(self.call)
 
 
 def _marks(call: Call) -> list[str]:

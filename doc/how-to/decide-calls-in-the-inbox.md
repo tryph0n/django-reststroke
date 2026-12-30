@@ -15,10 +15,12 @@ The tab "To decide" shows the number of calls that wait for you, for example "To
 
 The list is one table of the calls that you may decide, with one row for each call:
 
-- **Action** says what the call does: the sentence that an administrator wrote for the tool, or the exact name of the tool. Under it, the {term}`main argument` and its value. A value of more than 120 characters shows its first 100 and its size, for example "5200 characters", or "14 lines" from 12 lines. "Tool with no description and no main argument" means that an administrator wrote neither. The row is a link to the page of the call.
+- **Action** says what the call does: the sentence that an administrator wrote for the tool, or the exact name of the tool. Under it, the {term}`main argument` and its value. A value of more than 120 characters shows its first 100 and its size, for example "5200 characters", or "14 lines" from 12 lines. "Tool with no description and no main argument" means that an administrator wrote neither. The action is a link to the page of the call.
 - **Flags** holds the marks "May send data out" and "Above the rights of the requester", in red ([The marks of a call](#the-marks-of-a-call)), and "1 of 2 approvals" for a call that needs more than one.
 - **Requester** gives the requester, then "named by" and the agent, or "signed in, through" and the agent when a sign-in proves who the requester is.
 - **Expires** gives the time left and the {term}`deadline`. It is in bold in the last hour. A call whose deadline has passed can only be refused.
+
+The box before each action is for [the refusal of several calls](#refuse-several-calls).
 
 The links at the side of the list, above it on a narrow screen, keep one {term}`kind of work <kind of work>`: "All", then each kind with the number of its calls that you may decide, and "No kind" for the calls whose tool has none. The kind that you choose stays when you sort, and when you go on with the next call ([step 6](#6-go-on-with-the-next-call)).
 
@@ -72,6 +74,28 @@ To refuse, press "Refuse": the reasons open, one button each. One click on a rea
 Write the details before you press the reason. The agent gets [the code of the reason](../reference/reason-codes.md#a-person-decides-a-call) and nothing else: not the details, and not the name of the wrong argument. The requester reads both, so say there what a correct value is.
 
 A refusal that lacks its reason or its details is not sent. The page comes back with your text, one line at the top that says what is missing, and a link "Correct it" to the place. The key Enter in the details sends no reason, so it only asks for one. When the call waits no more, or its content changed, the line says that and nothing else.
+
+### Refuse several calls
+
+You can refuse up to 100 calls with one reason. Calls are accepted one at a time, each on its own page.
+
+1. In the list, tick the box of each call. Choose the kind of work and the sort first: a change of either loads the list again and clears the ticks.
+2. Press "Refuse the ticked calls", under the list. This refuses nothing yet.
+3. Read the page "Refuse these 3 calls?". It shows at most two values of each call: its action opens the whole call. "Back to the list" refuses nothing.
+4. Add details if you want: every requester of these calls reads the same text, so write nothing about one call that the others must not know.
+5. Press a reason. One click refuses the calls for good. The buttons stay off for the first 2 seconds, as on a page of a call that opens by itself.
+
+The list then says what happened, for example "2 of 3 calls refused.", and gives a count for the calls that are not refused:
+
+- "1 was no longer waiting.": it expired, or it was already decided, by another person or with another reason.
+- "1 changed while you were reading and still waits: 12.": the number opens the call. Read it again, then decide.
+- "1 was not refused: it does not exist, or you may not decide it.": the two cases have one text, so that nobody learns that a call exists.
+
+A call that you already refused with the same reason and the same details counts as refused. So a double click gives the full count, and refuses each call once.
+
+With more than 100 calls ticked, nothing is refused and the list says so. With several hundred, the web server can refuse the address as too long and show a bare error, and Django does so from about 1,000: nothing is refused either.
+
+If the site stops in the middle, there is no result. The calls already refused stay refused: open the list again to see those that still wait. You can also send the page again with the same reason and the same details: it refuses the others, and counts them all.
 
 ### When the call changes while you read it
 
@@ -207,6 +231,10 @@ Help
 All
 No kind
 Start with the most urgent
+Tick to refuse
+Refuse the ticked calls
+Refuse several calls
+Back to the list
 See all the calls
 All done.
 Your decisions today

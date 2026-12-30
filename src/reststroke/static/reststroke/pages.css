@@ -1254,7 +1254,8 @@
 }
 
 /* The next call comes by itself, with its buttons where the last ones were, so a second
-   click would decide a call that nobody read. For two seconds the buttons are hidden,
+   click would decide a call that nobody read. The page that refuses several calls can
+   have a reason where the button of the list was. For two seconds the buttons are hidden,
    which stops the mouse and the keyboard, and only their labels show, drawn as buttons
    that are off. "!important" is there because many sites turn animations off with
    "* { animation-duration: .01ms !important }", which would end the guard at once. With
@@ -1262,7 +1263,8 @@
 .reststroke-inbox .reststroke-guarded > * > .reststroke-button,
 .reststroke-admin .reststroke-guarded > * > .reststroke-button,
 .reststroke-inbox .reststroke-guarded .reststroke-go,
-.reststroke-admin .reststroke-guarded .reststroke-go {
+.reststroke-admin .reststroke-guarded .reststroke-go,
+.reststroke-inbox .reststroke-several .reststroke-pick > button {
   animation: reststroke-hold 2s !important;
 }
 
@@ -1274,6 +1276,14 @@
   align-self: stretch;
   justify-content: center;
   margin: -2px -20px;
+  border: 2px dashed transparent;
+  animation: reststroke-off 2s !important;
+}
+
+.reststroke-inbox .reststroke-several .reststroke-pick > button > span {
+  display: block;
+  margin: -6px -12px;
+  padding: 4px 10px;
   border: 2px dashed transparent;
   animation: reststroke-off 2s !important;
 }
@@ -2092,11 +2102,16 @@ html:has(.reststroke-admin .reststroke-reasons) {
   background: var(--reststroke-desk);
 }
 
+/* With many kinds, the filter scrolls by itself, so that each link can come into view.
+   What scrolls also cuts: the padding keeps room for the ring of the focus. */
 .reststroke-inbox .reststroke-rail nav {
   position: sticky;
   top: 8px;
   display: grid;
-  margin-top: 10px;
+  max-height: calc(100vh - 16px);
+  margin: 4px -6px 0 -14px;
+  padding: 6px 6px 6px 14px;
+  overflow-y: auto;
 }
 
 .reststroke-inbox .reststroke-rail a {
@@ -2161,9 +2176,9 @@ html:has(.reststroke-admin .reststroke-reasons) {
   vertical-align: top;
 }
 
-/* The head stays in view. A browser scrolls a focused link to the edge of the window,
-   so each link keeps the height of the head free above it, and the same below it for
-   what sticks to the bottom (WCAG 2.2, 2.4.11). */
+/* The head and the bar of the refusal stay in view. A browser scrolls a focused element
+   to the edge of the window, so each one keeps the height of the head free above it, and
+   the height of the bar below it (WCAG 2.2, 2.4.11). */
 .reststroke-inbox .reststroke-list thead th {
   position: sticky;
   top: 0;
@@ -2177,8 +2192,12 @@ html:has(.reststroke-admin .reststroke-reasons) {
   vertical-align: middle;
 }
 
-.reststroke-inbox .reststroke-list tbody a {
-  scroll-margin-block: 60px 90px;
+.reststroke-inbox .reststroke-list tbody :is(a, input) {
+  scroll-margin-block: 60px 8rem;
+}
+
+.reststroke-inbox .reststroke-list thead a {
+  scroll-margin-bottom: 8rem;
 }
 
 .reststroke-inbox .reststroke-list thead a {
@@ -2270,6 +2289,52 @@ html:has(.reststroke-admin .reststroke-reasons) {
   width: 42%;
 }
 
+.reststroke-inbox .reststroke-list .reststroke-cell-tick {
+  width: 40px;
+  padding-right: 12px;
+}
+
+.reststroke-inbox .reststroke-cell-tick input {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 6px 0;
+}
+
+.reststroke-inbox .reststroke-ticked {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 12px 0;
+  border-top: 2px solid var(--reststroke-line);
+  background: var(--reststroke-paper);
+}
+
+/* The bar waits for the first tick, and counts them. A browser that does not know :has()
+   always shows it, with no count: else nobody could start a refusal there. */
+@supports selector(:has(a)) {
+  .reststroke-inbox .reststroke-picking:not(:has(.reststroke-cell-tick :checked)) .reststroke-ticked {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-picking {
+    counter-reset: reststroke-ticked;
+  }
+
+  .reststroke-inbox .reststroke-cell-tick :checked {
+    counter-increment: reststroke-ticked;
+  }
+
+  .reststroke-inbox .reststroke-ticked button::after {
+    margin-left: 0.3em;
+    content: "(" counter(reststroke-ticked) ")";
+  }
+}
+
 .reststroke-inbox .reststroke-cell-requester {
   max-width: 32ch;
   overflow-wrap: break-word;
@@ -2314,7 +2379,10 @@ html:has(.reststroke-admin .reststroke-reasons) {
     position: static;
     display: flex;
     flex-wrap: wrap;
+    max-height: none;
     margin: 0;
+    padding: 0;
+    overflow: visible;
   }
 
   .reststroke-inbox .reststroke-rail a {
@@ -2399,6 +2467,41 @@ html:has(.reststroke-admin .reststroke-reasons) {
     color: var(--reststroke-ink-soft);
   }
 
+  .reststroke-inbox .reststroke-picking .reststroke-list tbody tr {
+    position: relative;
+    padding-left: 40px;
+  }
+
+  /* The names of the boxes still read the text of the head. */
+  .reststroke-inbox .reststroke-list thead .reststroke-cell-tick {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-list tbody tr > .reststroke-cell-tick {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    width: 44px;
+    height: 44px;
+    background: none;
+  }
+
+  .reststroke-inbox .reststroke-cell-tick input {
+    margin: 8px 0;
+  }
+
+  .reststroke-inbox .reststroke-list tbody :is(a, input) {
+    scroll-margin-block: 90px 11rem;
+  }
+
+  .reststroke-inbox .reststroke-list thead a {
+    scroll-margin-bottom: 11rem;
+  }
+
+  .reststroke-inbox .reststroke-ticked button {
+    width: 100%;
+  }
+
   .reststroke-inbox .reststroke-list td .reststroke-by {
     display: inline;
     font-size: inherit;
@@ -2410,6 +2513,54 @@ html:has(.reststroke-admin .reststroke-reasons) {
 
   .reststroke-inbox .reststroke-list td .reststroke-by::after {
     content: ")";
+  }
+}
+
+/* Several calls to refuse: the list without its head, then the reasons. */
+.reststroke-inbox .reststroke-several .reststroke-list {
+  width: calc(100% - 52px);
+  margin: 0 26px 10px;
+}
+
+.reststroke-inbox .reststroke-several .reststroke-list tr:last-child > * {
+  border-bottom: 0;
+}
+
+.reststroke-inbox .reststroke-several > section {
+  padding: 12px 26px 14px;
+  border-top: 1px solid var(--reststroke-line);
+}
+
+.reststroke-inbox .reststroke-several .reststroke-reasons {
+  padding-bottom: 12px;
+}
+
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-several .reststroke-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .reststroke-inbox .reststroke-several .reststroke-field > input {
+    flex: 1 1 300px;
+    margin: 0 0 0 8px;
+  }
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-several .reststroke-list {
+    width: auto;
+    margin: 0 16px 6px;
+  }
+
+  .reststroke-inbox .reststroke-several .reststroke-list tr:last-child {
+    border-bottom: 0;
+  }
+
+  .reststroke-inbox .reststroke-several > section {
+    padding: 12px 16px;
   }
 }
 

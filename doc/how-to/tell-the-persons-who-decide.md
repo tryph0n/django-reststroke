@@ -93,6 +93,7 @@ Both pages list and offer only these persons, and nobody else can see or change 
 Hand slow work, such as the send of an email, to a queue, or do it in a thread. The place that sends a signal waits for its receivers; the entry of each signal says where it runs.
 
 - In the request of the gate, the gate waits at most [`time_limit`](../reference/gate-config.md#the-time-limits) seconds, 5 by default. After it, the agent gets "no", while reststroke keeps the call pending.
+- A refusal of several calls waits for the receivers of {py:data}`~reststroke.signals.call_refused` once for each call, up to 100 times in one request.
 - A receiver of {py:data}`~reststroke.signals.request_refused` that does more work for some codes makes the answer slower for them. Move that work out of it too.
 
 ## 5. Test the receiver

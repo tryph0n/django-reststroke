@@ -35,6 +35,7 @@ from reststroke.rules.evaluation import (
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.declaration import declaration_errors, target_arguments
 
 EARLIER_CALLS_SHOWN = 20
 
@@ -437,7 +438,7 @@ def _main_argument(call: Call) -> str:
 
 
 class ListedValue(NamedTuple):
-    """The main argument of a call, as a row of a list shows it.
+    """An argument of a call, as a row of a list shows it.
 
     Attributes:
         key: The name of the argument, hidden characters shown.
@@ -461,6 +462,28 @@ def listed_value(call: Call) -> ListedValue | None:
     name = _main_argument(call)
     if not name or name not in (call.arguments or {}):
         return None
+    return _listed_argument(call, name)
+
+
+def listed_target(call: Call) -> ListedValue | None:
+    """Return the first target argument of a call that is not its main argument.
+
+    The first one is the first in the declaration of the tool. None when the call has
+    no other target, for a tool that is gone, and for a broken declaration.
+
+    Args:
+        call: The call, with its ``tool`` readable.
+    """
+    if call.tool is None or declaration_errors(call.tool.arguments):
+        return None
+    main_argument = _main_argument(call)
+    for name in target_arguments(call.tool.arguments, call.arguments or {}):
+        if name != main_argument:
+            return _listed_argument(call, name)
+    return None
+
+
+def _listed_argument(call: Call, name: str) -> ListedValue:
     return ListedValue(
         show_hidden(name), *short_text(_argument_text(call.arguments[name]))
     )

@@ -99,7 +99,7 @@ key mode
   The mode of a gate with no `[sign_in]` table: the agent program proves itself with its agent key and names the requester. No token proves that this person asked; see [The requester](../explanation/security-model.md#the-requester).
 
 kind of work
-  A name that an administrator writes to sort the calls to decide; it gives no right. A call keeps the kind of its arrival, from the rule text that it cites, else from its tool; see [Kind of work](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
+  A name that an administrator writes to group the calls to decide, which the list can filter by it; it gives no right. A call keeps the kind of its arrival, from the rule text that it cites, else from its tool; see [Kind of work](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
 
 main argument
   The one argument of a tool, chosen among its declared arguments, that an administrator marks as the one that matters most when a person decides a call. The decision page lists it first; see [Say what the tool does](../how-to/add-a-tool.md#say-what-the-tool-does-and-which-argument-matters-most).

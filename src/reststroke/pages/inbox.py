@@ -1,6 +1,6 @@
 """The views of the inbox (see ``reststroke.inbox_urls``)."""
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -32,6 +32,7 @@ from reststroke.calls.decisions import (
     approved_by,
     decide,
 )
+from reststroke.calls.group_refusal import MOST_CALLS
 from reststroke.models import Call, Decision, Rule
 from reststroke.pages.after_decision import (
     GUARDED,
@@ -444,30 +445,42 @@ def _show(
     )
 
 
+def refusable_calls(
+    user: AbstractUser, numbers: Collection[int] | None = None
+) -> list[Call]:
+    """Return the pending calls that the user may refuse, oldest first.
+
+    ``decision_refusals()`` is the check of the decision page, so no list holds a
+    call that the page would refuse, and it answers for all the calls at once: the
+    number of queries grows neither with the calls nor with their tools and levels.
+
+    Args:
+        user: The logged-in person.
+        numbers: The numbers of the calls to look at, or None for every call.
+    """
+    calls = Call.objects.filter(status=CallStatus.PENDING).select_related(
+        "tool", "agent", "requester", "kind"
+    )
+    if numbers is not None:
+        calls = calls.filter(pk__in=numbers)
+    waiting = list(calls)
+    refusals = decision_refusals(user, waiting)
+    return [call for call in waiting if refusals[call.pk] is None]
+
+
 def decidable_calls(user: AbstractUser) -> list[Call]:
-    """Return the pending calls that the user may decide, oldest first.
+    """Return the pending calls that the user may accept or refuse, oldest first.
 
-    ``decision_refusals()`` is the check of the decision page, so the list never
-    holds a call that the page would refuse, and it answers for all the calls at
-    once: the number of queries grows neither with the calls nor with their tools
-    and levels.
-
-    A call that waits for more acceptances after the user's own is left out,
-    because the user cannot accept it again; its decision page still opens, for
-    the refusal. ``approved_by()`` reads that for all the calls in one query.
+    They are the ``refusable_calls()`` without those that wait for more acceptances
+    after the user's own: the user cannot accept them again, and can only refuse
+    them on their page. ``approved_by()`` reads that for all the calls in one query.
 
     Args:
         user: The logged-in person.
     """
-    calls = list(
-        Call.objects.filter(status=CallStatus.PENDING).select_related(
-            "tool", "agent", "requester", "kind"
-        )
-    )
-    refusals = decision_refusals(user, calls)
-    decidable = [call for call in calls if refusals[call.pk] is None]
-    approved = approved_by(user, decidable)
-    return [call for call in decidable if call.pk not in approved]
+    calls = refusable_calls(user)
+    approved = approved_by(user, calls)
+    return [call for call in calls if call.pk not in approved]
 
 
 @dataclass(frozen=True)
@@ -567,7 +580,9 @@ def call_list(request: HttpRequest) -> HttpResponse:
     """List the pending calls that the logged-in person may decide, in one table.
 
     The person can keep one kind of work (``chosen_kind()``) and choose the sort
-    (``choice_of()``), both in the address. When no call of the kind is left, the page
+    (``choice_of()``), both in the address. They can tick calls: the button under the
+    table opens the page that refuses them (``refuse_calls_page()``), with the same kind
+    and sort. When no call of the kind is left, the page
     says so and links to all the calls. When no call at all waits for the person, the
     page shows what they decided today (``decided_today()``).
 
@@ -583,6 +598,7 @@ def call_list(request: HttpRequest) -> HttpResponse:
         return HttpResponseRedirect(reverse("reststroke_inbox:mine"))
     calls = decidable_calls(request.user)
     kind = chosen_kind(request.GET, calls)
+    kept_kind = {KIND: kind} if kind else {}
     of_the_kind = of_kind(calls, kind)
     rows = listed_calls(of_the_kind, request.user, kind)
     choice = choice_of(request.GET)
@@ -593,7 +609,9 @@ def call_list(request: HttpRequest) -> HttpResponse:
         "reststroke/inbox/list.html",
         {
             "rows": sort_rows(rows, choice),
-            "headers": headers_of(choice, {KIND: kind} if kind else {}),
+            "headers": headers_of(choice, kept_kind),
+            "kept": {**choice.query, **kept_kind},
+            "most_calls": MOST_CALLS,
             "kinds": kind_links(calls, kind, choice.query) if calls else [],
             "first": first,
             "first_url": first and inbox_url("decision", first, kind=kind),

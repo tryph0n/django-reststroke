@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 18:58+0000\n"
+"POT-Creation-Date: 2026-12-30 19:50+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1034,27 +1034,8 @@ msgstr "relecture d’outil"
 msgid "tool reviews"
 msgstr "relectures d’outils"
 
-#, python-format
-msgid "Call %(n)s refused."
-msgstr "Appel %(n)s refusé."
-
-#, python-format
-msgid "Your acceptance is recorded. The call waits for %(n)s more approval."
-msgid_plural ""
-"Your acceptance is recorded. The call waits for %(n)s more approvals."
-msgstr[0] "Votre accord est noté. L’appel attend encore %(n)s accord."
-msgstr[1] "Votre accord est noté. L’appel attend encore %(n)s accords."
-msgstr[2] "Votre accord est noté. L’appel attend encore %(n)s accords."
-
-#, python-format
-msgid "Call %(n)s accepted."
-msgstr "Appel %(n)s accepté."
-
 msgid "See it again"
 msgstr "Le revoir"
-
-msgid "Correct it"
-msgstr "Corriger"
 
 msgid "May send data out"
 msgstr "Peut envoyer des données à l’extérieur"
@@ -1110,6 +1091,17 @@ msgstr "Pas encore parti"
 msgid "Nothing went out"
 msgstr "Rien n’est parti"
 
+#, python-format
+msgid "Refused by mistake? Ask %(who)s to have the agent make the call again."
+msgstr ""
+"Refusé par erreur ? Demandez à %(who)s de faire refaire l’appel par l’agent."
+
+msgid "Refused by mistake? Ask the agent to make the call again."
+msgstr "Refusé par erreur ? Demandez à l’agent de refaire l’appel."
+
+msgid "Tell the agent which value to correct: it does not know it."
+msgstr "Dites à l’agent quelle valeur corriger : il ne la connaît pas."
+
 msgid "What did not go out"
 msgstr "Ce qui n’est pas parti"
 
@@ -1151,17 +1143,6 @@ msgstr "L’agent ne reçoit que le motif."
 
 msgid "The agent could read this text."
 msgstr "L’agent a pu lire ce texte."
-
-msgid "Refused by mistake? Ask the agent to make the call again."
-msgstr "Refusé par erreur ? Demandez à l’agent de refaire l’appel."
-
-msgid "Tell the agent which value to correct: it does not know it."
-msgstr "Dites à l’agent quelle valeur corriger : il ne la connaît pas."
-
-#, python-format
-msgid "Refused by mistake? Ask %(who)s to have the agent make the call again."
-msgstr ""
-"Refusé par erreur ? Demandez à %(who)s de faire refaire l’appel par l’agent."
 
 msgid "Refused, nothing went out"
 msgstr "Refusé, rien n’est parti"
@@ -1322,57 +1303,6 @@ msgstr ""
 "La date limite de cet appel est passée : il ne peut pas être accepté, "
 "seulement refusé."
 
-msgid "Nothing is sent: choose a reason to refuse."
-msgstr "Rien n’est envoyé : choisissez un motif pour refuser."
-
-msgid "Nothing is sent: this reason needs details."
-msgstr "Rien n’est envoyé : ce motif demande une précision."
-
-msgid "A value is wrong (say which one)"
-msgstr "Une valeur est fausse (dites laquelle)"
-
-msgid "Other (give details)"
-msgstr "Autre (à préciser)"
-
-msgid "Details, optional"
-msgstr "Précision, facultative"
-
-msgctxt "reason for a refusal"
-msgid "Details"
-msgstr "Précision"
-
-msgid "Choose a reason to refuse."
-msgstr "Choisissez un motif pour refuser."
-
-msgid "This reason needs details."
-msgstr "Ce motif demande une précision."
-
-msgid "Read by the persons who can open the call, with your name."
-msgstr "Lue par les personnes qui peuvent ouvrir l’appel, avec votre nom."
-
-#, python-brace-format
-msgid "Read by {who} and by the persons who can open the call, with your name."
-msgstr ""
-"Lue par {who} et par les personnes qui peuvent ouvrir l’appel, avec votre "
-"nom."
-
-msgid "For a wrong value, say what is wrong with it."
-msgstr "Pour une valeur fausse, dites ce qui ne va pas."
-
-msgid "One click refuses for good. The agent gets only the reason."
-msgstr "Un clic refuse pour de bon. L’agent ne reçoit que le motif."
-
-msgid "Why?"
-msgstr "Pourquoi ?"
-
-#, python-format
-msgid "<code>%(name)s</code> is wrong"
-msgstr "<code>%(name)s</code> est faux"
-
-#, python-format
-msgid "Your choice: %(reason)s. Nothing is sent."
-msgstr "Votre choix : %(reason)s. Rien n’est envoyé."
-
 msgid ""
 "Your decision is not recorded: this call does not wait for a decision any "
 "more."
@@ -1406,6 +1336,22 @@ msgid ""
 msgstr ""
 "Vous avez déjà une règle personnelle sur cet outil : {state}. La case n’a "
 "rien changé."
+
+#, python-format
+msgid "Call %(n)s refused."
+msgstr "Appel %(n)s refusé."
+
+#, python-format
+msgid "Your acceptance is recorded. The call waits for %(n)s more approval."
+msgid_plural ""
+"Your acceptance is recorded. The call waits for %(n)s more approvals."
+msgstr[0] "Votre accord est noté. L’appel attend encore %(n)s accord."
+msgstr[1] "Votre accord est noté. L’appel attend encore %(n)s accords."
+msgstr[2] "Votre accord est noté. L’appel attend encore %(n)s accords."
+
+#, python-format
+msgid "Call %(n)s accepted."
+msgstr "Appel %(n)s accepté."
 
 msgid "No rule decides this call, so a person decides."
 msgstr "Aucune règle ne décide cet appel : une personne décide."
@@ -1582,6 +1528,49 @@ msgstr "La date limite d’un appel en attente est proche"
 
 msgid "Every event, also a later one"
 msgstr "Chaque événement, aussi un événement futur"
+
+msgid "Nothing is sent: choose a reason to refuse."
+msgstr "Rien n’est envoyé : choisissez un motif pour refuser."
+
+msgid "Nothing is sent: this reason needs details."
+msgstr "Rien n’est envoyé : ce motif demande une précision."
+
+msgid "A value is wrong (say which one)"
+msgstr "Une valeur est fausse (dites laquelle)"
+
+msgid "Other (give details)"
+msgstr "Autre (à préciser)"
+
+msgid "Details, optional"
+msgstr "Précision, facultative"
+
+msgctxt "reason for a refusal"
+msgid "Details"
+msgstr "Précision"
+
+msgid "Choose a reason to refuse."
+msgstr "Choisissez un motif pour refuser."
+
+msgid "This reason needs details."
+msgstr "Ce motif demande une précision."
+
+msgid "Correct it"
+msgstr "Corriger"
+
+msgid "Read by the persons who can open the call, with your name."
+msgstr "Lue par les personnes qui peuvent ouvrir l’appel, avec votre nom."
+
+#, python-brace-format
+msgid "Read by {who} and by the persons who can open the call, with your name."
+msgstr ""
+"Lue par {who} et par les personnes qui peuvent ouvrir l’appel, avec votre "
+"nom."
+
+msgid "For a wrong value, say what is wrong with it."
+msgstr "Pour une valeur fausse, dites ce qui ne va pas."
+
+msgid "One click refuses for good. The agent gets only the reason."
+msgstr "Un clic refuse pour de bon. L’agent ne reçoit que le motif."
 
 msgid "Emptied: the content was emptied, it was not sent empty."
 msgstr "Vidé : le contenu a été vidé, il n’a pas été envoyé vide."
@@ -1877,6 +1866,85 @@ msgstr "Refusé à %(time)s"
 #, python-format
 msgid "Refused on %(date)s"
 msgstr "Refusé le %(date)s"
+
+msgid "No call is ticked: tick the calls to refuse."
+msgstr "Aucun appel n’est coché : cochez les appels à refuser."
+
+#, python-brace-format
+msgid "{n} of 1 call refused."
+msgstr "{n} appel sur 1 refusé."
+
+#, python-brace-format
+msgid "{n} of {total} calls refused."
+msgid_plural "{n} of {total} calls refused."
+msgstr[0] "{n} appel sur {total} refusé."
+msgstr[1] "{n} appels sur {total} refusés."
+msgstr[2] "{n} appels sur {total} refusés."
+
+#, python-brace-format
+msgid "{n} was no longer waiting."
+msgid_plural "{n} were no longer waiting."
+msgstr[0] "{n} n’attendait déjà plus."
+msgstr[1] "{n} n’attendaient déjà plus."
+msgstr[2] "{n} n’attendaient déjà plus."
+
+#, python-brace-format
+msgid "{n} changed while you were reading and still waits: {calls}."
+msgid_plural "{n} changed while you were reading and still wait: {calls}."
+msgstr[0] "{n} a changé pendant votre lecture et attend encore : {calls}."
+msgstr[1] "{n} ont changé pendant votre lecture et attendent encore : {calls}."
+msgstr[2] "{n} ont changé pendant votre lecture et attendent encore : {calls}."
+
+#, python-brace-format
+msgid "{n} was not refused: it does not exist, or you may not decide it."
+msgid_plural ""
+"{n} were not refused: they do not exist, or you may not decide them."
+msgstr[0] ""
+"{n} n’a pas été refusé : il n’existe pas, ou vous ne pouvez pas le décider."
+msgstr[1] ""
+"{n} n’ont pas été refusés : ils n’existent pas, ou vous ne pouvez pas les "
+"décider."
+msgstr[2] ""
+"{n} n’ont pas été refusés : ils n’existent pas, ou vous ne pouvez pas les "
+"décider."
+
+#, python-brace-format
+msgid "Nothing is refused: at most {n} call at a time. Tick fewer calls."
+msgid_plural ""
+"Nothing is refused: at most {n} calls at a time. Tick fewer calls."
+msgstr[0] ""
+"Rien n’est refusé : au plus {n} appel à la fois. Cochez moins d’appels."
+msgstr[1] ""
+"Rien n’est refusé : au plus {n} appels à la fois. Cochez moins d’appels."
+msgstr[2] ""
+"Rien n’est refusé : au plus {n} appels à la fois. Cochez moins d’appels."
+
+#, python-brace-format
+msgid ""
+"{n} ticked call cannot be refused: it waits no more, or you may not decide "
+"it."
+msgid_plural ""
+"{n} ticked calls cannot be refused: they wait no more, or you may not decide "
+"them."
+msgstr[0] ""
+"{n} appel coché ne peut pas être refusé : il n’attend plus, ou vous ne "
+"pouvez pas le décider."
+msgstr[1] ""
+"{n} appels cochés ne peuvent pas être refusés : ils n’attendent plus, ou "
+"vous ne pouvez pas les décider."
+msgstr[2] ""
+"{n} appels cochés ne peuvent pas être refusés : ils n’attendent plus, ou "
+"vous ne pouvez pas les décider."
+
+msgid "One click refuses these calls for good. The agent gets only the reason."
+msgstr "Un clic refuse ces appels pour de bon. L’agent ne reçoit que le motif."
+
+msgid ""
+"Read by the requesters and by the persons who can open these calls, with "
+"your name."
+msgstr ""
+"Lue par les demandeurs et par les personnes qui peuvent ouvrir ces appels, "
+"avec votre nom."
 
 msgid "First day"
 msgstr "Premier jour"
@@ -2366,6 +2434,17 @@ msgstr "Rappel de ce qui part"
 msgid "Open rule %(rule)s"
 msgstr "Ouvrir la règle %(rule)s"
 
+msgid "Tool with no description and no main argument"
+msgstr "Outil sans phrase ni argument principal"
+
+#, python-format
+msgid "signed in, through %(agent)s"
+msgstr "connecté, par %(agent)s"
+
+#, python-format
+msgid "named by %(agent)s"
+msgstr "nommé par %(agent)s"
+
 msgid "Pages"
 msgstr "Pages"
 
@@ -2605,20 +2684,28 @@ msgstr "Il expire dans %(time)s."
 msgid "Sort by"
 msgstr "Trier par"
 
-msgid "Tool with no description and no main argument"
-msgstr "Outil sans phrase ni argument principal"
-
-#, python-format
-msgid "signed in, through %(agent)s"
-msgstr "connecté, par %(agent)s"
-
-#, python-format
-msgid "named by %(agent)s"
-msgstr "nommé par %(agent)s"
+msgid "Tick to refuse"
+msgstr "Cocher pour refuser"
 
 #, python-format
 msgid "in %(time)s"
 msgstr "dans %(time)s"
+
+msgid "Refuse the ticked calls"
+msgstr "Refuser les appels cochés"
+
+msgid ""
+"Nothing is refused before the next page. Calls are accepted one at a time."
+msgstr ""
+"Rien n’est refusé avant la page suivante. Accepter se fait un appel à la "
+"fois."
+
+#, python-format
+msgid "At most %(n)s call in one refusal."
+msgid_plural "At most %(n)s calls in one refusal."
+msgstr[0] "Au plus %(n)s appel par refus."
+msgstr[1] "Au plus %(n)s appels par refus."
+msgstr[2] "Au plus %(n)s appels par refus."
 
 msgid "No call of this kind waits for your decision."
 msgstr "Aucun appel de ce type n’attend votre décision."
@@ -2718,6 +2805,20 @@ msgstr "Enregistrer le choix"
 msgid "Other persons"
 msgstr "Autres personnes"
 
+msgid "Refuse several calls"
+msgstr "Refuser plusieurs appels"
+
+#, python-format
+msgid "Refuse this call?"
+msgid_plural "Refuse these %(n)s calls?"
+msgstr[0] "Refuser cet appel ?"
+msgstr[1] "Refuser ces %(n)s appels ?"
+msgstr[2] "Refuser ces %(n)s appels ?"
+
+#, python-format
+msgid "Call %(n)s, arrived %(date)s"
+msgstr "Appel %(n)s, arrivé le %(date)s"
+
 msgid ""
 "The rules that you made with the box \"Do not ask me again\". A rule decides "
 "your calls to its tool only after another person activates it. Remove a "
@@ -2784,6 +2885,17 @@ msgstr "Aucune personne de vos équipes n’a décidé d’appel sur cette péri
 
 msgid "See the call as it is now"
 msgstr "Voir l’appel tel qu’il est maintenant"
+
+msgid "Why?"
+msgstr "Pourquoi ?"
+
+#, python-format
+msgid "<code>%(name)s</code> is wrong"
+msgstr "<code>%(name)s</code> est faux"
+
+#, python-format
+msgid "Your choice: %(reason)s. Nothing is sent."
+msgstr "Votre choix : %(reason)s. Rien n’est envoyé."
 
 msgid "This sign-in way does not open these pages"
 msgstr "Ce mode de connexion n’ouvre pas ces pages"
