@@ -33,7 +33,7 @@
   <tbody role="rowgroup">
     {% for row in rows %}
     <tr role="row">
-      <td role="cell" class="reststroke-cell-tick"><input type="checkbox" name="call" value="{{ row.call.pk|unlocalize }}" aria-labelledby="tick-title action-{{ row.call.pk }} call-{{ row.call.pk }}"><span id="call-{{ row.call.pk }}" hidden>{% blocktranslate with n=row.call.pk %}Call {{ n }}{% endblocktranslate %}</span></td>
+      <td role="cell" class="reststroke-cell-tick"><input type="checkbox" name="call" value="{{ row.call.pk|unlocalize }}" aria-labelledby="tick-title action-{{ row.call.pk|unlocalize }} call-{{ row.call.pk|unlocalize }}"><span id="call-{{ row.call.pk|unlocalize }}" hidden>{% blocktranslate with n=row.call.pk %}Call {{ n }}{% endblocktranslate %}</span></td>
       <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_action.html" %}</th>
       {% include "reststroke/inbox/_call_marks_and_requester.html" %}
       <td role="cell" class="reststroke-cell-expires{% if row.soon %} reststroke-soon{% endif %}">{% if row.call.deadline %}{% if row.call.deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}in {{ time }}{% endblocktranslate %}{% endif %} <span class="reststroke-by">{{ row.call.deadline }}</span>{% endif %}</td>

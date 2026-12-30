@@ -132,6 +132,14 @@ def test_the_boxes_of_the_list_open_the_page_with_their_calls_kind_and_sort(
     assert statuses(call_1234) == [CallStatus.REFUSED]
 
 
+def test_the_name_of_a_box_points_to_plain_numbers(client, call_1234):
+    page = client.get(LIST).content.decode()
+
+    assert 'aria-labelledby="tick-title action-1234 call-1234"' in page
+    ids = re.findall(r' id="((?:action|call)-[^"]*)"', page)
+    assert sorted(ids) == ["action-1234", "call-1234"]
+
+
 def test_with_no_call_ticked_the_list_comes_back_and_says_so(client):
     call = arrive()
 
