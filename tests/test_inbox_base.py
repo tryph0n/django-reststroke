@@ -402,7 +402,7 @@ def test_the_page_public_api_lists_each_block_of_the_base_template_and_only_thos
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("page", ["list", "decided", "mine"])
+@pytest.mark.parametrize("page", ["decided", "mine"])
 def test_each_list_table_scrolls_in_a_named_box_that_the_keyboard_reaches(page):
     tool = search_tool()
     known = make_known(tool, call_right=False)

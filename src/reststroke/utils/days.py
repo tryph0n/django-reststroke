@@ -1,6 +1,6 @@
 """Days in the time zone of the host."""
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, tzinfo
 
 from django.utils import timezone
 
@@ -23,6 +23,13 @@ def start_of_day(moment: datetime) -> datetime:
     return midnight_of(day_of(moment))
 
 
-def midnight_of(day: date) -> datetime:
-    """Return midnight at the start of ``day`` in the default time zone (``TIME_ZONE``)."""
-    return datetime.combine(day, time.min, tzinfo=timezone.get_default_timezone())
+def midnight_of(day: date, zone: tzinfo | None = None) -> datetime:
+    """Return midnight at the start of ``day``.
+
+    Args:
+        day: The day.
+        zone: The time zone of the day; the default one (``TIME_ZONE``) when empty.
+    """
+    return datetime.combine(
+        day, time.min, tzinfo=zone or timezone.get_default_timezone()
+    )

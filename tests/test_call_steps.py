@@ -25,7 +25,7 @@ from reststroke.calls.outcomes import report_outcome
 from reststroke.content_emptying import empty_content
 from reststroke.models import Agent, AuditEntry, Call, Decision, Rule
 from reststroke.models.base import _allow_purge
-from reststroke.pages.call_steps import call_steps
+from reststroke.pages.call_steps import call_steps, tool_text
 from reststroke.statuses import CallStatus
 
 pytestmark = pytest.mark.django_db
@@ -404,3 +404,27 @@ def test_the_requester_of_a_refused_call_is_told_to_ask_the_agent(known, tool, d
     assert steps_of(call, known).decision.advice == (
         "Refused by mistake? Ask the agent to make the call again.",
     )
+
+
+def waits_for_another_person(known, tool, decider):
+    call = arrive()
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+    accepted_by(call, decider)
+    return call
+
+
+@pytest.mark.parametrize(
+    ("build", "text"),
+    [
+        pytest.param(waits_for_another_person, "Not gone out yet", id="waiting"),
+        pytest.param(accepted_not_forwarded, "Not gone out yet", id="accepted"),
+        pytest.param(accepted_and_late, "Nothing went out", id="accepted and late"),
+        pytest.param(forwarded_by_the_reader, "Result not known yet", id="gone"),
+        pytest.param(refused_before_the_forward, "Nothing went out", id="closed"),
+    ],
+)
+def test_a_row_says_what_the_tool_did_with_a_call(known, tool, decider, build, text):
+    call = Call.objects.get(pk=build(known, tool, decider).pk)
+
+    with translation.override("en"):
+        assert tool_text(call) == text

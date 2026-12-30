@@ -39,8 +39,8 @@ def link_zone(page):
 @pytest.mark.parametrize(
     ("language", "title", "label_of_tab"),
     [
-        ("en", "Judge a call", "Calls to decide"),
-        ("fr", "Juger un appel", "Appels à décider"),
+        ("en", "Judge a call", "To decide"),
+        ("fr", "Juger un appel", "À décider"),
     ],
 )
 def test_a_person_with_no_right_and_a_person_who_decides_read_the_same_text(

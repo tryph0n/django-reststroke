@@ -1975,3 +1975,396 @@
     color: var(--reststroke-ink-soft);
   }
 }
+
+/* The list of the calls to decide. The kinds of work stand on the left. */
+.reststroke-inbox .reststroke-with-rail {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 0 32px;
+  min-height: calc(100vh - 48px);
+  margin: 0 0 -48px calc(var(--reststroke-gutter) * -1);
+}
+
+.reststroke-inbox .reststroke-rail {
+  padding: 14px 0 14px var(--reststroke-gutter);
+  background: var(--reststroke-desk);
+}
+
+.reststroke-inbox .reststroke-rail nav {
+  position: sticky;
+  top: 8px;
+  display: grid;
+  margin-top: 10px;
+}
+
+.reststroke-inbox .reststroke-rail a {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-left: -8px;
+  padding: 7px 14px 7px 8px;
+  color: var(--reststroke-ink);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-rail a:hover {
+  text-decoration: underline;
+}
+
+.reststroke-inbox .reststroke-rail a[aria-current] {
+  background: var(--reststroke-paper);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-rail a span {
+  flex: none;
+  color: var(--reststroke-ink-soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-body {
+  padding-top: 14px;
+}
+
+.reststroke-inbox .reststroke-with-rail .reststroke-body {
+  padding-bottom: 48px;
+}
+
+.reststroke-inbox .reststroke-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding-bottom: 14px;
+}
+
+.reststroke-inbox .reststroke-start .reststroke-button {
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+}
+
+.reststroke-inbox .reststroke-list {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+
+.reststroke-inbox .reststroke-list :is(th, td) {
+  padding: 8px 16px 8px 0;
+  border-bottom: 1px solid var(--reststroke-rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+/* The head stays in view. A browser scrolls a focused link to the edge of the window,
+   so each link keeps the height of the head free above it, and the same below it for
+   what sticks to the bottom (WCAG 2.2, 2.4.11). */
+.reststroke-inbox .reststroke-list thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 38px;
+  padding: 0 16px 0 0;
+  border-bottom: 2px solid var(--reststroke-line);
+  background: var(--reststroke-paper);
+  font-weight: 700;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
+.reststroke-inbox .reststroke-list tbody a {
+  scroll-margin-block: 60px 90px;
+}
+
+.reststroke-inbox .reststroke-list thead a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  color: var(--reststroke-ink);
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-list thead a:hover {
+  text-decoration: underline;
+}
+
+/* The second value gives the arrow an empty name: "aria-sort" already says it. A
+   browser that does not read it keeps the first one. */
+.reststroke-inbox .reststroke-list [aria-sort] a::after {
+  margin-left: 6px;
+  content: "\25B2";
+  content: "\25B2" / "";
+  font-size: 0.5625rem;
+}
+
+.reststroke-inbox .reststroke-list [aria-sort="descending"] a::after {
+  content: "\25BC";
+  content: "\25BC" / "";
+}
+
+.reststroke-inbox .reststroke-list tbody tr:hover > * {
+  background: var(--reststroke-pen-soft);
+}
+
+.reststroke-inbox .reststroke-list .reststroke-by {
+  display: block;
+}
+
+.reststroke-inbox .reststroke-list tbody a {
+  display: block;
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-list tbody a:hover .reststroke-sentence {
+  text-decoration: underline;
+}
+
+.reststroke-inbox .reststroke-sentence {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-value {
+  display: block;
+  color: var(--reststroke-ink);
+  font: 0.875rem/1.4 var(--reststroke-mono);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-key {
+  color: var(--reststroke-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.reststroke-inbox .reststroke-value .reststroke-by {
+  font-family: var(--reststroke-sans);
+  letter-spacing: normal;
+}
+
+.reststroke-inbox .reststroke-mark {
+  display: flex;
+  gap: 8px;
+  color: var(--reststroke-mark);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-mark::before {
+  content: "";
+  flex: none;
+  border-left: 4px solid currentcolor;
+}
+
+.reststroke-inbox .reststroke-waits {
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-cell-action {
+  width: 42%;
+}
+
+.reststroke-inbox .reststroke-cell-requester {
+  max-width: 32ch;
+  overflow-wrap: break-word;
+}
+
+.reststroke-inbox .reststroke-cell-expires {
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-list .reststroke-soon,
+.reststroke-inbox .reststroke-list .reststroke-soon .reststroke-by {
+  color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-cell-expires {
+    white-space: nowrap;
+  }
+}
+
+/* On a narrow screen a call is a block, and the head is one line of links. The kinds
+   stand above, and the tab already gives the title that the eye does not see. */
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-with-rail {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: 0;
+    margin: 0 calc(var(--reststroke-gutter) * -1);
+  }
+
+  .reststroke-inbox .reststroke-rail {
+    padding: 8px var(--reststroke-gutter);
+  }
+
+  .reststroke-inbox .reststroke-rail h1 {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .reststroke-inbox .reststroke-rail nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+
+  .reststroke-inbox .reststroke-rail a {
+    margin: 0;
+    padding: 8px;
+  }
+
+  .reststroke-inbox .reststroke-with-rail .reststroke-body {
+    padding: 10px var(--reststroke-gutter) 0;
+  }
+
+  .reststroke-inbox .reststroke-list,
+  .reststroke-inbox .reststroke-list :is(thead, tbody, th, td) {
+    display: block;
+  }
+
+  .reststroke-inbox .reststroke-list thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-bottom: 2px solid var(--reststroke-line);
+    background: var(--reststroke-paper);
+  }
+
+  .reststroke-inbox .reststroke-list thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 14px;
+  }
+
+  .reststroke-inbox .reststroke-list thead tr::before {
+    color: var(--reststroke-ink-soft);
+    content: attr(data-label);
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-list thead th {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-weight: 400;
+  }
+
+  .reststroke-inbox .reststroke-list thead a {
+    min-height: 36px;
+    font-size: 0.875rem;
+    text-decoration: underline;
+  }
+
+  .reststroke-inbox .reststroke-list [aria-sort] a {
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .reststroke-inbox .reststroke-list tbody tr {
+    display: grid;
+    gap: 2px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--reststroke-rule);
+  }
+
+  .reststroke-inbox .reststroke-list tbody :is(th, td) {
+    width: auto;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .reststroke-inbox .reststroke-list td:empty {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-list :is(.reststroke-cell-requester, .reststroke-cell-expires) {
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-list td.reststroke-cell-requester {
+    order: 1;
+    color: var(--reststroke-ink-soft);
+  }
+
+  .reststroke-inbox .reststroke-list td .reststroke-by {
+    display: inline;
+    font-size: inherit;
+  }
+
+  .reststroke-inbox .reststroke-list td .reststroke-by::before {
+    content: "(";
+  }
+
+  .reststroke-inbox .reststroke-list td .reststroke-by::after {
+    content: ")";
+  }
+}
+
+/* The page with no call left, and what the person decided today. */
+.reststroke-inbox .reststroke-over {
+  max-width: 900px;
+  padding: 56px 0;
+}
+
+.reststroke-inbox .reststroke-over h1 {
+  font-size: 2.5rem;
+}
+
+.reststroke-inbox .reststroke-over > p {
+  margin-top: 8px;
+  font-size: 1.0625rem;
+}
+
+.reststroke-inbox .reststroke-over h2 {
+  margin: 40px 0 6px;
+  font-size: 1.125rem;
+}
+
+.reststroke-inbox .reststroke-over .reststroke-list {
+  margin-top: 0;
+}
+
+.reststroke-inbox .reststroke-cell-tool {
+  width: 18%;
+}
+
+.reststroke-inbox .reststroke-over .reststroke-reason b {
+  display: block;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-over {
+    padding: 28px 0;
+  }
+
+  .reststroke-inbox .reststroke-over h1 {
+    font-size: 1.875rem;
+  }
+
+  .reststroke-inbox .reststroke-over .reststroke-list {
+    margin-top: 10px;
+    border-top: 2px solid var(--reststroke-line);
+  }
+
+  .reststroke-inbox .reststroke-over .reststroke-list thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .reststroke-inbox .reststroke-cell-tool::before {
+    color: var(--reststroke-ink-soft);
+    content: attr(data-label) " ";
+    font-size: 0.8125rem;
+  }
+}

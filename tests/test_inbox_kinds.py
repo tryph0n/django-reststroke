@@ -1,4 +1,4 @@
-"""The calls to decide in one table with their kind, and the kind in the decision view."""
+"""The filter of the list by kind of work, and the kind in the decision view."""
 
 import re
 from datetime import timedelta
@@ -8,7 +8,8 @@ from declarations import OPEN
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from inbox_helpers import arrive
+from django.utils import timezone
+from inbox_helpers import arrive, url
 from requesters import make_known
 from tools import client_of, person, reviewed_tool, search_tool, superuser
 
@@ -35,14 +36,17 @@ def decider(tool):
     return person("decider", tool)
 
 
-def arrive_with(known, kind, age=0, **changes):
-    """Arrive a call that has ``kind`` (a name or None), ``age`` minutes old."""
+def arrive_with(known, kind, **changes):
+    """Arrive a call that has ``kind`` (a name or None)."""
     call = arrive(**changes)
     Call.objects.filter(pk=call.pk).update(
         kind=KindOfWork.objects.get_or_create(name=kind)[0] if kind else None,
-        created_at=call.created_at - timedelta(minutes=age),
     )
     return call
+
+
+def pk_of(kind):
+    return KindOfWork.objects.get(name=kind).pk
 
 
 def page_of(user, query=""):
@@ -55,80 +59,217 @@ def order_of(user, query=""):
     return [row.call.pk for row in page_of(user, query).context["rows"]]
 
 
-def test_the_list_is_one_table_with_the_kind_of_each_call_and_no_heading(
+def filter_of(user, query=""):
+    """Return the choices of the filter: the label, the count and if it is current."""
+    choices = page_of(user, query).context["kinds"]
+    return [(choice.label, choice.count, choice.current) for choice in choices]
+
+
+def expires_in(call, hours):
+    deadline = timezone.now() + timedelta(hours=hours)
+    Call.objects.filter(pk=call.pk).update(deadline=deadline)
+
+
+def test_the_filter_counts_only_the_calls_that_the_person_may_decide(
     known, decider, settings
 ):
     settings.LANGUAGE_CODE = "en"
-    pay = arrive_with(known, "Pay", age=1)
-    none = arrive_with(known, None, age=2)
-    fetch = arrive_with(known, "Fetch data", age=3)
-
-    page = page_of(decider).content.decode()
-
-    assert "<h2" not in page
-    assert page.count("<table") == 1
-    assert "3 calls wait for your decision." in page
-    kinds = [(row.call.pk, row.kind) for row in page_of(decider).context["rows"]]
-    assert kinds == [
-        (fetch.pk, "Fetch data"),
-        (none.pk, "No kind"),
-        (pay.pk, "Pay"),
-    ]
-
-
-def test_a_kind_of_calls_that_the_person_may_not_decide_shows_no_row(known, decider):
     reviewed_tool(server="docs", name="pay", sends_data_out=False, arguments=OPEN)
-    mine = arrive_with(known, "Fetch data")
-    arrive_with(known, "Pay", tool="pay")
+    mine = [arrive_with(known, kind) for kind in ("Zoom", "Échéances", None, "Zoom")]
+    for kind in ("Zoom", "Secret kind"):
+        arrive_with(known, kind, tool="pay")
 
-    assert order_of(decider) == [mine.pk]
+    assert filter_of(decider) == [
+        ("All", 4, True),
+        ("Échéances", 1, False),
+        ("No kind", 1, False),
+        ("Zoom", 2, False),
+    ]
+    assert order_of(decider) == [call.pk for call in mine]
 
 
-def test_the_kind_sort_puts_the_calls_of_one_kind_together_with_no_kind_first(
+def test_each_choice_of_the_filter_shows_its_calls_and_no_address_holds_a_name(
     known, decider
 ):
-    pay_new = arrive_with(known, "pay", age=1)
-    pay_old = arrive_with(known, "pay", age=9)
-    fetch = arrive_with(known, "Fetch data")
-    none = arrive_with(known, None, age=2)
-    last = arrive_with(known, "Zoom")
+    pay, none, again = (arrive_with(known, kind) for kind in ("Pay", None, "Pay"))
+    page = page_of(decider)
+    everything, paying, without = (choice.url for choice in page.context["kinds"])
+    client = client_of(decider)
 
-    assert order_of(decider, "?sort=kind") == [
-        none.pk,
-        fetch.pk,
-        pay_old.pk,
-        pay_new.pk,
-        last.pk,
+    def shown(address):
+        return [row.call.pk for row in client.get(address).context["rows"]]
+
+    assert shown(paying) == [pay.pk, again.pk]
+    assert shown(without) == [none.pk]
+    assert shown(everything) == [pay.pk, none.pk, again.pk]
+    assert paying == f"{LIST}?kind={pk_of('Pay')}"
+    assert not re.search(r'(?:href|action)="[^"]*Pay', page.content.decode())
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "Pay", "0", "9" * 18, "9" * 40, "{kind}&kind="],
+    ids=["empty", "a-name", "zero", "no-such-kind", "too-long", "repeated"],
+)
+def test_a_value_that_is_no_kind_shows_all_the_calls(known, decider, value):
+    pay, other = arrive_with(known, "Pay"), arrive_with(known, None)
+    query = "?kind=" + value.format(kind=pk_of("Pay"))
+
+    page = page_of(decider, query)
+
+    assert [row.call.pk for row in page.context["rows"]] == [pay.pk, other.pk]
+    assert page.context["kinds"][0].current
+    assert url("decision", pay) + '"' in page.content.decode()
+
+
+def test_the_filter_and_the_sort_keep_each_other(known, decider):
+    first, other, last = (arrive_with(known, kind) for kind in ("Pay", "Read", "Pay"))
+    for call, hours in ((first, 1), (other, 2), (last, 3)):
+        expires_in(call, hours)
+    client = client_of(decider)
+
+    sorted_page = client.get(LIST + "?sort=expires&order=desc")
+    paying = next(c.url for c in sorted_page.context["kinds"] if c.label == "Pay")
+    both = client.get(paying)
+    turned = client.get(LIST + both.context["headers"][3].url)
+
+    assert [row.call.pk for row in both.context["rows"]] == [last.pk, first.pk]
+    assert [row.call.pk for row in turned.context["rows"]] == [first.pk, last.pk]
+
+
+def test_a_kind_with_no_call_left_says_so_and_links_to_all_the_calls(
+    known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    arrive_with(known, "Pay")
+    empty = KindOfWork.objects.create(name="Read")
+
+    page = page_of(decider, f"?kind={empty.pk}")
+
+    html = page.content.decode()
+    assert "No call of this kind waits for your decision." in html
+    assert f'<a href="{LIST}">See all the calls</a>' in html
+    assert page.context["rows"] == []
+    assert filter_of(decider, f"?kind={empty.pk}") == [
+        ("All", 1, False),
+        ("Pay", 1, False),
     ]
-    assert order_of(decider, "?sort=kind&order=desc") == [
-        none.pk,
-        last.pk,
-        pay_old.pk,
-        pay_new.pk,
-        fetch.pk,
+
+
+START_BUTTON = (
+    r'<a class="reststroke-button" href="([^"]*)">Start with the most urgent<'
+)
+
+
+def test_the_most_urgent_call_is_of_the_chosen_kind_and_its_deadline_is_ahead(
+    known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    late, other, urgent, later = (
+        arrive_with(known, kind) for kind in ("Pay", "Read", "Pay", "Pay")
+    )
+    for call, hours in ((late, -1), (other, 1), (urgent, 2.01), (later, 3)):
+        expires_in(call, hours)
+    kind = pk_of("Pay")
+
+    page = page_of(decider, f"?kind={kind}")
+
+    html = page.content.decode()
+    assert re.findall(START_BUTTON, html) == [f"{url('decision', urgent)}?kind={kind}"]
+    assert "It expires in 2\u00a0hours." in html
+    assert [row.call.pk for row in page.context["rows"]] == [
+        late.pk,
+        urgent.pk,
+        later.pk,
     ]
 
 
-def test_an_unknown_sort_gives_the_page_in_the_default_order(known, decider):
-    first = arrive_with(known, "Pay", age=5)
-    second = arrive_with(known, "Pay", age=1)
+def test_the_list_with_only_passed_deadlines_offers_no_most_urgent_call(
+    known, decider, settings
+):
+    settings.LANGUAGE_CODE = "en"
+    late = arrive_with(known, "Pay")
+    expires_in(late, -1)
 
-    assert order_of(decider, "?sort=nothing&order=desc") == [first.pk, second.pk]
+    page = page_of(decider)
+
+    assert [row.call.pk for row in page.context["rows"]] == [late.pk]
+    assert not re.search(START_BUTTON, page.content.decode())
 
 
-def test_a_repeated_sort_takes_the_last_value(known, decider):
-    pay = arrive_with(known, "Pay", age=5)
-    fetch = arrive_with(known, "Fetch data", age=1)
+def links_of(response):
+    """Return the addresses of the links and forms in the content of a page."""
+    html = response.content.decode()
+    main = html[html.index("<main") : html.index("</main>")]
+    return re.findall(r'(?:href|action)="(/[^"]*)"', main.replace("&amp;", "&"))
 
-    assert order_of(decider, "?sort=arrived&sort=kind") == [fetch.pk, pay.pk]
+
+def test_the_chosen_kind_stays_from_the_list_to_the_last_decision(known, decider):
+    """The kind follows a refused form, "Skip", a refusal and an acceptance."""
+    first, other, second, third = (
+        arrive_with(known, kind) for kind in ("Pay", "Read", "Pay", "Pay")
+    )
+    kept = f"?kind={pk_of('Pay')}"
+    guarded = f"?guarded=1&kind={pk_of('Pay')}"
+    client = client_of(decider)
+
+    def sent(name, call, **data):
+        data["fingerprint"] = call.compute_fingerprint()
+        return client.post(url(name, call) + kept, data, follow=True)
+
+    listed = page_of(decider, kept)
+    assert listed.context["rows"][0].url == url("decision", first) + kept
+
+    opened = client.get(url("decision", first) + kept)
+    no_reason = sent("refuse", first)
+    for page in (opened, no_reason):
+        assert {
+            LIST + kept,
+            url("accept", first) + kept,
+            url("refuse", first) + kept,
+            url("decision", second) + guarded,
+        } <= set(links_of(page))
+
+    refused = sent("refuse", first, reason_code="other", reason="No")
+    assert refused.redirect_chain == [(url("decision", second) + guarded, 302)]
+    assert url("decision", first) + kept in links_of(refused)
+
+    accepted = sent("accept", second)
+    assert accepted.redirect_chain == [(url("decision", third) + guarded, 302)]
+
+    last = sent("accept", third)
+    assert last.redirect_chain == [(LIST + kept, 302)]
+    assert "Aucun appel de ce type n’attend votre décision." in last.content.decode()
+    assert order_of(decider) == [other.pk]
+
+
+def test_a_decision_with_an_unknown_kind_opens_the_next_call_of_any_kind(
+    known, decider
+):
+    call, other = arrive_with(known, "Pay"), arrive_with(known, "Read")
+
+    response = client_of(decider).post(
+        url("accept", call) + "?kind=Pay", {"fingerprint": call.compute_fingerprint()}
+    )
+
+    assert response.url == url("decision", other) + "?guarded=1"
+
+
+@pytest.mark.parametrize("query", ["?sort=nothing", "?sort=action&sort="])
+def test_an_unknown_or_repeated_sort_gives_the_page_in_the_default_order(
+    known, decider, query
+):
+    first, second = arrive_with(known, "Pay"), arrive_with(known, "Pay")
+
+    assert order_of(decider, query) == [first.pk, second.pk]
 
 
 @pytest.mark.parametrize(
     ("query", "sorted_label", "direction"),
     [
-        ("", "arrived at", "ascending"),
-        ("?sort=arrived&order=desc", "arrived at", "descending"),
-        ("?sort=agent", "agent", "ascending"),
+        ("", "Expires", "ascending"),
+        ("?sort=expires&order=desc", "Expires", "descending"),
+        ("?sort=requester", "Requester", "ascending"),
     ],
 )
 def test_only_the_sorted_header_has_aria_sort_also_on_the_default_page(
@@ -139,31 +280,18 @@ def test_only_the_sorted_header_has_aria_sort_also_on_the_default_page(
 
     page = page_of(decider, query).content.decode()
 
-    marked = re.findall(r'<th scope="col" aria-sort="(\w+)"><a[^>]*>([^<]*)<', page)
+    marked = re.findall(r'<th [^>]*aria-sort="(\w+)"><a[^>]*>([^<]*)<', page)
     assert marked == [(direction, sorted_label)]
     assert "aria-sort" not in page.replace(f'aria-sort="{direction}"', "", 1)
-
-
-def test_the_arrow_is_hidden_from_a_screen_reader_and_not_in_the_link_name(
-    known, decider
-):
-    arrive_with(known, "Pay")
-
-    page = page_of(decider).content.decode()
-
-    assert '<span class="reststroke-sort-arrow" aria-hidden="true">' in page
 
 
 @pytest.mark.parametrize(
     "query",
     [
         "",
-        "?sort=number",
-        "?sort=tool&order=desc",
-        "?sort=kind",
-        "?sort=agent",
+        "?sort=action&order=desc",
+        "?sort=flags",
         "?sort=requester",
-        "?sort=deadline&order=desc",
     ],
 )
 def test_the_number_of_queries_is_the_same_with_one_call_and_with_calls_of_several_kinds(
@@ -204,18 +332,21 @@ def test_the_decision_view_shows_the_kind_of_the_call_or_no_kind(
 
 
 @pytest.mark.parametrize(
-    "page", ["reststroke_inbox:decision", "admin:reststroke_call_refuse"]
+    "page",
+    [
+        "reststroke_inbox:list",
+        "reststroke_inbox:decision",
+        "admin:reststroke_call_refuse",
+    ],
 )
 def test_a_kind_name_with_a_format_character_shows_as_a_visible_escape_on_each_page(
-    known, decider, page
+    known, page
 ):
     call = arrive_with(known, "Pa" + RLO + "y")
     reader = superuser("reader")
+    address = LIST if page == "reststroke_inbox:list" else reverse(page, args=[call.pk])
 
-    html = client_of(reader).get(reverse(page, args=[call.pk])).content.decode()
-    listing = client_of(decider).get(reverse("reststroke_inbox:list")).content.decode()
+    html = client_of(reader).get(address).content.decode()
 
     assert "Pa\\u202ey" in html
-    assert "Pa\\u202ey" in listing
     assert RLO not in html
-    assert RLO not in listing

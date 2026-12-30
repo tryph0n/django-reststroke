@@ -8,13 +8,19 @@ from inbox_helpers import arrive, url
 from requesters import make_known
 from tools import client_of, person, reviewed_tool
 
-from reststroke.pages.long_values import is_long, reminder_text, size_text
+from reststroke.pages.long_values import (
+    is_long,
+    reminder_text,
+    short_text,
+    size_text,
+)
 
 pytestmark = pytest.mark.django_db
 
 NBSP = chr(0xA0)
 ANY_TEXT = {"type": "string", "allow_control": True, "allow_format": True}
-HIDDEN_NAME = "na" + chr(0x200B) + "me"
+HIDDEN = chr(0x200B)
+HIDDEN_NAME = "na" + HIDDEN + "me"
 
 
 @pytest.mark.parametrize(
@@ -54,6 +60,32 @@ def test_a_long_value_tells_its_size_and_the_reminder_points_to_it(
     with translation.override("en"):
         assert size_text(text) == size
         assert reminder_text(text) == reminder
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown", "size"),
+    [
+        ("x" * 120, "x" * 120, ""),
+        ("x" * 121, "x" * 100 + "…", "121 characters"),
+        ("x" * 99 + HIDDEN * 22, "x" * 99 + "\\u200b…", "231 characters"),
+        ("one\ntwo", "one two", ""),
+        ("x" * 110 + "\n" * 10 + "y", "x" * 100 + "…", "121 characters"),
+        ("x" * 110 + "\n" * 11 + "y", "x" * 100 + "…", "12 lines"),
+    ],
+    ids=[
+        "120-characters-whole",
+        "121-characters-cut",
+        "cut-before-the-escape-and-counted-after",
+        "line-break-as-a-space",
+        "11-lines-in-characters",
+        "12-lines-in-lines",
+    ],
+)
+def test_a_list_shows_the_start_and_the_size_of_a_value_over_120_characters(
+    raw, shown, size
+):
+    with translation.override("en"):
+        assert short_text(raw) == (shown, size)
 
 
 @pytest.fixture

@@ -1,35 +1,72 @@
 {% extends "reststroke/base.html" %}
-{% load i18n reststroke_text %}
-{% block title %}{% translate "Calls to decide" %}{% endblock %}
+{% load i18n static reststroke_text %}
+{% block title %}{% translate "To decide" %}{% endblock %}
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
-<h1 id="calls-title">{% translate "Calls to decide" %}</h1>
-<p>{% if rows %}{% blocktranslate count counter=rows|length %}{{ counter }} call waits for your decision.{% plural %}{{ counter }} calls wait for your decision.{% endblocktranslate %}{% else %}{% translate "The pending calls that you may decide." %}{% endif %}</p>
+{% if kinds %}
+<div class="reststroke-with-rail">
+<div class="reststroke-rail">
+<h1 id="calls-title">{% translate "To decide" %}</h1>
+<nav aria-label="{% translate "Kind of work" %}">
+  {% for kind in kinds %}<a href="{{ kind.url }}"{% if kind.current %} aria-current="true"{% endif %}>{{ kind.label }} <span>{{ kind.count }}</span></a>
+  {% endfor %}
+</nav>
+</div>
+<div class="reststroke-body">
+{% if first %}
+<p class="reststroke-start"><a class="reststroke-button" href="{{ first_url }}">{% translate "Start with the most urgent" %}</a>{% if first.deadline %} <span class="reststroke-by">{% blocktranslate with time=first.deadline|timeuntil %}It expires in {{ time }}.{% endblocktranslate %}</span>{% endif %}</p>
+{% endif %}
 {% if rows %}
-<div class="reststroke-table-box" role="region" aria-labelledby="calls-title" tabindex="0">
-<table class="reststroke-calls">
-  <caption class="reststroke-sr-only">{% translate "The headers that are links sort the table. A second click reverses the order." %}</caption>
-  <thead>
-    <tr>
-      {% for header in headers %}{% include "reststroke/inbox/_sort_header.html" %}
+{# On a narrow screen the sheet gives another display to the table, and some browsers then drop its roles. #}
+<table class="reststroke-list" role="table" aria-labelledby="calls-title">
+  <thead role="rowgroup">
+    <tr role="row" data-label="{% translate "Sort by" %}">
+      {% for header in headers %}<th scope="col" role="columnheader" class="reststroke-cell-{{ header.key }}"{% if header.sort %} aria-sort="{{ header.sort }}"{% endif %}><a href="{{ header.url }}">{{ header.label }}</a></th>
       {% endfor %}
     </tr>
   </thead>
-  <tbody>
+  <tbody role="rowgroup">
     {% for row in rows %}
-    <tr>
-      <td><a href="{{ row.url }}">{{ row.call.pk }}</a></td>
-      <td>{{ row.tool }}{% if row.sends_data_out %}<p class="reststroke-alert"><strong>{% translate 'Marked "may send data out"' %}</strong></p>{% endif %}{% if row.above_rights %}<p class="reststroke-alert"><strong>{{ row.above_rights }}</strong></p>{% endif %}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
-      <td class="reststroke-compact">{{ row.kind }}</td>
-      <td class="reststroke-compact">{{ row.agent }}</td>
-      <td class="reststroke-compact">{{ row.requester }}<br>{{ row.call.get_requester_proof_display }}</td>
-      <td class="reststroke-compact">{{ row.call.created_at }}</td>
-      <td class="reststroke-compact">{% if row.call.deadline %}{{ row.call.deadline }}<br>{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</td>
+    <tr role="row">
+      <th scope="row" role="rowheader" class="reststroke-cell-action"><a href="{{ row.url }}"><span class="reststroke-sentence">{{ row.action|marked }}</span>{% if row.value %}{% include "reststroke/inbox/_listed_value.html" with value=row.value only %}{% elif not row.described %} <span class="reststroke-by">{% translate "Tool with no description and no main argument" %}</span>{% endif %}</a></th>
+      <td role="cell" class="reststroke-cell-flags">{% if row.flagged %}<ul>{% for mark in row.marks %}<li class="reststroke-mark">{{ mark }}</li>{% endfor %}{% if row.approvals %}<li class="reststroke-waits">{{ row.approvals }}</li>{% endif %}</ul>{% endif %}</td>
+      <td role="cell" class="reststroke-cell-requester">{{ row.requester }} <span class="reststroke-by">{% if row.call.requester_proof == "proven" %}{% blocktranslate with agent=row.agent %}signed in, through {{ agent }}{% endblocktranslate %}{% else %}{% blocktranslate with agent=row.agent %}named by {{ agent }}{% endblocktranslate %}{% endif %}</span></td>
+      <td role="cell" class="reststroke-cell-expires{% if row.soon %} reststroke-soon{% endif %}">{% if row.call.deadline %}{% if row.call.deadline_passed %}{% translate "Deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}in {{ time }}{% endblocktranslate %}{% endif %} <span class="reststroke-by">{{ row.call.deadline }}</span>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+{% else %}
+<p>{% translate "No call of this kind waits for your decision." %} <a href="{{ all_url }}">{% translate "See all the calls" %}</a></p>
+{% endif %}
+</div>
 </div>
 {% else %}
-<p>{% translate "No call waits for your decision." %}</p>
+<div class="reststroke-over">
+<h1>{% translate "All done." %}</h1>
+{% translate "To decide" as to_decide %}
+<p>{% blocktranslate %}No call waits for your decision. The next one will be in the list “{{ to_decide }}”.{% endblocktranslate %} <a href="{% url "reststroke_inbox:notifications" %}">{% translate "Change my messages" %}</a></p>
+{% if decided %}
+<h2 id="today-title">{% translate "Your decisions today" %}</h2>
+<table class="reststroke-list" role="table" aria-labelledby="today-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "Action" %}</th>
+      <th scope="col" role="columnheader">{% translate "Decision" %}</th>
+      <th scope="col" role="columnheader">{% translate "Tool" %}</th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    {% for row in decided %}
+    <tr role="row">
+      <th scope="row" role="rowheader" class="reststroke-cell-action">{% if row.url %}<a href="{{ row.url }}">{% endif %}<span class="reststroke-sentence">{{ row.action|marked }}</span>{% if row.value %}{% include "reststroke/inbox/_listed_value.html" with value=row.value only %}{% endif %}{% if row.url %}</a>{% endif %}</th>
+      <td role="cell" class="reststroke-cell-decision"><b>{{ row.decision }}</b>{% if row.reason %} <span class="reststroke-reason"><b>{{ row.reason|marked }}</b>{% if row.details %} <span>{{ row.details|marked }}</span>{% endif %}</span>{% endif %}</td>
+      <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{% if row.failed %}<b>{{ row.tool }}</b>{% else %}{{ row.tool }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
 {% endif %}
 {% endblock %}

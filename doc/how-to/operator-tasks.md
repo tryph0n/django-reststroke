@@ -108,7 +108,7 @@ After the delete, the rules and the rights of the tool go with it. The forward r
 
 In the admin, these calls show as refused, with the label "The tool of the call was removed".
 
-In the inbox, the list "Calls to decide" does not show them, because it lists only pending calls. The pages "Decided" and "Calls in my name" still list them, for a person who accepted one and for its requester. The tab "Decided" shows only while the person may decide the calls of a tool.
+In the inbox, the list "To decide" does not show them, because it lists only pending calls. The pages "Decided" and "Calls in my name" still list them, for a person who accepted one and for its requester. The tab "Decided" shows only while the person may decide the calls of a tool.
 
 A delete in code writes a record with no person who acted for each rule (`RuleRemoval`) and for each right to decide (`DecisionRightEntry`). A delete in a data migration writes neither of them, because a data migration uses historical models, which have no receivers.
 
