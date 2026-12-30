@@ -88,19 +88,20 @@ def _declared_names(declaration: object) -> list[str]:
 class _ToolForm(ModelForm):
     """The form of a tool: the main argument is a choice among the declared ones.
 
-    The list offers the arguments of the declaration that the tool stores, and
-    the save checks the name against the declaration that the same form sends,
-    so a person can add an argument and choose it in one save, and no save
-    stores a name that its own declaration does not hold. The stored name
-    stays accepted when it is unchanged, so that a new declaration can drop
-    it. The list then keeps it, marked as no longer declared, so that the
-    change is seen and a save of another field does not clear it.
+    The list offers the arguments of the stored declaration, so a person saves
+    a new argument first, then chooses it. The save checks the name against the
+    declaration that the same form sends, so no save stores a new choice that
+    its own declaration does not hold. The stored name stays accepted when it
+    is unchanged, so that a new declaration can drop it. The list then keeps
+    it, marked as no longer declared, so that the change is seen and a save of
+    another field does not clear it.
     """
 
     main_argument = forms.CharField(
         label=Tool._meta.get_field("main_argument").verbose_name,
         help_text=Tool._meta.get_field("main_argument").help_text,
         required=False,
+        strip=False,
         widget=forms.Select,
     )
 
@@ -115,24 +116,29 @@ class _ToolForm(ModelForm):
             choices.append((stored, label))
         self.fields["main_argument"].widget.choices = choices
 
-    def clean_main_argument(self) -> str:
-        """Refuse a name that the declaration of this save does not hold.
+    def clean(self) -> dict[str, Any]:
+        """Refuse a new main argument that the declaration of this save does not hold.
 
         The name that the tool already stores stays accepted. When the
-        declaration failed its own check, the form is invalid already, and the
-        name is checked against the stored declaration.
+        declaration failed its own check, the form is invalid already and
+        there is nothing to check the name against.
         """
-        name = self.cleaned_data["main_argument"]
-        declaration = self.cleaned_data.get("arguments", self.instance.arguments)
+        cleaned = super().clean()
+        name = cleaned.get("main_argument")
         if (
             name
+            and "arguments" in cleaned
             and name != self.instance.main_argument
-            and name not in _declared_names(declaration)
+            and name not in _declared_names(cleaned["arguments"])
         ):
-            raise ValidationError(
-                _("This tool does not declare this argument."), code="invalid_choice"
+            self.add_error(
+                "main_argument",
+                ValidationError(
+                    _("This tool does not declare this argument."),
+                    code="invalid_choice",
+                ),
             )
-        return name
+        return cleaned
 
 
 class _RaiseOnlyToolForm(_ToolForm):

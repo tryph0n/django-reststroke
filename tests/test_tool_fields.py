@@ -69,16 +69,16 @@ def test_a_writer_sets_both_fields_and_the_reviewed_tool_stays_reviewed(client, 
 
 
 @pytest.mark.parametrize(
-    ("declaration", "main"),
+    ("arguments", "main", "message"),
     [
-        (OPEN, "nope"),
-        ({}, "query"),
-        ({"query": {"type": "nonsense"}}, "query"),
+        (json.dumps(OPEN), "nope", True),
+        ("{}", "query", True),
+        ("not json", "query", False),
     ],
     ids=["never-declared", "dropped-by-the-same-save", "declaration-fails-its-check"],
 )
 def test_the_form_refuses_a_main_argument_that_its_declaration_does_not_hold(
-    client, tool, declaration, main
+    client, tool, arguments, main, message
 ):
     client.force_login(staff("writer", right_on=tool))
     url = change_url(tool)
@@ -86,32 +86,30 @@ def test_the_form_refuses_a_main_argument_that_its_declaration_does_not_hold(
     response = post_page(
         client,
         url,
-        tool_form_data(
-            sends_data_out="", arguments=json.dumps(declaration), main_argument=main
-        ),
+        tool_form_data(sends_data_out="", arguments=arguments, main_argument=main),
     )
 
     assert response.status_code == 200
+    assert (
+        "Cet outil ne déclare pas cet argument." in response.content.decode()
+    ) is message
     assert Tool.objects.get().main_argument == ""
     assert Tool.objects.get().arguments == OPEN
 
 
-def test_the_form_accepts_an_argument_that_the_same_save_declares(client):
-    tool = reviewed_tool(server="docs", name="search", sends_data_out=False)
+def test_a_main_argument_with_spaces_is_stored_as_chosen_not_as_its_trimmed_twin(
+    client,
+):
+    declaration = {" q ": {"type": "string"}, "q": {"type": "string"}}
+    tool = reviewed_tool(
+        server="docs", name="search", sends_data_out=False, arguments=declaration
+    )
     client.force_login(staff("writer", right_on=tool))
 
-    response = post_page(
-        client,
-        change_url(tool),
-        tool_form_data(
-            sends_data_out="",
-            arguments=json.dumps({"query": {"type": "string"}}),
-            main_argument="query",
-        ),
-    )
+    response = post_form(client, tool, main_argument=" q ")
 
     assert response.status_code == 302
-    assert Tool.objects.get().main_argument == "query"
+    assert Tool.objects.get().main_argument == " q "
 
 
 def test_a_new_declaration_without_the_main_argument_breaks_no_page_and_the_form_says_so(
@@ -198,6 +196,7 @@ def test_the_decision_page_shows_the_sentence_and_the_main_argument_first(tool, 
     assert "Searches\\u202e the docs." in html
     assert RLO not in html
     assert html.index("main-value") < html.index("first-value")
+    assert html.count("Argument principal") == 1
     assert "Aucune phrase ne dit ce que fait cet outil" not in html
 
 

@@ -223,9 +223,6 @@ class DecisionView:
             was removed.
         tool_what_it_does: The sentence that an administrator wrote for the tool
             of the call, or "" when none is written or the tool was removed.
-        main_argument: The main argument of the tool that its declaration still
-            holds, as the page shows it, or "". The argument rows start with it
-            when the call has it.
         kind_what_to_check: The text "what to check" of the kind of the call
             (``Call.kind``, fixed at arrival), or "" when none is written or the
             call has no kind.
@@ -274,7 +271,6 @@ class DecisionView:
     agent_contact: str
     tool_what_to_check: str
     tool_what_it_does: str
-    main_argument: str
     kind_what_to_check: str
     agent_tools: list[str]
     tool_outside_list: bool
@@ -860,7 +856,6 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         agent_contact=_shown(contact.name) if contact else "",
         tool_what_to_check=_shown(call.tool.what_to_check) if call.tool else "",
         tool_what_it_does=_shown(call.tool.what_it_does) if call.tool else "",
-        main_argument=_shown(main_argument),
         kind_what_to_check=_shown(call.kind.what_to_check) if call.kind else "",
         agent_tools=agent_tools,
         tool_outside_list=tool_outside_list,

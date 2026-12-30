@@ -144,12 +144,12 @@ def test_the_argument_rows_show_one_row_per_key_with_the_whole_value(
     ("arguments", "main", "expected"),
     [
         ({"a": 1, "q": 2}, "q", [("q", True), ("a", False)]),
-        ({"a": 1, "": 2}, "q", [("", False), ("a", False)]),
+        ({"a": 1, "": 2}, "", [("", False), ("a", False)]),
         ({"a": 1, "a\u200b": 2}, "a\u200b", [("a\\u200b", True), ("a", False)]),
     ],
     ids=[
         "main-first",
-        "no-main-in-the-call-and-an-empty-name",
+        "no-main-argument-and-an-empty-name",
         "marks-only-the-raw-name",
     ],
 )
