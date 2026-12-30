@@ -1,0 +1,471 @@
+/* The sheet of the pages of a call and of each page that follows them. The other
+   pages load reststroke.css until they change. A page loads one of the two (ADR-006).
+   Colour says who speaks: ink for the facts, yellow copy for the words that come
+   through the agent, pen blue for what a person does or wrote, red for a mark.
+   The text always says it too. */
+
+@font-face {
+  font-family: "reststroke-hyperlegible-next";
+  src: url("fonts/hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "reststroke-hyperlegible-mono";
+  src: url("fonts/hyperlegible-mono.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* A host that keeps the light theme sets --reststroke-color-scheme to "light".
+   A browser with no light-dark() keeps the light colours of this rule. */
+.reststroke-inbox {
+  --reststroke-color-scheme: light dark;
+  --reststroke-ink: #1a1e23;
+  --reststroke-ink-soft: #545d67;
+  --reststroke-paper: #ffffff;
+  --reststroke-desk: #eceff0;
+  --reststroke-rule: #c3cacf;
+  --reststroke-line: #1a1e23;
+  --reststroke-copy: #fbf3c4;
+  --reststroke-copy-ink: #1a1e23;
+  --reststroke-copy-soft: #4b4a35;
+  --reststroke-pen: #0a4d9c;
+  --reststroke-pen-soft: #e9f1fa;
+  --reststroke-on-pen: #ffffff;
+  --reststroke-mark: #ae1218;
+  color-scheme: light;
+}
+
+@supports (color: light-dark(#fff, #000)) {
+  .reststroke-inbox {
+    --reststroke-ink: light-dark(#1a1e23, #e9ebe8);
+    --reststroke-ink-soft: light-dark(#545d67, #a9b2ba);
+    --reststroke-paper: light-dark(#ffffff, #1a1e23);
+    --reststroke-desk: light-dark(#eceff0, #101317);
+    --reststroke-rule: light-dark(#c3cacf, #434c55);
+    --reststroke-line: light-dark(#1a1e23, #8d979f);
+    --reststroke-copy: light-dark(#fbf3c4, #3d3617);
+    --reststroke-copy-ink: light-dark(#1a1e23, #f6efd0);
+    --reststroke-copy-soft: light-dark(#4b4a35, #d3c994);
+    --reststroke-pen: light-dark(#0a4d9c, #94bdf5);
+    --reststroke-pen-soft: light-dark(#e9f1fa, #20303f);
+    --reststroke-on-pen: light-dark(#ffffff, #101317);
+    --reststroke-mark: light-dark(#ae1218, #ff938b);
+    color-scheme: var(--reststroke-color-scheme);
+  }
+}
+
+/* The admin sets these variables for each of its themes. */
+.reststroke-admin {
+  --reststroke-ink: var(--body-fg);
+  --reststroke-ink-soft: var(--body-quiet-color);
+  --reststroke-paper: var(--body-bg);
+  --reststroke-desk: var(--darkened-bg);
+  --reststroke-rule: var(--hairline-color);
+  --reststroke-line: var(--border-color);
+  --reststroke-copy: var(--darkened-bg);
+  --reststroke-copy-ink: var(--body-fg);
+  --reststroke-copy-soft: var(--body-quiet-color);
+  --reststroke-pen: var(--link-fg);
+  --reststroke-pen-soft: var(--darkened-bg);
+  --reststroke-on-pen: var(--body-bg);
+  --reststroke-mark: var(--error-fg);
+}
+
+.reststroke-inbox,
+.reststroke-admin {
+  --reststroke-sans: "reststroke-hyperlegible-next", system-ui, sans-serif;
+  --reststroke-mono: "reststroke-hyperlegible-mono", ui-monospace, monospace;
+}
+
+.reststroke-inbox,
+.reststroke-admin .reststroke-page {
+  background: var(--reststroke-paper);
+  color: var(--reststroke-ink);
+  font: 0.9375rem/1.4 var(--reststroke-sans);
+}
+
+.reststroke-inbox {
+  --reststroke-gutter: 32px;
+  margin: 0;
+}
+
+.reststroke-inbox main {
+  padding: 0 var(--reststroke-gutter) 48px;
+}
+
+/* In the admin, a rule on an element reaches only the inside of reststroke-page:
+   the titles, links and buttons around it are those of the admin. ":where()" gives
+   the rule the same weight in the two places, below each rule on a class. */
+.reststroke-inbox *,
+.reststroke-admin :where(.reststroke-page) * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.reststroke-inbox :is(h1, h2, h3, p, ul, ol, li, dl, dt, dd, fieldset, form),
+.reststroke-admin :where(.reststroke-page) :is(h1, h2, h3, p, ul, ol, li, dl, dt, dd, fieldset, form) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reststroke-inbox :is(li, dt, dd, label),
+.reststroke-admin :where(.reststroke-page) :is(li, dt, dd, label) {
+  color: inherit;
+  font: inherit;
+}
+
+.reststroke-inbox h1,
+.reststroke-admin :where(.reststroke-page) h1 {
+  color: inherit;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.reststroke-inbox :is(h2, h3),
+.reststroke-admin :where(.reststroke-page) :is(h2, h3) {
+  color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.reststroke-inbox li,
+.reststroke-admin :where(.reststroke-page) li {
+  list-style: none;
+}
+
+.reststroke-inbox p,
+.reststroke-admin :where(.reststroke-page) p {
+  line-height: inherit;
+}
+
+.reststroke-inbox pre,
+.reststroke-admin :where(.reststroke-page) pre {
+  color: inherit;
+}
+
+.reststroke-inbox code,
+.reststroke-admin :where(.reststroke-page) code {
+  color: inherit;
+  font: 0.96em/1.4 var(--reststroke-mono);
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox a,
+.reststroke-admin :where(.reststroke-page) a {
+  color: var(--reststroke-pen);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reststroke-inbox a:hover,
+.reststroke-admin :where(.reststroke-page) a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.reststroke-inbox :focus-visible,
+.reststroke-admin :where(.reststroke-page) :focus-visible {
+  outline: 3px solid var(--reststroke-pen);
+  outline-offset: 2px;
+}
+
+.reststroke-inbox [hidden],
+.reststroke-admin :where(.reststroke-page) [hidden] {
+  display: none !important;
+}
+
+.reststroke-inbox .reststroke-by,
+.reststroke-admin .reststroke-by,
+.reststroke-inbox .reststroke-note,
+.reststroke-admin .reststroke-note {
+  color: var(--reststroke-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.reststroke-inbox .reststroke-skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.reststroke-inbox .reststroke-skip:focus {
+  left: 8px;
+  top: 8px;
+  z-index: 2;
+  padding: 8px;
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 28px;
+  min-height: 48px;
+  padding: 0 var(--reststroke-gutter);
+  border-bottom: 1px solid var(--reststroke-rule);
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-product {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-nav,
+.reststroke-inbox .reststroke-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: stretch;
+  gap: 0 4px;
+}
+
+.reststroke-inbox .reststroke-tabs > li {
+  display: flex;
+}
+
+/* The line of the current tab is a border, because forced colours remove a shadow. */
+.reststroke-inbox .reststroke-tab {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 3px 12px 0;
+  border-bottom: 3px solid transparent;
+  color: var(--reststroke-ink);
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-tab:hover {
+  background: var(--reststroke-desk);
+}
+
+.reststroke-inbox .reststroke-tab[aria-current="page"] {
+  border-bottom-color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin-left: auto;
+  color: var(--reststroke-ink-soft);
+}
+
+.reststroke-inbox .reststroke-account-name {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-banner {
+  padding: 9px var(--reststroke-gutter);
+  border-bottom: 1px solid var(--reststroke-rule);
+  background: var(--reststroke-pen-soft);
+  color: var(--reststroke-pen);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-banner-warning,
+.reststroke-inbox .reststroke-banner-error {
+  color: var(--reststroke-mark);
+}
+
+/* Buttons and fields: always the pen, because a person acts or writes there. */
+.reststroke-inbox button,
+.reststroke-admin :where(.reststroke-page) button,
+.reststroke-inbox .reststroke-button,
+.reststroke-admin .reststroke-button {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  border: 2px solid var(--reststroke-pen);
+  border-radius: 0;
+  background: var(--reststroke-paper);
+  color: var(--reststroke-pen);
+  font: 700 0.9375rem/1.2 var(--reststroke-sans);
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-button,
+.reststroke-admin .reststroke-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+/* The admin underlines the links of its content with a selector on an id. */
+.reststroke-admin .reststroke-button {
+  text-decoration: none !important;
+}
+
+.reststroke-inbox button:is(:hover, :active),
+.reststroke-admin :where(.reststroke-page) button:is(:hover, :active),
+.reststroke-inbox .reststroke-button:hover,
+.reststroke-admin .reststroke-button:hover {
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+}
+
+.reststroke-inbox button:disabled,
+.reststroke-admin :where(.reststroke-page) button:disabled {
+  border: 2px dashed var(--reststroke-ink-soft);
+  background: var(--reststroke-paper);
+  color: var(--reststroke-ink-soft);
+  cursor: not-allowed;
+}
+
+.reststroke-inbox .reststroke-button-quiet {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--reststroke-ink-soft);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reststroke-inbox .reststroke-button-quiet:is(:hover, :active) {
+  background: none;
+  color: var(--reststroke-pen);
+}
+
+.reststroke-inbox :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea),
+.reststroke-admin :where(.reststroke-page) :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--reststroke-pen);
+  border-radius: 0;
+  background: var(--reststroke-paper);
+  color: var(--reststroke-pen);
+  font: 0.9375rem/1.4 var(--reststroke-mono);
+}
+
+.reststroke-inbox :is(input, textarea):disabled,
+.reststroke-admin :where(.reststroke-page) :is(input, textarea):disabled {
+  border-color: var(--reststroke-ink-soft);
+  border-style: dashed;
+  color: var(--reststroke-ink-soft);
+}
+
+.reststroke-inbox :is(input, textarea)[aria-invalid="true"],
+.reststroke-admin :where(.reststroke-page) :is(input, textarea)[aria-invalid="true"] {
+  border-width: 2px;
+}
+
+.reststroke-inbox :is(input[type="radio"], input[type="checkbox"]),
+.reststroke-admin :where(.reststroke-page) :is(input[type="radio"], input[type="checkbox"]) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--reststroke-pen);
+}
+
+.reststroke-inbox legend,
+.reststroke-admin :where(.reststroke-page) legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-field,
+.reststroke-admin .reststroke-field {
+  display: block;
+}
+
+.reststroke-inbox .reststroke-field > :is(input, textarea),
+.reststroke-admin .reststroke-field > :is(input, textarea) {
+  display: block;
+  margin-top: 3px;
+}
+
+.reststroke-inbox .reststroke-tick,
+.reststroke-admin .reststroke-tick {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+}
+
+.reststroke-inbox .reststroke-error,
+.reststroke-admin .reststroke-error {
+  display: block;
+  width: fit-content;
+  padding: 0 9px;
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+  font-weight: 700;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox {
+    --reststroke-gutter: 16px;
+  }
+
+  .reststroke-inbox,
+  .reststroke-admin .reststroke-page {
+    font-size: 1rem;
+  }
+
+  .reststroke-inbox h1,
+  .reststroke-admin :where(.reststroke-page) h1 {
+    font-size: 1.25rem;
+  }
+
+  .reststroke-inbox :is(h2, h3),
+  .reststroke-admin :where(.reststroke-page) :is(h2, h3) {
+    font-size: 1rem;
+  }
+
+  .reststroke-inbox .reststroke-header {
+    gap: 0 8px;
+  }
+
+  .reststroke-inbox .reststroke-tab {
+    padding: 3px 6px 0;
+  }
+
+  .reststroke-inbox button,
+  .reststroke-admin :where(.reststroke-page) button,
+  .reststroke-inbox .reststroke-button,
+  .reststroke-admin .reststroke-button {
+    width: 100%;
+  }
+
+  .reststroke-inbox .reststroke-button-quiet {
+    width: auto;
+  }
+
+  .reststroke-inbox :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea),
+  .reststroke-admin :where(.reststroke-page) :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .reststroke-inbox .reststroke-tick,
+  .reststroke-admin .reststroke-tick {
+    min-height: 44px;
+  }
+}
+
+/* Forced colours keep the borders and drop the backgrounds. */
+@media (forced-colors: active) {
+  .reststroke-inbox .reststroke-tab:not([aria-current="page"]) {
+    border-bottom-color: Canvas;
+  }
+
+  .reststroke-inbox .reststroke-error,
+  .reststroke-admin .reststroke-error {
+    border: 1px solid;
+  }
+}

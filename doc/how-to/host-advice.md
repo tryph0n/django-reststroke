@@ -121,7 +121,9 @@ The inbox and admin pages show text that a model wrote. Django escapes it, and a
 
 Django 5.2 has no CSP support: a host on 5.2 sets its policy outside Django, for example in the web server.
 
-The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce. They use only the style sheet and the one script of reststroke, from your static files.
+The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce. They use only the style sheets, the fonts and the one script of reststroke, from your static files.
+
+The fonts pass a policy with `default-src 'self'`, as the one above. A policy with a stricter `default-src`, such as `'none'`, needs `font-src 'self'`. Without it, the pages show the font of the system.
 
 That script shows a change of an open call ([ADR-008](../adr/008-decision-page-refresh.md)). It needs a policy that allows the scripts and the requests of your own site, as the one above does.
 
@@ -131,6 +133,18 @@ The nonce is for the admin: from Django 6.1, the admin puts it on its own script
 - Start with `SECURE_CSP_REPORT_ONLY`. It blocks nothing, and the browser shows in its console what the policy would block.
 - Open each page of your project and read the console, then move the policy to `SECURE_CSP`. A policy that blocks a page of your project must be found before it blocks a person.
 - A policy that has a nonce in `style-src` blocks each `style=` attribute. A page of your project, or a template that you override, that has one needs a rule in a style sheet instead.
+
+### The dark theme of the inbox pages
+
+An inbox page that loads `reststroke/pages.css` follows the system of the reader: it is dark when the system is dark. No page of reststroke loads this sheet yet. To keep the light theme, set one property in a style sheet of your project, which the block `extra_head` of `reststroke/base.html` adds:
+
+```css
+.reststroke-inbox {
+  --reststroke-color-scheme: light;
+}
+```
+
+The admin pages keep the theme that the reader chose in the admin.
 
 ### The refresh of the open decision pages
 

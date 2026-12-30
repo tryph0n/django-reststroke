@@ -24,7 +24,7 @@ Each setting on the [Settings](settings.md) page is public.
 
 ## Templates and style sheet
 
-A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheet `reststroke/reststroke.css` and its custom properties. Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheet (colours, sizes, layout) are not public.
+A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheets and their custom properties. A page loads one of two sheets: `reststroke/reststroke.css`, or `reststroke/pages.css` for a page with the new design ([ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet)). Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheets (colours, sizes, layout) are not public.
 
 The id of an element (such as the one of the main element) and the `data-reststroke-*` attributes are not on this list: they tie the skip link, the help texts of the forms, the reload button and the script `reststroke/refresh.js` to their elements.
 
@@ -33,6 +33,7 @@ The id of an element (such as the one of the main element) and the `data-reststr
 The pages of the inbox extend `reststroke/base.html`. A host overrides one of these blocks in a template of its own, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) tells.
 
 - `title`: the text of the `<title>` element.
+- `style_sheet`: the link to the style sheet of the page. A page with the new design names `reststroke/pages.css` here.
 - `extra_head`: the elements that a host adds to `<head>`, such as its own style sheet.
 - `header`: the whole header.
 - `nav`: the tabs, inside the header.
@@ -43,20 +44,23 @@ The pages of the inbox extend `reststroke/base.html`. A host overrides one of th
 
 ### Scope
 
-Each rule of the sheet has one of two scopes, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) gives them.
+Each rule of a sheet has one of two scopes, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) gives them.
 
 - `reststroke-inbox`: the class of the `<body>` of the inbox pages. The custom properties are set on it.
 - `reststroke-admin`: the class that the admin pages of reststroke that use its markup add to the `<body>`: the pages of a call, its history and its decision, and the pages of the tool review.
 
 ### Classes
 
-Each class that the sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
+Each class that a sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
 
 - Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumbs`, `reststroke-breadcrumb`.
 - Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-alert`, `reststroke-notice`, `reststroke-message`, `reststroke-field-error`, `reststroke-refresh`.
 - Buttons and tags: `reststroke-button`, `reststroke-button-quiet`, `reststroke-tag`.
 - Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-earlier-calls`, `reststroke-earlier-refusals`, `reststroke-sort` (the link of a header that sorts), `reststroke-sort-arrow`, `reststroke-compact` (a cell that keeps each line whole), `reststroke-sr-only` (a text for a screen reader only).
 - The decision page: `reststroke-decision`, `reststroke-decision-layout`, `reststroke-decision-main`, `reststroke-sections`, `reststroke-panel`, `reststroke-facts`, `reststroke-agent-info`, `reststroke-agent-text`, `reststroke-request`, `reststroke-request-label`, `reststroke-arguments`, `reststroke-compare`, `reststroke-compare-side`, `reststroke-reason`, `reststroke-outcome`, `reststroke-wrap`.
+- Only in `reststroke/pages.css`:
+  - `reststroke-page`: the block that holds the markup of reststroke in an admin page. Around it, the titles, links and buttons are those of the admin.
+  - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`.
 - A class built from a value (one pattern each):
   - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
   - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).
@@ -65,7 +69,7 @@ Each class that the sheet styles, a template sets, the Python code writes or the
 
 ### Custom properties
 
-Set on `reststroke-inbox`.
+Set on `reststroke-inbox`. In `reststroke/reststroke.css`:
 
 - Text and surfaces: `--reststroke-ink`, `--reststroke-muted`, `--reststroke-label`, `--reststroke-page`, `--reststroke-paper`, `--reststroke-field`.
 - Lines: `--reststroke-rule`, `--reststroke-dotted`, `--reststroke-field-rule`.
@@ -74,6 +78,17 @@ Set on `reststroke-inbox`.
 - Hatching: `--reststroke-hatch-dark`, `--reststroke-hatch-light`.
 - Fonts: `--reststroke-sans`, `--reststroke-serif`, `--reststroke-mono`.
 - Widths: `--reststroke-page-width`, `--reststroke-text-width`, `--reststroke-narrow-width`.
+
+In `reststroke/pages.css`, where `reststroke-admin` sets the same colours and fonts, each colour from a variable of the admin:
+
+- Theme: `--reststroke-color-scheme` (only on `reststroke-inbox`). It is `light dark`, so the pages follow the system. `light` keeps the light theme ([Advice to the host](../how-to/host-advice.md#the-dark-theme-of-the-inbox-pages)).
+- Text and surfaces: `--reststroke-ink`, `--reststroke-ink-soft`, `--reststroke-paper`, `--reststroke-desk`.
+- Lines: `--reststroke-rule`, `--reststroke-line`.
+- What comes through the agent: `--reststroke-copy`, `--reststroke-copy-ink`, `--reststroke-copy-soft`.
+- What a person does or writes: `--reststroke-pen`, `--reststroke-pen-soft`, `--reststroke-on-pen`.
+- A mark: `--reststroke-mark`.
+- Fonts: `--reststroke-sans`, `--reststroke-mono`.
+- Space at the sides of the page: `--reststroke-gutter`.
 
 ## Python names
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}reststroke{% endblock %}</title>
-<link rel="stylesheet" href="{% static 'reststroke/reststroke.css' %}">
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/reststroke.css' %}">{% endblock %}
 {% block extra_head %}{% endblock %}
 </head>
 <body class="reststroke-inbox">

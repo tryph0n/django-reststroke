@@ -1,0 +1,11 @@
+{# What each page has: titles, texts, links, buttons and fields. #}
+<h1>Refund a payment</h1>
+<h2>The call</h2>
+<p>A text with a <a href="#fields">link</a> and <code>code</code>. <span class="reststroke-by">A small text</span></p>
+<p><a class="reststroke-button" href="#fields">Next call</a> <button type="button">Show</button> <button type="button" disabled>Off</button></p>
+<form id="fields" action="#fields">
+  <label class="reststroke-field">Reason <textarea name="reason" rows="3" aria-invalid="true" aria-describedby="reason-error">Wrong amount</textarea></label>
+  <p class="reststroke-error" id="reason-error">Give a reason.</p>
+  <label class="reststroke-tick"><input type="checkbox" name="rule"> Do not ask me again</label>
+  <p class="reststroke-note">Another person must turn this rule on.</p>
+</form>

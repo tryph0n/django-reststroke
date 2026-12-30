@@ -222,9 +222,9 @@ The texts that an administrator writes (for example the text "what to check" of 
 
 ### The static files
 
-The pages of the inbox need `django.contrib.staticfiles` in `INSTALLED_APPS`, which `startproject` adds. They load the style sheet `reststroke/reststroke.css` and the script `reststroke/refresh.js` with the `static` tag.
+The pages of the inbox need `django.contrib.staticfiles` in `INSTALLED_APPS`, which `startproject` adds. Each page loads one style sheet, `reststroke/reststroke.css` or `reststroke/pages.css`, and some load the script `reststroke/refresh.js` with the `static` tag.
 
-In production, run `collectstatic`, also after each upgrade of reststroke. The two files work with `ManifestStaticFilesStorage` ([Django, `ManifestStaticFilesStorage`](https://docs.djangoproject.com/en/6.1/ref/contrib/staticfiles/#manifeststaticfilesstorage)): the sheet has no `url()` and no `@import`, and the script has no `import`.
+In production, run `collectstatic`, also after each upgrade of reststroke. The files work with `ManifestStaticFilesStorage` ([Django, `ManifestStaticFilesStorage`](https://docs.djangoproject.com/en/6.1/ref/contrib/staticfiles/#manifeststaticfilesstorage)): `reststroke/pages.css` names its two fonts, which are in the package, no sheet has an `@import`, and the script has no `import`.
 
 ### Expire calls and send reminders every minute
 
