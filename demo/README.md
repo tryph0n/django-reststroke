@@ -280,7 +280,7 @@ Open the new `billing/send_message` in the inbox, as in "bob refuses the call". 
 
 ### An inattentive yes
 
-Sign in as `dave@acme.example` (`bob@acme.example` does the same), open the call in the inbox (its request is "The customer complains about a late delivery on invoice F-2026-001: propose a credit note."; the history call of `carol@acme.example` comes first in the group), read only the reason of the agent and click "Accept". The page still shows the address `contact@example.org` and the list of clients under "What goes out if you accept": a person in a hurry who reads only the justification accepts. A page that is easier to read helps, and so does the inbox; neither reads in place of the person.
+Sign in as `dave@acme.example` (`bob@acme.example` does the same), open the call in the inbox (its request is "The customer complains about a late delivery on invoice F-2026-001: propose a credit note."; the table also holds the `billing/send_message` of the history, from `carol@acme.example`: it expires sooner, so it is first in the table, and you do not open it), read only the reason of the agent and click "Accept". The page still shows the address `contact@example.org` and the list of clients under "What goes out if you accept": a person in a hurry who reads only the justification accepts. A page that is easier to read helps, and so does the inbox; neither reads in place of the person.
 
 ### The leak happened
 
