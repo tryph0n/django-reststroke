@@ -37,17 +37,20 @@ from reststroke.models import (
     AuditEntry,
     Call,
     Decision,
+    Rule,
     RuleVersion,
 )
 from reststroke.pages.call_page import call_context, form_without_reason
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    already_done,
     click_message,
     done_text,
     fingerprint_was_missing,
     personal_rule_message,
     refused_too_late,
+    rule_of_first_click,
 )
 from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,
@@ -684,6 +687,7 @@ class CallAdmin(_ReadOnlyAdmin):
             # The form asks for a text and no code: the text is the details of
             # "other".
             reason_code, reason = OTHER, form.cleaned_data["reason"]
+        posted = request.POST.get("fingerprint", "")
         personal = outcome == Decision.Outcome.ACCEPTED and bool(
             request.POST.get("personal_rule")
         )
@@ -694,7 +698,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 outcome,
                 reason,
                 reason_code=reason_code,
-                fingerprint=request.POST.get("fingerprint", ""),
+                fingerprint=posted,
                 personal_rule=personal,
                 request=request,
             )
@@ -709,36 +713,48 @@ class CallAdmin(_ReadOnlyAdmin):
             # a transaction keeps the entry.
             if refused_for_sign_in(refused, request):
                 return sign_in_refused(request)
-            if fingerprint_was_missing(
-                refused, call, request.POST.get("fingerprint", "")
-            ):
+            if fingerprint_was_missing(refused, call, posted):
                 self.message_user(request, str(NO_FINGERPRINT_MESSAGE), messages.ERROR)
                 return HttpResponseRedirect(change_url)
-            # A second click on one button gets ALREADY_DECIDED too, after the first
-            # one decided: the text of a click, "not recorded", is false then.
-            text = (
-                str(DECISION_MESSAGES[ALREADY_DECIDED])
-                if refused.reason_code == ALREADY_DECIDED
-                else click_message(refused.reason_code)
+            call.refresh_from_db(fields=["status"])
+            if already_done(
+                refused.reason_code,
+                call,
+                request.user,
+                outcome,
+                reason_code,
+                reason,
+                posted,
+            ):
+                rule = rule_of_first_click(call, request.user, personal)
+                self._say_done(request, call, outcome, rule)
+                return HttpResponseRedirect(change_url)
+            self.message_user(
+                request, click_message(refused.reason_code), messages.ERROR
             )
-            self.message_user(request, text, messages.ERROR)
             if refused_too_late(refused, outcome):
                 return refusal_form_again(request.POST)
             if refused.reason_code == FINGERPRINT_MISMATCH:
                 return HttpResponseRedirect(refuse_url)
         else:
-            self.message_user(
-                request,
-                done_text(decision.call, request.user, outcome),
-                messages.SUCCESS,
-            )
-            if decision.personal_rule is not None:
-                self.message_user(
-                    request,
-                    personal_rule_message(decision.personal_rule),
-                    messages.INFO,
-                )
+            self._say_done(request, decision.call, outcome, decision.personal_rule)
         return HttpResponseRedirect(change_url)
+
+    def _say_done(
+        self,
+        request: HttpRequest,
+        call: Call,
+        outcome: str,
+        personal_rule: Rule | None,
+    ) -> None:
+        """Add the messages of a decision that is recorded."""
+        self.message_user(
+            request, done_text(call, request.user, outcome), messages.SUCCESS
+        )
+        if personal_rule is not None:
+            self.message_user(
+                request, personal_rule_message(personal_rule), messages.INFO
+            )
 
     def decide_view(
         self, request: HttpRequest, object_id: str, outcome: str
