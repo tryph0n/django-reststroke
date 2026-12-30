@@ -518,6 +518,10 @@
   white-space: pre-wrap;
 }
 
+.reststroke-inbox .reststroke-effect h1,
+.reststroke-admin .reststroke-effect h1,
+.reststroke-inbox .reststroke-next,
+.reststroke-admin .reststroke-next,
 .reststroke-inbox .reststroke-from,
 .reststroke-admin .reststroke-from,
 .reststroke-inbox .reststroke-by,
