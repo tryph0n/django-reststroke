@@ -97,6 +97,9 @@ key mode
 kind of work
   A name that an administrator writes to sort the calls to decide; it gives no right. A call keeps the kind of its arrival, from the rule text that it cites, else from its tool; see [Kind of work](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work).
 
+main argument
+  The one argument of a tool, chosen among its declared arguments, that an administrator marks as the one that matters most when a person decides a call. The decision page lists it first; see [Say what the tool does](../how-to/add-a-tool.md#say-what-the-tool-does-and-which-argument-matters-most).
+
 "may send data out"
   The mark of a tool whose call can send your data out, on by default. No rule, only a person, lets such a call pass; see [Exfiltration](../explanation/how-it-works.md#exfiltration-mitigation).
 
