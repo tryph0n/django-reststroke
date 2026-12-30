@@ -36,6 +36,13 @@ from reststroke.calls.decisions import (
     decide,
 )
 from reststroke.models import Call, Decision, Rule
+from reststroke.pages.after_decision import (
+    GUARDED,
+    already_done,
+    call_after,
+    done_message,
+    guarded_url,
+)
 from reststroke.pages.call_sort import choice_of, headers_of, sort_rows
 from reststroke.pages.call_steps import call_steps
 from reststroke.pages.decision_messages import (
@@ -44,7 +51,6 @@ from reststroke.pages.decision_messages import (
     NO_FINGERPRINT_MESSAGE,
     NO_REASON_MESSAGE,
     click_message,
-    decision_done_message,
     fingerprint_was_missing,
     personal_rule_message,
     refused_too_late,
@@ -53,6 +59,7 @@ from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,
     RefusalForm,
     above_rights_mark,
+    approvals_missing,
     build_decision_view,
     call_sentence,
     closing_decision,
@@ -90,6 +97,7 @@ from reststroke.rights import (
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.rules.personal import (
     offers_personal_rule,
+    personal_rule_on,
     personal_rules_of,
     remove_personal_rule,
 )
@@ -125,11 +133,12 @@ def decision_page(
     """Show the decision view of a call, and decide it on a POST.
 
     The outcome comes from the URL, never from the form, and only the accept
-    and refuse URLs take a POST. A decision concerns the call of the URL only.
+    and refuse URLs take a POST. A decision concerns the call of the URL only. After
+    it, the page of the next call opens (``call_after()``), or the list.
     It carries the fingerprint of what the page showed and always goes through
     ``decide()``, which checks the right, the status, the fingerprint and the
     deadline again and audits a refusal. The view catches the refusal and
-    redirects to the page, which shows why, so that a request inside a
+    redirects to the page of the same call, which shows why, so that a request inside a
     transaction keeps the audit entry.
 
     A session whose sign-in way is not allowed gets the 403 page of
@@ -143,7 +152,8 @@ def decision_page(
         outcome: ``ACCEPTED`` or ``REFUSED`` on the decision URLs, else None.
 
     Returns:
-        The page, a redirect to it, the 404 response or the 403 page.
+        The page, a redirect to a page of the inbox, the 404 response or the 403
+        page.
     """
     call = Call.objects.select_related("tool", "agent").filter(pk=call_id).first()
     posting = request.method == "POST" and outcome is not None
@@ -278,15 +288,38 @@ def _decide(
         if fingerprint_was_missing(refused, call, posted):
             messages.error(request, str(NO_FINGERPRINT_MESSAGE))
         else:
+            call.refresh_from_db(fields=["status"])
+            if already_done(
+                refused.reason_code, call, request.user, outcome, reason, posted
+            ):
+                # The browser drops the answer to a first click when a second one
+                # comes, so this answer says all that the first one said.
+                rule = (
+                    personal_rule_on(request.user, call.tool)
+                    if personal and call.tool
+                    else None
+                )
+                return _open_next(request, call, outcome, rule)
             messages.error(request, click_message(refused.reason_code))
             if refused_too_late(refused, outcome):
                 # The person gets the new content and the reason that they typed.
                 return _show(request, call, refusal_form_again(request.POST))
     else:
-        messages.success(request, decision_done_message(decision))
-        if decision.personal_rule is not None:
-            messages.info(request, personal_rule_message(decision.personal_rule))
+        return _open_next(request, decision.call, outcome, decision.personal_rule)
     return HttpResponseRedirect(page_url)
+
+
+def _open_next(
+    request: HttpRequest, call: Call, outcome: str, personal_rule: Rule | None
+) -> HttpResponse:
+    """Leave a call that the person decided: say so on the page that comes next."""
+    messages.success(request, done_message(call, request.user, outcome))
+    if personal_rule is not None:
+        messages.info(request, personal_rule_message(personal_rule))
+    following = call_after(call, decidable_calls(request.user))
+    if following is None:
+        return HttpResponseRedirect(reverse("reststroke_inbox:list"))
+    return HttpResponseRedirect(guarded_url(following))
 
 
 def _refuse_without_reason(
@@ -379,12 +412,12 @@ def closing_of(
 
 @dataclass(frozen=True)
 class NextCall:
-    """The oldest other call that the person may decide, for the "Next call" link.
+    """The call that expires after the one of the page (``call_after()``).
 
     Attributes:
         number: The number of the call.
         sentence: What the call does (``call_sentence()``).
-        url: The decision page of the call.
+        url: The decision page of the call, with its guard (``guarded_url()``).
     """
 
     number: int
@@ -404,7 +437,7 @@ def _show(
     steps = call_steps(call, request.user, approvals)
     reader_accepted = pending and call.pk in approved_by(request.user, [call])
     decidable = decidable_calls(request.user)
-    following = next((other for other in decidable if other.pk != call.pk), None)
+    following = call_after(call, decidable)
     return render(
         request,
         "reststroke/inbox/decision.html",
@@ -422,9 +455,7 @@ def _show(
             "pending": pending,
             "steps": steps,
             "reader_accepted": reader_accepted,
-            "approvals_missing": (
-                max(approvals.needed - len(approvals.approvers), 1) if approvals else 1
-            ),
+            "approvals_missing": approvals_missing(approvals),
             "content_changed": fingerprint != call.fingerprint,
             "outcome_succeeded": call.outcome == Call.Outcome.SUCCEEDED,
             "deadline_passed": call.deadline_passed(),
@@ -434,9 +465,10 @@ def _show(
                 else NextCall(
                     number=following.pk,
                     sentence=call_sentence(following),
-                    url=reverse("reststroke_inbox:decision", args=[following.pk]),
+                    url=guarded_url(following),
                 )
             ),
+            "guarded": GUARDED in request.GET,
             "accept_blocked": accept_blocked,
             "offer_personal_rule": pending and offers_personal_rule(request.user, call),
             "fingerprint": fingerprint,

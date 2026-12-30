@@ -1168,6 +1168,31 @@
   color: var(--reststroke-ink-soft);
 }
 
+/* The next call comes by itself, with its buttons where the last ones were, so a second
+   click would decide a call that nobody read. For two seconds the buttons are hidden,
+   which stops the mouse and the keyboard, and only their labels show, drawn as buttons
+   that are off. "!important" is there because many sites turn animations off with
+   "* { animation-duration: .01ms !important }", which would end the guard at once. With
+   no script and with no animation in the browser, the buttons still work. */
+.reststroke-inbox .reststroke-guarded .reststroke-button,
+.reststroke-admin .reststroke-guarded .reststroke-button,
+.reststroke-inbox .reststroke-guarded .reststroke-go,
+.reststroke-admin .reststroke-guarded .reststroke-go {
+  animation: reststroke-hold 2s !important;
+}
+
+.reststroke-inbox .reststroke-guarded :is(.reststroke-button, .reststroke-go) > span,
+.reststroke-admin .reststroke-guarded :is(.reststroke-button, .reststroke-go) > span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  margin: -2px -20px;
+  border: 2px dashed transparent;
+  animation: reststroke-off 2s !important;
+}
+
 .reststroke-inbox summary.reststroke-button,
 .reststroke-admin :where(.reststroke-page) summary.reststroke-button {
   list-style: none;
@@ -1829,5 +1854,23 @@
   to {
     opacity: 0;
     transform: translateX(-60px) rotate(-1.5deg);
+  }
+}
+
+@keyframes reststroke-hold {
+  from,
+  to {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+@keyframes reststroke-off {
+  from,
+  to {
+    visibility: visible;
+    border-color: var(--reststroke-ink-soft);
+    background: var(--reststroke-paper);
+    color: var(--reststroke-ink-soft);
   }
 }

@@ -930,6 +930,20 @@ def approval_state(
     )
 
 
+def approvals_missing(approvals: ApprovalState | None) -> int:
+    """Return how many acceptances a waiting call still needs: at least one.
+
+    A call waits for one more also when its number of approvals was lowered after an
+    acceptance: a lower number closes no call.
+
+    Args:
+        approvals: The approvals of the call (``approval_state()``).
+    """
+    if approvals is None:
+        return 1
+    return max(approvals.needed - len(approvals.approvers), 1)
+
+
 def approval_lines(approvals: ApprovalState) -> list[str]:
     """Return the sentences on the approvals of a call: count, source, then names.
 

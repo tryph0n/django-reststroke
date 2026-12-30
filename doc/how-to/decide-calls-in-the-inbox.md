@@ -21,7 +21,7 @@ The list shows the calls as they were when the page loaded.
 
 ## 2. Read the call
 
-Open a call with its number. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the page links "Next call" while the call waits for you.
+Open a call with its number. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the link "Skip" leaves the call without a decision ([step 6](#6-go-on-with-the-next-call)).
 
 - **Marks** under the tool name, when they apply: "May send data out", "Above the rights of the requester" and "Outside the tool list of the agent" ([The marks of a call](#the-marks-of-a-call)).
 - **The tool**: the sentence that says what the tool does ("Description written by an administrator"), next to the exact name of the tool, or the line "Nobody described what this tool does: an administrator can." It is the sentence of today, also for a call that is already decided.
@@ -111,7 +111,16 @@ Each rule has a button "Remove the rule", for a rule that waits or is in force. 
 
 ## 6. Go on with the next call
 
-Next to the deadline, the link "Next call" opens the oldest other call that you may decide. The line at the top of the page, "Calls to decide", goes back to the list.
+After you accept or refuse a call, the page of the next call opens. A message at its top says "Call 12 accepted." or "Call 12 refused.", and its link "See it again" opens the call that you decided. A decision that was not recorded stays on its call, and the page says why.
+
+- **The next call** is the one that expires just after the call that you leave. A call with no deadline comes last. A call whose deadline has passed, or that you already accepted, does not open by itself.
+- **"Skip"**, next to the deadline, opens the next call and decides nothing.
+- **After the last call**, the list opens. It holds the calls that you skipped and those that expire earlier.
+- **A call that needs more approvals**: the message says "Your acceptance is recorded." and how many approvals are missing.
+
+When a page opens by itself, "Accept" and "Refuse this call" stay off for 2 seconds, with a dashed border: a second click meant for the call before decides nothing. If you press a button twice on the same call, the second click changes nothing and you get the message of the first.
+
+The line at the top of the page, "Calls to decide", goes back to the list.
 
 ## 7. Stop an agent
 
@@ -215,6 +224,8 @@ My rules
 Waits for activation
 Active :: rule
 Remove the rule
+Skip
+See it again
 Next call
 Stop the agent
 Stop the agent %(agent)s
