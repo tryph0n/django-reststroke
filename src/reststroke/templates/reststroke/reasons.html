@@ -14,7 +14,7 @@
 {% endwith %}
 <div class="reststroke-place">
   <div class="reststroke-pick" role="group" aria-labelledby="reststroke-why"{% if refusal_form.non_field_errors %} aria-describedby="reststroke-why_error"{% elif refusal_form.chosen %} aria-describedby="reststroke-choice"{% endif %} data-reststroke-show="refused">
-    {% for button in refusal_form.buttons %}<button type="submit" name="{{ button.name }}" value="{{ button.value }}"{% if button == refusal_form.chosen %} class="reststroke-chosen"{% endif %} data-reststroke-outcome="refused">{% if button.argument is None %}{{ button.text }}{% else %}{% blocktranslate trimmed with name=button.argument|visible|marked %}<code>{{ name }}</code> is wrong{% endblocktranslate %}{% endif %}</button>
+    {% for button in refusal_form.buttons %}<button type="submit" name="{{ button.name }}" value="{{ button.value }}"{% if button == refusal_form.chosen %} class="reststroke-chosen"{% endif %} data-reststroke-outcome="refused"><span>{% if button.argument is None %}{{ button.text }}{% else %}{% blocktranslate trimmed with name=button.argument|visible|marked %}<code>{{ name }}</code> is wrong{% endblocktranslate %}{% endif %}</span></button>
     {% endfor %}</div>
   {% if state_url %}{% include "reststroke/notice.html" with reload_form="reststroke-refuse-form" button_class="reststroke-button" %}{% endif %}
 </div>

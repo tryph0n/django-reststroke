@@ -24,6 +24,11 @@ NO_KIND = "none"
 _IDENTIFIER = re.compile(r"[1-9][0-9]{0,17}")
 
 
+def is_identifier(text: str) -> bool:
+    """Return whether a text of an address or of a form can be the number of a row."""
+    return _IDENTIFIER.fullmatch(text) is not None
+
+
 def kind_of(call: Call) -> str:
     """Return the value that stands for the kind of a call in an address."""
     return NO_KIND if call.kind_id is None else str(call.kind_id)
@@ -46,7 +51,7 @@ def asked_kind(params: Mapping[str, str]) -> str:
     A page that shows calls uses ``chosen_kind()``.
     """
     value = params.get(KIND, "")
-    return value if value == NO_KIND or _IDENTIFIER.fullmatch(value) else ""
+    return value if value == NO_KIND or is_identifier(value) else ""
 
 
 def chosen_kind(params: Mapping[str, str], calls: Sequence[Call]) -> str:

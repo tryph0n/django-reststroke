@@ -2744,6 +2744,99 @@ msgstr "Trier par"
 msgid "Tool with no description and no main argument"
 msgstr "Outil sans phrase ni argument principal"
 
+msgid "No call is ticked: tick the calls to refuse."
+msgstr "Aucun appel n’est coché : cochez les appels à refuser."
+
+#, python-brace-format
+msgid "{n} of 1 call refused."
+msgstr "{n} appel sur 1 refusé."
+
+#, python-brace-format
+msgid "{n} of {total} calls refused."
+msgid_plural "{n} of {total} calls refused."
+msgstr[0] "{n} appel sur {total} refusé."
+msgstr[1] "{n} appels sur {total} refusés."
+msgstr[2] "{n} appels sur {total} refusés."
+
+#, python-brace-format
+msgid "{n} was no longer waiting."
+msgid_plural "{n} were no longer waiting."
+msgstr[0] "{n} n’attendait déjà plus."
+msgstr[1] "{n} n’attendaient déjà plus."
+msgstr[2] "{n} n’attendaient déjà plus."
+
+#, python-brace-format
+msgid "{n} changed while you were reading and still waits: {calls}."
+msgid_plural "{n} changed while you were reading and still wait: {calls}."
+msgstr[0] "{n} a changé pendant votre lecture et attend encore : {calls}."
+msgstr[1] "{n} ont changé pendant votre lecture et attendent encore : {calls}."
+msgstr[2] "{n} ont changé pendant votre lecture et attendent encore : {calls}."
+
+#, python-brace-format
+msgid "{n} was not refused: it does not exist, or you may not decide it."
+msgid_plural ""
+"{n} were not refused: they do not exist, or you may not decide them."
+msgstr[0] ""
+"{n} n’a pas été refusé : il n’existe pas, ou vous ne pouvez pas le décider."
+msgstr[1] ""
+"{n} n’ont pas été refusés : ils n’existent pas, ou vous ne pouvez pas les "
+"décider."
+msgstr[2] ""
+"{n} n’ont pas été refusés : ils n’existent pas, ou vous ne pouvez pas les "
+"décider."
+
+#, python-brace-format
+msgid "Nothing is refused: at most {n} call at a time. Tick fewer calls."
+msgid_plural ""
+"Nothing is refused: at most {n} calls at a time. Tick fewer calls."
+msgstr[0] ""
+"Rien n’est refusé : au plus {n} appel à la fois. Cochez moins d’appels."
+msgstr[1] ""
+"Rien n’est refusé : au plus {n} appels à la fois. Cochez moins d’appels."
+msgstr[2] ""
+"Rien n’est refusé : au plus {n} appels à la fois. Cochez moins d’appels."
+
+#, python-brace-format
+msgid ""
+"{n} ticked call cannot be refused: it waits no more, or you may not decide "
+"it."
+msgid_plural ""
+"{n} ticked calls cannot be refused: they wait no more, or you may not decide "
+"them."
+msgstr[0] ""
+"{n} appel coché ne peut pas être refusé : il n’attend plus, ou vous ne "
+"pouvez pas le décider."
+msgstr[1] ""
+"{n} appels cochés ne peuvent pas être refusés : ils n’attendent plus, ou "
+"vous ne pouvez pas les décider."
+msgstr[2] ""
+"{n} appels cochés ne peuvent pas être refusés : ils n’attendent plus, ou "
+"vous ne pouvez pas les décider."
+
+msgid "One click refuses these calls for good. The agent gets only the reason."
+msgstr "Un clic refuse ces appels pour de bon. L’agent ne reçoit que le motif."
+
+msgid ""
+"Read by the requesters and by the persons who can open these calls, with "
+"your name."
+msgstr ""
+"Lue par les demandeurs et par les personnes qui peuvent ouvrir ces appels, "
+"avec votre nom."
+
+msgid "Refuse several calls"
+msgstr "Refuser plusieurs appels"
+
+#, python-format
+msgid "Refuse this call?"
+msgid_plural "Refuse these %(n)s calls?"
+msgstr[0] "Refuser cet appel ?"
+msgstr[1] "Refuser ces %(n)s appels ?"
+msgstr[2] "Refuser ces %(n)s appels ?"
+
+#, python-format
+msgid "Call %(n)s, arrived %(date)s"
+msgstr "Appel %(n)s, arrivé le %(date)s"
+
 #, python-format
 msgid "signed in, through %(agent)s"
 msgstr "connecté, par %(agent)s"

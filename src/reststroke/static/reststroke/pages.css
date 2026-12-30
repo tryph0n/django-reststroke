@@ -1218,7 +1218,8 @@
 }
 
 /* The next call comes by itself, with its buttons where the last ones were, so a second
-   click would decide a call that nobody read. For two seconds the buttons are hidden,
+   click would decide a call that nobody read. The page that refuses several calls can
+   have a reason where the button of the list was. For two seconds the buttons are hidden,
    which stops the mouse and the keyboard, and only their labels show, drawn as buttons
    that are off. "!important" is there because many sites turn animations off with
    "* { animation-duration: .01ms !important }", which would end the guard at once. With
@@ -1226,7 +1227,8 @@
 .reststroke-inbox .reststroke-guarded > * > .reststroke-button,
 .reststroke-admin .reststroke-guarded > * > .reststroke-button,
 .reststroke-inbox .reststroke-guarded .reststroke-go,
-.reststroke-admin .reststroke-guarded .reststroke-go {
+.reststroke-admin .reststroke-guarded .reststroke-go,
+.reststroke-inbox .reststroke-several .reststroke-pick > button {
   animation: reststroke-hold 2s !important;
 }
 
@@ -1238,6 +1240,14 @@
   align-self: stretch;
   justify-content: center;
   margin: -2px -20px;
+  border: 2px dashed transparent;
+  animation: reststroke-off 2s !important;
+}
+
+.reststroke-inbox .reststroke-several .reststroke-pick > button > span {
+  display: block;
+  margin: -6px -12px;
+  padding: 4px 10px;
   border: 2px dashed transparent;
   animation: reststroke-off 2s !important;
 }
@@ -2373,6 +2383,54 @@
 
   .reststroke-inbox .reststroke-list td .reststroke-by::after {
     content: ")";
+  }
+}
+
+/* Several calls to refuse: the list without its head, then the reasons. */
+.reststroke-inbox .reststroke-several .reststroke-list {
+  width: calc(100% - 52px);
+  margin: 0 26px 10px;
+}
+
+.reststroke-inbox .reststroke-several .reststroke-list tr:last-child > * {
+  border-bottom: 0;
+}
+
+.reststroke-inbox .reststroke-several > section {
+  padding: 12px 26px 14px;
+  border-top: 1px solid var(--reststroke-line);
+}
+
+.reststroke-inbox .reststroke-several .reststroke-reasons {
+  padding-bottom: 12px;
+}
+
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-several .reststroke-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .reststroke-inbox .reststroke-several .reststroke-field > input {
+    flex: 1 1 300px;
+    margin: 0 0 0 8px;
+  }
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-several .reststroke-list {
+    width: auto;
+    margin: 0 16px 6px;
+  }
+
+  .reststroke-inbox .reststroke-several .reststroke-list tr:last-child {
+    border-bottom: 0;
+  }
+
+  .reststroke-inbox .reststroke-several > section {
+    padding: 12px 16px;
   }
 }
 
