@@ -1022,6 +1022,24 @@ msgstr "entrée d’accords d’outil"
 msgid "tool approvals entries"
 msgstr "entrées d’accords d’outil"
 
+msgid "old main argument"
+msgstr "ancien argument principal"
+
+msgid "old argument is a target"
+msgstr "l’ancien argument est un dossier visé"
+
+msgid "new main argument"
+msgstr "nouvel argument principal"
+
+msgid "new argument is a target"
+msgstr "le nouvel argument est un dossier visé"
+
+msgid "tool main argument entry"
+msgstr "entrée d’argument principal d’outil"
+
+msgid "tool main argument entries"
+msgstr "entrées d’argument principal d’outil"
+
 msgid "person who reviewed"
 msgstr "personne qui a relu"
 

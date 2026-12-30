@@ -38,6 +38,7 @@ from reststroke.models.tools import (
     KindOfWork,
     Tool,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -70,6 +71,7 @@ __all__ = [
     "TeamManagerEntry",
     "Tool",
     "ToolApprovalsEntry",
+    "ToolMainArgumentEntry",
     "ToolMarkEntry",
     "ToolReview",
     "WaitingRuleText",

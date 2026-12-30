@@ -23,6 +23,7 @@ from reststroke.models import (
     KindOfWork,
     Tool,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -194,12 +195,14 @@ class ToolAdmin(FreshPageAdmin):
     is checked by ``has_change_permission()``, for the save too. The number
     of approvals is on the same page under the same right; only a
     superuser can lower it (``get_form()``), and each change of it is recorded
-    with its actor in a ``ToolApprovalsEntry``. Only a superuser removes the
-    mark while an "accept" rule is in force on the tool (``get_form()``). No
-    tool is added or deleted here, and each change of the mark is recorded with
-    its actor. No bulk action and no editable column: the form of the change
-    page is the only way to change the mark. A save from a page that is out of
-    date is refused (``FreshPageAdmin``).
+    with its actor in a ``ToolApprovalsEntry``. A change of the main argument
+    that the check uses, or of its mark ``target``, is recorded in a
+    ``ToolMainArgumentEntry``, also when a new declaration causes it. Only a
+    superuser removes the mark while an "accept" rule is in force on the tool
+    (``get_form()``). No tool is added or deleted here, and each change of the
+    mark is recorded with its actor. No bulk action and no editable column: the
+    form of the change page is the only way to change the mark. A save from a
+    page that is out of date is refused (``FreshPageAdmin``).
     """
 
     shown_fields = (
@@ -366,8 +369,29 @@ class ToolAdmin(FreshPageAdmin):
     def save_model(
         self, request: HttpRequest, obj: Tool, form: ModelForm, change: bool
     ) -> None:
-        """Save the tool and record the actor when the mark or the number changes."""
+        """Save the tool and record the actor of each change that the record keeps.
+
+        A change of the mark, of the number of approvals, or of the main
+        argument that the check uses (its name or its mark ``target``, whether
+        by the choice or by the declaration) writes one record in the same
+        transaction as the save. The page locks the row, so the stored tool
+        read here is the one that the save replaces.
+        """
+        before = Tool.objects.get(pk=obj.pk)
         super().save_model(request, obj, form, change)
+        old = (before.main_argument_in_force, before.main_argument_is_target)
+        new = (obj.main_argument_in_force, obj.main_argument_is_target)
+        if old != new:
+            ToolMainArgumentEntry.objects.create(
+                tool=obj,
+                server_name=obj.server,
+                tool_name=obj.name,
+                actor=request.user,
+                old_argument=old[0],
+                old_is_target=old[1],
+                new_argument=new[0],
+                new_is_target=new[1],
+            )
         if "approvals_needed" in form.changed_data:
             ToolApprovalsEntry.objects.create(
                 tool=obj,
@@ -405,6 +429,35 @@ class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
         "tool_name",
         "actor",
         "approvals_needed",
+    )
+    list_filter = ("server_name", "created_at")
+    list_select_related = ("actor",)
+
+
+@admin.register(ToolMainArgumentEntry)
+class ToolMainArgumentEntryAdmin(_ReadOnlyAdmin):
+    """Shows who changed the main argument that the check uses, with filters."""
+
+    shown_fields = (
+        "tool",
+        "server_name",
+        "tool_name",
+        "actor",
+        "old_argument",
+        "new_argument",
+    )
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "server_name",
+        "tool_name",
+        "actor",
+        "old_argument",
+        "old_is_target",
+        "new_argument",
+        "new_is_target",
     )
     list_filter = ("server_name", "created_at")
     list_select_related = ("actor",)
