@@ -4,11 +4,8 @@ It has no counterpart that accepts. The address carries no outcome, and this mod
 only calls ``refuse_calls()``.
 """
 
-from collections.abc import Sequence
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, QueryDict
 from django.shortcuts import render
@@ -22,12 +19,10 @@ from reststroke.models import Call
 from reststroke.pages.call_rows import listed_calls
 from reststroke.pages.call_sort import choice_of
 from reststroke.pages.chosen_kind import asked_kind, inbox_url, is_identifier
-from reststroke.pages.inbox import decidable_calls, inbox_tabs
+from reststroke.pages.inbox import decidable_calls, inbox_tabs, refusable_calls
 from reststroke.pages.reason_form import ReasonForm
 from reststroke.pages.sign_in_bound import sign_in_refused
-from reststroke.rights import decision_refusals
 from reststroke.sign_in_ways import sign_in_allowed
-from reststroke.statuses import CallStatus
 
 CALL_FIELD = "call"
 
@@ -76,7 +71,7 @@ def refuse_calls_page(request: HttpRequest) -> HttpResponse:
     if len(numbers) > MOST_CALLS:
         messages.warning(request, _too_many_message())
         return HttpResponseRedirect(_list_url(request))
-    calls = _refusable_calls(request.user, numbers)
+    calls = refusable_calls(request.user, numbers)
     if form is None:
         fingerprints = {call.pk: call.compute_fingerprint() for call in calls}
     elif calls:
@@ -205,21 +200,6 @@ def _posted_fingerprints(data: QueryDict) -> dict[int, str]:
         number: data.get(f"fingerprint_{number}", "")
         for number in sorted(_numbers(data))
     }
-
-
-def _refusable_calls(user: AbstractUser, numbers: set[int]) -> Sequence[Call]:
-    """Return the calls that wait and that the user may decide, by number.
-
-    A call that the user already accepted and that waits for other approvals is one of
-    them: the user can still refuse it.
-    """
-    calls = list(
-        Call.objects.filter(pk__in=numbers, status=CallStatus.PENDING)
-        .select_related("tool", "agent", "requester")
-        .order_by("pk")
-    )
-    refusals = decision_refusals(user, calls)
-    return [call for call in calls if refusals[call.pk] is None]
 
 
 def _reason_form(data: QueryDict | None = None) -> ReasonForm:
