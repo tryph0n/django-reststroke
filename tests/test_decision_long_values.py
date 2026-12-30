@@ -174,7 +174,9 @@ def test_a_value_and_a_name_show_as_text_with_each_hidden_character_as_its_code(
     page = page_of(decider, arguments)
 
     assert all(fragment in page for fragment in shown)
-    assert not any(fragment in page for fragment in absent)
+    # The value of a button "is wrong" is the exact name sent back, not shown.
+    shown_page = re.sub(r'(<button[^>]*name="wrong") value="[^"]*"', r"\1", page)
+    assert not any(fragment in shown_page for fragment in absent)
 
 
 def test_the_reminder_before_the_decision_keeps_the_request_the_main_value_and_the_sizes(
