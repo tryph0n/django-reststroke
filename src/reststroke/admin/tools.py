@@ -121,15 +121,17 @@ class _ToolForm(ModelForm):
 
         The name that the tool already stores stays accepted. When the
         declaration failed its own check, the form is invalid already and
-        there is nothing to check the name against.
+        there is nothing to check the name against. A form without that field
+        checks the name against the stored declaration.
         """
         cleaned = super().clean()
         name = cleaned.get("main_argument")
+        declaration = cleaned.get("arguments", self.instance.arguments)
         if (
             name
-            and "arguments" in cleaned
+            and "arguments" not in self.errors
             and name != self.instance.main_argument
-            and name not in _declared_names(cleaned["arguments"])
+            and name not in _declared_names(declaration)
         ):
             self.add_error(
                 "main_argument",

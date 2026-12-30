@@ -6,6 +6,7 @@ import pytest
 from admin_pages import post_page
 from arrival_requests import arrived_call
 from declarations import OPEN
+from django.forms import modelform_factory
 from django.urls import reverse
 from requesters import make_known
 from tools import (
@@ -17,6 +18,7 @@ from tools import (
     tool_form_data,
 )
 
+from reststroke.admin.tools import _ToolForm
 from reststroke.models import Tool, ToolMarkEntry
 
 pytestmark = pytest.mark.django_db
@@ -95,6 +97,15 @@ def test_the_form_refuses_a_main_argument_that_its_declaration_does_not_hold(
     ) is message
     assert Tool.objects.get().main_argument == ""
     assert Tool.objects.get().arguments == OPEN
+
+
+def test_a_form_without_the_declaration_checks_the_name_against_the_stored_one(tool):
+    form_class = modelform_factory(Tool, form=_ToolForm, fields=["main_argument"])
+
+    bound = form_class({"main_argument": "not_declared"}, instance=tool)
+
+    assert not bound.is_valid()
+    assert bound.errors.as_data()["main_argument"][0].code == "invalid_choice"
 
 
 def test_a_main_argument_with_spaces_is_stored_as_chosen_not_as_its_trimmed_twin(
