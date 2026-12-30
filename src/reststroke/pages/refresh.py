@@ -7,14 +7,17 @@ script only puts the texts in their place. The reasons are in ADR-008.
 """
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import NamedTuple
 
 from django.contrib.auth.models import AbstractUser
 from django.db.models import prefetch_related_objects
 from django.http import HttpRequest, JsonResponse
+from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import gettext
 
+from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import ALREADY_DECIDED, acceptance_blocker
 from reststroke.models import Call, Decision
 from reststroke.pages.decision_messages import DECISION_MESSAGES
@@ -23,33 +26,50 @@ from reststroke.pages.decision_view import (
     DecisionView,
     approval_lines,
     approval_state,
+    approvals_missing,
     closing_decision,
-    deciders_text,
+    decided_by_text,
     decisions_with_persons,
-    outcome_line,
+    hour_text,
     time_text,
 )
+from reststroke.pages.reasons import page_reason
 from reststroke.rules.in_force import requirements_now
 from reststroke.statuses import OPEN_STATUSES, CallStatus
+from reststroke.utils.codes import DEADLINE_PASSED
+
+_BOTH = (Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED)
+_ONLY_REFUSED = (Decision.Outcome.REFUSED,)
 
 
 class _Changes(NamedTuple):
-    """What an open page learns: what changed, and what it can still do."""
+    """What an open page learns: what changed, and what it can still do.
 
-    lines: list[str]
-    decisions: list[str]
-    content_changed: bool
+    Attributes:
+        decisions: The outcomes that the page can still offer.
+        notice: What changed, one sentence or fact on each line, "" for nothing.
+        label: The status at the top of the page, "" when it does not change.
+        short: The words in place of "You decide", "" when they do not change.
+        content_changed: Whether the call waits with a content that the page does not
+            show.
+    """
+
+    decisions: tuple[str, ...]
+    notice: str = ""
+    label: str = ""
+    short: str = ""
+    content_changed: bool = False
 
 
 def _approvals_text(approvals: ApprovalState | None) -> str:
     """Return the state of the approvals as a page carries it in its state URL."""
     if approvals is None:
-        return ""
+        return "0/1"
     return f"{len(approvals.approvers)}/{approvals.needed}"
 
 
 def state_url(
-    url: str, view: DecisionView, fingerprint: str, *, offers_acceptance: bool
+    url: str, view: DecisionView, fingerprint: str, *, acceptance: str | None
 ) -> str:
     """Return the URL that an open page asks, with what the page shows now.
 
@@ -60,14 +80,16 @@ def state_url(
         url: The state URL of the call, with no query.
         view: The decision view that the page shows.
         fingerprint: The fingerprint that the page sends with a decision.
-        offers_acceptance: Whether the page has a button that accepts the call.
+        acceptance: What the page says of the acceptance: "" when it has a button
+            that accepts the call, the code of ``acceptance_blocker()`` when it says
+            why nobody can press one, None for a page that only refuses.
     """
     shown = {
         "fingerprint": fingerprint,
         "approvals": _approvals_text(view.approvals),
     }
-    if offers_acceptance:
-        shown["accept"] = "1"
+    if acceptance is not None:
+        shown["acceptance"] = acceptance
     return f"{url}?{urlencode(shown)}"
 
 
@@ -87,70 +109,162 @@ def refresh_answer(request: HttpRequest, call: Call) -> JsonResponse:
         call: The call, as stored now.
 
     Returns:
-        JSON with ``status`` and ``label`` (the status of the call and its text; for
-        a call that waits with a new content, the text says so, so that the status
-        at the top of the page tells the change), ``notice`` (what changed since the
-        page loaded, one sentence or fact on each line, "" for nothing),
+        JSON with ``status`` (the status of the call), the texts ``label``,
+        ``short`` and ``notice`` (see ``_Changes``: "" leaves what the page shows),
         ``decisions`` (the outcomes that the page can still offer),
-        ``content_changed`` (True when the page can offer the new content, the
-        button "Show the call as it is now") and ``final`` (True when the status of
-        the call cannot change any more, so that the page stops asking).
+        ``content_changed`` (True when the page can offer the new content),
+        ``closed`` (True when the call does not wait any more) and ``final`` (True
+        when the status of the call cannot change any more, so that the page stops
+        asking).
     """
-    changes = _changes(call, request.user, request.GET)
-    label = call.get_status_display()
-    if changes.content_changed:
-        label = gettext("%(status)s · content changed") % {"status": label}
+    closed = call.status != CallStatus.PENDING
+    changes = (
+        _closing(call, request.user)
+        if closed
+        else _changes_while_waiting(call, request.user, request.GET)
+    )
     return JsonResponse(
         {
             "status": call.status,
-            "label": label,
-            "notice": "\n".join(changes.lines),
-            "decisions": changes.decisions,
-            "content_changed": changes.content_changed,
+            **changes._asdict(),
+            "closed": closed,
             "final": call.status not in OPEN_STATUSES,
         }
     )
 
 
-def _changes(call: Call, reader: AbstractUser, shown: Mapping[str, str]) -> _Changes:
-    """Return what changed since the page loaded, and the decisions still possible.
+def _changes_while_waiting(
+    call: Call, reader: AbstractUser, shown: Mapping[str, str]
+) -> _Changes:
+    """Return what changed since the page loaded, for a call that still waits.
 
     ``shown`` holds what the page showed (``state_url()``).
     """
-    if call.status != CallStatus.PENDING:
-        return _Changes(_closing_lines(call, reader), [], content_changed=False)
     fingerprint = call.compute_fingerprint()
     if shown.get("fingerprint") != fingerprint:
-        changed = gettext(
-            "The content of this call changed after this page loaded. "
-            "Read it again before you decide."
+        return _Changes(
+            (),
+            gettext(
+                "The content of this call changed while you were reading. Read it "
+                "again before you decide: your text is kept."
+            ),
+            label=gettext("Content changed"),
+            short=gettext("Content changed."),
+            content_changed=True,
         )
-        return _Changes([changed], [], content_changed=True)
-    lines = []
-    decisions: list[str] = [Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED]
     blocker = acceptance_blocker(call, reader, fingerprint)
-    if blocker is not None:
-        decisions = [Decision.Outcome.REFUSED]
-        if "accept" in shown:
-            lines.append(str(DECISION_MESSAGES[blocker]))
+    decisions = _BOTH if blocker is None else _ONLY_REFUSED
+    # What the page already says, or never says, is not told.
+    told = None if shown.get("acceptance", blocker) == blocker else blocker
+    if told == DEADLINE_PASSED:
+        return _Changes(
+            decisions,
+            gettext(
+                "The deadline passed: the call will not go out. You can still refuse "
+                "it with a reason."
+            ),
+            label=_with_time(
+                call.deadline,
+                gettext("Deadline passed at %(time)s"),
+                gettext("Deadline passed on %(date)s"),
+            ),
+            short=gettext("Deadline passed."),
+        )
     approvals = approval_state(call, reader, requirements_now(call))
-    if approvals is not None and shown.get("approvals") != _approvals_text(approvals):
+    changed = _approval_changes(approvals, shown.get("approvals", ""))
+    if told is None:
+        return _Changes(decisions, "\n".join(changed))
+    # The reader accepted the call in another window.
+    lines = [str(DECISION_MESSAGES[told])]
+    if approvals is not None and changed:
         lines += approval_lines(approvals)
-    return _Changes(lines, decisions, content_changed=False)
+    return _Changes(decisions, "\n".join(lines))
 
 
-def _closing_lines(call: Call, reader: AbstractUser) -> list[str]:
-    """Return the lines of a call that waits no more: its status, then who and when."""
+def _approval_changes(approvals: ApprovalState | None, shown: str) -> list[str]:
+    """Return the lines on the approvals, [] when the page shows them as they are.
+
+    Args:
+        approvals: The approvals of the call now.
+        shown: The text of the approvals that the page showed (``_approvals_text()``).
+    """
+    if approvals is None or shown == _approvals_text(approvals):
+        return []
+    # A decision is never removed, so another number of persons is one more approval.
+    if approvals.approvers and shown.split("/")[0] != str(len(approvals.approvers)):
+        return [
+            gettext(
+                "While you were reading, %(who)s gave their approval. %(n)s missing."
+            )
+            % {"who": approvals.approvers[-1], "n": approvals_missing(approvals)}
+        ]
+    return approval_lines(approvals)
+
+
+def _closing(call: Call, reader: AbstractUser) -> _Changes:
+    """Return what an open page learns of a call that waits no more."""
+    if call.status == CallStatus.EXPIRED:
+        return _Changes(
+            (),
+            gettext("While you were reading, this call expired. It will not go out."),
+            label=str(call.get_status_display()),
+            short=gettext("Expired."),
+        )
+    label, notice = _decided(call, reader)
+    return _Changes((), notice, label=label, short=gettext("Already decided."))
+
+
+def _decided(call: Call, reader: AbstractUser) -> tuple[str, str]:
+    """Return the status at the top and the notice of a call that somebody decided."""
     # An accepted call is not final, so its page asks this every 2 s: one read of
     # the decisions, whatever the number of approvers.
     prefetch_related_objects([call], decisions_with_persons())
-    status = gettext("Decision: %(status)s.") % {"status": call.get_status_display()}
-    lines = [f"{DECISION_MESSAGES[ALREADY_DECIDED]} {status}"]
-    outcome = outcome_line(call)
-    if outcome:
-        lines.append(outcome)
     closing = closing_decision(call)
     if closing is not None:
-        by = deciders_text(call, reader)
-        lines.append(f"{by} · {time_text(closing.decided_at)}")
-    return lines
+        who = {"who": decided_by_text(closing, reader)}
+        if closing.outcome == Decision.Outcome.REFUSED:
+            return _refused_label(closing.decided_at), gettext(
+                "While you were reading, %(who)s refused this call. Your text is not "
+                "sent."
+            ) % who
+        label = _with_time(
+            closing.decided_at,
+            gettext("Accepted at %(time)s"),
+            gettext("Accepted on %(date)s"),
+        )
+        return label, gettext(
+            "While you were reading, %(who)s accepted this call. Your text is not sent."
+        ) % who
+    refusal = refusals_of([call]).get(call.pk)
+    if refusal is None:
+        # The audit entry that said when and why is gone.
+        return str(call.get_status_display()), str(DECISION_MESSAGES[ALREADY_DECIDED])
+    code, moment = refusal
+    reason = page_reason(None, code, call.content_emptied_at is not None)
+    return _refused_label(moment), gettext(
+        "While you were reading, reststroke refused this call: %(reason)s. Your text "
+        "is not sent."
+    ) % {"reason": reason[:1].lower() + reason[1:]}
+
+
+def _refused_label(moment: datetime) -> str:
+    return _with_time(
+        moment, gettext("Refused at %(time)s"), gettext("Refused on %(date)s")
+    )
+
+
+def _with_time(moment: datetime, today: str, another_day: str) -> str:
+    """Return the text of the day with its time in it.
+
+    Args:
+        moment: The time to tell.
+        today: The text when it is today, with ``%(time)s``.
+        another_day: The text for any other day, with ``%(date)s``: a page can stay
+            open after midnight.
+    """
+    now = timezone.now()
+    return (
+        today % {"time": hour_text(moment, now)}
+        if timezone.localdate(moment) == timezone.localdate(now)
+        else another_day % {"date": time_text(moment)}
+    )

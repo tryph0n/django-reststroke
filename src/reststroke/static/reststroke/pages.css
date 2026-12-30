@@ -189,6 +189,24 @@
   font-weight: 400;
 }
 
+/* For a screen reader only. Never "display: none", which would take it away from it. */
+.reststroke-inbox .reststroke-sr-only,
+.reststroke-admin .reststroke-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The scrollbar is always there, so a notice that makes the page longer than the
+   window does not make it narrower: narrower text can wrap and move the buttons. */
+.reststroke-inbox:has(.reststroke-refresh),
+.reststroke-admin:has(.reststroke-refresh) {
+  overflow-y: scroll;
+}
+
 .reststroke-inbox .reststroke-skip {
   position: absolute;
   left: -9999px;
@@ -302,6 +320,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   text-decoration: none;
 }
 
@@ -612,6 +631,11 @@
 .reststroke-inbox .reststroke-deadline .reststroke-status:not(:last-child),
 .reststroke-admin .reststroke-deadline .reststroke-status:not(:last-child) {
   margin-right: 18px;
+}
+
+.reststroke-inbox .reststroke-deadline .reststroke-status:has(+ [hidden]),
+.reststroke-admin .reststroke-deadline .reststroke-status:has(+ [hidden]) {
+  margin-right: 0;
 }
 
 .reststroke-inbox .reststroke-next,
@@ -1136,6 +1160,29 @@
   gap: 0 10px;
 }
 
+/* "Refuse" when it is off is a real button, in the place of the one that opens the
+   reasons: nobody can turn off a "summary". That one keeps its room, so that open reasons
+   do not move. */
+.reststroke-inbox .reststroke-two > .reststroke-button,
+.reststroke-admin .reststroke-two > .reststroke-button,
+.reststroke-inbox .reststroke-two > .reststroke-why,
+.reststroke-admin .reststroke-two > .reststroke-why {
+  grid-area: 1 / 1;
+}
+
+.reststroke-inbox .reststroke-two > .reststroke-why > summary[hidden],
+.reststroke-admin .reststroke-two > .reststroke-why > summary[hidden] {
+  display: flex !important;
+  visibility: hidden !important;
+}
+
+.reststroke-inbox .reststroke-two > .reststroke-why > summary[hidden] > span,
+.reststroke-admin .reststroke-two > .reststroke-why > summary[hidden] > span {
+  visibility: hidden !important;
+}
+
+.reststroke-inbox .reststroke-two > .reststroke-button,
+.reststroke-admin .reststroke-two > .reststroke-button,
 .reststroke-inbox .reststroke-two > * > .reststroke-button,
 .reststroke-admin .reststroke-two > * > .reststroke-button,
 .reststroke-inbox .reststroke-two .reststroke-go,
@@ -1162,6 +1209,8 @@
   color: var(--reststroke-pen);
 }
 
+.reststroke-inbox .reststroke-two > .reststroke-button:disabled,
+.reststroke-admin .reststroke-two > .reststroke-button:disabled,
 .reststroke-inbox .reststroke-two .reststroke-go:disabled,
 .reststroke-admin .reststroke-two .reststroke-go:disabled {
   background: var(--reststroke-paper);
@@ -1174,8 +1223,8 @@
    that are off. "!important" is there because many sites turn animations off with
    "* { animation-duration: .01ms !important }", which would end the guard at once. With
    no script and with no animation in the browser, the buttons still work. */
-.reststroke-inbox .reststroke-guarded .reststroke-button,
-.reststroke-admin .reststroke-guarded .reststroke-button,
+.reststroke-inbox .reststroke-guarded > * > .reststroke-button,
+.reststroke-admin .reststroke-guarded > * > .reststroke-button,
 .reststroke-inbox .reststroke-guarded .reststroke-go,
 .reststroke-admin .reststroke-guarded .reststroke-go {
   animation: reststroke-hold 2s !important;
@@ -1253,6 +1302,22 @@
   cursor: pointer;
 }
 
+/* The same words when the refusal is off, in the same place. */
+.reststroke-inbox .reststroke-button-quiet:has(+ .reststroke-why),
+.reststroke-admin .reststroke-button-quiet:has(+ .reststroke-why) {
+  display: block;
+  min-height: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--reststroke-ink-soft);
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
 .reststroke-inbox .reststroke-always,
 .reststroke-admin .reststroke-always {
   margin-top: 10px;
@@ -1268,6 +1333,26 @@
   padding: 9px 12px;
   border: 1.5px solid var(--reststroke-line);
   font-weight: 600;
+}
+
+.reststroke-inbox .reststroke-notice,
+.reststroke-admin .reststroke-notice {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* With the reasons open, the notice shows inside them, near the field that the person
+   reads, and not here. */
+.reststroke-inbox .reststroke-why[open] ~ .reststroke-changed,
+.reststroke-admin .reststroke-why[open] ~ .reststroke-changed,
+.reststroke-inbox .reststroke-two:has(> .reststroke-why[open]) ~ .reststroke-changed,
+.reststroke-admin .reststroke-two:has(> .reststroke-why[open]) ~ .reststroke-changed {
+  display: none;
+}
+
+.reststroke-inbox .reststroke-reasons .reststroke-changed,
+.reststroke-admin .reststroke-reasons .reststroke-changed {
+  margin-top: 0;
 }
 
 /* Under the sheet: what one opens only when needed. */
@@ -1507,7 +1592,23 @@
 
   .reststroke-inbox .reststroke-deadline,
   .reststroke-admin .reststroke-deadline {
+    position: relative;
     flex-basis: 100%;
+  }
+
+  /* The deadline can take two lines here. It keeps them under the status that takes its
+     place, so that no button moves. */
+  .reststroke-inbox .reststroke-deadline > [data-reststroke-hide][hidden],
+  .reststroke-admin .reststroke-deadline > [data-reststroke-hide][hidden] {
+    display: inline !important;
+    visibility: hidden;
+  }
+
+  .reststroke-inbox .reststroke-deadline .reststroke-status:has(+ [hidden]),
+  .reststroke-admin .reststroke-deadline .reststroke-status:has(+ [hidden]) {
+    position: absolute;
+    top: 0;
+    left: 0;
   }
 
   .reststroke-inbox .reststroke-up,

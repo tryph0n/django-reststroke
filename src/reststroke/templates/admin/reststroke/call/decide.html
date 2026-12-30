@@ -17,7 +17,7 @@
 
 {% block content %}
 <p>{% blocktranslate with agent=call.agent.name|visible requester=call.requester.get_username|visible proof=call.get_requester_proof_display time=call.created_at %}Agent {{ agent }} · requester {{ requester }} ({{ proof }}) · arrived on {{ time }}{% endblocktranslate %}</p>
-<p><span class="reststroke-tag" data-reststroke-status="{{ call.status }}">{{ call.get_status_display }}</span></p>
+<p><span class="reststroke-tag" data-reststroke-status="{{ call.status }}" data-reststroke-text="label">{{ call.get_status_display }}</span></p>
 {% include "reststroke/decision_view.html" with scroll_boxes=True %}
 <form method="post"{% if refusal_form %} id="reststroke-refuse-form"{% endif %}>
   {% csrf_token %}
@@ -40,5 +40,6 @@
   {% include "reststroke/accept_help.html" with help_class="help" %}
   {% endif %}
 </form>
-{% include "reststroke/refresh.html" with page_url=change_url button_class="button" reload_form=refusal_form|yesno:"reststroke-refuse-form," %}
+{% include "reststroke/notice.html" with page_url=change_url button_class="button" reload_form=refusal_form|yesno:"reststroke-refuse-form," %}
+{% include "reststroke/refresh.html" %}
 {% endblock %}

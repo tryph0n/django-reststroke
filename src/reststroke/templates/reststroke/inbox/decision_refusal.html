@@ -6,5 +6,6 @@
   <p class="reststroke-note" id="{{ refusal_form.reason.auto_id }}_helptext">{{ refusal_form.reason.help_text }}</p>
   {% if refusal_form.reason.errors %}<p class="reststroke-error" id="{{ refusal_form.reason.auto_id }}_error">{{ refusal_form.reason.errors.0 }}</p>{% endif %}
   {{ refusal_form.reason }}
-  <button type="submit" data-reststroke-outcome="refused">{% translate "Refuse this call" %}</button>
+  <button type="submit" data-reststroke-outcome="refused" data-reststroke-show="refused">{% translate "Refuse this call" %}</button>
+  {% include "reststroke/notice.html" with reload_form="reststroke-refuse-form" button_class="reststroke-button" %}
 </form>

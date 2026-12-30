@@ -9,23 +9,33 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import time_format
+from django.utils.timezone import localtime
 from inbox_calls import accepted_by
 from inbox_helpers import arrive, url
 from requesters import make_known
 from rules import rule_in_force
 from tools import allow_decisions, client_of, search_tool, staff
 
+from reststroke.agent_entries import stop_agent
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
-from reststroke.models import Call, Decision, Rule
+from reststroke.models import AuditEntry, Call, Decision, Rule
 from reststroke.statuses import CallStatus
+from reststroke.utils.codes import AGENT_DISABLED
 
 pytestmark = pytest.mark.django_db
 
+NOON = datetime(2026, 3, 10, 12, tzinfo=UTC)
 BOTH = ["accepted", "refused"]
-CLOSED = "This call does not wait for a decision any more."
-PASSED = "The deadline of this call has passed: it cannot be accepted, only refused."
+READING = "While you were reading,"
+NOT_SENT = "Your text is not sent."
+DECIDED = "Already decided."
+PASSED = (
+    "The deadline passed: the call will not go out. You can still refuse it with a "
+    "reason."
+)
 
 
 @pytest.fixture(autouse=True)
@@ -93,12 +103,18 @@ def nothing(call, reader, other):
 
 def refused_by_the_other(call, reader, other):
     refused_by(call, other)
-    Decision.objects.update(decided_at=datetime(2026, 3, 10, 12, tzinfo=UTC))
+    Decision.objects.update(decided_at=NOON)
 
 
 def accepted_by_the_other(call, reader, other):
     accepted_by(call, other)
-    Decision.objects.update(decided_at=datetime(2026, 3, 10, 12, tzinfo=UTC))
+    Decision.objects.update(decided_at=NOON)
+
+
+def accepted_then_changed(call, reader, other):
+    accepted_by(call, other)
+    change_arguments(call)
+    assert forward_call(call.pk)[0].status == CallStatus.PENDING
 
 
 def accepted_and_forwarded_with_a_failure(call, reader, other):
@@ -135,60 +151,74 @@ def activate_a_rule_that_needs_two(call, reader, other):
 
 
 @pytest.mark.parametrize(
-    ("change", "status", "label", "notice", "decisions", "final"),
+    ("change", "status", "label", "short", "notice", "decisions", "final"),
     [
-        (nothing, "pending", "Pending", "", BOTH, False),
+        (nothing, "pending", "", "", "", BOTH, False),
         (
             refused_by_the_other,
             "refused",
-            "Refused",
-            f"{CLOSED} Decision: Refused.\nother · March 10, 2026, 1 p.m.",
+            "Refused on March 10, 2026, 1 p.m.",
+            DECIDED,
+            f"{READING} other refused this call. {NOT_SENT}",
             [],
             True,
         ),
         (
             accepted_by_the_other,
             "accepted",
-            "Accepted",
-            f"{CLOSED} Decision: Accepted.\nother · March 10, 2026, 1 p.m.",
+            "Accepted on March 10, 2026, 1 p.m.",
+            DECIDED,
+            f"{READING} other accepted this call. {NOT_SENT}",
             [],
             False,
         ),
         (
             accepted_and_forwarded_with_a_failure,
             "forwarded",
-            "Forwarded",
-            (
-                f"{CLOSED} Decision: Forwarded.\nResult of the tool: Failed.\n"
-                "other · March 10, 2026, 1 p.m."
-            ),
+            "Accepted on March 10, 2026, 1 p.m.",
+            DECIDED,
+            f"{READING} other accepted this call. {NOT_SENT}",
             [],
             True,
         ),
-        (expire, "expired", "Expired", f"{CLOSED} Decision: Expired.", [], True),
         (
-            change_the_content,
-            "pending",
-            "Pending · content changed",
-            (
-                "The content of this call changed after this page loaded. "
-                "Read it again before you decide."
-            ),
+            expire,
+            "expired",
+            "Expired",
+            "Expired.",
+            f"{READING} this call expired. It will not go out.",
             [],
-            False,
+            True,
+        ),
+        *(
+            (
+                change,
+                "pending",
+                "Content changed",
+                "Content changed.",
+                (
+                    "The content of this call changed while you were reading. Read it "
+                    "again before you decide: your text is kept."
+                ),
+                [],
+                False,
+            )
+            for change in (change_the_content, accepted_then_changed)
         ),
         (
             approve_one_of_two,
             "pending",
-            "Pending",
-            "Approvals: 1 of 2\nNumber set by: the tool\nAccepted by: other",
+            "",
+            "",
+            f"{READING} other gave their approval. 1 missing.",
             BOTH,
             False,
         ),
         (
             approve_in_another_tab,
             "pending",
-            "Pending",
+            "",
+            "",
             (
                 "You already accepted this call: it waits for the acceptance of other "
                 "persons.\nApprovals: 1 of 2\nNumber set by: the tool\n"
@@ -200,7 +230,8 @@ def activate_a_rule_that_needs_two(call, reader, other):
         (
             activate_a_rule_that_needs_two,
             "pending",
-            "Pending",
+            "",
+            "",
             "Approvals: 0 of 2\nNumber set by: rule 77, version 1",
             BOTH,
             False,
@@ -208,7 +239,7 @@ def activate_a_rule_that_needs_two(call, reader, other):
     ],
 )
 def test_an_open_page_learns_what_changed_and_what_it_can_still_decide(
-    call, reader, other, change, status, label, notice, decisions, final
+    call, reader, other, change, status, label, short, notice, decisions, final
 ):
     client = client_of(reader)
     state_url = state_url_on(client, url("decision", call))
@@ -217,14 +248,32 @@ def test_an_open_page_learns_what_changed_and_what_it_can_still_decide(
     assert client.get(state_url).json() == {
         "status": status,
         "label": label,
+        "short": short,
         "notice": notice,
         "decisions": decisions,
-        "content_changed": change is change_the_content,
+        "content_changed": short == "Content changed.",
+        "closed": status != "pending",
         "final": final,
     }
 
 
-def test_a_deadline_that_passes_closes_the_acceptance_and_is_told_once(
+def test_a_refusal_by_reststroke_says_why_and_the_status_of_today_has_no_date(
+    call, reader, other
+):
+    stop_agent(call.agent, other)
+    refused_at = AuditEntry.objects.get(
+        call=call, reason_code=AGENT_DISABLED
+    ).created_at
+
+    state = client_of(reader).get(url("state", call)).json()
+
+    assert state["label"] == f"Refused at {time_format(localtime(refused_at))}"
+    assert state["notice"] == (
+        f"{READING} reststroke refused this call: the agent is disabled. {NOT_SENT}"
+    )
+
+
+def test_a_deadline_that_passes_leaves_the_refusal_and_is_told_once(
     call, reader, monkeypatch
 ):
     client = client_of(reader)
@@ -235,9 +284,31 @@ def test_a_deadline_that_passes_closes_the_acceptance_and_is_told_once(
 
     before, later = (client.get(u).json() for u in (opened_before, opened_after))
 
-    assert before["notice"] == PASSED
-    assert later["notice"] == ""
+    assert (before["notice"], before["short"]) == (PASSED, "Deadline passed.")
+    assert before["label"].startswith("Deadline passed at ")
+    assert (later["notice"], later["short"], later["label"]) == ("", "", "")
     assert before["decisions"] == later["decisions"] == ["refused"]
+    refusal = {"fingerprint": call.compute_fingerprint(), "reason": "Too late"}
+    client.post(url("refuse", call), refusal)
+    assert Decision.objects.get().reason == "Too late"
+
+
+def test_the_page_of_a_person_who_accepted_is_told_that_the_deadline_passed(
+    call, reader, monkeypatch
+):
+    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+    call.refresh_from_db()
+    accepted_by(call, reader)
+    client = client_of(reader)
+    state_url = state_url_on(client, url("decision", call))
+    before = client.get(state_url).json()
+    after = call.deadline + timedelta(seconds=1)
+    monkeypatch.setattr(timezone, "now", lambda: after)
+
+    state = client.get(state_url).json()
+
+    assert (before["notice"], before["decisions"]) == ("", ["refused"])
+    assert (state["notice"], state["decisions"]) == (PASSED, ["refused"])
 
 
 def test_a_page_that_shows_the_approvals_is_told_nothing_until_they_change(
@@ -298,11 +369,11 @@ def test_the_state_of_an_accepted_call_makes_no_query_per_approver(
     client.get(url("state", call))
 
     with CaptureQueriesContext(connection) as one:
-        assert "other · " in client.get(url("state", call)).json()["notice"]
+        assert "other accepted" in client.get(url("state", call)).json()["notice"]
     with CaptureQueriesContext(connection) as three:
         notice = client.get(url("state", by_three)).json()["notice"]
 
-    assert "first, second, third · " in notice
+    assert "third accepted" in notice
     assert len(three) == len(one)
 
 

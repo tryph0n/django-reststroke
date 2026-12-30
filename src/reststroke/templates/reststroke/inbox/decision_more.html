@@ -1,7 +1,7 @@
 {% load i18n reststroke_text %}
 <div class="reststroke-more">
   {% if pending %}
-  <details class="reststroke-fold"><summary>{% translate "How to check?" %}</summary>
+  <details class="reststroke-fold" data-reststroke-hide="closed"><summary>{% translate "How to check?" %}</summary>
     {% if not own_call %}
     <p class="reststroke-tip">{% blocktranslate with who=call.requester.get_username|visible %}Ask {{ who }} if this is what must go out.{% endblocktranslate %}</p>
     {% endif %}

@@ -126,8 +126,8 @@ def test_the_accept_page_keeps_its_link_to_the_call(call, reader):
 
     content = client_of(reader).get(accept).content.decode()
 
-    assert "data-reststroke-reload" not in content
-    assert f'<a href="{change_url}">Show the call as it is now</a>' in content
+    assert SHOW_NEW_CONTENT not in content
+    assert f'href="{change_url}">See the call as it is now</a>' in content
 
 
 def test_a_person_without_the_right_gets_not_found_and_no_audit_entry(call, reader):

@@ -49,13 +49,13 @@ To refuse, press "Refuse", write a reason in the field "Reason (sent back to the
 
 ### When the call changes while you read it
 
-When the notice under the buttons says that the content changed, press "Show the call as it is now", read the new content, then decide. The button decides nothing.
+When the notice near the buttons says that the content changed, press "See the call as it is now", read the new content, then decide. The button decides nothing.
 
 The page then comes back with the new content and the reason that you typed. A content that differs from the one at the arrival is a case of [When you cannot accept](#when-you-cannot-accept), so the page offers only the refusal.
 
 A refusal that you send just after the content changed gets the same page, with the message that the call changed. If your session ended, the reason is lost at the sign-in.
 
-When another person decides the call, or it expires, a notice under the buttons says so: "This call does not wait for a decision any more." A decision that is no longer possible turns grey, and the reason that you typed stays. The rest is in [Advice to the host](host-advice.md#the-refresh-of-the-open-decision-pages).
+When another person decides the call, or it expires, the notice says so: "While you were reading, ines refused this call. Your text is not sent." "Accept" and "Refuse" turn off, and the reason that you typed stays on the page. When only the deadline passes, "Accept" turns off, and you can still refuse the call with a reason. The rest is in [Advice to the host](host-advice.md#the-refresh-of-the-open-decision-pages).
 
 ### When you cannot accept
 
@@ -193,8 +193,10 @@ Final.
 Reason (sent back to the agent with the refusal)
 Refuse
 Refuse this call
-Show the call as it is now
-This call does not wait for a decision any more.
+See the call as it is now
+Already decided.
+Content changed.
+Deadline passed.
 You accepted
 Change your mind and refuse
 The call is here
@@ -210,10 +212,8 @@ Accepted, never went out
 Refused, nothing went out
 Expired, nothing went out
 Pending :: call status
-%(status)s · content changed
 Accepted :: call status
 Refused :: call status
-Result of the tool: %(outcome)s.
 Succeeded :: call outcome
 Failed :: call outcome
 Not reported yet

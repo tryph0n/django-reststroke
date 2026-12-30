@@ -26,7 +26,7 @@ Each setting on the [Settings](settings.md) page is public.
 
 A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheets and their custom properties. A page loads one of two sheets: `reststroke/reststroke.css`, or `reststroke/pages.css` for a page with the new design ([ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet)). Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheets (colours, sizes, layout) are not public.
 
-The id of an element (such as the one of the main element) and the `data-reststroke-*` attributes are not on this list: they tie the skip link, the help texts of the forms, the reload button and the script `reststroke/refresh.js` to their elements.
+The id of an element (such as the one of the main element) and the `data-reststroke-*` attributes are not on this list: they tie the skip link, the help texts of the forms, the notice of a change and the script `reststroke/refresh.js` to their elements.
 
 ### Blocks of `reststroke/base.html`
 

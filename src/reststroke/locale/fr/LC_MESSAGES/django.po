@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 16:52+0000\n"
+"POT-Creation-Date: 2026-12-30 17:37+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1443,10 +1443,6 @@ msgid "%(outcome)s (the call may have run or not)"
 msgstr "%(outcome)s (l’appel a pu s’exécuter ou non)"
 
 #, python-format
-msgid "Result of the tool: %(outcome)s."
-msgstr "Résultat de l’outil : %(outcome)s."
-
-#, python-format
 msgid "rule %(rule)s"
 msgstr "règle %(rule)s"
 
@@ -1735,20 +1731,87 @@ msgstr "Le demandeur ne peut pas voir le dossier visé"
 msgid "Not allowed, see the audit"
 msgstr "Non permis, voir l’audit"
 
-#, python-format
-msgid "%(status)s · content changed"
-msgstr "%(status)s · contenu modifié"
+msgid ""
+"The content of this call changed while you were reading. Read it again "
+"before you decide: your text is kept."
+msgstr ""
+"Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
+"décider : votre texte est gardé."
+
+msgid "Content changed"
+msgstr "Contenu changé"
+
+msgid "Content changed."
+msgstr "Contenu changé."
 
 msgid ""
-"The content of this call changed after this page loaded. Read it again "
-"before you decide."
+"The deadline passed: the call will not go out. You can still refuse it with "
+"a reason."
 msgstr ""
-"Le contenu de cet appel a changé depuis l’affichage de la page. Relisez-le "
-"avant de décider."
+"La date limite est passée : l’appel ne partira pas. Vous pouvez encore le "
+"refuser avec un motif."
 
 #, python-format
-msgid "Decision: %(status)s."
-msgstr "Décision : %(status)s."
+msgid "Deadline passed at %(time)s"
+msgstr "Date limite passée à %(time)s"
+
+#, python-format
+msgid "Deadline passed on %(date)s"
+msgstr "Date limite passée le %(date)s"
+
+msgid "Deadline passed."
+msgstr "Date limite passée."
+
+#, python-format
+msgid "While you were reading, %(who)s gave their approval. %(n)s missing."
+msgstr "Pendant votre lecture, %(who)s a donné son accord. Il en manque %(n)s."
+
+msgid "While you were reading, this call expired. It will not go out."
+msgstr "Pendant votre lecture, cet appel a expiré. Il ne partira pas."
+
+msgid "Expired."
+msgstr "Expiré."
+
+msgid "Already decided."
+msgstr "Déjà décidé."
+
+#, python-format
+msgid ""
+"While you were reading, %(who)s refused this call. Your text is not sent."
+msgstr ""
+"Pendant votre lecture, %(who)s a refusé cet appel. Votre texte n’est pas "
+"envoyé."
+
+#, python-format
+msgid "Accepted at %(time)s"
+msgstr "Accepté à %(time)s"
+
+#, python-format
+msgid "Accepted on %(date)s"
+msgstr "Accepté le %(date)s"
+
+#, python-format
+msgid ""
+"While you were reading, %(who)s accepted this call. Your text is not sent."
+msgstr ""
+"Pendant votre lecture, %(who)s a accepté cet appel. Votre texte n’est pas "
+"envoyé."
+
+#, python-format
+msgid ""
+"While you were reading, reststroke refused this call: %(reason)s. Your text "
+"is not sent."
+msgstr ""
+"Pendant votre lecture, reststroke a refusé cet appel : %(reason)s. Votre "
+"texte n’est pas envoyé."
+
+#, python-format
+msgid "Refused at %(time)s"
+msgstr "Refusé à %(time)s"
+
+#, python-format
+msgid "Refused on %(date)s"
+msgstr "Refusé le %(date)s"
 
 msgid "First day"
 msgstr "Premier jour"
@@ -2718,8 +2781,8 @@ msgstr "refusés"
 msgid "No person of your teams decided a call in this period."
 msgstr "Aucune personne de vos équipes n’a décidé d’appel sur cette période."
 
-msgid "Show the call as it is now"
-msgstr "Afficher l’appel dans son état actuel"
+msgid "See the call as it is now"
+msgstr "Voir l’appel tel qu’il est maintenant"
 
 msgid "This sign-in way does not open these pages"
 msgstr "Ce mode de connexion n’ouvre pas ces pages"

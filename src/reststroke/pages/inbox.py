@@ -348,12 +348,6 @@ def _refuse_without_reason(
     return _show(request, call, refusal_form_again(request.POST))
 
 
-def _accept_blocked(call: Call, user: AbstractUser, fingerprint: str) -> str:
-    """Return why a pending call cannot be accepted, or "" when it can."""
-    code = acceptance_blocker(call, user, fingerprint)
-    return "" if code is None else str(DECISION_MESSAGES[code])
-
-
 @dataclass(frozen=True)
 class Closing:
     """What a row of a list says about how its call was closed.
@@ -430,7 +424,7 @@ def _show(
 ) -> HttpResponse:
     pending = call.status == CallStatus.PENDING
     fingerprint = call.compute_fingerprint()
-    accept_blocked = _accept_blocked(call, request.user, fingerprint)
+    blocker = acceptance_blocker(call, request.user, fingerprint) or ""
     decision_view = build_decision_view(call, request.user)
     approvals = decision_view.approvals
     prefetch_related_objects([call], decisions_with_persons(), "audit_entries")
@@ -469,7 +463,7 @@ def _show(
                 )
             ),
             "guarded": GUARDED in request.GET,
-            "accept_blocked": accept_blocked,
+            "accept_blocked": DECISION_MESSAGES.get(blocker, ""),
             "offer_personal_rule": pending and offers_personal_rule(request.user, call),
             "fingerprint": fingerprint,
             "refusal_form": form or RefusalForm(),
@@ -479,7 +473,7 @@ def _show(
                 reverse("reststroke_inbox:state", args=[call.pk]),
                 decision_view,
                 fingerprint,
-                offers_acceptance=not accept_blocked,
+                acceptance=blocker,
             ),
             "page_url": reverse("reststroke_inbox:decision", args=[call.pk]),
             "list_url": reverse("reststroke_inbox:list"),

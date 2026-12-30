@@ -811,7 +811,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 reverse("admin:reststroke_call_state", args=[call.pk]),
                 decision_view,
                 fingerprint,
-                offers_acceptance=accepting,
+                acceptance="" if accepting else None,
             ),
             "fingerprint": fingerprint,
             "refusal_form": None if accepting else refusal_form_again(request.POST),

@@ -25,8 +25,8 @@ The page must show the change by itself, within about 2 s, because a person wait
 
 - The page of a call that waits loads one script, `reststroke/refresh.js`, from the static files of the package. It has no dependency and no build step.
 - Every 2 s, the script asks the state URL of the call: `calls/<number>/state/` in the {term}`inbox`, `<number>/state/` in the admin.
-- The answer is JSON: the status and its label, the flag `content_changed`, the notice of what changed, the decisions still possible, and the flag `final`.
-- The server holds every rule and every text, in `reststroke.pages.refresh`. The script only puts the text in its place and disables buttons.
+- The answer is JSON: the `status`; three texts, `label` for the top of the page, `short` for the place of the decision and `notice` for what changed; the `decisions` still possible; and the flags `content_changed`, `closed` and `final`. An empty text leaves what the page shows.
+- The server holds every rule and every text, in `reststroke.pages.refresh`. The script only puts the texts in their places, turns buttons off, and shows or hides elements. Each element of the page names what it follows, so the script knows no page.
 - The same persons as for the page can read the state, with a GET that only reads the database.
 
 Why:
@@ -48,19 +48,31 @@ Why:
 
 ### Nothing moves a decision button
 
-- The notice comes after the buttons. It pushes down only the links under it.
-- The status shows in the line of the deadline only after a change. On a narrow screen this can wrap that line, but the decisions that it could move are disabled at that moment. The page always shows its scrollbar.
-- A decision that is no longer possible is disabled in its place. The button is not removed.
+- The notice comes under the buttons. When the refusal is open, it comes inside the refusal, near the field that the person reads: under the button that sends the refusal, or in its place when nobody can refuse any more.
+- The status takes the place of the deadline at the top. On a narrow screen, the deadline keeps its room. The page always shows its scrollbar.
+- "Accept" and "Refuse" are turned off in their place. In the inbox, "Refuse" opens the refusal: it is a `summary` element, which HTML cannot turn off. A disabled button of the same size takes its place, and an open refusal stays open with its text.
+- After the {term}`deadline`, only "Accept" is turned off: a person can still refuse the call with a reason.
+- The script does not move the focus.
 
 Why:
 
 - A button that moves under the pointer makes the person press another one ([web.dev, Cumulative Layout Shift](https://web.dev/articles/cls)).
+- A notice under a long refusal is out of the window for a person who types in the field.
+
+### One announcement for a screen reader
+
+- One element with `role="status"` is in the page from the start, empty, for a screen reader only. The script writes the notice there too. It is never hidden from the screen reader, and it is outside the refusal.
+- The notices that show are not live regions.
+
+Why:
+
+- A live region must be in the page before its text changes ([WCAG technique ARIA22](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22)). Two live regions with one text say it two times.
 
 ### What the page tells, and what it never takes
 
-- The state URL carries what the page showed: the {term}`fingerprint`, the approvals, and whether it had a button that accepts. The answer tells only what changed since then.
+- The state URL carries what the page showed: the {term}`fingerprint`, the approvals, and what it said of the acceptance. The answer tells only what changed since then.
 - The answer never holds a new fingerprint. When the content of the call changed, the page loses its two decisions and asks the person to read the call again.
-- The page that refuses offers the new content as a button of its refusal form, so the typed reason comes back with it. The button decides nothing.
+- A page with a refusal form offers the new content as a button of that form, so the typed reason comes back with it. The button decides nothing.
 
 Why:
 
@@ -94,7 +106,7 @@ htmx is worth a new look when several pages must swap parts of their content: th
 - An open and visible page sends one request every 2 s, which a host that limits the rate of requests [must let pass](../how-to/host-advice.md#the-refresh-of-the-open-decision-pages).
 - A page can still be out of date and send a decision. `decide()` refuses it when the call is decided, changed or past its {term}`deadline`: the refresh is not a guard.
 - The remaining time, the tabs and the next call stay as they were when the page loaded.
-- On a small window (for example 1280x720), [the notice](../how-to/decide-calls-in-the-inbox.md#when-the-call-changes-while-you-read-it) can be out of view. The status at the top still tells each new status and a new content.
+- A person who reads far above the buttons sees [the notice](../how-to/decide-calls-in-the-inbox.md#when-the-call-changes-while-you-read-it) only when they come to it. A screen reader says it at once, and the top of the page shows a new status, a new content and a passed deadline.
 - If the number of approvals that a call needs goes up after its {term}`arrival`, then comes back down to one, the notice says nothing of it. The page then does not tell that the next acceptance closes the call.
 - The notice tells no new source of the same number of approvals. In both cases, the decision stays correct.
 - The test suite runs no browser. A person who changes the script or the layout of the decision page checks them in a browser.
@@ -103,8 +115,8 @@ htmx is worth a new look when several pages must swap parts of their content: th
 ## Evidence
 
 :::{dropdown} The code, the tests, the runs and the sources
-- Code: `src/reststroke/static/reststroke/refresh.js`, `src/reststroke/templates/reststroke/refresh.html`, `src/reststroke/pages/refresh.py` (`state_url()`, `refresh_answer()`), `decision_state()` in `src/reststroke/pages/inbox.py` and `CallAdmin.state_view()` in `src/reststroke/admin/calls.py`.
+- Code: `src/reststroke/static/reststroke/refresh.js`, `refresh.html` and `notice.html` in `src/reststroke/templates/reststroke/`, `src/reststroke/pages/refresh.py` (`state_url()`, `refresh_answer()`), `decision_state()` in `src/reststroke/pages/inbox.py` and `CallAdmin.state_view()` in `src/reststroke/admin/calls.py`.
 - Tests: `tests/test_decision_refresh.py` and `tests/test_decision_typed_reason.py` (the state URL, its answer and the typed reason), `tests/test_admin_sign_in_bound.py` (the state URL of the admin), and `tests/test_inbox_base.py`: `test_no_template_holds_what_a_strict_csp_blocks` allows the one script element, in `reststroke/refresh.html`, and fails on any other, and `test_the_script_writes_no_markup_no_style_and_runs_no_code_from_a_string` reads the script.
 - Runs: the script and the layout were checked with a browser, under the policy of the demo.
-- Sources: [web.dev, Cumulative Layout Shift](https://web.dev/articles/cls); [htmx, documentation](https://htmx.org/docs/).
+- Sources: [web.dev, Cumulative Layout Shift](https://web.dev/articles/cls); [WCAG 2.2, technique ARIA22](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22); [htmx, documentation](https://htmx.org/docs/).
 :::
