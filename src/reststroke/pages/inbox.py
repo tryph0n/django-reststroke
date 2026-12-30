@@ -44,6 +44,7 @@ from reststroke.pages.after_decision import (
 from reststroke.pages.call_page import call_context
 from reststroke.pages.call_rows import listed_calls
 from reststroke.pages.call_sort import choice_of, headers_of, most_urgent, sort_rows
+from reststroke.pages.call_steps import call_again_advice
 from reststroke.pages.chosen_kind import (
     KIND,
     asked_kind,
@@ -690,6 +691,8 @@ class NamedCall:
             status of the call; "" for any other call.
         reason: For a refused call, its reason as a page shows it (``Closing``);
             "" for any other call.
+        advice: How to have a call that a person refused made again
+            (``call_again_advice()``); empty for any other call.
         message: The message of the requester, in its visible form, with its
             line breaks; "" when there is none.
         contact: The name of the contact group of the agent, in its visible
@@ -702,6 +705,7 @@ class NamedCall:
     status: str
     decided_by: str
     reason: str
+    advice: tuple[str, ...]
     message: str
     contact: str
     waits: bool
@@ -746,6 +750,7 @@ def named_list(request: HttpRequest) -> HttpResponse:
                 status=status_text(call),
                 decided_by=closing.by if closing else "",
                 reason=(closing.reason or "") if closing else "",
+                advice=call_again_advice(call, closing_decision(call), request.user),
                 message="\n".join(show_lines(call.requester_message)),
                 contact=(
                     show_hidden(call.agent.contact.name) if call.agent.contact else ""

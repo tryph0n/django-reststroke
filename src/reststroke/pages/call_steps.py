@@ -15,6 +15,7 @@ from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ARGUMENTS_TOO_DEEP, refusal_entry, refusals_of
+from reststroke.calls.decisions import WRONG_VALUE
 from reststroke.models import Call, Decision
 from reststroke.pages.decision_view import (
     ApprovalState,
@@ -155,6 +156,43 @@ def tool_text(call: Call) -> str:
     return gettext("Nothing went out")
 
 
+def call_again_advice(
+    call: Call, closing: Decision | None, reader: AbstractUser
+) -> tuple[str, ...]:
+    """Return how to have a refused call made again, or nothing.
+
+    Nobody can take back a refusal, so the agent makes a new call. The advice is
+    only for a refusal by a person: a rule, or a check of reststroke, would refuse
+    the new call too. An emptied call holds nothing that the agent could send again.
+
+    Args:
+        call: The call.
+        closing: What ``closing_decision()`` gives for the call.
+        reader: The person who reads the page. The requester speaks to the agent,
+            any other person goes through the requester.
+    """
+    if (
+        call.status != CallStatus.REFUSED
+        or call.content_emptied_at is not None
+        or closing is None
+        or closing.decided_by_id is None
+    ):
+        return ()
+    if call.requester_id != reader.pk:
+        return (
+            gettext(
+                "Refused by mistake? Ask %(who)s to have the agent make the call again."
+            )
+            % {"who": show_hidden(call.requester.get_username())},
+        )
+    advice = (gettext("Refused by mistake? Ask the agent to make the call again."),)
+    if closing.reason_code == WRONG_VALUE:
+        advice += (
+            gettext("Tell the agent which value to correct: it does not know it."),
+        )
+    return advice
+
+
 def _steps(
     line: str,
     decision: Step,
@@ -243,16 +281,6 @@ def _refused_by_decision(
 ) -> CallSteps:
     emptied = call.content_emptied_at is not None
     by_person = closing.decided_by_id is not None
-    advice = ()
-    if by_person and not emptied:
-        advice = (
-            gettext("Refused by mistake? Ask the agent to make the call again.")
-            if call.requester_id == reader.pk
-            else gettext(
-                "Refused by mistake? Ask %(who)s to have the agent make the call again."
-            )
-            % {"who": show_hidden(call.requester.get_username())},
-        )
     return _steps(
         gettext("Refused, nothing went out"),
         Step(
@@ -263,7 +291,7 @@ def _refused_by_decision(
             lines=_decided_by(call, closing, reader),
             reason=person_reason(closing, emptied) if by_person else "",
             agent_got=_agent_got(closing, emptied) if by_person else "",
-            advice=advice,
+            advice=call_again_advice(call, closing, reader),
         ),
         _nothing_went_out(),
         _no_result(NEVER),

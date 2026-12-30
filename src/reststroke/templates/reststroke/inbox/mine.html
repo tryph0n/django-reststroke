@@ -27,7 +27,7 @@
       <td>{{ row.call.agent.name|visible }}{% if row.contact %}<br>{% blocktranslate with group=row.contact %}contact group {{ group }}{% endblocktranslate %}{% endif %}</td>
       <td>{{ row.status }}{% if row.waits and row.call.deadline %}<br>{% if row.call.deadline_passed %}{% translate "deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}{% endif %}</td>
       <td>{% if row.decided_by %}{{ row.decided_by }}{% else %}—{% endif %}</td>
-      <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}</td>
+      <td>{% if row.reason %}{{ row.reason|linebreaksbr }}{% else %}—{% endif %}{% for line in row.advice %}<p>{{ line }}</p>{% endfor %}</td>
       <td>{{ row.call.created_at }}</td>
     </tr>
     {% endfor %}

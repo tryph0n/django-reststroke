@@ -280,6 +280,10 @@
   text-transform: uppercase;
 }
 
+.reststroke-inbox td > p:not(.reststroke-request) {
+  margin: 8px 0 0;
+}
+
 .reststroke-inbox .reststroke-breadcrumb {
   display: flex;
   flex-wrap: wrap;

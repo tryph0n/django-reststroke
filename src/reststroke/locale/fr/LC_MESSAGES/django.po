@@ -1155,6 +1155,9 @@ msgstr "L’agent a pu lire ce texte."
 msgid "Refused by mistake? Ask the agent to make the call again."
 msgstr "Refusé par erreur ? Demandez à l’agent de refaire l’appel."
 
+msgid "Tell the agent which value to correct: it does not know it."
+msgstr "Dites à l’agent quelle valeur corriger : il ne la connaît pas."
+
 #, python-format
 msgid "Refused by mistake? Ask %(who)s to have the agent make the call again."
 msgstr ""

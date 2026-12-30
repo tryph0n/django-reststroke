@@ -25,6 +25,7 @@ from reststroke.calls.arrivals import DAILY_LIMIT_REACHED
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
+from reststroke.content_emptying import empty_content
 from reststroke.models import Agent, Call, CallRight, Decision, Rule
 from reststroke.pages.reasons import reason_label
 from reststroke.rights import DECLARATION_CHANGED
@@ -185,6 +186,39 @@ def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
         cell.startswith("Other<br>no\\u202eway\\u000aAccepted") for cell in cells
     )
     assert cells.count("—") == 2
+
+
+def accepted_by_a_person(known, tool, decider):
+    call = arrive()
+    accepted_by(call, decider)
+    return call
+
+
+def refused_by_a_person_then_emptied(known, tool, decider):
+    call = refused_by_a_person(known, tool, decider)
+    empty_content(0, now=timezone.now() + timedelta(days=2))
+    return call
+
+
+@pytest.mark.parametrize(
+    ("build", "shown"),
+    [
+        (refused_by_a_person, True),
+        (refused_by_a_person_then_emptied, False),
+        (refused_by_a_rule, False),
+        (refused_at_arrival, False),
+        (accepted_by_a_person, False),
+    ],
+    ids=lambda case: getattr(case, "__name__", None),
+)
+def test_only_the_refusal_by_a_person_says_how_to_have_the_call_made_again(
+    known, tool, decider, settings, build, shown
+):
+    build(known, tool, decider)
+
+    page = named_response(known, settings).content.decode()
+
+    assert ("Refused by mistake? Ask the agent" in page) is shown
 
 
 def test_the_rows_hold_no_link_to_the_decision_page(known, decider):

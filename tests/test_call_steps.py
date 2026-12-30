@@ -398,11 +398,25 @@ def test_a_refusal_by_a_person_says_what_the_agent_got_of_its_reason(
     assert (step.reason, step.agent_got) == (reason, agent_got)
 
 
-def test_the_requester_of_a_refused_call_is_told_to_ask_the_agent(known, tool, decider):
+@pytest.mark.parametrize(
+    ("code", "which_value"),
+    [
+        ("other", ()),
+        (
+            "wrong_value",
+            ("Tell the agent which value to correct: it does not know it.",),
+        ),
+    ],
+)
+def test_the_requester_of_a_refused_call_is_told_to_ask_the_agent(
+    known, tool, decider, code, which_value
+):
     call = refused_by_another_person(known, tool, decider)
+    Decision.objects.update(reason_code=code)
 
     assert steps_of(call, known).decision.advice == (
         "Refused by mistake? Ask the agent to make the call again.",
+        *which_value,
     )
 
 
