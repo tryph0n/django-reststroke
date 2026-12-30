@@ -94,6 +94,13 @@ class SortChoice:
     column: SortColumn
     descending: bool
 
+    @property
+    def query(self) -> dict[str, str]:
+        """The query that asks for this choice, empty for the default one."""
+        if self.descending:
+            return {"sort": self.column.key, "order": "desc"}
+        return {} if self.column.key == DEFAULT_KEY else {"sort": self.column.key}
+
 
 def choice_of(params: Mapping[str, str]) -> SortChoice:
     """Read the sort from the query of the address; an unknown value gives the default.
@@ -142,7 +149,7 @@ class SortHeader:
     sort: str
 
 
-def headers_of(choice: SortChoice) -> list[SortHeader]:
+def headers_of(choice: SortChoice, kept: Mapping[str, str]) -> list[SortHeader]:
     """Return the headers of the table, one for each sortable column.
 
     A click on the sorted column asks the other direction; a click on another
@@ -150,6 +157,7 @@ def headers_of(choice: SortChoice) -> list[SortHeader]:
 
     Args:
         choice: The column and the direction now.
+        kept: The rest of the query, which each header keeps (the kind of work).
     """
     headers = []
     for column in COLUMNS:
@@ -163,7 +171,7 @@ def headers_of(choice: SortChoice) -> list[SortHeader]:
             SortHeader(
                 key=column.key,
                 label=str(column.label),
-                url="?" + urlencode(query),
+                url="?" + urlencode({**query, **kept}),
                 sort=direction if sorted_now else "",
             )
         )

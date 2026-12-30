@@ -3,7 +3,6 @@
 from collections.abc import Iterable
 
 from django.contrib.auth.models import AbstractUser
-from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext, ngettext
@@ -15,6 +14,7 @@ from reststroke.calls.decisions import (
 )
 from reststroke.models import Call, Decision
 from reststroke.pages.call_sort import expiry_order, most_urgent
+from reststroke.pages.chosen_kind import inbox_url
 from reststroke.pages.decision_view import (
     approval_state,
     approvals_missing,
@@ -37,15 +37,21 @@ def call_after(call: Call, decidable: Iterable[Call]) -> Call | None:
 
     Args:
         call: The call that the person decided, reads or skips.
-        decidable: The calls that the person may decide (``decidable_calls()``).
+        decidable: The calls that the person may decide (``decidable_calls()``), of
+            the kind that they chose (``of_kind()``).
     """
     here = expiry_order(call)
     return most_urgent(other for other in decidable if expiry_order(other) > here)
 
 
-def guarded_url(call: Call) -> str:
-    """Return the address of the decision page of a call that opens by itself."""
-    return f"{reverse('reststroke_inbox:decision', args=[call.pk])}?{GUARDED}=1"
+def guarded_url(call: Call, kind: str) -> str:
+    """Return the address of the decision page of a call that opens by itself.
+
+    Args:
+        call: The call.
+        kind: The kind that the person chose (``chosen_kind()``).
+    """
+    return inbox_url("decision", call, kind=kind, **{GUARDED: 1})
 
 
 def already_done(
@@ -88,7 +94,7 @@ def already_done(
     return user.pk in approvers_of(call, fingerprint)
 
 
-def done_message(call: Call, user: AbstractUser, outcome: str) -> SafeString:
+def done_message(call: Call, user: AbstractUser, outcome: str, kind: str) -> SafeString:
     """Return the message on what a decision did, with a link to its call.
 
     Another page shows it, so it names the call. An acceptance before the last one
@@ -98,6 +104,7 @@ def done_message(call: Call, user: AbstractUser, outcome: str) -> SafeString:
         call: The call, as the decision left it.
         user: The person who decided.
         outcome: ``ACCEPTED`` or ``REFUSED``.
+        kind: The kind that the person chose (``chosen_kind()``).
     """
     if outcome == Decision.Outcome.REFUSED:
         text = gettext("Call %(n)s refused.") % {"n": call.pk}
@@ -113,6 +120,6 @@ def done_message(call: Call, user: AbstractUser, outcome: str) -> SafeString:
     return format_html(
         '{} <a href="{}">{}</a>',
         text,
-        reverse("reststroke_inbox:decision", args=[call.pk]),
+        inbox_url("decision", call, kind=kind),
         gettext("See it again"),
     )

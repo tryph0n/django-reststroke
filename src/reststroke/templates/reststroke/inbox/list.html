@@ -3,8 +3,19 @@
 {% block title %}{% translate "Calls to decide" %}{% endblock %}
 {% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
-<div class="reststroke-body">
+{% if kinds %}
+<div class="reststroke-with-rail">
+<div class="reststroke-rail">
 <h1 id="calls-title">{% translate "Calls to decide" %}</h1>
+<nav aria-label="{% translate "Kind of work" %}">
+  {% for kind in kinds %}<a href="{{ kind.url }}"{% if kind.current %} aria-current="true"{% endif %}>{{ kind.label }} <span>{{ kind.count }}</span></a>
+  {% endfor %}
+</nav>
+</div>
+<div class="reststroke-body">
+{% if first %}
+<p class="reststroke-start"><a class="reststroke-button" href="{{ first_url }}">{% translate "Start with the most urgent" %}</a>{% if first.deadline %} <span class="reststroke-by">{% blocktranslate with time=first.deadline|timeuntil %}It expires in {{ time }}.{% endblocktranslate %}</span>{% endif %}</p>
+{% endif %}
 {% if rows %}
 {# On a narrow screen the sheet gives another display to the table, and some browsers then drop its roles. #}
 <table class="reststroke-list" role="table" aria-labelledby="calls-title">
@@ -26,7 +37,14 @@
   </tbody>
 </table>
 {% else %}
-<p>{% translate "No call waits for your decision." %}</p>
+<p>{% translate "No call of this kind waits for your decision." %} <a href="{{ all_url }}">{% translate "See all the calls" %}</a></p>
 {% endif %}
 </div>
+</div>
+{% else %}
+<div class="reststroke-body">
+<h1>{% translate "Calls to decide" %}</h1>
+<p>{% translate "No call waits for your decision." %}</p>
+</div>
+{% endif %}
 {% endblock %}

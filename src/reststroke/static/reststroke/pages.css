@@ -1875,9 +1875,73 @@
   }
 }
 
-/* The list of the calls to decide. */
+/* The list of the calls to decide. The kinds of work stand on the left. */
+.reststroke-inbox .reststroke-with-rail {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 0 32px;
+  min-height: calc(100vh - 48px);
+  margin: 0 0 -48px calc(var(--reststroke-gutter) * -1);
+}
+
+.reststroke-inbox .reststroke-rail {
+  padding: 14px 0 14px var(--reststroke-gutter);
+  background: var(--reststroke-desk);
+}
+
+.reststroke-inbox .reststroke-rail nav {
+  position: sticky;
+  top: 8px;
+  display: grid;
+  margin-top: 10px;
+}
+
+.reststroke-inbox .reststroke-rail a {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-left: -8px;
+  padding: 7px 14px 7px 8px;
+  color: var(--reststroke-ink);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-rail a:hover {
+  text-decoration: underline;
+}
+
+.reststroke-inbox .reststroke-rail a[aria-current] {
+  background: var(--reststroke-paper);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-rail a span {
+  flex: none;
+  color: var(--reststroke-ink-soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
 .reststroke-inbox .reststroke-body {
   padding-top: 14px;
+}
+
+.reststroke-inbox .reststroke-with-rail .reststroke-body {
+  padding-bottom: 48px;
+}
+
+.reststroke-inbox .reststroke-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding-bottom: 14px;
+}
+
+.reststroke-inbox .reststroke-start .reststroke-button {
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
 }
 
 .reststroke-inbox .reststroke-list {
@@ -2024,8 +2088,41 @@
   }
 }
 
-/* On a narrow screen a call is a block, and the head is one line of links. */
+/* On a narrow screen a call is a block, and the head is one line of links. The kinds
+   stand above, and the tab already gives the title that the eye does not see. */
 @media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-with-rail {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: 0;
+    margin: 0 calc(var(--reststroke-gutter) * -1);
+  }
+
+  .reststroke-inbox .reststroke-rail {
+    padding: 8px var(--reststroke-gutter);
+  }
+
+  .reststroke-inbox .reststroke-rail h1 {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .reststroke-inbox .reststroke-rail nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+
+  .reststroke-inbox .reststroke-rail a {
+    margin: 0;
+    padding: 8px;
+  }
+
+  .reststroke-inbox .reststroke-with-rail .reststroke-body {
+    padding: 10px var(--reststroke-gutter) 0;
+  }
+
   .reststroke-inbox .reststroke-list,
   .reststroke-inbox .reststroke-list :is(thead, tbody, th, td) {
     display: block;

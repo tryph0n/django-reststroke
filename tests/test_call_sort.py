@@ -123,8 +123,8 @@ def test_the_query_chooses_the_column_and_the_direction(query, key, descending):
 
 
 def test_only_the_sorted_header_has_a_sort_and_its_link_asks_the_other_direction():
-    ascending = headers_of(choice_of({"sort": "action"}))
-    descending = headers_of(choice_of({"sort": "action", "order": "desc"}))
+    ascending = headers_of(choice_of({"sort": "action"}), {})
+    descending = headers_of(choice_of({"sort": "action", "order": "desc"}), {})
 
     assert [h.sort for h in ascending if h.sort] == ["ascending"]
     assert ascending[0].url == "?sort=action&order=desc"

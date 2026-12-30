@@ -6,11 +6,11 @@ from datetime import timedelta
 
 from django.contrib.auth.models import AbstractUser
 from django.db.models import prefetch_related_objects
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, ngettext
 
 from reststroke.models import Call
+from reststroke.pages.chosen_kind import inbox_url
 from reststroke.pages.decision_view import (
     ApprovalState,
     ListedValue,
@@ -45,7 +45,7 @@ class ListedCall:
         requester: The user name of the requester in its visible form.
         agent: The name of the agent in its visible form.
         soon: Whether the call expires within ``SOON``, or its deadline has passed.
-        url: The decision page of the call.
+        url: The decision page of the call, with the chosen kind.
     """
 
     call: Call
@@ -82,7 +82,9 @@ def _approvals_text(approvals: ApprovalState | None) -> str:
     ) % {"given": given, "needed": approvals.needed}
 
 
-def listed_calls(calls: Sequence[Call], reader: AbstractUser) -> list[ListedCall]:
+def listed_calls(
+    calls: Sequence[Call], reader: AbstractUser, kind: str = ""
+) -> list[ListedCall]:
     """Return one row for each call, in the order of the calls.
 
     The number of queries does not grow with the number of calls.
@@ -91,6 +93,8 @@ def listed_calls(calls: Sequence[Call], reader: AbstractUser) -> list[ListedCall
         calls: The calls, each with its tool, agent and requester loaded
             (``decidable_calls()``).
         reader: The person who reads the list.
+        kind: The kind that the person chose (``chosen_kind()``), which the address
+            of each call keeps.
     """
     prefetch_related_objects(calls, decisions_with_persons())
     rules = rules_in_force({call.tool_id for call in calls})
@@ -113,7 +117,7 @@ def listed_calls(calls: Sequence[Call], reader: AbstractUser) -> list[ListedCall
             requester=show_hidden(call.requester.get_username()),
             agent=show_hidden(call.agent.name),
             soon=call.deadline is not None and call.deadline < limit,
-            url=reverse("reststroke_inbox:decision", args=[call.pk]),
+            url=inbox_url("decision", call, kind=kind),
         )
         for call in calls
     ]

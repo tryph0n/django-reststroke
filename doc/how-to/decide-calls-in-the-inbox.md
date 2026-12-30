@@ -20,6 +20,10 @@ The list is one table of the calls that you may decide, with one row for each ca
 - **Requester** gives the requester, then "named by" and the agent, or "signed in, through" and the agent when a sign-in proves who the requester is.
 - **Expires** gives the time left and the {term}`deadline`. It is in bold in the last hour. A call whose deadline has passed can only be refused.
 
+The links at the side of the list, above it on a narrow screen, keep one {term}`kind of work <kind of work>`: "All", then each kind with the number of its calls that you may decide, and "No kind" for the calls whose tool has none. The kind that you choose stays when you sort, and when you go on with the next call ([step 6](#6-go-on-with-the-next-call)).
+
+"Start with the most urgent" opens the call that expires first in the list, and says when it expires. It never opens a call whose deadline has passed: when only such calls are left, the button does not show.
+
 The list does not show the message of the requester: the agent passes it on, and nobody checked it. The page of the call shows it.
 
 With no choice, the call that expires first comes first, and a call with no deadline comes last. To sort, click a header; a second click reverses the order. The action and the requester sort by text, without case and accents, and the flags put the calls with a flag first. Calls with equal values stay in the order of the deadline.
@@ -123,6 +127,7 @@ Each rule has a button "Remove the rule", for a rule that waits or is in force. 
 After you accept or refuse a call, the page of the next call opens. A message at its top says "Call 12 accepted." or "Call 12 refused.", and its link "See it again" opens the call that you decided. A decision that was not recorded stays on its call, and the page says why.
 
 - **The next call** is the one that expires just after the call that you leave. A call with no deadline comes last. A call whose deadline has passed, or that you already accepted, does not open by itself.
+- **The kind of work** that you chose in the list stays: the next call is of this kind. When no call of it is left, the list says so, and "See all the calls" shows the other kinds.
 - **"Skip"**, next to the deadline, opens the next call and decides nothing.
 - **After the last call**, the list opens. It holds the calls that you skipped and those that expire earlier.
 - **A call that needs more approvals**: the message says "Your acceptance is recorded." and how many approvals are missing.
@@ -180,7 +185,10 @@ The inbox shows these labels in French when the language of the person is French
 Calls to decide
 Calls in my name
 Help
+All
 No kind
+Start with the most urgent
+See all the calls
 Above the rights of the requester
 named by the agent
 proven by a sign-in
