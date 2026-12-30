@@ -30,6 +30,8 @@ Open a call with its number. The {term}`decision page` shows the exact arguments
 
 The arguments are the exact call that goes out: a decision carries the {term}`fingerprint` of what the page showed ([The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once)). Who may decide, by {term}`sensitivity level` and group, is in [The level of a right to decide](add-a-tool.md#the-level-of-a-right-to-decide).
 
+A value is long when it has 12 lines or more, or more than 480 characters, as the page shows it. The page shows each long value to its end, tells its size ("12 lines, all shown", "481 characters, all shown") and ends it with "End of ..." so that you know that nothing is cut. A long main argument comes first among the long values. On a narrow screen, a reminder of the values comes just before "Accept this call". The decision always comes after the last value.
+
 ## 3. Accept or refuse
 
 :::{warning}
@@ -42,7 +44,7 @@ To accept, press "Accept this call". The call goes as it is, with the arguments 
 
 Until its forward, a stop of the agent or a check of the forward can still refuse it. The gate sends an accepted call to its tool when the agent {term}`comes back <come back>` for the answer ([Gate interface](../reference/gate-interface.md#the-forward)).
 
-To refuse, write a reason in the field "Reason (sent back to the agent with the refusal)" and press "Refuse this call". A refusal with an empty reason, or only white space, is not sent.
+To refuse, write a reason in the field "Reason (sent back to the agent with the refusal)" and press "Refuse this call". A refusal with an empty reason, or only white space, is not sent. The page comes back with one line at the top that says what is missing, and a link "Correct it" to the field. A call that waits no more, or whose content changed, says so first: a reason would not help.
 
 ### When the call changes while you read it
 
@@ -69,11 +71,11 @@ In the first three cases below, the page gives the reason in place of the accept
 
 ## 4. After the decision
 
-When you open a call that no longer waits, the box shows "Decision: ...". A call that a rule or a person closed also shows the stamp "Accepted" or "Refused", who decided and when. For a refusal, the box "Reason sent back to the agent" shows the reason.
+When you open a call that no longer waits, the box shows "Decision: ...". A call that a rule or a person closed also shows the title "Accepted" or "Refused", who decided and when. For a refusal, the box "Reason sent back to the agent" shows the reason.
 
-An expired call shows only its decision. A call refused at the arrival or before the forward shows its decision and the reason, with no stamp, no person and no time. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
+An expired call shows only its decision. A call refused at the arrival or before the forward shows its decision and the reason, with no title, no person and no time. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
 
-The decision and the {term}`result of the tool <outcome>` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Result of the tool: ...", which says what the tool did. The stamp "Accepted" stays in each case, because the call was accepted:
+The decision and the {term}`result of the tool <outcome>` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Result of the tool: ...", which says what the tool did. The title "Accepted" stays in each case, because the call was accepted:
 
 | Result of the tool | Meaning | What to do |
 | --- | --- | --- |
@@ -100,7 +102,7 @@ Each rule has a button "Remove the rule", for a rule that waits or is in force. 
 
 ## 6. Go on with the next call
 
-Under the box, "Next call" links the oldest other call that you may decide. "Back to the calls to decide" goes back to the list.
+Under the deadline, "Next call" links the oldest other call that you may decide. The line at the top of the page, "Calls to decide", goes back to the list.
 
 ## 7. Stop an agent
 
@@ -190,7 +192,6 @@ Waits for activation
 Active :: rule
 Remove the rule
 Next call
-Back to the calls to decide
 Stop the agent
 Stop the agent %(agent)s
 Back to the call
