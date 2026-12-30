@@ -20,6 +20,8 @@ The list is one table of the calls that you may decide, with one row for each ca
 - **Requester** gives the requester, then "named by" and the agent, or "signed in, through" and the agent when a sign-in proves who the requester is.
 - **Expires** gives the time left and the {term}`deadline`. It is in bold in the last hour. A call whose deadline has passed can only be refused.
 
+The box before each action is for [the refusal of several calls](#refuse-several-calls).
+
 The links at the side of the list, above it on a narrow screen, keep one {term}`kind of work <kind of work>`: "All", then each kind with the number of its calls that you may decide, and "No kind" for the calls whose tool has none. The kind that you choose stays when you sort, and when you go on with the next call ([step 6](#6-go-on-with-the-next-call)).
 
 "Start with the most urgent" opens the call that expires first in the list, and says when it expires. It never opens a call whose deadline has passed: when only such calls are left, the button does not show.
@@ -61,6 +63,26 @@ To accept, press "Accept". The call goes as it is, with the arguments that the p
 Until its forward, a stop of the agent or a check of the forward can still refuse it. The gate sends an accepted call to its tool when the agent {term}`comes back <come back>` for the answer ([Gate interface](../reference/gate-interface.md#the-forward)).
 
 To refuse, press "Refuse", write a reason in the field "Reason (sent back to the agent with the refusal)" and press "Refuse this call". A refusal with an empty reason, or only white space, is not sent. The page comes back with one line at the top that says what is missing, and a link "Correct it" to the field. A call that waits no more, or whose content changed, says so first: a reason would not help.
+
+### Refuse several calls
+
+You can refuse up to 100 calls with one reason. Calls are accepted one at a time, each on its own page.
+
+1. In the list, tick the box of each call. Choose the kind of work and the sort first: a change of either loads the list again and clears the ticks.
+2. Press "Refuse the ticked calls", under the list. This refuses nothing yet.
+3. Read the page "Refuse these 3 calls?". It shows at most two values of each call: its action opens the whole call. "Back to the list" refuses nothing.
+4. Add details if you want: every requester of these calls reads the same text, so write nothing about one call that the others must not know.
+5. Press a reason. One click refuses the calls for good. As on the page of a call, the buttons stay off for the first 2 seconds.
+
+The list then says what happened, for example "2 of 3 calls refused.", and gives a count for the calls that are not refused:
+
+- "1 was no longer waiting.": it was decided, or it expired.
+- "1 changed while you were reading and still waits: 12.": the number opens the call. Read it again, then decide.
+- "1 was not refused: it does not exist, or you may not decide it.": the two cases have one text, so that nobody learns that a call exists.
+
+With more than 100 calls ticked, nothing is refused and the list says so. With several hundred, the web server can refuse the address as too long and show a bare error, and Django does so from about 1,000: nothing is refused either.
+
+If the site stops in the middle, there is no result. The calls already refused stay refused: open the list again to see those that still wait.
 
 ### When the call changes while you read it
 
@@ -196,6 +218,10 @@ Help
 All
 No kind
 Start with the most urgent
+Tick to refuse
+Refuse the ticked calls
+Refuse several calls
+Back to the list
 See all the calls
 All done.
 Your decisions today

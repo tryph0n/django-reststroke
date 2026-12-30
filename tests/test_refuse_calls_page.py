@@ -1,11 +1,12 @@
 """The page that refuses several calls, and the result that the list shows after it."""
 
 import re
+from urllib.parse import urlencode
 
 import pytest
 from arrival_requests import change_arguments
 from django.contrib.messages import get_messages
-from django.db import connections
+from django.db import connection, connections
 from django.urls import reverse
 from django.utils import translation
 from inbox_calls import accepted_by
@@ -102,6 +103,29 @@ def test_the_page_refuses_nothing_and_one_click_on_a_reason_refuses_each_call(cl
     assert said(response) == ["2 of 2 calls refused."]
     decisions = Decision.objects.values_list("outcome", "reason_code", "reason")
     assert list(decisions) == [(Decision.Outcome.REFUSED, "other", "Not this week")] * 2
+
+
+def test_the_boxes_of_the_list_open_the_page_with_their_calls_kind_and_sort(
+    client, settings
+):
+    # A host can write 1234 as "1,234": the number that a form sends stays plain.
+    settings.USE_THOUSAND_SEPARATOR = True
+    with connection.cursor() as cursor:
+        cursor.execute("ALTER TABLE reststroke_call ALTER id RESTART WITH 1234")
+    call = arrive()
+    kept = "sort=requester&order=desc&kind=none"
+    form = client.get(f"{LIST}?{kept}").content.decode().partition("<form class=")[2]
+    fields = re.findall(r'<input[^>]* name="(\w+)" value="(\w+)"', form)
+    action = re.search(r'action="([^"]*)"', form)[1]
+
+    page = client.get(f"{action}?{urlencode(fields)}")
+    response = client.post(
+        page.context["refuse_url"], {**sent_by(page), "reason": "against_policy"}
+    )
+
+    assert response.url == f"{LIST}?{kept}"
+    assert said(response) == ["1 of 1 call refused."]
+    assert statuses(call) == [CallStatus.REFUSED]
 
 
 def test_with_no_call_ticked_the_list_comes_back_and_says_so(client):

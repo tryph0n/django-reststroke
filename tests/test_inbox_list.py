@@ -8,6 +8,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.html import strip_tags
 from inbox_calls import accepted_by
 from inbox_helpers import arrive, url
 from requesters import make_known
@@ -333,6 +334,30 @@ def test_the_requester_column_says_how_the_requester_is_known(
     Call.objects.filter(pk=call.pk).update(requester_proof=proof)
 
     assert shown in page_of(decider, settings)
+
+
+def name_of_box(page, call):
+    """Return the name that the elements of ``aria-labelledby`` give to a box."""
+    ids = re.search(rf'value="{call.pk}" aria-labelledby="([^"]*)"', page)[1]
+    texts = [
+        re.search(rf'<(\w+)[^>]* id="{one}"[^>]*>(.*?)</\1>', page, re.DOTALL)[2]
+        for one in ids.split()
+    ]
+    return " ".join(strip_tags(" ".join(texts)).split())
+
+
+def test_the_box_of_each_call_says_its_action_its_main_value_and_its_number(
+    known, tool, decider, settings
+):
+    describe(tool, sentence="Search the documents", main="query")
+    calls = [arrive(arguments={"query": "solar"}) for _ in range(2)]
+
+    page = page_of(decider, settings)
+
+    assert [name_of_box(page, call) for call in calls] == [
+        f"Tick to refuse Search the documents query solar Call {call.pk}"
+        for call in calls
+    ]
 
 
 def test_no_link_or_form_of_the_list_accepts_a_call(known, decider, settings):

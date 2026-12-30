@@ -32,6 +32,7 @@ from reststroke.calls.decisions import (
     approved_by,
     decide,
 )
+from reststroke.calls.group_refusal import MOST_CALLS
 from reststroke.models import Call, Decision, Rule
 from reststroke.pages.after_decision import (
     GUARDED,
@@ -576,7 +577,9 @@ def call_list(request: HttpRequest) -> HttpResponse:
     """List the pending calls that the logged-in person may decide, in one table.
 
     The person can keep one kind of work (``chosen_kind()``) and choose the sort
-    (``choice_of()``), both in the address. When no call of the kind is left, the page
+    (``choice_of()``), both in the address. They can tick calls: the button under the
+    table opens the page that refuses them (``refuse_calls_page()``), with the same kind
+    and sort. When no call of the kind is left, the page
     says so and links to all the calls. When no call at all waits for the person, the
     page shows what they decided today (``decided_today()``).
 
@@ -592,6 +595,7 @@ def call_list(request: HttpRequest) -> HttpResponse:
         return HttpResponseRedirect(reverse("reststroke_inbox:mine"))
     calls = decidable_calls(request.user)
     kind = chosen_kind(request.GET, calls)
+    kept_kind = {KIND: kind} if kind else {}
     of_the_kind = of_kind(calls, kind)
     rows = listed_calls(of_the_kind, request.user, kind)
     choice = choice_of(request.GET)
@@ -602,7 +606,9 @@ def call_list(request: HttpRequest) -> HttpResponse:
         "reststroke/inbox/list.html",
         {
             "rows": sort_rows(rows, choice),
-            "headers": headers_of(choice, {KIND: kind} if kind else {}),
+            "headers": headers_of(choice, kept_kind),
+            "kept": {**choice.query, **kept_kind},
+            "most_calls": MOST_CALLS,
             "kinds": kind_links(calls, kind, choice.query) if calls else [],
             "first": first,
             "first_url": first and inbox_url("decision", first, kind=kind),

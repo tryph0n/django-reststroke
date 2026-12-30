@@ -2700,6 +2700,25 @@ msgstr ""
 "Lue par les demandeurs et par les personnes qui peuvent ouvrir ces appels, "
 "avec votre nom."
 
+msgid "Tick to refuse"
+msgstr "Cocher pour refuser"
+
+msgid "Refuse the ticked calls"
+msgstr "Refuser les appels cochés"
+
+msgid ""
+"Nothing is refused before the next page. Calls are accepted one at a time."
+msgstr ""
+"Rien n’est refusé avant la page suivante. Accepter se fait un appel à la "
+"fois."
+
+#, python-format
+msgid "At most %(n)s call in one refusal."
+msgid_plural "At most %(n)s calls in one refusal."
+msgstr[0] "Au plus %(n)s appel par refus."
+msgstr[1] "Au plus %(n)s appels par refus."
+msgstr[2] "Au plus %(n)s appels par refus."
+
 msgid "Refuse several calls"
 msgstr "Refuser plusieurs appels"
 

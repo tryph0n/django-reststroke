@@ -25,6 +25,17 @@ This page lists what reststroke does not protect: read it before you use reststr
 
 **Host.** It writes [a text "What to check"](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work) for each tool and {term}`kind of work`, and sets that limit.
 
+### Several calls refused at once
+
+**Risk.** A person can refuse [several calls with one click](../how-to/decide-calls-in-the-inbox.md#refuse-several-calls), and so refuse one that they did not read.
+
+**reststroke.** Only a refusal can be grouped. An acceptance lets a call out, so a person reads each call on its own page and accepts it there; no address accepts more than one. A refusal lets nothing out: the agent gets the reason and can send a corrected call. The page shows each call before the click, and refuses at most 100. Each call has its own decision, audit entry and signal, and needs the {term}`fingerprint` of what the page showed: a call that changed is not refused.
+
+- The page shows at most two values of a call. The others are on the page of the call.
+- The result gives one count for the calls that do not exist and those that the person may not decide, so it does not show that a call exists.
+- Each requester reads the same details. A detail about one call also reaches the requesters of the others.
+- A server that stops in the middle leaves the first calls refused and the others waiting, with no result page. The list shows what still waits.
+
 ### One person decides alone
 
 **Risk.** A person who may accept a call can accept it with no second look.
