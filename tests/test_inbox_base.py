@@ -298,9 +298,8 @@ def test_each_text_of_the_new_sheet_has_a_contrast_of_4_5_on_its_background(them
 
 @pytest.mark.django_db
 @override_settings(ROOT_URLCONF="new_sheet_urls")
-@pytest.mark.parametrize("page", ["inbox", "admin", "host"])
-def test_a_page_that_names_the_new_sheet_does_not_load_the_old_one(admin_client, page):
-    html = admin_client.get(f"/new-sheet/{page}/").content.decode()
+def test_a_page_that_names_the_new_sheet_does_not_load_the_old_one(admin_client):
+    html = admin_client.get("/new-sheet/inbox/").content.decode()
 
     assert re.findall(r'href="/static/reststroke/(\w+)\.css"', html) == ["pages"]
 

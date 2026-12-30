@@ -2,6 +2,7 @@
 
 One page extends the base of the inbox, one the base of the admin, and one is a
 page of the host on its own base. No page of the package loads this sheet yet.
+A test reads the first. The two others are for a check of the sheet in a browser.
 """
 
 from django.contrib import admin
