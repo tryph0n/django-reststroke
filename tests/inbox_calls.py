@@ -4,12 +4,13 @@ from arrival_requests import change_arguments
 from django.test import override_settings
 from django.utils import timezone
 from inbox_helpers import arrive
+from rules import rule_in_force
 from tools import person
 
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
-from reststroke.models import Agent, AuditEntry, Call, Decision, Tool
+from reststroke.models import Agent, AuditEntry, Call, Decision, Rule, Tool
 from reststroke.models.base import _allow_purge
 from reststroke.statuses import CallStatus
 
@@ -23,6 +24,23 @@ def accepted_by(call, user):
 def waiting_again(call):
     change_arguments(call)
     assert forward_call(call.pk)[0].status == CallStatus.PENDING
+
+
+def refused_by_another_person(known, tool, decider):
+    call = arrive()
+    decide(
+        call,
+        person("other", tool),
+        Decision.Outcome.REFUSED,
+        "Too late",
+        fingerprint=call.compute_fingerprint(),
+    )
+    return call
+
+
+def refused_by_a_rule(known, tool, decider):
+    rule_in_force(tool, Rule.Effect.REFUSE, pk=12)
+    return arrive(answer="no")
 
 
 def refused_at_arrival(known, tool, decider):

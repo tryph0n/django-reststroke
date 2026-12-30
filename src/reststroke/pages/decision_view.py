@@ -686,9 +686,27 @@ def deciders_text(call: Call, user: AbstractUser | None) -> str:
         closing.outcome == Decision.Outcome.ACCEPTED
         and closing.decided_by_id is not None
     ):
-        names = _approver_names(call.decisions.all(), closing.fingerprint, user)
-        return ", ".join(names)
+        return ", ".join(decider_names(call, closing, user))
     return decided_by_text(closing, user)
+
+
+def decider_names(
+    call: Call, decision: Decision, user: AbstractUser | None
+) -> list[str]:
+    """Return the name of each person behind a decision that a person made.
+
+    A refusal has one. An acceptance has each person who accepted the call with the
+    same fingerprint, in the order of their acceptance.
+
+    Args:
+        call: The call, with its ``decisions`` and their ``decided_by`` readable.
+        decision: The decision of a person that gave the call its status.
+        user: The reader, whose own name is followed by "(you)"; None for the
+            plain user name.
+    """
+    if decision.outcome == Decision.Outcome.REFUSED:
+        return [decided_by_text(decision, user)]
+    return _approver_names(call.decisions.all(), decision.fingerprint, user)
 
 
 def rule_text(rule: str, version: int | None) -> str:
