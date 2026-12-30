@@ -87,7 +87,7 @@ When you open a call that no longer waits, the top of the page says its state in
 
 The step of the decision says who decided, and when:
 
-- A person: each person who accepted, or the person who refused, with the reason that the agent could read.
+- A person: each person who accepted, or the person who refused, with the reason and its details. The page says what the agent got: the reason alone, or also the text for a refusal from a version that sent it.
 - A rule: its number and its version.
 - Nobody: "by reststroke", when a check of reststroke refused the call on arrival or while it waited. The page then shows the label of the {term}`reason code`, not a text that a person wrote.
 

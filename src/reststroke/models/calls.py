@@ -170,10 +170,11 @@ class Call(_StatusModel):
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
     # Empty until the command ``empty_content`` empties the content of the call:
-    # its arguments, message, justification and evidence, and the reason
-    # that a person wrote in each of its decisions (a rule keeps its code). The mark tells a reader that an empty field was emptied,
-    # not sent empty. The fingerprint does not cover it: a call is emptied only
-    # when final, so no decision or forward computes the fingerprint again.
+    # its arguments, message, justification and evidence, and the text that a
+    # person wrote in each of its decisions (each reason keeps its code). The
+    # mark tells a reader that an empty field was emptied, not sent empty. The
+    # fingerprint does not cover it: a call is emptied only when final, so no
+    # decision or forward computes the fingerprint again.
     content_emptied_at = models.DateTimeField(
         _("content emptied at"), null=True, blank=True
     )
@@ -264,6 +265,11 @@ class Decision(models.Model):
     A call can have several decisions: after a change, an accepted call goes
     back to waiting and gets a new decision. The fingerprint of an
     acceptance is the one of the call as accepted; a refusal leaves it empty.
+
+    The reason of a refusal by a person is in two fields. ``reason_code`` is the
+    code that the agent gets; it is empty for a refusal stored before the codes
+    existed. ``reason`` holds the details that the person wrote, which only the
+    pages show. A refusal by a rule has its code in ``reason``.
     """
 
     class Outcome(models.TextChoices):
@@ -287,6 +293,7 @@ class Decision(models.Model):
         related_name="reststroke_decisions",
         verbose_name=_("person who decided"),
     )
+    reason_code = models.CharField(_("reason code"), max_length=64, blank=True)
     reason = models.TextField(_("reason"), blank=True)
     decided_at = models.DateTimeField(_("decided at"), default=timezone.now)
     fingerprint = models.CharField(_("accepted fingerprint"), max_length=64, blank=True)
@@ -299,6 +306,13 @@ class Decision(models.Model):
                     | (~models.Q(rule="") & models.Q(decided_by__isnull=True))
                 ),
                 name="reststroke_decision_by_rule_or_person",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(reason_code="")
+                    | models.Q(outcome="refused", rule="", decided_by__isnull=False)
+                ),
+                name="reststroke_decision_code_of_a_person",
             ),
         )
         ordering = ("decided_at", "pk")

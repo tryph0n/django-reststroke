@@ -203,7 +203,14 @@ def test_a_decision_after_another_person_decided_changes_nothing(call, decider, 
     client = client_of(decider)
     fingerprint = form_value(client.get(url("decision", call)), "fingerprint")
     other = person("other", tool)
-    decide(call, other, Decision.Outcome.REFUSED, "Too late", fingerprint=fingerprint)
+    decide(
+        call,
+        other,
+        Decision.Outcome.REFUSED,
+        "Too late",
+        fingerprint=fingerprint,
+        reason_code="other",
+    )
 
     response = client.post(
         url("accept", call), {"fingerprint": fingerprint}, follow=True
@@ -279,6 +286,7 @@ def test_the_page_offers_only_the_decisions_that_are_open(
             Decision.Outcome.REFUSED,
             "No",
             fingerprint=call.compute_fingerprint(),
+            reason_code="other",
         )
 
     page = client_of(decider).get(url("decision", call)).content.decode()
@@ -305,8 +313,8 @@ def test_the_page_of_a_refused_call_says_that_its_content_was_emptied(
     assert "arguments-7f3a" in before
     assert "Too late" not in after
     assert (
-        '<span class="reststroke-reason"><span>Vidé\u00a0: le contenu a été vidé, '
-        "il n’a pas été envoyé vide.</span></span>"
+        '<span class="reststroke-reason"><span>Autre\nPrécision vidée, s’il y en '
+        "avait une.</span></span>"
     ) in after
     assert "arguments-7f3a" not in after
     assert "Contenu vidé le " in after
@@ -388,6 +396,7 @@ def refused_by_another(call, decider, tool):
         Decision.Outcome.REFUSED,
         "Too late",
         fingerprint=call.compute_fingerprint(),
+        reason_code="other",
     )
 
 
@@ -490,6 +499,7 @@ def refuses(call, user, reason="Out of scope"):
         Decision.Outcome.REFUSED,
         reason,
         fingerprint=call.compute_fingerprint(),
+        reason_code="other",
     )
 
 

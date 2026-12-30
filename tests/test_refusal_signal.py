@@ -131,7 +131,13 @@ def test_a_call_that_a_person_refused_before_the_run_gets_no_signal_from_the_exp
 ):
     decider = person("decider", tool)
     call = late_call()
-    decide(call, decider, Decision.Outcome.REFUSED, fingerprint=call.fingerprint)
+    decide(
+        call,
+        decider,
+        Decision.Outcome.REFUSED,
+        fingerprint=call.fingerprint,
+        reason_code="not_requested",
+    )
 
     with commit():
         assert expire_calls() == 0

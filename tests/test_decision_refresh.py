@@ -86,6 +86,7 @@ def refused_by(call, user):
         Decision.Outcome.REFUSED,
         "Too late",
         fingerprint=call.compute_fingerprint(),
+        reason_code="other",
     )
 
 

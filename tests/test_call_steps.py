@@ -22,6 +22,7 @@ from tools import person, search_tool
 from reststroke.agent_entries import stop_agent
 from reststroke.calls.forwards import forward_call
 from reststroke.calls.outcomes import report_outcome
+from reststroke.content_emptying import empty_content
 from reststroke.models import Agent, AuditEntry, Call, Decision, Rule
 from reststroke.models.base import _allow_purge
 from reststroke.pages.call_steps import call_steps
@@ -368,6 +369,33 @@ def test_a_gone_call_that_lost_its_audit_entries_keeps_its_steps_without_their_t
 
     assert told(steps.tool) == ["on", "", "Gone to the tool"]
     assert told(steps.result) == ["on", "Finished", "Succeeded"]
+
+
+@pytest.mark.parametrize(
+    ("code", "emptied", "reason", "agent_got"),
+    [
+        ("other", False, "Other\nToo late", "The agent gets only the reason."),
+        ("", False, "Too late", "The agent could read this text."),
+        (
+            "",
+            True,
+            "Emptied: the content was emptied, it was not sent empty.",
+            "",
+        ),
+    ],
+    ids=["a-code", "a-text-before-the-codes", "a-text-before-the-codes-emptied"],
+)
+def test_a_refusal_by_a_person_says_what_the_agent_got_of_its_reason(
+    known, tool, decider, code, emptied, reason, agent_got
+):
+    call = refused_by_another_person(known, tool, decider)
+    Decision.objects.update(reason_code=code)
+    if emptied:
+        empty_content(0, now=timezone.now() + timedelta(days=2))
+
+    step = steps_of(call, decider).decision
+
+    assert (step.reason, step.agent_got) == (reason, agent_got)
 
 
 def test_the_requester_of_a_refused_call_is_told_to_ask_the_agent(known, tool, decider):

@@ -63,7 +63,8 @@ def already_done(
     call: Call,
     user: AbstractUser,
     outcome: str,
-    reason: str,
+    reason_code: str,
+    details: str,
     fingerprint: str,
 ) -> bool:
     """Return whether a refused click repeats a decision that the same person made.
@@ -78,7 +79,9 @@ def already_done(
         call: The call, as stored now.
         user: The person who clicked.
         outcome: ``ACCEPTED`` or ``REFUSED``.
-        reason: The reason that the click sent, "" for an acceptance.
+        reason_code: The code of the reason that the click sent, "" for an
+            acceptance.
+        details: The details that the click sent, "" for an acceptance.
         fingerprint: The fingerprint that the click sent.
     """
     if code == ALREADY_APPROVED:
@@ -87,7 +90,11 @@ def already_done(
     if code != ALREADY_DECIDED or closing is None or closing.outcome != outcome:
         return False
     if outcome == Decision.Outcome.REFUSED:
-        return closing.decided_by_id == user.pk and closing.reason == reason
+        return (closing.decided_by_id, closing.reason_code, closing.reason) == (
+            user.pk,
+            reason_code,
+            details,
+        )
     return user.pk in approvers_of(call, fingerprint)
 
 

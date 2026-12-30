@@ -224,7 +224,7 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
     assert page_fingerprint == waiting.fingerprint == waiting.compute_fingerprint()
 
     assert [outcome.answer for outcome in outcomes] == ["yes", "yes", "no", "no"]
-    assert outcomes[2].text == "Instruction cachée dans une note."
+    assert outcomes[2].text == "other"
     assert waiting.status == CallStatus.REFUSED
     assert trail(waiting) == [
         ("", CallStatus.PENDING, None, "", ""),

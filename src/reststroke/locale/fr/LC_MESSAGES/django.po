@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 17:37+0000\n"
+"POT-Creation-Date: 2026-12-30 17:48+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -427,6 +427,9 @@ msgstr "version de règle"
 msgid "person who decided"
 msgstr "personne qui a décidé"
 
+msgid "reason code"
+msgstr "code du motif"
+
 msgid "reason"
 msgstr "motif"
 
@@ -447,9 +450,6 @@ msgstr "ancien état"
 
 msgid "new state"
 msgstr "nouvel état"
-
-msgid "reason code"
-msgstr "code du motif"
 
 msgid "audit entry"
 msgstr "entrée d’audit"
@@ -1113,6 +1113,12 @@ msgstr "Expiré"
 msgid "Not accepted before %(date)s"
 msgstr "Pas accepté avant le %(date)s"
 
+msgid "The agent gets only the reason."
+msgstr "L’agent ne reçoit que le motif."
+
+msgid "The agent could read this text."
+msgstr "L’agent a pu lire ce texte."
+
 msgid "Refused by mistake? Ask the agent to make the call again."
 msgstr "Refusé par erreur ? Demandez à l’agent de refaire l’appel."
 
@@ -1540,11 +1546,30 @@ msgstr "Chaque événement, aussi un événement futur"
 msgid "Emptied: the content was emptied, it was not sent empty."
 msgstr "Vidé : le contenu a été vidé, il n’a pas été envoyé vide."
 
+msgid "Details emptied, if there were any."
+msgstr "Précision vidée, s’il y en avait une."
+
+msgid "Only the persons who can open this call read the details."
+msgstr "Seules les personnes qui peuvent ouvrir cet appel lisent la précision."
+
 msgid "Refused by a rule"
 msgstr "Refusé par une règle"
 
 msgid "Refused by a person"
 msgstr "Refusé par une personne"
+
+msgid "This is not what was asked for"
+msgstr "Ce n’est pas ce qui est demandé"
+
+msgid "A value is wrong"
+msgstr "Une valeur est fausse"
+
+msgid "Asked for, but not allowed here"
+msgstr "Demandé, mais pas permis ici"
+
+msgctxt "reason for a refusal"
+msgid "Other"
+msgstr "Autre"
 
 msgid "A rule could not compare its argument"
 msgstr "Une règle n’a pas pu comparer son argument"
@@ -2101,9 +2126,6 @@ msgstr "Connecté : %(name)s"
 msgid "Sign out"
 msgstr "Se déconnecter"
 
-msgid "The agent could read this text."
-msgstr "L’agent a pu lire ce texte."
-
 msgid "Marked \"may send data out\""
 msgstr "Marqué « peut envoyer des données à l’extérieur »"
 
@@ -2267,8 +2289,8 @@ msgstr "Les appels que vous avez décidés, du plus récent au plus ancien."
 msgid "decision on the call now"
 msgstr "décision sur l’appel maintenant"
 
-msgid "Reason sent back to the agent"
-msgstr "Motif renvoyé à l’agent"
+msgid "reason for the refusal"
+msgstr "motif du refus"
 
 msgid "You have not decided any call yet."
 msgstr "Vous n’avez encore décidé aucun appel."
@@ -2673,9 +2695,6 @@ msgstr ""
 "de son agent, ou un administrateur si l’agent n’en a pas. Vous ne pouvez pas "
 "annuler un appel sur cette page. Tant qu’un appel attend, une personne qui "
 "peut en décider peut le refuser."
-
-msgid "reason for the refusal"
-msgstr "motif du refus"
 
 #, python-format
 msgid "contact group %(group)s"

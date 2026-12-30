@@ -4,7 +4,7 @@ from pathlib import Path
 from django.utils import translation
 
 from reststroke.calls.arrivals import COARSE_CODES, public_reason
-from reststroke.calls.decisions import REFUSED_BY_PERSON
+from reststroke.calls.decisions import PERSON_REASONS, REFUSED_BY_PERSON
 from reststroke.models import Tool
 from reststroke.pages.reasons import REASON_LABELS
 from reststroke.rights import (
@@ -72,7 +72,7 @@ WITHOUT_TARGET = Tool(arguments={"id": {"type": "string"}})
 FORWARD_ONLY = {TOOL_TO_REVIEW, SEVERAL_APPROVALS}
 KINDS_OF_ANSWER = (
     "The code",
-    "The text that the person wrote",
+    "One of the four codes of a person",
     "The code when the forward refuses the call; nothing while the call waits for a person",
 )
 
@@ -136,6 +136,8 @@ def test_the_agent_gets_column_gives_the_answer_of_the_code():
             assert cell == expected, code
         elif code == REFUSED_BY_PERSON:
             assert cell == KINDS_OF_ANSWER[1], code
+        elif code in PERSON_REASONS:
+            assert cell == KINDS_OF_ANSWER[0], code
         elif code in FORWARD_ONLY:
             assert cell == KINDS_OF_ANSWER[2], code
         elif code in refusing:

@@ -76,6 +76,7 @@ def refused_by_another_person(known, tool, decider):
         REFUSE,
         "Too late",
         fingerprint=call.compute_fingerprint(),
+        reason_code="other",
     )
     return call
 
@@ -127,7 +128,14 @@ def test_the_admin_page_lists_the_earlier_calls_oldest_first_then_this_call(
     reader = staff("reader", ("view_call",))
     allow_decisions(reader, tool)
     first = arrive()
-    decide(first, person("other", tool), REFUSE, "no", fingerprint=first.fingerprint)
+    decide(
+        first,
+        person("other", tool),
+        REFUSE,
+        "no",
+        fingerprint=first.fingerprint,
+        reason_code="other",
+    )
     arrive()
     arrive(session_reference="session-2")
     viewed = arrive()
@@ -157,12 +165,16 @@ def test_the_inbox_session_lists_the_calls_before_then_this_call_then_the_calls_
     reader = person("reader", tool)
     other = person("other", tool)
     first = arrive()
-    decide(first, other, REFUSE, "no", fingerprint=first.fingerprint)
+    decide(
+        first, other, REFUSE, "no", fingerprint=first.fingerprint, reason_code="other"
+    )
     arrive()
     arrive(session_reference="session-2")
     viewed = arrive()
     later = arrive()
-    decide(later, other, REFUSE, "no", fingerprint=later.fingerprint)
+    decide(
+        later, other, REFUSE, "no", fingerprint=later.fingerprint, reason_code="other"
+    )
 
     response = client_of(reader).get(url("decision", viewed))
     page = response.content.decode()
@@ -215,6 +227,7 @@ def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
         REFUSE,
         "reason-4c1d",
         fingerprint=secret.compute_fingerprint(),
+        reason_code="other",
     )
     # The groups that may decide are listed on the page by design: rename the
     # group of the refuser so that its name does not stand for the person.
@@ -253,6 +266,7 @@ def test_a_refusal_of_a_call_that_the_reader_may_not_see_gives_no_earlier_refusa
         REFUSE,
         "reason-9e2b",
         fingerprint=hidden.compute_fingerprint(),
+        reason_code="other",
     )
     Tool.objects.filter(pk=tool.pk).delete()
     new_tool = search_tool()
@@ -350,9 +364,18 @@ def test_the_boxes_of_the_earlier_tables_are_named_on_the_admin_page(known, tool
     allow_decisions(reader, tool)
     other = person("other", tool)
     first = arrive()
-    decide(first, other, REFUSE, "no", fingerprint=first.fingerprint)
+    decide(
+        first, other, REFUSE, "no", fingerprint=first.fingerprint, reason_code="other"
+    )
     second = arrive()
-    decide(second, other, REFUSE, "no again", fingerprint=second.fingerprint)
+    decide(
+        second,
+        other,
+        REFUSE,
+        "no again",
+        fingerprint=second.fingerprint,
+        reason_code="other",
+    )
     viewed = arrive()
 
     page = (

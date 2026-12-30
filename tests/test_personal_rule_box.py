@@ -175,6 +175,7 @@ def test_a_refusal_with_the_box_makes_no_rule(call, requester):
         "No",
         fingerprint=call.fingerprint,
         personal_rule=True,
+        reason_code="other",
     )
 
     assert Rule.objects.count() == 0

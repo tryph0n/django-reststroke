@@ -13,6 +13,7 @@ from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     DecisionRefused,
+    InvalidReason,
     decide,
 )
 from reststroke.models import (
@@ -133,15 +134,24 @@ def assert_refused_without_change(call, user, code, before):
     assert entry.reason_code == code
 
 
-@pytest.mark.parametrize(("outcome", "status"), OUTCOMES)
-def test_a_decider_decides_and_one_entry_is_written(call, decider, outcome, status):
+@pytest.mark.parametrize(
+    ("outcome", "status", "code"), [(*OUTCOMES[0], ""), (*OUTCOMES[1], "other")]
+)
+def test_a_decider_decides_and_one_entry_is_written(
+    call, decider, outcome, status, code
+):
     decision = decide(
-        call, decider, outcome, reason="reason-7f3a", fingerprint=call.fingerprint
+        call,
+        decider,
+        outcome,
+        reason="reason-7f3a",
+        fingerprint=call.fingerprint,
+        reason_code=code,
     )
 
     assert decision.decided_by == decider
     assert decision.outcome == outcome
-    assert decision.reason == "reason-7f3a"
+    assert (decision.reason_code, decision.reason) == (code, "reason-7f3a")
     assert Call.objects.get(pk=call.pk).status == status
     entry = AuditEntry.objects.get(call=call)
     assert entry.actor == decider
@@ -149,6 +159,67 @@ def test_a_decider_decides_and_one_entry_is_written(call, decider, outcome, stat
     assert entry.new_status == status
     assert entry.reason_code == ""
     assert entry.fingerprint == call.fingerprint
+
+
+@pytest.mark.parametrize("code", ["not_requested", "against_policy"])
+def test_a_reason_that_says_enough_alone_needs_no_details(call, decider, code):
+    decision = decide(
+        call,
+        decider,
+        Decision.Outcome.REFUSED,
+        fingerprint=call.fingerprint,
+        reason_code=code,
+    )
+
+    assert (decision.reason_code, decision.reason) == (code, "")
+
+
+@pytest.mark.parametrize(
+    ("outcome", "code", "details"),
+    [
+        (Decision.Outcome.REFUSED, "", "reason-7f3a"),
+        (Decision.Outcome.REFUSED, "refused_by_rule", "reason-7f3a"),
+        (Decision.Outcome.REFUSED, "other", ""),
+        (Decision.Outcome.REFUSED, "other", " \n\u00a0"),
+        (Decision.Outcome.REFUSED, "wrong_value", ""),
+        (Decision.Outcome.ACCEPTED, "not_requested", ""),
+    ],
+    ids=[
+        "no-code",
+        "a-code-that-no-person-chooses",
+        "other-without-details",
+        "other-with-white-space-only",
+        "wrong-value-without-details",
+        "an-acceptance-with-a-code",
+    ],
+)
+def test_a_reason_that_cannot_be_stored_leaves_the_call_as_it_was(
+    call, decider, outcome, code, details
+):
+    before = stored(call)
+
+    with pytest.raises(InvalidReason):
+        decide(
+            call,
+            decider,
+            outcome,
+            details,
+            fingerprint=call.fingerprint,
+            reason_code=code,
+        )
+
+    assert stored(call) == before
+    assert not Decision.objects.exists()
+    assert not AuditEntry.objects.exists()
+
+
+def test_a_person_with_no_right_gets_the_refusal_of_the_right_before_the_one_of_the_reason(
+    call, other
+):
+    with pytest.raises(DecisionRefused) as refused:
+        decide(call, other, Decision.Outcome.REFUSED, fingerprint=call.fingerprint)
+
+    assert refused.value.reason_code == NO_RIGHT_TO_DECIDE
 
 
 def test_an_audit_entry_that_cannot_be_written_cancels_the_decision(
@@ -187,7 +258,11 @@ def test_a_second_decision_is_already_decided(call, decider, second_decider):
 
     with pytest.raises(DecisionRefused) as refused:
         decide(
-            call, second_decider, Decision.Outcome.REFUSED, fingerprint=call.fingerprint
+            call,
+            second_decider,
+            Decision.Outcome.REFUSED,
+            fingerprint=call.fingerprint,
+            reason_code="not_requested",
         )
 
     assert refused.value.reason_code == ALREADY_DECIDED
@@ -210,6 +285,7 @@ def test_a_stale_copy_of_the_call_is_already_decided(call, decider, second_decid
             second_decider,
             Decision.Outcome.REFUSED,
             fingerprint=stale.fingerprint,
+            reason_code="not_requested",
         )
 
     assert refused.value.reason_code == ALREADY_DECIDED
@@ -220,7 +296,13 @@ def test_the_right_is_checked_before_the_status(call, decider, other):
     decide(call, decider, Decision.Outcome.ACCEPTED, fingerprint=call.fingerprint)
 
     with pytest.raises(DecisionRefused) as refused:
-        decide(call, other, Decision.Outcome.REFUSED, fingerprint=call.fingerprint)
+        decide(
+            call,
+            other,
+            Decision.Outcome.REFUSED,
+            fingerprint=call.fingerprint,
+            reason_code="not_requested",
+        )
 
     assert refused.value.reason_code == NO_RIGHT_TO_DECIDE
 
@@ -331,7 +413,12 @@ def test_a_person_can_refuse_the_changed_call_they_see(call, decider):
     new = change_arguments(call).compute_fingerprint()
 
     decision = decide(
-        call, decider, Decision.Outcome.REFUSED, reason="reason-7f3a", fingerprint=new
+        call,
+        decider,
+        Decision.Outcome.REFUSED,
+        reason="reason-7f3a",
+        fingerprint=new,
+        reason_code="other",
     )
 
     assert decision.fingerprint == ""
@@ -347,7 +434,13 @@ def test_a_call_past_its_deadline_can_be_refused_but_not_accepted(call, decider)
 
     assert refused.value.reason_code == DEADLINE_PASSED
     assert_refused_without_change(call, decider, DEADLINE_PASSED, before)
-    decide(call, decider, Decision.Outcome.REFUSED, fingerprint=call.fingerprint)
+    decide(
+        call,
+        decider,
+        Decision.Outcome.REFUSED,
+        fingerprint=call.fingerprint,
+        reason_code="not_requested",
+    )
     assert Call.objects.get(pk=call.pk).status == CallStatus.REFUSED
 
 

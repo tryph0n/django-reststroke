@@ -22,7 +22,7 @@ from reststroke.pages.decision_view import (
     decider_names,
     time_text,
 )
-from reststroke.pages.reasons import page_reason
+from reststroke.pages.reasons import page_reason, person_reason
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden
 
@@ -54,9 +54,9 @@ class Step:
         broken: Whether the way to this step is cut: the call was accepted, but
             never reached the tool.
         lines: The sentences under the title: who, when, and what reststroke says.
-        reason: The words of the person who refused, in their visible form; "" when
+        reason: The reason of the person who refused, in its visible form; "" when
             no person refused.
-        read_by_agent: Whether the agent could read ``reason``.
+        agent_got: What the agent gets of ``reason``, "" when nothing is said.
         advice: What the reader can do or expect now, apart from the facts.
     """
 
@@ -67,7 +67,7 @@ class Step:
     broken: bool = False
     lines: tuple[str, ...] = ()
     reason: str = ""
-    read_by_agent: bool = False
+    agent_got: str = ""
     advice: tuple[str, ...] = ()
 
 
@@ -202,6 +202,16 @@ def _expired(call: Call) -> CallSteps:
     )
 
 
+def _agent_got(refusal: Decision, emptied: bool) -> str:
+    """Return what the agent gets of the reason of a person.
+
+    Before the codes existed, reststroke sent the text of the person.
+    """
+    if refusal.reason_code:
+        return gettext("The agent gets only the reason.")
+    return "" if emptied else gettext("The agent could read this text.")
+
+
 def _refused_by_decision(
     call: Call, closing: Decision, reader: AbstractUser
 ) -> CallSteps:
@@ -225,8 +235,8 @@ def _refused_by_decision(
             pgettext("call status", "Refused"),
             pin=str(STOPPED_HERE),
             lines=_decided_by(call, closing, reader),
-            reason=page_reason(closing, closing.reason, emptied) if by_person else "",
-            read_by_agent=by_person and not emptied,
+            reason=person_reason(closing, emptied) if by_person else "",
+            agent_got=_agent_got(closing, emptied) if by_person else "",
             advice=advice,
         ),
         _nothing_went_out(),
@@ -436,7 +446,8 @@ def _last_acceptance(call: Call) -> Decision | None:
 def _refusal_reason(call: Call) -> str:
     """Return why reststroke refused the call, as the gate got it, in a sentence."""
     code, _moment = refusals_of([call])[call.pk]
-    return f"{page_reason(None, code, call.content_emptied_at is not None)}."
+    emptied = call.content_emptied_at is not None
+    return f"{page_reason(None, code, emptied, may_open=True)}."
 
 
 def _nothing_went_out() -> Step:

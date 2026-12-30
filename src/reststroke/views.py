@@ -148,8 +148,9 @@ def _served_definitions(value: object) -> dict[str, dict[str, object]] | None:
 def _answer_body(call: Call) -> dict[str, str]:
     """Return the answer of the call.
 
-    With "no", it holds the reason of the person or the rule that refused, and
-    no other fact of the decision (ADR-003). A call refused at entry or before
+    With "no", it holds the code of the reason of the person or the rule that
+    refused, and no other fact of the decision (ADR-003): the details that the
+    person wrote stay in reststroke. A call refused at entry or before
     the gate forwards it has no refused decision: its reason is the code
     of the audit entry that made it refused, with the target codes shown as one
     (``public_reason()``). A code about a named person stays as it is while the

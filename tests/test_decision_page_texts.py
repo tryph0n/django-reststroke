@@ -121,6 +121,7 @@ def refused_call(call, decider):
         Decision.Outcome.REFUSED,
         "No",
         fingerprint=call.compute_fingerprint(),
+        reason_code="other",
     )
 
 

@@ -54,7 +54,7 @@ def test_a_person_with_the_right_accepts_a_call(call, decider):
     assert decision.fingerprint == call.compute_fingerprint()
 
 
-def test_a_refusal_reason_reaches_the_agent(call, decider):
+def test_a_refusal_stores_the_text_and_the_agent_gets_only_the_code(call, decider):
     client = client_of(decider)
     fingerprint = page_fingerprint(client.get(refuse_url(call)))
     reason = "  Out of scope\n"
@@ -65,12 +65,13 @@ def test_a_refusal_reason_reaches_the_agent(call, decider):
     assert page_levels(response) == [messages.SUCCESS]
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
-    assert Decision.objects.get().reason == reason
+    decision = Decision.objects.get()
+    assert (decision.reason_code, decision.reason) == ("other", reason)
     answer = get_answer(call.pk)
     assert answer.json() == {
         "call": str(call.pk),
         "answer": "no",
-        "reason": reason,
+        "reason": "other",
     }
 
 

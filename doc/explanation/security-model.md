@@ -48,7 +48,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | No running total | Each call is read alone: an amount split under a threshold passes at the lower level. |
 | One argument for each rule | A rule reads one top-level argument, so none reads an amount with its currency. |
 | Sign and unit | "At least 1000" matches neither -5000 nor 10 in a tool that counts in thousands. |
-| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments. |
+| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments nor the details that a person wrote with a refusal. |
 | Rules | "Rules on trial" and the History tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
 | Admin | The admin pages of the calls ignore the level: active staff who may view or change calls see each call and its arguments. |
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
@@ -60,6 +60,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 :::{dropdown} What a person learns of a call above their level
 - The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
+- The details that a person wrote with a refusal need the right to open that call: a right to decide that covers its level now, the place of its requester, or the right of active staff to view the calls in the admin. In their place, another person reads "Only the persons who can open this call read the details.", with or without details. A refusal by a rule has no details.
 - The history also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
 - The page of the proposed rules groups the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. It shows proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence.
 - The page "Rules on trial" of a tool lists each call that a {term}`rule on trial` matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
@@ -116,7 +117,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | The decision view, the call | The message of the requester, the justification, the quoted text, the arguments, the names of the server, the tool and the kind of work |
 | The decision view, the rest | The session and origin references; the purpose, contact group, tool list and deciding groups of the agent; the texts "What to check" |
 | The inbox pages and the decide page | Also the agent name, the contact group of the agent and the user names |
-| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, the session and origin references, and the reason that a person wrote for a decision on the page of a call |
+| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, the session and origin references, and the details of a refusal on the page of a call |
 
 A line feed shows as a line break. A text input of the admin keeps the raw text, so that a person can remove the character.
 
@@ -143,9 +144,9 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Data that leave reststroke
 
-**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the AI provider. The requester also reads it in "Calls in my name", with the name of the person who refused.
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. The details of a refusal can quote what a person who sees more has read. The requester reads them in "Calls in my name", with the name of the person who refused.
 
-**reststroke.** It sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) details these flows.
+**reststroke.** Of a refusal by a person, the agent gets [one of four codes](../reference/reason-codes.md#a-person-decides-a-call) and never the details. reststroke sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) gives these flows.
 
 **Host.** It chooses [its AI provider](../how-to/host-advice.md#the-ai-provider) by its own rules.
 
@@ -342,7 +343,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 ### Retention
 
-**Risk.** The content of a call can hold personal data: its arguments, justification, quoted text, message of the requester and refusal reason. reststroke sets no duration and deletes nothing by itself.
+**Risk.** The content of a call can hold personal data: its arguments, justification, quoted text, message of the requester and details of a refusal. reststroke sets no duration and deletes nothing by itself.
 
 **reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete.
 

@@ -2,13 +2,14 @@
 
 import copy
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from enum import Enum
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Count, Max, Q, QuerySet
 from django.utils.module_loading import import_string
 
 from reststroke.models import (
@@ -138,7 +139,8 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     (``may_view_calls()``: the admin shows them every call). The answer goes by
     tool, not by sensitivity level: a user whose right does not cover the level
     of an earlier call sees its time, its status, who decided it and the reason,
-    but not its arguments, because its decision page does not open for them.
+    but not its arguments nor the details of a refusal by a person, because its
+    decision page does not open for them (``call_access()``).
 
     The tools that the user may decide are read once, with one query, and the
     staff test once, so that the returned test makes no query for a call.
@@ -394,19 +396,25 @@ def target_fact(
     return None if refusal is None else SUPERUSER_ONLY_TARGET
 
 
-def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:
-    """Return whether the user may decide their own call to the tool.
+def _tools_reserving_own_calls(
+    user: AbstractUser, tool_ids: Collection[int | None]
+) -> set[int]:
+    """Return the tools on which the user may not decide their own calls.
 
-    A superuser may. A tool with no ``OwnCallRight`` row reserves nothing: the
-    answer is True. Else the user needs a group with such a row. This does not
-    check the right to decide the calls to the tool: the callers check it first.
+    A superuser may on every tool. A tool with no ``OwnCallRight`` row reserves
+    nothing. Else the user needs a group with such a row. This does not check
+    the right to decide the calls to the tool. One query, whatever the number of
+    tools.
     """
     if user.is_superuser:
-        return True
-    rows = OwnCallRight.objects.filter(tool=tool)
-    if not rows.exists():
-        return True
-    return rows.filter(group__in=user.groups.all()).exists()
+        return set()
+    return set(
+        OwnCallRight.objects.filter(tool__in=tool_ids)
+        .values("tool")
+        .annotate(held=Count("pk", filter=Q(group__in=user.groups.all())))
+        .filter(held=0)
+        .values_list("tool", flat=True)
+    )
 
 
 def covering_rights(
@@ -429,8 +437,9 @@ def covering_rights(
 def rights_covering(tool_id: int | None, level: int) -> QuerySet[DecisionRight]:
     """Return the rights to decide on the tool whose level is at least ``level``.
 
-    The only comparison of a right with a sensitivity level. A
-    removed tool (``None``) has none.
+    A removed tool (``None``) has none. ``decision_refusals()`` makes the same
+    comparison for one person and many calls, on the highest level that the
+    person holds on each tool.
     """
     return DecisionRight.objects.filter(tool=tool_id, level__gte=level)
 
@@ -486,16 +495,9 @@ def decision_refusal(
 ) -> str | None:
     """Return the reason code that bars the user from deciding the call, or None.
 
-    ``NO_RIGHT_TO_DECIDE`` when the user is inactive, when the tool of the call
-    was removed, or when no group of the user has a right that covers the tool
-    and the level of the call (``covering_rights()``); a superuser needs no
-    right and decides every level. Else, when the user is the requester,
-    ``OWN_CALL_ABOVE_RIGHTS`` for a call that arrived above their rights (a
-    right to decide that they got after the arrival does not change the class),
-    or ``OWN_CALL_RESERVED`` when the tool reserves the decision of one's
-    own call to a right that they lack. The status and the fingerprint of the
-    call are not checked here. ``decide()``, the forward, the inbox and the
-    admin all use this, so what a page shows is what the decision allows.
+    It is ``decision_refusals()`` for one call. ``decide()``, the forward, the
+    inbox and the admin all use this, so what a page shows is what the decision
+    allows.
 
     The rules and the rights are read at each call, with no cache. ``decide()``
     and the forward ask after they took the lock of the call, and each statement
@@ -510,21 +512,144 @@ def decision_refusal(
             ``None`` reads them now. The stored level of the call counts in both
             cases, so it takes rules and not a level.
     """
-    if not user.is_active or call.tool is None:
-        return NO_RIGHT_TO_DECIDE
-    if (
-        not user.is_superuser
-        and not covering_rights(call, rules)
-        .filter(group__in=user.groups.all())
-        .exists()
-    ):
-        return NO_RIGHT_TO_DECIDE
-    if call.requester_id == user.pk:
+    rules_of_tools = None if rules is None else {call.tool_id: rules}
+    return decision_refusals(user, [call], rules_of_tools)[call.pk]
+
+
+def decision_refusals(
+    user: AbstractUser,
+    calls: Collection[Call],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None = None,
+) -> dict[int, str | None]:
+    """Return, for each call, the code that bars the user from deciding it, or None.
+
+    ``NO_RIGHT_TO_DECIDE`` when the user is inactive, when the tool of the call
+    was removed, or when no group of the user has a right that covers the tool
+    and the level of the call (``covering_rights()``); a superuser needs no
+    right and decides every level. Else, when the user is the requester,
+    ``OWN_CALL_ABOVE_RIGHTS`` for a call that arrived above their rights (a
+    right to decide that they got after the arrival does not change the class),
+    or ``OWN_CALL_RESERVED`` when the tool reserves the decision of one's
+    own call to a right that they lack. The status and the fingerprint of the
+    call are not checked here.
+
+    It runs at most three queries, whatever the number of calls: the rules in
+    force of their tools, the rights of the user, and the tools that reserve the
+    decision of one's own call when a call is the user's own. No cache.
+
+    Args:
+        user: The person who would decide.
+        calls: The calls, as stored. It reads their ``tool``: a list of calls
+            loads it with ``select_related("tool")``.
+        rules_of_tools: The rules in force of the tools of the calls, when the
+            caller already loaded them (``rules_in_force()``); ``None`` reads
+            them now.
+
+    Returns:
+        The code or None, by pk of the call.
+    """
+    if not user.is_active:
+        return {call.pk: NO_RIGHT_TO_DECIDE for call in calls}
+    covered = _covered_calls(user, calls, rules_of_tools)
+    own_tools = {call.tool_id for call in calls if call.requester_id == user.pk}
+    reserved = _tools_reserving_own_calls(user, own_tools) if own_tools else set()
+
+    def refusal(call: Call) -> str | None:
+        if call.pk not in covered:
+            return NO_RIGHT_TO_DECIDE
+        if call.requester_id != user.pk:
+            return None
         if call.rights_class == Call.RightsClass.ABOVE:
             return OWN_CALL_ABOVE_RIGHTS
-        if not can_decide_own_call(user, call.tool):
-            return OWN_CALL_RESERVED
-    return None
+        return OWN_CALL_RESERVED if call.tool_id in reserved else None
+
+    return {call.pk: refusal(call) for call in calls}
+
+
+def _covered_calls(
+    user: AbstractUser,
+    calls: Collection[Call],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None,
+) -> set[int]:
+    """Return the pks of the calls whose tool and level a right of the user covers.
+
+    The level is the one of ``requirements_now()``. A superuser covers each call
+    whose tool is not removed.
+    """
+    with_tool = [call for call in calls if call.tool_id is not None]
+    if user.is_superuser:
+        return {call.pk for call in with_tool}
+    tool_ids = {call.tool_id for call in with_tool}
+    if rules_of_tools is None:
+        rules_of_tools = rules_in_force(tool_ids)
+    highest = dict(
+        DecisionRight.objects.filter(tool__in=tool_ids, group__in=user.groups.all())
+        .values("tool")
+        .annotate(highest=Max("level"))
+        .values_list("tool", "highest")
+    )
+    return {
+        call.pk
+        for call in with_tool
+        if call.tool_id in highest
+        and requirements_now(call, rules_of_tools[call.tool_id]).level
+        <= highest[call.tool_id]
+    }
+
+
+class CallAccess(Enum):
+    """The right by which a person may open a call (``call_access()``).
+
+    Attributes:
+        DECIDES: The decision page of the call opens for the person.
+        REQUESTER: The person made the call, and may not decide it.
+        STAFF: The person is staff who may view the calls in the admin, and has
+            neither right above.
+    """
+
+    DECIDES = "decides"
+    REQUESTER = "requester"
+    STAFF = "staff"
+
+
+def call_access(
+    user: AbstractUser, calls: Collection[Call]
+) -> dict[int, CallAccess | None]:
+    """Return, for each call, the right by which the user may open it, or None.
+
+    The one answer to "may this person open this call". A person who may open a
+    call reads all of it, with the details that a person wrote with a refusal.
+    ``call_visibility()`` answers another question: it goes by tool, and shows
+    that a call exists to a person who may not open it.
+
+    The first right that holds is the answer, in the order of ``CallAccess``:
+    the user may decide the call with the level in force now
+    (``decision_refusals()``), or is its requester, or may view the calls in the
+    admin (``may_view_calls()``). A page about what a person may decide needs
+    only the first one. An inactive user opens no call. The status of the call
+    plays no part.
+
+    The queries are those of ``decision_refusals()`` and the permissions of the
+    user, whatever the number of calls. No cache of its own.
+
+    Args:
+        user: The reader.
+        calls: The calls, as stored, with their ``tool`` loaded.
+
+    Returns:
+        The right or None, by pk of the call.
+    """
+    if not user.is_active:
+        return {call.pk: None for call in calls}
+    refusals = decision_refusals(user, calls)
+    other = CallAccess.STAFF if may_view_calls(user) else None
+
+    def access(call: Call) -> CallAccess | None:
+        if refusals[call.pk] is None:
+            return CallAccess.DECIDES
+        return CallAccess.REQUESTER if call.requester_id == user.pk else other
+
+    return {call.pk: access(call) for call in calls}
 
 
 def may_stop_agent(user: AbstractUser, call: Call) -> bool:

@@ -73,7 +73,14 @@ def forwarded_by_a_rule(known, tool, decider):
 
 def refused_by_a_person(known, tool, decider):
     call = arrive()
-    decide(call, decider, REFUSE, "Too late", fingerprint=call.compute_fingerprint())
+    decide(
+        call,
+        decider,
+        REFUSE,
+        "Too late",
+        fingerprint=call.compute_fingerprint(),
+        reason_code="other",
+    )
     return call
 
 
@@ -104,7 +111,7 @@ def pending_again_after_a_change(known, tool, decider):
     ("build", "expected"),
     [
         (forwarded_by_a_rule, (RULE, "")),
-        (refused_by_a_person, ("decider", "Too late")),
+        (refused_by_a_person, ("decider", "Autre\nToo late")),
         (refused_by_a_rule, (RULE, reason_label(REFUSED_BY_RULE))),
         (refused_at_arrival, ("", "Non permis, voir l’audit")),
         (refused_with_no_entry_left, NONE),
@@ -167,13 +174,14 @@ def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
         REFUSE,
         "no" + chr(0x202E) + "way",
         fingerprint=refused.compute_fingerprint(),
+        reason_code="other",
     )
 
     page = named_response(known, settings).content.decode()
 
-    cells = re.findall(r"<td>([^<]*)</td>", page)
+    cells = re.findall(r"<td>(.*?)</td>", page)
     assert str(waiting.pk) in cells
-    assert "no\\u202eway" in cells
+    assert "Other<br>no\\u202eway" in cells
     assert cells.count("—") == 2
 
 
@@ -216,7 +224,14 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, deci
     def add_four_calls():
         arrive()
         call = arrive()
-        decide(call, decider, REFUSE, "reason", fingerprint=call.compute_fingerprint())
+        decide(
+            call,
+            decider,
+            REFUSE,
+            "reason",
+            fingerprint=call.compute_fingerprint(),
+            reason_code="other",
+        )
         refused_above_the_daily_limit(known, None, decider)
 
     refused_at_arrival(known, None, decider)
@@ -259,7 +274,14 @@ def test_only_a_call_that_waits_shows_the_time_left_or_that_its_deadline_passed(
         deadline=now + timedelta(hours=5, minutes=30)
     )
     closed.refresh_from_db()
-    decide(closed, decider, REFUSE, "no", fingerprint=closed.compute_fingerprint())
+    decide(
+        closed,
+        decider,
+        REFUSE,
+        "no",
+        fingerprint=closed.compute_fingerprint(),
+        reason_code="other",
+    )
     page = named_response(known, settings).content.decode()
     cells = {
         pk: re.search(rf"<td>{pk}</td>(.*?)</tr>", page, re.DOTALL).group(1)

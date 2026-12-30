@@ -240,7 +240,8 @@ def _decided(call: Call, reader: AbstractUser) -> tuple[str, str]:
         # The audit entry that said when and why is gone.
         return str(call.get_status_display()), str(DECISION_MESSAGES[ALREADY_DECIDED])
     code, moment = refusal
-    reason = page_reason(None, code, call.content_emptied_at is not None)
+    emptied = call.content_emptied_at is not None
+    reason = page_reason(None, code, emptied, may_open=True)
     return _refused_label(moment), gettext(
         "While you were reading, reststroke refused this call: %(reason)s. Your text "
         "is not sent."
