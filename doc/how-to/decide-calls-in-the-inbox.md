@@ -72,7 +72,7 @@ You can refuse up to 100 calls with one reason. Calls are accepted one at a time
 2. Press "Refuse the ticked calls", under the list. This refuses nothing yet.
 3. Read the page "Refuse these 3 calls?". It shows at most two values of each call: its action opens the whole call. "Back to the list" refuses nothing.
 4. Add details if you want: every requester of these calls reads the same text, so write nothing about one call that the others must not know.
-5. Press a reason. One click refuses the calls for good. As on the page of a call, the buttons stay off for the first 2 seconds.
+5. Press a reason. One click refuses the calls for good. The buttons stay off for the first 2 seconds, as on a page of a call that opens by itself.
 
 The list then says what happened, for example "2 of 3 calls refused.", and gives a count for the calls that are not refused:
 

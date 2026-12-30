@@ -70,9 +70,10 @@ refused before a call exists sends ``request_refused``, not this signal; a refus
 or is accepted send none. It is sent with
 ``send_robust()``: a receiver that raises an error changes no call, stops no
 other receiver, and the error goes to the log ``django.dispatch``. Each of
-these places waits for each receiver: move slow work out of it. The setting
-``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off. To get the persons who may
-decide a call, see ``reststroke.rights.deciders_of()``.
+these places waits for each receiver: move slow work out of it. A refusal of
+several calls waits for them once for each call, up to 100 times in one request.
+The setting ``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off. To get the
+persons who may decide a call, see ``reststroke.rights.deciders_of()``.
 """
 
 request_refused = Signal()
