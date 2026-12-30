@@ -193,7 +193,7 @@ The gate passes them to reststroke. Each key is a field under the prefix `io.git
 
 A required field that is missing, empty or not a text gives `no` with `missing_field` and the field, and nothing is stored. In sign-in mode, the requester is the value of the claim `requester_claim` of the token. [The arrival](../reference/gate-interface.md#the-arrival) gives the rule of each field; {py:data}`~reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`~reststroke.gate.server.OPTIONAL_FIELDS` list them.
 
-The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The {term}`decision view` labels it "Message of the requester, sent by the agent" and tags it "Not verified". reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
+The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The {term}`decision view` shows it under "The agent says", marked "not verified". reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
 
 The connection:
 
@@ -335,6 +335,6 @@ Requester groups
 Active :: active
 Can stop an agent from the inbox
 Stop the agent
-Message of the requester, sent by the agent
-Not verified
+The agent says
+not verified
 ```

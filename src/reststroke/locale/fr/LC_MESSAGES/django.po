@@ -1415,12 +1415,6 @@ msgstr ""
 msgid "A reason is needed to refuse a call."
 msgstr "Un motif est nécessaire pour refuser un appel."
 
-msgid "The agent quotes no text."
-msgstr "L’agent ne cite aucun texte."
-
-msgid "text that the agent quotes (not verified)"
-msgstr "texte que l’agent cite (non vérifié)"
-
 msgid "Not reported yet"
 msgstr "Pas encore signalé"
 
@@ -2094,44 +2088,15 @@ msgstr "Se déconnecter"
 msgid "Marked \"may send data out\""
 msgstr "Marqué « peut envoyer des données à l’extérieur »"
 
-msgid ""
-"This tool may send data outside your organization. Check which data, and who "
-"receives them."
-msgstr ""
-"Cet outil peut envoyer des données hors de votre organisation. Vérifiez "
-"lesquelles, et qui les reçoit."
-
-msgid "The requester may not use this tool themselves."
-msgstr "Le demandeur n’a pas le droit d’utiliser lui-même cet outil."
-
 msgid "Outside the tool list of the agent"
 msgstr "Hors de la liste d’outils de l’agent"
-
-msgid "The tool list of the agent does not hold this tool."
-msgstr "La liste d’outils de l’agent ne contient pas cet outil."
 
 msgid "Content emptied"
 msgstr "Contenu vidé"
 
-msgid ""
-"The content of this call was emptied. An empty text or no argument below "
-"does not mean that the agent sent none."
-msgstr ""
-"Le contenu de cet appel a été vidé. Un texte vide ou l’absence d’argument ci-"
-"dessous ne signifie pas que l’agent n’en a pas envoyé."
-
-msgid "Approvals"
-msgstr "Accords"
-
-msgid "Why the call waits"
-msgstr "Pourquoi l’appel attend"
-
 #, python-format
 msgid "Open rule %(rule)s"
 msgstr "Ouvrir la règle %(rule)s"
-
-msgid "Compare the request and the call"
-msgstr "Comparez la demande et l’appel"
 
 msgid "Written by an administrator"
 msgstr "Écrit par un administrateur"
@@ -2140,49 +2105,14 @@ msgid "Nobody described what this tool does: an administrator can."
 msgstr ""
 "Aucune phrase ne dit ce que fait cet outil : un administrateur peut l’écrire."
 
-msgid "what to check for the tool"
-msgstr "à vérifier pour l’outil"
-
-msgid "what to check for the kind of work"
-msgstr "à vérifier pour le type de travail"
-
-msgid "Both sides below come from the agent."
-msgstr "Les deux côtés ci-dessous viennent de l’agent."
-
-msgid "Message of the requester, sent by the agent"
-msgstr "Message du demandeur, transmis par l’agent"
-
-msgid "Not verified"
-msgstr "Non vérifié"
-
-#, python-format
-msgid "Call of the agent · %(tool)s"
-msgstr "Appel de l’agent · %(tool)s"
-
 msgid "What goes out if you accept"
 msgstr "Ce qui part si vous acceptez"
-
-msgid "Main argument"
-msgstr "Argument principal"
 
 msgid "No argument."
 msgstr "Aucun argument."
 
 msgid "Arguments as indented JSON"
 msgstr "Arguments en JSON indenté"
-
-msgid "Earlier calls in this session"
-msgstr "Appels précédents de cette session"
-
-msgid ""
-"The agent names the session. A call that it sent under another session "
-"reference does not show here."
-msgstr ""
-"L’agent nomme la session. Un appel qu’il a envoyé sous une autre référence "
-"de session n’apparaît pas ici."
-
-msgid "Older calls of this session are not shown."
-msgstr "Les appels plus anciens de cette session ne sont pas affichés."
 
 msgid "decided by"
 msgstr "décidé par"
@@ -2193,21 +2123,6 @@ msgstr "demandeur %(requester)s"
 
 msgid "A call that you may not see."
 msgstr "Un appel que vous ne pouvez pas voir."
-
-msgid "this call"
-msgstr "cet appel"
-
-msgid "No earlier call in this session."
-msgstr "Aucun appel précédent dans cette session."
-
-msgid "Text of the agent"
-msgstr "Texte de l’agent"
-
-msgid "Written by the agent · not verified"
-msgstr "Écrit par l’agent · non vérifié"
-
-msgid "The agent claims what follows. This text may be false or empty."
-msgstr "L’agent affirme ce qui suit. Ce texte peut être faux ou vide."
 
 msgid "The agent and who may decide"
 msgstr "L’agent et qui peut décider"

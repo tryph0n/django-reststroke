@@ -140,7 +140,7 @@ purge
   The removal of the audit records older than the retention, by the command `purge_audit`; see [The purge](../how-to/personal-data.md#remove-the-old-audit-records).
 
 quoted text
-  A text from the model that the agent may send to support a call, shown as not verified. The page labels it "text that the agent quotes (not verified)", and the stored field is `evidence`; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
+  A text from the model that the agent may send to support a call, shown as not verified. The page shows it after "It quotes this text:", under "The agent says", and the stored field is `evidence`; see [Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
 
 reason code
   The short, stable word in an audit entry that says why a call got its status, such as `deadline_passed`; see [Reason codes](reason-codes.md).

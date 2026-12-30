@@ -57,7 +57,7 @@ Each class that a sheet styles, a template sets, the Python code writes or the s
 - Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-alert`, `reststroke-notice`, `reststroke-message`, `reststroke-field-error`, `reststroke-refresh`.
 - Buttons and tags: `reststroke-button`, `reststroke-button-quiet`, `reststroke-tag`.
 - Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-earlier-calls`, `reststroke-earlier-refusals`, `reststroke-sort` (the link of a header that sorts), `reststroke-sort-arrow`, `reststroke-compact` (a cell that keeps each line whole), `reststroke-sr-only` (a text for a screen reader only).
-- The decision page: `reststroke-decision`, `reststroke-sections`, `reststroke-panel`, `reststroke-facts`, `reststroke-agent-info`, `reststroke-agent-text`, `reststroke-request`, `reststroke-request-label`, `reststroke-arguments`, `reststroke-compare`, `reststroke-compare-side`, `reststroke-reason`, `reststroke-wrap`.
+- The decision page: `reststroke-decision`, `reststroke-sections`, `reststroke-panel`, `reststroke-facts`, `reststroke-agent-text`, `reststroke-request`, `reststroke-request-label`, `reststroke-arguments`, `reststroke-compare`, `reststroke-compare-side`, `reststroke-reason`, `reststroke-wrap`.
 - Only in `reststroke/pages.css`:
   - `reststroke-page`: the block that holds the markup of reststroke in an admin page. Around it, the titles, links and buttons are those of the admin.
   - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`.

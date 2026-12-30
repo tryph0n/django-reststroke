@@ -3,15 +3,15 @@
   <p class="reststroke-from">{% if own_call %}{% translate "It passes this request on in your name:" %}{% elif call.requester_proof == "proven" %}{% translate "It passes this request on:" %}{% else %}{% blocktranslate with who=call.requester.get_username|visible %}According to it, {{ who }} asks:{% endblocktranslate %}{% endif %}</p>
   <p class="reststroke-words">{{ decision_view.requester_message|marked }}</p>
 </div>
-{% if decision_view.agent_rows.0.1 or call.evidence %}
+{% if decision_view.justification or decision_view.evidence %}
 <div class="reststroke-copy reststroke-bubble reststroke-because">
-  {% if decision_view.agent_rows.0.1 %}
+  {% if decision_view.justification %}
   <p class="reststroke-from">{% translate "The reason that the agent gives:" %}</p>
-  <p class="reststroke-why-text">{{ decision_view.agent_rows.0.1|marked }}</p>
+  <p class="reststroke-why-text">{{ decision_view.justification|marked }}</p>
   {% endif %}
-  {% if call.evidence %}
+  {% if decision_view.evidence %}
   <p class="reststroke-from">{% translate "It quotes this text:" %}</p>
-  <p class="reststroke-proof">{{ decision_view.agent_rows.1.1|marked }}</p>
+  <p class="reststroke-proof">{{ decision_view.evidence|marked }}</p>
   {% endif %}
 </div>
 {% endif %}

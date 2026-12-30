@@ -176,7 +176,7 @@ def test_a_row_of_a_removed_tool_shows_the_names_copied_on_the_call(known, tool)
 
     [row] = build_decision_view(Call.objects.get(pk=viewed.pk), reader).earlier_calls
 
-    assert (row.visible, row.name) == (True, "docs/search")
+    assert (row.visible, row.sentence) == (True, "docs/search")
 
 
 def test_the_rows_hide_a_call_that_the_reader_may_not_see(known, tool):
@@ -254,9 +254,11 @@ def test_the_twenty_latest_earlier_calls_show_with_the_line_of_older_ones(
     response = client_of(decider).get(url("decision", arrive()))
 
     page = response.content.decode()
-    names = [row.name for row in response.context["decision_view"].earlier_calls]
-    assert len(names) == shown
-    assert ("docs/oldest-7f3a" in names) is not older_line
+    sentences = [
+        row.sentence for row in response.context["decision_view"].earlier_calls
+    ]
+    assert len(sentences) == shown
+    assert ("docs/oldest-7f3a" in sentences) is not older_line
     assert ("Des appels plus anciens ne sont pas montrés." in page) is older_line
 
 
