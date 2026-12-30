@@ -13,7 +13,16 @@ Sign in and open the {term}`inbox` at the prefix that your host chose (for examp
 
 The tab "Calls to decide" shows the number of calls that wait for you, for example "Calls to decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
 
-The list is one table of all the calls that you may decide, and the sentence above it gives their number. The column "kind of work" ({term}`kind of work`) shows the kind of each call, or "No kind". With no choice, the oldest call comes first. To sort, click the header of a column; a second click reverses the order. The number sorts by number, the tool, the kind, the agent and the requester by text (without case and accents), and "arrived at" and "deadline" by date. The marks show in the cell of the tool, under its name and before the request, so a narrow screen shows them before any sideways scroll; they have no sort. Calls with equal values stay oldest first in both directions; a call with no deadline comes last, and a call with no kind comes first, in both directions. The sort is in the address of the page, so "Back to the calls to decide" gives the default order. A row can carry two red marks, "Marked "may send data out"" and "Above the rights of the requester". [The marks of a call](#the-marks-of-a-call) says when each shows and what to check.
+The list is one table of the calls that you may decide, with one row for each call:
+
+- **Action** says what the call does: the sentence that an administrator wrote for the tool, or the exact name of the tool. Under it, the {term}`main argument` and its value. A value of more than 120 characters shows its first 100 and its size, for example "5200 characters", or "14 lines" from 12 lines. "Tool with no description and no main argument" means that an administrator wrote neither. The row is a link to the page of the call.
+- **Flags** holds the marks "May send data out" and "Above the rights of the requester", in red ([The marks of a call](#the-marks-of-a-call)), and "1 of 2 approvals" for a call that needs more than one.
+- **Requester** gives the requester, then "named by" and the agent, or "signed in, through" and the agent when a sign-in proves who the requester is.
+- **Expires** gives the time left and the {term}`deadline`. It is in bold in the last hour. A call whose deadline has passed can only be refused.
+
+The list does not show the message of the requester: the agent passes it on, and nobody checked it. The page of the call shows it.
+
+With no choice, the call that expires first comes first, and a call with no deadline comes last. To sort, click a header; a second click reverses the order. The action and the requester sort by text, without case and accents, and the flags put the calls with a flag first. Calls with equal values stay in the order of the deadline.
 
 A call can need several approvals, because its tool or a rule asks for them ({term}`approvals needed`): it waits for each acceptance. When you accepted such a call and it still waits for others, it leaves your list. You cannot accept it again, and your page of the call stays open for the refusal ([When you cannot accept](#when-you-cannot-accept)).
 
@@ -21,7 +30,7 @@ The list shows the calls as they were when the page loaded.
 
 ## 2. Read the call
 
-Open a call with its number. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the link "Skip" leaves the call without a decision ([step 6](#6-go-on-with-the-next-call)).
+Open a call with its action. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the link "Skip" leaves the call without a decision ([step 6](#6-go-on-with-the-next-call)).
 
 - **Marks** under the tool name, when they apply: "May send data out", "Above the rights of the requester" and "Outside the tool list of the agent" ([The marks of a call](#the-marks-of-a-call)).
 - **The tool**: the sentence that says what the tool does ("Description written by an administrator"), next to the exact name of the tool, or the line "Nobody described what this tool does: an administrator can." It is the sentence of today, also for a call that is already decided.
@@ -146,7 +155,7 @@ A red mark tells a person who reads a call to look at one point. There are four.
 
 | Mark | Shows when | Where |
 | --- | --- | --- |
-| May send data out | The tool has this setting now, or the tool was removed. It is on by default for a new tool | List (as "Marked "may send data out"") and page of the call |
+| May send data out | The tool has this setting now, or the tool was removed. It is on by default for a new tool | List and page of the call |
 | Above the rights of the requester | The requester had no right to use this tool when the call arrived. It does not change later | List and page of the call |
 | Outside the tool list of the agent | The tool is not in the list of the agent now | Page of the call only |
 | Content emptied, with its date | The command `empty_content` emptied a closed call. A call that waits never has it | Page of the call only |
@@ -175,8 +184,8 @@ No kind
 Above the rights of the requester
 named by the agent
 proven by a sign-in
-Marked "may send data out"
 May send data out
+Tool with no description and no main argument
 Outside the tool list of the agent
 Description written by an administrator
 To check, written by an administrator

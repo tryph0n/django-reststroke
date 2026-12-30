@@ -44,6 +44,7 @@ from reststroke.pages.after_decision import (
     done_message,
     guarded_url,
 )
+from reststroke.pages.call_rows import listed_calls
 from reststroke.pages.call_sort import choice_of, headers_of, sort_rows
 from reststroke.pages.call_steps import call_steps
 from reststroke.pages.decision_messages import (
@@ -59,7 +60,6 @@ from reststroke.pages.decision_messages import (
 from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,
     RefusalForm,
-    above_rights_mark,
     approvals_missing,
     build_decision_view,
     call_sentence,
@@ -67,7 +67,6 @@ from reststroke.pages.decision_view import (
     deciders_text,
     decisions_with_persons,
     refusal_form_again,
-    sends_data_out_mark,
     status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
@@ -510,38 +509,6 @@ def _show(
     )
 
 
-@dataclass(frozen=True)
-class ListedCall:
-    """One row of the list of the calls that a person can decide.
-
-    Attributes:
-        call: The call, with its agent, requester, tool and kind already
-            loaded.
-        tool: The server and the name of the tool, with each hidden character
-            shown as a visible escape.
-        kind: The name of the kind of work in its visible form, or "No kind".
-        agent: The name of the agent in its visible form.
-        requester: The user name of the requester in its visible form.
-        message: The message of the requester, with each hidden character shown
-            as a visible escape; its line feeds stay.
-        sends_data_out: Whether the call shows the mark "may send data out"
-            (``sends_data_out_mark()``).
-        above_rights: The mark of a call above the rights of its requester, or
-            "" for a call within them.
-        url: The decision page of the call.
-    """
-
-    call: Call
-    tool: str
-    kind: str
-    agent: str
-    requester: str
-    message: str
-    sends_data_out: bool
-    above_rights: str
-    url: str
-
-
 def decidable_calls(user: AbstractUser) -> list[Call]:
     """Return the pending calls that the user may decide, oldest first.
 
@@ -675,20 +642,7 @@ def call_list(request: HttpRequest) -> HttpResponse:
     if not can_decide_any(request.user):
         return HttpResponseRedirect(reverse("reststroke_inbox:mine"))
     calls = decidable_calls(request.user)
-    rows = [
-        ListedCall(
-            call=call,
-            tool=show_hidden(f"{call.server_name}/{call.tool_name}"),
-            kind=show_hidden(call.kind.name) if call.kind_id else gettext("No kind"),
-            agent=show_hidden(call.agent.name),
-            requester=show_hidden(call.requester.get_username()),
-            message="\n".join(show_lines(call.requester_message)),
-            sends_data_out=sends_data_out_mark(call),
-            above_rights=above_rights_mark(call),
-            url=reverse("reststroke_inbox:decision", args=[call.pk]),
-        )
-        for call in calls
-    ]
+    rows = listed_calls(calls, request.user)
     choice = choice_of(request.GET)
     tabs = inbox_tabs(request.user, "reststroke_inbox:list", len(calls))
     return render(

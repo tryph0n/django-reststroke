@@ -1,17 +1,48 @@
-"""The sort of the table of the calls to decide, chosen in the address."""
+"""The order of the calls to decide, and the sort that a person chooses in the address."""
 
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from datetime import datetime
+from typing import TYPE_CHECKING
 
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
-if TYPE_CHECKING:
-    from reststroke.pages.inbox import ListedCall
+from reststroke.models import Call
 
-DEFAULT_KEY = "arrived"
+if TYPE_CHECKING:
+    from reststroke.pages.call_rows import ListedCall
+
+DEFAULT_KEY = "expires"
+
+
+def expiry_order(call: Call) -> tuple[bool, datetime | None, int]:
+    """Return the key that puts first the call that expires first.
+
+    The lowest number comes first among calls with one deadline, and a call with no
+    deadline comes last. The list and the next call after a decision both use it, so
+    that they agree.
+
+    Args:
+        call: The call.
+    """
+    return (call.deadline is None, call.deadline, call.pk)
+
+
+def most_urgent(calls: Iterable[Call]) -> Call | None:
+    """Return the first of the calls whose deadline has not passed, or None.
+
+    A call whose deadline has passed can only be refused, so it is not urgent.
+
+    Args:
+        calls: The calls, in any order.
+    """
+    return min(
+        (call for call in calls if not call.deadline_passed()),
+        key=expiry_order,
+        default=None,
+    )
 
 
 def collation_key(text: str) -> str:
@@ -31,29 +62,22 @@ class SortColumn:
     Attributes:
         key: The value of ``sort`` in the address.
         label: The text of the header.
-        value: The value to sort by, or None for a call that has no value.
-        none_at: Where the calls with no value go, in both directions.
+        value: The value to sort by, or None for a call that has no value: it goes
+            last, in both directions.
     """
 
     key: str
     label: str
     value: Callable[["ListedCall"], object]
-    none_at: Literal["first", "last"] = "last"
 
 
 COLUMNS = (
-    SortColumn("number", _("number"), lambda row: row.call.pk),
-    SortColumn("tool", _("tool / Request"), lambda row: collation_key(row.tool)),
     SortColumn(
-        "kind",
-        _("kind of work"),
-        lambda row: (collation_key(row.kind), row.kind) if row.call.kind_id else None,
-        none_at="first",
+        "action", _("Action"), lambda row: (collation_key(row.action), row.action)
     ),
-    SortColumn("agent", _("agent"), lambda row: collation_key(row.agent)),
-    SortColumn("requester", _("requester"), lambda row: collation_key(row.requester)),
-    SortColumn(DEFAULT_KEY, _("arrived at"), lambda row: row.call.created_at),
-    SortColumn("deadline", _("deadline"), lambda row: row.call.deadline),
+    SortColumn("flags", _("Flags"), lambda row: not row.flagged),
+    SortColumn("requester", _("Requester"), lambda row: collation_key(row.requester)),
+    SortColumn(DEFAULT_KEY, _("Expires"), lambda row: row.call.deadline),
 )
 BY_KEY = {column.key: column for column in COLUMNS}
 
@@ -84,24 +108,20 @@ def choice_of(params: Mapping[str, str]) -> SortChoice:
 
 
 def sort_rows(rows: list["ListedCall"], choice: SortChoice) -> list["ListedCall"]:
-    """Sort the rows; calls with equal values stay oldest first in both directions.
+    """Sort the rows; calls with equal values keep ``expiry_order()`` in both directions.
 
-    A call with no value goes where the column says, in both directions. The
-    sort is stable and ``reverse`` keeps the order of equal values, so the
+    The sort is stable and ``reverse`` keeps the order of equal values, so the
     finished list is not reversed after the sort.
 
     Args:
         rows: The rows, in any order.
         choice: The column and the direction.
     """
-    oldest_first = sorted(rows, key=lambda row: (row.call.created_at, row.call.pk))
+    in_order = sorted(rows, key=lambda row: expiry_order(row.call))
     value = choice.column.value
-    with_value = [row for row in oldest_first if value(row) is not None]
-    without = [row for row in oldest_first if value(row) is None]
+    with_value = [row for row in in_order if value(row) is not None]
     with_value.sort(key=value, reverse=choice.descending)
-    if choice.column.none_at == "first":
-        return without + with_value
-    return with_value + without
+    return with_value + [row for row in in_order if value(row) is None]
 
 
 @dataclass(frozen=True)
@@ -109,17 +129,17 @@ class SortHeader:
     """One header of the table.
 
     Attributes:
+        key: The key of the column.
         label: The text of the header.
         url: The address that sorts by this column.
         sort: The value of ``aria-sort`` ("ascending" or "descending") for the
             sorted column, else "".
-        arrow: The arrow that shows the state, for the eye only.
     """
 
+    key: str
     label: str
     url: str
     sort: str
-    arrow: str
 
 
 def headers_of(choice: SortChoice) -> list[SortHeader]:
@@ -141,10 +161,10 @@ def headers_of(choice: SortChoice) -> list[SortHeader]:
         direction = "descending" if choice.descending else "ascending"
         headers.append(
             SortHeader(
+                key=column.key,
                 label=str(column.label),
                 url="?" + urlencode(query),
                 sort=direction if sorted_now else "",
-                arrow=("↓" if choice.descending else "↑") if sorted_now else "↕",
             )
         )
     return headers

@@ -563,38 +563,6 @@
   overflow-wrap: normal;
 }
 
-.reststroke-inbox .reststroke-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.reststroke-inbox .reststroke-sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 24px;
-  min-height: 24px;
-  color: inherit;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.reststroke-inbox .reststroke-sort:hover {
-  text-decoration: underline;
-}
-
-.reststroke-inbox .reststroke-sort-arrow {
-  color: var(--reststroke-muted);
-}
-
-.reststroke-inbox th[aria-sort] .reststroke-sort-arrow {
-  color: var(--reststroke-ink);
-}
-
 /* "anywhere" lets a column shrink below its word, so a usual name broke in the
    middle ("assistan / t"). "break-word" keeps a word whole, and the cap breaks a
    word of no space at 32ch, so the table stays in its box. CSS 2.1, section 10.4,
@@ -605,24 +573,10 @@
   overflow-wrap: break-word;
 }
 
-@media (max-width: 48rem) {
-  .reststroke-inbox .reststroke-calls td.reststroke-compact {
-    white-space: nowrap;
-  }
-}
-
 .reststroke-inbox .reststroke-calls td a {
   display: inline-block;
   min-width: 24px;
   min-height: 24px;
-}
-
-.reststroke-inbox .reststroke-calls td .reststroke-alert {
-  margin: 0;
-}
-
-.reststroke-inbox .reststroke-calls td .reststroke-alert + .reststroke-alert {
-  margin-top: 8px;
 }
 
 .reststroke-inbox .reststroke-earlier-calls,

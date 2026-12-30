@@ -17,21 +17,13 @@ from reststroke.pages.call_sort import (
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def row(
-    pk, age=0, tool="a/x", kind=None, deadline=None, agent="agent", requester="alice"
-):
-    """A row that has only what the sort reads; a larger ``age`` arrived earlier."""
-    call = SimpleNamespace(
-        pk=pk,
-        created_at=START - timedelta(minutes=age),
-        deadline=deadline,
-        kind_id=1 if kind else None,
-    )
+def row(pk, hours=None, action="a/x", flagged=False, requester="alice"):
+    """A row that has only what the sort reads; it expires after ``hours``."""
+    deadline = None if hours is None else START + timedelta(hours=hours)
     return SimpleNamespace(
-        call=call,
-        tool=tool,
-        kind=kind or "No kind",
-        agent=agent,
+        call=SimpleNamespace(pk=pk, deadline=deadline),
+        action=action,
+        flagged=flagged,
         requester=requester,
     )
 
@@ -49,74 +41,56 @@ def test_the_collation_key_drops_case_and_accents(text, key):
     assert collation_key(text) == key
 
 
-def test_an_accented_name_sorts_among_its_base_letters_not_after_z():
-    rows = [row(1, tool="Zoom"), row(2, tool="Échéances"), row(3, tool="alpha")]
+@pytest.mark.parametrize("key", ["action", "requester"])
+def test_a_text_sorts_with_no_regard_to_case_and_accents(key):
+    rows = [
+        row(1, **{key: "zoom"}),
+        row(2, **{key: "Échéances"}),
+        row(3, **{key: "Alpha"}),
+        row(4, **{key: "fetch"}),
+    ]
 
-    assert order(rows, "tool") == [3, 2, 1]
-    assert order(rows, "tool", descending=True) == [1, 2, 3]
+    assert order(rows, key) == [3, 2, 4, 1]
+    assert order(rows, key, descending=True) == [1, 4, 2, 3]
 
 
-def test_calls_with_equal_values_stay_oldest_first_in_both_directions():
-    rows = [row(1, age=1), row(2, age=5), row(3, age=3, tool="b/x")]
+def test_actions_that_differ_only_by_an_accent_stay_together_in_both_directions():
+    rows = [
+        row(1, action="Relevé"),
+        row(2, action="Relève"),
+        row(3, action="Relevé"),
+        row(4, action="Relève"),
+    ]
 
-    assert order(rows, "tool") == [2, 1, 3]
-    assert order(rows, "tool", descending=True) == [3, 2, 1]
+    assert order(rows, "action") == [1, 3, 2, 4]
+    assert order(rows, "action", descending=True) == [2, 4, 1, 3]
 
 
-def test_the_default_is_the_oldest_call_first_and_a_second_click_reverses_it():
-    rows = [row(1, age=1), row(2, age=9), row(3, age=5)]
+def test_calls_with_equal_values_stay_in_the_order_of_expiry_in_both_directions():
+    rows = [
+        row(5, hours=9),
+        row(4),
+        row(3, hours=2),
+        row(2, hours=2),
+        row(1, hours=1, action="b/x"),
+    ]
 
-    assert order(rows, "arrived") == [2, 3, 1]
-    assert order(rows, "arrived", descending=True) == [1, 3, 2]
+    assert order(rows, "action") == [2, 3, 5, 4, 1]
+    assert order(rows, "action", descending=True) == [1, 2, 3, 5, 4]
+
+
+def test_the_flags_put_the_calls_with_a_flag_first_and_a_second_click_last():
+    rows = [row(1, hours=1), row(2, hours=9, flagged=True), row(3, flagged=True)]
+
+    assert order(rows, "flags") == [2, 3, 1]
+    assert order(rows, "flags", descending=True) == [1, 2, 3]
 
 
 def test_a_call_with_no_deadline_comes_last_in_both_directions():
-    rows = [
-        row(1),
-        row(2, deadline=START + timedelta(hours=9)),
-        row(3, deadline=START + timedelta(hours=2)),
-        row(4, age=3),
-    ]
+    rows = [row(4), row(1), row(2, hours=9), row(3, hours=2)]
 
-    assert order(rows, "deadline") == [3, 2, 4, 1]
-    assert order(rows, "deadline", descending=True) == [2, 3, 4, 1]
-
-
-def test_a_call_with_no_kind_comes_first_in_both_directions():
-    rows = [row(1, kind="Pay"), row(2), row(3, kind="fetch"), row(4, age=3)]
-
-    assert order(rows, "kind") == [4, 2, 3, 1]
-    assert order(rows, "kind", descending=True) == [4, 2, 1, 3]
-
-
-def test_kinds_that_differ_only_by_an_accent_stay_together_in_both_directions():
-    rows = [
-        row(1, kind="Relevé"),
-        row(2, kind="Relève"),
-        row(3, kind="Relevé"),
-        row(4, kind="Relève"),
-    ]
-
-    assert order(rows, "kind") == [1, 3, 2, 4]
-    assert order(rows, "kind", descending=True) == [2, 4, 1, 3]
-
-
-@pytest.mark.parametrize("key", ["agent", "requester"])
-def test_the_agent_and_the_requester_sort_by_text_ignoring_case(key):
-    rows = [
-        row(1, **{key: "zoe"}),
-        row(2, **{key: "Alice"}),
-        row(3, **{key: "bob"}),
-    ]
-
-    assert order(rows, key) == [2, 3, 1]
-    assert order(rows, key, descending=True) == [1, 3, 2]
-
-
-def test_the_number_sorts_as_a_number_not_as_text():
-    rows = [row(10), row(9), row(100)]
-
-    assert order(rows, "number") == [9, 10, 100]
+    assert order(rows, "expires") == [3, 2, 1, 4]
+    assert order(rows, "expires", descending=True) == [2, 3, 1, 4]
 
 
 @pytest.mark.parametrize(
@@ -125,22 +99,21 @@ def test_the_number_sorts_as_a_number_not_as_text():
         {},
         {"sort": ""},
         {"sort": "nothing", "order": "desc"},
-        {"sort": "mark"},
         {"order": "desc"},
     ],
 )
 def test_an_unknown_or_empty_sort_gives_the_default_order(query):
     choice = choice_of(query)
 
-    assert (choice.column.key, choice.descending) == ("arrived", False)
+    assert (choice.column.key, choice.descending) == ("expires", False)
 
 
 @pytest.mark.parametrize(
     ("query", "key", "descending"),
     [
-        ({"sort": "tool"}, "tool", False),
-        ({"sort": "tool", "order": "desc"}, "tool", True),
-        ({"sort": "tool", "order": "sideways"}, "tool", False),
+        ({"sort": "action"}, "action", False),
+        ({"sort": "action", "order": "desc"}, "action", True),
+        ({"sort": "action", "order": "sideways"}, "action", False),
     ],
 )
 def test_the_query_chooses_the_column_and_the_direction(query, key, descending):
@@ -150,11 +123,11 @@ def test_the_query_chooses_the_column_and_the_direction(query, key, descending):
 
 
 def test_only_the_sorted_header_has_a_sort_and_its_link_asks_the_other_direction():
-    ascending = headers_of(choice_of({"sort": "tool"}))
-    descending = headers_of(choice_of({"sort": "tool", "order": "desc"}))
+    ascending = headers_of(choice_of({"sort": "action"}))
+    descending = headers_of(choice_of({"sort": "action", "order": "desc"}))
 
     assert [h.sort for h in ascending if h.sort] == ["ascending"]
-    assert ascending[1].url == "?sort=tool&order=desc"
-    assert ascending[3].url == "?sort=agent"
+    assert ascending[0].url == "?sort=action&order=desc"
+    assert ascending[2].url == "?sort=requester"
     assert [h.sort for h in descending if h.sort] == ["descending"]
-    assert descending[1].url == "?sort=tool"
+    assert descending[0].url == "?sort=action"

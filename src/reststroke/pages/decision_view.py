@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from django import forms
 from django.contrib.auth.models import AbstractUser
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.utils import formats, timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -947,7 +947,8 @@ def approval_state(
     """Return what a page says of the approvals of a call: number, source, persons.
 
     Only a pending call that needs more than one approval has something to
-    say: for any other call the result is None.
+    say: for any other call the result is None. It makes no query for a call whose
+    decisions are already loaded (``decisions_with_persons()``).
 
     Args:
         call: The call.
@@ -958,11 +959,13 @@ def approval_state(
     """
     if call.status != CallStatus.PENDING or requirements.approvals < 2:
         return None
-    decisions = call.decisions.select_related("decided_by")
+    prefetch_related_objects([call], decisions_with_persons())
     source = requirements.approvals_source
     return ApprovalState(
         needed=requirements.approvals,
-        approvers=_approver_names(decisions, call.compute_fingerprint(), reader),
+        approvers=_approver_names(
+            call.decisions.all(), call.compute_fingerprint(), reader
+        ),
         source=approvals_source_text(source),
     )
 
