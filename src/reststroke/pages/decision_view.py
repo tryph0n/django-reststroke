@@ -434,6 +434,19 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     ]
 
 
+def _names_in_order(arguments: dict | None, main_argument: str) -> list[str]:
+    """Return the names of the arguments, the main one first, the others sorted."""
+    return sorted(arguments or (), key=lambda name: (name != main_argument, name))
+
+
+def argument_names(call: Call) -> list[str]:
+    """Return the names of the arguments of a call, in the order of its page.
+
+    The names are the stored ones: show them through ``show_hidden()``.
+    """
+    return _names_in_order(call.arguments, _main_argument(call))
+
+
 def argument_rows(arguments: dict | None, main_argument: str = "") -> list[ArgumentRow]:
     """Return the key and the text of each top-level argument, keys sorted.
 
@@ -453,9 +466,8 @@ def argument_rows(arguments: dict | None, main_argument: str = "") -> list[Argum
     """
     if not arguments:
         return []
-    keys = sorted(arguments, key=lambda key: (key != main_argument, key))
     rows = []
-    for key in keys:
+    for key in _names_in_order(arguments, main_argument):
         text = _shown(_argument_text(arguments[key]))
         is_main = bool(main_argument) and key == main_argument
         rows.append(

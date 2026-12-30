@@ -1,0 +1,20 @@
+{% load i18n reststroke_text %}
+{# Why a person refuses, for the inside of the form of a page: each button refuses. "refusal_form" is a ReasonForm. The page adds the token and the fingerprints, and no submit button before this. With "state_url", the page follows its call: the notice of a change then takes the place of the buttons, and the id of the form is "reststroke-refuse-form". #}
+{# Enter in the details presses the first button of the form. This one has no reason, so the page comes back and asks for one. #}
+<button type="submit" class="reststroke-sr-only" tabindex="-1" aria-hidden="true" data-reststroke-outcome="refused">{% translate "Refuse" %}</button>
+<p><strong id="reststroke-why">{% translate "Why?" %}</strong>
+  {% if refusal_form.chosen %}<span id="reststroke-choice">{% if refusal_form.chosen.argument is None %}{% firstof refusal_form.chosen.label as reason %}{% else %}{% blocktranslate trimmed asvar reason with name=refusal_form.chosen.argument|visible|marked %}<code>{{ name }}</code> is wrong{% endblocktranslate %}{% endif %}{% blocktranslate trimmed %}Your choice: {{ reason }}. Nothing is sent.{% endblocktranslate %}</span>{% endif %}
+  <span class="reststroke-note">{{ refusal_form.guarantee }}</span></p>
+{% if refusal_form.non_field_errors %}<p class="reststroke-error" id="reststroke-why_error" tabindex="-1" autofocus>{{ refusal_form.non_field_errors.0 }}</p>{% endif %}
+{% with field=refusal_form.details %}
+<div class="reststroke-field">{{ field.label_tag }}
+  <span class="reststroke-note" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>
+  {{ refusal_form.details_field }}</div>
+{% if field.errors %}<p class="reststroke-error" id="{{ field.auto_id }}_error">{{ field.errors.0 }}</p>{% endif %}
+{% endwith %}
+<div class="reststroke-place">
+  <div class="reststroke-pick" role="group" aria-labelledby="reststroke-why"{% if refusal_form.non_field_errors %} aria-describedby="reststroke-why_error"{% elif refusal_form.chosen %} aria-describedby="reststroke-choice"{% endif %} data-reststroke-show="refused">
+    {% for button in refusal_form.buttons %}<button type="submit" name="{{ button.name }}" value="{{ button.value }}"{% if button == refusal_form.chosen %} class="reststroke-chosen"{% endif %} data-reststroke-outcome="refused">{% if button.argument is None %}{{ button.text }}{% else %}{% blocktranslate trimmed with name=button.argument|visible|marked %}<code>{{ name }}</code> is wrong{% endblocktranslate %}{% endif %}</button>
+    {% endfor %}</div>
+  {% if state_url %}{% include "reststroke/notice.html" with reload_form="reststroke-refuse-form" button_class="reststroke-button" %}{% endif %}
+</div>
