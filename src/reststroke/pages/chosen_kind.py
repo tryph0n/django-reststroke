@@ -20,7 +20,7 @@ from reststroke.utils.characters import show_hidden
 KIND = "kind"
 NO_KIND = "none"
 
-# No identifier of the database has more digits.
+# At most 18 digits, so that the number always fits the identifier of the database.
 _IDENTIFIER = re.compile(r"[1-9][0-9]{0,17}")
 
 

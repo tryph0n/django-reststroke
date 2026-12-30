@@ -15,7 +15,7 @@ The tab "To decide" shows the number of calls that wait for you, for example "To
 
 The list is one table of the calls that you may decide, with one row for each call:
 
-- **Action** says what the call does: the sentence that an administrator wrote for the tool, or the exact name of the tool. Under it, the {term}`main argument` and its value. A value of more than 120 characters shows its first 100 and its size, for example "5200 characters", or "14 lines" from 12 lines. "Tool with no description and no main argument" means that an administrator wrote neither. The row is a link to the page of the call.
+- **Action** says what the call does: the sentence that an administrator wrote for the tool, or the exact name of the tool. Under it, the {term}`main argument` and its value. A value of more than 120 characters shows its first 100 and its size, for example "5200 characters", or "14 lines" from 12 lines. "Tool with no description and no main argument" means that an administrator wrote neither. The action is a link to the page of the call.
 - **Flags** holds the marks "May send data out" and "Above the rights of the requester", in red ([The marks of a call](#the-marks-of-a-call)), and "1 of 2 approvals" for a call that needs more than one.
 - **Requester** gives the requester, then "named by" and the agent, or "signed in, through" and the agent when a sign-in proves who the requester is.
 - **Expires** gives the time left and the {term}`deadline`. It is in bold in the last hour. A call whose deadline has passed can only be refused.
