@@ -410,19 +410,19 @@ def test_the_observation_page_lists_the_codes_of_this_tool_only_with_the_status_
         (
             waits.pk,
             "rule 4, version 1",
-            'An "accept" rule in observation matched, but the call would have waited for a person',
+            'An "accept" rule on trial matched, but the call would have waited for a person',
             CallStatus.PENDING,
         ),
         (
             newer.pk,
             "rule 9",
-            "A rule in observation could not compare its argument",
+            "A rule on trial could not compare its argument",
             CallStatus.PENDING,
         ),
         (
             older.pk,
             "rule 3, version 2",
-            "A rule in observation would have accepted the call",
+            "A rule on trial would have accepted the call",
             CallStatus.ACCEPTED,
         ),
     ]
@@ -441,7 +441,7 @@ def test_the_observation_page_keeps_the_entries_of_a_deleted_rule_and_has_an_emp
 
     page = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
 
-    assert "No rule in observation matched a call" in empty.content.decode()
+    assert "No rule on trial matched a call" in empty.content.decode()
     assert [row.rule for row in page.context["rows"]] == [f"rule {number}, version 1"]
 
 

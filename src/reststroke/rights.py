@@ -52,17 +52,17 @@ TOOL_REMOVED = "tool_removed"
 # The declaration of the tool changed after the acceptance and the arguments of
 # the call no longer match it, so its targets cannot be checked.
 DECLARATION_CHANGED = "declaration_changed"
-# The requester of a call within their rights lost the right to make calls to
+# The requester of a call within their rights lost the right to use
 # the tool after the acceptance.
 REQUESTER_RIGHT_LOST = "requester_right_lost"
 
 # The codes below are facts that an audit entry keeps, not refusals: the rights
 # and the superuser status of a user can change later, so the facts of a step
 # cannot be found again from the rights of today.
-# Only the superuser status gave the requester the right to make calls to the
+# Only the superuser status gave the requester the right to use the
 # tool: without it, the call was above their rights.
 SUPERUSER_ONLY_CALL_RIGHT = "superuser_only_call_right"
-# The requester had the right to make calls to the tool only from the right to
+# The requester had the right to use the tool only from the right to
 # decide them (``can_make_call()``), with no ``CallRight``.
 CALL_RIGHT_FROM_DECISION_RIGHT = "call_right_from_decision_right"
 # Only the superuser status gave the person who decided the call the right to
@@ -164,7 +164,7 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
 
 
 def can_make_call(user: AbstractUser, tool: Tool) -> bool:
-    """Return whether the user has the right to make calls to the tool.
+    """Return whether the user has the right to use the tool.
 
     Same order as ``can_decide()``. A member of a group with a ``CallRight`` on
     the tool can, and so can anyone who can decide the calls to the tool: the

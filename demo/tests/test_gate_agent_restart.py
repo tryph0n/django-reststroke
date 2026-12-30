@@ -170,4 +170,4 @@ def test_the_scripted_agent_logs_a_refusal_of_the_gate_and_returns(
 
     assert outcomes == []
     assert len(caplog.records) == 1
-    assert "Refus de la porte" in caplog.text
+    assert "Refus de la passerelle" in caplog.text

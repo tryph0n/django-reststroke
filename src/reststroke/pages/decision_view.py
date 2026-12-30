@@ -40,8 +40,8 @@ _WAIT_TEXTS = {
         "Rule %(rule)s could not compare its argument, so a person decides."
     ),
     SENDS_DATA_OUT: _(
-        "Rule %(rule)s accepts this call, but its tool sends data out, "
-        "so a person decides."
+        "Rule %(rule)s accepts this call, but its tool may send data out, so a "
+        "person decides."
     ),
     DAILY_BUDGET_USED_UP: _(
         "Rule %(rule)s accepts this call, but its daily budget is used up, "
@@ -59,8 +59,8 @@ _WAIT_TEXTS = {
         "The call changed after it was accepted, so it waits again."
     ),
     ABOVE_RIGHTS: _(
-        "Rule %(rule)s accepts this call, but the requester has no right to "
-        "make calls to this tool, so a person decides."
+        "Rule %(rule)s accepts this call, but the requester may not use this "
+        "tool, so a person decides."
     ),
     AGENT_WITHOUT_RIGHT: _(
         "Rule %(rule)s accepts this call, but the agent has no right to use "
@@ -174,7 +174,7 @@ class DecisionView:
     ``reststroke/decision_view.html`` partial, in the admin or outside it.
 
     Attributes:
-        sends_data_out: True when the tool of the call has the mark "sends data
+        sends_data_out: True when the tool of the call has the mark "may send data
             out" as it is now, or when the tool is gone (a tool with no known
             mark counts as marked, as the default of the field does).
         why_it_waits: The text that says why the call waits, or "" (always ""
@@ -299,7 +299,7 @@ def time_text(moment: datetime | None) -> str:
 
 
 def sends_data_out_mark(call: Call) -> bool:
-    """Return whether the call shows the mark "sends data out".
+    """Return whether the call shows the mark "may send data out".
 
     It is the mark of the tool as it is now. A call whose tool is gone counts as
     marked, as the default of the field does.
@@ -373,11 +373,11 @@ def _agent_rows(call: Call) -> list[tuple[str, str]]:
     if call.content_emptied_at:
         no_evidence = EMPTIED_TEXT
     else:
-        no_evidence = _("The agent cites no evidence.")
+        no_evidence = _("The agent quotes no text.")
     return [
         (_("justification"), _shown(call.justification)),
         (
-            _("evidence (quoted by the agent, not verified)"),
+            _("text that the agent quotes (not verified)"),
             _shown(call.evidence) or no_evidence,
         ),
     ]
@@ -529,7 +529,7 @@ def outcome_line(call: Call) -> str:
     outcome = outcome_text(call)
     if not outcome:
         return ""
-    line = gettext("Outcome of the call: %(outcome)s.") % {"outcome": outcome}
+    line = gettext("Result of the tool: %(outcome)s.") % {"outcome": outcome}
     if call.outcome == Call.Outcome.UNKNOWN:
         line += " " + gettext(
             "Check in the tool before you accept a call that repeats this one."

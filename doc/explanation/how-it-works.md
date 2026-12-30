@@ -4,7 +4,7 @@ An AI agent that calls tools can act on your systems: read data, send messages, 
 
 ```{figure} ../diagrams/call-checks.drawio.png
 :width: 100%
-:alt: The eight checks of one tool call, in two rows. At once: 1, the gate entrance checks the Host and Origin headers, then the agent key or the token of the user (401, 403, 421, or 503 no_answer); 2, the gate filter lets only tools/list and tools/call reach a tool server (JSON-RPC error -32601, Method not found); 3, the arrival checks the agent, its key and end date, the requester, the arguments, the target and the daily limit above the rights (refused; a stored call gets an audit entry); 4, the rules, where the strictest wins and an accept rule never passes a tool that sends data out, a tool to review or a call that needs several approvals (refused, or waits for a person). An arrow "a rule accepts" goes from check 4 to check 7. When a person decides: 5, the person who decides needs a right that covers the level, a sign-in way that the host allows, several different persons, and the deadline (the decision is refused; past the deadline, the call expires); 6, the come back checks the sealed handle, the same content and the deadline (unknown_handle, call_changed, call_expired); 7, the forward check, under a row lock, checks the fingerprint, then the rights again (refused, or waits again and can then only be refused); 8, the send, once, with the tool key, to the tool server (no new send; with no report, the outcome is unknown). A band under all checks: while reststroke gives no usable answer, the gate refuses (no_answer), and a call that already waits keeps waiting.
+:alt: The eight checks of one tool call, in two rows. At once: 1, the gate entrance checks the Host and Origin headers, then the agent key or the token of the user (401, 403, 421, or 503 no_answer); 2, the gate filter lets only tools/list and tools/call reach a tool server (JSON-RPC error -32601, Method not found); 3, the arrival checks the agent, its key and end date, the requester, the arguments, the target record and the daily limit above the rights (refused; a stored call gets an audit entry); 4, the rules, where the strictest wins and an accept rule never passes a tool that may send data out, a tool to review or a call that needs several approvals (refused, or waits for a person). An arrow "a rule accepts" goes from check 4 to check 7. When a person decides: 5, the person who decides needs a right that covers the level, a sign-in way that the host allows, several different persons, and the deadline (the decision is refused; past the deadline, the call expires); 6, the come back checks the sealed handle, the same content and the deadline (unknown_handle, call_changed, call_expired); 7, the forward check, under a row lock, checks the fingerprint, then the rights again (refused, or waits again and can then only be refused); 8, the send, once, with the tool key, to the tool server (no new send; with no report, the outcome is unknown). A band under all checks: while reststroke gives no usable answer, the gate refuses (no_answer), and a call that already waits keeps waiting.
 
 The checks of one call, each with the answer that a failure of the check gives.
 ```
@@ -37,7 +37,7 @@ reststroke ships no adapter for Claude Managed Agents. The README section [Why t
 
 ## Exfiltration mitigation
 
-A {term}`prompt injection` in a document asks the agent to send your data out. The agent obeys: it asks a tool that sends messages to send your list of clients to an outside address. Mark that tool {term}`"sends data out"`, the default for a new tool, and no rule can accept its calls.
+A {term}`prompt injection` in a document asks the agent to send your data out. The agent obeys: it asks a tool that sends messages to send your list of clients to an outside address. Mark that tool {term}`"may send data out"`, the default for a new tool, and no rule can accept its calls.
 
 Only a person can let such a call pass. They see the exact arguments next to the message of the user, as the agent passed it on, and refuse. The tool never gets the call.
 
@@ -49,7 +49,7 @@ Routine calls do not wait for a person. A rule has one of three {term}`effects <
 
 An "accept" rule accepts the calls to its tool at once, up to its {term}`daily budget` if you give one. It leaves these calls waiting for a person:
 
-- a call to a tool marked "sends data out", or to a tool to review;
+- a call to a tool marked "may send data out", or to a tool to review;
 - a call that needs several approvals, because a rule is not a person;
 - a call past the daily budget of the rule, for the rest of the day;
 - a call {term}`above the rights` of the requester;
@@ -72,15 +72,15 @@ A waiting call needs persons whose right covers its sensitivity level, as many a
 
 So an "ask" rule with a higher level or number also covers the waiting calls from its activation. A weaker or deleted rule never takes them below the arrival values. A "refuse" rule decides only the calls that arrive after its activation: a person refuses the calls that already wait.
 
-One function computes both values for each check ({py:func}`~reststroke.rules.evaluation.call_requirements`). The page of the {term}`rules in observation <rule in observation>` shows the values that each "ask" rule would give.
+One function computes both values for each check ({py:func}`~reststroke.rules.evaluation.call_requirements`). The page of the {term}`rules on trial <rule on trial>` shows the values that each "ask" rule would give.
 
 ### The rights of the requester
 
-A requester with no right to make calls to a tool can still make the call, which is then above the rights. No rule accepts it, and a daily limit for each requester bounds such calls ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)).
+A requester with no right to use a tool can still make the call, which is then above the rights. No rule accepts it, and a daily limit for each requester bounds such calls ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)).
 
 A requester may decide their {term}`own call` within their right to decide, but not above their rights. A tool can also keep own calls to some groups.
 
-At the forward, the requester must still be active and on the list of the agent. A call within the rights also needs their right to make calls ([Add a tool, step 6](../how-to/add-a-tool.md#6-give-the-rights)).
+At the forward, the requester must still be active and on the list of the agent. A call within the rights also needs their right to use a tool ([Add a tool, step 6](../how-to/add-a-tool.md#6-give-the-rights)).
 
 ### Sensitivity level: who may decide
 
@@ -120,7 +120,7 @@ reststroke keeps the {term}`fingerprint` of the accepted call, a SHA-256 digest 
 
 :::{dropdown} Where a change is found
 - When its server, tool, arguments or requester changed, the gate finds it at the come back, because the handle holds a digest of them. The agent gets `call_changed`, and the call stays accepted.
-- When another value that the person saw changed (the message, the {term}`justification`, the {term}`evidence` or the deadline), reststroke finds it at the forward. So it does for any change after the come back: the call waits again, and a person can only refuse it.
+- When another value that the person saw changed (the message, the {term}`justification`, the {term}`quoted text` or the deadline), reststroke finds it at the forward. So it does for any change after the come back: the call waits again, and a person can only refuse it.
 :::
 
 Before the send, reststroke compares the fingerprints and checks the rights again, in one transaction under a row lock. When the tool server does not answer, the gate does not send the call again: it may have run, and nobody accepted a second send. The call gets the {term}`outcome "unknown"` after a delay ([`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds)).
@@ -131,11 +131,11 @@ Your agent holds no tool key: only the gate holds them, and no tool key reaches 
 
 While your Django project does not answer, no call passes the gate: the gate {term}`fails closed <fail closed>`. A timeout, a closed port or an error of reststroke is a refusal: the gate answers `no_answer`, and a call that waits keeps waiting. The [Security model](security-model.md#django-down) gives this limit.
 
-## Two-person activation, append-only audit
+## Activation by another person, append-only audit
 
-Each {term}`status` change of a call gets an {term}`audit entry`. Each new or changed rule text acts only after a second person activates it ({term}`two-person activation`). A superuser may activate their own text, and the activation record marks it.
+Each {term}`status` change of a call gets an {term}`audit entry`. Each new or changed rule text acts only after another person activates it ({term}`activation by another person`). A superuser may activate their own text, and the activation record marks it.
 
-A text that can lower the level or the number of an active "ask" rule needs a superuser, even from a second person. Deleting a rule needs no second person, but only a superuser deletes a "refuse" or "ask" rule in force. [Write and activate rules](../how-to/write-and-activate-rules.md) says which text is weaker and who may remove a personal rule.
+A text that can lower the level or the number of an active "ask" rule needs a superuser, even from another person. Deleting a rule needs no other person, but only a superuser deletes a "refuse" or "ask" rule in force. [Write and activate rules](../how-to/write-and-activate-rules.md) says which text is weaker and who may remove a personal rule.
 
 The models and the admin of reststroke refuse to change the activation records and the audit entries: they are {term}`append-only`. Only the command `purge_audit` deletes them, once they are older than the {term}`retention` that the host gives ([Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records)).
 

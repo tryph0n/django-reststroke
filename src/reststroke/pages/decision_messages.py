@@ -51,7 +51,7 @@ NO_FINGERPRINT_MESSAGE = _(
     "again, then accept it or refuse it."
 )
 PERSONAL_RULE_MADE = _(
-    "The personal rule is made. It waits for a second person to activate it: "
+    "The personal rule is made. It waits for another person to activate it: "
     "until then your calls to this tool wait for a decision."
 )
 PERSONAL_RULE_IN_FORCE = _(

@@ -19,13 +19,13 @@
         <mxCell id="a2" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8b1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="JSON-RPC error -32601 (Method not found)" vertex="1">
           <mxGeometry height="90" width="255" x="280" y="255" as="geometry" />
         </mxCell>
-        <mxCell id="k3" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#eef8ee;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;" value="&lt;b&gt;3. Arrival&lt;/b&gt;&lt;br&gt;The agent, its key and end date, the requester, the arguments, the target, the daily limit above the rights" vertex="1">
+        <mxCell id="k3" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#eef8ee;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;" value="&lt;b&gt;3. Arrival&lt;/b&gt;&lt;br&gt;The agent, its key and end date, the requester, the arguments, the target record, the daily limit above the rights" vertex="1">
           <mxGeometry height="200" width="255" x="560" y="40" as="geometry" />
         </mxCell>
         <mxCell id="a3" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8b1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="Refused; a stored call gets an audit entry" vertex="1">
           <mxGeometry height="90" width="255" x="560" y="255" as="geometry" />
         </mxCell>
-        <mxCell id="k4" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#eef8ee;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;" value="&lt;b&gt;4. Rules&lt;/b&gt;&lt;br&gt;The strictest wins. An accept rule never passes a tool that sends data out, a tool to review, or a call that needs several approvals" vertex="1">
+        <mxCell id="k4" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#eef8ee;strokeColor=#1a1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=4;" value="&lt;b&gt;4. Rules&lt;/b&gt;&lt;br&gt;The strictest wins. An accept rule never passes a tool that may send data out, a tool to review, or a call that needs several approvals" vertex="1">
           <mxGeometry height="200" width="255" x="840" y="40" as="geometry" />
         </mxCell>
         <mxCell id="a4" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8b1a1a;strokeWidth=1.5;fontSize=20;fontColor=#000000;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" value="Refused, or waits for a person" vertex="1">

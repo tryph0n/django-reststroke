@@ -1,6 +1,6 @@
 # Decide calls in the inbox
 
-For a {term}`person who decides`: read a call, compare what the {term}`requester` asked with what the agent sends, then accept or refuse it. This page gives the steps, what a mark or a status means, and what to do in each case. [The labels in French](#the-labels-in-french) are at the end of the page. To judge a call or to word a refusal, open the link "Help" of the inbox.
+For a {term}`person who decides`: read a call, compare what the {term}`requester` asked with what the agent sends, then accept or refuse it. This page gives the steps, what a mark or a decision means, and what to do in each case. [The labels in French](#the-labels-in-french) are at the end of the page. To judge a call or to word a refusal, open the link "Help" of the inbox.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ Sign in and open the {term}`inbox` at the prefix that your host chose (for examp
 
 The tab "Calls to decide" shows the number of calls that wait for you, for example "Calls to decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
 
-The list is one table of all the calls that you may decide, and the sentence above it gives their number. The column "kind of work" ({term}`kind of work`) shows the kind of each call, or "No kind". With no choice, the oldest call comes first. To sort, click the header of a column; a second click reverses the order. The number sorts by number, the tool, the kind, the agent and the requester by text (without case and accents), and "arrived at" and "deadline" by date. The marks show in the cell of the tool, under its name and before the request, so a narrow screen shows them before any sideways scroll; they have no sort. Calls with equal values stay oldest first in both directions; a call with no deadline comes last, and a call with no kind comes first, in both directions. The sort is in the address of the page, so "Back to the calls to decide" gives the default order. A row can carry two red marks, "Marked "sends data out"" and "Above the rights of the requester". [The marks of a call](#the-marks-of-a-call) says when each shows and what to check.
+The list is one table of all the calls that you may decide, and the sentence above it gives their number. The column "kind of work" ({term}`kind of work`) shows the kind of each call, or "No kind". With no choice, the oldest call comes first. To sort, click the header of a column; a second click reverses the order. The number sorts by number, the tool, the kind, the agent and the requester by text (without case and accents), and "arrived at" and "deadline" by date. The marks show in the cell of the tool, under its name and before the request, so a narrow screen shows them before any sideways scroll; they have no sort. Calls with equal values stay oldest first in both directions; a call with no deadline comes last, and a call with no kind comes first, in both directions. The sort is in the address of the page, so "Back to the calls to decide" gives the default order. A row can carry two red marks, "Marked "may send data out"" and "Above the rights of the requester". [The marks of a call](#the-marks-of-a-call) says when each shows and what to check.
 
 A call can need several approvals, because its tool or a rule asks for them ({term}`approvals needed`): it waits for each acceptance. When you accepted such a call and it still waits for others, it leaves your list. You cannot accept it again, and your page of the call stays open for the refusal ([When you cannot accept](#when-you-cannot-accept)).
 
@@ -21,12 +21,12 @@ The list shows the calls as they were when the page loaded.
 
 ## 2. Read the call
 
-Open a call with its number. The {term}`decision page` shows the exact arguments of the call, the reason why it waits, the requester and the agent. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The title gives the tool and the {term}`status <status of a call>`, and the line under it says if the requester is "named by the agent" or "proven by a sign-in".
+Open a call with its number. The {term}`decision page` shows the exact arguments of the call, the reason why it waits, the requester and the agent. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The title gives the tool and the {term}`decision <status of a call>`, and the line under it says if the requester is "named by the agent" or "proven by a sign-in".
 
 - **Alerts** at the top, when they apply: the four marks of [The marks of a call](#the-marks-of-a-call).
 - **Compare the request and the call**: on the left, the message of the requester, sent by the agent and "Not verified". On the right, the arguments, which are what the agent will send. The texts "what to check", tagged "Written by an administrator", come first when they are written, and say how to read the comparison.
-- **Text of the agent**: the {term}`justification` and the {term}`evidence`, tagged "Written by the agent · not verified". The agent claims them; they can be false or empty.
-- **Earlier calls in this session**: the calls before this one in the same {term}`session`. The status of a forwarded call also says what the tool did ([step 4](#4-after-the-decision)).
+- **Text of the agent**: the {term}`justification` and the {term}`quoted text`, tagged "Written by the agent · not verified". The agent claims them; they can be false or empty.
+- **Earlier calls in this session**: the calls before this one in the same {term}`session`. For a forwarded call, what the tool did comes after the decision ([step 4](#4-after-the-decision)).
 
 The arguments are the exact call that goes out: a decision carries the {term}`fingerprint` of what the page showed ([The exact call, at most once](../explanation/how-it-works.md#the-exact-call-at-most-once)). Who may decide, by {term}`sensitivity level` and group, is in [The level of a right to decide](add-a-tool.md#the-level-of-a-right-to-decide).
 
@@ -46,13 +46,13 @@ To refuse, write a reason in the field "Reason (sent back to the agent with the 
 
 ### When the call changes while you read it
 
-When the status in the title says "Pending · content changed", press "Show the call as it is now", read the new content, then decide. The button decides nothing.
+When the decision in the title says "Pending · content changed", press "Show the call as it is now", read the new content, then decide. The button decides nothing.
 
 The page then comes back with the new content and the reason that you typed. A content that differs from the one at the arrival is a case of [When you cannot accept](#when-you-cannot-accept), so the page offers only the refusal.
 
 A refusal that you send just after the content changed gets the same page, with the message that the call changed. If your session ended, the reason is lost at the sign-in.
 
-When another person decides the call, or it expires, the status in the title changes, and a notice under the buttons says so: "This call does not wait for a decision any more." A decision that is no longer possible turns grey, and the reason that you typed stays. The rest is in [Advice to the host](host-advice.md#the-refresh-of-the-open-decision-pages).
+When another person decides the call, or it expires, the decision in the title changes, and a notice under the buttons says so: "This call does not wait for a decision any more." A decision that is no longer possible turns grey, and the reason that you typed stays. The rest is in [Advice to the host](host-advice.md#the-refresh-of-the-open-decision-pages).
 
 ### When you cannot accept
 
@@ -69,32 +69,32 @@ In the first three cases below, the page gives the reason in place of the accept
 
 ## 4. After the decision
 
-When you open a call that no longer waits, the box shows its status. A call that a rule or a person closed also shows the stamp "Accepted" or "Refused", who decided and when. For a refusal, the box "Reason sent back to the agent" shows the reason.
+When you open a call that no longer waits, the box shows "Decision: ...". A call that a rule or a person closed also shows the stamp "Accepted" or "Refused", who decided and when. For a refusal, the box "Reason sent back to the agent" shows the reason.
 
-An expired call shows only its status. A call refused at the arrival or before the forward shows its status and the reason, with no stamp, no person and no time. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
+An expired call shows only its decision. A call refused at the arrival or before the forward shows its decision and the reason, with no stamp, no person and no time. A refusal by a rule or at the arrival shows the label of its {term}`reason code`, not a text that a person wrote.
 
-The decision and the {term}`outcome` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Outcome of the call: ...", which says what the tool did. The stamp "Accepted" stays in each case, because the call was accepted:
+The decision and the {term}`result of the tool <outcome>` are two facts. For an accepted call that was {term}`forwarded <forward>`, the box also shows "Result of the tool: ...", which says what the tool did. The stamp "Accepted" stays in each case, because the call was accepted:
 
-| Outcome | Meaning | What to do |
+| Result of the tool | Meaning | What to do |
 | --- | --- | --- |
-| "Succeeded" | The tool answered with no error. Only this case has the green of the status "Forwarded" | Nothing. The outcome does not say that the work is right: reststroke keeps no result of the tool |
+| "Succeeded" | The tool answered with no error. Only this case has the green of the decision "Forwarded" | Nothing. "Succeeded" does not say that the work is right: reststroke does not keep what the tool returned |
 | "Failed" | The tool answered with an error | Look for the error in the tool |
-| {term}`"Unknown (the call may have run or not)" <outcome "unknown">` | No outcome came within the delay | Check in the tool before you accept a call that repeats this one: the page says so too |
-| "Not reported yet" | No outcome is stored, and any of the three can still come | Load the page again to see a later outcome |
+| {term}`"Unknown (the call may have run or not)" <outcome "unknown">` | No result came within the delay | Check in the tool before you accept a call that repeats this one: the page says so too |
+| "Not reported yet" | No result is stored, and any of the three can still come | Load the page again to see a later result |
 
-A call that is not forwarded shows no outcome. When the call is forwarded while its page is open, the page writes the outcome stored then, usually "Not reported yet", and does not ask again.
+A call that is not forwarded shows no result of the tool. When the call is forwarded while its page is open, the page writes the result stored then, usually "Not reported yet", and does not ask again.
 
 ## 5. Do not ask me again
 
 When you accept a call of your own, the accept form can offer the box "Do not ask me again for this tool". Ticked, your accept also makes a {term}`personal rule` that accepts your later calls to this tool. The box shows only in the cases that [The personal rule](../reference/rules.md#the-personal-rule) lists, and is never ticked in advance.
 
-The rule acts only after a second person activates it ({term}`two-person activation`): until then, your calls wait. When your personal rule on this tool already waits or is in force, the box changes nothing.
+The rule acts only after another person activates it ({term}`activation by another person`): until then, your calls wait. When your personal rule on this tool already waits or is in force, the box changes nothing.
 
 :::{warning}
 Tick the box only if you will accept every later call to the tool unread: once active, the rule accepts them with no person.
 :::
 
-The tab "My rules" lists your personal rules with their state today. A rule shows "Waits for activation" until a second person activates it, then "Active" while it decides your calls. The other states are in [The states of a rule](write-and-activate-rules.md#check-that-it-works).
+The tab "My rules" lists your personal rules with their state today. A rule shows "Waits for activation" until another person activates it, then "Active" while it decides your calls. The other states are in [The states of a rule](write-and-activate-rules.md#check-that-it-works).
 
 Each rule has a button "Remove the rule", for a rule that waits or is in force. After the removal, your later calls to the tool go by its other rules, and wait for a person when no rule decides them.
 
@@ -114,8 +114,8 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 ## 8. The other tabs
 
-- "Decided": the calls that you decided, with their status and outcome. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist. An accepted call refused before its forward shows the status "Refused".
-- "History": the calls to each tool that you decide, and the {term}`rules in observation <rule in observation>` of each tool whose calls you decide or whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). If you also write the rules of a tool, you see its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
+- "Decided": the calls that you decided, with their decision and the result of the tool. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist. An accepted call refused before its forward shows the decision "Refused".
+- "History": the calls to each tool that you decide, and the {term}`rules on trial <rule on trial>` of each tool whose calls you decide or whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). If you also write the rules of a tool, you see its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
 - "Calls in my name": the calls that name you as the requester. If you did not ask for one, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call here: a person who may decide it can refuse it.
 - "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
 - "Decision counts": shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
@@ -126,17 +126,17 @@ A red mark tells a person who reads a call to look at one point. There are four.
 
 | Mark | Shows when | Where |
 | --- | --- | --- |
-| Marked "sends data out" | The tool has this setting now, or the tool was removed. It is on by default for a new tool | List and page of the call |
-| Above the rights of the requester | The requester had no right to call this tool when the call arrived. It does not change later | List and page of the call |
+| Marked "may send data out" | The tool has this setting now, or the tool was removed. It is on by default for a new tool | List and page of the call |
+| Above the rights of the requester | The requester had no right to use this tool when the call arrived. It does not change later | List and page of the call |
 | Outside the tool list of the agent | The tool is not in the list of the agent now | Page of the call only |
 | Content emptied | The command `empty_content` emptied a closed call. A call that waits never has it | Page of the call only |
 
-- **Marked "sends data out"** ({term}`"sends data out"`): the tool may send data outside your organization. It is a setting of the tool, on by default, that an administrator sets or removes ([Know the mark "sends data out"](add-a-tool.md#4-know-the-mark-sends-data-out)). reststroke does not read the arguments of a call to set it, so the mark shows on each call to the tool, also a harmless one, for example a tool that only reads. A call with no mark is not a proof that nothing goes out: read the arguments. Check what the call sends, and to whom.
+- **Marked "may send data out"** ({term}`"may send data out"`): the tool may send data outside your organization. It is a setting of the tool, on by default, that an administrator sets or removes ([Know the mark "may send data out"](add-a-tool.md#4-know-the-mark-may-send-data-out)). reststroke does not read the arguments of a call to set it, so the mark shows on each call to the tool, also a harmless one, for example a tool that only reads. A call with no mark is not a proof that nothing goes out: read the arguments. Check what the call sends, and to whom.
 - **Above the rights of the requester** ({term}`above the rights`): the requester was not allowed to make this call when it arrived, and reststroke kept the call for a person to decide. Check why the requester needs it. Who may decide it is in [Give the rights](add-a-tool.md#6-give-the-rights).
 - **Outside the tool list of the agent**: the {term}`tool list of the agent <tool list of an agent>` does not hold this tool now, for example because nobody gave it to the agent, or because an administrator took it out after the call arrived. Check that the agent should still call it.
 - **Content emptied**: the command `empty_content` of your host emptied the arguments and the texts of this closed call, so an empty text or no argument does not mean that the agent sent none. There is nothing left to decide.
 
-The demo (`demo/README.md`) uses these marks as they are, and sets the one thing of its own: only the tool `send_message` has the setting "sends data out".
+The demo (`demo/README.md`) uses these marks as they are, and sets the one thing of its own: only the tool `send_message` has the setting "may send data out".
 
 ## What you can ask
 
@@ -155,7 +155,7 @@ No kind
 Above the rights of the requester
 named by the agent
 proven by a sign-in
-Marked "sends data out"
+Marked "may send data out"
 Outside the tool list of the agent
 Compare the request and the call
 what to check
@@ -177,7 +177,7 @@ Pending :: call status
 %(status)s · content changed
 Accepted :: call status
 Refused :: call status
-Outcome of the call: %(outcome)s.
+Result of the tool: %(outcome)s.
 Succeeded
 Failed
 Not reported yet

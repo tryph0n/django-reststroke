@@ -204,9 +204,9 @@ Decision record: [ADR-004, "The handle of the gate"](../adr/004-gate-interface.m
 
 After each of these crashes:
 
-- In the inbox, the outcome of the call is "Not reported yet". It becomes "Unknown (the call may have run or not)" when `expire_calls` runs, [`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds) after the forward (one hour when unset).
-- The page of the call shows the outcome under "Outcome of the call", and for "unknown" tells to check in the tool.
-- The tool history, the tabs "Decided" and "Calls in my name", and the earlier calls of a session show it after the status. For example: "Forwarded · Not reported yet".
+- In the inbox, the result of the tool is "Not reported yet". It becomes "Unknown (the call may have run or not)" when `expire_calls` runs, [`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds) after the forward (one hour when unset).
+- The page of the call shows the result under "Result of the tool", and for "unknown" tells to check in the tool.
+- The tool history, the tabs "Decided" and "Calls in my name", and the earlier calls of a session show it after the decision. For example: "Forwarded · Not reported yet".
 - The admin shows the outcome on the page of the call too.
 
 ### Reasons and limits after a crash
@@ -256,7 +256,7 @@ At each restore, whatever the changes after the backup point:
    - each group: a permission that it lost, a removed team manager, a deleted group;
    - each right ([Give the rights](add-a-tool.md#6-give-the-rights)): a removed right, a lowered level, a new right to decide one's own calls, because it reserves them to its groups;
    - each rule: a new text, an activation, a removal;
-   - each tool: its declaration of arguments, a review, the mark {term}`"sends data out"`, the approvals needed, a deleted tool;
+   - each tool: its declaration of arguments, a review, the mark {term}`"may send data out"`, the approvals needed, a deleted tool;
    - each user that you [erased](personal-data.md#erase-a-user), and what `empty_content` and `purge_audit` removed: run both commands again if you use them.
 3. Put a new handle secret on each gate, the same on all the gates of the host. Make it as in [a leaked handle secret](#a-leaked-handle-secret): the command `python -m reststroke.gate.new_handle_secret <new file>`, then `handle_secret_file` of each gate.
 4. Start the gates. They read the new secret at start.

@@ -144,7 +144,7 @@ def _closing_lines(call: Call, reader: AbstractUser) -> list[str]:
     # An accepted call is not final, so its page asks this every 2 s: one read of
     # the decisions, whatever the number of approvers.
     prefetch_related_objects([call], decisions_with_persons())
-    status = gettext("Status: %(status)s.") % {"status": call.get_status_display()}
+    status = gettext("Decision: %(status)s.") % {"status": call.get_status_display()}
     lines = [f"{DECISION_MESSAGES[ALREADY_DECIDED]} {status}"]
     outcome = outcome_line(call)
     if outcome:

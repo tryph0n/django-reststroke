@@ -18,7 +18,7 @@
     {% for row in rows %}
     <tr>
       <td><a href="{{ row.url }}">{{ row.call.pk }}</a></td>
-      <td>{{ row.tool }}{% if row.sends_data_out %}<p class="reststroke-alert"><strong>{% translate 'Marked "sends data out"' %}</strong></p>{% endif %}{% if row.above_rights %}<p class="reststroke-alert"><strong>{{ row.above_rights }}</strong></p>{% endif %}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
+      <td>{{ row.tool }}{% if row.sends_data_out %}<p class="reststroke-alert"><strong>{% translate 'Marked "may send data out"' %}</strong></p>{% endif %}{% if row.above_rights %}<p class="reststroke-alert"><strong>{{ row.above_rights }}</strong></p>{% endif %}{% if row.message %}<p class="reststroke-request"><span class="reststroke-request-label">{% translate "Request" %}</span> {{ row.message|linebreaksbr }}</p>{% endif %}</td>
       <td class="reststroke-compact">{{ row.kind }}</td>
       <td class="reststroke-compact">{{ row.agent }}</td>
       <td class="reststroke-compact">{{ row.requester }}<br>{{ row.call.get_requester_proof_display }}</td>

@@ -83,7 +83,7 @@ class _RaiseOnlyToolForm(ModelForm):
     """Refuses what only a superuser may do on a tool.
 
     Two changes weaken the check of the later calls: a number of approvals
-    below the one that the tool holds, and the removal of the mark "sends data
+    below the one that the tool holds, and the removal of the mark "may send data
     out" while an "accept" rule is in force on the tool. The rules are read at
     the save, so a rule activated after the page was shown counts.
     """
@@ -116,7 +116,7 @@ class _RaiseOnlyToolForm(ModelForm):
 
 @admin.register(Tool)
 class ToolAdmin(FreshPageAdmin):
-    """Sets the mark "sends data out", the declaration and the kind of work.
+    """Sets the mark "may send data out", the declaration and the kind of work.
 
     The model permissions are not enough: a person also needs the right to
     write rules on the tool, because removing the mark lets an "accept" rule
@@ -328,7 +328,7 @@ class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
 
 @admin.register(ToolMarkEntry)
 class ToolMarkEntryAdmin(_ReadOnlyAdmin):
-    """Shows who set or removed the mark "sends data out", with filters."""
+    """Shows who set or removed the mark "may send data out", with filters."""
 
     shown_fields = (
         "tool",

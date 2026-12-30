@@ -19,7 +19,7 @@ Each row is one piece of advice, with what to do and where it is.
 | Reads | Return only what the requester can see. | [The reads](#the-reads-stay-within-the-rights-of-the-requester) |
 | Requester | Filter with the requester of the `_meta` key, not with an argument. | [The `_meta` key](#the-tool-finds-the-requester-in-the-meta-key) |
 | Repeats | Keep the stable identifiers that a tool ran, and drop a repeat. | [Drop a repeat](#the-tool-drops-a-call-that-it-already-ran) |
-| Targets | Refuse a target that the requester cannot see, as if it did not exist. | [The targets](#the-tool-refuses-a-target-that-the-requester-cannot-see) |
+| Target records | Refuse a target record that the requester cannot see, as if it did not exist. | [The target records](#the-tool-refuses-a-target-record-that-the-requester-cannot-see) |
 | Browser | Set a Content-Security-Policy with no inline script. | [The policy](#a-content-security-policy-for-the-project) |
 | Rate limit | Let the requests that end in `/state/` pass the rate limit of your web server. | [The refresh](#the-refresh-of-the-open-decision-pages) |
 | Audit | Give the app a database role that cannot change the audit. | [Audit database role](audit-database-role.md) |
@@ -45,7 +45,7 @@ Keep the admin for the technical team. The reason is in [Include the URLs, in "I
 
 ### Tools that send data out, and the system prompt
 
-Put each tool that has a side effect or sends data out of the host behind the gate. Keep the mark {term}`"sends data out"` on each tool that can send data out: no "accept" rule applies to it ([Add a tool, step 4](add-a-tool.md#4-know-the-mark-sends-data-out)).
+Put each tool that has a side effect or sends data out of the host behind the gate. Keep the mark {term}`"may send data out"` on each tool that can send data out: no "accept" rule applies to it ([Add a tool, step 4](add-a-tool.md#4-know-the-mark-may-send-data-out)).
 
 Put no secret and no access rule in the system prompt of the agent ([Security model](../explanation/security-model.md#tools-called-with-no-person)).
 
@@ -77,9 +77,9 @@ The gate never sends a call twice ([At most once](../explanation/security-model.
 - When the effect is outside a database (an email, a payment), give the identifier to that service as its idempotency key. Or keep the identifiers in a store that a restore of the reststroke database does not roll back.
 - An agent that sends a call again makes a new call with a new identifier, so the identifier does not catch that repeat.
 
-### The tool refuses a target that the requester cannot see
+### The tool refuses a target record that the requester cannot see
 
-Make each tool of the host refuse a call on a target that the requester cannot see, as if the target did not exist. The refusal then does not tell the agent that the target exists. reststroke also refuses such a call before it goes to a person ([Add a tool, step 3](add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record)).
+Make each tool of the host refuse a call on a target record that the requester cannot see, as if it did not exist. The refusal then does not tell the agent that it exists. reststroke also refuses such a call before it goes to a person ([Add a tool, step 3](add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record)).
 
 ### A Content-Security-Policy for the project
 

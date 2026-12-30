@@ -48,8 +48,8 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | No running total | Each call is read alone: an amount split under a threshold passes at the lower level. |
 | One argument for each rule | A rule reads one top-level argument, so none reads an amount with its currency. |
 | Sign and unit | "At least 1000" matches neither -5000 nor 10 in a tool that counts in thousands. |
-| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, status, requester, decider and reason, not its arguments. |
-| Rules | "Rules in observation" and the History tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
+| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments. |
+| Rules | "Rules on trial" and the History tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
 | Admin | The admin pages of the calls ignore the level: active staff who may view or change calls see each call and its arguments. |
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
 | Call that a rule accepted | It is {term}`forwarded <forward>` even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
@@ -62,7 +62,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 - The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
 - The history also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
 - The page of the proposed rules groups the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. It shows proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence.
-- The page "Rules in observation" of a tool lists each call that a {term}`rule in observation` matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
+- The page "Rules on trial" of a tool lists each call that a {term}`rule on trial` matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
 - For an "accept" rule, the entry `observed_accept_waits` also tells that the tool or the call keeps the rule from passing the call. A reader who knows that the tool was reviewed, not marked and needed one approval learns that the requester or the agent lacked a right.
 - A person who may decide the calls to a tool and write its rules sees its "ask" rules in the admin, values and levels included. An "ask" rule on one argument with a level above theirs can then tell the value of that argument in a hidden call.
 - These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the History or rule numbers, which the persons use each day.
@@ -80,7 +80,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 **Risk.** For an active superuser, [`has_perm()` always returns true](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.has_perm). So a superuser decides any call at any level, their own included, but not an own call that arrived above their rights.
 
-**reststroke.** It refuses a superuser signed in a way that the host does not allow. The {term}`audit` keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
+**reststroke.** It refuses a superuser signed in in a way that the host does not allow. The {term}`audit` keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
 
 **Host.** It gives that status only to persons who may decide every call.
 
@@ -98,9 +98,9 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 **Risk.** A {term}`prompt injection` in a document can make the agent call a tool, for example to send data out ([OWASP LLM01](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)). reststroke does not detect it.
 
-**reststroke.** A call to a tool marked {term}`"sends data out"` never passes by a rule alone: a "refuse" rule refuses it, or a person decides. That person reads a {term}`justification` and {term}`evidence` from the agent, which can be false, and can miss an injection.
+**reststroke.** A call to a tool marked {term}`"may send data out"` never passes by a rule alone: a "refuse" rule refuses it, or a person decides. That person reads a {term}`justification` and {term}`quoted text` from the agent, which can be false, and can miss an injection.
 
-**Host.** It [marks each tool](../how-to/add-a-tool.md#4-know-the-mark-sends-data-out) that can send data out.
+**Host.** It [marks each tool](../how-to/add-a-tool.md#4-know-the-mark-may-send-data-out) that can send data out.
 
 ### Text supplied by the model
 
@@ -113,7 +113,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 :::{dropdown} The texts that show a hidden character in a visible form
 | Where | The texts |
 |---|---|
-| The decision view, the call | The message of the requester, the justification, the evidence, the arguments, the names of the server, the tool and the kind of work |
+| The decision view, the call | The message of the requester, the justification, the quoted text, the arguments, the names of the server, the tool and the kind of work |
 | The decision view, the rest | The session and origin references; the purpose, contact group, tool list and deciding groups of the agent; the texts "What to check" |
 | The inbox pages and the decide page | Also the agent name, the contact group of the agent and the user names |
 | The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, the session and origin references, and the reason that a person wrote for a decision on the page of a call |
@@ -143,7 +143,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Data that leave reststroke
 
-**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the evidence can quote data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the AI provider. The requester also reads it in "Calls in my name", with the name of the person who refused.
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the AI provider. The requester also reads it in "Calls in my name", with the name of the person who refused.
 
 **reststroke.** It sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) details these flows.
 
@@ -163,7 +163,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 **Risk.** reststroke checks only the calls through the {term}`gate`. With a tool outside it, a booby-trapped text can make an agent send private data out with no human ([the lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)).
 
-**reststroke.** No "accept" rule applies to a tool marked "sends data out".
+**reststroke.** No "accept" rule applies to a tool marked "may send data out".
 
 **Host.** A tool outside the gate [has no side effect and sends nothing out](../how-to/host-advice.md#tools-that-send-data-out-and-the-system-prompt) of the host. The system prompt holds no secret and no access rule ([OWASP LLM07](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/)).
 
@@ -173,7 +173,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 **reststroke.** Django checks the rights, never the agent, as [OWASP LLM06](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) advises.
 
-**Host.** Its tools also [check what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-that-the-requester-cannot-see).
+**Host.** Its tools also [check what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-record-that-the-requester-cannot-see).
 
 ### Requests that reach a tool server
 
@@ -256,9 +256,9 @@ The gate needs the content [to run a call that it no longer keeps](../adr/004-ga
 | The domain in capitals, `x@COMPANY.EXAMPLE` | It is the domain `company.example`, so the rule does not refuse it. `x@OUTSIDE.EXAMPLE` is refused. |
 | A display name, `Name <x@outside.example>` | It ends with `>`, so the rule refuses it, and also `Name <y@company.example>`, an address of the company. |
 
-**reststroke.** A missed call goes on to the other rules, and "ends with" cannot accept. On a tool marked "sends data out", it then waits for a person. The comparison reads the whole text, not the address that a tool reads.
+**reststroke.** A missed call goes on to the other rules, and "ends with" cannot accept. On a tool marked "may send data out", it then waits for a person. The comparison reads the whole text, not the address that a tool reads.
 
-**Host.** It writes each text of "ends with" with its `@`, and marks a tool that sends messages as "sends data out". For exact bounds, its tool takes the amount as a text.
+**Host.** It writes each text of "ends with" with its `@`, and marks a tool that sends messages as "may send data out". For exact bounds, its tool takes the amount as a text.
 
 :::{dropdown} Numbers and dates
 The bounds read the argument as a number ([The reading of a number](../reference/rules.md#the-reading-of-a-number)). A JSON number with a point or an exponent becomes the nearest float, so `0.1000000000000000000001` equals a bound of `0.1`. A rule tests no date, because a tool declaration has no date type.
@@ -280,7 +280,7 @@ The bounds read the argument as a number ([The reading of a number](../reference
 
 **reststroke.** It checks the rights again just before the gate forwards a call, so the window is short. A "refuse" rule activated after the arrival does not stop the call. A person refuses it while it waits, and a stop of the agent refuses it until its forward.
 
-**Host.** Its tool checks [what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-that-the-requester-cannot-see) when it runs the call. No setting shortens the window.
+**Host.** Its tool checks [what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-record-that-the-requester-cannot-see) when it runs the call. No setting shortens the window.
 
 ### At most once
 
@@ -342,7 +342,7 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 ### Retention
 
-**Risk.** The content of a call can hold personal data: its arguments, justification, evidence, message of the requester and refusal reason. reststroke sets no duration and deletes nothing by itself.
+**Risk.** The content of a call can hold personal data: its arguments, justification, quoted text, message of the requester and refusal reason. reststroke sets no duration and deletes nothing by itself.
 
 **reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete.
 

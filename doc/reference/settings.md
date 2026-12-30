@@ -126,7 +126,7 @@ The number of calls above the rights that one requester can make in one day.
 
 ## The records that a call names
 
-Two settings give, for each tool whose call names a record, the functions of your project that check that record. The record is the value of an argument that the declaration of the tool marks `target` (a {term}`target`).
+Two settings give, for each tool whose call names a record, the functions of your project that check that record. The record is the value of an argument that the declaration of the tool marks `target` (a {term}`target record`).
 
 Both settings are dicts: each key is a tool, as `"<server>/<name>"`, and each value is the dotted path of a function. A key that names no tool is allowed.
 
@@ -188,16 +188,16 @@ RESTSTROKE_TARGET_VERSION = {
 The rules of the function:
 
 - It returns a text that changes when the record changes in a way that matters: a version number or the time of the last change.
-- The text holds no value of the target and no personal data, because `empty_content` does not empty `Call.target_versions`.
+- The text does not hold the value of the `target` argument and no personal data, because `empty_content` does not empty `Call.target_versions`.
 - It does not raise. At the arrival, an error or a value that is not a text gives the HTTP 500 of any error. Nothing is stored, and the gate refuses the call.
 - It reads the record with no lock, and the tool runs after the forward. So a change after that read is not seen: the tool still checks the record on its side.
 
 What reststroke does with it:
 
 - A record can change between the arrival and the run, such as an order that ships in between.
-- Only the tools that the setting names are checked, because only the host knows which changes matter. A tool with no entry, and a call that names no target, read and store no version.
-- At the arrival, after the check of the visibility, reststroke stores the version of each target, by the name of its argument, in `Call.target_versions`. It stores no value of a target, because the content of a call can be emptied.
-- At the forward, after the check of the visibility, it reads each version again. A version that differs refuses the call with `target_changed`, which the agent gets as it is, because the requester sees the target.
+- Only the tools that the setting names are checked, because only the host knows which changes matter. A tool with no entry, and a call that names no target record, read and store no version.
+- At the arrival, after the check of the visibility, reststroke stores the version of each target record, by the name of its argument, in `Call.target_versions`. It does not store the value of the argument, because the content of a call can be emptied.
+- At the forward, after the check of the visibility, it reads each version again. A version that differs refuses the call with `target_changed`, which the agent gets as it is, because the requester sees the target record.
 - The call does not wait again: the agent can make the call again, and the new call stores the new version.
 
 :::{warning}
@@ -205,11 +205,11 @@ When you add a tool to this setting, its {term}`open calls <open call>` have no 
 :::
 
 :::{dropdown} The versions that cannot be compared
-At the forward, a version that cannot be compared counts as a change, because only an equal version proves that the target did not change:
+At the forward, a version that cannot be compared counts as a change, because only an equal version proves that the target record did not change:
 
 - an error of the function, a database error included, which runs in a savepoint;
 - a value that is not a text;
-- a target with no stored version.
+- a target record with no stored version.
 
 A warning to the logger `reststroke.rights` gives the tool and the type of the error (event `target_version_unreadable`), and no value.
 :::

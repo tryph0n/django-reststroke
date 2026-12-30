@@ -124,8 +124,8 @@ class CallRight(models.Model):
             ),
         )
         ordering = ("created_at", "pk")
-        verbose_name = _("right to make calls")
-        verbose_name_plural = _("rights to make calls")
+        verbose_name = _("right to use a tool")
+        verbose_name_plural = _("rights to use a tool")
 
     def __str__(self) -> str:
         return f"{self.group.name} · {self.tool}"

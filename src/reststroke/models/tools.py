@@ -96,7 +96,7 @@ class Tool(models.Model):
         _("declaration of the arguments"), default=dict, blank=True
     )
     sends_data_out = models.BooleanField(
-        _("sends data out"),
+        _("may send data out"),
         default=True,
         help_text=_(
             'A call to a marked tool never passes by an "accept" rule: a person '
@@ -231,7 +231,7 @@ class Tool(models.Model):
 
 
 class ToolMarkEntry(_AppendOnlyModel):
-    """An entry that records who set or removed the mark "sends data out".
+    """An entry that records who set or removed the mark "may send data out".
 
     Entries are only added: the model refuses a change and a deletion, except in the purge.
     The entry copies the names of the tool, so it stays readable
@@ -257,7 +257,7 @@ class ToolMarkEntry(_AppendOnlyModel):
         verbose_name=_("actor"),
     )
     # The new value: true when the mark is set, false when it is removed.
-    sends_data_out = models.BooleanField(_("sends data out"))
+    sends_data_out = models.BooleanField(_("may send data out"))
 
     class Meta:
         ordering = ("created_at", "pk")

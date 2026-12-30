@@ -76,9 +76,7 @@ def test_a_person_lists_and_removes_their_rule_and_their_next_call_waits(
         pytest.param(
             {"start_date": date(2999, 1, 1)}, "Not yet in force", id="start to come"
         ),
-        pytest.param(
-            {"mode": Rule.Mode.OBSERVATION}, "In observation", id="observation"
-        ),
+        pytest.param({"mode": Rule.Mode.OBSERVATION}, "On trial", id="observation"),
         pytest.param(
             {"mode": Rule.Mode.OBSERVATION, "end_date": date(2000, 1, 1)},
             "Ended",

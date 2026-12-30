@@ -102,7 +102,7 @@ class Call(_StatusModel):
     arguments = models.JSONField(_("arguments"), null=True, blank=True)
     requester_message = models.TextField(_("message from the requester"), blank=True)
     justification = models.TextField(_("justification"), blank=True)
-    evidence = models.TextField(_("evidence"), blank=True)
+    evidence = models.TextField(_("quoted text"), blank=True)
     session = models.ForeignKey(
         AgentSession,
         on_delete=models.PROTECT,
@@ -115,12 +115,14 @@ class Call(_StatusModel):
         _("class of the call"), max_length=16, choices=RightsClass, blank=True
     )
     status = models.CharField(
-        _("status"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
+        _("decision"), max_length=32, choices=CallStatus, default=CallStatus.PENDING
     )
     # Empty until a forwarded call gets its outcome, once: "succeeded" or
     # "failed" (a tool error) as the gate reports it, or "unknown" when no
     # report comes within the delay (``reststroke.calls.outcomes``).
-    outcome = models.CharField(_("outcome"), max_length=16, choices=Outcome, blank=True)
+    outcome = models.CharField(
+        _("result of the tool"), max_length=16, choices=Outcome, blank=True
+    )
     # Set at arrival for a call that waits for a person, or by the forward
     # for a call that a rule accepted and that waits again after a change.
     # Empty when the call waits for no decision: refused at entry, or answered
@@ -161,7 +163,9 @@ class Call(_StatusModel):
     # target, because the content of a call can be emptied. The forward
     # compares it with the versions that the host gives then. The fingerprint does
     # not cover it, for the reason given for ``requester_proof``.
-    target_versions = models.JSONField(_("target versions"), default=dict, blank=True)
+    target_versions = models.JSONField(
+        _("versions of the target records"), default=dict, blank=True
+    )
     # The SHA-256 hex computed when the call arrives.
     fingerprint = models.CharField(_("fingerprint"), max_length=64, blank=True)
     created_at = models.DateTimeField(_("arrived at"), default=timezone.now)
@@ -390,8 +394,8 @@ class AuditEntry(_AppendOnlyModel):
     # The version of the rule that decided or observed the call, None when no version is known.
     rule_version = models.PositiveIntegerField(_("rule version"), null=True, blank=True)
     # Empty for a new call.
-    old_status = models.CharField(_("old status"), max_length=32, blank=True)
-    new_status = models.CharField(_("new status"), max_length=32)
+    old_status = models.CharField(_("old state"), max_length=32, blank=True)
+    new_status = models.CharField(_("new state"), max_length=32)
     # A code, never a free text.
     reason_code = models.CharField(_("reason code"), max_length=64, blank=True)
     # The fingerprint of the step. At the arrival only the entry of an accepted

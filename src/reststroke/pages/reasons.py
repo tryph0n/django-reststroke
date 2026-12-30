@@ -82,17 +82,17 @@ REASON_LABELS = {
     REFUSED_BY_RULE: _("Refused by a rule"),
     REFUSED_BY_PERSON: _("Refused by a person"),
     RULE_EVALUATION_FAILED: _("A rule could not compare its argument"),
-    SENDS_DATA_OUT: _("The tool sends data out"),
+    SENDS_DATA_OUT: _("The tool may send data out"),
     TOOL_TO_REVIEW: _("No person reviewed the current definition of the tool"),
     SEVERAL_APPROVALS: _("The call needs the approval of several persons"),
     DAILY_BUDGET_USED_UP: _("The daily budget of a rule is used up"),
-    OBSERVED_ACCEPT: _("A rule in observation would have accepted the call"),
-    OBSERVED_REFUSE: _("A rule in observation would have refused the call"),
+    OBSERVED_ACCEPT: _("A rule on trial would have accepted the call"),
+    OBSERVED_REFUSE: _("A rule on trial would have refused the call"),
     OBSERVED_ACCEPT_WAITS: _(
-        'An "accept" rule in observation matched, but the call would have waited for a person'
+        'An "accept" rule on trial matched, but the call would have waited for a person'
     ),
-    OBSERVED_ASK: _("A rule in observation would have asked a person"),
-    OBSERVED_FAILED: _("A rule in observation could not compare its argument"),
+    OBSERVED_ASK: _("A rule on trial would have asked a person"),
+    OBSERVED_FAILED: _("A rule on trial could not compare its argument"),
     MISSING_ARGUMENT: _("A required argument is missing"),
     UNEXPECTED_ARGUMENT: _("An argument is not declared by the tool"),
     WRONG_TYPE: _("An argument is not of its declared type"),
@@ -107,11 +107,13 @@ REASON_LABELS = {
     ),
     ARGUMENTS_TOO_DEEP: _("The arguments are nested too deep"),
     INACTIVE_REQUESTER: _("The requester is an inactive user"),
-    TARGET_NOT_VISIBLE: _("The target exists and the requester cannot see it"),
-    TARGET_NOT_FOUND: _("The target does not exist"),
-    TARGET_NOT_DECLARED: _("The host did not say who can see the target of the tool"),
-    TARGET_CHANGED: _("The target changed since the call arrived"),
-    ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
+    TARGET_NOT_VISIBLE: _("The target record exists and the requester cannot see it"),
+    TARGET_NOT_FOUND: _("The target record does not exist"),
+    TARGET_NOT_DECLARED: _(
+        "The organization did not say who can see the target records of the tool"
+    ),
+    TARGET_CHANGED: _("The target record changed since the call arrived"),
+    ABOVE_RIGHTS: _("The requester may not use the tool"),
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
     AGENT_DISABLED: _("The agent is disabled"),
     AGENT_KEY_CHANGED: _("The agent got a new key"),
@@ -127,7 +129,7 @@ REASON_LABELS = {
     OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
     OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
     SIGN_IN_WAY_NOT_ALLOWED: _(
-        "The person signed in a way that the host does not allow"
+        "The person signed in in a way that the organization does not allow"
     ),
     ALREADY_DECIDED: _("The call was already decided"),
     ALREADY_APPROVED: _("The person already accepted the call"),
@@ -138,24 +140,23 @@ REASON_LABELS = {
     DECLARATION_CHANGED: _(
         "The arguments of the call no longer match the declaration of the tool"
     ),
-    REQUESTER_RIGHT_LOST: _("The requester lost the right to make calls to the tool"),
-    OUTCOME_SUCCEEDED: _("Outcome reported by the gate: succeeded"),
-    OUTCOME_FAILED: _("Outcome reported by the gate: failed"),
-    OUTCOME_UNKNOWN: _("No outcome reported within the delay: unknown"),
+    REQUESTER_RIGHT_LOST: _("The requester lost the right to use the tool"),
+    OUTCOME_SUCCEEDED: _("Result reported by the gate: succeeded"),
+    OUTCOME_FAILED: _("Result reported by the gate: failed"),
+    OUTCOME_UNKNOWN: _("No result reported within the delay: unknown"),
     SUPERUSER_ONLY_CALL_RIGHT: _(
-        "Only the superuser status gave the requester the right to make calls to "
-        "the tool"
+        "Only the superuser status gave the requester the right to use the tool"
     ),
     CALL_RIGHT_FROM_DECISION_RIGHT: _(
-        "The requester had the right to make calls to the tool only from the right "
-        "to decide them"
+        "The requester had the right to use the tool only from the right to "
+        "decide its calls"
     ),
     SUPERUSER_ONLY_DECISION: _(
         "Only the superuser status gave the person who decided the right to decide "
         "the call"
     ),
     SUPERUSER_ONLY_TARGET: _(
-        "Only the superuser status let the requester see the targets of the call"
+        "Only the superuser status let the requester see the target records of the call"
     ),
 }
 

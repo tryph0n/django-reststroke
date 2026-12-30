@@ -189,7 +189,7 @@ The gate passes them to reststroke. Each key is a field under the prefix `io.git
 | `origin_reference` | Yes | The {term}`origin reference`, which finds the request again in the AI tool |
 | `requester_message` | No | The message of the requester that started the run |
 | `justification` | No | A text of the model: why it makes the call ({term}`justification`) |
-| `evidence` | No | A text of the model that supports the call ({term}`evidence`) |
+| `evidence` | No | A text of the model that supports the call ({term}`quoted text`) |
 
 A required field that is missing, empty or not a text gives `no` with `missing_field` and the field, and nothing is stored. In sign-in mode, the requester is the value of the claim `requester_claim` of the token. [The arrival](../reference/gate-interface.md#the-arrival) gives the rule of each field; {py:data}`~reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`~reststroke.gate.server.OPTIONAL_FIELDS` list them.
 

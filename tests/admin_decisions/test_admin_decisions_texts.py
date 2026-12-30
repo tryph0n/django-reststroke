@@ -166,7 +166,7 @@ def test_empty_evidence_says_the_agent_cites_none(
     set_text(call, "justification", justification)
     set_text(call, "evidence", evidence)
     page = client_of(decider).get(accept_url(call)).content.decode()
-    assert ("L’agent ne cite aucune preuve." in page) is shown
+    assert ("L’agent ne cite aucun texte." in page) is shown
 
 
 def test_the_texts_of_the_agent_are_labelled_apart_from_the_message_of_the_requester(
@@ -177,7 +177,7 @@ def test_the_texts_of_the_agent_are_labelled_apart_from_the_message_of_the_reque
     assert "Message du demandeur, transmis par l’agent" in before
     assert "Message du demandeur" not in agent_part
     assert "<th>justification</th>" in agent_part
-    assert "<th>preuves (citées par l’agent, non vérifiées)</th>" in agent_part
+    assert "<th>texte que l’agent cite (non vérifié)</th>" in agent_part
 
 
 def test_the_breadcrumb_links_to_the_page_of_the_call(known, decider):

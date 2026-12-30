@@ -23,7 +23,7 @@ def offers_personal_rule(
 
     The person must be the requester of the call, the call must be within their
     rights and the tool must not reserve own calls to a right that they lack
-    (``decision_refusal()`` gives None), and the tool must not be marked "sends
+    (``decision_refusal()`` gives None), and the tool must not be marked "may send
     data out", which no "accept" rule may cover. The call must need one approval
     (``requirements_now()``): a rule is not a person, so an "accept" rule passes
     no call for which the tool or an "ask" rule asks for several. No rule that
@@ -75,7 +75,7 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
         The rule, new or existing.
 
     Raises:
-        ValidationError: The tool is marked "sends data out", which no
+        ValidationError: The tool is marked "may send data out", which no
             "accept" rule may cover (``WaitingRuleText.clean()``).
     """
     with transaction.atomic():

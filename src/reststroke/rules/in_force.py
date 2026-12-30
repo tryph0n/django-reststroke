@@ -67,7 +67,7 @@ def accept_rule_in_force(tool: Tool) -> bool:
         tool: The tool.
 
     Returns:
-        True when removing the mark "sends data out" would let such a rule
+        True when removing the mark "may send data out" would let such a rule
         accept calls that wait for a person.
     """
     # The same test as ``has_ended()`` in ``utils/days.py``: the rule holds through its end date.
