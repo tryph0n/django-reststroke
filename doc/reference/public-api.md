@@ -61,6 +61,7 @@ Each class that a sheet styles, a template sets, the Python code writes or the s
 - Only in `reststroke/pages.css`:
   - `reststroke-page`: the block that holds the markup of reststroke in an admin page. Around it, the titles, links and buttons are those of the admin.
   - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`.
+  - The drawing of a step of a call: `reststroke-sign`, `reststroke-full`.
 - A class built from a value (one pattern each):
   - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
   - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).

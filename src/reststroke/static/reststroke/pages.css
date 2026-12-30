@@ -469,3 +469,23 @@
     border: 1px solid;
   }
 }
+
+/* One sign for each step, always with its word. */
+.reststroke-inbox .reststroke-sign,
+.reststroke-admin .reststroke-sign {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.45em;
+}
+
+.reststroke-inbox .reststroke-sign .reststroke-full,
+.reststroke-admin .reststroke-sign .reststroke-full {
+  fill: currentcolor;
+  stroke: none;
+}

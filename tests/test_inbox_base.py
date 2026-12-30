@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from django.core.management import call_command
 from django.template import engines
+from django.template.loader import render_to_string
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import translation
@@ -282,6 +283,28 @@ def test_the_files_that_the_sheets_name_are_in_the_package(tmp_path):
 
     published = next((tmp_path / "reststroke").glob("pages.*.css")).read_text()
     assert len(re.findall(r'url\("fonts/[\w-]+\.[0-9a-f]+\.woff2"\)', published)) == 2
+
+
+def test_each_step_of_a_call_has_its_own_drawing_that_a_screen_reader_skips():
+    names = [
+        "agent",
+        "parcel",
+        "person",
+        "tool",
+        "flag",
+        "cross",
+        "question",
+        "clock",
+        "rule",
+    ]
+
+    drawings = [
+        render_to_string("reststroke/sign.html", {"name": name}) for name in names
+    ]
+
+    assert all("<path" in drawing for drawing in drawings)
+    assert all('aria-hidden="true"' in drawing for drawing in drawings)
+    assert len(set(drawings)) == len(names)
 
 
 def package_names():
