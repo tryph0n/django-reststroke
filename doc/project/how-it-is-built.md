@@ -28,9 +28,9 @@ The hooks, in their order, and what each one checks:
 | `diagrams` | Each PNG of `doc/diagrams/` holds the text of its source. |
 | `zizmor` | The security of the workflows, with the online audits when it finds a GitHub token. |
 | `actionlint` | The workflows are valid. |
-| `commit-message` | The commit message follows Conventional Commits 1.0.0, with the types of the workflow "PR". |
+| `commit-message` | The commit message follows Conventional Commits 1.0.0, with the rule of the workflow "PR". It also accepts the messages that git writes, for example of a `fixup!` commit. |
 
-`git commit --no-verify` skips the hooks. The CI stays the guarantee: it runs each of these checks again, except zizmor, actionlint and the message check. A person runs zizmor before a release, and the workflow "PR" checks the title of the pull request (both below).
+`git commit --no-verify` skips the hooks. The CI stays the guarantee: it runs each of these checks again, except zizmor and actionlint. A person runs zizmor before a release, and the workflow "PR" does the message check on each commit of a pull request (both below).
 
 ## Tests
 
@@ -85,7 +85,7 @@ The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/djang
 - The demo guide gives the commands and the output of each script: [Checks with no person](https://github.com/tryph0n/django-reststroke/blob/v0.1.0/demo/README.md#checks-with-no-person), [Sign-in mode](https://github.com/tryph0n/django-reststroke/blob/v0.1.0/demo/README.md#sign-in-mode) and [Real mode](https://github.com/tryph0n/django-reststroke/blob/v0.1.0/demo/README.md#real-mode).
 :::
 
-The workflow "PR" ([`.github/workflows/pr.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/pr.yml)) checks that the title of a pull request follows Conventional Commits 1.0.0, and that its description cites its issue (`Closes #N`). The squash merge makes them the commit message on `main`.
+The workflow "PR" ([`.github/workflows/pr.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/pr.yml)) checks that the title of a pull request follows Conventional Commits 1.0.0, and that its description cites its issue (`Closes #N`). It also runs [`scripts/check-commits.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/check-commits.sh) on the commits of the branch, because the merge keeps each one on `main`: each subject follows the same rule, no `fixup!`, `squash!` or `amend!` commit stays, and no commit is a merge commit. The check fails when it cannot read the commits.
 
 ## Before a release
 
