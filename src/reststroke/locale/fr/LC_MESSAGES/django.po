@@ -2435,6 +2435,10 @@ msgid "Rule on trial"
 msgstr "Règle à l’essai"
 
 #, python-format
+msgid "Rule on trial, %(tool)s"
+msgstr "Règle à l’essai, %(tool)s"
+
+#, python-format
 msgid "Accept %(tool)s"
 msgstr "Accepter %(tool)s"
 

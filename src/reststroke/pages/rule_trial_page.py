@@ -186,6 +186,7 @@ def rule_trial_page(request: HttpRequest, version_id: int) -> HttpResponse:
         "reststroke/inbox/rule_trial.html",
         {
             "title": gettext("Rule on trial"),
+            "page_title": gettext("Rule on trial, %(tool)s") % {"tool": name},
             "tool_name": name,
             "tool_url": reverse(FOLLOW_UP_TOOL, args=[trial.tool.pk]),
             "period": _period(trial),

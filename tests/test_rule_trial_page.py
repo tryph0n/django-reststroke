@@ -12,7 +12,14 @@ from inbox_calls import accepted_by
 from inbox_helpers import arrive
 from requesters import make_known
 from rules import propose_and_activate, rule_in_force, two_authors, waiting_rule
-from tools import allow_decisions, client_of, person, search_tool, staff
+from tools import (
+    allow_decisions,
+    client_of,
+    person,
+    reviewed_tool,
+    search_tool,
+    staff,
+)
 
 from reststroke.calls import rule_trials
 from reststroke.calls.decisions import decide
@@ -322,6 +329,21 @@ def test_a_trial_that_matched_no_call_says_it_once(tool, known, writer):
 
     assert "It has matched no call yet." in html
     assert "No call to show yet." not in html
+
+
+def test_the_browser_title_of_a_rule_on_trial_names_its_tool(tool, writer):
+    other = reviewed_tool(
+        server="docs", name="lookup", sends_data_out=False, arguments=tool.arguments
+    )
+    other_writer = staff("other_writer", (), right_on=other)
+    titles = []
+    for user, trial_tool in ((writer, tool), (other_writer, other)):
+        html = client_of(user).get(trial_url(on_trial(trial_tool))).content.decode()
+        titles.append(re.search(r"<title>(.*?)</title>", html).group(1))
+
+    assert titles[0] != titles[1]
+    assert "search" in titles[0]
+    assert "lookup" in titles[1]
 
 
 @pytest.mark.parametrize("deleted", [False, True])
