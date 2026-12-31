@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 08:44+0000\n"
+"POT-Creation-Date: 2026-12-31 08:48+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -590,24 +590,24 @@ msgid "On trial"
 msgstr "À l’essai"
 
 msgctxt "rule"
-msgid "Is exactly the value"
-msgstr "Est exactement la valeur"
+msgid "Is exactly"
+msgstr "Est exactement"
 
 msgctxt "rule"
-msgid "Ends with one of the texts"
-msgstr "Se termine par l’un des textes"
+msgid "Ends with"
+msgstr "Finit par"
 
 msgctxt "rule"
-msgid "Is at most the upper bound"
-msgstr "Est au plus la borne haute"
+msgid "Is at most"
+msgstr "Est au plus"
 
 msgctxt "rule"
-msgid "Is at least the lower bound"
-msgstr "Est au moins la borne basse"
+msgid "Is at least"
+msgstr "Est au moins"
 
 msgctxt "rule"
-msgid "Is between the two bounds"
-msgstr "Est entre les deux bornes"
+msgid "Is between"
+msgstr "Est entre"
 
 msgid "effect"
 msgstr "effet"
@@ -2710,11 +2710,24 @@ msgstr[2] ""
 "attendent jusqu’à leur date limite. Une personne qui est dans plusieurs "
 "groupes compte une fois. C’est un avis : il ne bloque rien."
 
+msgid "If you activate"
+msgstr "Si vous activez"
+
+msgid "What changes"
+msgstr "Ce qui change"
+
 msgid "In force"
 msgstr "En vigueur"
 
-msgid "This line changes."
-msgstr "Cette ligne change."
+msgid "empty"
+msgstr "vide"
+
+msgid "What does not change"
+msgstr "Ce qui ne change pas"
+
+#, python-format
+msgid "Empty: %(fields)s."
+msgstr "Vides : %(fields)s."
 
 msgid "Activate"
 msgstr "Activer"

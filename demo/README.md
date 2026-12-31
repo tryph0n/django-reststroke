@@ -228,7 +228,7 @@ The script prints `ok` lines for each container: the agents reach only the gate 
 
 ### No "accept" rule for a send
 
-As dave, open "Rules", then "Add rule". Choose the tool `billing/send_message`, the effect "Accept" and the comparison "Is exactly the value", leave the other fields and click "Save". The form shows the error `A tool marked "may send data out" cannot have an "accept" rule.` and the list still has 10 rules: no rule can accept in place of a person for a tool with this mark.
+As dave, open "Rules", then "Add rule". Choose the tool `billing/send_message`, the effect "Accept" and the comparison "Is exactly", leave the other fields and click "Save". The form shows the error `A tool marked "may send data out" cannot have an "accept" rule.` and the list still has 10 rules: no rule can accept in place of a person for a tool with this mark.
 
 ### Django stops
 

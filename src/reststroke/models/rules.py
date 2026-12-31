@@ -103,11 +103,11 @@ class RuleText(models.Model):
         OBSERVATION = "observation", pgettext_lazy("rule", "On trial")
 
     class Comparison(models.TextChoices):
-        EXACT = "exact", pgettext_lazy("rule", "Is exactly the value")
-        ENDS_WITH = "ends_with", pgettext_lazy("rule", "Ends with one of the texts")
-        AT_MOST = "at_most", pgettext_lazy("rule", "Is at most the upper bound")
-        AT_LEAST = "at_least", pgettext_lazy("rule", "Is at least the lower bound")
-        BETWEEN = "between", pgettext_lazy("rule", "Is between the two bounds")
+        EXACT = "exact", pgettext_lazy("rule", "Is exactly")
+        ENDS_WITH = "ends_with", pgettext_lazy("rule", "Ends with")
+        AT_MOST = "at_most", pgettext_lazy("rule", "Is at most")
+        AT_LEAST = "at_least", pgettext_lazy("rule", "Is at least")
+        BETWEEN = "between", pgettext_lazy("rule", "Is between")
 
     NUMBER_COMPARISONS = (Comparison.AT_MOST, Comparison.AT_LEAST, Comparison.BETWEEN)
 

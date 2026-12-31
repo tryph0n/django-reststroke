@@ -24,16 +24,44 @@
 {% if too_few_deciders is not None %}
 <p class="errornote">{% if too_few_deciders == 0 %}{% blocktranslate with approvals=approvals_to_reach %}The calls that this text covers need {{ approvals }} approvals, but no person may decide them (superusers not counted): unless superusers give the missing approvals, they wait until their deadline. This is a notice: it blocks nothing.{% endblocktranslate %}{% else %}{% blocktranslate count persons=too_few_deciders with approvals=approvals_to_reach %}The calls that this text covers need {{ approvals }} approvals, but only {{ persons }} person may decide them (superusers not counted): unless superusers give the missing approvals, they wait until their deadline. A person who is in several groups counts once. This is a notice: it blocks nothing.{% plural %}The calls that this text covers need {{ approvals }} approvals, but only {{ persons }} persons may decide them (superusers not counted): unless superusers give the missing approvals, they wait until their deadline. A person who is in several groups counts once. This is a notice: it blocks nothing.{% endblocktranslate %}{% endif %}</p>
 {% endif %}
+{% if new %}
 <table>
   <thead>
-    <tr><th></th><th>{% translate "In force" %}</th><th>{% translate "Waiting" %}</th></tr>
+    <tr><th></th><th>{% translate "If you activate" %}</th></tr>
   </thead>
   <tbody>
-    {% for row in rows %}
-    <tr><th>{{ row.label }}</th><td>{{ row.in_force|linebreaksbr }}</td><td>{{ row.waiting|linebreaksbr }}{% if row.changes %}<br><strong>{% translate "This line changes." %}</strong>{% endif %}</td></tr>
+    {% for row in new %}
+    <tr><th>{{ row.label }}</th><td>{{ row.waiting|linebreaksbr }}</td></tr>
     {% endfor %}
   </tbody>
 </table>
+{% endif %}
+{% if changes %}
+<h2>{% translate "What changes" %}</h2>
+<table>
+  <thead>
+    <tr><th></th><th>{% translate "In force" %}</th><th>{% translate "If you activate" %}</th></tr>
+  </thead>
+  <tbody>
+    {% for row in changes %}
+    <tr><th>{{ row.label }}</th><td>{% if row.in_force %}<del>{{ row.in_force|linebreaksbr }}</del>{% else %}<em>{% translate "empty" %}</em>{% endif %}</td><td>{% if row.waiting %}<strong>{{ row.waiting|linebreaksbr }}</strong>{% else %}<em>{% translate "empty" %}</em>{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if same %}
+<h2>{% translate "What does not change" %}</h2>
+<table>
+  <tbody>
+    {% for row in same %}
+    <tr><th>{{ row.label }}</th><td>{{ row.waiting|linebreaksbr }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if empty %}
+<p>{% blocktranslate with fields=empty %}Empty: {{ fields }}.{% endblocktranslate %}</p>
+{% endif %}
 {% if not second_person_needed and not superuser_needed %}
 <form method="post">
   {% csrf_token %}
