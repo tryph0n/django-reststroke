@@ -32,7 +32,7 @@ def add_tool(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("reststroke", "0001_release_schema")]
+    dependencies = [("reststroke", "0001_first_stable_schema")]
     operations = [migrations.RunPython(add_tool, migrations.RunPython.noop)]
 ```
 

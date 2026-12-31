@@ -154,7 +154,7 @@ Why:
 
 ### A model change adds a migration
 
-Just before 0.1.0, one initial migration replaced all the migrations of reststroke: `0001_release_schema.py`. From 0.1.0 on, each model change adds a migration.
+Just before 0.1.0, one initial migration replaced all the migrations of reststroke: `0001_first_stable_schema.py`. From 0.1.0 on, each model change adds a migration.
 
 Why:
 
