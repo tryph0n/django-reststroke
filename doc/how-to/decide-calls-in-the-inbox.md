@@ -313,7 +313,7 @@ The agent says
 How to check?
 Details of the call
 Content emptied
-Content emptied on %(date)s.
+Content emptied on %(date)s
 not verified
 Written by an administrator
 You decide

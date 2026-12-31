@@ -3105,8 +3105,8 @@ msgstr ""
 "référence."
 
 #, python-format
-msgid "Content emptied on %(date)s."
-msgstr "Contenu vidé le %(date)s."
+msgid "Content emptied on %(date)s"
+msgstr "Contenu vidé le %(date)s"
 
 msgid ""
 "Empty here does not mean empty when it was sent. The decision and the "
