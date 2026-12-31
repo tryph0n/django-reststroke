@@ -205,10 +205,20 @@ The agent stops at once. All its open calls are refused for good, also the calls
 - "Decided by me": the calls that you decided, with your decision, the status of the call now and what the tool did. So a call that reststroke refused after your acceptance shows "Accepted", then "Refused" and "Nothing went out". A person who may decide no tool does not see the view.
   - A call that you may no longer decide (for example, a rule raised its level above your right) still shows here, but with no link, no value and no details. Its old link answers as if the call did not exist.
   - If that call is in your name, you keep the link, the value and the details. If you are staff who may view the calls in the admin, you keep the value and the details.
-- "By tool": the tools that you decide or whose rules you write. Open a tool to read its calls, newest first. The page of a tool also links the {term}`rules on trial <rule on trial>` of the tool, when it has some, and, if you also write its rules, one link for each of its {term}`proposed rules <proposed rule>`, with the rule as a sentence ([Give the rights](add-a-tool.md#6-give-the-rights)). A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
+- "By tool": the tools that you decide or whose rules you write. Open a tool to read its calls, newest first. The page of a tool also gives one line for each {term}`rule on trial <rule on trial>` of the tool, with a first count in a sentence and a link to the page of the rule ([The page of a rule on trial](#the-page-of-a-rule-on-trial)), and, if you also write its rules, one link for each of its {term}`proposed rules <proposed rule>`, with the rule as a sentence ([Give the rights](add-a-tool.md#6-give-the-rights)). A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
 - "In my name": the calls that name you as the requester. Open one to read it ([A call in your name](#a-call-in-your-name)). You cannot cancel a call here: a person who may decide it can refuse it. Under the refusal of a person, the list says to ask the agent to make the call again after a mistake. When a value was wrong, tell the agent which one: it does not know it.
 - "Decisions by person": a view of "Follow-up" that shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
 - "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
+
+## The page of a rule on trial
+
+A {term}`rule on trial <rule on trial>` decides no call: reststroke notes what it would have answered. Open its page from the page of its tool in "Follow-up", "By tool". It shows since when the rule is on trial, the rule as one sentence, the counts in sentences, and a table with the number of each call, its arrival, what the rule alone would have done and what happened. The calls that a person decided the other way come first.
+
+- A person who only decides the tool reads the calls that they may open, with the same rights as on the page of the tool. A person who writes the rules sees each call of the rule, and for a call that they may not open, no name, no reason and no link.
+- When reststroke cannot check fast enough which calls you may open, the page and the line of the rule on the page of the tool give no number, and the page says that it looked only at the newest 5,000 calls to the tool during the trial, not 5,000 matches.
+- A trial that ended shows "On trial from ... to ..." and no longer says that a person can make the rule active.
+- The total of a personal rule counts the calls of every person to the tool. The page does not name the person.
+- The page still answers after the rule is deleted. A person with neither right gets the page "not found". The old address "history/.../observation/" leads to the page of the tool.
 
 ## A call in your name
 
@@ -355,7 +365,7 @@ Decided by me
 In my name
 By tool
 Decisions by person
-Rules on trial
+Rule on trial
 Notifications
 Save the choice
 You did not ask for this?

@@ -157,7 +157,7 @@ Step 3 includes two modules of reststroke and the two routes of the sign-in.
 - `reststroke.urls` is the interface that the gate calls. The gate uses the address of its prefix as its `reststroke_url`, for example `http://127.0.0.1:8000/reststroke/`. Each route there answers only a known gate ([Gate interface](../reference/gate-interface.md#transport)).
 - Each route of `reststroke.urls` checks the key of the gate first, and is exempt from the CSRF check of Django. So add no login rule and no CSRF rule for these routes ([ADR-004, "The identity of the gate"](../adr/004-gate-interface.md#the-identity-of-the-gate) and ["CSRF and the media type"](../adr/004-gate-interface.md#csrf-and-the-media-type)).
 - The two `accounts/` routes are the sign-in and the sign-out of the inbox. `LOGIN_URL` names the first, and the second gives the button "Sign out".
-- `reststroke.inbox_urls` holds the pages of the inbox. There the {term}`persons who decide <person who decides>` read and decide the calls, and the persons who write the rules of a tool read the rules on trial. They do not need the admin, which shows all the calls and is for the technical team.
+- `reststroke.inbox_urls` holds the pages of the inbox. There the {term}`persons who decide <person who decides>` read and decide the calls, and the persons who write the rules of a tool read the rules on trial and their pages. They do not need the admin, which shows all the calls and is for the technical team.
 
 The pages of the inbox need the session, authentication, messages and CSRF middleware, and the messages context processor. The `startproject` template holds them, so step 2 changes only the line `"DIRS"`. A project that removed them adds them back:
 
