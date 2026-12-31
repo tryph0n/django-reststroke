@@ -4,11 +4,13 @@ import pytest
 from django.contrib.auth.models import Group
 from django.urls import reverse
 from inbox_helpers import arrive
+from proposal_calls import decided_call
 from requesters import make_known
 from rules import activate, two_authors, waiting_rule
 from tools import allow_decisions, client_of, person, search_tool, superuser
 
-from reststroke.models import Call, Decision, Rule, RuleRight, TeamManager
+from reststroke.calls.decisions import decide
+from reststroke.models import AuditEntry, Call, Decision, Rule, RuleRight, TeamManager
 from reststroke.pages.follow_up import call_sight
 from reststroke.rights import CallAccess
 from reststroke.statuses import CallStatus
@@ -181,6 +183,84 @@ def test_a_call_that_a_level_rule_closed_to_the_decider_shows_no_link_value_or_d
     assert "a secret detail" not in response.content.decode()
 
 
+def tool_url(tool):
+    return reverse("reststroke_inbox:follow_up_tool", args=[tool.pk])
+
+
+def test_a_call_that_a_level_rule_closed_to_the_decider_shows_no_link_value_or_details_by_tool(
+    tool, known
+):
+    decider = person("decider")
+    allow_decisions(decider, tool, 1)
+    call = arrive(arguments={"query": "high"})
+    decide(
+        call,
+        decider,
+        REFUSED,
+        "a secret detail",
+        fingerprint=call.compute_fingerprint(),
+        reason_code="other",
+    )
+    client = client_of(decider)
+    [before] = client.get(tool_url(tool)).context["rows"]
+    author, second = two_authors()
+    activate(
+        waiting_rule(
+            tool,
+            author,
+            Rule.Effect.ASK,
+            argument="query",
+            value="high",
+            level=2,
+        ),
+        second,
+    )
+
+    response = client.get(tool_url(tool))
+
+    [after] = response.context["rows"]
+    assert before.sight.url == reverse("reststroke_inbox:decision", args=[call.pk])
+    assert "a secret detail" in before.reason
+    assert (after.sight.url, after.sight.value, after.agent) == ("", None, "")
+    assert after.reason.endswith(NOT_SHOWN)
+    assert "a secret detail" not in response.content.decode()
+    assert known.get_username() in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    ("setup", "labels"),
+    [
+        ("nothing", []),
+        ("observed", ["Rules on trial"]),
+        ("proposed", ["Proposed rules"]),
+    ],
+)
+def test_the_page_of_a_tool_links_its_rules_only_when_there_are_some(
+    tool, known, setup, labels
+):
+    reader = person("reader")
+    allow_decisions(reader, tool)
+    group = Group.objects.create(name="reader-writers")
+    RuleRight.objects.create(tool=tool, group=group)
+    reader.groups.add(group)
+    if setup == "observed":
+        AuditEntry.objects.create(
+            call=arrive(),
+            reason_code="observed_ask",
+            rule="7",
+            rule_version=1,
+            old_status="pending",
+            new_status="pending",
+        )
+    if setup == "proposed":
+        decided_call(tool, {"q": "a"}, "refuse", by=reader, minutes=0)
+        decided_call(tool, {"q": "a"}, "refuse", by=reader, minutes=5)
+
+    response = client_of(reader).get(tool_url(tool))
+
+    assert [link.label for link in response.context["links"]] == labels
+
+
 def test_the_calls_of_one_request_are_in_one_group_with_the_message_once(tool, known):
     together = [arrive() for _ in range(3)]
     alone, other_message = arrive(), arrive()
@@ -222,6 +302,21 @@ def test_an_old_address_leads_to_its_view_and_keeps_the_page_number(old, query, 
 
     assert response.status_code == 301
     assert response.url == view_url(slug) + query
+
+
+@pytest.mark.parametrize("query", ["", "?page=2"])
+def test_the_old_addresses_of_the_tools_lead_to_the_view_and_the_page_of_the_tool(
+    tool, query
+):
+    reader = client_of(person("anyone"))
+
+    all_tools = reader.get(reverse("reststroke_inbox:history") + query)
+    one_tool = reader.get(
+        reverse("reststroke_inbox:tool_history", args=[tool.pk]) + query
+    )
+
+    assert (all_tools.status_code, all_tools.url) == (301, view_url("tools") + query)
+    assert (one_tool.status_code, one_tool.url) == (301, tool_url(tool) + query)
 
 
 def test_a_call_that_a_rule_accepted_opens_from_its_line_for_a_requester_who_decides(

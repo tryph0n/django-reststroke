@@ -21,7 +21,7 @@ from reststroke.pages.tool_history import CALLS_SHOWN
 pytestmark = pytest.mark.django_db
 
 PROPOSALS = "reststroke_inbox:tool_proposals"
-LIST = "reststroke_inbox:history"
+TOOL_PAGE = "reststroke_inbox:follow_up_tool"
 
 
 @pytest.fixture
@@ -119,6 +119,8 @@ def test_only_a_person_with_both_rights_opens_the_page_and_the_list_links_to_it(
     decide_only = reader(tool, "decide-only", write=False)
     write_only = reader(tool, "write-only", decide=False)
     url = reverse(PROPOSALS, args=[tool.pk])
+    decided_call(tool, {"q": "a"}, "refuse", minutes=0)
+    decided_call(tool, {"q": "a"}, "refuse", minutes=5)
 
     statuses = {
         name: page_of(user, tool).status_code
@@ -131,8 +133,11 @@ def test_only_a_person_with_both_rights_opens_the_page_and_the_list_links_to_it(
     missing = client_of(both).get(reverse(PROPOSALS, args=[other.pk + 1000]))
     links = {
         name: [
-            row.proposals_url
-            for row in client_of(user).get(reverse(LIST)).context["rows"]
+            link.url
+            for link in client_of(user)
+            .get(reverse(TOOL_PAGE, args=[tool.pk]))
+            .context["links"]
+            if link.url == url
         ]
         for name, user in (
             ("both", both),
@@ -143,7 +148,7 @@ def test_only_a_person_with_both_rights_opens_the_page_and_the_list_links_to_it(
 
     assert statuses == {"both": 200, "decide": 404, "write": 404}
     assert missing.status_code == 404
-    assert links == {"both": [url], "decide": [""], "write": [""]}
+    assert links == {"both": [url], "decide": [], "write": []}
 
 
 def test_a_proposal_shows_its_newest_calls_and_the_total_and_the_queries_stay_fixed(

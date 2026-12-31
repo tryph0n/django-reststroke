@@ -1,0 +1,46 @@
+{% extends "reststroke/inbox/follow.html" %}
+{% load i18n reststroke_text %}
+{% block follow_body %}
+{% if what %}<p>{{ what|marked }}</p>{% endif %}
+{% block tool_links %}
+{% if links %}
+<ul>
+  {% for link in links %}<li><a href="{{ link.url }}">{{ link.label }}</a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
+{% if rows is not None %}
+{% if rows %}
+<div class="reststroke-table-box" role="region" aria-labelledby="follow-title" tabindex="0">
+<table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "No." %}</th>
+      <th scope="col" role="columnheader">{% translate "Action" %}</th>
+      <th scope="col" role="columnheader">{% translate "Decision" %}</th>
+      <th scope="col" role="columnheader">{% translate "Tool" %}</th>
+      <th scope="col" role="columnheader">{% translate "Requester" %}</th>
+      <th scope="col" role="columnheader">{% translate "Date" %}</th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    {% for row in rows %}
+    <tr role="row">
+      <td role="cell" class="reststroke-cell-number">{{ row.call.pk }}</td>
+      <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}</th>
+      <td role="cell" class="reststroke-cell-decision">{% include "reststroke/inbox/_decision_cell.html" with row=row only %}</td>
+      <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{{ row.status }} <span class="reststroke-by">{{ row.result }}</span></td>
+      <td role="cell" class="reststroke-cell-requester">{{ row.requester }}{% if row.agent %} <span class="reststroke-by">{% include "reststroke/inbox/_requester.html" with proof=row.proof agent=row.agent only %}</span>{% endif %}</td>
+      <td role="cell" class="reststroke-cell-date">{{ row.call.created_at }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "No call to this tool yet." %}</p>
+{% endif %}
+{% endif %}
+{% endblock %}

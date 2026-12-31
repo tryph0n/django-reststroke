@@ -8,6 +8,8 @@
 <h1>{% translate "Follow-up" %}</h1>
 <nav aria-label="{% translate "Calls to show" %}">
   {% for entry in menu %}<a href="{{ entry.url }}"{% if entry.current %} aria-current="page"{% endif %}>{{ entry.label }}{% if entry.count is not None %} <span>{{ entry.count }}</span>{% endif %}</a>
+  {% for child in entry.children %}<a class="reststroke-rail-tool" href="{{ child.url }}"{% if child.current %} aria-current="page"{% endif %}>{{ child.label }}</a>
+  {% endfor %}
   {% endfor %}
 </nav>
 </div>

@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
-from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
+from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule, Tool
 from reststroke.pages.long_values import (
     LARGE_MAIN_CHARACTERS,
     is_long,
@@ -736,6 +736,18 @@ def _agent_tools(call: Call) -> tuple[list[str], bool]:
     return [_shown(name) for name in names], outside
 
 
+def tool_sentence(tool: Tool) -> str:
+    """Return what the tool does, as an administrator wrote it, or "" when none.
+
+    Each hidden character shows as a visible escape and the final full stop goes,
+    so that a list reads it as a phrase.
+
+    Args:
+        tool: The tool.
+    """
+    return _shown(tool.what_it_does).removesuffix(".") if tool.what_it_does else ""
+
+
 def call_sentence(call: Call) -> str:
     """Return what the call does, for a list of calls: the sentence of its tool.
 
@@ -746,7 +758,7 @@ def call_sentence(call: Call) -> str:
         call: The call, with its ``tool`` readable.
     """
     if call.tool and call.tool.what_it_does:
-        return _shown(call.tool.what_it_does).removesuffix(".")
+        return tool_sentence(call.tool)
     return f"{_shown(call.server_name)}/{_shown(call.tool_name)}"
 
 

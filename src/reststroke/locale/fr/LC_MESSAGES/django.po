@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 06:31+0000\n"
+"POT-Creation-Date: 2026-12-31 06:36+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1967,6 +1967,12 @@ msgstr "Le dernier jour est trop tardif."
 msgid "The first day is after the last day."
 msgstr "Le premier jour est après le dernier jour."
 
+msgid "Rules on trial"
+msgstr "Règles à l’essai"
+
+msgid "Proposed rules"
+msgstr "Règles proposées"
+
 msgid ""
 "The rule is written, with the mode \"On trial\". Its text waits for another "
 "person to activate it in the admin."
@@ -2443,6 +2449,17 @@ msgstr "Ouvrir la règle %(rule)s"
 msgid "Tool with no description and no main argument"
 msgstr "Outil sans phrase ni argument principal"
 
+msgid "deadline passed"
+msgstr "date limite passée"
+
+#, python-format
+msgid "%(time)s left"
+msgstr "reste %(time)s"
+
+#, python-format
+msgid "by %(who)s"
+msgstr "par %(who)s"
+
 msgid "Result pages"
 msgstr "Pages de résultats"
 
@@ -2546,17 +2563,6 @@ msgstr "Demande transmise par %(agent)s, %(when)s"
 msgid "contact group %(group)s"
 msgstr "groupe de contact %(group)s"
 
-msgid "deadline passed"
-msgstr "date limite passée"
-
-#, python-format
-msgid "%(time)s left"
-msgstr "reste %(time)s"
-
-#, python-format
-msgid "by %(who)s"
-msgstr "par %(who)s"
-
 #, python-format
 msgid "%(n)s other call in your name, accepted by a rule"
 msgid_plural "%(n)s other calls in your name, accepted by a rule"
@@ -2574,6 +2580,9 @@ msgstr ", %(status)s, %(when)s"
 
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous nomme comme demandeur."
+
+msgid "No call to this tool yet."
+msgstr "Aucun appel à cet outil pour l’instant."
 
 msgid "Judge a call"
 msgstr "Juger un appel"
@@ -2648,24 +2657,6 @@ msgid ""
 msgstr ""
 "S’il vous manque « %(to_decide)s », demandez le droit de décider à un "
 "administrateur."
-
-#, python-format
-msgid "History of %(tool_name)s"
-msgstr "Historique de %(tool_name)s"
-
-msgid "The calls to this tool, newest first, and what decided them."
-msgstr ""
-"Les appels à cet outil, du plus récent au plus ancien, et ce qui les a "
-"décidés."
-
-msgid "decided by"
-msgstr "décidé par"
-
-msgid "reason for the refusal"
-msgstr "motif du refus"
-
-msgid "No call to this tool yet."
-msgstr "Aucun appel à cet outil pour l’instant."
 
 #, python-format
 msgid "Rules on trial for %(tool_name)s"
@@ -2747,24 +2738,6 @@ msgstr "Écrire cette règle"
 
 msgid "No proposal for this tool now."
 msgstr "Aucune proposition pour cet outil pour l’instant."
-
-msgid "History"
-msgstr "Historique"
-
-msgid ""
-"The tools whose calls you may decide or whose rules you write. Open the "
-"history of a tool to see its calls and what decided them, or its rules on "
-"trial."
-msgstr ""
-"Les outils dont vous pouvez décider les appels ou dont vous écrivez les "
-"règles. Ouvrez l’historique d’un outil pour voir ses appels et ce qui les a "
-"décidés, ou ses règles à l’essai."
-
-msgid "rules on trial"
-msgstr "règles à l’essai"
-
-msgid "proposed rules"
-msgstr "règles proposées"
 
 msgid "Kind of work"
 msgstr "Type de travail"

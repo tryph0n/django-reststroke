@@ -4,8 +4,7 @@ Each view keeps the right of the page that it replaces. A view that a person may
 not see is not in their menu, and its address gives the not-found page. A view
 plugs in as one ``FollowView`` of ``VIEWS``: its slug is in its address, ``shown_to()``
 is its right, and ``build()`` gives the template and the context of its body. A
-view that is not built yet has ``elsewhere``, the URL name of the page where it
-lives, and the menu leads there.
+view with one page for each tool also has ``build_tool()``.
 """
 
 from collections.abc import Callable, Collection
@@ -25,7 +24,7 @@ from django.utils.translation import gettext, gettext_lazy, pgettext
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
-from reststroke.models import Call, Decision
+from reststroke.models import Call, Decision, Tool
 from reststroke.pages.call_steps import call_again_advice, tool_text
 from reststroke.pages.decision_view import (
     ListedValue,
@@ -34,6 +33,7 @@ from reststroke.pages.decision_view import (
     decisions_with_persons,
     listed_value,
     status_text,
+    tool_sentence,
 )
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
@@ -50,12 +50,20 @@ from reststroke.pages.team_counts import (
     counts_visible,
     person_counts,
 )
-from reststroke.rights import CallAccess, call_access, can_decide_any, history_tools
+from reststroke.pages.tool_history import tool_links
+from reststroke.rights import (
+    CallAccess,
+    call_access,
+    can_decide,
+    can_decide_any,
+    history_tools,
+)
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
 FOLLOW_UP = "reststroke_inbox:follow_up"
 FOLLOW_UP_VIEW = "reststroke_inbox:follow_up_view"
+FOLLOW_UP_TOOL = "reststroke_inbox:follow_up_tool"
 
 
 def opens_in_inbox(access: CallAccess | None) -> bool:
@@ -392,6 +400,133 @@ def _counts_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
 
 
 @dataclass(frozen=True)
+class ToolRow:
+    """One call of the page of a tool.
+
+    A person who decides the tool reads the requester of each call and who decided
+    it, as the old history did. The value, the details of a refusal and the link
+    follow ``call_sight()``; the agent of the call shows only where the person may
+    open the call.
+
+    Attributes:
+        call: The call, with its tool and its decisions loaded.
+        sight: What the reader may see of the call.
+        decision: The decision on the call now: waiting, accepted, refused or
+            expired.
+        by: Who closed it, as the old history said it (the user names, or the rule
+            with its version); "" for a call that nobody decided.
+        reason: For a refused call, its reason as a page shows it; "".
+        status: The status of the call with the result of the tool.
+        result: What the tool did (``tool_text()``).
+        waits: Whether the call waits for a decision, so that its deadline shows.
+        requester: The user name of the requester, in its visible form.
+        proof: How reststroke knows the requester; "" where the reader may not
+            open the call.
+        agent: The name of the agent, in its visible form; "" under the same
+            condition.
+    """
+
+    call: Call
+    sight: CallSight
+    decision: str
+    by: str
+    reason: str
+    status: str
+    result: str
+    waits: bool
+    requester: str
+    proof: str
+    agent: str
+
+
+def tool_rows(
+    calls: Collection[Call],
+    access: dict[int, CallAccess | None],
+) -> list[ToolRow]:
+    """Return one row for each call of a tool, in the order given.
+
+    Args:
+        calls: The calls, each with its tool, its requester, its agent and its
+            decisions readable.
+        access: The right of the reader to each call (``call_access()``), by pk.
+    """
+    refusals = refusals_of(calls)
+    rows = []
+    for call in calls:
+        sight = call_sight(call, access[call.pk])
+        closing = (
+            closing_of(call, None, refusals, may_open=sight.may_open)
+            if call.status != CallStatus.PENDING
+            else None
+        )
+        rows.append(
+            ToolRow(
+                call=call,
+                sight=sight,
+                decision=_decision_word(call),
+                by=closing.by if closing else "",
+                reason=(closing.reason or "") if closing else "",
+                status=status_text(call),
+                result=tool_text(call),
+                waits=call.status == CallStatus.PENDING,
+                requester=show_hidden(call.requester.get_username()),
+                proof=call.requester_proof if sight.may_open else "",
+                agent=show_hidden(call.agent.name) if sight.may_open else "",
+            )
+        )
+    return rows
+
+
+def _tool_name(tool: Tool) -> str:
+    return show_hidden(f"{tool.server}/{tool.name}")
+
+
+def _tools_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
+    tools = history_tools(request.user).order_by("server", "name", "pk")
+    page = Paginator(tools, ROWS_PER_PAGE).get_page(request.GET.get("page"))
+    return "reststroke/inbox/follow_tools.html", {
+        "tools": [
+            (_tool_name(tool), reverse(FOLLOW_UP_TOOL, args=[tool.pk])) for tool in page
+        ],
+        "page": page,
+    }
+
+
+def _tool_body(request: HttpRequest, tool_id: int) -> tuple[str, dict[str, Any]] | None:
+    """Build the page of one tool, or return None for the not-found page.
+
+    A person who only writes the rules of the tool gets the links to its rules and
+    no call, because that right opens no call. The queries do not grow with the
+    number of rows: the decisions and the audit entries are loaded at once,
+    ``refusals_of()`` reads the lists of the agents of all the rows in one query,
+    and ``call_access()`` the rights of the reader to all of them.
+    """
+    tool = Tool.objects.filter(pk=tool_id).first()
+    if tool is None or not history_tools(request.user).filter(pk=tool.pk).exists():
+        return None
+    context: dict[str, Any] = {
+        "title": _tool_name(tool),
+        "what": tool_sentence(tool),
+        "links": tool_links(request.user, tool),
+        "rows": None,
+    }
+    if can_decide(request.user, tool):
+        calls = (
+            Call.objects.filter(tool=tool)
+            .select_related("agent", "requester", "tool")
+            .prefetch_related(decisions_with_persons(), "audit_entries")
+            .order_by("-created_at", "-pk")
+        )
+        page = Paginator(calls, ROWS_PER_PAGE).get_page(request.GET.get("page"))
+        calls_of_page = list(page)
+        context |= {
+            "rows": tool_rows(calls_of_page, call_access(request.user, calls_of_page)),
+            "page": page,
+        }
+    return "reststroke/inbox/follow_tool.html", context
+
+
+@dataclass(frozen=True)
 class FollowView:
     """One view of the page "Follow-up".
 
@@ -399,19 +534,23 @@ class FollowView:
         slug: The name of the view in its address.
         label: The text of its entry in the menu.
         shown_to: Whether the person may see the view.
-        count: The number that follows the label, or None for no number.
         build: The template and the context of the body of the view, for a request
-            of a person who may see it. None while the view lives elsewhere.
-        elsewhere: The URL name of the page that shows the view until ``build`` is
-            written.
+            of a person who may see it.
+        count: The number that follows the label, or None for no number.
+        build_tool: For a view with one page for each tool: the template and the
+            context of the page of the tool of this pk, or None for the not-found
+            page. Its page then holds ``tool_links()``, where the pages about the
+            rules of the tool are linked.
     """
 
     slug: str
     label: str | Promise
     shown_to: Callable[[AbstractUser], bool]
+    build: Callable[[HttpRequest], tuple[str, dict[str, Any]]]
     count: Callable[[AbstractUser], int] | None = None
-    build: Callable[[HttpRequest], tuple[str, dict[str, Any]]] | None = None
-    elsewhere: str = ""
+    build_tool: (
+        Callable[[HttpRequest, int], tuple[str, dict[str, Any]] | None] | None
+    ) = None
 
 
 VIEWS = (
@@ -439,7 +578,8 @@ VIEWS = (
         slug="tools",
         label=gettext_lazy("By tool"),
         shown_to=lambda user: history_tools(user).exists(),
-        elsewhere="reststroke_inbox:history",
+        build=_tools_body,
+        build_tool=_tool_body,
     ),
 )
 
@@ -453,12 +593,15 @@ class FollowEntry:
         count: The number after it, or None.
         url: The page of the view.
         current: Whether the page shows this view.
+        children: Under the entry of the view that the page shows, when the view has
+            one page for each tool: one entry for each tool.
     """
 
     label: str
     count: int | None
     url: str
     current: bool
+    children: tuple["FollowEntry", ...] = ()
 
 
 def views_of(user: AbstractUser) -> list[FollowView]:
@@ -467,7 +610,10 @@ def views_of(user: AbstractUser) -> list[FollowView]:
 
 
 def menu_of(
-    user: AbstractUser, views: list[FollowView], current: str
+    user: AbstractUser,
+    views: list[FollowView],
+    current: str,
+    tool_id: int | None = None,
 ) -> list[FollowEntry]:
     """Return the entries of the menu for these views.
 
@@ -475,16 +621,27 @@ def menu_of(
         user: The reader.
         views: The views that the reader may see (``views_of()``).
         current: The slug of the view that the page shows.
+        tool_id: The pk of the tool that the page shows, if any.
     """
     return [
         FollowEntry(
             label=str(view.label),
             count=view.count(user) if view.count else None,
-            url=reverse(
-                view.elsewhere or FOLLOW_UP_VIEW,
-                args=[] if view.elsewhere else [view.slug],
+            url=reverse(FOLLOW_UP_VIEW, args=[view.slug]),
+            current=view.slug == current and tool_id is None,
+            children=(
+                tuple(
+                    FollowEntry(
+                        label=_tool_name(tool),
+                        count=None,
+                        url=reverse(FOLLOW_UP_TOOL, args=[tool.pk]),
+                        current=tool.pk == tool_id,
+                    )
+                    for tool in history_tools(user).order_by("server", "name", "pk")
+                )
+                if view.slug == current and view.build_tool
+                else ()
             ),
-            current=view.slug == current,
         )
         for view in views
     ]
@@ -493,7 +650,9 @@ def menu_of(
 @login_required
 @sign_in_bound
 @require_http_methods(["GET", "HEAD"])
-def follow_up(request: HttpRequest, slug: str | None = None) -> HttpResponse:
+def follow_up(
+    request: HttpRequest, slug: str | None = None, tool_id: int | None = None
+) -> HttpResponse:
     """Show a view of the page "Follow-up".
 
     Without a slug the page opens on "Decided by me", or on "In my name" for a
@@ -504,19 +663,27 @@ def follow_up(request: HttpRequest, slug: str | None = None) -> HttpResponse:
         request: The request of a logged-in person. ``page`` gives the page of
             ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
         slug: The name of the view in the address.
+        tool_id: The pk of the tool in the address of the page of a tool; only the
+            view that has ``build_tool()`` has such a page.
     """
     views = views_of(request.user)
     current = next((view for view in views if slug is None or view.slug == slug), None)
-    if current is None or current.build is None:
+    if current is None:
         return _not_found(request)
-    template, context = current.build(request)
+    if tool_id is None:
+        built = current.build(request)
+    else:
+        built = current.build_tool(request, tool_id) if current.build_tool else None
+    if built is None:
+        return _not_found(request)
+    template, context = built
     return render(
         request,
         template,
         {
-            **context,
             "title": str(current.label),
-            "menu": menu_of(request.user, views, current.slug),
+            **context,
+            "menu": menu_of(request.user, views, current.slug, tool_id),
             "tabs": inbox_tabs(
                 request.user, FOLLOW_UP, len(decidable_calls(request.user))
             ),

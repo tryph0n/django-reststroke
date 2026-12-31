@@ -1,4 +1,7 @@
-"""The history of the calls of each tool, for the people who decide them."""
+"""The pages about the rules of a tool: on trial, proposed, and the write of a proposal.
+
+The calls of a tool are a view of the page Follow-up (``pages.follow_up``), which links here.
+"""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -6,6 +9,7 @@ from datetime import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import AbstractUser
 from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
@@ -13,32 +17,24 @@ from django.urls import reverse
 from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 
-from reststroke.calls.arrivals import refusals_of
-from reststroke.models import AuditEntry, Call, Rule, RuleText, RuleVersion, Tool
+from reststroke.models import AuditEntry, Rule, RuleText, RuleVersion, Tool
 from reststroke.pages.decision_view import (
-    decisions_with_persons,
     rule_text,
-    status_text,
 )
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
     _not_found,
-    closing_of,
     decidable_calls,
     inbox_tabs,
 )
 from reststroke.pages.reasons import reason_label
 from reststroke.pages.sign_in_bound import sign_in_bound
 from reststroke.rights import (
-    call_access,
     can_decide,
     can_read_proposals,
     can_write_proposed_rule,
     can_write_rules,
     covers_proposals,
-    decision_tools,
-    history_tools,
-    proposal_tools,
 )
 from reststroke.rules.evaluation import (
     OBSERVED_ACCEPT,
@@ -49,29 +45,10 @@ from reststroke.rules.evaluation import (
 )
 from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
 from reststroke.rules.proposals import Proposal, read_proposals
-from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden
 
-HISTORY_TAB = "reststroke_inbox:history"
+HISTORY_TAB = "reststroke_inbox:follow_up"
 CALLS_SHOWN = 20
-
-
-@dataclass(frozen=True)
-class ListedTool:
-    """One row of the list of the tools whose history a person may read.
-
-    Attributes:
-        name: The server and the name of the tool, in their visible form.
-        url: The history of the tool, "" when the reader may not decide it.
-        observation_url: The observation page of the tool.
-        proposals_url: The page of the proposals of the tool, "" when the reader
-            lacks the right to decide its calls or the right to write its rules.
-    """
-
-    name: str
-    url: str
-    observation_url: str
-    proposals_url: str
 
 
 @dataclass(frozen=True)
@@ -96,141 +73,58 @@ class ObservedRow:
 
 
 @dataclass(frozen=True)
-class HistoryCall:
-    """One row of the history of a tool.
+class ToolLink:
+    """A link from the page of a tool to a page about its rules.
 
     Attributes:
-        call: The call, with its requester and agent already loaded.
-        url: The decision page of the call, which checks its own right.
-        status: The status of the call, with its outcome when it was forwarded
-            (``status_text()``).
-        decided_by: The user name, or the rule with its version; "" for a call
-            that no rule and no person closed.
-        reason: For a refused call, its reason as a page shows it
-            (``Closing``); "" for any other call.
+        label: The text of the link.
+        url: The page.
     """
 
-    call: Call
+    label: str
     url: str
-    status: str
-    decided_by: str
-    reason: str
 
 
-@login_required
-@sign_in_bound
-@require_http_methods(["GET", "HEAD"])
-def tool_list(request: HttpRequest) -> HttpResponse:
-    """List the tools that the logged-in person reads in the tab "History".
+def tool_links(user: AbstractUser, tool: Tool) -> list[ToolLink]:
+    """Return the links to the rules of a tool that the person may read, when there are some.
 
-    The tools whose calls the person may decide, with a link to the history, and
-    the tools on which the person writes rules. Each row links to the
-    observation page. A person with neither right on any tool gets the
-    not-found response, so the page does not show that it exists.
+    The rights are those of the pages: a person who decides the tool or writes its
+    rules reads its rules on trial, and a person who does both reads its proposed
+    rules, unless a call that they read is above their level
+    (``covers_proposals()``), because a missing proposal would tell them
+    something about a call that they cannot open. A link shows only when its page
+    has something to show. The page of a tool lists these links in the order that
+    they have here.
 
     Args:
-        request: The request of a logged-in person. ``page`` gives the page of
-            ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
+        user: The reader.
+        tool: The tool.
     """
-    tools = history_tools(request.user).order_by("server", "name", "pk")
-    page = Paginator(tools, ROWS_PER_PAGE).get_page(request.GET.get("page"))
-    if page.paginator.count == 0:
-        return _not_found(request)
-    decided = set(
-        decision_tools(request.user)
-        .filter(pk__in=[tool.pk for tool in page])
-        .values_list("pk", flat=True)
-    )
-    proposed = set(
-        proposal_tools(request.user)
-        .filter(pk__in=[tool.pk for tool in page])
-        .values_list("pk", flat=True)
-    )
-    rows = [
-        ListedTool(
-            name=show_hidden(f"{tool.server}/{tool.name}"),
-            url=(
-                reverse("reststroke_inbox:tool_history", args=[tool.pk])
-                if tool.pk in decided
-                else ""
-            ),
-            observation_url=reverse(
-                "reststroke_inbox:tool_observation", args=[tool.pk]
-            ),
-            proposals_url=(
-                reverse("reststroke_inbox:tool_proposals", args=[tool.pk])
-                if tool.pk in proposed
-                else ""
-            ),
-        )
-        for tool in page
-    ]
-    tabs = inbox_tabs(request.user, HISTORY_TAB, len(decidable_calls(request.user)))
-    return render(
-        request,
-        "reststroke/inbox/history_tools.html",
-        {"rows": rows, "page": page, "tabs": tabs},
-    )
-
-
-@login_required
-@sign_in_bound
-@require_http_methods(["GET", "HEAD"])
-def tool_calls(request: HttpRequest, tool_id: int) -> HttpResponse:
-    """List the calls to a tool, newest first, with who decided each.
-
-    A tool that does not exist and a tool whose calls the person may not decide get the
-    same not-found response. The page writes nothing. The decisions and the audit
-    entries of the page are loaded at once, and ``refusals_of()`` reads the lists of the
-    agents for all the rows in one query, and the lists of the persons who accepted in
-    one more when a row has ``no_right_to_decide``, so the number of queries does not
-    grow with the number of rows. The details of a refusal by a person show only on the
-    rows of the calls that the person may open (``call_access()``), read once too.
-
-    Args:
-        request: The request of a logged-in person. ``page`` gives the page of
-            ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
-        tool_id: The pk of the tool.
-    """
-    tool = Tool.objects.filter(pk=tool_id).first()
-    if tool is None or not can_decide(request.user, tool):
-        return _not_found(request)
-    calls = (
-        Call.objects.filter(tool=tool)
-        .select_related("agent", "requester", "tool")
-        .prefetch_related(decisions_with_persons(), "audit_entries")
-        .order_by("-created_at", "-pk")
-    )
-    page = Paginator(calls, ROWS_PER_PAGE).get_page(request.GET.get("page"))
-    refusals = refusals_of(page)
-    access = call_access(request.user, page)
-    rows = []
-    for call in page:
-        closing = (
-            closing_of(call, None, refusals, may_open=access[call.pk] is not None)
-            if call.status != CallStatus.PENDING
-            else None
-        )
-        rows.append(
-            HistoryCall(
-                call=call,
-                url=reverse("reststroke_inbox:decision", args=[call.pk]),
-                status=status_text(call),
-                decided_by=closing.by if closing else "",
-                reason=(closing.reason or "") if closing else "",
+    links = []
+    if (can_decide(user, tool) or can_write_rules(user, tool)) and (
+        AuditEntry.objects.filter(
+            call__tool=tool, reason_code__in=OBSERVATION_CODES
+        ).exists()
+        or Rule.objects.filter(
+            tool=tool, in_force__mode=RuleText.Mode.OBSERVATION
+        ).exists()
+    ):
+        links.append(
+            ToolLink(
+                gettext("Rules on trial"),
+                reverse("reststroke_inbox:tool_observation", args=[tool.pk]),
             )
         )
-    tabs = inbox_tabs(request.user, HISTORY_TAB, len(decidable_calls(request.user)))
-    return render(
-        request,
-        "reststroke/inbox/history_calls.html",
-        {
-            "tool_name": show_hidden(f"{tool.server}/{tool.name}"),
-            "rows": rows,
-            "page": page,
-            "tabs": tabs,
-        },
-    )
+    if can_read_proposals(user, tool):
+        read = read_proposals(tool)
+        if read.proposals and covers_proposals(user, tool, read.level):
+            links.append(
+                ToolLink(
+                    gettext("Proposed rules"),
+                    reverse("reststroke_inbox:tool_proposals", args=[tool.pk]),
+                )
+            )
+    return links
 
 
 def _ask_versions(

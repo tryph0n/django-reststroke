@@ -23,7 +23,7 @@
     <tr role="row">
       <td role="cell" class="reststroke-cell-number">{{ row.call.pk }}</td>
       <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}</th>
-      <td role="cell" class="reststroke-cell-decision"><b>{{ row.decision }}</b>{% if row.waits and row.call.deadline %} <span class="reststroke-by">{% if row.call.deadline_passed %}{% translate "deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</span>{% endif %}{% if row.by %} <span class="reststroke-by">{% blocktranslate with who=row.by %}by {{ who }}{% endblocktranslate %}</span>{% endif %}{% if row.reason %} <span class="reststroke-reason">{{ row.reason|marked|linebreaksbr }}</span>{% endif %}{% for line in row.advice %}<span class="reststroke-by">{{ line }}</span>{% endfor %}</td>
+      <td role="cell" class="reststroke-cell-decision">{% include "reststroke/inbox/_decision_cell.html" with row=row only %}</td>
       <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{{ row.status }} <span class="reststroke-by">{{ row.result }}</span></td>
       <td role="cell" class="reststroke-cell-date">{{ row.call.created_at }}</td>
     </tr>

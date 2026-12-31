@@ -2141,6 +2141,11 @@ html:has(.reststroke-admin .reststroke-reasons) {
   font-variant-numeric: tabular-nums;
 }
 
+.reststroke-inbox .reststroke-rail a.reststroke-rail-tool {
+  padding-left: 22px;
+  font-size: 0.875rem;
+}
+
 .reststroke-inbox .reststroke-body {
   padding-top: 14px;
 }

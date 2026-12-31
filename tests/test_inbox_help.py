@@ -76,7 +76,7 @@ def test_the_link_is_at_the_same_place_on_each_page_of_the_inbox(decider, settin
     call = arrive()
     paths = [
         reverse(f"reststroke_inbox:{name}")
-        for name in ("list", "follow_up", "history", "rules", "notifications")
+        for name in ("list", "follow_up", "rules", "notifications")
     ]
     paths += [url("decision", call), url("stop_agent", call)]
 

@@ -30,8 +30,31 @@ urlpatterns = [
         {"slug": "decided"},
         name="decided",
     ),
-    path("history/", tool_history.tool_list, name="history"),
-    path("history/<int:tool_id>/", tool_history.tool_calls, name="tool_history"),
+    path(
+        "follow-up/tools/<int:tool_id>/",
+        follow_up.follow_up,
+        {"slug": "tools"},
+        name="follow_up_tool",
+    ),
+    path(
+        "history/",
+        RedirectView.as_view(
+            pattern_name="reststroke_inbox:follow_up_view",
+            query_string=True,
+            permanent=True,
+        ),
+        {"slug": "tools"},
+        name="history",
+    ),
+    path(
+        "history/<int:tool_id>/",
+        RedirectView.as_view(
+            pattern_name="reststroke_inbox:follow_up_tool",
+            query_string=True,
+            permanent=True,
+        ),
+        name="tool_history",
+    ),
     path(
         "history/<int:tool_id>/observation/",
         tool_history.tool_observation,
