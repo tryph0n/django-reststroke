@@ -1682,7 +1682,7 @@ msgid ""
 "Every new call would be refused: a rule that refuses comes before all the "
 "others."
 msgstr ""
-"Tout nouvel appel serait refusé : une règle qui refuse passe avant toutes "
+"Tout nouvel appel serait refusé : une règle qui refuse passe avant toutes "
 "les autres."
 
 msgid ""
@@ -1700,13 +1700,13 @@ msgid_plural ""
 "Across these %(n)s calls, %(names)s changed from call to call: the rule "
 "would not look at them."
 msgstr[0] ""
-"Dans ces %(n)s appels, %(names)s changeait d’un appel à l’autre : la règle "
+"Dans ces %(n)s appels, %(names)s changeait d’un appel à l’autre : la règle "
 "ne le regarderait pas."
 msgstr[1] ""
-"Dans ces %(n)s appels, %(names)s changeaient d’un appel à l’autre : la règle "
+"Dans ces %(n)s appels, %(names)s changeaient d’un appel à l’autre : la règle "
 "ne les regarderait pas."
 msgstr[2] ""
-"Dans ces %(n)s appels, %(names)s changeaient d’un appel à l’autre : la règle "
+"Dans ces %(n)s appels, %(names)s changeaient d’un appel à l’autre : la règle "
 "ne les regarderait pas."
 
 #, python-format
@@ -2829,7 +2829,7 @@ msgstr[2] "%(n)s autres appels à votre nom, acceptés par une règle"
 
 #, python-format
 msgid "No. %(n)s: "
-msgstr "N° %(n)s : "
+msgstr "N° %(n)s : "
 
 #, python-format
 msgid ", %(status)s, %(when)s"
