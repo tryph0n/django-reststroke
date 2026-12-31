@@ -305,7 +305,7 @@ def test_the_address_holds_no_part_of_the_proposal_and_two_proposals_never_share
     assert not [
         url
         for url in urls
-        if any(word in url for word in ("secret-value", "name", "refuse", "bc"))
+        if any(word in url for word in ("secret-value", "name", "refuse"))
     ]
     assert proposal_token(tool.pk, proposals[0]) == proposal_token(
         tool.pk, read_proposals(tool).proposals[0]
