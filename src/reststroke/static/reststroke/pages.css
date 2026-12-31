@@ -2256,6 +2256,11 @@ html:has(.reststroke-admin .reststroke-reasons) {
   display: block;
 }
 
+/* The reason is a text to read: in the colour of the links it would look like one. */
+.reststroke-inbox .reststroke-list .reststroke-reason {
+  color: inherit;
+}
+
 .reststroke-inbox .reststroke-list tbody a {
   display: block;
   text-decoration: none;
@@ -2623,11 +2628,6 @@ html:has(.reststroke-admin .reststroke-reasons) {
   margin-top: 8px;
 }
 
-/* On a rule on trial, only a decision that is the opposite of the rule is bold. */
-.reststroke-inbox .reststroke-one-rule .reststroke-reason b {
-  font-weight: 400;
-}
-
 .reststroke-inbox .reststroke-halves h2 + .reststroke-strong {
   margin-top: 6px;
 }
@@ -2702,10 +2702,6 @@ html:has(.reststroke-admin .reststroke-reasons) {
 
 .reststroke-inbox .reststroke-cell-tool {
   width: 18%;
-}
-
-.reststroke-inbox .reststroke-over .reststroke-reason b {
-  display: block;
 }
 
 @media (max-width: 56.25em) {
@@ -2803,15 +2799,6 @@ html:has(.reststroke-admin .reststroke-reasons) {
 
 .reststroke-inbox .reststroke-follow .reststroke-cell-number a {
   text-decoration: underline;
-}
-
-/* The reason is a text to read: in the colour of the links it would look like one. */
-.reststroke-inbox .reststroke-follow .reststroke-reason {
-  color: inherit;
-}
-
-.reststroke-inbox .reststroke-follow .reststroke-reason b {
-  display: block;
 }
 
 /* The words of the request that the calls under it pass on. */

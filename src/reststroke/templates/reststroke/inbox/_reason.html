@@ -1,1 +1,1 @@
-{% load reststroke_text %}{% if row.reason %} <span class="reststroke-reason"><b>{{ row.reason|marked }}</b>{% if row.details %} <span>{{ row.details|marked }}</span>{% endif %}</span>{% endif %}
+{% load reststroke_text %}{% if row.reason %} <span class="reststroke-reason"><span>{{ row.reason|marked }}</span>{% if row.details %} <span>{{ row.details|marked }}</span>{% endif %}</span>{% endif %}
