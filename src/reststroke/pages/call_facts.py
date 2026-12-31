@@ -6,21 +6,29 @@ give facts: a new kind of fact is a function added to it, and the block and its
 template stay as they are.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import NamedTuple
 
 from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext
 
-from reststroke.models import AuditEntry, Call, RuleVersion
+from reststroke.calls.precedents import Precedents
+from reststroke.models import AuditEntry, Call, Rule, RuleVersion
 from reststroke.pages.argument_text import (
     argument_text,
     main_argument_of,
     names_in_order,
 )
+from reststroke.pages.precedent_texts import (
+    accepted_parts,
+    no_main_argument_text,
+    no_precedent_parts,
+)
 from reststroke.pages.rule_condition import condition_parts
 from reststroke.pages.text_parts import Part, parts_of
+from reststroke.rights import decision_refusal
 from reststroke.rules.evaluation import OBSERVED_REFUSE
+from reststroke.statuses import CallStatus
 from reststroke.utils.characters import is_hidden, show_hidden
 
 # A line of more than this many characters is quoted around the hidden character.
@@ -42,22 +50,36 @@ class Fact(NamedTuple):
     quote: str = ""
 
 
-def facts_of(call: Call, reader: AbstractUser) -> list[Fact]:
+class FactContext(NamedTuple):
+    """What a source of facts reads besides the call.
+
+    Attributes:
+        reader: The person who reads the page.
+        rules: The rules in force of the tool of the call (``rules_in_force()``).
+        call_url: The page of another call, from its number; None for no link.
+    """
+
+    reader: AbstractUser
+    rules: Sequence[Rule]
+    call_url: Callable[[int], str] | None
+
+
+def facts_of(call: Call, context: FactContext) -> list[Fact]:
     """Return the facts of a call that are true, in the order of ``FACT_SOURCES``.
 
     Args:
         call: The call, with its ``tool`` readable.
-        reader: The person who reads the page.
+        context: What the sources read besides the call.
 
     Returns:
         The facts. An empty list gives no block.
     """
     if call.content_emptied_at is not None:
         return []
-    return [fact for source in FACT_SOURCES for fact in source(call, reader)]
+    return [fact for source in FACT_SOURCES for fact in source(call, context)]
 
 
-def _trial_facts(call: Call, reader: AbstractUser) -> list[Fact]:
+def _trial_facts(call: Call, context: FactContext) -> list[Fact]:
     """Give a fact for each rule on trial that would have refused the call.
 
     The audit entries of the call are read through ``call.audit_entries``, so a
@@ -110,7 +132,7 @@ def _cited_versions(
     }
 
 
-def _quoted_name_facts(call: Call, reader: AbstractUser) -> list[Fact]:
+def _quoted_name_facts(call: Call, context: FactContext) -> list[Fact]:
     """Give a fact when the text that the agent quotes holds the name of the tool.
 
     The name is searched as the agent sees it: the server and the tool joined
@@ -144,7 +166,7 @@ def _quoted_name_facts(call: Call, reader: AbstractUser) -> list[Fact]:
     ]
 
 
-def _hidden_character_facts(call: Call, reader: AbstractUser) -> list[Fact]:
+def _hidden_character_facts(call: Call, context: FactContext) -> list[Fact]:
     """Give a fact for each argument whose value holds a hidden character.
 
     The fact names the first line that holds one and quotes it.
@@ -187,8 +209,43 @@ def _around(line: str) -> str:
     )
 
 
-FACT_SOURCES: tuple[Callable[[Call, AbstractUser], list[Fact]], ...] = (
+def _precedent_facts(call: Call, context: FactContext) -> list[Fact]:
+    """Give the facts on the earlier accepted calls, for a call that waits.
+
+    They show only to a person who may decide the call: ``Precedents`` answers for
+    no other. A value that has a precedent gives nothing, because "already seen"
+    would read as a green light. The slow question, whether the tool has any
+    accepted call to compare with, is asked only for a value with no precedent.
+    """
+    tool = call.tool
+    if tool is None or call.status != CallStatus.PENDING:
+        return []
+    precedents = Precedents(context.reader, [call], {call.tool_id: context.rules})
+    facts = []
+    name = tool.main_argument_in_force
+    if call.pk in precedents.without_precedent():
+        facts.append(
+            Fact(
+                no_precedent_parts(
+                    name, call.pk in precedents.with_nothing_to_compare()
+                )
+            )
+        )
+    elif (
+        tool.sends_data_out
+        and not name
+        and decision_refusal(context.reader, call, context.rules) is None
+    ):
+        facts.append(Fact([Part(no_main_argument_text())]))
+    for found in precedents.accepted_targets().get(call.pk, []):
+        url = context.call_url(found.call_id) if context.call_url else ""
+        facts.append(Fact(accepted_parts(call, found, url)))
+    return facts
+
+
+FACT_SOURCES: tuple[Callable[[Call, FactContext], list[Fact]], ...] = (
     _trial_facts,
     _quoted_name_facts,
     _hidden_character_facts,
+    _precedent_facts,
 )

@@ -408,7 +408,12 @@ def _show(
     decidable = decidable_calls(request.user)
     kind = chosen_kind(request.GET, decidable)
     following = call_after(call, of_kind(decidable, kind))
-    context = call_context(request, call, form)
+    context = call_context(
+        request,
+        call,
+        lambda number: reverse("reststroke_inbox:decision", args=[number]),
+        form,
+    )
     return render(
         request,
         "reststroke/inbox/decision.html",

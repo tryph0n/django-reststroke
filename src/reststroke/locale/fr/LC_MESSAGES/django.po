@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 06:11+0000\n"
+"POT-Creation-Date: 2026-12-31 06:37+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1556,6 +1556,42 @@ msgstr "La date limite d’un appel en attente est proche"
 
 msgid "Every event, also a later one"
 msgstr "Chaque événement, aussi un événement futur"
+
+#, python-format
+msgid ""
+"Among the calls that you may decide and that still have their content, no "
+"call of this tool was accepted before this call arrived: %(arg)s is compared "
+"with nothing."
+msgstr ""
+"Parmi les appels que vous pouvez décider et dont le contenu est conservé, "
+"aucun appel de cet outil n’a été accepté avant l’arrivée de celui-ci : "
+"%(arg)s n’est comparé à rien."
+
+#, python-format
+msgid ""
+"Among the calls that you may decide and that still have their content, none "
+"accepted before this call arrived had this value of %(arg)s."
+msgstr ""
+"Parmi les appels que vous pouvez décider et dont le contenu est conservé, "
+"aucun appel accepté avant l’arrivée de celui-ci n’avait cette valeur de "
+"%(arg)s."
+
+msgid "No main argument is chosen for this tool: reststroke compares nothing."
+msgstr ""
+"Aucun argument principal n’est choisi pour cet outil : reststroke ne compare "
+"rien."
+
+#, python-format
+msgid "Already accepted with this tool on %(record)s: call %(n)s, %(date)s."
+msgstr "Déjà accepté avec cet outil sur %(record)s : appel %(n)s, le %(date)s."
+
+#, python-format
+msgid "No visible precedent for %(arg)s on arrival"
+msgstr "Pas de précédent visible pour %(arg)s à l’arrivée"
+
+#, python-format
+msgid "Already accepted on %(record)s"
+msgstr "Déjà accepté sur %(record)s"
 
 msgid "Nothing is sent: choose a reason to refuse."
 msgstr "Rien n’est envoyé : choisissez un motif pour refuser."

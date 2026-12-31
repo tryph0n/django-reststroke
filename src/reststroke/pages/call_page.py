@@ -4,6 +4,7 @@ The templates are in ``reststroke/call/``. Each page adds its own addresses to
 ``call_context()``, and gives its own buttons to ``reststroke/call/slip.html``.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from django.contrib import messages
@@ -23,7 +24,10 @@ from reststroke.utils.characters import show_hidden
 
 
 def call_context(
-    request: HttpRequest, call: Call, form: ReasonForm | None = None
+    request: HttpRequest,
+    call: Call,
+    call_url: Callable[[int], str],
+    form: ReasonForm | None = None,
 ) -> dict[str, Any]:
     """Return what the templates of ``reststroke/call/`` read, except the addresses.
 
@@ -34,6 +38,8 @@ def call_context(
     Args:
         request: The request of a person who may decide the call.
         call: The call, in any status.
+        call_url: The page of another call on this site, from its number, for the
+            facts that cite a call.
         form: The form of the refusal to show, else a new one.
 
     Returns:
@@ -44,7 +50,7 @@ def call_context(
     fingerprint = call.compute_fingerprint()
     acceptance = acceptance_blocker(call, request.user, fingerprint) or ""
     prefetch_related_objects([call], decisions_with_persons(), "audit_entries")
-    decision_view = build_decision_view(call, request.user)
+    decision_view = build_decision_view(call, request.user, call_url)
     return {
         "call": call,
         "call_label": show_hidden(str(call)),

@@ -78,6 +78,11 @@ from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
 
 
+def _call_page(number: int) -> str:
+    """Return the page of a call in the admin, for the facts that cite a call."""
+    return reverse("admin:reststroke_call_change", args=[number])
+
+
 def _version_url(
     request: HttpRequest, admin_site: AdminSite, citation: str, number: int
 ) -> str:
@@ -627,7 +632,7 @@ class CallAdmin(_ReadOnlyAdmin):
         """
         if obj is not None and decision_refusal(request.user, obj) is None:
             context |= {
-                **call_context(request, obj),
+                **call_context(request, obj, _call_page),
                 "accept_url": reverse("admin:reststroke_call_accept", args=[obj.pk]),
                 "refuse_url": reverse("admin:reststroke_call_refuse", args=[obj.pk]),
             }
@@ -806,7 +811,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 return HttpResponseRedirect(
                     refuse_url if blocker == FINGERPRINT_MISMATCH else change_url
                 )
-        shown = call_context(request, call, form)
+        shown = call_context(request, call, _call_page, form)
         context = {
             **self.admin_site.each_context(request),
             **shown,

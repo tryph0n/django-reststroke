@@ -19,10 +19,12 @@ class Part(NamedTuple):
         text: The text, its hidden characters already shown as escapes.
         is_value: True for a value or a name that the page marks apart from the
             words.
+        url: The address that the text links to, or "" for no link.
     """
 
     text: str
     is_value: bool = False
+    url: str = ""
 
 
 def parts_of(sentence: str, values: Mapping[str, str | list[Part]]) -> list[Part]:

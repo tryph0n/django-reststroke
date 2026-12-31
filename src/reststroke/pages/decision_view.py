@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NamedTuple
@@ -18,7 +18,7 @@ from reststroke.pages.argument_text import (
     main_argument_of,
     names_in_order,
 )
-from reststroke.pages.call_facts import Fact, facts_of
+from reststroke.pages.call_facts import Fact, FactContext, facts_of
 from reststroke.pages.long_values import (
     LARGE_MAIN_CHARACTERS,
     is_long,
@@ -928,7 +928,11 @@ def approval_lines(approvals: ApprovalState) -> list[str]:
     return lines
 
 
-def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
+def build_decision_view(
+    call: Call,
+    reader: AbstractUser,
+    call_url: Callable[[int], str] | None = None,
+) -> DecisionView:
     """Return the content of the decision view of a call.
 
     Args:
@@ -936,6 +940,8 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         reader: The person who reads the page, for the earlier calls that they
             may see and the "(you)" after their name. It has no default value,
             so that a caller that forgets it fails at once.
+        call_url: The page of another call, from its number, for the facts that
+            cite one; None for no link.
     """
     earlier_calls, more_earlier_calls = _session_calls(call, reader, later=False)
     later_calls, more_later_calls = _session_calls(call, reader, later=True)
@@ -979,5 +985,5 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         content_emptied=call.content_emptied_at is not None,
         later_calls=later_calls,
         more_later_calls=more_later_calls,
-        facts=facts_of(call, reader),
+        facts=facts_of(call, FactContext(reader, rules, call_url)),
     )

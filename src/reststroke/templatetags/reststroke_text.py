@@ -59,15 +59,15 @@ def sentence(parts: list[Part]) -> str:
     """Return a sentence as safe HTML: each value in code type, apart from the words.
 
     Each visible escape of a value, and of a word, gets its own span as with the
-    filter ``marked``.
+    filter ``marked``. A part with an address is a link.
     """
-    return format_html_join(
-        "",
-        "{}",
-        (
-            (format_html("<code>{}</code>", marked(part.text)),)
-            if part.is_value
-            else (marked(part.text),)
-            for part in parts
-        ),
+    return format_html_join("", "{}", ((_part_html(part),) for part in parts))
+
+
+def _part_html(part: Part) -> str:
+    shown = (
+        format_html("<code>{}</code>", marked(part.text))
+        if part.is_value
+        else marked(part.text)
     )
+    return format_html('<a href="{}">{}</a>', part.url, shown) if part.url else shown
