@@ -1,4 +1,4 @@
-"""Checks that each diagram PNG of doc/diagrams/ holds the text of its source.
+"""Checks the diagrams of doc/diagrams/: each PNG against its source, and their list.
 
 A diagram is a pair: ``<name>.drawio`` (the text source, edited by hand or in
 draw.io) and ``<name>.drawio.png`` (exported from it by scripts/diagrams.sh
@@ -7,19 +7,46 @@ chunk of the PNG, so the check decodes the chunk and compares it with the
 source. It needs no draw.io, and it does not prove that the image was drawn
 from the source: only a PNG made by hand to pass gets around it.
 
+The list is README.md in the same folder, with one section for each diagram:
+its title is the name of the diagram, the line "False when" says what makes the
+diagram false, and the last list gives the files to watch, from the root of the
+repository. Nothing follows this list in a section. The check calls no git: a
+listed path must be a file on the disk.
+
 Usage: check_diagrams.py [directory]   (default: doc/diagrams)
 """
 
+import os
+import re
 import struct
 import sys
 import xml.etree.ElementTree as ET
 import zlib
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote_to_bytes
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 KEYWORD = b"mxGraphModel"
 EXPORT = "scripts/diagrams.sh"
+ROOT = Path(__file__).resolve().parent.parent
+LIST = "README.md"
+FALSE_WHEN = "- **False when:**"
+WATCHED = "- **Look at it when these change:**"
+
+
+class Section(NamedTuple):
+    """What the list says of one diagram.
+
+    Attributes:
+        name: The title of the section, which is the name of the diagram.
+        false_when: What makes the diagram false, or an empty text.
+        files: The files to watch, as paths from the root of the repository.
+    """
+
+    name: str
+    false_when: str
+    files: list[str]
 
 
 def embedded_text(png: bytes) -> bytes | None:
@@ -45,6 +72,74 @@ def embedded_text(png: bytes) -> bytes | None:
         except zlib.error:
             return None
     return None
+
+
+def sections(directory: Path) -> list[Section]:
+    """Reads the sections of the list of a folder of diagrams.
+
+    A folder with no list gives no section, so each of its diagrams lacks one.
+    Each line after the title of the last list counts as a file to watch, so a
+    line in another form fails the check of the paths and is never skipped.
+    """
+    page = directory / LIST
+    if not page.is_file():
+        return []
+    found = []
+    for block in re.split(r"^## ", page.read_text("utf-8"), flags=re.MULTILINE)[1:]:
+        title, _, body = block.partition("\n")
+        reason = re.search(rf"^{re.escape(FALSE_WHEN)} (.+)$", body, re.MULTILINE)
+        lines = body.partition(WATCHED)[2].splitlines()
+        found.append(
+            Section(
+                name=title.strip(),
+                false_when=reason[1] if reason else "",
+                files=[
+                    re.sub(r"^\s*[-*+]\s", "", line).strip(" `")
+                    for line in lines
+                    if line.strip()
+                ],
+            )
+        )
+    return found
+
+
+def list_problems(directory: Path, names: set[str]) -> list[str]:
+    """Lists what is wrong between the diagrams of a folder and their list."""
+    page = directory / LIST
+    listed = sections(directory)
+    titles = [section.name for section in listed]
+    messages = [
+        f"{directory / (name + '.drawio')} has no section in {page}: add one with the title "
+        f"{name}, what makes it false and the files to watch."
+        for name in sorted(names - set(titles))
+    ]
+    messages.extend(
+        f"{page}: the diagram {name} has {titles.count(name)} sections: keep one."
+        for name in sorted(set(titles))
+        if titles.count(name) > 1
+    )
+    for name, false_when, files in listed:
+        if name not in names:
+            messages.append(
+                f"{page}: the section {name} has no diagram {name}.drawio: remove the section, "
+                "or give it the name of its diagram."
+            )
+        if not false_when:
+            messages.append(
+                f'{page}: the section {name} has no line "{FALSE_WHEN}": say what makes the '
+                "diagram false."
+            )
+        if not files:
+            messages.append(
+                f'{page}: the section {name} has no file to watch: list at least one under "{WATCHED}".'
+            )
+        messages.extend(
+            f"{page}: the section {name} lists {file}, which is not the path of a file as git "
+            "writes it, from the root of the repository: correct it, or remove it."
+            for file in files
+            if not (ROOT / file).is_file() or os.path.relpath(ROOT / file, ROOT) != file
+        )
+    return messages
 
 
 def problems(directory: Path) -> list[str]:
@@ -85,16 +180,13 @@ def problems(directory: Path) -> list[str]:
                 f"{png_path} differs from {source_path} (the source changed and was not "
                 f"exported): run {EXPORT} {name}, then commit both."
             )
+    messages.extend(list_problems(directory, sources | images))
     return messages
 
 
 def main(argv: list[str]) -> int:
     """Prints each problem on stderr; returns 1 when there is one, else 0."""
-    directory = (
-        Path(argv[1])
-        if len(argv) > 1
-        else Path(__file__).resolve().parent.parent / "doc" / "diagrams"
-    )
+    directory = Path(argv[1]) if len(argv) > 1 else ROOT / "doc" / "diagrams"
     messages = problems(directory)
     for message in messages:
         print(message, file=sys.stderr)

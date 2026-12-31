@@ -25,7 +25,7 @@ The hooks, in their order, and what each one checks:
 | `django-check-deploy` | The deployment checks of Django on the demo settings. |
 | `package` | The package builds. |
 | `translations` | The French catalog is complete, up to date and in the wheel. It runs in the toolchain image, so it needs Docker. |
-| `diagrams` | Each PNG of `doc/diagrams/` holds the text of its source. |
+| `diagrams` | Each PNG of `doc/diagrams/` holds the text of its source. [Their list](../diagrams/README.md) has a section for each one, and each file that it names exists. |
 | `zizmor` | The security of the workflows, with the online audits when it finds a GitHub token. |
 | `actionlint` | The workflows are valid. |
 | `commit-message` | The commit message follows Conventional Commits 1.0.0, with the rule of the workflow "PR". It also accepts the messages that git writes, for example of a `fixup!` commit. |
@@ -48,7 +48,7 @@ The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/djang
 
 | Job | What it checks |
 | --- | --- |
-| "Lint and build" | Ruff lint and format, the site with warnings as errors, the diagrams against their sources, the package build, the toolchain image and the French catalog. |
+| "Lint and build" | Ruff lint and format, the site with warnings as errors, the diagrams against their sources and their list, the package build, the toolchain image and the French catalog. |
 | "Test (Python, Django)" | In each cell of the test matrix (below): the migrations, the system and deployment checks of Django and the tests; the demo tests in one cell only. |
 | "Demo isolation and replay" | The demo in Docker Compose: the isolation of its containers, the replay of the scripted {term}`agent`, then a call through the MCP Inspector. |
 | "Demo sign-in mode" | The demo with Keycloak: its isolation, then the agent with the {term}`token` of a known user, of an unknown user, and with no token. |

@@ -116,11 +116,13 @@ repos:
         pass_filenames: false
         files: ^(src/.*\.(py|html|txt|po|mo)$|demo/.*\.(py|po|mo)$|scripts/(toolchain|translations)\.sh$|docker/toolchain/|\.github/uv-version\.txt$|\.python-version$|pyproject\.toml$|uv\.lock$|\.pre-commit-config\.yaml$)
 
-      # Compares each PNG of doc/diagrams/ with its source, with no draw.io.
+      # Compares each PNG of doc/diagrams/ with its source, with no draw.io, and
+      # checks their list (README.md of that folder). A watched file that moves
+      # does not start the hook: the CI, which always runs the check, finds it.
       # The check reads the working tree, so the hook refuses the files of
       # doc/diagrams/ that are not in the commit. Export with scripts/diagrams.sh.
       - id: diagrams
-        name: each diagram PNG holds its source
+        name: each diagram PNG holds its source, and the list is complete
         entry: >-
           bash -c 'new="$(git ls-files --others -- doc/diagrams)";
           if [ -n "$new" ]; then printf "Files not in the commit (git add them, or move them away):\n%s\n" "$new" >&2; exit 1; fi;
