@@ -10,7 +10,7 @@ from reststroke.models import Call, Decision
 from reststroke.pages.call_steps import tool_text
 from reststroke.pages.chosen_kind import inbox_url
 from reststroke.pages.decision_view import ListedValue, call_sentence, listed_value
-from reststroke.pages.reasons import person_reason
+from reststroke.pages.reasons import person_reason, split_reason
 from reststroke.rights import CallAccess, call_access
 from reststroke.utils.characters import show_hidden
 from reststroke.utils.days import midnight_of
@@ -76,9 +76,9 @@ def _row(decision: Decision, *, opens: bool) -> DecidedToday:
     refused = decision.outcome == Decision.Outcome.REFUSED
     reason, details = "", ""
     if refused and opens:
-        reason, _newline, details = person_reason(
-            decision, call.content_emptied_at is not None
-        ).partition("\n")
+        reason, details = split_reason(
+            person_reason(decision, call.content_emptied_at is not None)
+        )
     return DecidedToday(
         action=(
             call_sentence(call)

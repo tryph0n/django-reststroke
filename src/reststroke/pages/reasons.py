@@ -231,6 +231,16 @@ def person_reason(decision: Decision, emptied: bool) -> str:
     return "\n".join(part for part in (label, details) if part)
 
 
+def split_reason(text: str) -> tuple[str, str]:
+    """Split a reason as a page shows it into its label and its details.
+
+    Args:
+        text: The lines that ``person_reason()`` or ``page_reason()`` gave.
+    """
+    label, _newline, details = text.partition("\n")
+    return label, details
+
+
 def page_reason(
     decision: Decision | None, code: str, emptied: bool, *, may_open: bool
 ) -> str:
