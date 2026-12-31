@@ -1,6 +1,11 @@
 """Who may open a call, and what the other persons read of its refusal."""
 
+from itertools import product
+from uuid import uuid4
+
 import pytest
+from declarations import OPEN
+from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -18,9 +23,23 @@ from tools import (
 )
 
 from reststroke.calls.decisions import AGAINST_POLICY, OTHER, decide
-from reststroke.models import AgentToolRight, Call, Decision, OwnCallRight, Rule, Tool
+from reststroke.models import (
+    AgentToolRight,
+    Call,
+    Decision,
+    DecisionRight,
+    OwnCallRight,
+    Rule,
+    Tool,
+)
 from reststroke.pages.reasons import page_reason
-from reststroke.rights import CallAccess, call_access
+from reststroke.rights import (
+    CallAccess,
+    call_access,
+    decidable_calls_of,
+    decision_refusals,
+)
+from reststroke.rules.in_force import rules_in_force
 
 pytestmark = pytest.mark.django_db
 
@@ -235,3 +254,73 @@ def test_the_reason_of_a_rule_has_no_sentence_on_details():
         shown = page_reason(by_rule, by_rule.reason, emptied=False, may_open=False)
 
     assert shown == "Refused by a rule"
+
+
+def member_who_decides_two_tools(tool, reserved):
+    user = member(tool, 1)
+    DecisionRight.objects.create(tool=reserved, group=user.groups.get(), level=1)
+    return user
+
+
+def inactive_member(tool, reserved):
+    user = member_who_decides_two_tools(tool, reserved)
+    user.is_active = False
+    user.save()
+    return user
+
+
+def superuser_with_no_right(tool, reserved):
+    return person("root", is_superuser=True)
+
+
+@pytest.mark.parametrize(
+    ("make_reader", "some"),
+    [
+        (member_who_decides_two_tools, True),
+        (inactive_member, False),
+        (superuser_with_no_right, True),
+    ],
+)
+def test_the_query_of_the_calls_to_decide_gives_the_calls_that_each_check_allows(
+    tool, known, make_reader, some
+):
+    """Compare ``decidable_calls_of()`` with ``decision_refusals()`` on each kind of call."""
+    template = arrive()
+    reserved, no_right = (
+        reviewed_tool(server="docs", name=name, arguments=OPEN)
+        for name in ("reserved", "no-right")
+    )
+    reader = make_reader(tool, reserved)
+    OwnCallRight.objects.create(tool=reserved, group=Group.objects.create(name="own"))
+    for level, value in ((1, "low"), (2, "high")):
+        rule_in_force(tool, ASK, "query", value, level=level)
+    classes = (Call.RightsClass.ABOVE, template.rights_class)
+    kinds = product(
+        (tool, reserved, no_right),
+        (known, reader),
+        classes,
+        (0, 1, 2),
+        ({"query": "high"}, {"query": "low"}, {}),
+    )
+    for of_tool, requester, rights_class, level, arguments in kinds:
+        template.pk, template.stable_id = None, uuid4()
+        template._state.adding = True
+        template.tool, template.requester = of_tool, requester
+        template.rights_class, template.level = rights_class, level
+        template.arguments = arguments
+        template.save()
+    calls = Call.objects.select_related("tool")
+
+    rules = rules_in_force([tool.pk, reserved.pk, no_right.pk])
+
+    scope = decidable_calls_of(reader, [tool.pk, reserved.pk, no_right.pk], rules)
+    found = {
+        call.pk
+        for call in scope.stored
+        if scope.covers(call.tool_id, call.arguments or {})
+    }
+
+    refusals = decision_refusals(reader, calls, rules)
+    assert found == {pk for pk, code in refusals.items() if code is None}
+    assert bool(found) == some
+    assert len(found) < len(refusals)
