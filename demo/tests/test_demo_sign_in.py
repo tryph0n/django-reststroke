@@ -164,6 +164,18 @@ def test_the_root_leads_to_the_inbox_in_each_sign_in_mode(client, urlconf, setti
     assert response.url == reverse("reststroke_inbox:list")
 
 
+def test_an_empty_sign_in_gives_the_focus_to_the_error_of_the_first_field_only(seeded):
+    html = (
+        Client()
+        .post(reverse("login"), {"username": "", "password": ""})
+        .content.decode()
+    )
+
+    focused = re.findall(r"<[^>]*\bautofocus\b[^>]*>", html)
+    first = re.search(r'<span class="reststroke-error"[^>]*>', html).group()
+    assert focused == [first]
+
+
 def test_the_error_of_an_empty_field_is_named_by_its_input(seeded):
     html = (
         Client()
@@ -171,6 +183,6 @@ def test_the_error_of_an_empty_field_is_named_by_its_input(seeded):
         .content.decode()
     )
 
-    error = re.search(r'<span class="[^"]*" id="([^"]+)">', html).group(1)
+    error = re.search(r'<span class="[^"]*" id="([^"]+)"[^>]*>', html).group(1)
     described = re.findall(r'aria-describedby="([^"]*)"', html)
     assert any(error in names.split() for names in described)
