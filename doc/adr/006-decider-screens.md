@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Accepted, amended by [ADR-008](008-decision-page-refresh.md) and on 2026-12-30 (a second style sheet, for the time of the redesign) |
+| Status | Accepted, amended by [ADR-008](008-decision-page-refresh.md) and on 2026-12-30 (one style sheet, `reststroke/pages.css`, in place of two) |
 | Date | 2026-12-04 |
 | The facts are on | [Advice to the host](../how-to/host-advice.md#a-content-security-policy-for-the-project) |
 
@@ -22,7 +22,7 @@ The screens of the {term}`person who decides` show text that a model wrote, and 
 
 - The inbox pages extend `reststroke/base.html`. It has the blocks `title`, `style_sheet`, `extra_head`, `header`, `nav`, `help`, `account`, `messages` and `content`. A host that overrides a template overrides one of these blocks.
 - The package has one style sheet, `reststroke/pages.css`. The block `style_sheet` of `reststroke/base.html` loads it, so an inbox page names it in no override, and an admin page loads it in the block `extrastyle` of the admin. The old sheet, `reststroke/reststroke.css`, went away when the last page changed.
-- In the sheet, each class starts with `reststroke-` and each custom property with `--reststroke-`. Each selector starts with one of two scopes, also a selector for `body`, a title, a link, a button or a field: `.reststroke-inbox` for the inbox pages and `.reststroke-admin` for the admin pages that use reststroke markup (the page of a call, its decision page, and the pages of the tool review). In `reststroke/pages.css`, a rule on an element of the admin (a title, a link, a button) reaches only the inside of `.reststroke-page`, the block that holds the markup of reststroke. The rules of `.reststroke-admin` set no colour of their own, only the colours of the admin, so the admin keeps its look in light and dark mode. The custom properties of `reststroke/pages.css` follow the same rule: on `.reststroke-admin`, each colour is a variable of the admin.
+- In the sheet, each class starts with `reststroke-` and each custom property with `--reststroke-`. Each selector starts with one of two scopes, also a selector for `body`, a title, a link, a button or a field: `.reststroke-inbox` for the inbox pages and `.reststroke-admin` for the admin pages that use reststroke markup (the page of a call, its decision page, the pages of the tool review, and the page where a rule is activated). In `reststroke/pages.css`, a rule on an element of the admin (a title, a link, a button) reaches only the inside of `.reststroke-page`, the block that holds the markup of reststroke. The rules of `.reststroke-admin` set no colour of their own, only the colours of the admin, so the admin keeps its look in light and dark mode. The custom properties of `reststroke/pages.css` follow the same rule: on `.reststroke-admin`, each colour is a variable of the admin.
 - Only `@font-face`, `@keyframes`, `@view-transition` and `::view-transition-*` have no scope, because CSS gives them none. The names that they define start with `reststroke-`.
 
 Why:

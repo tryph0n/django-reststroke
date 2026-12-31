@@ -1,0 +1,15 @@
+/* The clip of a page: narrow below 48em, the width where Furo gives the text the full width. */
+#clip {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  aspect-ratio: 960 / 1312;
+}
+
+@media (min-width: 48em) {
+  #clip {
+    max-width: 100%;
+    aspect-ratio: 40 / 27;
+  }
+}

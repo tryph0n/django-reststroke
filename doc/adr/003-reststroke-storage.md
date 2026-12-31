@@ -104,7 +104,7 @@ Why:
 
 Each record holds its time and its actor, and is {term}`append-only`. It cites a user by a `PROTECT` key. A record that cites a tool, an agent or a group copies its name, so it stays readable after a delete.
 
-The path of the admin or the {term}`inbox`, the `save()` of a model or a receiver of a Django signal writes each record. A write that skips them writes none, such as `QuerySet.update()`, `bulk_create()`, raw SQL or a data migration.
+The path of the admin or the {term}`inbox`, the `save()` of a model or a receiver of a Django signal writes each record. A write that skips them writes none, such as `QuerySet.update()`, `bulk_create()`, raw SQL or a data migration. Four kinds of record are written only by the admin or the inbox, not by a `save()` in code: the mark, the number of approvals and the main argument of a tool, and the stop or restart of an agent.
 
 Why:
 

@@ -320,7 +320,7 @@ Why:
 
 - The list of methods is closed and runs first: FastMCP reads a request before its own middlewares run, so a check there comes too late.
 - A client uses what a server announces. A test compares the whole announced set, so a new default of FastMCP fails it.
-- The revisions are a list of the gate, so a later `mcp` library adds none. The error -32022 lists them: a plain 400 would make a client that speaks both forms take the gate for an older server.
+- The revisions are a list of the gate, so a later `mcp` library adds none. The error -32022 lists the revision 2026-07-28: a plain 400 would make a client that speaks both forms take the gate for an older server.
 - A tool server can describe a tool differently in each revision, which makes it a tool to review. So a person decides when the revision changes, and the gate never uses the FastMCP mode `auto`.
 - A tool server that agrees on another revision is refused, so the gate fails closed.
 - With sampling, elicitation or roots, a tool server would get a text of the model, an answer of the person or the shared folders. No approval and no audit would cover it. FastMCP declares them only when the agent does, so a test agent that declares none would hide the flaw.

@@ -95,9 +95,9 @@ The other person activates the text:
 a second person activates the text that the first one wrote.
 ```
 
-What the clip shows: a rule accepts small credit notes, and Bob wrote a new limit: 50, not 20. The state is "Active, a change waits", and his page says that another person must activate it.
+What the clip shows: a rule accepts small credit notes, and Bob wrote a new limit: 50, not 20. The list of rules shows the state "Active, a change waits". Bob opens the rule, scrolls its page to the field "activation" and follows the link "Activate the waiting text". His page says that he wrote the text and that another person must activate it.
 
-Dave signs in, reads the two limits and activates the text. The state is then "Active", and the change is in force.
+Dave signs in, and his page says that Bob wrote the text. He reads the two limits (20 in force, 50 if he activates), presses "Activate", then opens "Rules". The list shows the rule as "Active", and the change is in force.
 
 1. In the admin, open the change page of the rule.
 2. In the field "activation", follow the link "Activate the waiting text".
