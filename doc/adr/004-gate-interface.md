@@ -27,7 +27,20 @@ This ADR sets the shape of that interface: the requests, the answers, the errors
 
 ## Decision
 
-![Sequence diagram of one call that waits for a person: the check of the agent key (key mode), the tool call, the answer pending with a handle, the come back with the open of the handle, the later answer, the check of the content against the handle (call_changed when it differs), the forward, the check of the requester, the call to the tool and the outcome](../diagrams/call-path-sequence.drawio.png)
+![Sequence of one call that waits for a person: the requests and answers of the agent program, the gate, reststroke and the tool server.](../diagrams/call-path-sequence.drawio.png)
+
+The sequence shows a call that waits for a person, in {term}`key mode`. A solid arrow is a request, and a dashed arrow is its answer.
+
+1. The agent program sends the call with its {term}`agent key`. The gate asks reststroke to check the key (`POST agents/check/`), then sends the {term}`arrival` of the call (`POST calls/`).
+2. reststroke answers "pending" with the deadline, and the gate gives a handle to the agent program. Later, the {term}`person who decides` accepts the call.
+3. The agent program {term}`comes back <come back>` with the handle. This is a new HTTP request, so the gate first asks reststroke to check the agent key again (`POST agents/check/`).
+4. The gate opens the handle, checks its owner, then its deadline. It asks for the later answer (`GET calls/<id>/`) and compares the content with the handle.
+5. The gate asks for the forward (`POST calls/<id>/forward/`). reststroke checks the {term}`fingerprint` and the rights again, and its "yes" gives the {term}`requester`, which the gate compares.
+6. The gate sends the call with the tool key, reports the outcome (`POST calls/<id>/outcome/`) and gives the result to the agent program.
+
+A call that a rule accepts at once goes from the arrival to the forward, with no handle. In {term}`sign-in mode`, the gate checks the {term}`token` of the user itself and sends no `POST agents/check/` ([ADR-007](007-gate-sign-in.md)).
+
+When a check fails, the call does not reach its tool, and the agent gets a code or "pending". [Gate behaviour](../reference/gate-behaviour.md#the-steps-of-a-call) gives each check and its code.
 
 ### Transport and URLs
 
