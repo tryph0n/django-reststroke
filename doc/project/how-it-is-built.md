@@ -4,9 +4,9 @@ This page shows how the project proves that it works, from a commit to a version
 
 ```{figure} ../diagrams/build-checks.drawio.png
 :width: 100%
-:alt: From a commit to PyPI, in five stages from left to right. 1, Commit: a person commits; the local hooks (prek) run before the commit (ruff-check, ruff-format, uv-lock, django-migrations, django-check-test-settings, django-check-deploy, package, translations, diagrams, zizmor, actionlint) and on the message (commit-message). 2, Pull request: a person opens or updates the pull request; the workflow PR runs its job Title and description; the workflow CI runs Lint and build, Test (Python, Django), the demo jobs (Demo isolation and replay, then the MCP Inspector; Demo sign-in mode; Demo real mode), Sign-in mode over HTTPS and Start without Django. 3, Push to main: a person merges the pull request, and CI runs each job again on main. 4, Before a release: a person starts Newest versions, which runs Test the newest versions (Python), and a person runs zizmor with its online audits. 5, Release: a person publishes a GitHub Release, and the workflow Release runs Check and build, then Publish on PyPI. Legend: lilac, a person does it; blue, runs by itself; a white frame, a workflow, or the local hooks.
+:alt: From a commit to PyPI in five stages: commit, pull request, before a release, push to main, release. The tables below name each hook and job.
 
-From a commit to PyPI: at each stage, what a person does and what runs by itself.
+From a commit to PyPI: at each stage, what a person or an agent does and what runs by itself. The stage "Before a release" comes before the merge.
 ```
 
 ## Before a commit
@@ -85,15 +85,15 @@ The workflow "CI" ([`.github/workflows/ci.yml`](https://github.com/tryph0n/djang
 - The demo guide gives the commands and the output of each script: [Checks with no person](https://github.com/tryph0n/django-reststroke/blob/v0.1.0/demo/README.md#checks-with-no-person), [Sign-in mode](https://github.com/tryph0n/django-reststroke/blob/v0.1.0/demo/README.md#sign-in-mode) and [Real mode](https://github.com/tryph0n/django-reststroke/blob/v0.1.0/demo/README.md#real-mode).
 :::
 
-The workflow "PR" ([`.github/workflows/pr.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/pr.yml)) checks that the title of a pull request follows Conventional Commits 1.0.0, and that its description cites its issue (`Closes #N`). It also runs [`scripts/check-commits.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/check-commits.sh) on the commits of the branch, because the merge keeps each one on `main`: each subject follows the same rule, no `fixup!`, `squash!` or `amend!` commit stays, and no commit is a merge commit. The check fails when it cannot read the commits.
+The job "Title and description" of the workflow "PR" ([`.github/workflows/pr.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/pr.yml)) checks that the title of a pull request follows Conventional Commits 1.0.0, and that its description cites its issue (`Closes #N`). It also runs [`scripts/check-commits.sh`](https://github.com/tryph0n/django-reststroke/blob/main/scripts/check-commits.sh) on the commits of the branch, because the merge keeps each one on `main`: each subject follows the same rule, no `fixup!`, `squash!` or `amend!` commit stays, and no commit is a merge commit. The check fails when it cannot read the commits.
 
 The maintainer merges a pull request with a merge commit: `git log` shows each of its commits on `main`, and `git log --first-parent` shows one line for each pull request. Before this rule, a squash merge made one commit of each pull request. The developer guide says how to put the commits of a branch in order before the merge ([section 11](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#11-put-the-commits-in-order-before-the-merge)).
 
 ## Before a release
 
-A person starts the workflow "Newest versions" ([`.github/workflows/newest.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/newest.yml)) on the branch of the release pull request. It installs the newest versions that the bounds of `pyproject.toml` allow, as a host does, not those of `uv.lock`: `uv sync --upgrade --all-extras --group example`. The release waits until both of its cells (Python 3.12 and 3.15) pass ([section 9 of the developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#9-publish-a-version), step 2).
+For a release pull request only, a person starts the workflow "Newest versions" ([`.github/workflows/newest.yml`](https://github.com/tryph0n/django-reststroke/blob/main/.github/workflows/newest.yml)) on the branch of that pull request. It installs the newest versions that the bounds of `pyproject.toml` allow, as a host does, not those of `uv.lock`: `uv sync --upgrade --all-extras --group example`. The release waits until both of its cells (Python 3.12 and 3.15) pass ([section 9 of the developer guide](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md#9-publish-a-version), step 2).
 
-It runs on Python 3.12 and 3.15, with PostgreSQL 16, and lists the installed versions in the run summary. Then it runs the checks, the tests and the demo tests of a Test cell, but not the second run of the rule tests.
+Its job "Test the newest versions (Python)" runs on Python 3.12 and 3.15, with PostgreSQL 16, and lists the installed versions in the run summary. Then it runs the checks, the tests and the demo tests of a Test cell, but not the second run of the rule tests.
 
 A person also runs zizmor with its online audits (step 3 of the same section). The release waits until zizmor reports no known flaw in a GitHub Action pinned by SHA, because Dependabot alerts do not watch these actions ([ADR-005](../adr/005-actions-and-base-images.md)).
 
@@ -103,4 +103,4 @@ The workflow [`.github/workflows/release.yml`](https://github.com/tryph0n/django
 
 - The job "Check and build" checks that the tag is `v` plus the version, and that its commit is on `main`. Then it builds the package.
 - It searches the runtime dependencies and each extra for known vulnerabilities with `pip-audit`, at the versions of `uv.lock`, without the development groups. Then it prints the SHA-256 of each built file in the run summary.
-- The job "Publish on PyPI" publishes the files of the build job to PyPI by Trusted Publishing, with no stored token, in the environment `pypi`. The publish action, `pypa/gh-action-pypi-publish` v1.14.3, makes and uploads signed attestations of each file by default, with Trusted Publishing ([its README](https://github.com/pypa/gh-action-pypi-publish/blob/v1.14.3/README.md#generating-and-uploading-attestations)).
+- The job "Publish on PyPI" waits for the approval of the owner, a protection rule of the environment `pypi` on GitHub. Then it publishes the files of the build job to PyPI by Trusted Publishing, with no stored token, in the environment `pypi`. The publish action, `pypa/gh-action-pypi-publish` v1.14.3, makes and uploads signed attestations of each file by default, with Trusted Publishing ([its README](https://github.com/pypa/gh-action-pypi-publish/blob/v1.14.3/README.md#generating-and-uploading-attestations)).
