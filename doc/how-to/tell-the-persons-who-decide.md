@@ -143,4 +143,4 @@ Write your own list, not a copy of this page, because a copy goes false after an
 
 - The signals and their values: {py:mod}`reststroke.signals` in the API reference.
 - [Decide calls in the inbox](decide-calls-in-the-inbox.md): the tab "Notifications", as a person who decides sees it.
-- [The receivers of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/billing/notifications.py), for {py:data}`~reststroke.signals.call_waiting`, {py:data}`~reststroke.signals.call_deadline_near` and {py:data}`~reststroke.signals.call_refused`, connected in `ready()`.
+- [The receivers of the demo](https://github.com/tryph0n/django-reststroke/blob/v0.1.0/demo/billing/notifications.py), for {py:data}`~reststroke.signals.call_waiting`, {py:data}`~reststroke.signals.call_deadline_near` and {py:data}`~reststroke.signals.call_refused`, connected in `ready()`.
