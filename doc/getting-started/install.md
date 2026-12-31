@@ -87,7 +87,7 @@ In a project made with `django-admin startproject`:
    python manage.py migrate
    ```
 
-   The output holds `Applying reststroke.0001_release_schema... OK`. With a default database that is not PostgreSQL, `migrate` stops with the error `reststroke.E001`. The warning `reststroke.W002` means that `USE_TZ` is `False`. See the [requirements](#requirements).
+   The output holds `Applying reststroke.0001_first_stable_schema... OK`. With a default database that is not PostgreSQL, `migrate` stops with the error `reststroke.E001`. The warning `reststroke.W002` means that `USE_TZ` is `False`. See the [requirements](#requirements).
 
 6. Create a user and start the server:
 
