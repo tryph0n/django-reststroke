@@ -62,7 +62,7 @@ Steps 1 to 3 send nothing to reststroke. Step 4 may send a tool report and its n
 
 From step 5, reststroke has stored the call and its audit entries. After step 6, reststroke holds the call as forwarded, so a failure of steps 7 to 9 gives it the {term}`outcome "unknown"` later.
 
-An answer of reststroke that the gate cannot use gives `no_answer` and a `WARNING` line. The error `unknown_requester`, with HTTP 400 or 422, gives "no" with the reason `not_allowed`.
+An answer of reststroke that the gate cannot use gives `no_answer` and a `WARNING` line. So does a missing answer, a late answer or an error of reststroke at the arrival or at the forward of the first call (steps 5 and 6). The error `unknown_requester`, with HTTP 400 or 422, gives "no" with the reason `not_allowed`.
 
 On "pending", the gate seals a handle for the call ([The handle](#the-handle)). It takes the {term}`deadline` only from the key `deadline` of that answer, at the arrival or at the forward of a call that waits again.
 

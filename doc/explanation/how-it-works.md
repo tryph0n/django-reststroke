@@ -139,14 +139,7 @@ A text that can lower the level or the number of an active "ask" rule needs a su
 
 The models and the admin of reststroke refuse to change the activation records and the audit entries: they are {term}`append-only`. Only the command `purge_audit` deletes them, once they are older than the {term}`retention` that the host gives ([Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records)).
 
-::::{dropdown} The full path of a call
-```{figure} ../diagrams/call-path-activity.drawio.png
-:width: 100%
-:alt: Activity diagram of the path of one tool call, in key mode and in sign-in mode, with one lane for each part and the key that each part holds (the gate holds the handle secret; only the gate reaches the tool servers, a requirement of the host), the open of the handle at the come back with its unknown_handle outcome, the check of the content with its call_changed outcome, the new handle of a first call and the same handle of a come back when the call waits again, and the check of the requester before the call to the tool with its own call_changed outcome
-
-The path of one tool call, in key mode and in sign-in mode, with each choice and each error case.
-```
-::::
+The whole path of a call, case by case, is in the tables of [Gate behaviour](../reference/gate-behaviour.md#the-checks-of-a-call), and the order of the requests is in the [sequence of ADR-004](../adr/004-gate-interface.md#decision).
 
 ## See also
 
