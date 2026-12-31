@@ -1,7 +1,6 @@
 {% extends "reststroke/base.html" %}
-{% load i18n static %}
+{% load i18n %}
 {% block title %}{% translate "Stop the agent" %}{% endblock %}
-{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
 <div class="reststroke-line">
   <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{{ page_url }}">{% blocktranslate with n=call.pk %}Call {{ n }}{% endblocktranslate %}</a> / </span>{% translate "Stop the agent" %}</p></nav>

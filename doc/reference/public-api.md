@@ -25,7 +25,7 @@ Each setting on the [Settings](settings.md) page is public.
 
 ## Templates and style sheet
 
-A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheets and their custom properties. A page loads one of two sheets: `reststroke/reststroke.css`, or `reststroke/pages.css` for a page with the new design ([ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet)). Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheets (colours, sizes, layout) are not public.
+A {term}`host` restyles the pages of the {term}`inbox` and the admin pages of reststroke with the blocks of one template, the classes of the style sheet and its custom properties. Every page loads one sheet, `reststroke/pages.css` ([ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet)). Each name below is public from 0.1.0, under the rule at the top of this page: a rename or a removal of one of them gets a "Breaking" line in the changelog section of its release, and a new block or a new name is no break. The values of the sheet (colours, sizes, layout) are not public.
 
 The id of an element (such as the one of the main element) and the `data-reststroke-*` attributes are not on this list: they tie the skip link, the help texts of the forms, the notice of a change and the script `reststroke/refresh.js` to their elements.
 
@@ -34,7 +34,7 @@ The id of an element (such as the one of the main element) and the `data-reststr
 The pages of the inbox extend `reststroke/base.html`. A host overrides one of these blocks in a template of its own, as [ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet) tells.
 
 - `title`: the text of the `<title>` element.
-- `style_sheet`: the link to the style sheet of the page. A page with the new design names `reststroke/pages.css` here.
+- `style_sheet`: the link to the style sheet of the page, `reststroke/pages.css` by default. A page needs no override of it.
 - `extra_head`: the elements that a host adds to `<head>`, such as its own style sheet.
 - `header`: the whole header.
 - `nav`: the tabs, inside the header.
@@ -52,14 +52,13 @@ Each selector of a sheet starts with one of two scopes. Only `@font-face`, `@key
 
 ### Classes
 
-Each class that a sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
+Each class that the sheet styles, a template sets, the Python code writes or the script `refresh.js` sets.
 
-- Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`, `reststroke-breadcrumb`.
-- Messages and notices: `reststroke-messages`, `reststroke-banner`, `reststroke-field-error`.
+- Header and navigation: `reststroke-skip`, `reststroke-header`, `reststroke-product`, `reststroke-nav`, `reststroke-tabs`, `reststroke-tab`, `reststroke-account`, `reststroke-account-name`.
+- Messages and notices: `reststroke-messages`, `reststroke-banner`.
 - Buttons: `reststroke-button`, `reststroke-button-quiet`.
-- Lists and tables: `reststroke-calls`, `reststroke-table-box`, `reststroke-request`, `reststroke-request-label`.
-- Blocks: `reststroke-panel` (a framed form), `reststroke-wrap` (a text that keeps its line feeds, on the admin pages of the tool review).
-- Only in `reststroke/pages.css`:
+- Blocks: `reststroke-wrap` (a text that keeps its line feeds, on the admin pages of the tool review).
+- Pages and their parts:
   - `reststroke-page`: the block that holds the markup of reststroke in an admin page. Around it, the titles, links and buttons are those of the admin.
   - Small texts and fields: `reststroke-by`, `reststroke-note`, `reststroke-field`, `reststroke-tick`, `reststroke-error`, `reststroke-sr-only` (a text for a screen reader only).
   - The notice of a change: `reststroke-notice`, `reststroke-refresh`, `reststroke-changed`.
@@ -77,22 +76,13 @@ Each class that a sheet styles, a template sets, the Python code writes or the s
   - The decision: `reststroke-approvals`, `reststroke-blocked`, `reststroke-copyout` (the field in which the person copies the value to accept), `reststroke-two`, `reststroke-guarded` (the buttons do not answer at once), `reststroke-go`, `reststroke-why`, `reststroke-under`, `reststroke-late`, `reststroke-reasons`, `reststroke-place`, `reststroke-pick` (the buttons of the reasons), `reststroke-chosen`, `reststroke-always`, `reststroke-recall` (the reminder before the decision on a narrow screen), `reststroke-asked`.
 - A class built from a value (one pattern each):
   - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
-  - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`).
+  - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`). The sheet gives `warning` and `error` their own look; the other levels show as `reststroke-banner` alone.
   - `reststroke-cell-<column>`: a cell of the list of the calls to decide, or of the decisions of the day. The values are `tick`, `action`, `flags`, `requester`, `expires`, `decision` and `tool`.
 - The class `reststroke-status` goes with each `reststroke-status-<status>`.
 
 ### Custom properties
 
-Set on `reststroke-inbox`. In `reststroke/reststroke.css`:
-
-- Text and surfaces: `--reststroke-ink`, `--reststroke-muted`, `--reststroke-label`, `--reststroke-page`, `--reststroke-paper`, `--reststroke-field`.
-- Lines: `--reststroke-rule`, `--reststroke-dotted`, `--reststroke-field-rule`.
-- Links and focus: `--reststroke-link`, `--reststroke-link-hover`, `--reststroke-focus`, `--reststroke-hover`, `--reststroke-selection`.
-- Colours of a state: `--reststroke-red-border`, `--reststroke-red-text`, `--reststroke-red-bg`, `--reststroke-green-border`, `--reststroke-green-text`, `--reststroke-green-bg`, `--reststroke-ocre-border`, `--reststroke-ocre-text`, `--reststroke-ocre-bg`.
-- Fonts: `--reststroke-sans`, `--reststroke-serif`, `--reststroke-mono`.
-- Widths: `--reststroke-page-width`, `--reststroke-text-width`, `--reststroke-narrow-width`.
-
-In `reststroke/pages.css`, where `reststroke-admin` sets the same colours and fonts, each colour from a variable of the admin:
+Set on `reststroke-inbox`. Where `reststroke-admin` sets the same colours and fonts, each colour from a variable of the admin:
 
 - Theme: `--reststroke-color-scheme` (only on `reststroke-inbox`). It is `light dark`, so the pages follow the system. `light` keeps the light theme ([Advice to the host](../how-to/host-advice.md#the-dark-theme-of-the-inbox-pages)).
 - Text and surfaces: `--reststroke-ink`, `--reststroke-ink-soft`, `--reststroke-paper`, `--reststroke-desk`.

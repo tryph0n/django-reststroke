@@ -1,7 +1,6 @@
 {% extends "reststroke/base.html" %}
-{% load i18n static reststroke_text %}
+{% load i18n reststroke_text %}
 {% block title %}{% if proposal %}{{ title }}{% else %}{% translate "Proposed rule" %}{% endif %}{% endblock %}
-{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
 {% translate "Proposed rule" as here %}{% translate "Decides nothing" as state %}
 {% include "reststroke/inbox/_rule_line.html" %}

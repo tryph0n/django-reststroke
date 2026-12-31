@@ -1,12 +1,11 @@
 {% extends "reststroke/base.html" %}
-{% load i18n reststroke_text static %}
+{% load i18n reststroke_text %}
 {% comment %}
 The page of a call for its requester, who decides nothing. All that it says of the call
 comes from "requested" (reststroke.pages.requester_page). Each part of reststroke/call/
 is included with "only", so that it gets the values named here and no other.
 {% endcomment %}
 {% block title %}{{ requested.tool_name }} #{{ requested.number }}{% endblock %}
-{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block messages %}{% endblock %}
 {% block content %}
 {% with steps=requested.steps pending=requested.pending %}

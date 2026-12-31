@@ -1,5 +1,5 @@
-/* The sheet of the pages of a call and of each page that follows them. The other
-   pages load reststroke.css until they change. A page loads one of the two (ADR-006).
+/* The sheet of the pages of a call and of each page that follows them. The one
+   sheet of the package (ADR-006).
    Colour says who speaks: ink for the facts, yellow copy for the words that come
    through the agent, pen blue for what a person does or wrote, red for a mark.
    The text always says it too. */

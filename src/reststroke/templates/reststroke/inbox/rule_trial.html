@@ -1,7 +1,6 @@
 {% extends "reststroke/base.html" %}
-{% load i18n static reststroke_text %}
+{% load i18n reststroke_text %}
 {% block title %}{% blocktranslate %}Follow-up, {{ title }}{% endblocktranslate %}{% endblock %}
-{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
 {% include "reststroke/inbox/_rule_line.html" with here=title state=period %}
 <article class="reststroke-slip reststroke-one-rule">
