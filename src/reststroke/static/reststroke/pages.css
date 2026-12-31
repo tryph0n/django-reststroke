@@ -2362,9 +2362,15 @@ html:has(.reststroke-admin .reststroke-reasons) {
   }
 }
 
+/* Each flag has its own bar: the room between two of them says where one ends. */
+.reststroke-inbox .reststroke-cell-flags li + li {
+  margin-top: 6px;
+}
+
+/* A long name breaks, so it takes no width from the flags. */
 .reststroke-inbox .reststroke-cell-requester {
   max-width: 32ch;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .reststroke-inbox .reststroke-cell-expires {
@@ -2380,6 +2386,34 @@ html:has(.reststroke-admin .reststroke-reasons) {
 @media (min-width: 56.3125em) {
   .reststroke-inbox .reststroke-cell-expires {
     white-space: nowrap;
+  }
+
+  .reststroke-inbox tr:has(> .reststroke-cell-flags) > .reststroke-cell-action {
+    width: 35%;
+  }
+
+  .reststroke-inbox .reststroke-cell-flags {
+    width: 25%;
+  }
+
+  .reststroke-inbox tr:has(> .reststroke-cell-flags) > .reststroke-cell-requester {
+    width: 18%;
+  }
+}
+
+/* Between a phone and a wide window, the time left takes two lines and gives its room
+   to the names. */
+@media (min-width: 56.3125em) and (max-width: 73.75em) {
+  .reststroke-inbox .reststroke-cell-expires {
+    white-space: normal;
+  }
+
+  .reststroke-inbox tr:has(> .reststroke-cell-flags) > .reststroke-cell-action {
+    width: 30%;
+  }
+
+  .reststroke-inbox tr:has(> .reststroke-cell-flags) > .reststroke-cell-requester {
+    width: 22%;
   }
 }
 
