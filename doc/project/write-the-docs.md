@@ -79,7 +79,7 @@ Each rule gives its reason after it. Cite a rule by its number.
     - Length: 30 seconds at most, because people do not finish a longer video.
     - Picture: a narrow browser window, in one scale, with no zoom or crop, because many people watch on a phone. A number on the page ("3 calls wait") agrees with the picture.
     - Labels: about five short ones, on the page, each next to what it names. No band of subtitles: it takes room and draws the eye away from the page. No label repeats the page or hides what the scene is about.
-    - Language: English screens, labels and typed text, as in the page. The demo data stay in French, and a label says what they mean.
+    - Language: the demo runs whole in one language, English or French (`DEMO_LANGUAGE` in `demo/README.md`). The clips are filmed in English, with the English screens, data and typed text, as in the page.
     - Agent: the clip says "the agent". It names no AI model and does not claim that one plays. `demo/README.md` says who plays each scene.
     - Controls: on this site, a clip is a `<video controls>` that does not start alone. A moving picture of more than 5 seconds needs a way to stop it ([WCAG 2.2, 2.2.2](https://www.w3.org/TR/WCAG22/#pause-stop-hide)). The README shows a GIF under 5 MB, because it loads with the page, and a link to the video: PyPI removes a `<video>`.
     - Text: the text next to the clip says the same, for a person who cannot see it ([WCAG 2.2, 1.2.1](https://www.w3.org/TR/WCAG22/#audio-only-and-video-only-prerecorded)).
