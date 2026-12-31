@@ -1,14 +1,9 @@
 {% load i18n reststroke_text %}
-{% if decision_view.content_emptied %}
-<p class="reststroke-strong">{% blocktranslate with date=call.content_emptied_at|date:"DATETIME_FORMAT" %}Content emptied on {{ date }}.{% endblocktranslate %}</p>
-<p>{% translate "Empty here does not mean empty when it was sent. The decision and the history stay." %}</p>
-{% elif not steps.arguments_kept %}
-<p>{% translate "reststroke did not keep the arguments." %}</p>
+{% if decision_view.content_emptied or not steps.arguments_kept %}
+{% include "reststroke/call/no_arguments.html" with emptied_at=call.content_emptied_at only %}
 {% else %}
 {% with main=decision_view.main_row %}
-{% if main and not main.is_long %}
-<dl class="reststroke-main{% if not main.is_large %} reststroke-plain{% elif main.text|length > 28 %} reststroke-wide{% endif %}"><dt>{{ main.key|marked }}</dt><dd>{{ main.text|marked }}</dd></dl>
-{% endif %}
+{% include "reststroke/call/main_argument.html" with main=main only %}
 {% if decision_view.tool_what_to_check or decision_view.kind_what_to_check or decision_view.sends_data_out and not main %}
 <div class="reststroke-check">
   {% if decision_view.tool_what_to_check or decision_view.kind_what_to_check %}<p class="reststroke-by">{% translate "To check, written by an administrator" %}</p>{% endif %}
@@ -18,12 +13,5 @@
 </div>
 {% endif %}
 {% endwith %}
-{% if decision_view.short_rows %}
-<dl class="reststroke-args{% if decision_view.sends_data_out %} reststroke-leaving{% endif %}">{% for row in decision_view.short_rows %}<div><dt>{{ row.key|marked }}</dt><dd>{{ row.text|marked }}</dd></div>{% endfor %}</dl>
-{% elif not decision_view.main_row and not decision_view.long_rows %}
-<p>{% translate "No argument." %}</p>
-{% endif %}
-{% for row in decision_view.long_rows %}
-<dl class="reststroke-args reststroke-long"><dt>{{ row.key|marked }} <strong>{{ row.size }}</strong></dt><dd>{{ row.text|marked }}</dd><dd class="reststroke-end">{% blocktranslate with arg=row.key|marked %}End of <code>{{ arg }}</code>.{% endblocktranslate %}</dd></dl>
-{% endfor %}
+{% include "reststroke/call/other_arguments.html" with arguments=decision_view leaving=decision_view.sends_data_out only %}
 {% endif %}

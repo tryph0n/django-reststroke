@@ -61,7 +61,7 @@ from reststroke.rights import (
     history_tools,
 )
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.characters import show_hidden, show_text
 
 FOLLOW_UP = "reststroke_inbox:follow_up"
 FOLLOW_UP_VIEW = "reststroke_inbox:follow_up_view"
@@ -320,7 +320,7 @@ def named_groups(
                     show_hidden(call.agent.contact.name) if call.agent.contact else ""
                 ),
                 when=call.created_at,
-                message="\n".join(show_lines(call.requester_message)),
+                message=show_text(call.requester_message),
                 shown=[],
                 by_rule=[],
             )

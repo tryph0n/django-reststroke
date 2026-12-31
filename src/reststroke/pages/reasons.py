@@ -69,7 +69,7 @@ from reststroke.rules.evaluation import (
 )
 from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
-from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.characters import show_hidden, show_text
 from reststroke.utils.codes import (
     AGENT_DISABLED,
     AGENT_KEY_ENDED,
@@ -224,7 +224,7 @@ def person_reason(decision: Decision, emptied: bool) -> str:
         details = (
             show_hidden(decision.reason)
             if decision.reason_code
-            else "\n".join(show_lines(decision.reason))
+            else show_text(decision.reason)
         )
     else:
         details = str(DETAILS_EMPTIED_TEXT if decision.reason_code else EMPTIED_TEXT)
@@ -273,4 +273,4 @@ def page_reason(
         return str(_GATE_LABELS[code])
     if code in REASON_LABELS:
         return reason_label(code)
-    return "\n".join(show_lines(code))
+    return show_text(code)

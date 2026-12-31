@@ -74,7 +74,7 @@ from reststroke.rights import (
 )
 from reststroke.rules.in_force import requirements_now, stored_source
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.characters import show_hidden, show_text
 
 
 def _version_url(
@@ -528,21 +528,21 @@ class CallAdmin(_ReadOnlyAdmin):
         """Return the message of the requester, hidden characters shown."""
         if call.content_emptied_at:
             return EMPTIED_TEXT
-        return "\n".join(show_lines(call.requester_message))
+        return show_text(call.requester_message)
 
     @admin.display(description=Call._meta.get_field("justification").verbose_name)
     def shown_justification(self, call: Call) -> str:
         """Return the justification, hidden characters shown."""
         if call.content_emptied_at:
             return EMPTIED_TEXT
-        return "\n".join(show_lines(call.justification))
+        return show_text(call.justification)
 
     @admin.display(description=Call._meta.get_field("evidence").verbose_name)
     def shown_evidence(self, call: Call) -> str:
         """Return the evidence, hidden characters shown."""
         if call.content_emptied_at:
             return EMPTIED_TEXT
-        return "\n".join(show_lines(call.evidence))
+        return show_text(call.evidence)
 
     @admin.display(description=Call._meta.get_field("arguments").verbose_name)
     def shown_arguments(self, call: Call) -> SafeString | str:
@@ -552,7 +552,7 @@ class CallAdmin(_ReadOnlyAdmin):
         if call.arguments is None:
             return ""
         text = json.dumps(call.arguments, indent=2, ensure_ascii=False, sort_keys=True)
-        return format_html("<pre>{}</pre>", "\n".join(show_lines(text)))
+        return format_html("<pre>{}</pre>", show_text(text))
 
     def history_view(
         self,

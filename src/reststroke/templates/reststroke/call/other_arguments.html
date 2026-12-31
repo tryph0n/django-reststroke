@@ -1,0 +1,10 @@
+{% load i18n reststroke_text %}
+{# The arguments of a call after the main one: the short ones, then each long one. "leaving" marks a tool that may send data out. #}
+{% if arguments.short_rows %}
+<dl class="reststroke-args{% if leaving %} reststroke-leaving{% endif %}">{% for row in arguments.short_rows %}<div><dt>{{ row.key|marked }}</dt><dd>{{ row.text|marked }}</dd></div>{% endfor %}</dl>
+{% elif not arguments.main_row and not arguments.long_rows %}
+<p>{% translate "No argument." %}</p>
+{% endif %}
+{% for row in arguments.long_rows %}
+<dl class="reststroke-args reststroke-long"><dt>{{ row.key|marked }} <strong>{{ row.size }}</strong></dt><dd>{{ row.text|marked }}</dd><dd class="reststroke-end">{% blocktranslate with arg=row.key|marked %}End of <code>{{ arg }}</code>.{% endblocktranslate %}</dd></dl>
+{% endfor %}

@@ -2426,6 +2426,26 @@ msgstr ""
 "L’agent nomme la session. Il a pu envoyer d’autres appels sous une autre "
 "référence."
 
+#, python-format
+msgid "Content emptied on %(date)s."
+msgstr "Contenu vidé le %(date)s."
+
+msgid ""
+"Empty here does not mean empty when it was sent. The decision and the "
+"history stay."
+msgstr ""
+"Vide ici ne veut pas dire vide à l’envoi. La décision et l’histoire restent."
+
+msgid "reststroke did not keep the arguments."
+msgstr "reststroke n’a pas gardé les arguments."
+
+msgid "No argument."
+msgstr "Aucun argument."
+
+#, python-format
+msgid "End of <code>%(arg)s</code>."
+msgstr "Fin de <code>%(arg)s</code>."
+
 msgid "Do not ask me again for this tool"
 msgstr "Ne plus me demander pour cet outil"
 
@@ -2490,31 +2510,11 @@ msgstr "Votre décision"
 msgid "Decision and result"
 msgstr "Décision et résultat"
 
-#, python-format
-msgid "Content emptied on %(date)s."
-msgstr "Contenu vidé le %(date)s."
-
-msgid ""
-"Empty here does not mean empty when it was sent. The decision and the "
-"history stay."
-msgstr ""
-"Vide ici ne veut pas dire vide à l’envoi. La décision et l’histoire restent."
-
-msgid "reststroke did not keep the arguments."
-msgstr "reststroke n’a pas gardé les arguments."
-
 msgid "To check, written by an administrator"
 msgstr "À vérifier, écrit par un administrateur"
 
 msgid "Check which data goes out, and who receives it."
 msgstr "Vérifiez quelles données partent, et qui les reçoit."
-
-msgid "No argument."
-msgstr "Aucun argument."
-
-#, python-format
-msgid "End of <code>%(arg)s</code>."
-msgstr "Fin de <code>%(arg)s</code>."
 
 msgid "You accepted"
 msgstr "Vous avez accepté"
