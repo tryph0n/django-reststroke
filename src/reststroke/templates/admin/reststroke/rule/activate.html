@@ -1,14 +1,29 @@
 {% extends "admin/base_site.html" %}
-{% load i18n reststroke_text %}
+{% load i18n reststroke_text static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
+
+{% block bodyclass %}{{ block.super }} reststroke-admin{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs reststroke-breadcrumbs">
+<li><a href="{% url 'admin:index' %}">{% translate "Home" %}</a></li>
+<li><a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a></li>
+<li><a href="{% url 'admin:reststroke_rule_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a></li>
+<li><a href="{{ change_url }}">{{ rule|visible }}</a></li>
+<li aria-current="page">{{ title }}</li>
+</ol>
+{% endblock %}
 
 {% block content %}
-{% if not second_person_needed %}
-<p>{% blocktranslate with author=author %}This text was written by {{ author }}. It decides no call until you activate it.{% endblocktranslate %}</p>
-{% endif %}
+<div class="reststroke-activation">
 {% if rule.person %}
 <p>{% blocktranslate with person=rule.person.get_username|visible server=rule.tool.server|visible name=rule.tool.name|visible %}This rule decides only the calls of {{ person }} to the tool {{ name }} of the server {{ server }}.{% endblocktranslate %}</p>
 {% else %}
 <p>{% blocktranslate with server=rule.tool.server|visible name=rule.tool.name|visible %}This rule decides the calls to the tool {{ name }} of the server {{ server }}.{% endblocktranslate %}</p>
+{% endif %}
+{% if not second_person_needed %}
+<p>{% blocktranslate with author=author %}This text was written by {{ author }}. It decides no call until you activate it.{% endblocktranslate %}</p>
 {% endif %}
 {% if alone %}
 <p>{% translate "You activate this rule alone; the audit records it." %}</p>
@@ -27,24 +42,24 @@
 {% if new %}
 <table>
   <thead>
-    <tr><th></th><th>{% translate "If you activate" %}</th></tr>
+    <tr><td></td><th scope="col">{% translate "If you activate" %}</th></tr>
   </thead>
   <tbody>
     {% for row in new %}
-    <tr><th>{{ row.label }}</th><td>{{ row.waiting|linebreaksbr }}</td></tr>
+    <tr><th scope="row">{{ row.label }}</th><td>{{ row.waiting|linebreaksbr }}</td></tr>
     {% endfor %}
   </tbody>
 </table>
 {% endif %}
 {% if changes %}
 <h2>{% translate "What changes" %}</h2>
-<table>
+<table class="reststroke-change">
   <thead>
-    <tr><th></th><th>{% translate "In force" %}</th><th>{% translate "If you activate" %}</th></tr>
+    <tr><td></td><th scope="col">{% translate "In force" %}</th><th scope="col">{% translate "If you activate" %}</th></tr>
   </thead>
   <tbody>
     {% for row in changes %}
-    <tr><th>{{ row.label }}</th><td>{% if row.in_force %}<del>{{ row.in_force|linebreaksbr }}</del>{% else %}<em>{% translate "empty" %}</em>{% endif %}</td><td>{% if row.waiting %}<strong>{{ row.waiting|linebreaksbr }}</strong>{% else %}<em>{% translate "empty" %}</em>{% endif %}</td></tr>
+    <tr><th scope="row">{{ row.label }}</th><td>{% if row.in_force %}<del>{{ row.in_force|linebreaksbr }}</del>{% else %}<em>{% translate "empty" %}</em>{% endif %}</td><td>{% if row.waiting %}<strong>{{ row.waiting|linebreaksbr }}</strong>{% else %}<em>{% translate "empty" %}</em>{% endif %}</td></tr>
     {% endfor %}
   </tbody>
 </table>
@@ -54,13 +69,13 @@
 <table>
   <tbody>
     {% for row in same %}
-    <tr><th>{{ row.label }}</th><td>{{ row.waiting|linebreaksbr }}</td></tr>
+    <tr><th scope="row">{{ row.label }}</th><td>{{ row.waiting|linebreaksbr }}</td></tr>
     {% endfor %}
   </tbody>
 </table>
 {% endif %}
 {% if empty %}
-<p>{% blocktranslate with fields=empty %}Empty: {{ fields }}.{% endblocktranslate %}</p>
+<p class="help">{% blocktranslate with fields=empty %}Empty: {{ fields }}.{% endblocktranslate %}</p>
 {% endif %}
 {% if not second_person_needed and not superuser_needed %}
 <form method="post">
@@ -69,4 +84,5 @@
   <input type="submit" class="default" value="{% translate 'Activate' %}">
 </form>
 {% endif %}
+</div>
 {% endblock %}

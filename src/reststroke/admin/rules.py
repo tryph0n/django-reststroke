@@ -522,6 +522,7 @@ class RuleAdmin(ShownNamesAdmin):
             "opts": self.opts,
             "original": rule,
             "rule": rule,
+            "change_url": change_url,
             **_activation_rows(rule),
             "fingerprint": waiting.text_fingerprint(),
             "author": shown_label(waiting.author),

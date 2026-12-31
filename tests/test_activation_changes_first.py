@@ -25,7 +25,7 @@ SAME = gettext("What does not change")
 
 
 def label(name):
-    return f"<th>{RuleText._meta.get_field(name).verbose_name}</th>"
+    return f'<th scope="row">{RuleText._meta.get_field(name).verbose_name}</th>'
 
 
 def activation_page(rule, user):

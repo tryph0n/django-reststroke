@@ -240,6 +240,7 @@
   display: inline-block;
   padding: 0;
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .reststroke-admin .reststroke-breadcrumbs li:not([aria-current="page"])::after {
@@ -253,6 +254,13 @@
 .reststroke-admin .reststroke-breadcrumbs a:focus,
 .reststroke-admin .reststroke-breadcrumbs a:hover {
   color: var(--breadcrumbs-fg);
+}
+
+/* The admin gives its content this margin from the same width. */
+@media (max-width: 47.9375em) {
+  .reststroke-admin .reststroke-breadcrumbs {
+    padding: 10px 15px;
+  }
 }
 
 .reststroke-inbox .reststroke-header {
@@ -3135,6 +3143,10 @@ html:has(.reststroke-admin .reststroke-reasons) {
   white-space: pre-wrap;
 }
 
+.reststroke-admin .reststroke-review > * {
+  overflow-wrap: anywhere;
+}
+
 .reststroke-admin .reststroke-review > * + * {
   margin-top: 12px;
 }
@@ -3143,8 +3155,82 @@ html:has(.reststroke-admin .reststroke-reasons) {
   margin-top: 24px;
 }
 
+.reststroke-admin .reststroke-review .reststroke-next {
+  margin-left: 0;
+}
+
 .reststroke-admin .reststroke-review pre {
   padding: 8px;
   border: 1px solid var(--border-color);
   background: var(--darkened-bg);
+}
+
+/* The page that activates a rule, in the look of the admin: what changes is larger than
+   what stays. A value is a text of any length, so it breaks anywhere. */
+.reststroke-admin .reststroke-activation {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-admin .reststroke-activation > p:not([class]),
+.reststroke-admin .reststroke-activation table ~ p {
+  max-width: 72ch;
+}
+
+.reststroke-admin .reststroke-activation h2 {
+  margin: 24px 0 6px;
+  font-size: 1rem;
+}
+
+.reststroke-admin .reststroke-activation table {
+  min-width: 30rem;
+  margin-top: 6px;
+}
+
+.reststroke-admin .reststroke-activation tbody th {
+  width: 12.5rem;
+  color: var(--body-fg);
+  font-weight: 700;
+  overflow-wrap: normal;
+}
+
+.reststroke-admin .reststroke-activation td {
+  min-width: 6rem;
+}
+
+.reststroke-admin .reststroke-activation .reststroke-change td {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.reststroke-admin .reststroke-activation del {
+  color: var(--body-quiet-color);
+}
+
+.reststroke-admin .reststroke-activation table ~ :is(p, form) {
+  margin-top: 16px;
+}
+
+.reststroke-admin .reststroke-activation table ~ p {
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-admin .reststroke-activation table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .reststroke-admin .reststroke-activation :is(th, td) {
+    padding-inline: 6px;
+  }
+
+  .reststroke-admin .reststroke-activation tbody th {
+    width: auto;
+    min-width: 6rem;
+    overflow-wrap: anywhere;
+  }
+
+  .reststroke-admin .reststroke-activation td {
+    min-width: 4.5rem;
+  }
 }

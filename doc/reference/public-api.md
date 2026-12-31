@@ -48,7 +48,7 @@ The pages of the inbox extend `reststroke/base.html`. A host overrides one of th
 Each selector of a sheet starts with one of two scopes. Only `@font-face`, `@keyframes`, `@view-transition` and `::view-transition-*` have no scope, because CSS gives them none ([ADR-006](../adr/006-decider-screens.md#the-contract-of-the-templates-and-the-sheet)).
 
 - `reststroke-inbox`: the class of the `<body>` of the inbox pages. The custom properties are set on it.
-- `reststroke-admin`: the class that the admin pages of reststroke that use its markup add to the `<body>`: the pages of a call, its history and its decision, and the pages of the tool review.
+- `reststroke-admin`: the class that the admin pages of reststroke that use its markup add to the `<body>`: the pages of a call, its history and its decision, the page that activates a rule, and the pages of the tool review.
 
 ### Classes
 
@@ -67,7 +67,8 @@ Each class that the sheet styles, a template sets, the Python code writes or the
   - The page that refuses several calls: `reststroke-several`.
   - The page of one rule, proposed or on trial: `reststroke-one-rule`, `reststroke-halves` (where a proposed rule comes from, beside what it would do), `reststroke-act` (what the person can do, at the bottom).
   - A page of boxes to choose, for example "Notifications": `reststroke-beside` (a column of explanations next to the form, under it on a narrow screen), `reststroke-apart` (a title with room above it), `reststroke-choices` (the form), `reststroke-choice` (one row: a box, with or without a group of reasons that opens).
-  - The list of the rules of a person, "My rules": `reststroke-rules` (one row for each rule, with its remove button). The page of a sign-in way that is not allowed: `reststroke-barred`. The review page of a tool in the admin: `reststroke-review` (the block that holds it), with `reststroke-wrap` as above.
+  - The list of the rules of a person, "My rules": `reststroke-rules` (one row for each rule, with its remove button). The page of a sign-in way that is not allowed: `reststroke-barred`.
+  - The page of the admin that activates a rule: `reststroke-activation` (the block that holds it), `reststroke-change` (the table of what changes). The review page of a tool in the admin: `reststroke-review` (the block that holds it), with `reststroke-wrap` as above.
   - Above and under a call: `reststroke-breadcrumbs` (in the admin), `reststroke-line`, `reststroke-up`, `reststroke-stage`, `reststroke-done`, `reststroke-deadline`, `reststroke-next`, `reststroke-more`, `reststroke-fold`, `reststroke-tip`, `reststroke-to-ask`, `reststroke-who-does`, `reststroke-definition`.
   - The sheet of a call and its parts: `reststroke-slip`, `reststroke-way`, `reststroke-tall`, `reststroke-effect`, `reststroke-tool`, `reststroke-marks`, `reststroke-heard`, `reststroke-goes`, `reststroke-you`, `reststroke-not-mine`.
   - The steps of a call: `reststroke-step`, `reststroke-after`, `reststroke-ring`, `reststroke-sign`, `reststroke-full`, `reststroke-what`, `reststroke-pin`, `reststroke-is-now`, `reststroke-is-on`, `reststroke-is-stop`, `reststroke-is-next`, `reststroke-is-never`, `reststroke-broken`, `reststroke-again`, `reststroke-reason`.
