@@ -9,7 +9,6 @@
 {% if period %}
 <p>{% blocktranslate with first=period.first|date:"Y-m-d" last=period.last|date:"Y-m-d" %}Period: from {{ first }} to {{ last }}, both days included.{% endblocktranslate %}</p>
 {% if rows %}
-<div class="reststroke-table-box" role="region" aria-labelledby="follow-title" tabindex="0">
 <table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
   <thead role="rowgroup">
     <tr role="row">
@@ -28,7 +27,6 @@
     {% endfor %}
   </tbody>
 </table>
-</div>
 {% include "reststroke/inbox/_pages.html" %}
 {% else %}
 <p>{% translate "No person of your teams decided a call in this period." %}</p>

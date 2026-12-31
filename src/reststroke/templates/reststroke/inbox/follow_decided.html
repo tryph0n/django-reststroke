@@ -2,7 +2,6 @@
 {% load i18n reststroke_text %}
 {% block follow_body %}
 {% if rows %}
-<div class="reststroke-table-box" role="region" aria-labelledby="follow-title" tabindex="0">
 <table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
   <thead role="rowgroup">
     <tr role="row">
@@ -27,7 +26,6 @@
     {% endfor %}
   </tbody>
 </table>
-</div>
 {% include "reststroke/inbox/_pages.html" %}
 {% else %}
 <p>{% translate "You have not decided any call yet." %}</p>

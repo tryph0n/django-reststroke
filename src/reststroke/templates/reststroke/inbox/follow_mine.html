@@ -3,7 +3,6 @@
 {% block follow_body %}
 {% if groups %}
 <p>{% translate "These calls carry your name. If you did not ask for one of them, open it: it says whom to tell." %}</p>
-<div class="reststroke-table-box" role="region" aria-labelledby="follow-title" tabindex="0">
 <table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
   <thead role="rowgroup">
     <tr role="row">
@@ -38,7 +37,6 @@
   </tbody>
   {% endfor %}
 </table>
-</div>
 {% include "reststroke/inbox/_pages.html" %}
 {% else %}
 <p>{% translate "No call names you as the requester." %}</p>
