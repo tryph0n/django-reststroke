@@ -135,7 +135,7 @@ def test_a_tool_name_in_the_quoted_text_is_found_with_a_slash_and_with_an_unders
 
     for page in pages(decider, call):
         assert (
-            f"contient le nom de cet outil : <code>docs{joiner}search</code>."
+            f"contient le nom de cet outil\u00a0: <code>docs{joiner}search</code>."
             in block(page)
         )
 
@@ -173,7 +173,7 @@ def test_a_hidden_character_in_a_value_gives_its_line_and_the_part_around_it(
 
     for page in pages(decider, call):
         text = html.unescape(strip_tags(block(page)))
-        assert f"query, ligne {line} : un caractère caché." in text
+        assert f"query, ligne {line}\u00a0: un caractère caché." in text
         assert quoted in text
 
 

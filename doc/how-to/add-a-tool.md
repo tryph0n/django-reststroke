@@ -97,6 +97,8 @@ A save that changes neither the argument that the check uses nor its mark adds n
 
 The fact "no precedent" of the main argument reads the accepted calls of the tool, so it slows down with long arguments and with many old calls, and the page of a call slows down with the number of level rules of the tool; keep the retention short ([Empty the content fields](personal-data.md#empty-the-content-fields)) when a page of a call or the list becomes slow.
 
+A call to a tool that may send data out is accepted only after the person copied its main argument, when no earlier accepted call had this value ([Decide calls in the inbox](decide-calls-in-the-inbox.md)). So declare the main argument as a required text of one line: an optional argument that the agent leaves out, a list, an object, an empty text, a text of spaces only and a text of several lines ask for no copy, and an agent can use them to avoid it. A tool with no main argument, and an argument declared `target`, ask for none. The copy proves that the hand passed on the value, not that the person checked it.
+
 ### Ask for several approvals
 
 The field "approvals needed" ({py:attr}`~reststroke.models.Tool.approvals_needed`) is the number of different persons who must accept a call to the tool before it is forwarded. It is at least 1, and 1 by default. A person who may change the tool can raise it, and only a superuser can lower it.

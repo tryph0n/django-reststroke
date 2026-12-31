@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 06:40+0000\n"
+"POT-Creation-Date: 2026-12-31 07:18+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1059,11 +1059,11 @@ msgid "A rule on trial would have refused this call."
 msgstr "Une règle à l’essai aurait refusé cet appel."
 
 msgid "The text that the agent quotes contains the name of this tool:"
-msgstr "Le texte que cite l’agent contient le nom de cet outil :"
+msgstr "Le texte que cite l’agent contient le nom de cet outil :"
 
 #, python-format
 msgid "%(arg)s, line %(n)s: a hidden character."
-msgstr "%(arg)s, ligne %(n)s : un caractère caché."
+msgstr "%(arg)s, ligne %(n)s : un caractère caché."
 
 msgid "May send data out"
 msgstr "Peut envoyer des données à l’extérieur"
@@ -1288,6 +1288,19 @@ msgstr "Affiché ici, s’il est signalé."
 msgid "All"
 msgstr "Tout"
 
+msgid "This is not the value of the call."
+msgstr "Ce n’est pas la valeur de l’appel."
+
+msgid "The value could not be checked: try again."
+msgstr "La valeur n’a pas pu être vérifiée : réessayez."
+
+msgid "Nothing is sent: reststroke could not check the value of the call."
+msgstr ""
+"Rien n’est envoyé : reststroke n’a pas pu vérifier la valeur de l’appel."
+
+msgid "Correct it"
+msgstr "Corriger"
+
 msgid ""
 "You cannot decide this call: you need a right that covers its tool and its "
 "sensitivity level."
@@ -1344,7 +1357,7 @@ msgid "Nothing is sent: the deadline passed."
 msgstr "Rien n’est envoyé : la date limite est passée."
 
 msgid "Nothing is sent: this is not the value of the call."
-msgstr "Rien n’est envoyé : ce n’est pas la valeur de l’appel."
+msgstr "Rien n’est envoyé : ce n’est pas la valeur de l’appel."
 
 msgid ""
 "The decision came without the fingerprint of the call. Open the call again, "
@@ -1567,7 +1580,7 @@ msgid ""
 "with nothing."
 msgstr ""
 "Parmi les appels que vous pouvez décider et dont le contenu est conservé, "
-"aucun appel de cet outil n’a été accepté avant l’arrivée de celui-ci : "
+"aucun appel de cet outil n’a été accepté avant l’arrivée de celui-ci : "
 "%(arg)s n’est comparé à rien."
 
 #, python-format
@@ -1581,12 +1594,12 @@ msgstr ""
 
 msgid "No main argument is chosen for this tool: reststroke compares nothing."
 msgstr ""
-"Aucun argument principal n’est choisi pour cet outil : reststroke ne compare "
+"Aucun argument principal n’est choisi pour cet outil : reststroke ne compare "
 "rien."
 
 #, python-format
 msgid "Already accepted with this tool on %(record)s: call %(n)s, %(date)s."
-msgstr "Déjà accepté avec cet outil sur %(record)s : appel %(n)s, le %(date)s."
+msgstr "Déjà accepté avec cet outil sur %(record)s : appel %(n)s, le %(date)s."
 
 #, python-format
 msgid "No visible precedent for %(arg)s on arrival"
@@ -1620,9 +1633,6 @@ msgstr "Choisissez un motif pour refuser."
 
 msgid "This reason needs details."
 msgstr "Ce motif demande une précision."
-
-msgid "Correct it"
-msgstr "Corriger"
 
 msgid "Read by the persons who can open the call, with your name."
 msgstr "Lue par les personnes qui peuvent ouvrir l’appel, avec votre nom."
@@ -1854,6 +1864,13 @@ msgstr "Le demandeur ne peut pas voir le dossier visé"
 
 msgid "Not allowed, see the audit"
 msgstr "Non permis, voir l’audit"
+
+msgid ""
+"The content of this call changed while you were reading. Read it again "
+"before you decide: the reason that you typed to refuse is kept."
+msgstr ""
+"Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
+"décider : le motif que vous avez saisi pour refuser est gardé."
 
 msgid ""
 "The content of this call changed while you were reading. Read it again "
@@ -2329,6 +2346,9 @@ msgstr "Connecté : %(name)s"
 msgid "Sign out"
 msgstr "Se déconnecter"
 
+msgid "Check the copied value"
+msgstr "Vérifier la valeur recopiée"
+
 msgid "Final."
 msgstr "Définitif."
 
@@ -2359,6 +2379,10 @@ msgid ""
 "Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
 msgstr ""
 "Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
+
+#, python-format
+msgid "To accept, copy <code>%(name)s</code>"
+msgstr "Pour accepter, recopiez <code>%(name)s</code>"
 
 msgid "Deadline passed"
 msgstr "Date limite passée"

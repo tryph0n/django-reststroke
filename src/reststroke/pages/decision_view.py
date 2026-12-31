@@ -18,6 +18,7 @@ from reststroke.calls.argument_text import (
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.calls.precedents import Precedents
+from reststroke.calls.value_copy import ValueToCopy, value_to_copy
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
 from reststroke.pages.call_facts import Fact, FactContext, facts_of
 from reststroke.pages.long_values import (
@@ -265,6 +266,7 @@ class DecisionView:
     later_calls: list[EarlierCall]
     more_later_calls: bool
     facts: list[Fact]
+    value_to_copy: ValueToCopy
 
     @property
     def main_row(self) -> ArgumentRow | None:
@@ -954,8 +956,9 @@ def build_decision_view(
     # the page are those that the check of a decision uses.
     rules = rules_in_force([call.tool_id])[call.tool_id]
     requirements = requirements_now(call, rules)
-    precedents = Precedents(reader, [call], {call.tool_id: rules})
-    has_precedent = precedents.has_precedent() if pending else {}
+    # Only a call that waits reads the precedents: the constructor reads rights.
+    precedents = Precedents(reader, [call], {call.tool_id: rules}) if pending else None
+    has_precedent = precedents.has_precedent() if precedents else {}
     return DecisionView(
         sends_data_out=sends_data_out_mark(call),
         why_it_waits=_why_it_waits(entry),
@@ -991,5 +994,8 @@ def build_decision_view(
         facts=facts_of(
             call,
             FactContext(reader, rules, call_url, precedents, has_precedent),
+        ),
+        value_to_copy=(
+            value_to_copy(call, has_precedent) if pending else ValueToCopy(None)
         ),
     )

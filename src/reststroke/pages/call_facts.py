@@ -58,7 +58,7 @@ class FactContext(NamedTuple):
         rules: The rules in force of the tool of the call (``rules_in_force()``).
         call_url: The page of another call, from its number; None for no link.
         precedents: The query of the earlier accepted calls for this reader and
-            call, made once by the page.
+            call, made once by the page; None for a call that waits no more.
         has_precedent: ``precedents.has_precedent()``, read once: the facts and the
             value to copy of the page use the same answer.
     """
@@ -66,7 +66,7 @@ class FactContext(NamedTuple):
     reader: AbstractUser
     rules: Sequence[Rule]
     call_url: Callable[[int], str] | None
-    precedents: Precedents
+    precedents: Precedents | None
     has_precedent: Mapping[int, bool]
 
 
@@ -224,9 +224,9 @@ def _precedent_facts(call: Call, context: FactContext) -> list[Fact]:
     accepted call to compare with, is asked only for a value with no precedent.
     """
     tool = call.tool
-    if tool is None or call.status != CallStatus.PENDING:
-        return []
     precedents = context.precedents
+    if tool is None or precedents is None or call.status != CallStatus.PENDING:
+        return []
     facts = []
     name = tool.main_argument_in_force
     if context.has_precedent.get(call.pk) is False:

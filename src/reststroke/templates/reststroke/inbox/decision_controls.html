@@ -7,6 +7,7 @@
 </details>
 {% include "reststroke/notice.html" with reload_form="reststroke-refuse-form" button_class="reststroke-button" %}
 {% else %}
+{% if not accept_blocked %}{% include "reststroke/call/copy_field.html" %}{% endif %}
 <div class="reststroke-two{% if guarded %} reststroke-guarded{% endif %}">
   <button type="button" class="reststroke-button" disabled data-reststroke-hide="refused" hidden>{% translate "Refuse" %}</button>
   <details class="reststroke-why"{% if refusal_form.comes_back %} open{% endif %}><summary class="reststroke-button" data-reststroke-show="refused"><span>{% translate "Refuse" %}</span></summary>

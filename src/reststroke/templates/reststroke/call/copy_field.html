@@ -1,0 +1,9 @@
+{% load i18n reststroke_text %}
+{# The value that a person copies to accept a call, above the buttons. "copy_field" is a CopyField. The field belongs to the form of acceptance.html, which has the button for Enter. After an error the field takes the focus; after a right copy, the page gives it to the button "Accept". #}
+{% if copy_field.shown %}
+<div class="reststroke-copyout">
+  <label class="reststroke-field" for="reststroke-copied-value">{% blocktranslate trimmed with name=copy_field.argument|visible|marked %}To accept, copy <code>{{ name }}</code>{% endblocktranslate %}
+    <input type="text" id="reststroke-copied-value" name="copied_value" form="reststroke-accept-form" value="{{ copy_field.typed }}" autocomplete="off" autocapitalize="off" spellcheck="false"{% if copy_field.error %} aria-invalid="true" aria-describedby="{{ copy_field.described_by }}" autofocus{% endif %}></label>
+  {% if copy_field.error %}<p class="reststroke-error" id="{{ copy_field.described_by }}">{{ copy_field.error_text }}</p>{% endif %}
+</div>
+{% endif %}
